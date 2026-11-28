@@ -20,6 +20,21 @@ namespace PlanetHarvest.UI
         private static readonly MaterialId[] Materials = { MaterialId.None, MaterialId.Soil, MaterialId.Stone, MaterialId.IronOre };
         private static readonly string[] Names = { "Handbohrer", "Erde", "Stein", "Eisenerz" };
         private readonly Image[] outlines = new Image[4];
+        // Ore chips top left, in the colours of the terrain veins (art bible).
+        private static readonly MaterialId[] ChipMaterials = { MaterialId.CopperOre, MaterialId.IronOre, MaterialId.Quartz, MaterialId.Crystal };
+        private static readonly string[] ChipSymbols = { "Cu", "Fe", "Qz", "Xc" };
+        private static readonly Color32[] ChipColors =
+        {
+            new Color32(51,219,224,255), new Color32(255,158,36,255), new Color32(236,220,255,255), new Color32(247,107,219,255)
+        };
+        private readonly TextMeshProUGUI[] chipAmounts = new TextMeshProUGUI[4];
+        private Image packBar, planetBar;
+        private TextMeshProUGUI packLabel, planetLabel;
+        private const float GaugeWidth = 230, ContractBarWidth = 180, CompassHalfWidth = 170;
+        private RectTransform compass, tipPanel;
+        private TextMeshProUGUI tip;
+        private readonly RectTransform[] compassMarks = new RectTransform[8];
+        private static readonly string[] CompassNames = { "N", "NO", "O", "SO", "S", "SW", "W", "NW" };
         private readonly TextMeshProUGUI[] quantities = new TextMeshProUGUI[4];
         private EarthMining mining;
         private TMP_FontAsset font;
@@ -47,6 +62,7 @@ namespace PlanetHarvest.UI
 
         private void Update()
         {
+            UpdateCompass();
             if (UnityEngine.InputSystem.Keyboard.current?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
             sampleTime += Time.unscaledDeltaTime;
             measuredFrames++;
@@ -76,51 +92,83 @@ namespace PlanetHarvest.UI
             root.offsetMin = root.offsetMax = Vector2.zero;
             gameplay = root;
 
-            var order = Panel(root, "Lieferauftrag", new Vector2(0,1), new Vector2(22,-20), new Vector2(300,126), Ink);
-            Box(order, 0,0,4,126,Mint);
-            level = Label(order, 17,9,265,17,12,Mint,true);
-            title = Label(order, 16,28,267,33,27,Paper,true);
-            instruction = Label(order, 17,65,270,23,16,Paper);
-            Box(order, 17,102,168,6,Slate);
-            bar = Box(order, 17,102,168,6,Mint);
-            progress = Label(order, 190,91,94,28,15,Muted,true,TextAlignmentOptions.MidlineRight);
+            // Layout after the visual reference (Docs/Art/ART_BIBLE.md): brand + ore chips top left, compass top
+            // centre, contract top right, bars bottom left, hotbar bottom centre.
+            var brand = Rect(root, "Marke", new Vector2(0,1), new Vector2(22,-14), new Vector2(260,26));
+            var ring = Panel(brand, "Planetensymbol", new Vector2(0,.5f), new Vector2(9,0), new Vector2(16,16), Mint);
+            UiKit.Round(ring.GetComponent<Image>(), 8);
+            var brandLabel = Label(brand, 30, 0, 230, 26, 17, Paper, true);
+            brandLabel.text = "PLANET HARVEST";
+            for (int i = 0; i < ChipMaterials.Length; i++)
+            {
+                var chip = Panel(root, "Rohstoff", new Vector2(0,1), new Vector2(22,-46 - i*36), new Vector2(150,31), UiKit.Navy);
+                UiKit.Round(chip.GetComponent<Image>(), 15);
+                var gem = Panel(chip, "Symbol", new Vector2(0,.5f), new Vector2(18,0), new Vector2(13,13), ChipColors[i]);
+                gem.localRotation = Quaternion.Euler(0,0,45);
+                Label(chip, 34, 3, 40, 25, 16, Paper, true).text = ChipSymbols[i];
+                chipAmounts[i] = Label(chip, 70, 3, 68, 25, 16, Paper, true, TextAlignmentOptions.MidlineRight);
+            }
 
-            var dock = Panel(root,"Orbitallift", Vector2.one,new Vector2(-22,-20),new Vector2(202,100),Ink);
-            Label(dock,14,8,174,19,13,Mint,true).text = "SPACE ELEVATOR";
-            soil = Label(dock,14,32,174,17,15,Paper);
-            stone = Label(dock,14,52,174,17,15,Paper);
-            flight = Label(dock,14,75,174,18,13,Muted);
+            var order = Panel(root, "Lieferauftrag", Vector2.one, new Vector2(-22,-16), new Vector2(312,168), UiKit.Navy);
+            UiKit.Round(order.GetComponent<Image>());
+            level = Label(order, 18,10,276,17,12,Mint,true);
+            title = Label(order, 17,28,280,32,25,Paper,true);
+            instruction = Label(order, 18,62,280,22,15,Paper);
+            var track = Box(order, 18,92,180,8,UiKit.NavyLight);
+            UiKit.Round(track, 4);
+            bar = Box(order, 18,92,180,8,UiKit.Selection);
+            UiKit.Round(bar, 4);
+            progress = Label(order, 204,82,92,28,15,Muted,true,TextAlignmentOptions.MidlineRight);
+            Box(order, 18,114,276,1,UiKit.NavyLight);
+            soil = Label(order,18,120,276,17,14,Paper);
+            stone = Label(order,18,139,150,17,14,Paper,true);
+            flight = Label(order,150,139,144,17,12,Muted,false,TextAlignmentOptions.MidlineRight);
+
+            tipPanel = Panel(root, "Nächster Schritt", Vector2.one, new Vector2(-22,-192), new Vector2(312,58), new Color32(255,210,63,235));
+            UiKit.Round(tipPanel.GetComponent<Image>());
+            Label(tipPanel, 14, 5, 284, 14, 11, new Color32(28,33,64,255), true).text = "NÄCHSTER SCHRITT";
+            tip = Label(tipPanel, 14, 19, 288, 36, 13, new Color32(28,33,64,255));
+            tip.textWrappingMode = TextWrappingModes.Normal;
+            BuildCompass(root);
 
             var bottom = new Vector2(.5f,0);
-            var belt = Panel(root,"Ausrüstung",bottom,new Vector2(0,14),new Vector2(362,79),Ink);
+            var belt = Rect(root,"Ausrüstung",bottom,new Vector2(0,14),new Vector2(372,80));
             for (int i = 0; i < 4; i++)
             {
-                int x = 5 + i * 89;
-                outlines[i] = Box(belt,x,5,85,69,Slate);
-                var tile = Box(belt,x+2,7,81,65,Ink).rectTransform;
-                Label(tile,5,2,17,17,12,Muted,true).text = (i+1).ToString();
-                var glyph = Rect(tile,"Symbol",new Vector2(0,1),new Vector2(22,-5),new Vector2(34,34))
+                int x = i * 94;
+                outlines[i] = Box(belt,x,0,86,80,UiKit.NavyLight);
+                UiKit.Round(outlines[i], 12);
+                var tileImage = Box(outlines[i].rectTransform,3,3,80,74,new Color32(28,33,64,255));
+                UiKit.Round(tileImage, 10);
+                var tile = tileImage.rectTransform;
+                Label(tile,6,2,17,17,13,Paper,true).text = (i+1).ToString();
+                var glyph = Rect(tile,"Symbol",new Vector2(0,1),new Vector2(23,-6),new Vector2(34,34))
                     .gameObject.AddComponent<EquipmentGlyph>();
                 glyph.Slot = i;
                 glyph.raycastTarget = false;
-                quantities[i] = Label(tile,49,2,27,16,13,Paper,true,TextAlignmentOptions.MidlineRight);
-                var caption = Label(tile,0,41,81,21,14,Paper,true,TextAlignmentOptions.Center);
+                quantities[i] = Label(tile,44,2,30,18,14,Paper,true,TextAlignmentOptions.MidlineRight);
+                var caption = Label(tile,0,50,80,20,12,Muted,true,TextAlignmentOptions.Center);
                 caption.text = Names[i];
                 if (i == 0) beltTool = caption;
             }
-            var help = Panel(root,"Aktion",bottom,new Vector2(0,100),new Vector2(368,31),Ink);
-            hint = Label(help,4,1,360,28,15,Paper,false,TextAlignmentOptions.Center);
-            var centre = new Vector2(.5f,.5f);
-            Panel(root,"Visierkontur",centre,Vector2.zero,new Vector2(6,6),Ink);
-            Panel(root,"Visier",centre,Vector2.zero,new Vector2(3,3),Paper);
-            var pocket = Panel(root, "Inventartaste", Vector2.zero, new Vector2(22,20), new Vector2(300,116), Ink);
-            keyHint = Label(pocket,10,4,280,23,14,Paper,true);
-            telemetry = Label(pocket,10,30,284,80,13,Muted,false,TextAlignmentOptions.TopLeft);
+            var help = Panel(root,"Aktion",bottom,new Vector2(0,104),new Vector2(400,30),UiKit.Navy);
+            UiKit.Round(help.GetComponent<Image>(), 15);
+            hint = Label(help,6,1,388,28,15,Paper,false,TextAlignmentOptions.Center);
+            BuildCrosshair(root);
+
+            var gauges = Rect(root, "Anzeigen", Vector2.zero, new Vector2(22,18), new Vector2(300,74));
+            packBar = Gauge(gauges, 0, new Color32(255,158,36,255), out packLabel);
+            planetBar = Gauge(gauges, 40, new Color32(51,219,224,255), out planetLabel);
+            var pocket = Panel(root, "Inventartaste", Vector2.zero, new Vector2(22,100), new Vector2(300,96), UiKit.Navy);
+            UiKit.Round(pocket.GetComponent<Image>());
+            keyHint = Label(pocket,12,4,280,22,13,Paper,true);
+            telemetry = Label(pocket,12,27,284,66,12,Muted,false,TextAlignmentOptions.TopLeft);
             BuildMenu(screen);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Ending = gameObject.AddComponent<EndingScreen>();
             Ending.Initialize(mining, screen, font);
+            gameObject.AddComponent<GameMenus>().Initialize(mining, screen, font);
         }
 
         private void BuildMenu(RectTransform root)
@@ -217,6 +265,18 @@ namespace PlanetHarvest.UI
             telemetry.text = $"Rucksack   {pack.Amount / unit} / {pack.Capacity / unit} m³   ·   {DrillStroke.Name(mining.Profile)}\nIm Flug {planet.InFlight / unit} m³   ·   am Lift {planet.AtElevator / unit} m³\n{BeamStatus()}\n{mining.Crew.Status}";
             if (!string.IsNullOrEmpty(mining.BuildMessage)) telemetry.text += $"   ·   {mining.BuildMessage}";
             soil.text = $"Planet im Orbit   {planet.OrbitFraction * 100:F4} %";
+            string step = Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
+                cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
+                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper));
+            tipPanel.gameObject.SetActive(step != null);
+            if (step != null) tip.text = step;
+            for (int i = 0; i < chipAmounts.Length; i++) chipAmounts[i].text = (pack.AmountOf(ChipMaterials[i]) / unit).ToString();
+            float fill = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
+            packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
+            packLabel.text = $"{pack.Amount / unit} / {pack.Capacity / unit} m³";
+            planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.OrbitFraction)));
+            planetLabel.text = $"Planet {planet.OrbitFraction * 100:F2} %";
             if (showPerformance) telemetry.text += $"   ·   {fps:F0} FPS";
             crewStatus.text = mining.Crew.Paired ? $"{mining.Crew.Status}    ·    Partner trägt {mining.Crew.PartnerLoad/unit} m³" : mining.Crew.Status;
             crewButton.text = mining.Crew.Hosting || mining.Crew.IsGuest ? "Trennen" : "Crew hosten";
@@ -275,7 +335,7 @@ namespace PlanetHarvest.UI
             title.text = contract == null ? "Freier Abbau" : contract.Title;
             instruction.text = contract == null ? "Weitere Lieferungen bringen Credits." : Requirements(cargo, contract);
             float share = contract == null ? 1 : (float)contracts.CurrentProgress / contract.RequiredVolume;
-            bar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 168f * share);
+            bar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(8, ContractBarWidth * share));
             progress.text = contract == null ? $"{contracts.Count} / {contracts.Count}"
                 : $"{contracts.CurrentProgress / unit} / {contract.RequiredVolume / unit} m³";
             stone.text = $"Guthaben    {cargo.Credits} Credits";
@@ -284,7 +344,7 @@ namespace PlanetHarvest.UI
             beltTool.text = MiningTools.Spec(last.active).Name;
             for (int i = 0; i < outlines.Length; i++)
             {
-                outlines[i].color = i == last.slot ? Mint : Slate;
+                outlines[i].color = i == last.slot ? (Color)UiKit.Selection : UiKit.NavyLight;
                 if (i > 0) quantities[i].text = (pack.AmountOf(Materials[i]) / unit).ToString();
             }
             if (last.shop) hint.text = "E   Werkzeugstation öffnen";
@@ -317,6 +377,88 @@ namespace PlanetHarvest.UI
             else if (last.target != MaterialId.None)
                 hint.text = last.slot == 0 ? $"LMB   {last.target.Name()} abbauen" : "1   Werkzeug ausrüsten";
             else hint.text = "LMB  Bohren    ·    R  Form wechseln    ·    E  Verladen";
+        }
+
+        private long CheapestUpgrade()
+        {
+            var upgrades = mining.Equipment.Upgrades;
+            long cheapest = long.MaxValue;
+            for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
+                if (!upgrades.IsMaxed((UpgradeAxis)i)) cheapest = System.Math.Min(cheapest, upgrades.NextPrice((UpgradeAxis)i));
+            return cheapest;
+        }
+
+        private int UpgradesBought()
+        {
+            int bought = 0;
+            for (int i = 0; i < UpgradeCatalog.AxisCount; i++) bought += mining.Equipment.Upgrades.Level((UpgradeAxis)i);
+            return bought;
+        }
+
+        /// <summary>Bar with icon and value; returns the fill image.</summary>
+        private Image Gauge(RectTransform parent, int y, Color32 color, out TextMeshProUGUI value)
+        {
+            var badge = Box(parent, 0, y, 34, 32, UiKit.Navy);
+            UiKit.Round(badge, 16);
+            var gem = Panel(badge.rectTransform, "Symbol", new Vector2(.5f,.5f), Vector2.zero, new Vector2(13,13), color);
+            gem.localRotation = Quaternion.Euler(0,0,45);
+            var track = Box(parent, 40, y + 6, (int)GaugeWidth, 20, UiKit.Navy);
+            UiKit.Round(track, 10);
+            var fill = Box(parent, 40, y + 6, (int)GaugeWidth, 20, color);
+            UiKit.Round(fill, 10);
+            value = Label(parent, 52, y + 6, (int)GaugeWidth - 16, 20, 14, Paper, true);
+            return fill;
+        }
+
+        private void BuildCompass(RectTransform root)
+        {
+            compass = Rect(root, "Kompass", new Vector2(.5f, 1), new Vector2(0, -16), new Vector2(CompassHalfWidth * 2, 30));
+            var line = Panel(compass, "Linie", new Vector2(.5f, .5f), new Vector2(0, -2), new Vector2(CompassHalfWidth * 2, 2), new Color32(246,244,222,150));
+            line.GetComponent<Image>().raycastTarget = false;
+            var marker = Label(compass, (int)CompassHalfWidth - 8, -14, 16, 14, 13, UiKit.Selection, true, TextAlignmentOptions.Center);
+            marker.text = "▼";
+            for (int i = 0; i < compassMarks.Length; i++)
+            {
+                bool cardinal = i % 2 == 0;
+                var mark = Label(compass, 0, 2, 40, 24, cardinal ? 19 : 13, i == 0 ? (Color)UiKit.Selection : (Color)Paper, cardinal,
+                    TextAlignmentOptions.Center);
+                mark.text = CompassNames[i];
+                compassMarks[i] = mark.rectTransform;
+            }
+        }
+
+        /// <summary>Heading on the sphere: north is the planet axis projected into the local horizon.</summary>
+        private void UpdateCompass()
+        {
+            if (!compass || mining == null || mining.Planet == null) return;
+            var view = Camera.main;
+            if (!view) return;
+            Vector3 up = (view.transform.position - mining.Planet.transform.position).normalized;
+            Vector3 north = Vector3.ProjectOnPlane(mining.Planet.transform.up, up);
+            if (north.sqrMagnitude < 1e-4f) north = Vector3.ProjectOnPlane(mining.Planet.transform.forward, up);
+            Vector3 facing = Vector3.ProjectOnPlane(view.transform.forward, up);
+            if (facing.sqrMagnitude < 1e-4f) return;
+            float heading = Vector3.SignedAngle(north, facing, up);
+            for (int i = 0; i < compassMarks.Length; i++)
+            {
+                float offset = Mathf.DeltaAngle(heading, i * 45f) / 90f * CompassHalfWidth;
+                bool shown = Mathf.Abs(offset) < CompassHalfWidth - 12;
+                compassMarks[i].gameObject.SetActive(shown);
+                if (shown) compassMarks[i].anchoredPosition = new Vector2(CompassHalfWidth + offset - 20, -2);
+            }
+        }
+
+        private void BuildCrosshair(RectTransform root)
+        {
+            var centre = new Vector2(.5f, .5f);
+            Panel(root, "Visier", centre, Vector2.zero, new Vector2(4, 4), Paper);
+            for (int i = 0; i < 4; i++)
+            {
+                var dash = Panel(root, "Visierbogen", centre, Vector2.zero, new Vector2(9, 3), Paper);
+                dash.localRotation = Quaternion.Euler(0, 0, 45 + i * 90);
+                dash.anchoredPosition = (Vector2)(dash.localRotation * Vector3.right) * 13;
+                dash.localRotation *= Quaternion.Euler(0, 0, 90);
+            }
         }
 
         private string BeamStatus()

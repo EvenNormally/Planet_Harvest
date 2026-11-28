@@ -116,6 +116,7 @@ namespace PlanetHarvest.Mining
 
         private void OnDestroy()
         {
+            Time.timeScale = 1;
             if (Workshop) Destroy(Workshop.gameObject);
             if (Elevator) Destroy(Elevator.gameObject);
             if (Beams) Destroy(Beams.gameObject);
@@ -127,9 +128,17 @@ namespace PlanetHarvest.Mining
 
         public void CloseMenu() => SetMenu(FieldMenu.Closed);
 
+        /// <summary>Opens a menu from UI buttons (pause, title, settings).</summary>
+        public void OpenMenu(FieldMenu menu) => SetMenu(menu);
+
+        /// <summary>Solo games freeze while pause or title is open; a connected crew keeps running (design ch. 11).</summary>
+        public bool FreezesTime(FieldMenu menu) =>
+            (menu == FieldMenu.Pause || menu == FieldMenu.Title) && (Crew == null || !Crew.Paired);
+
         private void SetMenu(FieldMenu menu)
         {
             Menu = menu;
+            Time.timeScale = FreezesTime(menu) ? 0 : 1;
             player.SetMenuOpen(menu != FieldMenu.Closed);
             Equipment.gameObject.SetActive(menu == FieldMenu.Closed);
         }
@@ -257,10 +266,16 @@ namespace PlanetHarvest.Mining
                 SetMenu(Menu == FieldMenu.Settings ? FieldMenu.Closed : FieldMenu.Settings);
                 return;
             }
+            bool pausePressed = keys?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true;
+            if (Menu == FieldMenu.Closed && pausePressed)
+            {
+                SetMenu(FieldMenu.Pause);
+                return;
+            }
             if (Menu != FieldMenu.Closed)
             {
                 if (hud && hud.EditingAddress && keys?.escapeKey.wasPressedThisFrame != true) return;
-                if (inventoryPressed || keys?.escapeKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true)
+                if (inventoryPressed || pausePressed || pad?.buttonEast.wasPressedThisFrame == true)
                     CloseMenu();
                 else if (keys != null)
                 {

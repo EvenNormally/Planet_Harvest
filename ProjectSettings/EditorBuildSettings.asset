@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Game/Scenes/PlanetHarvest_Boot.unity
+    guid: d1fd9babe94651d4793b4308bf4b0352
+  - enabled: 1
     path: Assets/_Game/Scenes/PlanetHarvest_Earth.unity
     guid: 74194b45eac37da419bcb90f3c01406a
   m_configObjects:

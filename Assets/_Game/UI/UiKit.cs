@@ -12,6 +12,49 @@ namespace PlanetHarvest.UI
         public static readonly Color32 Paper = new Color32(246, 244, 222, 255);
         public static readonly Color32 Muted = new Color32(186, 204, 200, 255);
         public static readonly Color32 Mint = new Color32(128, 229, 190, 255);
+        /// <summary>Art bible UI colours: navy panel, warm yellow selection.</summary>
+        public static readonly Color32 Navy = new Color32(28, 33, 64, 228);
+        public static readonly Color32 NavyLight = new Color32(48, 56, 98, 240);
+        public static readonly Color32 Selection = new Color32(255, 210, 63, 255);
+
+        private static Sprite rounded;
+
+        /// <summary>White rounded rectangle (radius 12 px) for 9-sliced panels, generated once at runtime.</summary>
+        public static Sprite Rounded
+        {
+            get
+            {
+                if (rounded) return rounded;
+                const int size = 48, radius = 12;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    name = "UI Rundung", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+                };
+                var pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = Mathf.Max(0, Mathf.Max(radius - x - .5f, x + .5f - (size - radius)));
+                    float dy = Mathf.Max(0, Mathf.Max(radius - y - .5f, y + .5f - (size - radius)));
+                    float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + .5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255));
+                }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                rounded = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100, 0,
+                    SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+                rounded.name = "UI Rundung";
+                return rounded;
+            }
+        }
+
+        /// <summary>Gives an image the rounded 9-sliced look; small bars keep a proportionally smaller radius.</summary>
+        public static void Round(Image image, float radius = 12)
+        {
+            image.sprite = Rounded;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 12f / Mathf.Max(1, radius);
+        }
 
         public static RectTransform Panel(RectTransform parent, string name, Vector2 size, Color color)
         {

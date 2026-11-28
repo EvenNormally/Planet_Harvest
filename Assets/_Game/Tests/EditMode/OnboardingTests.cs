@@ -1,0 +1,25 @@
+using NUnit.Framework;
+using PlanetHarvest.Progression;
+
+namespace PlanetHarvest.Tests
+{
+    public class OnboardingTests
+    {
+        private static string Step(long carried = 0, long lift = 0, long delivered = 0, int contracts = 0, long credits = 0,
+            int upgrades = 0, bool beam = false, bool hopper = false) =>
+            Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, hopper));
+
+        [Test]
+        public void GuidesThroughTheCoreLoopInOrder()
+        {
+            StringAssert.Contains("LMB", Step());
+            StringAssert.Contains("Space Elevator", Step(carried: 3));
+            StringAssert.Contains("Orbit", Step(lift: 5));
+            StringAssert.Contains("Landevertrag", Step(delivered: 10));
+            StringAssert.Contains("Sammle Credits", Step(delivered: 32, contracts: 1, credits: 5));
+            StringAssert.Contains("Upgrade kaufen", Step(delivered: 32, contracts: 1, credits: 25));
+            StringAssert.Contains("Sammeltrichter", Step(delivered: 32, contracts: 1, upgrades: 1, beam: true));
+            Assert.IsNull(Step(delivered: 32, contracts: 1, upgrades: 1, beam: true, hopper: true), "Basics done: no more nagging");
+        }
+    }
+}
