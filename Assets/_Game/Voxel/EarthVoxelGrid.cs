@@ -44,6 +44,17 @@ namespace PlanetHarvest.Voxel
         public MaterialId MaterialAt(Vector3Int p) => Contains(p) ? (MaterialId)materials[Index(p)] : MaterialId.None;
         private float Density(Vector3Int p) => Contains(p) ? densities[Index(p)] : -1;
 
+        /// <summary>
+        /// Current solidity without a hash lookup: removed cells carry a negative density (see SetRemoved), so a
+        /// cell is solid exactly when it was originally solid and its density is still positive.
+        /// </summary>
+        public bool IsSolid(Vector3Int p)
+        {
+            if (!Contains(p)) return false;
+            int i = Index(p);
+            return materials[i] != 0 && densities[i] > 0;
+        }
+
         public void SetRemoved(Vector3Int cell, bool removed)
         {
             densities[Index(cell)] = removed ? -.75f : field.Density((Vector3)cell + Vector3.one * .5f);
@@ -75,6 +86,27 @@ namespace PlanetHarvest.Voxel
                 if ((i & 4) == 0) Accumulate(cell, Vector3Int.forward, value, ref sum, ref crossings);
             }
             return crossings == 0 ? (Vector3)corner : sum / crossings;
+        }
+
+        /// <summary>
+        /// Outward surface normal at a cell corner from the density gradient of the eight surrounding cells.
+        /// Falls back to the radial direction where the field is locally flat (e.g. fully enclosed corners).
+        /// </summary>
+        public Vector3 CornerNormal(Vector3Int corner)
+        {
+            Vector3 gradient = Vector3.zero;
+            Vector3Int start = corner - Vector3Int.one;
+            for (int i = 0; i < 8; i++)
+            {
+                var offset = new Vector3Int(i & 1, (i >> 1) & 1, i >> 2);
+                // Clamp so a single deep sample cannot dominate the corner's direction.
+                float value = Mathf.Clamp(Density(start + offset), -1, 1);
+                gradient += new Vector3(offset.x * 2 - 1, offset.y * 2 - 1, offset.z * 2 - 1) * value;
+            }
+            // Density is positive inside, so the outward normal points down the gradient.
+            Vector3 normal = -gradient;
+            float length = normal.magnitude;
+            return length > 1e-4f ? normal / length : ((Vector3)corner).normalized;
         }
 
         private void Accumulate(Vector3Int cell, Vector3Int axis, float from, ref Vector3 sum, ref int crossings)

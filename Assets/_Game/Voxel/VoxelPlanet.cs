@@ -43,8 +43,9 @@ namespace PlanetHarvest.Voxel
             if (editorPreview != null) editorPreview.SetActive(false);
             Earth = earthSettings != null ? earthSettings.CreateField() : null;
             terrainMaterials = Earth != null ? new[] { material, stoneMaterial, ironMaterial,
-                OreFinish("Kupfererz", new Color(.10f,.32f,.29f), new Color(.96f,.58f,.29f)),
-                OreFinish("Quarz", new Color(.32f,.24f,.46f), new Color(.86f,.8f,.98f)) }
+                // Ore colours match the HUD chips: copper turquoise, iron orange, quartz/crystal magenta.
+                OreFinish("Kupfererz", new Color(.36f,.40f,.52f), new Color(.20f,.86f,.88f)),
+                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f)) }
                 : new[] { material, stoneMaterial != null ? stoneMaterial : material };
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
             int min = Mathf.FloorToInt(-Data.Radius / (float)Data.CellsPerChunk);
@@ -140,21 +141,85 @@ namespace PlanetHarvest.Voxel
             return Vector3Int.FloorToInt(transform.InverseTransformPoint(hit.point - hit.normal * 0.01f) / CellSize);
         }
 
+        // Rebuild scratch buffers: reused for every chunk so meshing does not allocate per rebuild.
+        private readonly List<Vector3> meshVertices = new List<Vector3>(4096);
+        private readonly List<Vector3> meshNormals = new List<Vector3>(4096);
+        private readonly List<Vector2> meshUv = new List<Vector2>(4096);
+        private readonly List<Color32> meshColors = new List<Color32>(4096);
+        private List<int>[] meshIndices;
+        private List<Vector3Int>[] meshCells;
+        // Per-chunk corner cache: every surface corner is shared by up to twelve quads.
+        private Vector3[] cornerPositions, cornerNormals;
+        private int[] cornerStamps;
+        private int cornerStamp, cornerSpan;
+        private readonly int[] cornerQuad = new int[4];
+        private Vector3Int cornerOrigin;
+        /// <summary>Share of the smooth density normal in the shading normal; the rest keeps the low-poly facet.</summary>
+        private const float SmoothShading = 0.78f;
+        private static readonly Vector3[] FaceU = new Vector3[6], FaceV = new Vector3[6];
+
+        static VoxelPlanet()
+        {
+            for (int i = 0; i < Directions.Length; i++)
+            {
+                Vector3 n = Directions[i];
+                FaceU[i] = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
+                FaceV[i] = Vector3.Cross(n, FaceU[i]);
+            }
+        }
+
+        private void PrepareBuffers()
+        {
+            if (meshIndices != null && meshIndices.Length == terrainMaterials.Length) return;
+            meshIndices = new List<int>[terrainMaterials.Length];
+            meshCells = new List<Vector3Int>[terrainMaterials.Length];
+            for (int i = 0; i < meshIndices.Length; i++)
+            {
+                meshIndices[i] = new List<int>(2048);
+                meshCells[i] = new List<Vector3Int>(1024);
+            }
+            cornerSpan = Data.CellsPerChunk + 1;
+            int corners = cornerSpan * cornerSpan * cornerSpan;
+            cornerPositions = new Vector3[corners];
+            cornerNormals = new Vector3[corners];
+            cornerStamps = new int[corners];
+        }
+
+        private int Corner(Vector3Int corner)
+        {
+            Vector3Int local = corner - cornerOrigin;
+            int slot = (local.x * cornerSpan + local.y) * cornerSpan + local.z;
+            if (cornerStamps[slot] == cornerStamp) return slot;
+            cornerStamps[slot] = cornerStamp;
+            cornerPositions[slot] = SurfaceVertex(corner);
+            cornerNormals[slot] = Earth != null ? Data.SurfaceNormal(corner) : Vector3.zero;
+            return slot;
+        }
+
         private void Rebuild(Vector3Int key)
         {
             MeshRebuilds++;
-            var vertices = new List<Vector3>();
-            var colors = Earth != null ? new List<Color32>() : null;
-            var normals = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var indices = new List<int>[terrainMaterials.Length];
-            var cells = new List<Vector3Int>[indices.Length];
+            PrepareBuffers();
+            var vertices = meshVertices;
+            var normals = meshNormals;
+            var uv = meshUv;
+            var colors = Earth != null ? meshColors : null;
+            var indices = meshIndices;
+            var cells = meshCells;
+            vertices.Clear(); normals.Clear(); uv.Clear(); meshColors.Clear();
             for (int i = 0; i < indices.Length; i++)
             {
-                indices[i] = new List<int>();
-                cells[i] = new List<Vector3Int>();
+                indices[i].Clear();
+                cells[i].Clear();
             }
             Vector3Int start = key * Data.CellsPerChunk;
+            cornerOrigin = start;
+            if (++cornerStamp == int.MaxValue)
+            {
+                System.Array.Clear(cornerStamps, 0, cornerStamps.Length);
+                cornerStamp = 1;
+            }
+            var quad = cornerQuad;
             for (int x = 0; x < Data.CellsPerChunk; x++)
             for (int y = 0; y < Data.CellsPerChunk; y++)
             for (int z = 0; z < Data.CellsPerChunk; z++)
@@ -169,32 +234,45 @@ namespace PlanetHarvest.Voxel
                 };
                 var faceTriangles = indices[layer];
                 var faceOwners = cells[layer];
-                foreach (var direction in Directions)
+                float depth = 0;
+                bool depthKnown = false;
+                for (int d = 0; d < Directions.Length; d++)
                 {
+                    Vector3Int direction = Directions[d];
                     if (Data.IsSolid(cell + direction)) continue;
                     Vector3 n = direction;
-                    Vector3 u = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
-                    Vector3 v = Vector3.Cross(n, u);
+                    Vector3 u = FaceU[d];
+                    Vector3 v = FaceV[d];
                     Vector3 centre = (Vector3)cell + Vector3.one * 0.5f + n * 0.5f;
                     int index = vertices.Count;
-                    vertices.Add(SurfaceVertex(centre - u * 0.5f - v * 0.5f));
-                    vertices.Add(SurfaceVertex(centre + u * 0.5f - v * 0.5f));
-                    vertices.Add(SurfaceVertex(centre + u * 0.5f + v * 0.5f));
-                    vertices.Add(SurfaceVertex(centre - u * 0.5f + v * 0.5f));
-                    bool exterior = Earth == null && settings.RoundedSurface && !Data.IsOriginalSolid(cell + direction);
+                    // Quad corners are integer lattice points: centre ± u/2 ± v/2.
+                    quad[0] = Corner(Vector3Int.RoundToInt(centre - u * 0.5f - v * 0.5f));
+                    quad[1] = Corner(Vector3Int.RoundToInt(centre + u * 0.5f - v * 0.5f));
+                    quad[2] = Corner(Vector3Int.RoundToInt(centre + u * 0.5f + v * 0.5f));
+                    quad[3] = Corner(Vector3Int.RoundToInt(centre - u * 0.5f + v * 0.5f));
+                    for (int i = 0; i < 4; i++) vertices.Add(cornerPositions[quad[i]]);
+                    bool originalFace = !Data.IsOriginalSolid(cell + direction);
+                    bool exterior = Earth == null && settings.RoundedSurface && originalFace;
                     Vector3 faceNormal = Vector3.Cross(vertices[index + 1] - vertices[index], vertices[index + 2] - vertices[index]).normalized;
-                    if (colors != null)
+                    if (colors != null && !depthKnown)
                     {
-                        float depth = Earth.Depth(centre);
-                        bool turf = resource == MaterialId.Soil && depth < 1
-                            && !Data.IsOriginalSolid(cell + direction) && Vector3.Dot(faceNormal, centre.normalized) > 0.48f;
-                        Color32 color = new Color(turf ? 1 : 0, Mathf.Clamp01(depth / 8), 0, 1);
-                        for (int i = 0; i < 4; i++) colors.Add(color);
+                        depth = Earth.Depth((Vector3)cell + Vector3.one * 0.5f);
+                        depthKnown = true;
                     }
                     for (int i = 0; i < 4; i++)
                     {
                         Vector3 vertex = vertices[index + i];
-                        normals.Add(exterior ? vertex.normalized : faceNormal);
+                        Vector3 normal;
+                        if (colors != null)
+                        {
+                            normal = Vector3.Lerp(faceNormal, cornerNormals[quad[i]], SmoothShading).normalized;
+                            // Turf follows the smoothed normal so grass edges curve instead of zig-zagging per cell.
+                            bool turf = resource == MaterialId.Soil && depth < 1 && originalFace
+                                && Vector3.Dot(normal, vertex.normalized) > 0.42f;
+                            colors.Add(new Color(turf ? 1 : 0, Mathf.Clamp01(depth / 8), 0, 1));
+                        }
+                        else normal = exterior ? vertex.normalized : faceNormal;
+                        normals.Add(normal);
                         // Project in planet-local metres so neighbouring chunks share the same tile origin.
                         uv.Add(new Vector2(Vector3.Dot(vertex, u), Vector3.Dot(vertex, v)) * (CellSize / 2f));
                     }
@@ -215,10 +293,12 @@ namespace PlanetHarvest.Voxel
             }
             Mesh mesh = filter.sharedMesh;
             var collider = filter.GetComponent<MeshCollider>();
-            // Raycast triangleIndex traverses the submeshes in index order.
-            var owners = cells[0];
-            for (int i = 1; i < cells.Length; i++) owners.AddRange(cells[i]);
-            triangleCells[collider] = owners;
+            // Raycast triangleIndex traverses the submeshes in index order. The owner list belongs to the
+            // collider and is reused across rebuilds of the same chunk.
+            if (!triangleCells.TryGetValue(collider, out var owners))
+                triangleCells[collider] = owners = new List<Vector3Int>(1024);
+            owners.Clear();
+            for (int i = 0; i < cells.Length; i++) owners.AddRange(cells[i]);
             collider.sharedMesh = null;
             mesh.Clear();
             mesh.SetVertices(vertices);
@@ -230,6 +310,8 @@ namespace PlanetHarvest.Voxel
             mesh.RecalculateBounds();
             if (owners.Count > 0) collider.sharedMesh = mesh;
         }
+
+        private Vector3 SurfaceVertex(Vector3Int corner) => SurfaceVertex((Vector3)corner);
 
         private Vector3 SurfaceVertex(Vector3 vertex) => Earth != null || settings.RoundedSurface
             ? Data.RoundSurfaceVertex(vertex) : vertex;

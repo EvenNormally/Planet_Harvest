@@ -24,6 +24,6 @@ Material:
     m_Floats:
     - _Layer: 2
     m_Colors:
-    - _Ground: {r: 0.34, g: 0.21, b: 0.16, a: 1}
-    - _Mark: {r: 0.94, g: 0.53, b: 0.18, a: 1}
+    - _Ground: {r: 0.44, g: 0.36, b: 0.52, a: 1}
+    - _Mark: {r: 1, g: 0.62, b: 0.14, a: 1}
   m_BuildTextureStacks: []

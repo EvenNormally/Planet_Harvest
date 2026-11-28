@@ -43,8 +43,13 @@ namespace PlanetHarvest.Voxel
         public bool IsOriginalSolid(Vector3Int cell) => earth != null
             ? earth.MaterialAt(cell) != MaterialId.None
             : ((Vector3)cell + Vector3.one * 0.5f).sqrMagnitude <= Radius * Radius;
-        public bool IsSolid(Vector3Int cell) => IsOriginalSolid(cell) && !removed.Contains(cell);
-        public MaterialId MaterialAt(Vector3Int cell) => removed.Contains(cell) ? MaterialId.None : OriginalMaterial(cell);
+        // The Earth grid mirrors every removal in its density array, so both queries skip the hash set there.
+        public bool IsSolid(Vector3Int cell) => earth != null
+            ? earth.IsSolid(cell)
+            : IsOriginalSolid(cell) && !removed.Contains(cell);
+        public MaterialId MaterialAt(Vector3Int cell) => earth != null
+            ? (earth.IsSolid(cell) ? earth.MaterialAt(cell) : MaterialId.None)
+            : removed.Contains(cell) ? MaterialId.None : OriginalMaterial(cell);
 
         internal MaterialId OriginalMaterial(Vector3Int cell)
         {
@@ -85,6 +90,10 @@ namespace PlanetHarvest.Voxel
             // Only the original outer boundary is rounded; underground excavation stays volumetric.
             return solid && air ? vertex.normalized * Radius : vertex;
         }
+
+        /// <summary>Smooth outward normal at a cell corner; radial on the analytic test sphere.</summary>
+        public Vector3 SurfaceNormal(Vector3Int corner) =>
+            earth != null ? earth.CornerNormal(corner) : ((Vector3)corner).normalized;
 
         public bool IsSurfaceChunk(Vector3Int key)
         {

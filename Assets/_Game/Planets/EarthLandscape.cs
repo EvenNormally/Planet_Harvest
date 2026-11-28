@@ -34,6 +34,7 @@ namespace PlanetHarvest.Planets
             sky = new Material(Resources.Load<Shader>("EarthSky"));
             var sun = RenderSettings.sun;
             if (!sun) sun = FindFirstObjectByType<Light>();
+            PlanetAtmosphere.Apply(sun);
             sky.SetVector("_SunDirection", sun ? -sun.transform.forward : Vector3.up);
             var backdrop = view.gameObject.AddComponent<Skybox>();
             backdrop.material = sky;
