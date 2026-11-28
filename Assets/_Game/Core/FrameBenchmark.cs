@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using PlanetHarvest.Mining;
+using UnityEngine;
+
+namespace PlanetHarvest.Core
+{
+    /// <summary>
+    /// Real frame-time measurement in a player build with rendering: start the game with <c>-ph-benchmark</c>.
+    /// It skips the title, digs a crater ring around the spawn every 0.15 s (terrain rebuilds, particles), pans
+    /// the camera, records 20 s of unscaled frame times after a 5 s warm-up, writes
+    /// <c>benchmark.txt</c> next to the save games and quits. Inactive without the switch.
+    /// </summary>
+    public sealed class FrameBenchmark : MonoBehaviour
+    {
+        public const string Switch = "-ph-benchmark";
+        private const float WarmUp = 5, Duration = 20, DigInterval = .15f;
+        private readonly List<float> frames = new List<float>(4096);
+        private EarthMining mining;
+        private HarvestInventory sink;
+        private float started, nextDig;
+        private int digs, cellsMined, startRebuilds;
+        private double startRebuildMs;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Install()
+        {
+            if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == Switch)) return;
+            DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
+        }
+
+        private void Update()
+        {
+            if (!mining)
+            {
+                mining = FindFirstObjectByType<EarthMining>();
+                if (!mining) return;
+                started = Time.unscaledTime;
+                sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
+            }
+            if (mining.Menu != FieldMenu.Closed) mining.CloseMenu();
+            float elapsed = Time.unscaledTime - started;
+            var view = Camera.main;
+            if (view) view.transform.Rotate(0, 18 * Time.unscaledDeltaTime, 0, Space.Self);
+            if (elapsed >= WarmUp && frames.Count == 0)
+            {
+                startRebuilds = mining.Planet.MeshRebuilds;
+                startRebuildMs = mining.Planet.RebuildMilliseconds;
+            }
+            if (elapsed >= WarmUp) frames.Add(Time.unscaledDeltaTime * 1000);
+            if (Time.unscaledTime >= nextDig) Dig();
+            if (elapsed >= WarmUp + Duration) Finish();
+        }
+
+        /// <summary>Removes a small sphere of cells on a ring around the spawn, like a player drilling.</summary>
+        private void Dig()
+        {
+            nextDig = Time.unscaledTime + DigInterval;
+            var planet = mining.Planet;
+            float angle = digs * .55f;
+            digs++;
+            Vector3 up = planet.Earth.SpawnDirection;
+            Vector3 side = Vector3.Cross(up, Vector3.right).normalized;
+            Vector3 other = Vector3.Cross(up, side);
+            Vector3 direction = (up * planet.Earth.Radius + (side * Mathf.Cos(angle) + other * Mathf.Sin(angle)) * 9).normalized;
+            Vector3 centre = direction * (planet.Earth.SurfaceRadius(direction) - 1 - (digs / 12) % 4);
+            Vector3Int middle = Vector3Int.FloorToInt(centre);
+            for (int x = -2; x <= 2; x++)
+            for (int y = -2; y <= 2; y++)
+            for (int z = -2; z <= 2; z++)
+            {
+                if (x * x + y * y + z * z > 5) continue;
+                if (planet.TryMine(sink, middle + new Vector3Int(x, y, z), out _)) cellsMined++;
+            }
+        }
+
+        private void Finish()
+        {
+            enabled = false;
+            var sorted = new List<float>(frames);
+            sorted.Sort();
+            float Pct(float p) => sorted.Count == 0 ? 0 : sorted[Mathf.Clamp(Mathf.CeilToInt(p * sorted.Count) - 1, 0, sorted.Count - 1)];
+            float total = 0;
+            foreach (var f in frames) total += f;
+            float mean = frames.Count > 0 ? total / frames.Count : 0;
+            int rebuilds = mining.Planet.MeshRebuilds - startRebuilds;
+            double rebuildMs = mining.Planet.RebuildMilliseconds - startRebuildMs;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            var text = new StringBuilder();
+            text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
+            text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
+                $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
+            text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m).");
+            text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +
+                $"Median {Pct(.5f).ToString("F2", c)} · P95 {Pct(.95f).ToString("F2", c)} · P99 {Pct(.99f).ToString("F2", c)} · Max {Pct(1).ToString("F2", c)} ms");
+            text.AppendLine($"Frames über 16,7 ms: {sorted.FindAll(f => f > 1000f / 60).Count}");
+            text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
+            string path = Path.Combine(Application.persistentDataPath, "benchmark.txt");
+            File.WriteAllText(path, text.ToString());
+            Debug.Log("[Benchmark] " + text);
+            Application.Quit();
+        }
+    }
+}
