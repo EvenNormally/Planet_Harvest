@@ -101,7 +101,7 @@ namespace PlanetHarvest.Mining
             Robot.Initialize(planet, Elevator.Freight, Beams, Elevator.RobotSettings, IsFoundation, NearBase, Elevator.Models);
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
-            landscape.Populate(planet, view);
+            landscape.Populate(planet, view, Elevator.Models);
             Pump = new GameObject("Pumpstation").AddComponent<PumpStation>();
             Pump.transform.SetParent(planet.transform.parent, false);
             Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.LakeSurface, Elevator.Models);

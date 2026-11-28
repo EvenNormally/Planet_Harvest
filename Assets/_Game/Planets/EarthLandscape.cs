@@ -20,11 +20,12 @@ namespace PlanetHarvest.Planets
         public int HarvestedCount => harvested.Count;
         public IEnumerable<Vector3Int> PlantKeys => trees.Keys;
         public Transform Mushroom { get; private set; }
+        public PlanetDecoration Decoration { get; private set; }
         public int ConfettiPops { get; private set; }
         private Mining.MiningDebris confetti;
         private float squash;
 
-        public void Populate(VoxelPlanet moon, Camera camera)
+        public void Populate(VoxelPlanet moon, Camera camera, ModelLibrary models = null)
         {
             planet = moon;
             view = camera;
@@ -58,6 +59,9 @@ namespace PlanetHarvest.Planets
                 Plant((EarthPlanetField.LakeDirection * moon.Earth.Radius + offset).normalized, i);
             }
             PlaceMushroom(moon.Earth);
+            Decoration = new GameObject("Dekoration").AddComponent<PlanetDecoration>();
+            Decoration.transform.SetParent(transform, false);
+            Decoration.Scatter(moon, models, IsReserved);
             planet.CellMined += RemoveUnsupportedTree;
             planet.CellRestored += RestoreTree;
         }
@@ -112,8 +116,7 @@ namespace PlanetHarvest.Planets
         {
             var field = planet.Earth;
             Vector3 point = normal * field.SurfaceRadius(normal);
-            if ((normal - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 ||
-                (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16)) return;
+            if (IsReserved(point)) return;
             var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
             if (!Physics.Raycast(ray, out var hit, 23) || hit.collider.GetComponentInParent<VoxelPlanet>() != planet ||
                 Vector3.Dot(hit.normal, -ray.direction) < .7f) return;
@@ -124,6 +127,15 @@ namespace PlanetHarvest.Planets
             tree.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0,index * 37,0);
             tree.transform.localScale = Vector3.one * (.72f + .13f * (index % 6));
             trees.Add(cell, tree);
+        }
+
+        /// <summary>Lake basin and the landing base stay free of plants and decoration (planet-local point).</summary>
+        public bool IsReserved(Vector3 point)
+        {
+            var field = planet.Earth;
+            Vector3 normal = point.normalized;
+            return (normal - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 ||
+                (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16);
         }
 
         public bool IsPlant(Vector3Int key) => trees.ContainsKey(key);

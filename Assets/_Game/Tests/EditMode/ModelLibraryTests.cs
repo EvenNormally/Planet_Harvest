@@ -49,6 +49,21 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void EveryPropIsAssignedStandsOnItsFootAndCarriesVertexColours()
+        {
+            var library = Library();
+            foreach (PropModel model in Enum.GetValues(typeof(PropModel)))
+            {
+                var mesh = library.PropMesh(model);
+                Assert.NotNull(mesh, model.ToString());
+                Assert.Greater(mesh.colors32.Length, 0, $"{model} has no vertex colours");
+                var bounds = Bounds(library.Prop(model));
+                Assert.That(bounds.min.y, Is.InRange(-.15f, .1f), $"{model}: origin at the foot");
+                Assert.That(bounds.size.y, Is.InRange(.3f, 2f), $"{model}: height in metres");
+            }
+        }
+
+        [Test]
         public void ModelsUseMetresYUpAndFaceForward()
         {
             var library = Library();

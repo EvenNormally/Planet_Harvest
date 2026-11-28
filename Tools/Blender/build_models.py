@@ -28,6 +28,12 @@ PALETTE = {
     "copper": (0.88, 0.52, 0.25), "iron": (0.67, 0.28, 0.18), "quartz": (0.90, 0.88, 1.00),
     "glass": (0.70, 0.88, 1.00), "water": (0.33, 0.62, 0.95), "white": (0.95, 0.95, 0.92),
     "frame": (0.22, 0.32, 0.36), "ivory": (0.93, 0.89, 0.74),
+    # Vertical-slice palette (Docs/Art/ART_BIBLE.md)
+    "beige": (0.91, 0.82, 0.65), "petrol": (0.12, 0.61, 0.61), "hazard": (1.00, 0.79, 0.24),
+    "magenta": (0.97, 0.42, 0.86), "plum": (0.36, 0.25, 0.45), "screen": (0.45, 0.95, 1.00),
+    "cream": (0.96, 0.90, 0.78), "cap_orange": (0.98, 0.64, 0.27), "cap_red": (0.93, 0.42, 0.44),
+    "stem_violet": (0.62, 0.40, 0.62), "blade": (0.30, 0.70, 0.33), "blade_teal": (0.22, 0.62, 0.48),
+    "rock": (0.66, 0.58, 0.80), "rock_dark": (0.52, 0.45, 0.66), "cyan": (0.24, 0.84, 0.90),
 }
 
 
@@ -54,8 +60,8 @@ def paint(obj, color):
     mesh.color_attributes.active_color = attr
 
 
-def part(name, shape, position, size, color, rotation=(0, 0, 0), vertices=8, top=0.0):
-    """Adds a primitive; size is the full extent along Unity x, y, z."""
+def part(name, shape, position, size, color, rotation=(0, 0, 0), vertices=8, top=0.0, bevel=0.0):
+    """Adds a primitive; size is the full extent along Unity x, y, z. `bevel` rounds edges (metres)."""
     loc = B(position)
     rot = tuple(math.radians(r) for r in rotation)
     if shape == "cube":
@@ -74,6 +80,12 @@ def part(name, shape, position, size, color, rotation=(0, 0, 0), vertices=8, top
     obj.name = name
     obj.scale = S(size)
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    if bevel > 0:
+        modifier = obj.modifiers.new("Fase", 'BEVEL')
+        modifier.width = bevel
+        modifier.segments = 2
+        modifier.limit_method = 'ANGLE'
+        bpy.ops.object.modifier_apply(modifier=modifier.name)
     paint(obj, color)
     return obj
 
@@ -119,19 +131,42 @@ def export(name):
 # ---------------------------------------------------------------- models
 
 def hand_drill():
+    """Chunky alien mining drill after the reference: petrol body, beige armour, hazard stripes, ribbed violet
+    barrel with a magenta glow ring. Origin at the grip, bit along +Z, rotating part named Spindel."""
     r = root("HandDrill")
     body = [
-        part("Griff", "cube", (0, -0.08, 0), (0.063, 0.20, 0.085), "graphite"),
-        part("Motor", "cube", (0, 0.07, 0.02), (0.15, 0.145, 0.24), "mint"),
-        part("Motorschutz", "cube", (0, 0.13, -0.035), (0.165, 0.05, 0.19), "orange"),
-        part("Bügel", "cube", (0, 0.19, -0.025), (0.035, 0.03, 0.125), "graphite"),
-        part("Anzeige", "cube", (0.078, 0.072, -0.025), (0.009, 0.044, 0.067), "turquoise"),
-        part("Bohrfutter", "cylinder", (0, 0.07, 0.14), (0.127, 0.127, 0.033), "orange", rotation=(90, 0, 0)),
+        part("Gehäuse", "cube", (0, 0.07, 0.0), (0.17, 0.16, 0.26), "petrol", bevel=0.022),
+        part("Panzer oben", "cube", (0, 0.155, -0.02), (0.18, 0.035, 0.21), "beige", bevel=0.012),
+        part("Panzer außen", "cube", (0.089, 0.06, -0.03), (0.022, 0.11, 0.17), "beige", bevel=0.008),
+        part("Panzer innen", "cube", (-0.089, 0.06, -0.03), (0.022, 0.11, 0.17), "hazard", bevel=0.008),
+        # The camera sees the +X flank: display with a crystal glyph faces the player like in the reference.
+        part("Displayrahmen", "cube", (0.101, 0.07, -0.03), (0.006, 0.075, 0.11), "plum", bevel=0.003),
+        part("Display", "cube", (0.105, 0.07, -0.03), (0.004, 0.058, 0.092), "screen"),
+        part("Kristallsymbol", "facet", (0.108, 0.072, -0.055), (0.004, 0.03, 0.022), "white"),
+        part("Anzeigebalken", "cube", (0.108, 0.082, -0.01), (0.004, 0.008, 0.035), "white"),
+        part("Anzeigebalken", "cube", (0.108, 0.064, -0.01), (0.004, 0.008, 0.035), "white"),
+        part("Tragebügel", "cube", (0, 0.215, -0.03), (0.035, 0.03, 0.15), "plum", bevel=0.01),
+        part("Bügelstütze", "cube", (0, 0.19, -0.09), (0.035, 0.05, 0.028), "plum"),
+        part("Bügelstütze", "cube", (0, 0.19, 0.03), (0.035, 0.05, 0.028), "plum"),
+        part("Griff", "cube", (0, -0.075, -0.055), (0.062, 0.17, 0.08), "plum", rotation=(-14, 0, 0), bevel=0.015),
+        part("Griffschutz", "cube", (0, -0.02, -0.002), (0.07, 0.07, 0.03), "beige", bevel=0.008),
+        part("Abzug", "cube", (0, -0.03, 0.01), (0.02, 0.04, 0.025), "hazard"),
+        part("Kragen", "cylinder", (0, 0.07, 0.14), (0.15, 0.15, 0.035), "plum", rotation=(90, 0, 0), vertices=12),
+        part("Leuchtring", "cylinder", (0, 0.07, 0.162), (0.135, 0.135, 0.012), "magenta", rotation=(90, 0, 0), vertices=12),
+        part("Warnfeld", "cube", (0.045, 0.175, -0.07), (0.075, 0.006, 0.09), "hazard"),
     ]
-    group("Gehäuse", body, parent=r)
-    bits = [part("Schneide", "cone", (0, 0.07, 0.24), (0.07, 0.07, 0.18), "steel", rotation=(90, 0, 0), vertices=6)]
     for i in range(3):
-        bits.append(part("Rille", "cube", (0, 0.07, 0.18 + i * 0.04), (0.08 - i * 0.015, 0.012, 0.012), "dark",
+        # Diagonal dark stripes on the yellow field of the top armour.
+        body.append(part("Warnstreifen", "cube", (0.045 + (i - 1) * 0.024, 0.179, -0.07), (0.011, 0.004, 0.1), "dark",
+                         rotation=(0, 35, 0)))
+    group("Gehäuse", body, parent=r)
+    bits = []
+    for i, radius in enumerate((0.124, 0.112, 0.1, 0.088)):
+        bits.append(part("Ring", "cylinder", (0, 0.07, 0.185 + i * 0.034), (radius, radius, 0.026),
+                         "plum" if i % 2 == 0 else "violet", rotation=(90, 0, 0), vertices=10, bevel=0.004))
+    bits.append(part("Schneide", "cone", (0, 0.07, 0.36), (0.07, 0.07, 0.11), "steel", rotation=(90, 0, 0), vertices=6))
+    for i in range(3):
+        bits.append(part("Rille", "cube", (0, 0.07, 0.33 + i * 0.025), (0.072 - i * 0.018, 0.01, 0.01), "dark",
                          rotation=(0, 0, i * 40)))
     group("Spindel", bits, pivot=(0, 0.07, 0.15), parent=r)
 
@@ -330,6 +365,66 @@ def containers():
         export(name)
 
 
+def _mushroom(cap, stem, height, width):
+    return [
+        part("Stiel", "cone", (0, height * 0.42, 0), (0.24, height * 0.84, 0.24), stem, vertices=8, top=0.75),
+        part("Hutunterseite", "cylinder", (0, height * 0.86, 0), (width * 0.86, 0.06, width * 0.86), "cream", vertices=10),
+        part("Hut", "sphere", (0, height * 0.92, 0), (width, width * 0.48, width), cap),
+    ]
+
+
+def _tuft():
+    blades = []
+    for i in range(7):
+        angle = i * 51.4
+        tilt = 16 + (i % 3) * 9
+        length = 0.55 + (i % 4) * 0.12
+        x = math.sin(math.radians(angle)) * 0.07
+        z = math.cos(math.radians(angle)) * 0.07
+        blades.append(part("Blatt", "cone", (x, length * 0.5, z), (0.12, length, 0.05), "blade" if i % 2 else "blade_teal",
+                           rotation=(tilt * math.cos(math.radians(angle)), angle, -tilt * math.sin(math.radians(angle))),
+                           vertices=4))
+    return blades
+
+
+def _crystals(color):
+    shards = []
+    for i, (x, z, h, tilt) in enumerate(((0, 0, 0.9, 0), (0.18, 0.05, 0.6, 22), (-0.15, 0.1, 0.55, -25),
+                                          (0.02, -0.17, 0.45, 18))):
+        rotation = (tilt, i * 40, tilt * 0.5)
+        shards.append(part("Kristall", "cylinder", (x, h * 0.4, z), (0.16, h * 0.8, 0.16), color, rotation=rotation, vertices=6))
+        lean = math.sin(math.radians(tilt)) * h * 0.4
+        shards.append(part("Spitze", "cone", (x, h * 0.86, z + lean), (0.16, h * 0.2, 0.16), color, rotation=rotation, vertices=6))
+    shards.append(part("Sockel", "facet", (0, 0.05, 0), (0.5, 0.18, 0.45), "rock_dark"))
+    return shards
+
+
+PROPS = {
+    "Prop_Mushroom_Orange": lambda: _mushroom("cap_orange", "cream", 1.0, 0.95),
+    "Prop_Mushroom_Red": lambda: _mushroom("cap_red", "stem_violet", 1.35, 0.8),
+    "Prop_GrassTuft": _tuft,
+    "Prop_Rock": lambda: [part("Fels", "facet", (0, 0.22, 0), (1.0, 0.6, 0.8), "rock")],
+    "Prop_RockCluster": lambda: [
+        part("Fels", "facet", (0, 0.25, 0), (0.9, 0.62, 0.75), "rock"),
+        part("Fels", "facet", (0.55, 0.14, 0.2), (0.5, 0.35, 0.45), "rock_dark"),
+        part("Fels", "facet", (-0.45, 0.1, -0.2), (0.35, 0.25, 0.3), "rock"),
+    ],
+    "Prop_Crystal_Magenta": lambda: _crystals("magenta"),
+    "Prop_Crystal_Cyan": lambda: _crystals("cyan"),
+}
+
+
+def props():
+    """Planet decoration set (origin at the foot, Y up, metres), one mesh named Körper per FBX."""
+    for name, build in PROPS.items():
+        if ONLY and name not in ONLY:
+            continue
+        reset()
+        r = root(name)
+        group("Körper", build(), parent=r)
+        export(name)
+
+
 MODELS = [
     ("HandDrill", hand_drill), ("Workbench", workbench), ("TractorMast", tractor_mast), ("BeamHopper", beam_hopper),
     ("DrillRobot", drill_robot), ("Pump", pump), ("AlienCrew", alien_crew), ("SpaceElevator", elevator_station),
@@ -347,6 +442,7 @@ def main():
         build()
         export(name)
     containers()
+    props()
 
 
 if __name__ == "__main__":

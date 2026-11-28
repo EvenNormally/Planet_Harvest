@@ -8,6 +8,12 @@ namespace PlanetHarvest.Art
         HandDrill, Workbench, TractorMast, BeamHopper, DrillRobot, Pump, AlienCrew, SpaceElevator
     }
 
+    /// <summary>Planet decoration from Tools/Blender/build_models.py (Prop_*.fbx).</summary>
+    public enum PropModel
+    {
+        MushroomOrange, MushroomRed, GrassTuft, Rock, RockCluster, CrystalMagenta, CrystalCyan
+    }
+
     /// <summary>
     /// References to the Blender-generated models (Tools/Blender/build_models.py). Every system keeps a primitive
     /// fallback, so a missing model never breaks gameplay. Instances use the shared vertex-colour finish.
@@ -17,6 +23,18 @@ namespace PlanetHarvest.Art
     {
         [SerializeField] private GameObject handDrill, workbench, tractorMast, beamHopper, drillRobot, pump, alienCrew, spaceElevator;
         [SerializeField] private GameObject pressTub, barrel, oreHopper, magneticBin, prismBox, glassSphere, organicTank, glowPrism;
+        [Tooltip("Indexed by PropModel.")]
+        [SerializeField] private GameObject[] props = new GameObject[0];
+
+        public GameObject Prop(PropModel model) => (int)model < props.Length ? props[(int)model] : null;
+
+        /// <summary>Shared mesh of a single-mesh prop, or null when it is not assigned.</summary>
+        public Mesh PropMesh(PropModel model)
+        {
+            var prefab = Prop(model);
+            var filter = prefab ? prefab.GetComponentInChildren<MeshFilter>() : null;
+            return filter ? filter.sharedMesh : null;
+        }
 
         public GameObject Prefab(GameModel model) => model switch
         {

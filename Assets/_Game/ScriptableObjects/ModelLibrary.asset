@@ -28,3 +28,11 @@ MonoBehaviour:
   glassSphere: {fileID: 919132149155446097, guid: 42f6b996765a3124ca1a22c1e19164da, type: 3}
   organicTank: {fileID: 919132149155446097, guid: d17dcba8d549b454b8dbfebce74b6aba, type: 3}
   glowPrism: {fileID: 919132149155446097, guid: 05066e1a0e01ad14dbfb22fa75633676, type: 3}
+  props:
+  - {fileID: 919132149155446097, guid: 8c643eb9ee1533f49ac7fc7c1164a6c7, type: 3}
+  - {fileID: 919132149155446097, guid: 331f4a5ea16156e44881eeae4ff2639a, type: 3}
+  - {fileID: 919132149155446097, guid: 36733508d90c76b4aae24b85a63ab17f, type: 3}
+  - {fileID: 919132149155446097, guid: 36ebebe8b207f7e4ea6c9d3835bc31ba, type: 3}
+  - {fileID: 919132149155446097, guid: 245f00c3bd2193b449c04663c979d0bb, type: 3}
+  - {fileID: 919132149155446097, guid: 0f34288cf968e0d45a4a9b072ec81914, type: 3}
+  - {fileID: 919132149155446097, guid: 4dfaba1f71580c149a7840d928eb1eb5, type: 3}
