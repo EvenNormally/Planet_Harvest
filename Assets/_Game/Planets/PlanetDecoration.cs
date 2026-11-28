@@ -15,13 +15,17 @@ namespace PlanetHarvest.Planets
         /// <summary>How many props of each kind are attempted; rejected spots (base, lake, steep) are skipped.</summary>
         private static readonly (PropModel model, int attempts, float minScale, float maxScale)[] Plan =
         {
-            (PropModel.GrassTuft, 420, 1.2f, 2.1f),
-            (PropModel.MushroomOrange, 34, 1.3f, 2.6f),
-            (PropModel.MushroomRed, 26, 1.1f, 2.3f),
-            (PropModel.Rock, 40, .8f, 1.9f),
-            (PropModel.RockCluster, 18, 1f, 1.8f),
-            (PropModel.CrystalMagenta, 10, .9f, 1.5f),
-            (PropModel.CrystalCyan, 10, .9f, 1.5f),
+            // Final Blender props are authored at reference size (tall mushroom ~3 m, tuft 0.4 m).
+            (PropModel.GrassTuft, 520, 2.4f, 4f),
+            (PropModel.Bush, 90, .9f, 1.6f),
+            (PropModel.MushroomOrange, 40, .9f, 1.7f),
+            (PropModel.MushroomRed, 22, .6f, 1.1f),
+            (PropModel.MushroomCluster, 24, .8f, 1.3f),
+            (PropModel.Rock, 46, .7f, 1.5f),
+            (PropModel.RockCluster, 24, .7f, 1.3f),
+            (PropModel.Boulder, 8, .6f, 1f),
+            (PropModel.CrystalMagenta, 10, .6f, 1.1f),
+            (PropModel.CrystalCyan, 10, .6f, 1.1f),
         };
 
         private readonly Dictionary<Vector3Int, List<GameObject>> byCell = new Dictionary<Vector3Int, List<GameObject>>();
@@ -64,7 +68,7 @@ namespace PlanetHarvest.Planets
                     var renderer = prop.GetComponent<MeshRenderer>();
                     renderer.sharedMaterial = finish;
                     // Small props do not need to cast shadows; mushrooms and rocks do.
-                    renderer.shadowCastingMode = model == PropModel.GrassTuft
+                    renderer.shadowCastingMode = model == PropModel.GrassTuft || model == PropModel.Bush
                         ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                     Vector3 up = hit.normal;
                     prop.transform.SetPositionAndRotation(hit.point - up * .06f,

@@ -431,10 +431,15 @@ MODELS = [
 ]
 
 
-ONLY = set(sys.argv[sys.argv.index("--") + 1:]) if "--" in sys.argv else set()
+ONLY = {a for a in sys.argv[sys.argv.index("--") + 1:] if a != "--legacy"} if "--" in sys.argv else set()
 
 
 def main():
+    # The final models come from E:\Planet_Miner\BlenderExports (scripts there are the source of truth). This
+    # legacy generator would overwrite them in Assets/_Game/Art/Models, so it only runs when explicitly requested.
+    if "--legacy" not in sys.argv:
+        print("build_models.py ist abgelöst (finale Modelle aus BlenderExports). Nur mit --legacy ausführen.")
+        sys.exit(2)
     for name, build in MODELS:
         if ONLY and name not in ONLY:
             continue

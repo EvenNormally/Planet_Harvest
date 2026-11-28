@@ -58,8 +58,16 @@ namespace PlanetHarvest.Tests
                 Assert.NotNull(mesh, model.ToString());
                 Assert.Greater(mesh.colors32.Length, 0, $"{model} has no vertex colours");
                 var bounds = Bounds(library.Prop(model));
-                Assert.That(bounds.min.y, Is.InRange(-.15f, .1f), $"{model}: origin at the foot");
-                Assert.That(bounds.size.y, Is.InRange(.3f, 2f), $"{model}: height in metres");
+                // Origin at ground level; crystal clusters sink their rock socket ~0.37 m into the terrain on purpose.
+                Assert.That(bounds.min.y, Is.InRange(-bounds.size.y / 3, .1f), $"{model}: origin at the foot");
+                // From a 0.4 m grass tuft to a 4.4 m alien tree.
+                Assert.That(bounds.size.y, Is.InRange(.3f, 5f), $"{model}: height in metres");
+            }
+            foreach (ResourceModel model in Enum.GetValues(typeof(ResourceModel)))
+            {
+                var prefab = library.Resource(model);
+                Assert.NotNull(prefab, model.ToString());
+                Assert.That(Bounds(prefab).size.magnitude, Is.InRange(.2f, 1f), $"{model}: hand-sized sample");
             }
         }
 

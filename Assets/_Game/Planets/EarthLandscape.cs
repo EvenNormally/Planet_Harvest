@@ -11,6 +11,8 @@ namespace PlanetHarvest.Planets
         private Camera view;
         private Material sky, water, foliage;
         private Mesh treeMesh, lakeMesh;
+        // Final Blender trees when assigned; the generated pine stays as fallback (and is the only mesh we own).
+        private Mesh[] treeMeshes;
         private readonly Dictionary<Vector3Int, GameObject> trees = new Dictionary<Vector3Int, GameObject>();
         private readonly HashSet<Vector3Int> harvested = new HashSet<Vector3Int>();
         public Transform LakeSurface { get; private set; }
@@ -43,6 +45,9 @@ namespace PlanetHarvest.Planets
             lakeMesh = Lake(moon.Earth);
             LakeSurface = Model("Bergsee", lakeMesh, water).transform;
             treeMesh = Pine();
+            var round = models ? models.PropMesh(PropModel.TreeRound) : null;
+            var spire = models ? models.PropMesh(PropModel.TreeSpire) : null;
+            treeMeshes = round && spire ? new[] { round, spire } : new[] { treeMesh };
             Physics.SyncTransforms();
             for (int i = 0; i < 200; i++)
             {
@@ -58,7 +63,8 @@ namespace PlanetHarvest.Planets
                 Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (8.5f + i % 3);
                 Plant((EarthPlanetField.LakeDirection * moon.Earth.Radius + offset).normalized, i);
             }
-            PlaceMushroom(moon.Earth);
+            PlaceMushroom(moon.Earth, models);
+            PlaceFlags(moon, models);
             Decoration = new GameObject("Dekoration").AddComponent<PlanetDecoration>();
             Decoration.transform.SetParent(transform, false);
             Decoration.Scatter(moon, models, IsReserved);
@@ -67,7 +73,7 @@ namespace PlanetHarvest.Planets
         }
 
         // Easter egg: a confetti mushroom on the floor of the crystal cave.
-        private void PlaceMushroom(EarthPlanetField field)
+        private void PlaceMushroom(EarthPlanetField field, ModelLibrary models)
         {
             Vector3 up = EarthPlanetField.CrystalDirection;
             Vector3 floor = field.CrystalCave - up * (EarthPlanetField.CrystalCaveRadius - .05f);
@@ -75,6 +81,20 @@ namespace PlanetHarvest.Planets
             Mushroom.SetParent(transform, false);
             Mushroom.localPosition = floor;
             Mushroom.localRotation = Quaternion.FromToRotation(Vector3.up, up);
+            var model = models ? ModelLibrary.Spawn(models.Prop(PropModel.ConfettiMushroom), Mushroom, foliage) : null;
+            if (model)
+            {
+                // Final model is 1.23 m; the easter egg stays knee-high so the pop radius still fits the cap.
+                model.localScale = Vector3.one * .6f;
+            }
+            else BuildMushroomFallback();
+            confetti = new GameObject("Konfetti").AddComponent<Mining.MiningDebris>();
+            confetti.transform.SetParent(transform, false);
+            confetti.Prepare(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
+        }
+
+        private void BuildMushroomFallback()
+        {
             FieldProps.Part(Mushroom, "Stiel", PrimitiveType.Cylinder, Vector3.up * .25f, new Vector3(.18f, .25f, .18f), new Color(.96f, .94f, .88f), foliage);
             FieldProps.Part(Mushroom, "Hut", PrimitiveType.Sphere, Vector3.up * .55f, new Vector3(.62f, .32f, .62f), new Color(.62f, .38f, .95f), foliage);
             for (int i = 0; i < 5; i++)
@@ -83,9 +103,23 @@ namespace PlanetHarvest.Planets
                 FieldProps.Part(Mushroom, "Tupfen", PrimitiveType.Sphere, new Vector3(Mathf.Cos(angle) * .2f, .66f, Mathf.Sin(angle) * .2f),
                     Vector3.one * .08f, Color.white, foliage);
             }
-            confetti = new GameObject("Konfetti").AddComponent<Mining.MiningDebris>();
-            confetti.transform.SetParent(transform, false);
-            confetti.Prepare(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
+        }
+
+        /// <summary>Company flags mark the landing base (design: "intergalaktische Rohstofffirma").</summary>
+        private void PlaceFlags(VoxelPlanet moon, ModelLibrary models)
+        {
+            var flag = models ? models.Prop(PropModel.CompanyFlag) : null;
+            if (!flag) return;
+            var spots = new[] { new Vector3(4, 0, 9), new Vector3(-3, 0, 12), new Vector3(9, 0, 15) };
+            foreach (var offset in spots)
+            {
+                Vector3 normal = (moon.Earth.SpawnDirection * moon.Earth.Radius + offset).normalized;
+                var ray = new Ray(transform.TransformPoint(normal * (moon.Earth.Extent + 3)), transform.TransformDirection(-normal));
+                if (!Physics.Raycast(ray, out var hit, moon.Earth.Extent, ~0, QueryTriggerInteraction.Ignore)
+                    || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
+                var instance = ModelLibrary.Spawn(flag, transform, foliage);
+                instance.SetPositionAndRotation(hit.point - hit.normal * .1f, Quaternion.FromToRotation(Vector3.up, hit.normal));
+            }
         }
 
         /// <summary>Pops the mushroom if the view ray passes its cap within reach.</summary>
@@ -122,7 +156,7 @@ namespace PlanetHarvest.Planets
                 Vector3.Dot(hit.normal, -ray.direction) < .7f) return;
             Vector3Int cell = planet.CellAt(hit);
             if (trees.ContainsKey(cell)) return;
-            var tree = Model("Kiefer", treeMesh, foliage);
+            var tree = Model("Kiefer", treeMeshes[index % treeMeshes.Length], foliage);
             tree.transform.position = hit.point + ray.direction * .09f;
             tree.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0,index * 37,0);
             tree.transform.localScale = Vector3.one * (.72f + .13f * (index % 6));
