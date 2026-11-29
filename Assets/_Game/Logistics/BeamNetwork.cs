@@ -13,6 +13,10 @@ namespace PlanetHarvest.Logistics
     {
         /// <summary>Planet-local foot positions; index 0 is the hopper, the rest are masts.</summary>
         public Vector3[] nodes = Array.Empty<Vector3>();
+        /// <summary>Yaw in degrees per node (save version 7); null in older saves.</summary>
+        public float[] yaws;
+        /// <summary>Foundation depth per node in metres (save version 7); null in older saves (recomputed on load).</summary>
+        public float[] foundations;
         public BeamChainSnapshot chain;
     }
 
@@ -36,13 +40,15 @@ namespace PlanetHarvest.Logistics
         private static readonly Color Violet = new Color(.62f, .38f, .95f), Mast = new Color(.22f, .32f, .36f),
             Mint = new Color(.38f, .84f, .68f), Amber = new Color(1f, .72f, .2f);
         private readonly List<Vector3> nodes = new List<Vector3>();
+        private readonly List<float> yaws = new List<float>(), foundations = new List<float>();
         private readonly List<GameObject> props = new List<GameObject>();
         private readonly List<Transform> lumps = new List<Transform>();
         private MaterialPropertyBlock tint;
         private static readonly int TintId = Shader.PropertyToID("_Tint");
         private VoxelPlanet planet;
         private EarthElevator elevator;
-        private Predicate<Vector3Int> foundation;
+        private Planets.Placement.PlanetPlacement placement;
+        private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> chainRule;
         private IBeamSink sink;
         private Material finish;
         private Transform intakeBeam;
@@ -61,14 +67,19 @@ namespace PlanetHarvest.Logistics
         public int LayoutRevision { get; private set; }
         public Vector3 IntakePoint => elevator.transform.position + elevator.transform.up * 1.6f;
         public bool Connected => MastCount > 0 && Vector3.Distance(Orb(nodes.Count - 1), IntakePoint) <= Settings.Range;
+        /// <summary>Next thing the chain builds: the hopper first, then masts.</summary>
+        public Planets.Placement.PlaceableKind NextKind => HasHopper ? Planets.Placement.PlaceableKind.TractorMast : Planets.Placement.PlaceableKind.BeamHopper;
+        /// <summary>World foot of the last node (hopper or mast).</summary>
+        public Vector3 LastFoot => planet.transform.TransformPoint(nodes[nodes.Count - 1]);
 
-        public void Initialize(VoxelPlanet planet, EarthElevator elevator, BeamSettings settings, Predicate<Vector3Int> foundation,
-            ModelLibrary models = null)
+        public void Initialize(VoxelPlanet planet, EarthElevator elevator, BeamSettings settings,
+            Planets.Placement.PlanetPlacement placement, ModelLibrary models = null)
         {
             this.models = models;
             this.planet = planet;
             this.elevator = elevator;
-            this.foundation = foundation;
+            this.placement = placement ?? throw new ArgumentNullException(nameof(placement));
+            chainRule = ChainRule;
             Settings = settings ? settings : throw new MissingReferenceException("Traktorstrahl-Einstellungen fehlen.");
             Chain = new BeamChain(settings.HopperCubicMetres, settings.SlotsPerSegment, settings.StepSeconds);
             sink = new ElevatorBeamSink(elevator.Freight);
@@ -88,31 +99,39 @@ namespace PlanetHarvest.Logistics
 
         private Vector3 Up(Vector3 world) => (world - planet.transform.position).normalized;
 
-        /// <summary>Checks a build spot without spending. Returns null when allowed, else the reason.</summary>
-        public string CheckBuild(Vector3 worldPoint)
+        /// <summary>Chain rules on top of the ground check: unlock, mast count, range and spacing to the last node.</summary>
+        private Planets.Placement.PlacementResult ChainRule(Planets.Placement.PlacementResult result)
         {
-            if (!Unlocked) return "Freischaltung nach dem Landevertrag";
-            if (MastCount >= Settings.MaximumMasts) return "Maximale Mastzahl erreicht";
-            Vector3 local = planet.transform.InverseTransformPoint(worldPoint);
-            if (foundation(Vector3Int.FloorToInt(local - local.normalized * .3f))) return "Geschützte Zone";
-            if (HasHopper)
-            {
-                Vector3 foot = planet.transform.TransformPoint(nodes[nodes.Count - 1]);
-                float distance = Vector3.Distance(foot, worldPoint);
-                if (distance > Settings.Range) return $"Zu weit vom letzten Mast ({distance:F0} m)";
-                if (distance < Settings.MinimumSpacing) return "Zu nah am letzten Mast";
-            }
-            return null;
+            if (!Unlocked) return result.Reject("place.locked");
+            if (MastCount >= Settings.MaximumMasts) return result.Reject("place.maxMasts");
+            if (!HasHopper) return result;
+            float distance = Vector3.Distance(LastFoot, result.Pose.position);
+            if (distance > Settings.Range) return result.Reject("place.tooFar", distance);
+            if (distance < Settings.MinimumSpacing) return result.Reject("place.tooClose");
+            return result;
         }
 
-        public bool TryBuild(Vector3 worldPoint, EarthFreight wallet, out string reason)
+        /// <summary>
+        /// Evaluates the next hopper or mast at an aimed terrain point; preview and build use the same call.
+        /// <paramref name="reach"/> 0 skips the reach test (host replays, tests).
+        /// </summary>
+        public Planets.Placement.PlacementResult Plan(Vector3 worldTarget, float yaw = 0, Vector3 normal = default,
+            Vector3 viewer = default, float reach = 0) =>
+            placement.Evaluate(placement.Request(NextKind, worldTarget, yaw, normal, viewer, reach), chainRule);
+
+        /// <summary>Builds the next node if the placement is valid and the wallet pays. The reason is localized.</summary>
+        public bool TryBuild(Vector3 worldTarget, EarthFreight wallet, out string reason, float yaw = 0, Vector3 normal = default,
+            Vector3 viewer = default, float reach = 0)
         {
-            reason = CheckBuild(worldPoint);
-            if (reason != null) return false;
-            if (!wallet.Spend(NextPrice)) { reason = $"{NextPrice} Credits nötig"; return false; }
+            var plan = Plan(worldTarget, yaw, normal, viewer, reach);
+            if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
+            if (!wallet.Spend(NextPrice)) { reason = UI.Localization.Format("place.credits", NextPrice); return false; }
             if (HasHopper) Chain.AddSegment();
-            nodes.Add(planet.transform.InverseTransformPoint(worldPoint));
+            nodes.Add(planet.transform.InverseTransformPoint(plan.Pose.position));
+            yaws.Add(yaw);
+            foundations.Add(plan.FoundationDepth);
             LayoutRevision++;
+            reason = null;
             return true;
         }
 
@@ -127,6 +146,8 @@ namespace PlanetHarvest.Logistics
             else if (HasHopper && Chain.Hopper.Amount == 0) wallet.Refund(Settings.HopperPrice);
             else return false;
             nodes.RemoveAt(nodes.Count - 1);
+            yaws.RemoveAt(yaws.Count - 1);
+            foundations.RemoveAt(foundations.Count - 1);
             LayoutRevision++;
             return true;
         }
@@ -141,7 +162,10 @@ namespace PlanetHarvest.Logistics
             return moved;
         }
 
-        public BeamNetworkSnapshot Capture() => new BeamNetworkSnapshot { nodes = nodes.ToArray(), chain = Chain.Capture() };
+        public BeamNetworkSnapshot Capture() => new BeamNetworkSnapshot
+        {
+            nodes = nodes.ToArray(), yaws = yaws.ToArray(), foundations = foundations.ToArray(), chain = Chain.Capture()
+        };
 
         public static void Validate(BeamNetworkSnapshot state, BeamSettings settings, float planetExtent)
         {
@@ -150,6 +174,15 @@ namespace PlanetHarvest.Logistics
                 throw new System.IO.InvalidDataException("Ungültige Mastkette.");
             foreach (var node in state.nodes)
                 if (!(node.sqrMagnitude < planetExtent * planetExtent * 4)) throw new System.IO.InvalidDataException("Ungültiger Mast.");
+            if ((state.yaws != null && state.yaws.Length != state.nodes.Length) ||
+                (state.foundations != null && state.foundations.Length != state.nodes.Length))
+                throw new System.IO.InvalidDataException("Mastposen passen nicht zur Kette.");
+            if (state.yaws != null)
+                foreach (float yaw in state.yaws)
+                    if (!(Mathf.Abs(yaw) <= 3600)) throw new System.IO.InvalidDataException("Ungültige Mastdrehung.");
+            if (state.foundations != null)
+                foreach (float depth in state.foundations)
+                    if (!(depth >= 0 && depth < 20)) throw new System.IO.InvalidDataException("Ungültiges Mastfundament.");
             BeamChain.Validate(state.chain, settings.HopperCubicMetres * BeamChain.Lump, settings.SlotsPerSegment, settings.StepSeconds);
             if (state.chain.segments != Math.Max(0, state.nodes.Length - 1) ||
                 (state.nodes.Length == 0 && Array.Exists(state.chain.hopper, amount => amount != 0)))
@@ -161,11 +194,31 @@ namespace PlanetHarvest.Logistics
             state ??= new BeamNetworkSnapshot();
             state.chain ??= new BeamChainSnapshot { slots = Array.Empty<MaterialId>(), hopper = new long[HarvestInventory.MaterialSlots] };
             Chain.Restore(state.chain);
-            bool same = state.nodes.Length == nodes.Count;
-            for (int i = 0; same && i < nodes.Count; i++) same = nodes[i] == state.nodes[i];
+            bool posed = state.yaws != null && state.foundations != null;
+            bool same = posed && state.nodes.Length == nodes.Count;
+            for (int i = 0; same && i < nodes.Count; i++)
+                same = nodes[i] == state.nodes[i] && yaws[i] == state.yaws[i] && foundations[i] == state.foundations[i];
             if (same) return;
             nodes.Clear();
-            nodes.AddRange(state.nodes);
+            yaws.Clear();
+            foundations.Clear();
+            for (int i = 0; i < state.nodes.Length; i++)
+            {
+                if (posed)
+                {
+                    nodes.Add(state.nodes[i]);
+                    yaws.Add(state.yaws[i]);
+                    foundations.Add(state.foundations[i]);
+                    continue;
+                }
+                // Saves before version 7 stored only the aimed ground point: settle it once with today's rules.
+                Vector3 world = planet.transform.TransformPoint(state.nodes[i]);
+                var kind = i == 0 ? Planets.Placement.PlaceableKind.BeamHopper : Planets.Placement.PlaceableKind.TractorMast;
+                var settled = placement.Evaluate(placement.Request(kind, world, 0), null, null, false);
+                nodes.Add(settled.Contacts > 0 ? planet.transform.InverseTransformPoint(settled.Pose.position) : state.nodes[i]);
+                yaws.Add(0);
+                foundations.Add(settled.Contacts > 0 ? settled.FoundationDepth : 0);
+            }
             LayoutRevision++;
         }
 
@@ -190,16 +243,15 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < nodes.Count; i++)
             {
                 Vector3 foot = planet.transform.TransformPoint(nodes[i]);
-                Vector3 up = Up(foot);
                 var root = new GameObject(i == 0 ? "Sammeltrichter" : $"Traktormast {i}").transform;
                 root.SetParent(transform, false);
-                root.SetPositionAndRotation(foot, Quaternion.FromToRotation(Vector3.up, up));
+                root.SetPositionAndRotation(foot, Planets.Placement.PlacementService.Frame(foot, planet.transform.position,
+                    planet.transform.forward, yaws[i]));
                 props.Add(root.gameObject);
-                // Masts hover by design once mined below; on first build a socket closes gaps on sloped ground.
+                // Foundation of the confirmed placement; masts hover by design once mined below (DECISIONS.md).
                 float half = i == 0 ? .9f : .5f;
-                var ground = Planets.Grounding.Probe(planet, root, new Vector2(-half, -half), new Vector2(half, half));
-                if (ground.Valid && ground.Lowest < -.05f)
-                    Planets.Grounding.Foundation(root, new Vector2(-half, -half), new Vector2(half, half), -ground.Lowest + Planets.Grounding.Skirt, models, finish);
+                if (foundations[i] > 0)
+                    Planets.Grounding.Foundation(root, new Vector2(-half, -half), new Vector2(half, half), foundations[i], models, finish);
                 var model = models ? models.Spawn(i == 0 ? GameModel.BeamHopper : GameModel.TractorMast, root, finish) : null;
                 if (model)
                 {

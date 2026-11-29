@@ -27,8 +27,11 @@ namespace PlanetHarvest.Planets
         private Mining.MiningDebris confetti;
         private float squash;
 
-        public void Populate(VoxelPlanet moon, Camera camera, ModelLibrary models = null)
+        private Placement.PlanetPlacement placement;
+
+        public void Populate(VoxelPlanet moon, Camera camera, ModelLibrary models = null, Placement.PlanetPlacement placement = null)
         {
+            this.placement = placement;
             planet = moon;
             view = camera;
             transform.SetPositionAndRotation(moon.transform.position, moon.transform.rotation);
@@ -88,6 +91,7 @@ namespace PlanetHarvest.Planets
             PlaceFlags(moon, models);
             Decoration = new GameObject("Dekoration").AddComponent<PlanetDecoration>();
             Decoration.transform.SetParent(transform, false);
+            Decoration.Placement = placement;
             Decoration.Scatter(moon, models, IsReserved);
             PlaceBaseProps(moon, models);
             PlaceLilyPads(moon, models);
@@ -138,7 +142,7 @@ namespace PlanetHarvest.Planets
             {
                 Vector3 normal = (moon.Earth.SpawnDirection * moon.Earth.Radius + offset).normalized;
                 var ray = new Ray(transform.TransformPoint(normal * (moon.Earth.Extent + 3)), transform.TransformDirection(-normal));
-                if (!Physics.Raycast(ray, out var hit, moon.Earth.Extent, ~0, QueryTriggerInteraction.Ignore)
+                if (!Physics.Raycast(ray, out var hit, moon.Earth.Extent, Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
                     || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
                 var instance = ModelLibrary.Spawn(flag, transform, foliage);
                 instance.SetPositionAndRotation(hit.point - hit.normal * .1f, Quaternion.FromToRotation(Vector3.up, hit.normal));
@@ -231,7 +235,8 @@ namespace PlanetHarvest.Planets
             Vector3 point = normal * field.SurfaceRadius(normal);
             if (IsReserved(point)) return;
             var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
-            if (!Physics.Raycast(ray, out var hit, 23) || hit.collider.GetComponentInParent<VoxelPlanet>() != planet ||
+            if (!Physics.Raycast(ray, out var hit, 23, Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore) ||
+                hit.collider.GetComponentInParent<VoxelPlanet>() != planet ||
                 Vector3.Dot(hit.normal, -ray.direction) < .7f) return;
             Vector3Int cell = planet.CellAt(hit);
             if (trees.ContainsKey(cell)) return;
@@ -249,7 +254,18 @@ namespace PlanetHarvest.Planets
             var field = planet.Earth;
             Vector3 normal = point.normalized;
             return (normal - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 ||
-                (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16);
+                (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
+                (placement != null && placement.IsProtected(transform.TransformPoint(point)));
+        }
+
+        /// <summary>True if a world point lies in the lake basin below its water line (placement rule).</summary>
+        public bool InLake(Vector3 world)
+        {
+            if (!planet) return false;
+            Vector3 local = transform.InverseTransformPoint(world);
+            var field = planet.Earth;
+            return (local.normalized - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 &&
+                local.magnitude < field.WaterRadius + .3f;
         }
 
         public bool IsPlant(Vector3Int key) => trees.ContainsKey(key);

@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using PlanetHarvest.Voxel;
+using UnityEngine;
+
+namespace PlanetHarvest.Planets.Placement
+{
+    /// <summary>Terrain rays of one voxel planet through the physics scene (terrain layer only).</summary>
+    public sealed class PlanetGround : IPlacementGround
+    {
+        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private readonly VoxelPlanet planet;
+
+        public PlanetGround(VoxelPlanet planet) => this.planet = planet;
+
+        public bool Cast(Vector3 origin, Vector3 direction, float distance, out float hitDistance, out Vector3 normal)
+        {
+            int count = Physics.RaycastNonAlloc(origin, direction, Hits, distance, GroundLayer.GroundMask, QueryTriggerInteraction.Ignore);
+            hitDistance = float.MaxValue;
+            normal = Vector3.zero;
+            for (int i = 0; i < count; i++)
+            {
+                if (Hits[i].distance >= hitDistance || Hits[i].collider.GetComponentInParent<VoxelPlanet>() != planet) continue;
+                hitDistance = Hits[i].distance;
+                normal = Hits[i].normal;
+            }
+            return hitDistance < float.MaxValue;
+        }
+    }
+
+    /// <summary>
+    /// Scene side of placement for one planet: the terrain sampler, the overlap test against buildings, vehicles,
+    /// players and solid decoration, and the protected zones (elevator keep-out, pad). Systems build their requests
+    /// here and add their own rules (chain range, unlocks). Host and guest share the same instance type, so a guest
+    /// preview and the host decision run the same code on the same synchronised terrain.
+    /// </summary>
+    public sealed class PlanetPlacement
+    {
+        private static readonly Collider[] Overlaps = new Collider[16];
+        private readonly List<Func<Vector3, bool>> zones = new List<Func<Vector3, bool>>();
+        private readonly List<Func<PlacementResult, PlacementFootprint, PlacementResult>> rules =
+            new List<Func<PlacementResult, PlacementFootprint, PlacementResult>>(4);
+        private readonly Func<PlacementResult, PlacementFootprint, PlacementResult> zoneRule, overlapRule, extraRule;
+        private Func<PlacementResult, PlacementResult> extra;
+        private Transform ignore;
+
+        public VoxelPlanet Planet { get; }
+        public IPlacementGround Ground { get; }
+        public PlacementCatalog Catalog { get; }
+        /// <summary>Optional water test (lake): true if a world point lies in water.</summary>
+        public Func<Vector3, bool> Water { get; set; }
+
+        public PlanetPlacement(VoxelPlanet planet, PlacementCatalog catalog)
+        {
+            Planet = planet;
+            Ground = new PlanetGround(planet);
+            Catalog = catalog ? catalog : PlacementCatalog.Defaults;
+            zoneRule = Zones;
+            overlapRule = (r, f) => Overlap(r, f, ignore);
+            extraRule = (r, f) => extra(r);
+        }
+
+        /// <summary>Adds a protected zone (world point → protected). Checked at the centre and the footprint corners.</summary>
+        public void Protect(Func<Vector3, bool> zone) => zones.Add(zone);
+
+        public bool IsProtected(Vector3 world)
+        {
+            foreach (var zone in zones) if (zone(world)) return true;
+            return false;
+        }
+
+        /// <summary>Request for a planet-local target (network and save convention) and yaw.</summary>
+        public PlacementRequest Request(PlaceableKind kind, Vector3 worldTarget, float yaw, Vector3 hitNormal = default,
+            Vector3 viewer = default, float maxReach = 0) => new PlacementRequest
+        {
+            Footprint = Catalog.Footprint(kind),
+            Target = worldTarget,
+            HitNormal = hitNormal,
+            PlanetCentre = Planet.transform.position,
+            ReferenceForward = Planet.transform.forward,
+            Yaw = yaw,
+            Viewer = viewer,
+            MaxReach = maxReach
+        };
+
+        /// <summary>
+        /// Full check: terrain, slope and foundation, then overlap, protected zones and water, then the caller's
+        /// own rule (may be null). <paramref name="ignore"/> excludes the colliders of one object (re-placing).
+        /// </summary>
+        public PlacementResult Evaluate(in PlacementRequest request, Func<PlacementResult, PlacementResult> extraCheck = null,
+            Transform ignored = null, bool checkOverlap = true)
+        {
+            extra = extraCheck;
+            ignore = ignored;
+            rules.Clear();
+            rules.Add(zoneRule);
+            if (checkOverlap) rules.Add(overlapRule);
+            if (extraCheck != null) rules.Add(extraRule);
+            Physics.SyncTransforms();
+            var result = PlacementService.Evaluate(request, Ground, rules);
+            extra = null;
+            ignore = null;
+            return result;
+        }
+
+        private PlacementResult Zones(PlacementResult result, PlacementFootprint footprint)
+        {
+            Vector2 half = footprint.Shape == FootprintShape.Circle ? Vector2.one * footprint.Radius * .7f : footprint.Size * .5f;
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 local = i == 4 ? Vector3.zero : new Vector3(i % 2 == 0 ? -half.x : half.x, 0, i < 2 ? -half.y : half.y);
+                Vector3 point = result.Pose.position + result.Pose.rotation * local;
+                if (IsProtected(point - result.Up * .3f)) return result.Reject("place.protected");
+                if (Water != null && Water(point)) return result.Reject("place.water");
+            }
+            return result;
+        }
+
+        private static PlacementResult Overlap(PlacementResult result, PlacementFootprint footprint, Transform ignore)
+        {
+            Vector2 size = footprint.Shape == FootprintShape.Circle ? Vector2.one * footprint.Size.x * .8f : footprint.Size;
+            Vector3 half = new Vector3(Mathf.Max(.1f, size.x * .5f - .05f), footprint.BodyHeight * .5f, Mathf.Max(.1f, size.y * .5f - .05f));
+            Vector3 centre = result.Pose.position + result.Up * (half.y + .25f);
+            int count = Physics.OverlapBoxNonAlloc(centre, half, Overlaps, result.Pose.rotation, GroundLayer.BlockerMask,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = Overlaps[i];
+                if (hit.GetComponentInParent<VoxelPlanet>()) continue;
+                if (ignore && hit.transform.IsChildOf(ignore)) continue;
+                return result.Reject(hit.attachedRigidbody && hit.attachedRigidbody.GetComponent<Player.RadialPlayer>()
+                    ? "place.player" : "place.blocked");
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Outermost terrain point below a planet-local direction (world point and normal); false over a hole.
+        /// </summary>
+        public bool Surface(Vector3 localDirection, out Vector3 point, out Vector3 normal)
+        {
+            Vector3 up = Planet.transform.TransformDirection(localDirection.normalized);
+            float extent = Planet.Earth != null ? Planet.Earth.Extent + 4 : 80;
+            Vector3 origin = Planet.transform.position + up * extent;
+            bool hit = Ground.Cast(origin, -up, extent, out float distance, out normal);
+            point = origin - up * distance;
+            return hit;
+        }
+
+        /// <summary>
+        /// Site for an object the game places itself (base pad, pump, parked vehicles, base decoration): tries the
+        /// planet-local direction, then rings of eight candidates up to <paramref name="search"/> metres around it.
+        /// Returns the first valid result; otherwise the first candidate with ground (Valid = false, pose usable).
+        /// </summary>
+        public PlacementResult Site(PlaceableKind kind, Vector3 localDirection, Vector3 referenceForward, float yaw = 0,
+            float search = 4, Func<PlacementResult, PlacementResult> extraCheck = null, Transform ignored = null, bool checkOverlap = true)
+        {
+            var fallback = PlacementResult.Invalid("place.noGround");
+            bool haveFallback = false;
+            Vector3 centre = localDirection.normalized;
+            if (Surface(centre, out var bare, out _))
+                fallback.Pose = new Pose(bare, PlacementService.Frame(bare, Planet.transform.position, referenceForward, yaw));
+            Vector3 tangent = Vector3.Cross(centre, Mathf.Abs(centre.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            Vector3 bitangent = Vector3.Cross(centre, tangent);
+            float radius = Planet.Earth != null ? Planet.Earth.Radius : 48;
+            for (float ring = 0; ring <= search + 1e-3f; ring += 1.5f)
+            {
+                int count = ring == 0 ? 1 : 8;
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i * Mathf.PI * 2 / count;
+                    Vector3 direction = (centre * radius + (tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle)) * ring).normalized;
+                    if (!Surface(direction, out var point, out var normal)) continue;
+                    var request = Request(kind, point, yaw, normal);
+                    request.ReferenceForward = referenceForward;
+                    var result = Evaluate(request, extraCheck, ignored, checkOverlap);
+                    if (result.Valid) return result;
+                    if (!haveFallback && result.Contacts > 0) { fallback = result; haveFallback = true; }
+                }
+            }
+            return fallback;
+        }
+
+        /// <summary>Planet-local point (save and network convention) of a world point and back.</summary>
+        public Vector3 ToLocal(Vector3 world) => Planet.transform.InverseTransformPoint(world);
+        public Vector3 ToWorld(Vector3 local) => Planet.transform.TransformPoint(local);
+    }
+}

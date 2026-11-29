@@ -34,7 +34,7 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             var beams = miner.Beams;
             Assert.IsFalse(beams.TryBuild(Ground(miner, new Vector3(0, 0, -12)), freight, out var locked));
-            StringAssert.Contains("Landevertrag", locked);
+            Assert.AreEqual(UI.Localization.Text("place.locked"), locked);
 
             // Earn the unlock and enough credits with real terrain so the save balance holds.
             foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })

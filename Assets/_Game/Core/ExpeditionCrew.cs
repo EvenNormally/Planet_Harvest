@@ -21,6 +21,11 @@ namespace PlanetHarvest.Core
         /// <summary>Station.CrewLocation of the sender; aboard the station position/rotation are station-local.</summary>
         public int location;
         public Vector3Int contact;
+        /// <summary>Placement requests: aimed ground point (planet-local), its normal (planet-local) and yaw in degrees.</summary>
+        public Vector3 target, normal;
+        public float yaw;
+        /// <summary>Host → guest notice: localization key in <see cref="world"/>, argument here.</summary>
+        public string text;
         public ExpeditionSnapshot state;
     }
 
@@ -260,6 +265,26 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>
+        /// Guest build request with the full pose: the host checks the same planet-local target, normal and yaw with
+        /// the same placement call the guest preview used, and answers with a notice.
+        /// </summary>
+        public void RequestPlacement(string kind, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose(kind);
+            command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
+            command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
+            command.yaw = yaw;
+            Send(command);
+        }
+
+        private void Notice(string key, object argument = null) => Send(new CrewPacket
+        {
+            kind = "notice", epoch = epoch, world = key,
+            text = argument is float f ? f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : argument?.ToString() ?? string.Empty
+        });
+
         private CrewPacket Pose(string kind, int choice = 0) => new CrewPacket
         {
             kind = kind, epoch = epoch, position = miner.CrewPosition, rotation = miner.CrewRotation, profile = miner.Profile,
@@ -314,6 +339,12 @@ namespace PlanetHarvest.Core
             }
             else
             {
+                if (packet.kind == "notice")
+                {
+                    if (ready && !string.IsNullOrEmpty(packet.world))
+                        miner.Notify(UI.Localization.Format(packet.world, packet.text ?? string.Empty));
+                    return;
+                }
                 bool full = packet.kind == "world";
                 if ((!full && (!ready || packet.kind != "update")) || packet.state?.removed == null)
                     throw new InvalidDataException("Weltstand fehlt.");
@@ -386,7 +417,7 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "robot_remove")
             {
-                miner.Robot.TryRemove();
+                Notice(miner.Robot.TryRemove() ? "build.robotRemoved" : "build.robotNotEmpty");
                 return;
             }
             if (p.kind == "unbuild")
@@ -412,15 +443,17 @@ namespace PlanetHarvest.Core
                     miner.HarvestPlant(otherPack, plant);
                 return;
             }
-            float reach = p.kind == "build" || p.kind == "robot_place" ? EarthMining.BuildReach : p.kind == "cut" ? spec.Reach : EarthMining.InteractReach;
+            if (p.kind == "build" || p.kind == "robot_place")
+            {
+                HandlePlacement(p);
+                return;
+            }
+            float reach = p.kind == "cut" ? spec.Reach : EarthMining.InteractReach;
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, ~0, QueryTriggerInteraction.Ignore)) return;
             if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper _)) miner.Beams.LoadHopper(otherPack);
             if (p.kind == "robot" && hit.collider.TryGetComponent(out Machines.DrillRobotMarker marker)) marker.Unit.Use(otherPack);
             if (p.kind == "pump" && hit.collider.TryGetComponent(out PumpStation pump)) pump.Use(otherPack);
-            if (p.kind == "robot_place" && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet)
-                miner.Robot.TryPlace(hit.point, out _);
-            if (p.kind == "build" && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet)
-                miner.Beams.TryBuild(hit.point, miner.Elevator.Freight, out _);
+
             if (p.kind == "load" && hit.collider.TryGetComponent(out EarthCargoBin bin) && (int)bin.Material == p.choice)
                 if (miner.Elevator.Freight.Load(otherPack, bin.Material) == 0) miner.Elevator.Freight.Dispatch(bin.Material);
             if (p.kind == "cut" && Time.unscaledTime >= nextGuestCut && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet)
@@ -429,6 +462,26 @@ namespace PlanetHarvest.Core
                 if (miner.Planet.CellAt(hit) == p.contact)
                     miner.Cut(otherPack, otherTools.Active, p.profile, p.contact, p.forward, otherUpgrades.RadiusMultiplier);
             }
+        }
+
+        /// <summary>Host side of a guest build: same placement call, the guest's eye for the reach test.</summary>
+        private void HandlePlacement(CrewPacket p)
+        {
+            if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
+            var planet = miner.Planet.transform;
+            Vector3 world = planet.TransformPoint(p.target);
+            Vector3 normal = planet.TransformDirection(p.normal);
+            bool robot = p.kind == "robot_place";
+            var plan = robot ? miner.Robot.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach)
+                : miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach);
+            if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
+            int mast = miner.Beams.MastCount + 1;
+            bool hopper = !miner.Beams.HasHopper;
+            bool built = robot ? miner.Robot.TryPlace(world, out _, p.yaw, normal, p.eye, EarthMining.BuildReach)
+                : miner.Beams.TryBuild(world, miner.Elevator.Freight, out _, p.yaw, normal, p.eye, EarthMining.BuildReach);
+            if (!built) Notice("place.credits", robot ? miner.Robot.Settings.Price : miner.Beams.NextPrice);
+            else if (robot) Notice("build.robotPlaced");
+            else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
         }
 
         /// <summary>The partner's avatar (rides vehicles on this machine), or null before pairing.</summary>

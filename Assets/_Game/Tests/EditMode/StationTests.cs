@@ -18,10 +18,31 @@ namespace PlanetHarvest.Tests
             };
             state.Upgrade(null);
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(6, state.version);
+            Assert.AreEqual(7, state.version);
             Assert.AreEqual((int)CrewLocation.Planet, state.host.location);
             Assert.AreEqual((int)CrewLocation.Planet, state.guest.location);
             Assert.AreEqual(0, state.stationPhase);
+        }
+
+        [Test]
+        public void VersionSixMastChainsLoadWithoutPosesAndPoseArraysAreChecked()
+        {
+            var state = new ExpeditionSnapshot
+            {
+                version = 6, logistics = new Logistics.BeamNetworkSnapshot { nodes = new[] { Vector3.up * 48 }, yaws = new[] { 30f } }
+            };
+            state.Upgrade(null);
+            Assert.AreEqual(7, state.version);
+            Assert.IsNull(state.logistics.yaws, "Version 6 carries aimed points only; poses are settled on load");
+            Assert.IsNull(state.logistics.foundations);
+            var settings = UnityEngine.ScriptableObject.CreateInstance<Logistics.BeamSettings>();
+            var broken = new Logistics.BeamNetworkSnapshot
+            {
+                nodes = new[] { Vector3.up * 48 }, yaws = new[] { 0f, 15f }, foundations = new[] { .5f },
+                chain = new Logistics.BeamChainSnapshot()
+            };
+            Assert.Throws<System.IO.InvalidDataException>(() => Logistics.BeamNetwork.Validate(broken, settings, 54));
+            UnityEngine.Object.DestroyImmediate(settings);
         }
 
         [Test]

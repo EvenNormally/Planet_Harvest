@@ -33,7 +33,8 @@ namespace PlanetHarvest.Tests
                 freight.Advance(EarthFreight.LegSeconds * 2);
             }
             Assert.IsFalse(unit.TryPlace(miner.Elevator.transform.position + miner.Elevator.transform.forward * 3, out var reason));
-            StringAssert.Contains("Schutzzone", reason);
+            CollectionAssert.Contains(new[] { UI.Localization.Text("place.protected"), UI.Localization.Text("place.robotBase"),
+                UI.Localization.Text("place.blocked") }, reason, "Base zone refuses the robot");
 
             Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
             Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, 40));

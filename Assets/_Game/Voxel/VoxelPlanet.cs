@@ -314,6 +314,8 @@ namespace PlanetHarvest.Voxel
                 if (vertices.Count == 0) return;
                 var chunk = new GameObject($"Chunk {key}", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
                 chunk.transform.SetParent(transform, false);
+                // Placement probes hit only this layer (see Planets/Placement/GroundLayer).
+                chunk.layer = Planets.Placement.GroundLayer.Layer;
                 chunk.transform.localScale = Vector3.one * CellSize;
                 chunk.GetComponent<MeshRenderer>().sharedMaterials = terrainMaterials;
                 filter = chunk.GetComponent<MeshFilter>();

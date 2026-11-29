@@ -59,6 +59,18 @@ namespace PlanetHarvest.Mining
         public bool AtHopper { get; private set; }
         /// <summary>Feedback of the last build attempt for the HUD.</summary>
         public string BuildMessage { get; private set; } = string.Empty;
+        /// <summary>Unscaled time of the last <see cref="BuildMessage"/> change (toast queue in the HUD).</summary>
+        public float MessageTime { get; private set; } = -10;
+        /// <summary>Shared placement rules of this planet (terrain probe, overlap, protected zones, water).</summary>
+        public Planets.Placement.PlanetPlacement Placement { get; private set; }
+        public BuildPlanner Planner { get; private set; }
+
+        /// <summary>Shows a short status message (build result, teleport, scanner).</summary>
+        public void Notify(string message)
+        {
+            BuildMessage = message ?? string.Empty;
+            MessageTime = Time.unscaledTime;
+        }
         public bool AtWorkshop { get; private set; }
         public FieldMenu Menu { get; private set; }
         public EarthCargoBin Bin { get; private set; }
@@ -78,13 +90,15 @@ namespace PlanetHarvest.Mining
             return cut;
         }
 
-        internal bool IsFoundation(Vector3Int cell)
+        internal bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
+
+        /// <summary>World point inside the elevator protection or below the base pad (mining and building refused).</summary>
+        public bool IsProtected(Vector3 world)
         {
-            Vector3 p = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
-            Vector3 dock = Elevator.transform.InverseTransformPoint(p);
-            Vector3 pad = BasePad.transform.InverseTransformPoint(p);
-            return Elevator.InFootprint(dock) ||
-                (Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f));
+            if (Elevator && Elevator.InFootprint(Elevator.transform.InverseTransformPoint(world))) return true;
+            if (!BasePad) return false;
+            Vector3 pad = BasePad.transform.InverseTransformPoint(world);
+            return Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f);
         }
         public MaterialId Target { get; private set; }
         private float padFoundation;
@@ -98,18 +112,16 @@ namespace PlanetHarvest.Mining
             Equipment.Select(0, Inventory);
             Inventory.Resize(Equipment.Upgrades.Capacity);
             Elevator = Instantiate(elevatorPrefab, planet.transform.parent);
+            Placement = new Planets.Placement.PlanetPlacement(planet, Elevator.PlacementRules);
+            Placement.Protect(IsProtected);
             Elevator.Place(planet);
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
             BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
-            Vector3 up = planet.transform.TransformDirection(direction);
-            Vector3 foot = planet.transform.TransformPoint(direction * planet.Earth.SurfaceRadius(direction));
-            if (Physics.Raycast(foot + up*7, -up, out var ground, 14) && ground.collider.GetComponentInParent<VoxelPlanet>() == planet)
-                foot = ground.point;
-            BasePad.transform.SetPositionAndRotation(foot, Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.forward,up),up));
             padFinish = Art.FieldProps.Finish();
-            Physics.SyncTransforms();
-            var padBase = Grounding.Settle(planet, BasePad.transform, new Vector2(-1.45f, -1.45f), new Vector2(1.45f, 1.45f), Elevator.Models, padFinish);
+            var padSite = Placement.Site(Planets.Placement.PlaceableKind.TeleportPad, direction, planet.transform.forward, 0, 6);
+            var padBase = Grounding.Apply(BasePad.transform, padSite, Placement.Catalog.Footprint(Planets.Placement.PlaceableKind.TeleportPad),
+                Elevator.Models, padFinish);
             padFoundation = padBase ? padBase.localScale.y : 0;
             BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish);
             Hub = new GameObject("Raumstation").AddComponent<Station.SpaceStationHub>();
@@ -117,20 +129,22 @@ namespace PlanetHarvest.Mining
             Hub.Initialize(planet, Elevator.transform.up, Elevator.Models, Elevator.Freight);
             Vehicles = new GameObject("Fahrzeuge").AddComponent<global::PlanetHarvest.Vehicles.VehicleBay>();
             Vehicles.transform.SetParent(planet.transform.parent, false);
-            Vehicles.Initialize(planet, BasePad.transform, Elevator.Models);
+            Vehicles.Initialize(planet, BasePad.transform, Elevator.Models, Placement);
             Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.PartnerAvatar : null;
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
-            Beams.Initialize(planet, Elevator, Elevator.BeamSettings, IsFoundation, Elevator.Models);
+            Beams.Initialize(planet, Elevator, Elevator.BeamSettings, Placement, Elevator.Models);
             Robot = new GameObject("Maschinen").AddComponent<Machines.DrillRobotUnit>();
             Robot.transform.SetParent(planet.transform.parent, false);
-            Robot.Initialize(planet, Elevator.Freight, Beams, Elevator.RobotSettings, IsFoundation, NearBase, Elevator.Models);
+            Robot.Initialize(planet, Elevator.Freight, Beams, Elevator.RobotSettings, IsFoundation, NearBase, Placement, Elevator.Models);
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
-            landscape.Populate(planet, view, Elevator.Models);
+            landscape.Populate(planet, view, Elevator.Models, Placement);
+            Placement.Water = landscape.InLake;
             Pump = new GameObject("Pumpstation").AddComponent<PumpStation>();
             Pump.transform.SetParent(planet.transform.parent, false);
-            Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.LakeSurface, Elevator.Models);
+            Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.LakeSurface, Placement, Elevator.Models);
+            Planner = gameObject.AddComponent<BuildPlanner>();
             debris = new GameObject("Abbausplitter").AddComponent<MiningDebris>();
             debris.transform.SetParent(transform, false);
             debris.Prepare(Equipment.GetComponentInChildren<MeshFilter>().sharedMesh);
@@ -181,19 +195,6 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>Buys the next level of an upgrade axis at the workbench (host decides for guests).</summary>
-        private void BuildBeam()
-        {
-            if (!Physics.Raycast(view.transform.position, view.transform.forward, out var ground, BuildReach, ~0,
-                QueryTriggerInteraction.Ignore) || ground.collider.GetComponentInParent<VoxelPlanet>() != planet)
-            {
-                BuildMessage = "Mast braucht festen Boden";
-                return;
-            }
-            if (Crew.IsGuest) { Crew.Request("build", 0); BuildMessage = "Bauauftrag an den Host"; return; }
-            BuildMessage = Beams.TryBuild(ground.point, Elevator.Freight, out var reason)
-                ? (Beams.MastCount == 0 ? "Sammeltrichter gebaut" : $"Mast {Beams.MastCount} gebaut") : reason;
-        }
 
         /// <summary>True for points inside the protected zone around elevator and workbench.</summary>
         internal bool NearBase(Vector3 world) =>
@@ -291,27 +292,23 @@ namespace PlanetHarvest.Mining
             return BuildMessage = UI.Localization.Format("scanner.found", material.Name(), Vector3.Distance(world, view.transform.position));
         }
 
+        /// <summary>J: removes a placed robot, otherwise opens the build mode for it (placement with preview).</summary>
         private void PlaceRobot()
         {
-            if (Crew.IsGuest) { Crew.Request(Robot.Robot.Placed ? "robot_remove" : "robot_place", 0); return; }
             if (Robot.Robot.Placed)
             {
-                BuildMessage = Robot.TryRemove() ? "Bohrroboter abgebaut" : "Erst Robotertrichter leeren";
+                Planner.Cancel();
+                if (Crew.IsGuest) { Crew.Request("robot_remove", 0); return; }
+                Notify(UI.Localization.Text(Robot.TryRemove() ? "build.robotRemoved" : "build.robotNotEmpty"));
                 return;
             }
-            if (!Physics.Raycast(view.transform.position, view.transform.forward, out var ground, BuildReach, ~0,
-                QueryTriggerInteraction.Ignore) || ground.collider.GetComponentInParent<VoxelPlanet>() != planet)
-            {
-                BuildMessage = "Roboter braucht festen Boden";
-                return;
-            }
-            BuildMessage = Robot.TryPlace(ground.point, out var reason) ? "Bohrroboter platziert · E startet" : reason;
+            Planner.Toggle(BuildChoice.Robot);
         }
 
         private void RemoveBeam()
         {
             if (Crew.IsGuest) { Crew.Request("unbuild", 0); return; }
-            BuildMessage = Beams.TryRemoveLast(Elevator.Freight) ? "Letztes Teil abgebaut" : "Abbau erst bei leerem Abschnitt";
+            Notify(UI.Localization.Text(Beams.TryRemoveLast(Elevator.Freight) ? "build.removed" : "build.removeBlocked"));
         }
 
         /// <summary>Buys a vehicle at the station bank (host decides for guests).</summary>
@@ -354,6 +351,12 @@ namespace PlanetHarvest.Mining
                 return;
             }
             bool pausePressed = keys?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true;
+            // Esc in the build mode cancels building instead of pausing.
+            if (Menu == FieldMenu.Closed && Planner.Active != BuildChoice.None && keys?.escapeKey.wasPressedThisFrame == true)
+            {
+                Planner.Tick(true);
+                return;
+            }
             if (Menu == FieldMenu.Closed && pausePressed)
             {
                 SetMenu(FieldMenu.Pause);
@@ -379,7 +382,17 @@ namespace PlanetHarvest.Mining
                 return;
             }
             if (!player.Captured) return;
-            if (inventoryPressed) { SetMenu(FieldMenu.Inventory); return; }
+            if (inventoryPressed) { Planner.Cancel(); SetMenu(FieldMenu.Inventory); return; }
+            if (Location != Station.CrewLocation.Planet || Riding != null) Planner.Cancel();
+            if (Planner.Active != BuildChoice.None)
+            {
+                if (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.Beam); return; }
+                if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); return; }
+                // The hand tool rests while building; it comes back with the next normal frame.
+                if (Equipment.gameObject.activeSelf) Equipment.gameObject.SetActive(false);
+                Planner.Tick(false);
+                return;
+            }
             AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
             if (AtPad && player.InteractPressed) { Travel(); return; }
             var riding = Riding;
@@ -409,7 +422,8 @@ namespace PlanetHarvest.Mining
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
                 Profile = (DrillProfile)(((int)Profile + 1) % 3);
             Equipment.ReadSelection(Inventory);
-            if (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) BuildBeam();
+            if (Location == Station.CrewLocation.Planet && (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true))
+                Planner.Toggle(BuildChoice.Beam);
             if (keys?.nKey.wasPressedThisFrame == true || pad?.dpad.down.wasPressedThisFrame == true) RemoveBeam();
             if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) PlaceRobot();
             var tool = MiningTools.Spec(Equipment.Tools.Active);

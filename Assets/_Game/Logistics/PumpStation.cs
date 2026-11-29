@@ -33,9 +33,12 @@ namespace PlanetHarvest.Logistics
         public bool Replica { get; set; }
         public bool Unlocked => wallet.CompletedContracts >= Settings.UnlockAfterContracts;
 
+        private Planets.Placement.PlanetPlacement placement;
+
         public void Initialize(VoxelPlanet planet, EarthFreight wallet, BeamNetwork beams, WaterSettings settings, Transform lakeSurface,
-            ModelLibrary models = null)
+            Planets.Placement.PlanetPlacement placement, ModelLibrary models = null)
         {
+            this.placement = placement ?? throw new System.ArgumentNullException(nameof(placement));
             this.models = models;
             this.wallet = wallet;
             this.beams = beams;
@@ -59,13 +62,11 @@ namespace PlanetHarvest.Logistics
             Vector3 tangent = Vector3.Cross(lakeUp, Vector3.forward).normalized;
             Vector3 direction = (lakeUp * field.Radius + tangent * 9.5f).normalized;
             Vector3 up = planet.transform.TransformDirection(direction);
-            Vector3 foot = planet.transform.TransformPoint(direction * field.SurfaceRadius(direction));
-            if (Physics.Raycast(foot + up * 8, -up, out var hit, 16, ~0, QueryTriggerInteraction.Ignore) &&
-                hit.collider.GetComponentInParent<VoxelPlanet>() == planet) foot = hit.point;
             Vector3 toLake = Vector3.ProjectOnPlane(planet.transform.TransformDirection(lakeUp) - up, up);
-            transform.SetPositionAndRotation(foot, Quaternion.LookRotation(toLake.sqrMagnitude > 1e-4f ? toLake : Vector3.Cross(up, Vector3.right), up));
-            Physics.SyncTransforms();
-            Planets.Grounding.Settle(planet, transform, new Vector2(-1.1f, -1.1f), new Vector2(1.1f, 1.1f), models, finish);
+            // Shore site through the shared placement rules; the water rule keeps the pump out of the lake.
+            var site = placement.Site(Planets.Placement.PlaceableKind.Pump, direction,
+                toLake.sqrMagnitude > 1e-4f ? toLake : Vector3.Cross(up, Vector3.right), 0, 3);
+            Planets.Grounding.Apply(transform, site, placement.Catalog.Footprint(Planets.Placement.PlaceableKind.Pump), models, finish);
         }
 
         private void Assemble()

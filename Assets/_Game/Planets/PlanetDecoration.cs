@@ -123,7 +123,7 @@ namespace PlanetHarvest.Planets
                     Vector3 surface = normal * field.SurfaceRadius(normal);
                     if (reserved(surface) || !Matches(entry.Biome, BiomeAt(field, normal))) continue;
                     var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
-                    if (!Physics.Raycast(ray, out var hit, field.Extent, ~0, QueryTriggerInteraction.Ignore)
+                    if (!Physics.Raycast(ray, out var hit, field.Extent, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
                         || hit.collider.GetComponentInParent<VoxelPlanet>() != moon
                         || Vector3.Dot(hit.normal, -ray.direction) < .78f) continue;
                     // Wide pieces follow planet-up so they do not tip on a single facet; small ones follow the ground.
@@ -164,7 +164,7 @@ namespace PlanetHarvest.Planets
                     // Lower hemisphere of the cave: floor and lower walls.
                     var dir = new Vector3(Hash(i, seedOffset, 1) * 2 - 1, -.35f - Hash(i, seedOffset, 2), Hash(i, seedOffset, 3) * 2 - 1).normalized;
                     var world = Quaternion.FromToRotation(Vector3.up, caveUp) * dir;
-                    if (!Physics.Raycast(centre, world, out var hit, EarthPlanetField.CrystalCaveRadius + 2, ~0, QueryTriggerInteraction.Ignore)
+                    if (!Physics.Raycast(centre, world, out var hit, EarthPlanetField.CrystalCaveRadius + 2, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
                         || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
                     Place(entry, mesh, moon.CellAt(hit), hit.point, hit.normal, i, seedOffset);
                 }
@@ -222,19 +222,39 @@ namespace PlanetHarvest.Planets
         /// Places one hand-picked prop (base furniture, landmarks) on the ground below a planet-local direction. It is
         /// bound to its cell like every other prop. Solid pieces get a box collider on a child object.
         /// </summary>
+        /// <summary>Shared placement rules; when set, landmarks avoid buildings, base zones, water and steep ground.</summary>
+        public Planets.Placement.PlanetPlacement Placement { get; set; }
+
         public Transform PlaceLandmark(ModelLibrary models, PropModel model, Vector3 direction, float yaw, float scale = 1,
-            bool solid = false, float sink = .06f)
+            bool solid = false, float sink = .06f, bool rules = true)
         {
             var mesh = models ? models.PropMesh(model) : null;
             if (!mesh || !planet) return null;
             var field = planet.Earth;
             Vector3 normal = direction.normalized;
-            var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
-            if (!Physics.Raycast(ray, out var hit, field.Extent, ~0, QueryTriggerInteraction.Ignore)
-                || hit.collider.GetComponentInParent<VoxelPlanet>() != planet) return null;
+            Vector3 up = transform.TransformDirection(normal);
+            Quaternion rotation;
+            RaycastHit hit;
+            if (rules && Placement != null)
+            {
+                // Small props follow the ground plane; the site moves up to 1.5 m if the spot is taken or too steep.
+                var site = Placement.Site(Planets.Placement.PlaceableKind.Landmark, normal, planet.transform.forward, yaw, 1.5f);
+                if (!site.Valid) return null;
+                up = site.Up;
+                if (!Physics.Raycast(site.Pose.position + up, -up, out hit, 3, Planets.Placement.GroundLayer.GroundMask,
+                        QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<VoxelPlanet>() != planet) return null;
+                rotation = site.Pose.rotation;
+            }
+            else
+            {
+                var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), -up);
+                if (!Physics.Raycast(ray, out hit, field.Extent, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
+                    || hit.collider.GetComponentInParent<VoxelPlanet>() != planet) return null;
+                rotation = Quaternion.AngleAxis(yaw, up) * Quaternion.FromToRotation(Vector3.up, up);
+            }
             var entry = new Entry(model, 1, scale, scale, Biome.Any, true, sink, false);
-            var placed = Place(entry, mesh, planet.CellAt(hit), hit.point, -ray.direction, 0, 0);
-            placed.rotation = Quaternion.AngleAxis(yaw, -ray.direction) * Quaternion.FromToRotation(Vector3.up, -ray.direction);
+            var placed = Place(entry, mesh, planet.CellAt(hit), hit.point, up, 0, 0);
+            placed.rotation = rotation;
             if (solid)
             {
                 var block = new GameObject("Begehbar");
@@ -249,7 +269,8 @@ namespace PlanetHarvest.Planets
         /// <summary>Walkable piece with an exact mesh collider (bridge, arch).</summary>
         public Transform PlaceWalkable(ModelLibrary models, PropModel model, Vector3 direction, float yaw, float sink)
         {
-            var placed = PlaceLandmark(models, model, direction, yaw, 1, false, sink);
+            // Walkable pieces bridge water or gaps on purpose: they use the plain ground ray, not the building rules.
+            var placed = PlaceLandmark(models, model, direction, yaw, 1, false, sink, false);
             if (!placed) return null;
             var walk = new GameObject("Begehbar");
             walk.transform.SetParent(placed, false);

@@ -26,6 +26,8 @@ namespace PlanetHarvest.Machines
         private BeamNetwork beams;
         private Predicate<Vector3Int> foundation;
         private Func<Vector3, bool> nearBase;
+        private Planets.Placement.PlanetPlacement placement;
+        private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> robotRule;
         private Material finish;
         private MaterialPropertyBlock tint;
         private Transform body, drillHead;
@@ -43,8 +45,11 @@ namespace PlanetHarvest.Machines
         public bool Unlocked => wallet.CompletedContracts >= Settings.UnlockAfterContracts;
 
         public void Initialize(VoxelPlanet planet, EarthFreight wallet, BeamNetwork beams, RobotSettings settings,
-            Predicate<Vector3Int> foundation, Func<Vector3, bool> nearBase, ModelLibrary models = null)
+            Predicate<Vector3Int> foundation, Func<Vector3, bool> nearBase, Planets.Placement.PlanetPlacement placement,
+            ModelLibrary models = null)
         {
+            this.placement = placement ?? throw new ArgumentNullException(nameof(placement));
+            robotRule = RobotRule;
             this.models = models;
             this.planet = planet;
             this.wallet = wallet;
@@ -63,23 +68,48 @@ namespace PlanetHarvest.Machines
 
         public RobotWorkArea AreaAt(Vector3Int centre) => new RobotWorkArea(centre, Settings.Width, Settings.Length, Settings.Depth);
 
-        /// <summary>Null when the robot may be placed at this ground point, else the reason.</summary>
-        public string CheckPlace(Vector3 worldPoint)
+        private Planets.Placement.PlacementResult RobotRule(Planets.Placement.PlacementResult result)
         {
-            if (!Unlocked) return "Bohrroboter nach dem Landevertrag";
-            if (Robot.Placed) return "Es gibt schon einen Bohrroboter";
-            if (nearBase(worldPoint)) return "Schutzzone um Lift und Werkbank";
-            return null;
+            if (!Unlocked) return result.Reject("place.locked");
+            if (Robot.Placed) return result.Reject("place.robotExists");
+            if (nearBase(result.Pose.position)) return result.Reject("place.robotBase");
+            return result;
         }
 
-        public bool TryPlace(Vector3 worldPoint, out string reason)
+        /// <summary>Evaluates the robot at an aimed terrain point; preview and placement use the same call.</summary>
+        public Planets.Placement.PlacementResult Plan(Vector3 worldTarget, float yaw = 0, Vector3 normal = default,
+            Vector3 viewer = default, float reach = 0) =>
+            placement.Evaluate(placement.Request(Planets.Placement.PlaceableKind.DrillRobot, worldTarget, yaw, normal, viewer, reach),
+                robotRule, body);
+
+        /// <summary>Voxel cell the work area of a placement snaps to (the area follows the voxel grid).</summary>
+        public Vector3Int AreaCell(Vector3 worldFoot)
         {
-            reason = CheckPlace(worldPoint);
-            if (reason != null) return false;
-            if (!wallet.Spend(Settings.Price)) { reason = $"{Settings.Price} Credits nötig"; return false; }
-            Vector3 local = planet.transform.InverseTransformPoint(worldPoint);
-            Robot.Place(AreaAt(Vector3Int.FloorToInt(local - local.normalized * .3f)));
+            Vector3 local = planet.transform.InverseTransformPoint(worldFoot);
+            return Vector3Int.FloorToInt(local - local.normalized * .3f);
+        }
+
+        /// <summary>World corners (four top, four bottom) of the work area a robot at this foot would mine.</summary>
+        public void AreaCorners(Vector3Int centre, Vector3[] corners)
+        {
+            var area = AreaAt(centre);
+            float w = area.Width * .5f, l = area.Length * .5f, top = RobotWorkArea.Above + .5f, bottom = -area.Depth;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k % 4 == 0 || k % 4 == 3 ? -w : w, b = k % 4 < 2 ? -l : l;
+                corners[k] = planet.transform.TransformPoint(area.Point(a, b, k < 4 ? top : bottom));
+            }
+        }
+
+        public bool TryPlace(Vector3 worldTarget, out string reason, float yaw = 0, Vector3 normal = default,
+            Vector3 viewer = default, float reach = 0)
+        {
+            var plan = Plan(worldTarget, yaw, normal, viewer, reach);
+            if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
+            if (!wallet.Spend(Settings.Price)) { reason = UI.Localization.Format("place.credits", Settings.Price); return false; }
+            Robot.Place(AreaAt(AreaCell(plan.Pose.position)));
             areaRevision++;
+            reason = null;
             return true;
         }
 

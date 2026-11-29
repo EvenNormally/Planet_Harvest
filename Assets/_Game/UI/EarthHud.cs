@@ -327,6 +327,14 @@ namespace PlanetHarvest.UI
                 mining.Equipment.Upgrades.Revision,
                 mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - mining.Beams.Chain.Revision
                     : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1);
+            var planner = mining.Planner;
+            if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
+            {
+                // Build mode: what is placed, why the preview is red (or that it is clear), and the controls.
+                hint.text = $"{planner.Title}  ·  <color={(planner.HasTarget && planner.Preview.Valid ? "#7CFFA0" : "#FF8A80")}>{planner.Status}</color>\n<size=80%>{planner.Hint}</size>";
+                initialized = false;
+                return;
+            }
             if (initialized && last.Equals(state)) return;
             last = state;
             initialized = true;

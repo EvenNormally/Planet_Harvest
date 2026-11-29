@@ -1,0 +1,67 @@
+using UnityEngine;
+
+namespace PlanetHarvest.Planets.Placement
+{
+    /// <summary>Everything the player or the game places on the planet.</summary>
+    public enum PlaceableKind { ElevatorBase, TeleportPad, Pump, BeamHopper, TractorMast, DrillRobot, Vehicle, Landmark }
+
+    /// <summary>
+    /// Footprints and rules per placeable type. Field initialisers are the shipped defaults, so a missing asset
+    /// (tests, older prefabs) still yields the same rules. Undergound rules: see DECISIONS.md.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Planet Harvest/Platzierungsregeln")]
+    public sealed class PlacementCatalog : ScriptableObject
+    {
+        [SerializeField] private PlacementFootprint elevatorBase = new PlacementFootprint("Space Elevator", FootprintShape.Circle,
+            new Vector2(15.4f, 15.4f), maxSlope: 18, maxFoundation: 8, clearance: 0, sink: .1f, bodyHeight: 3,
+            underground: UndergroundRule.KeepWithSupports);
+        [SerializeField] private PlacementFootprint teleportPad = new PlacementFootprint("Teleporter", FootprintShape.Rectangle,
+            new Vector2(2.9f, 2.9f), maxSlope: 20, maxFoundation: 1.8f, clearance: 30, bodyHeight: 1,
+            underground: UndergroundRule.KeepWithSupports);
+        [SerializeField] private PlacementFootprint pump = new PlacementFootprint("Pumpe", FootprintShape.Rectangle,
+            new Vector2(2.2f, 2.2f), maxSlope: 24, maxFoundation: 2.5f, clearance: 30, bodyHeight: 1.6f,
+            underground: UndergroundRule.KeepWithSupports);
+        [SerializeField] private PlacementFootprint beamHopper = new PlacementFootprint("Sammeltrichter", FootprintShape.Rectangle,
+            new Vector2(1.8f, 1.8f), maxSlope: 26, maxFoundation: 1.4f, clearance: 30, bodyHeight: 1.2f);
+        [SerializeField] private PlacementFootprint tractorMast = new PlacementFootprint("Traktormast", FootprintShape.Rectangle,
+            new Vector2(1f, 1f), maxSlope: 30, maxFoundation: 1.4f, clearance: 30, bodyHeight: 2.6f);
+        [SerializeField] private PlacementFootprint drillRobot = new PlacementFootprint("Bohrroboter", FootprintShape.Rectangle,
+            new Vector2(1.4f, 1.6f), maxSlope: 28, maxFoundation: .6f, foundation: false, clearance: 30,
+            bodyHeight: 1.3f, underground: UndergroundRule.Remove);
+        [SerializeField] private PlacementFootprint vehicle = new PlacementFootprint("Fahrzeug", FootprintShape.Rectangle,
+            new Vector2(1.6f, 2.6f), maxSlope: 30, maxFoundation: 1.2f, foundation: false, align: PlacementAlign.SurfaceNormal,
+            clearance: 1.6f, sink: .05f, bodyHeight: 1.2f, underground: UndergroundRule.Hover);
+        [SerializeField] private PlacementFootprint landmark = new PlacementFootprint("Deko", FootprintShape.Rectangle,
+            new Vector2(.8f, .8f), maxSlope: 35, maxFoundation: .8f, foundation: false, align: PlacementAlign.SurfaceNormal,
+            clearance: 0, sink: .08f, bodyHeight: 1, underground: UndergroundRule.Remove);
+
+        public PlacementFootprint Footprint(PlaceableKind kind) => kind switch
+        {
+            PlaceableKind.ElevatorBase => elevatorBase,
+            PlaceableKind.TeleportPad => teleportPad,
+            PlaceableKind.Pump => pump,
+            PlaceableKind.BeamHopper => beamHopper,
+            PlaceableKind.TractorMast => tractorMast,
+            PlaceableKind.DrillRobot => drillRobot,
+            PlaceableKind.Vehicle => vehicle,
+            _ => landmark
+        };
+
+        private static PlacementCatalog defaults;
+
+        /// <summary>Shipped rules for code paths without an asset reference. Created once per session.</summary>
+        public static PlacementCatalog Defaults
+        {
+            get
+            {
+                if (!defaults)
+                {
+                    defaults = CreateInstance<PlacementCatalog>();
+                    defaults.name = "Platzierungsregeln (Standard)";
+                    defaults.hideFlags = HideFlags.DontSave;
+                }
+                return defaults;
+            }
+        }
+    }
+}

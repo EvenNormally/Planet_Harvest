@@ -87,7 +87,7 @@ namespace PlanetHarvest.Core
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
 
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
 
         /// <summary>Migrates older save layouts in place to <see cref="CurrentVersion"/>.</summary>
         public void Upgrade(FreightProgram program)
@@ -150,6 +150,17 @@ namespace PlanetHarvest.Core
                 if (robot != null) robot.hopper = Pad(robot.hopper);
                 stationPhase = 0;
                 version = 6;
+            }
+            if (version == 6)
+            {
+                // Placement system: masts store their confirmed pose (yaw, foundation). Older chains carry only the
+                // aimed ground points; BeamNetwork.Restore settles them once with the current rules.
+                if (logistics != null)
+                {
+                    logistics.yaws = null;
+                    logistics.foundations = null;
+                }
+                version = 7;
             }
         }
 

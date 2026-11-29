@@ -66,8 +66,11 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Returns the transform of a rider (0 host, 1 guest) on this machine, or null if not present.</summary>
         public Func<int, Transform> RiderTransform { get; set; }
 
-        public void Initialize(VoxelPlanet moon, Transform pad, ModelLibrary library)
+        private Planets.Placement.PlanetPlacement placement;
+
+        public void Initialize(VoxelPlanet moon, Transform pad, ModelLibrary library, Planets.Placement.PlanetPlacement placement)
         {
+            this.placement = placement ?? throw new ArgumentNullException(nameof(placement));
             planet = moon;
             basePad = pad;
             models = library;
@@ -103,17 +106,16 @@ namespace PlanetHarvest.Vehicles
             return true;
         }
 
+        /// <summary>Parking pose beside the base pad through the shared placement rules (slope, overlap, base zones).</summary>
         private void ParkingSpot(int index, out Vector3 position, out Quaternion rotation)
         {
             Vector3 up = (basePad.position - planet.transform.position).normalized;
             Vector3 side = Vector3.Cross(up, basePad.forward).normalized;
             Vector3 guess = basePad.position + side * (3.6f + index * 3.4f) - basePad.forward * 1.5f;
-            position = guess;
-            Vector3 from = planet.transform.position + (guess - planet.transform.position).normalized * (planet.Earth.Extent + 4);
-            if (Physics.Raycast(from, planet.transform.position - from, out var hit, planet.Earth.Extent, ~0, QueryTriggerInteraction.Ignore)
-                && hit.collider.GetComponentInParent<VoxelPlanet>() == planet) position = hit.point;
-            up = (position - planet.transform.position).normalized;
-            rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(basePad.forward, up), up);
+            var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle, planet.transform.InverseTransformDirection(guess - planet.transform.position),
+                basePad.forward, 0, 3);
+            position = site.Pose.position;
+            rotation = site.Pose.rotation;
         }
 
         /// <summary>Mount request of a rider standing at a world position (host decides).</summary>
@@ -135,9 +137,20 @@ namespace PlanetHarvest.Vehicles
             if (kind == null) return false;
             var s = state[(int)kind.Value];
             s.rider = -1;
-            Vector3 up = (position - planet.transform.position).normalized;
-            s.position = position - up * 1.1f;
-            s.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(rotation * Vector3.forward, up), up);
+            // Park on the ground below the rider (same rules as every placement); the rider never blocks itself.
+            var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle, planet.transform.InverseTransformDirection(position - planet.transform.position),
+                rotation * Vector3.forward, 0, 1.5f, null, RiderTransform?.Invoke(rider));
+            if (site.Contacts > 0)
+            {
+                s.position = site.Pose.position;
+                s.rotation = site.Pose.rotation;
+            }
+            else
+            {
+                Vector3 up = (position - planet.transform.position).normalized;
+                s.position = position - up * 1.1f;
+                s.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(rotation * Vector3.forward, up), up);
+            }
             Revision++;
             Show();
             return true;

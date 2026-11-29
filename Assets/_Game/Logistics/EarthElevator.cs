@@ -12,6 +12,9 @@ namespace PlanetHarvest.Logistics
         [SerializeField] private EarthCargoBin soil;
         [SerializeField] private EarthCargoBin stone;
         [SerializeField] private ElevatorContractSet contracts;
+        [SerializeField] private Planets.Placement.PlacementCatalog placementRules;
+        /// <summary>Footprints of every placeable type (null = shipped defaults).</summary>
+        public Planets.Placement.PlacementCatalog PlacementRules => placementRules;
         [SerializeField] private BeamSettings beamSettings;
         public BeamSettings BeamSettings => beamSettings;
         [SerializeField] private Machines.RobotSettings robotSettings;

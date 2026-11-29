@@ -80,6 +80,19 @@ namespace PlanetHarvest.Planets
             return Foundation(frame, min, max, depth + Skirt, models, finish);
         }
 
+        /// <summary>
+        /// Puts a frame on a confirmed placement pose and adds the foundation the result asks for (rectangle of the
+        /// footprint, square inside a circle). Returns the foundation or null.
+        /// </summary>
+        public static Transform Apply(Transform frame, in Placement.PlacementResult result, Placement.PlacementFootprint footprint,
+            ModelLibrary models, Material finish)
+        {
+            frame.SetPositionAndRotation(result.Pose.position, result.Pose.rotation);
+            if (result.FoundationDepth <= 0 || !footprint.Foundation) return null;
+            Vector2 half = footprint.Shape == Placement.FootprintShape.Circle ? Vector2.one * footprint.Radius * .72f : footprint.Size * .5f;
+            return Foundation(frame, -half, half, result.FoundationDepth, models, finish);
+        }
+
         /// <summary>Foundation block under a local rectangle, top flush with y = 0, reaching <paramref name="depth"/> down.</summary>
         public static Transform Foundation(Transform frame, Vector2 min, Vector2 max, float depth, ModelLibrary models, Material finish)
         {
