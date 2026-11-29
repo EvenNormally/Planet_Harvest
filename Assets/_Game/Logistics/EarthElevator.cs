@@ -1,5 +1,6 @@
 using PlanetHarvest.Mining;
 using PlanetHarvest.Art;
+using PlanetHarvest.Planets;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Voxel;
 using UnityEngine;
@@ -27,6 +28,17 @@ namespace PlanetHarvest.Logistics
         private Transform[] extensions;
         private float assembled;
         public bool Replica { get; set; }
+        /// <summary>Local rectangle (x, z) of the base station model and of the loading deck.</summary>
+        public static readonly Vector2 StationMin = new Vector2(-8.9f, -3.2f), StationMax = new Vector2(6.75f, 4.4f);
+        public Vector2 DeckMin { get; private set; } = new Vector2(2.45f, -1.35f);
+        public Vector2 DeckMax { get; private set; } = new Vector2(14.35f, 1.35f);
+        /// <summary>Depth of the foundation below the base (0 if the ground was flat enough).</summary>
+        public float FoundationDepth { get; private set; }
+
+        /// <summary>True if a local point lies inside the base footprint or the foundation below it.</summary>
+        public bool InFootprint(Vector3 local, float margin = .3f) => local.y < 2 && local.y > -(FoundationDepth + 2) &&
+            ((local.x > StationMin.x - margin && local.x < StationMax.x + margin && local.z > StationMin.y - margin && local.z < StationMax.y + margin) ||
+             (local.x > DeckMin.x - margin && local.x < DeckMax.x + margin && local.z > DeckMin.y - margin && local.z < DeckMax.y + margin));
         public EarthFreight Freight { get; private set; }
 
         private void Awake()
@@ -49,6 +61,10 @@ namespace PlanetHarvest.Logistics
             hardware = FieldProps.Finish();
             var program = Freight.Program;
             bins = new EarthCargoBin[program.Materials.Count];
+            int extraBins = 0;
+            foreach (var spec in program.Materials) if (spec.Id != soil.Material && spec.Id != stone.Material) extraBins++;
+            DeckMax = new Vector2(Mathf.Max(14.35f, 3.55f + (extraBins - 1) * 1.8f + 1.1f), DeckMax.y);
+            Settle(planet);
             int extra = 0;
             for (int i = 0; i < bins.Length; i++)
             {
@@ -67,13 +83,39 @@ namespace PlanetHarvest.Logistics
             }
             if (!program.Contains(soil.Material)) soil.gameObject.SetActive(false);
             if (!program.Contains(stone.Material)) stone.gameObject.SetActive(false);
-            var deck = FieldProps.Part(transform, "Erzrampe", PrimitiveType.Cube, new Vector3(8.4f,-.19f,0),
-                new Vector3(11.9f,.52f,2.7f), new Color(.18f,.26f,.29f), hardware);
+            float deckLength = DeckMax.x - DeckMin.x;
+            var deck = FieldProps.Part(transform, "Erzrampe", PrimitiveType.Cube, new Vector3(DeckMin.x + deckLength / 2,-.19f,0),
+                new Vector3(deckLength,.52f,2.7f), new Color(.18f,.26f,.29f), hardware);
             deck.AddComponent<BoxCollider>();
             for (int i = 0; i < bins.Length; i++) bins[i].BuildGauge(hardware, program.Materials[i].Container, models);
             var model = models ? models.Spawn(GameModel.SpaceElevator, transform, hardware) : null;
             station = ModelLibrary.Find(model, "Basisstation");
+            // The containers themselves ride the tether as cabins; the model's own cabin would double them.
+            var cabin = ModelLibrary.Find(model, "Kabine");
+            if (cabin) cabin.gameObject.SetActive(false);
             BuildExtensions();
+        }
+
+        /// <summary>
+        /// Puts the base on the highest ground under station and deck (minus a small sink) and pulls a foundation
+        /// below the lowest contact of each part, so curvature and hills never leave the base hanging in the air.
+        /// </summary>
+        private void Settle(VoxelPlanet planet)
+        {
+            Physics.SyncTransforms();
+            var stationGround = Grounding.Probe(planet, transform, StationMin, StationMax);
+            var deckGround = Grounding.Probe(planet, transform, DeckMin, DeckMax);
+            if (!stationGround.Valid && !deckGround.Valid) return;
+            float highest = Mathf.Max(stationGround.Valid ? stationGround.Highest : float.MinValue, deckGround.Valid ? deckGround.Highest : float.MinValue);
+            float rise = highest - Grounding.Sink;
+            transform.position += transform.up * rise;
+            float stationDepth = stationGround.Valid ? rise - stationGround.Lowest : 0;
+            float deckDepth = deckGround.Valid ? rise - deckGround.Lowest : 0;
+            FoundationDepth = Mathf.Max(stationDepth, deckDepth) + Grounding.Skirt;
+            if (stationDepth > .05f) Grounding.Foundation(transform, StationMin + Vector2.one * .2f, StationMax - Vector2.one * .2f,
+                stationDepth + Grounding.Skirt, models, hardware).name = "Fundament Basisstation";
+            if (deckDepth > .05f) Grounding.Foundation(transform, DeckMin, DeckMax, deckDepth + Grounding.Skirt + .45f, models, hardware)
+                .name = "Fundament Erzrampe";
         }
 
         private void BuildExtensions()

@@ -161,3 +161,18 @@ def TeleportPad():
     m.spin("Ring", (0, 1, 0), 1, steps_per_turn=8)
     m.bob("Ring", (0, 0.1, 0))
     return m
+
+
+@model("Station")
+def FoundationBlock():
+    m = Model("FoundationBlock", "Station",
+              "Fundament-Sockel, 1 × 1 × 1 m, Pivot = Oberkante Mitte (y=0), reicht bis y=-1. Wird im Spiel auf "
+              "Grundfläche und Tiefe skaliert, damit Gebäude auf gekrümmtem Gelände nirgends schweben.")
+    g = m.group("Sockel", (0, 0, 0))
+    g.box((0, -0.5, 0), (1.0, 1.0, 1.0), "stone_dark", bevel=0.04)
+    g.box((0, -0.04, 0), (1.02, 0.08, 1.02), "graphite", bevel=0.02)
+    for s in (-1, 1):
+        g.box((s * 0.505, -0.22, 0), (0.01, 0.05, 0.8), "frame")
+        g.box((0, -0.22, s * 0.505), (0.8, 0.05, 0.01), "frame")
+    m.build()
+    return m

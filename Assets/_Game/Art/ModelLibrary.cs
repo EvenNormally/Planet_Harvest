@@ -15,7 +15,7 @@ namespace PlanetHarvest.Art
         SuctionTubeStraight, SuctionTubeBend, SuctionTubeInlet, TowDrone, GravitySling, AntigravCart, Rover,
         HoverBike, HoverHauler, DrillTank, MiningMech, OrbitalHarvester,
         CrawlerExcavator, BucketWheelDrill, MegaDrillRing,
-        SpaceStation, TeleportPad
+        SpaceStation, TeleportPad, FoundationBlock
     }
 
     /// <summary>

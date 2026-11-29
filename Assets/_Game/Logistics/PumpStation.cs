@@ -64,6 +64,8 @@ namespace PlanetHarvest.Logistics
                 hit.collider.GetComponentInParent<VoxelPlanet>() == planet) foot = hit.point;
             Vector3 toLake = Vector3.ProjectOnPlane(planet.transform.TransformDirection(lakeUp) - up, up);
             transform.SetPositionAndRotation(foot, Quaternion.LookRotation(toLake.sqrMagnitude > 1e-4f ? toLake : Vector3.Cross(up, Vector3.right), up));
+            Physics.SyncTransforms();
+            Planets.Grounding.Settle(planet, transform, new Vector2(-1.1f, -1.1f), new Vector2(1.1f, 1.1f), models, finish);
         }
 
         private void Assemble()

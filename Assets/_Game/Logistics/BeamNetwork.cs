@@ -195,6 +195,11 @@ namespace PlanetHarvest.Logistics
                 root.SetParent(transform, false);
                 root.SetPositionAndRotation(foot, Quaternion.FromToRotation(Vector3.up, up));
                 props.Add(root.gameObject);
+                // Masts hover by design once mined below; on first build a socket closes gaps on sloped ground.
+                float half = i == 0 ? .9f : .5f;
+                var ground = Planets.Grounding.Probe(planet, root, new Vector2(-half, -half), new Vector2(half, half));
+                if (ground.Valid && ground.Lowest < -.05f)
+                    Planets.Grounding.Foundation(root, new Vector2(-half, -half), new Vector2(half, half), -ground.Lowest + Planets.Grounding.Skirt, models, finish);
                 var model = models ? models.Spawn(i == 0 ? GameModel.BeamHopper : GameModel.TractorMast, root, finish) : null;
                 if (model)
                 {

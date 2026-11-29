@@ -10,9 +10,14 @@ namespace PlanetHarvest.Logistics
         private Transform lamp;
         private float glow;
 
-        public void Assemble(ModelLibrary models = null)
+        public void Assemble(ModelLibrary models = null, Voxel.VoxelPlanet planet = null)
         {
             hardware = FieldProps.Finish();
+            if (planet)
+            {
+                Physics.SyncTransforms();
+                Planets.Grounding.Settle(planet, transform, new Vector2(-1.3f, -.85f), new Vector2(1.3f, .85f), models, hardware);
+            }
             Color graphite = new Color(.17f,.24f,.27f), mint = new Color(.32f,.85f,.68f);
             void Block(string label, Vector3 pos, Vector3 size, Color tint)
                 => FieldProps.Part(transform, label, PrimitiveType.Cube, pos, size, tint, hardware);

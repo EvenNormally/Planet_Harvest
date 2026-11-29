@@ -71,7 +71,7 @@ namespace PlanetHarvest.Editor
             "SuctionTube_Straight", "SuctionTube_Bend", "SuctionTube_Inlet", "TowDrone", "GravitySling", "AntigravCart", "Rover",
             "HoverBike", "HoverHauler", "DrillTank", "MiningMech", "OrbitalHarvester",
             "CrawlerExcavator", "BucketWheelDrill", "MegaDrillRing",
-            "SpaceStation", "TeleportPad"
+            "SpaceStation", "TeleportPad", "FoundationBlock"
         };
         private static readonly string[] MoreContainers = { "Container_GoldVault", "Container_HeavyDuty", "Container_StasisRing", "Container_CoreField" };
         private static readonly string[] Props =
@@ -109,7 +109,13 @@ namespace PlanetHarvest.Editor
 
         private static void Fill(SerializedProperty list, string[] names, System.Func<string, GameObject> find)
         {
-            if (list.arraySize < names.Length) list.arraySize = names.Length;
+            int before = list.arraySize;
+            if (before < names.Length)
+            {
+                // Growing a serialized array copies the last element into the new slots: clear them first.
+                list.arraySize = names.Length;
+                for (int i = before; i < names.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = null;
+            }
             for (int i = 0; i < names.Length; i++)
             {
                 var slot = list.GetArrayElementAtIndex(i);

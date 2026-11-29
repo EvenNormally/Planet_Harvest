@@ -59,8 +59,8 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(mesh.colors32.Length, 0, $"{model} has no vertex colours");
                 var bounds = Bounds(library.Prop(model));
                 // Origin at ground level; crystal clusters sink their rock socket ~0.37 m into the terrain on purpose.
-                // The floating island hangs below its grass top (pivot) by design.
-                if (model != PropModel.FloatingIsland)
+                // By design: the floating island hangs below its grass top, the pond basin sinks into the ground.
+                if (model != PropModel.FloatingIsland && model != PropModel.PondRim)
                     Assert.That(bounds.min.y, Is.InRange(-bounds.size.y / 3, .1f), $"{model}: origin at the foot");
                 // From 0.1 m stepping stones to the 8.4 m giant mushroom tree (v2 set).
                 Assert.That(bounds.size.y, Is.InRange(.08f, 9f), $"{model}: height in metres");
@@ -91,6 +91,21 @@ namespace PlanetHarvest.Tests
             foreach (var part in new[] { "Bein0", "Bein1", "Bein2", "Bein3", "Bohrkopf", "Statusleuchte" })
                 Assert.NotNull(ModelLibrary.Find(robot, part), part);
             Assert.NotNull(ModelLibrary.Find(library.Prefab(GameModel.Pump).transform, "Pumpenkopf"));
+        }
+
+        [Test]
+        public void EverySlotHoldsItsOwnModel()
+        {
+            var library = Library();
+            var seen = new System.Collections.Generic.HashSet<GameObject>();
+            foreach (PropModel model in Enum.GetValues(typeof(PropModel)))
+                Assert.IsTrue(seen.Add(library.Prop(model)), $"{model} reuses another prop's model");
+            seen.Clear();
+            foreach (ResourceModel model in Enum.GetValues(typeof(ResourceModel)))
+                Assert.IsTrue(seen.Add(library.Resource(model)), $"{model} reuses another sample's model");
+            seen.Clear();
+            foreach (GameModel model in Enum.GetValues(typeof(GameModel)))
+                Assert.IsTrue(seen.Add(library.Prefab(model)), $"{model} reuses another model");
         }
 
         [Test]

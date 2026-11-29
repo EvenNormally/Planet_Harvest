@@ -69,7 +69,7 @@ namespace PlanetHarvest.Mining
             Vector3 p = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
             Vector3 dock = Elevator.transform.InverseTransformPoint(p);
             Vector3 shop = Workshop.transform.InverseTransformPoint(p);
-            return (dock.x > -3.5f && dock.x < 14.4f && Mathf.Abs(dock.z) < 2 && Mathf.Abs(dock.y) < 2) ||
+            return Elevator.InFootprint(dock) ||
                 (Mathf.Abs(shop.x) < 1.4f && Mathf.Abs(shop.z) < 1 && Mathf.Abs(shop.y) < 1.5f);
         }
         public MaterialId Target { get; private set; }
@@ -92,7 +92,7 @@ namespace PlanetHarvest.Mining
             if (Physics.Raycast(foot + up*7, -up, out var ground, 14) && ground.collider.GetComponentInParent<VoxelPlanet>() == planet)
                 foot = ground.point;
             Workshop.transform.SetPositionAndRotation(foot, Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.forward,up),up));
-            Workshop.Assemble(Elevator.Models);
+            Workshop.Assemble(Elevator.Models, planet);
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, IsFoundation, Elevator.Models);
