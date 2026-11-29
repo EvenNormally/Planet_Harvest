@@ -24,6 +24,18 @@ namespace PlanetHarvest.Player
         private float pitch, pendingYaw;
         private bool jumpQueued, menuOpen;
         private int menuChangedFrame = -1;
+        private IGravityProvider gravity;
+        private Vector3 lastFrameVelocity;
+        /// <summary>Current source of "down": the planet by default, the station deck while aboard.</summary>
+        public IGravityProvider Gravity
+        {
+            get => gravity ??= new PlanetGravity(moon);
+            set
+            {
+                gravity = value ?? new PlanetGravity(moon);
+                lastFrameVelocity = gravity.FrameVelocity(body ? body.position : transform.position);
+            }
+        }
         public bool IsGrounded { get; private set; }
         public bool Captured { get; private set; }
         public bool MinePressed => Captured && attack.WasPressedThisFrame();
@@ -83,6 +95,20 @@ namespace PlanetHarvest.Player
             Cursor.visible = !capture;
         }
 
+        /// <summary>Places the body at a pose and adopts a gravity source without any carried velocity (teleport).</summary>
+        public void Teleport(Vector3 position, Quaternion rotation, IGravityProvider source)
+        {
+            Gravity = source;
+            body.position = position;
+            body.rotation = rotation;
+            transform.SetPositionAndRotation(position, rotation);
+            body.linearVelocity = Gravity.FrameVelocity(position);
+            lastFrameVelocity = body.linearVelocity;
+            pitch = 0;
+            if (eyes) eyes.localRotation = Quaternion.identity;
+            Physics.SyncTransforms();
+        }
+
         public void SetMenuOpen(bool open)
         {
             menuOpen = open;
@@ -111,8 +137,14 @@ namespace PlanetHarvest.Player
 
         private void FixedUpdate()
         {
-            Vector3 up = RadialGravity.Up(body.position, moon.position);
-            Quaternion rotation = Quaternion.FromToRotation(body.rotation * Vector3.up, up) * body.rotation;
+            var source = Gravity;
+            // Moving frame (station): the body keeps riding the deck; walking happens relative to it.
+            Vector3 frameVelocity = source.FrameVelocity(body.position);
+            body.linearVelocity += frameVelocity - lastFrameVelocity;
+            lastFrameVelocity = frameVelocity;
+            Vector3 up = source.Up(body.position);
+            Quaternion rotation = source.FrameTurn * body.rotation;
+            rotation = Quaternion.FromToRotation(rotation * Vector3.up, up) * rotation;
             rotation = Quaternion.AngleAxis(pendingYaw, up) * rotation;
             pendingYaw = 0;
             body.MoveRotation(rotation);
@@ -131,31 +163,31 @@ namespace PlanetHarvest.Player
                 if (hit.collider.attachedRigidbody == body || Vector3.Dot(hit.normal, up) < 0.5f || hit.distance >= nearest) continue;
                 nearest = hit.distance;
                 groundNormal = hit.normal;
-                IsGrounded = Vector3.Dot(body.linearVelocity, up) <= 1;
+                IsGrounded = Vector3.Dot(body.linearVelocity - frameVelocity, up) <= 1;
             }
 
             Vector3 tangent = rotation * new Vector3(movement.x, 0, movement.y);
             if (IsGrounded && tangent.sqrMagnitude > 0)
                 tangent = Vector3.ProjectOnPlane(tangent, groundNormal).normalized * movement.magnitude;
             Vector3 target = tangent * settings.MoveSpeed;
-            Vector3 current = Vector3.ProjectOnPlane(body.linearVelocity, IsGrounded ? groundNormal : up);
+            Vector3 current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
             body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
             // Keep the capsule on the actual mesh at contacts between chunk colliders.
             // A mined-away floor produces no hit, so gravity takes over immediately.
             if (IsGrounded && !jumpQueued && nearest < probeLift + probeInset)
             {
                 float correction = Mathf.Min((probeLift + probeInset - nearest) / Time.fixedDeltaTime, 1f);
-                float inwardSpeed = Vector3.Dot(body.linearVelocity, groundNormal);
+                float inwardSpeed = Vector3.Dot(body.linearVelocity - frameVelocity, groundNormal);
                 body.AddForce(groundNormal * Mathf.Max(0, correction - inwardSpeed), ForceMode.VelocityChange);
             }
             if (jumpQueued && IsGrounded)
             {
-                body.AddForce(up * (settings.JumpSpeed - Vector3.Dot(body.linearVelocity, up)), ForceMode.VelocityChange);
+                body.AddForce(up * (settings.JumpSpeed - Vector3.Dot(body.linearVelocity - frameVelocity, up)), ForceMode.VelocityChange);
                 IsGrounded = false;
             }
             jumpQueued = false;
             // Constant magnitude on every hemisphere; Unity's global gravity is disabled above.
-            body.AddForce(RadialGravity.Acceleration(body.position, moon.position, settings.Gravity), ForceMode.Acceleration);
+            body.AddForce(source.Acceleration(body.position, settings.Gravity), ForceMode.Acceleration);
         }
     }
 }

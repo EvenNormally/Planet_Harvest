@@ -41,8 +41,8 @@ namespace PlanetHarvest.Progression
                     : "Liefere weiter Erde und Stein, bis der Landevertrag erfüllt ist.";
             if (s.UpgradesBought == 0)
                 return s.Credits >= s.CheapestUpgrade
-                    ? "Du hast genug Credits: An der Werkzeugstation mit E ein Upgrade kaufen (Taste 4–6)."
-                    : "Sammle Credits für dein erstes Upgrade an der Werkzeugstation.";
+                    ? "Genug Credits! Teleportiere zur Station (E auf dem Teleporter), um dein erstes Upgrade zu kaufen."
+                    : "Sammle Credits für dein erstes Upgrade an der Upgrade-Bank der Raumstation.";
             if (s.BeamUnlocked && !s.HasHopper)
                 return "Neu freigeschaltet: B baut einen Sammeltrichter, Masten tragen das Material schwebend zum Lift.";
             return null;

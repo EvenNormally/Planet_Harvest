@@ -76,7 +76,7 @@ def SpaceStation():
     tele.cyl((0, 0.22, tz), (2.4, 0.06, 2.4), "teal", n=20)
     tele.torus((0, 0.26, tz), 2.55, 0.1, "glow_cyan", n=20, m=4)
     for k in range(3):
-        a = math.radians(k * 120 + 60)
+        a = math.radians(k * 120)
         x, z = 1.5 * math.sin(a), tz + 1.5 * math.cos(a)
         tele.box((x, 1.1, z), (0.22, 2.2, 0.22), "frame", rot=(0, math.degrees(a), 0))
         tele.sphere((x, 2.3, z), (0.24, 0.24, 0.24), "glow_cyan", n=8)

@@ -57,7 +57,7 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(elevator.InFootprint(local, 0) || elevator.InFootprint(local + Vector3.right * .6f, 0),
                     $"{bin.name} stands on the deck");
             }
-            AssertGrounded(planet, mining.Workshop.transform, new Vector2(-1.3f, -.85f), new Vector2(1.3f, .85f), "Station am Boden");
+            AssertGrounded(planet, mining.BasePad.transform, new Vector2(-1.45f, -1.45f), new Vector2(1.45f, 1.45f), "Teleporter an der Basis");
             AssertGrounded(planet, mining.Pump.transform, new Vector2(-1.1f, -1.1f), new Vector2(1.1f, 1.1f), "Pumpe");
         }
     }

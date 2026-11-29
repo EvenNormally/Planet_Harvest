@@ -103,6 +103,8 @@ namespace PlanetHarvest.Editor
             Fill(so.FindProperty("moreContainers"), MoreContainers, FindModel);
             Fill(so.FindProperty("props"), Props, FindPrefab);
             Fill(so.FindProperty("resources"), Resources, FindPrefab);
+            var crew = so.FindProperty("crewController");
+            if (!crew.objectReferenceValue) crew.objectReferenceValue = CrewController();
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(library);
         }
@@ -122,6 +124,32 @@ namespace PlanetHarvest.Editor
                 if (slot.objectReferenceValue) continue;
                 slot.objectReferenceValue = find(names[i]);
             }
+        }
+
+        public const string CrewControllerPath = AnimationRoot + "/StationCrew.controller";
+
+        /// <summary>Idle loop with a one-shot "Cheer" state that returns to idle (station crew).</summary>
+        private static AnimatorController CrewController()
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(CrewControllerPath);
+            if (controller) return controller;
+            var clips = AssetDatabase.LoadAllAssetsAtPath(ModelRoot + "/AlienCrew.fbx").OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__")).ToList();
+            var idleClip = clips.FirstOrDefault(c => c.name.EndsWith("Idle"));
+            var cheerClip = clips.FirstOrDefault(c => c.name.EndsWith("Cheer"));
+            if (!idleClip || !cheerClip) return null;
+            controller = AnimatorController.CreateAnimatorControllerAtPath(CrewControllerPath);
+            var machine = controller.layers[0].stateMachine;
+            var idle = machine.AddState("Idle");
+            idle.motion = idleClip;
+            var cheer = machine.AddState("Cheer");
+            cheer.motion = cheerClip;
+            machine.defaultState = idle;
+            var back = cheer.AddTransition(idle);
+            back.hasExitTime = true;
+            back.exitTime = .95f;
+            back.duration = .15f;
+            return controller;
         }
 
         private static GameObject FindModel(string name) => Find(name, "t:Model", ModelRoot);

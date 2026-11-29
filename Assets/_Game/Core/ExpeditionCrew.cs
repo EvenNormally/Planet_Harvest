@@ -18,6 +18,8 @@ namespace PlanetHarvest.Core
         public Quaternion rotation;
         public DrillProfile profile;
         public int choice, epoch;
+        /// <summary>Station.CrewLocation of the sender; aboard the station position/rotation are station-local.</summary>
+        public int location;
         public Vector3Int contact;
         public ExpeditionSnapshot state;
     }
@@ -36,6 +38,10 @@ namespace PlanetHarvest.Core
         private Rigidbody body;
         private Vector3 otherPosition;
         private Quaternion otherRotation = Quaternion.identity;
+        private Station.CrewLocation otherLocation;
+        /// <summary>Teleport the host granted the guest; stale pose packets from before it are ignored until it lands.</summary>
+        private int grantedLocation = -1;
+        private float grantedUntil;
         private DrillProfile otherProfile;
         private float nextTick, nextGuestCut;
         private bool ready;
@@ -132,6 +138,7 @@ namespace PlanetHarvest.Core
             miner.Beams.Replica = false;
             miner.Robot.Replica = false;
             miner.Pump.Replica = false;
+            miner.Hub.Replica = false;
             Apply(saved, true, false);
         }
 
@@ -160,15 +167,23 @@ namespace PlanetHarvest.Core
             {
                 version = ExpeditionSnapshot.CurrentVersion, world = miner.Planet.WorldKey,
                 removed = full ? new List<Vector3Int>(miner.Planet.Data.Removed).ToArray() : pendingCells.ToArray(),
-                host = MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
-                    body.position, body.rotation, miner.Profile),
-                guest = MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
+                host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
+                    miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location),
+                guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
+                    otherLocation),
+                stationPhase = miner.Hub.Phase,
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
                 robot = miner.Robot.Capture(),
                 water = miner.Pump.Pump.Capture(),
                 plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
             };
+        }
+
+        private static MinerSnapshot WithLocation(MinerSnapshot state, Station.CrewLocation location)
+        {
+            state.location = (int)location;
+            return state;
         }
 
         private void Apply(ExpeditionSnapshot state, bool full, bool guest)
@@ -184,6 +199,9 @@ namespace PlanetHarvest.Core
             otherPosition = remote.position;
             otherRotation = remote.rotation;
             otherProfile = remote.profile;
+            otherLocation = (Station.CrewLocation)remote.location;
+            if (guest) { miner.Hub.Replica = true; miner.Hub.FollowPhase(state.stationPhase); if (full) miner.Hub.Snap(); }
+            else if (full) miner.Hub.SetPhase(state.stationPhase);
             miner.Elevator.Freight.Restore(state.freight);
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
@@ -192,11 +210,10 @@ namespace PlanetHarvest.Core
             if (full)
             {
                 miner.Profile = local.profile;
-                body.position = local.position;
-                body.rotation = local.rotation;
-                body.linearVelocity = Vector3.zero;
-                Physics.SyncTransforms();
+                miner.PlaceSaved((Station.CrewLocation)local.location, local.position, local.rotation);
             }
+            else if (guest && local.location != (int)miner.Location)
+                miner.ArriveAt((Station.CrewLocation)local.location); // the host granted a teleport
             miner.Equipment.Refresh(miner.Inventory);
             if (ready) ShowPartner();
         }
@@ -243,7 +260,8 @@ namespace PlanetHarvest.Core
 
         private CrewPacket Pose(string kind, int choice = 0) => new CrewPacket
         {
-            kind = kind, epoch = epoch, position = body.position, rotation = body.rotation, profile = miner.Profile,
+            kind = kind, epoch = epoch, position = miner.CrewPosition, rotation = miner.CrewRotation, profile = miner.Profile,
+            location = (int)miner.Location,
             forward = miner.View.transform.forward, eye = miner.View.transform.position, choice = choice
         };
 
@@ -305,16 +323,46 @@ namespace PlanetHarvest.Core
 
         private void HandleIntent(CrewPacket p)
         {
-            if (!MinerSnapshot.ValidPose(p.position, p.rotation) || (uint)p.profile > 2) return;
+            if (!MinerSnapshot.ValidPose(p.position, p.rotation) || (uint)p.profile > 2 || (uint)p.location > 1) return;
+            if (grantedLocation >= 0)
+            {
+                // Packets sent before the guest landed still carry the old place.
+                if (p.location != grantedLocation && Time.unscaledTime < grantedUntil) return;
+                grantedLocation = -1;
+            }
             otherPosition = p.position;
             otherRotation = p.rotation;
             otherProfile = p.profile;
+            otherLocation = (Station.CrewLocation)p.location;
             ShowPartner();
             if (p.kind == "pose") return;
+            bool atBank = otherLocation == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
+            if (p.kind == "teleport")
+            {
+                bool onPad = otherLocation == Station.CrewLocation.Station ? Station.SpaceStationHub.OnPad(p.position)
+                    : miner.BasePad.Contains(p.position);
+                if (!onPad || (uint)p.choice > 1 || p.choice == p.location) return;
+                otherLocation = (Station.CrewLocation)p.choice;
+                if (otherLocation == Station.CrewLocation.Station)
+                {
+                    otherPosition = Station.SpaceStationHub.PadLocal + Vector3.up * 1.2f;
+                    otherRotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+                }
+                else
+                {
+                    var arrival = miner.BasePad.Arrival(miner.Elevator.transform.position - miner.BasePad.transform.position);
+                    otherPosition = arrival.position;
+                    otherRotation = arrival.rotation;
+                }
+                grantedLocation = p.choice;
+                grantedUntil = Time.unscaledTime + 3;
+                (p.location == 1 ? miner.Hub.Pad : miner.BasePad).Flash();
+                ShowPartner();
+                return;
+            }
             if (p.kind == "equip")
             {
-                bool nearShop = (p.position - miner.Workshop.transform.position).sqrMagnitude < 25;
-                if ((uint)p.choice < MiningTools.Count) otherTools.Select((MiningTool)p.choice, miner.Elevator.Freight, nearShop);
+                if ((uint)p.choice < MiningTools.Count) otherTools.Select((MiningTool)p.choice, miner.Elevator.Freight, atBank);
                 return;
             }
             if (p.kind == "robot_remove")
@@ -329,11 +377,12 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "upgrade")
             {
-                bool nearShop = (p.position - miner.Workshop.transform.position).sqrMagnitude < 25;
-                if ((uint)p.choice < UpgradeCatalog.AxisCount)
-                    otherUpgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, nearShop, otherPack);
+                if ((uint)p.choice < UpgradeCatalog.AxisCount &&
+                    otherUpgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, atBank, otherPack)) miner.Hub.Bank.Celebrate();
                 return;
             }
+            // Everything below acts on the planet surface.
+            if (otherLocation != Station.CrewLocation.Planet) return;
             if (!((p.eye - p.position).sqrMagnitude < 4 && p.forward.sqrMagnitude > .98f && p.forward.sqrMagnitude < 1.02f)) return;
             var spec = MiningTools.Spec(otherTools.Active);
             if (p.kind == "plant")
@@ -372,7 +421,7 @@ namespace PlanetHarvest.Core
                 if (miner.Elevator.Models && miner.Elevator.Models.Spawn(GameModel.AlienCrew, avatar, suit))
                 {
                     avatar.gameObject.SetActive(true);
-                    avatar.SetPositionAndRotation(otherPosition, otherRotation);
+                    PlacePartner();
                     return;
                 }
                 Color green = new Color(.47f,.88f,.62f);
@@ -384,7 +433,21 @@ namespace PlanetHarvest.Core
                         new Vector3(.16f,.22f,.12f),new Color(.11f,.14f,.20f),suit);
             }
             avatar.gameObject.SetActive(true);
-            avatar.SetPositionAndRotation(otherPosition, otherRotation);
+            PlacePartner();
+        }
+
+        /// <summary>Partner pose follows the moving station every frame when the partner is aboard.</summary>
+        private void PlacePartner()
+        {
+            if (!avatar) return;
+            if (otherLocation == Station.CrewLocation.Station)
+                avatar.SetPositionAndRotation(miner.Hub.ToWorld(otherPosition), miner.Hub.ToWorld(otherRotation));
+            else avatar.SetPositionAndRotation(otherPosition, otherRotation);
+        }
+
+        private void LateUpdate()
+        {
+            if (ready && avatar && avatar.gameObject.activeSelf) PlacePartner();
         }
 
         private void OnApplicationQuit()

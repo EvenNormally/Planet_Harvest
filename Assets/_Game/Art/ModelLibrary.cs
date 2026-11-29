@@ -60,6 +60,10 @@ namespace PlanetHarvest.Art
         [SerializeField] private GameObject[] props = new GameObject[0];
         [Tooltip("Indexed by ResourceModel.")]
         [SerializeField] private GameObject[] resources = new GameObject[0];
+        [Tooltip("Idle mit Jubel-Zustand \"Cheer\" für die Stationscrew.")]
+        [SerializeField] private RuntimeAnimatorController crewController;
+
+        public RuntimeAnimatorController CrewController => crewController;
 
         public GameObject Resource(ResourceModel model) => (int)model < resources.Length ? resources[(int)model] : null;
 

@@ -281,7 +281,7 @@ namespace PlanetHarvest.UI
             crewStatus.text = mining.Crew.Paired ? $"{mining.Crew.Status}    ·    Partner trägt {mining.Crew.PartnerLoad/unit} m³" : mining.Crew.Status;
             crewButton.text = mining.Crew.Hosting || mining.Crew.IsGuest ? "Trennen" : "Crew hosten";
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
-                mining.AtWorkshop, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
+                mining.AtWorkshop || mining.AtPad, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
                 mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - mining.Beams.Chain.Revision
                     : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1);
@@ -297,7 +297,7 @@ namespace PlanetHarvest.UI
             if (open)
             {
                 bool shop = displayedMenu == FieldMenu.Workshop;
-                menuTitle.text = shop ? "Werkzeugstation" : "Inventar";
+                menuTitle.text = shop ? "Upgrade-Bank" : "Inventar";
                 wallet.text = $"{cargo.Credits} Credits";
                 var stock = new System.Text.StringBuilder();
                 foreach (var resource in cargo.Program.Materials)
@@ -308,7 +308,7 @@ namespace PlanetHarvest.UI
                     var tool = (MiningTool)i;
                     var spec = MiningTools.Spec(tool);
                     bool owned = mining.Equipment.Tools.Owns(tool);
-                    string action = tool == last.active ? "Ausgerüstet" : owned ? "Ausrüsten" : shop ? $"{spec.Price} Credits" : "Werkzeugstation";
+                    string action = tool == last.active ? "Ausgerüstet" : owned ? "Ausrüsten" : shop ? $"{spec.Price} Credits" : "Upgrade-Bank";
                     toolLabels[i].text = $"{i+1}   <b>{spec.Name}</b>    ·    {action}\n      {spec.Description}";
                     toolButtons[i].interactable = owned || (shop && cargo.Credits >= spec.Price);
                 }
@@ -319,11 +319,11 @@ namespace PlanetHarvest.UI
                     int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
                     string next = upgrades.IsMaxed(axis) ? "Höchste Stufe erreicht"
                         : $"Nächste Stufe {Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)}   ·   " +
-                          (shop ? $"{upgrades.NextPrice(axis)} Credits" : "an der Werkbank");
+                          (shop ? $"{upgrades.NextPrice(axis)} Credits" : "an der Upgrade-Bank");
                     upgradeLabels[i].text = $"{i+4}   <b>{upgrades.Catalog.Name(axis)}</b>    Stufe {level}/{max}  ·  {Describe(axis, upgrades.Catalog.Step(axis, level).Value)}\n      {next}";
                     upgradeButtons[i].interactable = shop && !upgrades.IsMaxed(axis) && cargo.Credits >= upgrades.NextPrice(axis);
                 }
-                footer.text = shop ? "Credits erhältst du, sobald eine volle Ladung den Orbit erreicht." : "Neue Werkzeuge gibt es an der Werkbank links vom Startplatz.";
+                footer.text = shop ? "Credits erhältst du, sobald eine volle Ladung den Orbit erreicht." : "Neue Werkzeuge und Upgrades gibt es an der Upgrade-Bank in der Raumstation (Teleporter an der Basis).";
                 if (menuChanged) events.SetSelectedGameObject(toolButtons[(int)last.active].gameObject);
                 return;
             }
@@ -347,7 +347,8 @@ namespace PlanetHarvest.UI
                 outlines[i].color = i == last.slot ? (Color)UiKit.Selection : UiKit.NavyLight;
                 if (i > 0) quantities[i].text = (pack.AmountOf(Materials[i]) / unit).ToString();
             }
-            if (last.shop) hint.text = "E   Werkzeugstation öffnen";
+            if (mining.AtPad) hint.text = mining.Location == Station.CrewLocation.Planet ? "E   Teleport zur Raumstation" : "E   Teleport zurück zum Planeten";
+            else if (last.shop) hint.text = "E   Upgrade-Bank öffnen";
             else if (mining.AimingAtPlant)
                 hint.text = pack.Free < unit ? "Rucksack voll" : "LMB   Pflanze ernten (Biomasse)";
             else if (mining.AtPump)
@@ -376,6 +377,7 @@ namespace PlanetHarvest.UI
             else if (pack.Free < unit) hint.text = "Rucksack voll · am Lift mit E entladen";
             else if (last.target != MaterialId.None)
                 hint.text = last.slot == 0 ? $"LMB   {last.target.Name()} abbauen" : "1   Werkzeug ausrüsten";
+            else if (mining.Location == Station.CrewLocation.Station) hint.text = "Upgrade-Bank vorn · Teleporter zum Planeten hinten";
             else hint.text = "LMB  Bohren    ·    R  Form wechseln    ·    E  Verladen";
         }
 

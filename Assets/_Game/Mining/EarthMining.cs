@@ -27,7 +27,15 @@ namespace PlanetHarvest.Mining
         private float nextStrike;
         public FieldEquipment Equipment { get; private set; }
         public EarthElevator Elevator { get; private set; }
-        public ToolStation Workshop { get; private set; }
+        /// <summary>Teleporter pad at the landing base (replaces the former workbench, see DECISIONS.md).</summary>
+        public Station.TeleportPad BasePad { get; private set; }
+        /// <summary>The orbital hub with the second pad and the upgrade bank.</summary>
+        public Station.SpaceStationHub Hub { get; private set; }
+        public Station.CrewLocation Location { get; private set; } = Station.CrewLocation.Planet;
+        /// <summary>True while the player stands on the pad of the current location.</summary>
+        public bool AtPad { get; private set; }
+        /// <summary>Unscaled time of the last teleport (HUD flash, VFX).</summary>
+        public float LastTeleport { get; private set; } = -10;
         public BeamNetwork Beams { get; private set; }
         public bool EndingShown { get; private set; }
         private float nextEndingCheck;
@@ -68,11 +76,12 @@ namespace PlanetHarvest.Mining
         {
             Vector3 p = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
             Vector3 dock = Elevator.transform.InverseTransformPoint(p);
-            Vector3 shop = Workshop.transform.InverseTransformPoint(p);
+            Vector3 pad = BasePad.transform.InverseTransformPoint(p);
             return Elevator.InFootprint(dock) ||
-                (Mathf.Abs(shop.x) < 1.4f && Mathf.Abs(shop.z) < 1 && Mathf.Abs(shop.y) < 1.5f);
+                (Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f));
         }
         public MaterialId Target { get; private set; }
+        private float padFoundation;
 
         private void Awake() => player = GetComponent<RadialPlayer>();
 
@@ -84,15 +93,22 @@ namespace PlanetHarvest.Mining
             Inventory.Resize(Equipment.Upgrades.Capacity);
             Elevator = Instantiate(elevatorPrefab, planet.transform.parent);
             Elevator.Place(planet);
-            Workshop = new GameObject("Werkzeugstation").AddComponent<ToolStation>();
-            Workshop.transform.SetParent(planet.transform.parent, false);
+            BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
+            BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
             Vector3 up = planet.transform.TransformDirection(direction);
             Vector3 foot = planet.transform.TransformPoint(direction * planet.Earth.SurfaceRadius(direction));
             if (Physics.Raycast(foot + up*7, -up, out var ground, 14) && ground.collider.GetComponentInParent<VoxelPlanet>() == planet)
                 foot = ground.point;
-            Workshop.transform.SetPositionAndRotation(foot, Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.forward,up),up));
-            Workshop.Assemble(Elevator.Models, planet);
+            BasePad.transform.SetPositionAndRotation(foot, Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.forward,up),up));
+            padFinish = Art.FieldProps.Finish();
+            Physics.SyncTransforms();
+            var padBase = Grounding.Settle(planet, BasePad.transform, new Vector2(-1.45f, -1.45f), new Vector2(1.45f, 1.45f), Elevator.Models, padFinish);
+            padFoundation = padBase ? padBase.localScale.y : 0;
+            BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish);
+            Hub = new GameObject("Raumstation").AddComponent<Station.SpaceStationHub>();
+            Hub.transform.SetParent(planet.transform.parent, false);
+            Hub.Initialize(planet, Elevator.transform.up, Elevator.Models, Elevator.Freight);
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, IsFoundation, Elevator.Models);
@@ -117,7 +133,9 @@ namespace PlanetHarvest.Mining
         private void OnDestroy()
         {
             Time.timeScale = 1;
-            if (Workshop) Destroy(Workshop.gameObject);
+            if (BasePad) Destroy(BasePad.gameObject);
+            if (Hub) Destroy(Hub.gameObject);
+            if (padFinish) Destroy(padFinish);
             if (Elevator) Destroy(Elevator.gameObject);
             if (Beams) Destroy(Beams.gameObject);
             if (Robot) Destroy(Robot.gameObject);
@@ -169,7 +187,51 @@ namespace PlanetHarvest.Mining
         /// <summary>True for points inside the protected zone around elevator and workbench.</summary>
         internal bool NearBase(Vector3 world) =>
             Vector3.Distance(world, Elevator.transform.position) < Elevator.RobotSettings.ProtectedRadius ||
-            Vector3.Distance(world, Workshop.transform.position) < Elevator.RobotSettings.ProtectedRadius;
+            Vector3.Distance(world, BasePad.transform.position) < Elevator.RobotSettings.ProtectedRadius;
+
+        private Material padFinish;
+
+        /// <summary>Position in save/network convention: world on the planet, station-local aboard the station.</summary>
+        public Vector3 CrewPosition => Location == Station.CrewLocation.Station ? Hub.ToLocal(player.transform.position) : player.transform.position;
+        public Quaternion CrewRotation => Location == Station.CrewLocation.Station ? Hub.ToLocal(player.transform.rotation) : player.transform.rotation;
+
+        /// <summary>E on a pad: the host teleports at once, a guest asks the host (host-authoritative).</summary>
+        public void Travel()
+        {
+            var target = Location == Station.CrewLocation.Planet ? Station.CrewLocation.Station : Station.CrewLocation.Planet;
+            if (Crew.IsGuest) { Crew.Request("teleport", (int)target); BuildMessage = "Teleport angefragt …"; return; }
+            ArriveAt(target);
+        }
+
+        /// <summary>Moves the player onto the pad of a location (VFX, gravity switch, haze).</summary>
+        public void ArriveAt(Station.CrewLocation target)
+        {
+            (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Flash();
+            Pose pose = target == Station.CrewLocation.Station
+                ? Hub.Pad.Arrival(-Hub.transform.forward)
+                : BasePad.Arrival(Elevator.transform.position - BasePad.transform.position);
+            Place(target, pose.position, pose.rotation);
+            (target == Station.CrewLocation.Station ? Hub.Pad : BasePad).Flash();
+            LastTeleport = Time.unscaledTime;
+            BuildMessage = target == Station.CrewLocation.Station ? "Willkommen auf der Raumstation" : "Zurück auf dem Planeten";
+        }
+
+        /// <summary>Places the player in a location at a world pose and switches gravity and haze.</summary>
+        public void Place(Station.CrewLocation target, Vector3 world, Quaternion rotation)
+        {
+            Location = target;
+            bool aboard = target == Station.CrewLocation.Station;
+            player.Teleport(world, rotation, aboard ? Hub.Gravity : null);
+            // Space has no haze: the planet stays crisp in the panorama windows.
+            RenderSettings.fogDensity = aboard ? PlanetAtmosphere.HazeDensity * .2f : PlanetAtmosphere.HazeDensity;
+        }
+
+        /// <summary>Restores a saved pose in save convention (station-local aboard the station).</summary>
+        public void PlaceSaved(Station.CrewLocation target, Vector3 position, Quaternion rotation)
+        {
+            if (target == Station.CrewLocation.Station) Place(target, Hub.ToWorld(position), Hub.ToWorld(rotation));
+            else Place(target, position, rotation);
+        }
 
         private long BiomassVolume => Elevator.WaterSettings.BiomassPerPlant * HarvestInventory.CubicMetre;
 
@@ -244,7 +306,9 @@ namespace PlanetHarvest.Mining
         {
             if (Menu != FieldMenu.Workshop) return false;
             if (Crew.IsGuest) { Crew.Request("upgrade", (int)axis); return true; }
-            return Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
+            bool bought = Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
+            if (bought) Hub.Bank.Celebrate();
+            return bought;
         }
 
         private void Update()
@@ -255,6 +319,7 @@ namespace PlanetHarvest.Mining
             Target = MaterialId.None;
             Bin = null;
             AtWorkshop = false;
+            AtPad = false;
             AtHopper = false;
             AimedRobot = null;
             AtPump = false;
@@ -290,6 +355,8 @@ namespace PlanetHarvest.Mining
             }
             if (!player.Captured) return;
             if (inventoryPressed) { SetMenu(FieldMenu.Inventory); return; }
+            AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
+            if (AtPad && player.InteractPressed) { Travel(); return; }
             if (keys?.zKey.wasPressedThisFrame == true) Scan();
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
                 Profile = (DrillProfile)(((int)Profile + 1) % 3);
@@ -335,9 +402,9 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
-            if (hit.collider.TryGetComponent(out ToolStation station))
+            if (hit.collider.TryGetComponent(out Station.UpgradeBank bank))
             {
-                AtWorkshop = station == Workshop && hit.distance <= InteractReach;
+                AtWorkshop = bank == Hub.Bank && hit.distance <= InteractReach;
                 if (AtWorkshop && player.InteractPressed) SetMenu(FieldMenu.Workshop);
                 return;
             }

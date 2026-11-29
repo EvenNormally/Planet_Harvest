@@ -23,6 +23,8 @@ namespace PlanetHarvest.Core
         public DrillProfile profile;
         /// <summary>Upgrade level per <see cref="UpgradeAxis"/>. Missing in older saves, which load as level 0.</summary>
         public int[] upgrades = new int[UpgradeCatalog.AxisCount];
+        /// <summary>Station.CrewLocation: 0 planet (world pose), 1 station (pose relative to the station). Missing before version 6 = planet.</summary>
+        public int location;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)
@@ -40,7 +42,7 @@ namespace PlanetHarvest.Core
             long capacity = catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]);
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
                 amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > 7 || (owned & 1) == 0 ||
-                (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 ||
+                (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 || (uint)location > 1 ||
                 !ValidPose(position, rotation)) throw new InvalidDataException("Ungültiger Crewzustand.");
             long total = 0;
             foreach (long amount in amounts)
@@ -80,8 +82,10 @@ namespace PlanetHarvest.Core
         public WaterSnapshot water;
         /// <summary>Keys of harvested plants; absent before version 4.</summary>
         public Vector3Int[] plants;
+        /// <summary>Orbit phase of the hub station (0..1); absent before version 6.</summary>
+        public float stationPhase;
 
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         /// <summary>Migrates older save layouts in place to <see cref="CurrentVersion"/>.</summary>
         public void Upgrade(FreightProgram program)
@@ -127,6 +131,14 @@ namespace PlanetHarvest.Core
                 if (robot != null) robot.hopper = Pad(robot.hopper);
                 version = 5;
             }
+            if (version == 5)
+            {
+                // The orbital hub arrives: everyone stands on the planet, the station starts at its first phase.
+                if (host != null) host.location = 0;
+                if (guest != null) guest.location = 0;
+                stationPhase = 0;
+                version = 6;
+            }
         }
 
         internal static long[] Pad(long[] values)
@@ -146,6 +158,7 @@ namespace PlanetHarvest.Core
             long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
             if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
+            if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
             if (logistics != null && logistics.nodes == null && logistics.chain == null) logistics = null;
             BeamNetwork.Validate(logistics, beams, moon.Data.Radius);
             if (robot != null && robot.hopper == null && !robot.placed) robot = null;

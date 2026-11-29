@@ -134,3 +134,4 @@ MonoBehaviour:
   - {fileID: 4871464718634395394, guid: 758efdad49180d446aaa29ecae6f33f2, type: 3}
   - {fileID: 5413195609782297663, guid: ff225d7d984abab44b89af5ec5e5aeab, type: 3}
   - {fileID: 7108105683861892861, guid: c83ce95ec6b528241bb919ec07b18e1b, type: 3}
+  crewController: {fileID: 9100000, guid: 93e125f8969a4d64cb2141bb71904eb2, type: 2}

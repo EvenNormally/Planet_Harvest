@@ -17,7 +17,7 @@ namespace PlanetHarvest.Tests
             StringAssert.Contains("Orbit", Step(lift: 5));
             StringAssert.Contains("Landevertrag", Step(delivered: 10));
             StringAssert.Contains("Sammle Credits", Step(delivered: 32, contracts: 1, credits: 5));
-            StringAssert.Contains("Upgrade kaufen", Step(delivered: 32, contracts: 1, credits: 25));
+            StringAssert.Contains("Teleportiere zur Station", Step(delivered: 32, contracts: 1, credits: 25));
             StringAssert.Contains("Sammeltrichter", Step(delivered: 32, contracts: 1, upgrades: 1, beam: true));
             Assert.IsNull(Step(delivered: 32, contracts: 1, upgrades: 1, beam: true, hopper: true), "Basics done: no more nagging");
         }

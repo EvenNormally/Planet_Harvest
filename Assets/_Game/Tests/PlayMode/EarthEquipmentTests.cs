@@ -95,6 +95,17 @@ namespace PlanetHarvest.Tests
             finally { InputSystem.RemoveDevice(pad); }
         }
 
+        /// <summary>Teleports to the station and stands in front of the upgrade bank, looking at it.</summary>
+        internal static IEnumerator TeleportToBank(EarthMining mining)
+        {
+            mining.ArriveAt(Station.CrewLocation.Station);
+            yield return new WaitForFixedUpdate();
+            var bank = mining.Hub.Bank.transform;
+            mining.Place(Station.CrewLocation.Station, bank.position - bank.forward * 2.8f + bank.up * 1.2f,
+                Quaternion.LookRotation(bank.forward, bank.up));
+            yield return new WaitForSeconds(.2f);
+        }
+
         [UnityTest]
         public IEnumerator InventoryAndWorkshopUsePlayerInputAndPurchasedDrillMinesContinuously()
         {
@@ -130,12 +141,7 @@ namespace PlanetHarvest.Tests
                 }
                 Assert.AreEqual(1, freight.CompletedContracts);
                 long earned = freight.Credits;
-                var station = mining.Workshop.transform;
-                var body = mining.GetComponent<Rigidbody>();
-                body.position = station.position - station.forward * 2.8f + station.up * 1.2f;
-                body.rotation = Quaternion.LookRotation(station.forward, station.up);
-                body.linearVelocity = Vector3.zero;
-                yield return new WaitForSeconds(.2f);
+                yield return TeleportToBank(mining);
                 Assert.IsTrue(mining.AtWorkshop);
                 yield return Press(pad, GamepadButton.North);
                 Assert.AreEqual(FieldMenu.Workshop, mining.Menu);
@@ -143,6 +149,8 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(MiningTool.Drill, mining.Equipment.Tools.Active);
                 Assert.AreEqual(earned - MiningTools.Spec(MiningTool.Drill).Price, freight.Credits);
                 yield return PressKey(keyboard, Key.Escape);
+                mining.ArriveAt(Station.CrewLocation.Planet);
+                yield return new WaitForSeconds(.3f);
                 InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down });
                 yield return new WaitForSeconds(.8f);
                 InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.West));
@@ -193,12 +201,7 @@ namespace PlanetHarvest.Tests
                 }
                 Assert.AreEqual(1, freight.CompletedContracts);
                 long earned = freight.Credits;
-                var station = mining.Workshop.transform;
-                var body = mining.GetComponent<Rigidbody>();
-                body.position = station.position - station.forward * 2.8f + station.up * 1.2f;
-                body.rotation = Quaternion.LookRotation(station.forward, station.up);
-                body.linearVelocity = Vector3.zero;
-                yield return new WaitForSeconds(.2f);
+                yield return TeleportToBank(mining);
                 Assert.IsTrue(mining.AtWorkshop);
                 yield return Press(pad, GamepadButton.North);
                 Assert.AreEqual(FieldMenu.Workshop, mining.Menu);
@@ -211,6 +214,7 @@ namespace PlanetHarvest.Tests
                 long spent = upgrades.Catalog.Step(UpgradeAxis.Capacity, 1).Price + upgrades.Catalog.Step(UpgradeAxis.Radius, 1).Price;
                 Assert.AreEqual(earned - spent, freight.Credits);
                 yield return PressKey(keyboard, Key.Escape);
+                mining.ArriveAt(Station.CrewLocation.Planet);
                 Harvest(mining.Planet, mining.Inventory, MaterialId.Stone, mining.Inventory.Capacity / HarvestInventory.CubicMetre);
 
                 mining.Crew.Save(path);
