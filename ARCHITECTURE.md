@@ -60,8 +60,10 @@ Nähe zur Werkbank und Guthaben, wendet Radius und Takt auf die Gast-Schnitte an
 | UI/Audio/Art | Darstellung von Zuständen und Ereignissen |
 | ScriptableObjects | Unveränderliche Definitionen für Material, Werkzeug und Planet |
 
-Konkrete Interfaces erst bei Implementierung einführen, etwa IGravityProvider,
-ITerrainEditor und IMaterialStorage. Runtime-Assemblies dürfen nicht von Editor/Test-Assemblies
+Konkrete Interfaces erst bei Implementierung einführen, etwa ITerrainEditor und IMaterialStorage.
+`IGravityProvider` existiert seit dem Raumstation-Hub (`Planets/IGravityProvider.cs`): `PlanetGravity` (radial) und
+`Station/StationGravity` (Deck der umlaufenden Station, liefert Trägergeschwindigkeit und -drehung); `RadialPlayer`
+läuft relativ zu diesem Bezugssystem. Runtime-Assemblies dürfen nicht von Editor/Test-Assemblies
 abhängen. Fachliche asmdefs ergänzen, sobald wirklicher Code und Abhängigkeiten existieren.
 
 ## Terrain
