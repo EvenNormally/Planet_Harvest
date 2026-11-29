@@ -62,7 +62,54 @@ namespace PlanetHarvest.Tests
             }
             var acts = new HashSet<string>();
             foreach (var contract in program.Contracts) acts.Add(contract.Act);
-            CollectionAssert.IsSubsetOf(new[] { "Akt 1", "Akt 2", "Akt 3" }, acts);
+            CollectionAssert.IsSubsetOf(new[] { "Akt 1", "Akt 2", "Akt 3", "Akt 4" }, acts);
+        }
+
+        [Test]
+        public void GeneratorFourHidesMetalsInTheRockZoneAndACoreAtTheCentre()
+        {
+            var field = new EarthPlanetField(7219);
+            Assert.AreEqual(4, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(MaterialId.CoreMaterial, field.MaterialAt(Vector3.zero));
+            var terrain = new VoxelData(field);
+            var count = new long[HarvestInventory.MaterialSlots];
+            int r = terrain.Radius;
+            for (int x = -r; x < r; x++)
+            for (int y = -r; y < r; y++)
+            for (int z = -r; z < r; z++)
+            {
+                var cell = new Vector3Int(x, y, z);
+                var material = terrain.MaterialAt(cell);
+                count[(int)material]++;
+                if (material == MaterialId.Gold || material == MaterialId.Titanium || material == MaterialId.AlienAlloy)
+                    Assert.Greater(field.Depth((Vector3)cell + Vector3.one * .5f), EarthPlanetField.RockZoneDepth - 1, $"{material} at {cell} is too shallow");
+            }
+            Assert.Greater(count[(int)MaterialId.Titanium], 500);
+            Assert.Greater(count[(int)MaterialId.Gold], 50);
+            Assert.Greater(count[(int)MaterialId.AlienAlloy], 0, "Rare, but present");
+            Assert.Greater(count[(int)MaterialId.CoreMaterial], 500);
+            Assert.AreEqual(10, (int)MaterialId.Gold);
+            Assert.AreEqual(13, (int)MaterialId.CoreMaterial);
+            foreach (var material in new[] { MaterialId.Gold, MaterialId.Titanium, MaterialId.AlienAlloy, MaterialId.CoreMaterial })
+            {
+                Assert.IsTrue(material.IsTerrain());
+                Assert.IsTrue(Program().Contains(material), $"{material} has a lift container");
+            }
+        }
+
+        [Test]
+        public void VersionFiveArraysGrowForTheDeepMaterials()
+        {
+            var state = new ExpeditionSnapshot
+            {
+                version = 5, host = new MinerSnapshot { amounts = new long[10] }, guest = new MinerSnapshot { amounts = new long[10] },
+                freight = new FreightSnapshot { deliveredByMaterial = new long[10], loadsByMaterial = new long[10] }
+            };
+            state.freight.deliveredByMaterial[(int)MaterialId.Crystal] = 3 * Unit;
+            state.Upgrade(TestFreight.Act1());
+            Assert.AreEqual(HarvestInventory.MaterialSlots, state.host.amounts.Length);
+            Assert.AreEqual(14, state.freight.loadsByMaterial.Length);
+            Assert.AreEqual(3 * Unit, state.freight.deliveredByMaterial[(int)MaterialId.Crystal]);
         }
 
         [Test]

@@ -18,8 +18,20 @@ namespace PlanetHarvest.Player
         public MiningTools Tools { get; } = new MiningTools();
         public ToolUpgrades Upgrades { get; private set; }
         public UpgradeCatalog UpgradeCatalog => Upgrades.Catalog;
-        private readonly GameObject[] models = new GameObject[3];
-        private readonly Transform[] spindles = new Transform[3];
+        private readonly GameObject[] models = new GameObject[MiningTools.Count];
+        private readonly Transform[][] spindles = new Transform[MiningTools.Count][];
+        /// <summary>Hand model per tool tier (v2 Blender set) and the parts that spin while cutting.</summary>
+        private static readonly (GameModel model, float scale, string[] spinning)[] ToolModels =
+        {
+            (GameModel.HandDrill, .82f, new[] { "Spindel" }),
+            (GameModel.LaserPick, 1.1f, new[] { "Emitter" }),
+            (GameModel.DrillGlove, 1.2f, new[] { "Spindel" }),
+            (GameModel.SuctionTrunk, .95f, new[] { "Duese" }),
+            (GameModel.PlasmaDrill, .85f, new[] { "Spindel" }),
+            (GameModel.TwinRotorDrill, .85f, new[] { "Spindel_L", "Spindel_R" }),
+        };
+        private GameObject scanner;
+        private float scannerUntil;
         private Material finish;
         private float swing, draw;
         private Quaternion rest;
@@ -74,16 +86,43 @@ namespace PlanetHarvest.Player
 
         private void FinishVariants(GameObject drill)
         {
-            // Reuse the drill assembly for the starter and reach upgrade.
-            models[0] = Instantiate(drill, transform);
-            models[0].name = "Handbohrer";
-            models[0].transform.localScale = Vector3.one * .82f;
-            models[1] = Instantiate(drill, transform);
-            models[1].name = "Langbohrer";
-            models[1].transform.localScale = new Vector3(.92f,.92f,1.25f);
-            models[1].SetActive(false);
-            for (int i = 0; i < models.Length; i++) spindles[i] = ModelLibrary.Find(models[i].transform, "Spindel");
+            // Each tier holds its own Blender model; a missing model falls back to a copy of the drill assembly.
+            for (int i = 0; i < models.Length; i++)
+            {
+                var (model, scale, spinning) = ToolModels[i];
+                var holder = new GameObject(MiningTools.Spec((MiningTool)i).Name);
+                holder.transform.SetParent(transform, false);
+                var instance = modelLibrary ? modelLibrary.Spawn(model, holder.transform, finish) : null;
+                if (!instance) Instantiate(drill, holder.transform).SetActive(true);
+                holder.transform.localScale = Vector3.one * scale;
+                models[i] = holder;
+                var parts = new System.Collections.Generic.List<Transform>();
+                foreach (var name in spinning)
+                {
+                    var part = ModelLibrary.Find(holder.transform, name);
+                    if (part) parts.Add(part);
+                }
+                if (parts.Count == 0) parts.Add(ModelLibrary.Find(holder.transform, "Spindel"));
+                spindles[i] = parts.ToArray();
+                holder.SetActive(i == 0);
+            }
+            var scan = modelLibrary ? modelLibrary.Spawn(GameModel.ResidueScanner, transform, finish) : null;
+            if (scan)
+            {
+                scanner = scan.gameObject;
+                scan.localRotation = Quaternion.Euler(0, 180, 0);
+                scan.localScale = Vector3.one * 1.1f;
+                scanner.SetActive(false);
+            }
             drill.SetActive(false);
+        }
+
+        /// <summary>Shows the residue scanner in the hand for a moment (Z).</summary>
+        public void ShowScanner()
+        {
+            if (!scanner) return;
+            scannerUntil = Time.time + 1.6f;
+            draw = .16f;
         }
 
         private void OnDestroy() => Destroy(finish);
@@ -95,12 +134,21 @@ namespace PlanetHarvest.Player
             Refresh(pack);
         }
 
+        private void RefreshHands()
+        {
+            bool scanning = Time.time < scannerUntil;
+            for (int i = 0; i < models.Length; i++) models[i].SetActive(Slot == 0 && i == (int)Tools.Active && !scanning);
+            if (scanner) scanner.SetActive(Slot == 0 && scanning);
+        }
+
         public void Refresh(HarvestInventory pack)
         {
             for (int i = 1; i < items.Length; i++)
                 items[i].SetActive(i == Slot && pack.AmountOf(Materials[i]) > 0);
+            bool scanning = Time.time < scannerUntil;
             for (int i = 0; i < models.Length; i++)
-                models[i].SetActive(Slot == 0 && i == (int)Tools.Active);
+                models[i].SetActive(Slot == 0 && i == (int)Tools.Active && !scanning);
+            if (scanner) scanner.SetActive(Slot == 0 && scanning);
         }
 
         public void ReadSelection(HarvestInventory pack)
@@ -127,7 +175,10 @@ namespace PlanetHarvest.Player
             float arc = Mathf.Sin(Mathf.PI * Mathf.Pow(phase, .67f));
             float lift = Mathf.Sin(Mathf.PI * draw / .16f);
             bool drill = Slot == 0;
-            if (drill && swing > 0) spindles[(int)Tools.Active].Rotate(0,0,Time.deltaTime * 1050);
+            if (scanner && scanner.activeSelf != (drill && Time.time < scannerUntil)) RefreshHands();
+            if (drill && swing > 0)
+                foreach (var spindle in spindles[(int)Tools.Active])
+                    if (spindle) spindle.Rotate(0,0,Time.deltaTime * (spindle.name.EndsWith("_L") ? -1050 : 1050));
             transform.localPosition = restPosition + new Vector3(0, -.075f*lift - .025f*arc, (drill ? .06f : .032f)*arc);
             transform.localRotation = rest * Quaternion.Euler((drill ? 4 : 38)*arc + 12*lift,-14*arc,7*arc);
         }

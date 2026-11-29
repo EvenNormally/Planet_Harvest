@@ -48,6 +48,10 @@ namespace PlanetHarvest.Tests
                     case MaterialId.CopperOre: Assert.Greater(depth, 2f); copper++; break;
                     case MaterialId.Quartz: Assert.Greater(depth, 2f); quartz++; break;
                     case MaterialId.Crystal: Assert.Greater(depth, 2f); break;
+                    // Generator 4: metals only in the rock zone, the core at the centre.
+                    case MaterialId.Gold: case MaterialId.Titanium: case MaterialId.AlienAlloy:
+                        Assert.Greater(depth, EarthPlanetField.RockZoneDepth); break;
+                    case MaterialId.CoreMaterial: Assert.Less(p.magnitude, EarthPlanetField.CoreRadius); break;
                     default: Assert.Fail(material.ToString()); break;
                 }
             }

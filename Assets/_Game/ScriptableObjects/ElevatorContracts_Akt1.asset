@@ -21,6 +21,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ef06d33fa0234b10b92a21a58c06096f, type: 2}
   - {fileID: 11400000, guid: ba1651d05e6b4a3d974195d2a0a609d5, type: 2}
   - {fileID: 11400000, guid: f0e9e45174224ce98b1a85452e45477d, type: 2}
+  - {fileID: 11400000, guid: 88c9c36903e7e6e49be70687b937671f, type: 2}
+  - {fileID: 11400000, guid: 8f7e369242e6d4741b86e73420fe76c9, type: 2}
+  - {fileID: 11400000, guid: 8668bd98ee560e741ba3dfce58290b1d, type: 2}
+  - {fileID: 11400000, guid: 01d40ca774805004babcc33972fbc6c5, type: 2}
   contracts:
   - id: landevertrag
     title: Landevertrag
@@ -79,7 +83,7 @@ MonoBehaviour:
     - material: 2
       cubicMetres: 30
   - id: kuehlkreislauf
-    title: Kühlkreislauf
+    title: "K\xFChlkreislauf"
     act: Akt 3
     bonusCredits: 60
     requirements:
@@ -107,3 +111,32 @@ MonoBehaviour:
       cubicMetres: 6
     - material: 6
       cubicMetres: 4
+  - id: titantraeger
+    title: "Titantr\xE4ger"
+    act: Akt 4
+    bonusCredits: 120
+    requirements:
+    - material: 11
+      cubicMetres: 8
+    - material: 2
+      cubicMetres: 30
+  - id: quarzlinsen
+    title: Quarzlinsen
+    act: Akt 4
+    bonusCredits: 140
+    requirements:
+    - material: 6
+      cubicMetres: 6
+    - material: 9
+      cubicMetres: 4
+  - id: industriehalle
+    title: Industriehalle
+    act: Akt 4
+    bonusCredits: 180
+    requirements:
+    - material: 11
+      cubicMetres: 12
+    - material: 4
+      cubicMetres: 10
+    - material: 5
+      cubicMetres: 6

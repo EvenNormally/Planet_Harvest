@@ -32,7 +32,7 @@ namespace PlanetHarvest.Tests
                 foreach (var requirement in contract.Requirements)
                     if (requirement.Material == MaterialId.Biomass) biomass += requirement.CubicMetres;
             Assert.GreaterOrEqual(landscape.PlantCount * miner.Elevator.WaterSettings.BiomassPerPlant, biomass);
-            Assert.AreEqual(8, miner.Elevator.Freight.Program.Materials.Count, "Eight elevator containers incl. crystal.");
+            Assert.AreEqual(12, miner.Elevator.Freight.Program.Materials.Count, "Twelve elevator containers incl. gold, titanium, alloy and core.");
         }
     }
 }

@@ -172,6 +172,7 @@ namespace PlanetHarvest.Core
                 guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
                     otherLocation),
                 stationPhase = miner.Hub.Phase,
+                vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
                 robot = miner.Robot.Capture(),
@@ -206,6 +207,7 @@ namespace PlanetHarvest.Core
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
             miner.Pump.Pump.Restore(state.water);
+            miner.Vehicles.Restore(state.vehicles);
             if (full || state.plants.Length != miner.Landscape.HarvestedCount) miner.Landscape.ApplyHarvested(state.plants);
             if (full)
             {
@@ -337,6 +339,23 @@ namespace PlanetHarvest.Core
             ShowPartner();
             if (p.kind == "pose") return;
             bool atBank = otherLocation == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
+            if (p.kind == "vehicle_buy")
+            {
+                if ((uint)p.choice < Vehicles.VehicleBay.Count && miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank))
+                    miner.Hub.Bank.Celebrate();
+                return;
+            }
+            if (p.kind == "vehicle_mount")
+            {
+                if (otherLocation == Station.CrewLocation.Planet && (uint)p.choice < Vehicles.VehicleBay.Count)
+                    miner.Vehicles.TryMount((Vehicles.VehicleKind)p.choice, 1, p.position);
+                return;
+            }
+            if (p.kind == "vehicle_dismount")
+            {
+                miner.Vehicles.Dismount(1, p.position, p.rotation);
+                return;
+            }
             if (p.kind == "teleport")
             {
                 bool onPad = otherLocation == Station.CrewLocation.Station ? Station.SpaceStationHub.OnPad(p.position)
@@ -411,6 +430,9 @@ namespace PlanetHarvest.Core
                     miner.Cut(otherPack, otherTools.Active, p.profile, p.contact, p.forward, otherUpgrades.RadiusMultiplier);
             }
         }
+
+        /// <summary>The partner's avatar (rides vehicles on this machine), or null before pairing.</summary>
+        public Transform PartnerAvatar => ready && avatar && avatar.gameObject.activeSelf ? avatar : null;
 
         private void ShowPartner()
         {

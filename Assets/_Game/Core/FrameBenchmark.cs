@@ -15,6 +15,9 @@ namespace PlanetHarvest.Core
     public sealed class FrameBenchmark : MonoBehaviour
     {
         public const string Switch = "-ph-benchmark";
+        /// <summary>Same measurement while standing in the orbital station (planet seen through the windows).</summary>
+        public const string StationSwitch = "-ph-benchmark-station";
+        private static bool aboard;
         private const float WarmUp = 5, Duration = 20, DigInterval = .15f;
         private readonly List<float> frames = new List<float>(4096);
         private EarthMining mining;
@@ -26,7 +29,9 @@ namespace PlanetHarvest.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == Switch)) return;
+            var args = System.Environment.GetCommandLineArgs();
+            aboard = System.Array.Exists(args, a => a == StationSwitch);
+            if (!aboard && !System.Array.Exists(args, a => a == Switch)) return;
             DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
         }
 
@@ -37,6 +42,7 @@ namespace PlanetHarvest.Core
                 mining = FindFirstObjectByType<EarthMining>();
                 if (!mining) return;
                 started = Time.unscaledTime;
+                if (aboard) mining.ArriveAt(Station.CrewLocation.Station);
                 sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
             }
             if (mining.Menu != FieldMenu.Closed) mining.CloseMenu();
@@ -66,6 +72,7 @@ namespace PlanetHarvest.Core
             Vector3 direction = (up * planet.Earth.Radius + (side * Mathf.Cos(angle) + other * Mathf.Sin(angle)) * 9).normalized;
             Vector3 centre = direction * (planet.Earth.SurfaceRadius(direction) - 1 - (digs / 12) % 4);
             Vector3Int middle = Vector3Int.FloorToInt(centre);
+            using var hole = planet.Batch();
             for (int x = -2; x <= 2; x++)
             for (int y = -2; y <= 2; y++)
             for (int z = -2; z <= 2; z++)
@@ -91,12 +98,13 @@ namespace PlanetHarvest.Core
             text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
+            text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : "Planetenoberfläche")}");
             text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m).");
             text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +
                 $"Median {Pct(.5f).ToString("F2", c)} · P95 {Pct(.95f).ToString("F2", c)} · P99 {Pct(.99f).ToString("F2", c)} · Max {Pct(1).ToString("F2", c)} ms");
             text.AppendLine($"Frames über 16,7 ms: {sorted.FindAll(f => f > 1000f / 60).Count}");
             text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
-            string path = Path.Combine(Application.persistentDataPath, "benchmark.txt");
+            string path = Path.Combine(Application.persistentDataPath, aboard ? "benchmark-station.txt" : "benchmark.txt");
             File.WriteAllText(path, text.ToString());
             Debug.Log("[Benchmark] " + text);
             Application.Quit();

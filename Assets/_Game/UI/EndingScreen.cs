@@ -20,7 +20,6 @@ namespace PlanetHarvest.UI
             mining = owner;
             font = typeface;
             panel = UiKit.Panel(screen, "Endsequenz", new Vector2(760, 560), UiKit.Ink);
-            UiKit.Box(panel, 0, 0, 760, 5, UiKit.Mint);
             title = UiKit.Label(panel, font, 30, 22, 700, 60, 44, UiKit.Mint, true, TextAlignmentOptions.Center);
             subtitle = UiKit.Label(panel, font, 30, 86, 700, 40, 18, UiKit.Paper, false, TextAlignmentOptions.Center);
             stats = UiKit.Label(panel, font, 60, 140, 640, 240, 18, UiKit.Paper, false, TextAlignmentOptions.TopLeft);

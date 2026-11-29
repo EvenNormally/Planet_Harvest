@@ -37,6 +37,8 @@ namespace PlanetHarvest.Player
             }
         }
         public bool IsGrounded { get; private set; }
+        /// <summary>Factor on the walking speed (vehicles).</summary>
+        public float SpeedFactor { get; set; } = 1;
         public bool Captured { get; private set; }
         public bool MinePressed => Captured && attack.WasPressedThisFrame();
         public bool MineHeld => Captured && attack.IsPressed();
@@ -169,7 +171,7 @@ namespace PlanetHarvest.Player
             Vector3 tangent = rotation * new Vector3(movement.x, 0, movement.y);
             if (IsGrounded && tangent.sqrMagnitude > 0)
                 tangent = Vector3.ProjectOnPlane(tangent, groundNormal).normalized * movement.magnitude;
-            Vector3 target = tangent * settings.MoveSpeed;
+            Vector3 target = tangent * settings.MoveSpeed * SpeedFactor;
             Vector3 current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
             body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
             // Keep the capsule on the actual mesh at contacts between chunk colliders.

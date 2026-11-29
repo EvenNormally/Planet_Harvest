@@ -6,10 +6,12 @@ namespace PlanetHarvest.Planets
     // Planet-local metres. Positive density is solid. The field has no mutable random state.
     public sealed class EarthPlanetField
     {
-        public const int GeneratorVersion = 3;
+        public const int GeneratorVersion = 4;
         /// <summary>Direction of the crystal cave, far from the landing site.</summary>
         public static readonly Vector3 CrystalDirection = new Vector3(0.55f, -0.6f, 0.58f).normalized;
         public const float CrystalCaveRadius = 4.6f, CrystalDepth = 15, ShaftRadius = 1.7f, RockZoneDepth = 13;
+        /// <summary>Radius of the glowing core-material ball at the planet centre (generator 4).</summary>
+        public const float CoreRadius = 6.5f;
         private readonly int seed;
         private readonly float radius, amplitude, frequency, tunnelRadius, soilDepth, oreDepth, oreChance;
         private readonly Vector3 phases;
@@ -113,6 +115,28 @@ namespace PlanetHarvest.Planets
             }
             if (depth < oreDepth) return MaterialId.Stone;
             if ((p - chamberVein).sqrMagnitude < 2.4f) return MaterialId.IronOre;
+            // Generator 4 (Akt 4-6 resources): glowing core, rare alloy pockets, gold and titanium in the rock zone.
+            float centre = p.magnitude;
+            if (centre < CoreRadius) return MaterialId.CoreMaterial;
+            if (depth > RockZoneDepth)
+            {
+                Vector3Int deep = Vector3Int.FloorToInt(p / 9);
+                if (depth > 20 && UnitHash(deep.x, deep.y, deep.z, 11) < .05f)
+                {
+                    Vector3 pocket = (Vector3)(deep * 9) + Vector3.one * 4.5f;
+                    if ((p - pocket).sqrMagnitude < 1.7f) return MaterialId.AlienAlloy;
+                }
+                Vector3Int seam = Vector3Int.FloorToInt(p / 5);
+                float metal = UnitHash(seam.x, seam.y, seam.z, 12);
+                if (metal < .16f)
+                {
+                    Vector3 core = (Vector3)(seam * 5) + Vector3.one * 2.5f;
+                    Vector3 off = p - core;
+                    off.y *= 1.6f;
+                    if (off.sqrMagnitude < (depth > 18 && metal < .05f ? 1.3f : 2.2f))
+                        return depth > 18 && metal < .05f ? MaterialId.Gold : MaterialId.Titanium;
+                }
+            }
             Vector3Int key = Vector3Int.FloorToInt(p / 6);
             // Below the rock-zone depth iron veins are twice as frequent (Felszone).
             float chance = depth > RockZoneDepth ? Mathf.Min(0.6f, oreChance * 2) : oreChance;

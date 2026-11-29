@@ -45,7 +45,11 @@ namespace PlanetHarvest.Voxel
             terrainMaterials = Earth != null ? new[] { material, stoneMaterial, ironMaterial,
                 // Ore colours match the HUD chips: copper turquoise, iron orange, quartz/crystal magenta.
                 OreFinish("Kupfererz", new Color(.36f,.40f,.52f), new Color(.20f,.86f,.88f)),
-                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f)) }
+                OreFinish("Quarz", new Color(.42f,.34f,.56f), new Color(.97f,.42f,.86f)),
+                OreFinish("Gold", new Color(.42f,.34f,.30f), new Color(1f,.80f,.22f)),
+                OreFinish("Titan", new Color(.38f,.40f,.48f), new Color(.80f,.86f,.95f)),
+                OreFinish("Alien-Legierung", new Color(.20f,.30f,.34f), new Color(.45f,1f,.80f)),
+                OreFinish("Kernmaterial", new Color(.55f,.18f,.10f), new Color(1f,.45f,.12f)) }
                 : new[] { material, stoneMaterial != null ? stoneMaterial : material };
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
             int min = Mathf.FloorToInt(-Data.Radius / (float)Data.CellsPerChunk);
@@ -81,9 +85,30 @@ namespace PlanetHarvest.Voxel
         {
             if (!inventory.TryMine(Data, cell, volume, out mined)) return false;
             Changed(cell, true);
-            Flush(int.MaxValue);
+            // Single edits rebuild at once; inside a batch (a whole drill hole) the chunks are collected and rebuilt
+            // under the per-frame time budget instead of once per cell (QA 002: up to 177 ms spikes).
+            if (batchDepth == 0) Flush(int.MaxValue);
             return true;
         }
+
+        private int batchDepth;
+
+        /// <summary>Collects all cells mined until the scope ends; their chunks rebuild under the frame budget.</summary>
+        public BatchScope Batch()
+        {
+            batchDepth++;
+            return new BatchScope(this);
+        }
+
+        public readonly struct BatchScope : System.IDisposable
+        {
+            private readonly VoxelPlanet planet;
+            internal BatchScope(VoxelPlanet owner) => planet = owner;
+            public void Dispose() { if (planet) planet.batchDepth = Mathf.Max(0, planet.batchDepth - 1); }
+        }
+
+        /// <summary>Milliseconds of chunk meshing allowed per frame (at least one chunk is always rebuilt).</summary>
+        public const double FrameMeshingBudgetMs = 6;
 
         internal void Changed(Vector3Int cell, bool removed)
         {
@@ -113,9 +138,9 @@ namespace PlanetHarvest.Voxel
             if (replace) Flush(int.MaxValue);
         }
 
-        private void LateUpdate() => Flush(4);
+        private void LateUpdate() => Flush(8, FrameMeshingBudgetMs);
 
-        private void Flush(int budget)
+        private void Flush(int budget, double milliseconds = double.MaxValue)
         {
             rebuildBatch.Clear();
             foreach (var key in dirty)
@@ -125,10 +150,13 @@ namespace PlanetHarvest.Voxel
             }
             if (rebuildBatch.Count == 0) return;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long limit = milliseconds >= double.MaxValue ? long.MaxValue
+                : started + (long)(milliseconds * System.Diagnostics.Stopwatch.Frequency / 1000);
             foreach (var key in rebuildBatch)
             {
                 Rebuild(key);
                 dirty.Remove(key);
+                if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
             }
             rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
         }
@@ -230,7 +258,8 @@ namespace PlanetHarvest.Voxel
                 int layer = resource switch
                 {
                     MaterialId.Stone => 1, MaterialId.IronOre => 2,
-                    MaterialId.CopperOre => 3, MaterialId.Quartz => 4, MaterialId.Crystal => 4, _ => 0
+                    MaterialId.CopperOre => 3, MaterialId.Quartz => 4, MaterialId.Crystal => 4,
+                    MaterialId.Gold => 5, MaterialId.Titanium => 6, MaterialId.AlienAlloy => 7, MaterialId.CoreMaterial => 8, _ => 0
                 };
                 var faceTriangles = indices[layer];
                 var faceOwners = cells[layer];
@@ -340,10 +369,7 @@ namespace PlanetHarvest.Voxel
         private void OnDestroy()
         {
             if (Earth != null)
-            {
-                Destroy(terrainMaterials[3]);
-                Destroy(terrainMaterials[4]);
-            }
+                for (int i = 3; i < terrainMaterials.Length; i++) Destroy(terrainMaterials[i]);
             foreach (var filter in chunks.Values)
                 if (filter != null && filter.sharedMesh != null) Destroy(filter.sharedMesh);
         }

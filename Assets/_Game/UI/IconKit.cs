@@ -1,0 +1,202 @@
+using System.Collections.Generic;
+using PlanetHarvest.Mining;
+using UnityEngine;
+
+namespace PlanetHarvest.UI
+{
+    /// <summary>Flat cartoon icons, deliberately not copies of the 3D models (see Paket 5).</summary>
+    public enum Icon
+    {
+        Credits, Gem, Drill, Laser, Glove, Trunk, Plasma, Rotor, Radius, Speed, Backpack, Bike, Hauler, Machine, Teleport, Lock, Star
+    }
+
+    /// <summary>
+    /// Generates the UI icons at runtime from simple shapes (signed distances): dark navy outline, flat fill, one
+    /// highlight. One 96 px sprite per icon and colour, cached for the session. No texture assets needed.
+    /// </summary>
+    public static class IconKit
+    {
+        private const int Size = 96;
+        private static readonly Dictionary<(Icon, Color32), Sprite> Cache = new Dictionary<(Icon, Color32), Sprite>();
+        private static readonly Color Outline = new Color(.11f, .10f, .25f, 1);
+
+        public static Color32 MaterialColor(MaterialId material) => material switch
+        {
+            MaterialId.Soil => new Color32(222, 140, 80, 255), MaterialId.Stone => new Color32(150, 160, 210, 255),
+            MaterialId.IronOre => new Color32(255, 158, 36, 255), MaterialId.CopperOre => new Color32(51, 219, 224, 255),
+            MaterialId.Quartz => new Color32(236, 220, 255, 255), MaterialId.Crystal => new Color32(247, 107, 219, 255),
+            MaterialId.Water => new Color32(90, 180, 255, 255), MaterialId.Biomass => new Color32(120, 210, 90, 255),
+            MaterialId.Gold => new Color32(255, 205, 60, 255), MaterialId.Titanium => new Color32(205, 220, 245, 255),
+            MaterialId.AlienAlloy => new Color32(110, 255, 205, 255), MaterialId.CoreMaterial => new Color32(255, 115, 30, 255),
+            _ => new Color32(200, 200, 200, 255)
+        };
+
+        public static Sprite Get(Icon icon) => Get(icon, Default(icon));
+
+        public static Sprite Get(Icon icon, Color32 fill)
+        {
+            if (Cache.TryGetValue((icon, fill), out var sprite) && sprite) return sprite;
+            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "Icon " + icon, wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[Size * Size];
+            Color body = fill;
+            Color light = Color.Lerp(body, Color.white, .55f);
+            for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                // p in [-1, 1], y up.
+                Vector2 p = new Vector2((x + .5f) / Size * 2 - 1, (y + .5f) / Size * 2 - 1);
+                float d = Shape(icon, p);
+                float px = 2f / Size;
+                float inside = Mathf.Clamp01(.5f - d / px);
+                float rim = Mathf.Clamp01(.5f - (d - .09f) / px);
+                Color c = Color.Lerp(Outline, body, inside);
+                // Highlight: upper left part of the fill.
+                float shine = Mathf.Clamp01(.5f - (Shape(icon, p + new Vector2(.11f, -.11f)) + .13f) / px);
+                if (Highlight(icon)) c = Color.Lerp(c, light, shine * inside * .65f);
+                c.a = Mathf.Max(rim, inside);
+                pixels[y * Size + x] = c;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            sprite = Sprite.Create(texture, new Rect(0, 0, Size, Size), new Vector2(.5f, .5f), 100);
+            sprite.name = texture.name;
+            Cache[(icon, fill)] = sprite;
+            return sprite;
+        }
+
+        private static bool Highlight(Icon icon) => icon != Icon.Speed && icon != Icon.Lock;
+
+        private static Color32 Default(Icon icon) => icon switch
+        {
+            Icon.Credits => new Color32(255, 210, 63, 255), Icon.Gem => new Color32(247, 107, 219, 255),
+            Icon.Drill => new Color32(98, 222, 190, 255), Icon.Laser => new Color32(255, 120, 196, 255),
+            Icon.Glove => new Color32(255, 160, 60, 255), Icon.Trunk => new Color32(150, 120, 240, 255),
+            Icon.Plasma => new Color32(110, 200, 255, 255), Icon.Rotor => new Color32(255, 90, 110, 255),
+            Icon.Radius => new Color32(110, 230, 160, 255), Icon.Speed => new Color32(255, 210, 63, 255),
+            Icon.Backpack => new Color32(255, 150, 80, 255), Icon.Bike => new Color32(80, 210, 220, 255),
+            Icon.Hauler => new Color32(200, 160, 255, 255), Icon.Machine => new Color32(255, 180, 80, 255),
+            Icon.Teleport => new Color32(180, 120, 255, 255), Icon.Lock => new Color32(170, 176, 210, 255),
+            _ => new Color32(255, 230, 120, 255)
+        };
+
+        // ---- signed distance shapes (negative inside), p in [-1, 1]
+        private static float Circle(Vector2 p, Vector2 c, float r) => (p - c).magnitude - r;
+        private static float Box(Vector2 p, Vector2 c, Vector2 half, float round = 0)
+        {
+            Vector2 q = new Vector2(Mathf.Abs(p.x - c.x), Mathf.Abs(p.y - c.y)) - half + Vector2.one * round;
+            return new Vector2(Mathf.Max(q.x, 0), Mathf.Max(q.y, 0)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0) - round;
+        }
+        private static float Union(float a, float b) => Mathf.Min(a, b);
+        private static float Cut(float a, float b) => Mathf.Max(a, -b);
+        private static Vector2 Rotate(Vector2 p, float degrees)
+        {
+            float r = degrees * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
+            return new Vector2(c * p.x + s * p.y, -s * p.x + c * p.y);
+        }
+        private static float Polygon(Vector2 p, params Vector2[] v)
+        {
+            float d = (p - v[0]).sqrMagnitude, sign = 1;
+            for (int i = 0, j = v.Length - 1; i < v.Length; j = i, i++)
+            {
+                Vector2 e = v[j] - v[i], w = p - v[i];
+                Vector2 b = w - e * Mathf.Clamp01(Vector2.Dot(w, e) / Vector2.Dot(e, e));
+                d = Mathf.Min(d, b.sqrMagnitude);
+                bool c1 = p.y >= v[i].y, c2 = p.y < v[j].y, c3 = e.x * w.y > e.y * w.x;
+                if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) sign = -sign;
+            }
+            return sign * Mathf.Sqrt(d);
+        }
+
+        private static float Shape(Icon icon, Vector2 p)
+        {
+            switch (icon)
+            {
+                case Icon.Credits:
+                    // Coin: ring plus an upright bar.
+                    return Union(Cut(Circle(p, Vector2.zero, .8f), Circle(p, Vector2.zero, .56f)), Box(p, Vector2.zero, new Vector2(.11f, .4f), .06f));
+                case Icon.Gem:
+                    return Polygon(p, new Vector2(0, -.82f), new Vector2(.72f, .12f), new Vector2(.4f, .62f), new Vector2(-.4f, .62f), new Vector2(-.72f, .12f));
+                case Icon.Drill:
+                {
+                    var q = Rotate(p, -35);
+                    float body = Box(q, new Vector2(-.2f, 0), new Vector2(.42f, .26f), .12f);
+                    float bit = Polygon(q, new Vector2(.18f, .2f), new Vector2(.86f, 0), new Vector2(.18f, -.2f));
+                    float grip = Box(q, new Vector2(-.42f, -.42f), new Vector2(.13f, .3f), .08f);
+                    return Union(Union(body, bit), grip);
+                }
+                case Icon.Laser:
+                {
+                    var q = Rotate(p, -35);
+                    float body = Box(q, new Vector2(-.25f, 0), new Vector2(.38f, .22f), .14f);
+                    float beam = Box(q, new Vector2(.5f, 0), new Vector2(.4f, .07f), .05f);
+                    float grip = Box(q, new Vector2(-.42f, -.4f), new Vector2(.12f, .28f), .08f);
+                    return Union(Union(body, beam), grip);
+                }
+                case Icon.Glove:
+                {
+                    float palm = Box(p, new Vector2(0, -.2f), new Vector2(.42f, .42f), .2f);
+                    float fingers = Box(p, new Vector2(0, .42f), new Vector2(.4f, .3f), .14f);
+                    float thumb = Box(Rotate(p - new Vector2(-.52f, -.05f), 30), Vector2.zero, new Vector2(.12f, .26f), .1f);
+                    return Union(Union(palm, fingers), thumb);
+                }
+                case Icon.Trunk:
+                {
+                    float body = Circle(p, new Vector2(-.25f, .25f), .45f);
+                    float hose = Box(Rotate(p - new Vector2(.2f, -.25f), 40), Vector2.zero, new Vector2(.5f, .14f), .12f);
+                    float nozzle = Circle(p, new Vector2(.55f, -.55f), .22f);
+                    return Union(Union(body, hose), nozzle);
+                }
+                case Icon.Plasma:
+                {
+                    float orb = Circle(p, Vector2.zero, .5f);
+                    float spikes = Mathf.Min(Polygon(p, new Vector2(0, .92f), new Vector2(.16f, .4f), new Vector2(-.16f, .4f)),
+                        Polygon(Rotate(p, 120), new Vector2(0, .92f), new Vector2(.16f, .4f), new Vector2(-.16f, .4f)));
+                    return Union(orb, Mathf.Min(spikes, Polygon(Rotate(p, 240), new Vector2(0, .92f), new Vector2(.16f, .4f), new Vector2(-.16f, .4f))));
+                }
+                case Icon.Rotor:
+                {
+                    float a = Circle(p, new Vector2(-.38f, 0), .36f);
+                    float b = Circle(p, new Vector2(.38f, 0), .36f);
+                    return Union(Union(a, b), Box(p, new Vector2(0, -.4f), new Vector2(.55f, .14f), .1f));
+                }
+                case Icon.Radius:
+                    return Union(Cut(Circle(p, Vector2.zero, .8f), Circle(p, Vector2.zero, .58f)), Circle(p, Vector2.zero, .22f));
+                case Icon.Speed:
+                    return Polygon(p, new Vector2(.15f, .9f), new Vector2(-.5f, -.05f), new Vector2(-.02f, -.05f), new Vector2(-.18f, -.9f),
+                        new Vector2(.5f, .12f), new Vector2(.04f, .12f));
+                case Icon.Backpack:
+                    return Union(Box(p, new Vector2(0, -.1f), new Vector2(.55f, .62f), .26f), Cut(Circle(p, new Vector2(0, .58f), .3f), Circle(p, new Vector2(0, .58f), .15f)));
+                case Icon.Bike:
+                {
+                    float hull = Box(Rotate(p, 8), new Vector2(0, .12f), new Vector2(.75f, .2f), .2f);
+                    float seat = Box(p, new Vector2(-.15f, .38f), new Vector2(.28f, .1f), .08f);
+                    float pad = Union(Box(p, new Vector2(-.45f, -.38f), new Vector2(.25f, .08f), .08f), Box(p, new Vector2(.45f, -.38f), new Vector2(.25f, .08f), .08f));
+                    return Union(Union(hull, seat), pad);
+                }
+                case Icon.Hauler:
+                    return Union(Box(p, new Vector2(0, .05f), new Vector2(.8f, .38f), .2f),
+                        Union(Box(p, new Vector2(-.45f, -.5f), new Vector2(.22f, .08f), .08f), Box(p, new Vector2(.45f, -.5f), new Vector2(.22f, .08f), .08f)));
+                case Icon.Machine:
+                    return Union(Box(p, new Vector2(0, -.45f), new Vector2(.7f, .2f), .1f), Union(Box(p, new Vector2(0, .1f), new Vector2(.18f, .6f), .08f),
+                        Polygon(p, new Vector2(-.2f, -.25f), new Vector2(.2f, -.25f), new Vector2(0, -.85f))));
+                case Icon.Teleport:
+                    return Union(Cut(Box(p, new Vector2(0, -.55f), new Vector2(.75f, .16f), .15f), Box(p, new Vector2(0, -.55f), new Vector2(.5f, .02f))),
+                        Cut(Circle(p, new Vector2(0, .2f), .5f), Circle(p, new Vector2(0, .2f), .34f)));
+                case Icon.Lock:
+                    return Union(Box(p, new Vector2(0, -.25f), new Vector2(.55f, .42f), .14f), Cut(Circle(p, new Vector2(0, .3f), .4f), Circle(p, new Vector2(0, .3f), .22f)));
+                default:
+                {
+                    // Five-pointed star.
+                    var v = new Vector2[10];
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float a = Mathf.PI / 2 + i * Mathf.PI / 5;
+                        float r = i % 2 == 0 ? .85f : .38f;
+                        v[i] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+                    }
+                    return Polygon(p, v);
+                }
+            }
+        }
+    }
+}

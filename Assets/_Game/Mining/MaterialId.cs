@@ -15,7 +15,15 @@ namespace PlanetHarvest.Mining
         /// <summary>Harvested from plants, not part of the voxel terrain.</summary>
         Biomass = 8,
         /// <summary>Glowing crystals lining the crystal cave.</summary>
-        Crystal = 9
+        Crystal = 9,
+        /// <summary>Gold veins in the deep rock zone (from 18 m depth).</summary>
+        Gold = 10,
+        /// <summary>Titanium seams in the rock zone (from 13 m depth).</summary>
+        Titanium = 11,
+        /// <summary>Rare alien-alloy anomalies deep inside the planet.</summary>
+        AlienAlloy = 12,
+        /// <summary>Glowing core material at the planet centre.</summary>
+        CoreMaterial = 13
     }
 
     public static class HarvestMaterial
@@ -31,10 +39,15 @@ namespace PlanetHarvest.Mining
             MaterialId.Water => "Wasser",
             MaterialId.Biomass => "Biomasse",
             MaterialId.Crystal => "Kristall",
+            MaterialId.Gold => "Gold",
+            MaterialId.Titanium => "Titan",
+            MaterialId.AlienAlloy => "Alien-Legierung",
+            MaterialId.CoreMaterial => "Kernmaterial",
             _ => "Luft"
         };
 
         /// <summary>True for materials of the solid voxel planet, which define the global extraction quota.</summary>
-        public static bool IsTerrain(this MaterialId material) => (material >= MaterialId.Regolith && material <= MaterialId.Quartz) || material == MaterialId.Crystal;
+        public static bool IsTerrain(this MaterialId material) => (material >= MaterialId.Regolith && material <= MaterialId.Quartz)
+            || material == MaterialId.Crystal || (material >= MaterialId.Gold && material <= MaterialId.CoreMaterial);
     }
 }

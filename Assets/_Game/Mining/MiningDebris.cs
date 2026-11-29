@@ -101,6 +101,8 @@ namespace PlanetHarvest.Mining
                 MaterialId.CopperOre => new Color(.2f,.86f,.88f), MaterialId.Quartz => new Color(.97f,.42f,.86f),
                 MaterialId.Water => new Color(.45f,.7f,1f), MaterialId.Biomass => new Color(.45f,.78f,.35f),
                 MaterialId.Crystal => new Color(.97f,.42f,.86f),
+                MaterialId.Gold => new Color(1f,.80f,.22f), MaterialId.Titanium => new Color(.80f,.86f,.95f),
+                MaterialId.AlienAlloy => new Color(.45f,1f,.80f), MaterialId.CoreMaterial => new Color(1f,.45f,.12f),
                 _ => new Color(.69f,.57f,.62f)
             };
             var force = dust.forceOverLifetime;

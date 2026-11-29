@@ -39,7 +39,6 @@ namespace PlanetHarvest.UI
         private void Build(RectTransform screen)
         {
             panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 470), UiKit.Ink);
-            UiKit.Box(panel, 0, 0, 520, 4, UiKit.Mint);
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
             (qualityName, quality) = Row(110, () => StepQuality(-1), () => StepQuality(1));

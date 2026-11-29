@@ -41,7 +41,7 @@ namespace PlanetHarvest.Core
             if (!catalog.IsValid(upgrades)) throw new InvalidDataException("Ungültige Upgradestufen.");
             long capacity = catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]);
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
-                amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > 7 || (owned & 1) == 0 ||
+                amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > MiningTools.AllOwned || (owned & 1) == 0 ||
                 (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 || (uint)location > 1 ||
                 !ValidPose(position, rotation)) throw new InvalidDataException("Ungültiger Crewzustand.");
             long total = 0;
@@ -84,6 +84,8 @@ namespace PlanetHarvest.Core
         public Vector3Int[] plants;
         /// <summary>Orbit phase of the hub station (0..1); absent before version 6.</summary>
         public float stationPhase;
+        /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
+        public Vehicles.VehicleSnapshot[] vehicles;
 
         public const int CurrentVersion = 6;
 
@@ -136,6 +138,16 @@ namespace PlanetHarvest.Core
                 // The orbital hub arrives: everyone stands on the planet, the station starts at its first phase.
                 if (host != null) host.location = 0;
                 if (guest != null) guest.location = 0;
+                // Gold, titanium, alien alloy and core material extend the per-material arrays (ids 10-13).
+                host?.PadMaterials();
+                guest?.PadMaterials();
+                if (freight != null)
+                {
+                    freight.deliveredByMaterial = Pad(freight.deliveredByMaterial);
+                    freight.loadsByMaterial = Pad(freight.loadsByMaterial);
+                }
+                if (logistics?.chain != null) logistics.chain.hopper = Pad(logistics.chain.hopper);
+                if (robot != null) robot.hopper = Pad(robot.hopper);
                 stationPhase = 0;
                 version = 6;
             }
@@ -159,6 +171,7 @@ namespace PlanetHarvest.Core
             if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
+            Vehicles.VehicleBay.Validate(vehicles);
             if (logistics != null && logistics.nodes == null && logistics.chain == null) logistics = null;
             BeamNetwork.Validate(logistics, beams, moon.Data.Radius);
             if (robot != null && robot.hopper == null && !robot.placed) robot = null;

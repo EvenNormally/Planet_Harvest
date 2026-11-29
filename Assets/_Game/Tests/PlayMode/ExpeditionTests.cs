@@ -31,8 +31,12 @@ namespace PlanetHarvest.Tests
             Assert.Greater(changes.Count, 1);
             var saved = changes.ToArray();
             var cargo = miner.Elevator.Freight;
-            cargo.Load(miner.Inventory, MaterialId.Stone);
-            if (cargo.Flying == MaterialId.None) Assert.IsTrue(cargo.Dispatch(MaterialId.Stone));
+            // Generator 4 puts core material at the centre: ship whatever the bore yielded most of.
+            var shipped = MaterialId.Stone;
+            foreach (var spec in cargo.Program.Materials)
+                if (miner.Inventory.AmountOf(spec.Id) > miner.Inventory.AmountOf(shipped)) shipped = spec.Id;
+            cargo.Load(miner.Inventory, shipped);
+            if (cargo.Flying == MaterialId.None) Assert.IsTrue(cargo.Dispatch(shipped));
             cargo.Advance(.75f);
             var checkpoint = cargo.Capture();
             long pack = miner.Inventory.Amount;
@@ -51,7 +55,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(checkpoint.progress, cargo.LegProgress);
                 Assert.AreEqual(0, cargo.Credits);
                 cargo.Advance(10);
-                long paid = cargo.Program.Material(MaterialId.Stone).CreditsFor(checkpoint.loadsByMaterial[(int)MaterialId.Stone]);
+                long paid = cargo.Program.Material(shipped).CreditsFor(checkpoint.loadsByMaterial[(int)shipped]);
                 Assert.AreEqual(paid, cargo.Credits);
                 cargo.Advance(10);
                 Assert.AreEqual(paid, cargo.Credits);

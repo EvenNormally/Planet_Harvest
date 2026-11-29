@@ -37,7 +37,7 @@ namespace PlanetHarvest.UI
         {
             var veil = Fullscreen(screen, "Titelbild", new Color32(20, 16, 52, 120));
             var card = UiKit.Panel(veil, "Titelkarte", new Vector2(460, 430), UiKit.Navy);
-            UiKit.Round(card.GetComponent<Image>(), 20);
+            UiKit.Round(card.GetComponent<Image>(), 32);
             var logo = UiKit.Label(card, font, 0, 28, 460, 60, 46, UiKit.Paper, true, TextAlignmentOptions.Center);
             logo.text = "PLANET HARVEST";
             UiKit.Label(card, font, 0, 86, 460, 26, 16, UiKit.Mint, false, TextAlignmentOptions.Center).text =
@@ -56,7 +56,7 @@ namespace PlanetHarvest.UI
         {
             var veil = Fullscreen(screen, "Pause", new Color32(20, 16, 52, 150));
             var card = UiKit.Panel(veil, "Pausekarte", new Vector2(380, 446), UiKit.Navy);
-            UiKit.Round(card.GetComponent<Image>(), 20);
+            UiKit.Round(card.GetComponent<Image>(), 32);
             UiKit.Label(card, font, 0, 20, 380, 44, 32, UiKit.Paper, true, TextAlignmentOptions.Center).text = "Pause";
             pauseFirst = MenuButton(card, 78, "Weiter", () => mining.CloseMenu(), 320);
             MenuButton(card, 128, "Speichern (F5)", () => { mining.Crew.Save(); pauseStatus.text = "Gespeichert."; }, 320);
@@ -73,7 +73,7 @@ namespace PlanetHarvest.UI
         {
             float x = (card.sizeDelta.x - width) / 2;
             var (button, label) = UiKit.Button(card, font, x, y, width, 42, action);
-            UiKit.Round((Image)button.targetGraphic, 12);
+            UiKit.Round((Image)button.targetGraphic, 21);
             // Tint colours replace (not multiply) a white image: navy at rest, lighter blue on focus.
             ((Image)button.targetGraphic).color = Color.white;
             var colors = button.colors;
@@ -84,7 +84,7 @@ namespace PlanetHarvest.UI
             colors.colorMultiplier = 1;
             button.colors = colors;
             label.text = text;
-            label.fontSize = 18;
+            label.fontSize = 20;
             return button;
         }
 

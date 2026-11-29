@@ -32,6 +32,12 @@ namespace PlanetHarvest.Mining
         /// <summary>The orbital hub with the second pad and the upgrade bank.</summary>
         public Station.SpaceStationHub Hub { get; private set; }
         public Station.CrewLocation Location { get; private set; } = Station.CrewLocation.Planet;
+        public global::PlanetHarvest.Vehicles.VehicleBay Vehicles { get; private set; }
+        /// <summary>Parked vehicle within reach (HUD hint), or null.</summary>
+        public global::PlanetHarvest.Vehicles.VehicleKind? NearVehicle { get; private set; }
+        /// <summary>Rider id of this machine in host terms: 0 host/solo, 1 guest.</summary>
+        public int RiderId => Crew != null && Crew.IsGuest ? 1 : 0;
+        public global::PlanetHarvest.Vehicles.VehicleKind? Riding => Vehicles ? Vehicles.RiddenBy(RiderId) : null;
         /// <summary>True while the player stands on the pad of the current location.</summary>
         public bool AtPad { get; private set; }
         /// <summary>Unscaled time of the last teleport (HUD flash, VFX).</summary>
@@ -66,7 +72,7 @@ namespace PlanetHarvest.Mining
         internal List<Vector3Int> Cut(HarvestInventory pack, MiningTool tool, DrillProfile profile,
             Vector3Int cell, Vector3 forward, float radiusMultiplier)
         {
-            float scale = (tool == MiningTool.Pick ? 1 : tool == MiningTool.Drill ? 1.45f : 1.2f) * radiusMultiplier;
+            float scale = MiningTools.Spec(tool).CutScale * radiusMultiplier;
             DrillStroke.Cut(planet, pack, cell, planet.transform.InverseTransformDirection(forward),
                 profile, scale, IsFoundation, cut);
             return cut;
@@ -109,6 +115,10 @@ namespace PlanetHarvest.Mining
             Hub = new GameObject("Raumstation").AddComponent<Station.SpaceStationHub>();
             Hub.transform.SetParent(planet.transform.parent, false);
             Hub.Initialize(planet, Elevator.transform.up, Elevator.Models, Elevator.Freight);
+            Vehicles = new GameObject("Fahrzeuge").AddComponent<global::PlanetHarvest.Vehicles.VehicleBay>();
+            Vehicles.transform.SetParent(planet.transform.parent, false);
+            Vehicles.Initialize(planet, BasePad.transform, Elevator.Models);
+            Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.PartnerAvatar : null;
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, IsFoundation, Elevator.Models);
@@ -135,6 +145,7 @@ namespace PlanetHarvest.Mining
             Time.timeScale = 1;
             if (BasePad) Destroy(BasePad.gameObject);
             if (Hub) Destroy(Hub.gameObject);
+            if (Vehicles) Destroy(Vehicles.gameObject);
             if (padFinish) Destroy(padFinish);
             if (Elevator) Destroy(Elevator.gameObject);
             if (Beams) Destroy(Beams.gameObject);
@@ -198,6 +209,7 @@ namespace PlanetHarvest.Mining
         /// <summary>E on a pad: the host teleports at once, a guest asks the host (host-authoritative).</summary>
         public void Travel()
         {
+            if (Riding != null) { BuildMessage = "Erst absteigen (E), dann teleportieren"; return; }
             var target = Location == Station.CrewLocation.Planet ? Station.CrewLocation.Station : Station.CrewLocation.Planet;
             if (Crew.IsGuest) { Crew.Request("teleport", (int)target); BuildMessage = "Teleport angefragt …"; return; }
             ArriveAt(target);
@@ -302,6 +314,16 @@ namespace PlanetHarvest.Mining
             BuildMessage = Beams.TryRemoveLast(Elevator.Freight) ? "Letztes Teil abgebaut" : "Abbau erst bei leerem Abschnitt";
         }
 
+        /// <summary>Buys a vehicle at the station bank (host decides for guests).</summary>
+        public bool ChooseVehicle(global::PlanetHarvest.Vehicles.VehicleKind kind)
+        {
+            if (Menu != FieldMenu.Workshop) return false;
+            if (Crew.IsGuest) { Crew.Request("vehicle_buy", (int)kind); return true; }
+            bool bought = Vehicles.TryBuy(kind, Elevator.Freight, true);
+            if (bought) { Hub.Bank.Celebrate(); BuildMessage = $"{(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name)} parkt am Teleporter der Basis"; }
+            return bought;
+        }
+
         public bool ChooseUpgrade(UpgradeAxis axis)
         {
             if (Menu != FieldMenu.Workshop) return false;
@@ -350,6 +372,9 @@ namespace PlanetHarvest.Mining
                     if (keys.digit4Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Radius);
                     if (keys.digit5Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Speed);
                     if (keys.digit6Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Capacity);
+                    if (keys.digit7Key.wasPressedThisFrame) ChooseTool(MiningTool.SuctionTrunk);
+                    if (keys.digit8Key.wasPressedThisFrame) ChooseTool(MiningTool.PlasmaDrill);
+                    if (keys.digit9Key.wasPressedThisFrame) ChooseTool(MiningTool.TwinRotorDrill);
                 }
                 return;
             }
@@ -357,7 +382,30 @@ namespace PlanetHarvest.Mining
             if (inventoryPressed) { SetMenu(FieldMenu.Inventory); return; }
             AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
             if (AtPad && player.InteractPressed) { Travel(); return; }
-            if (keys?.zKey.wasPressedThisFrame == true) Scan();
+            var riding = Riding;
+            player.SpeedFactor = riding != null ? global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).SpeedFactor : 1;
+            if (riding != null)
+            {
+                // Riding: no mining, E parks the vehicle.
+                Equipment.gameObject.SetActive(false);
+                if (player.InteractPressed)
+                {
+                    if (Crew.IsGuest) Crew.Request("vehicle_dismount", (int)riding.Value);
+                    else Vehicles.Dismount(RiderId, transform.position, transform.rotation);
+                    Equipment.gameObject.SetActive(true);
+                }
+                return;
+            }
+            if (!Equipment.gameObject.activeSelf) Equipment.gameObject.SetActive(true);
+            NearVehicle = Location == Station.CrewLocation.Planet ? Vehicles.Nearby(transform.position) : null;
+            if (NearVehicle != null && player.InteractPressed)
+            {
+                if (Crew.IsGuest) Crew.Request("vehicle_mount", (int)NearVehicle.Value);
+                else BuildMessage = Vehicles.TryMount(NearVehicle.Value, RiderId, transform.position)
+                    ? $"{(global::PlanetHarvest.Vehicles.VehicleBay.Spec(NearVehicle.Value).Name)} · E zum Absteigen" : "Fahrzeug besetzt";
+                return;
+            }
+            if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
                 Profile = (DrillProfile)(((int)Profile + 1) % 3);
             Equipment.ReadSelection(Inventory);

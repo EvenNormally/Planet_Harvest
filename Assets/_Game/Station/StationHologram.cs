@@ -86,6 +86,10 @@ namespace PlanetHarvest.Station
             MaterialId.IronOre => new Color32(255, 150, 90, 255),
             MaterialId.CopperOre => new Color32(90, 230, 230, 255),
             MaterialId.Quartz or MaterialId.Crystal => new Color32(255, 120, 225, 255),
+            MaterialId.Gold => new Color32(255, 205, 60, 255),
+            MaterialId.Titanium => new Color32(205, 220, 245, 255),
+            MaterialId.AlienAlloy => new Color32(110, 255, 205, 255),
+            MaterialId.CoreMaterial => new Color32(255, 115, 30, 255),
             _ => new Color32(230, 210, 120, 255)
         };
 

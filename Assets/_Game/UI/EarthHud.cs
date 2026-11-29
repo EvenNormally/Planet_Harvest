@@ -12,11 +12,11 @@ namespace PlanetHarvest.UI
     [RequireComponent(typeof(EarthMining))]
     public sealed class EarthHud : MonoBehaviour
     {
-        private static readonly Color32 Ink = new Color32(24,43,49,245);
-        private static readonly Color32 Slate = new Color32(52,76,79,248);
-        private static readonly Color32 Paper = new Color32(246,244,222,255);
-        private static readonly Color32 Muted = new Color32(186,204,200,255);
-        private static readonly Color32 Mint = new Color32(128,229,190,255);
+        private static readonly Color32 Ink = UiKit.Ink;
+        private static readonly Color32 Slate = UiKit.Slate;
+        private static readonly Color32 Paper = UiKit.Paper;
+        private static readonly Color32 Muted = UiKit.Muted;
+        private static readonly Color32 Mint = UiKit.Mint;
         private static readonly MaterialId[] Materials = { MaterialId.None, MaterialId.Soil, MaterialId.Stone, MaterialId.IronOre };
         private static readonly string[] Names = { "Handbohrer", "Erde", "Stein", "Eisenerz" };
         private readonly Image[] outlines = new Image[4];
@@ -60,9 +60,38 @@ namespace PlanetHarvest.UI
         private int measuredFrames;
         private float sampleTime, fps;
 
+        private Punch orderPunch;
+        private CountUp creditCounter;
+        private RectTransform toast;
+        private TextMeshProUGUI toastLabel;
+        private Image flash;
+        private int seenContracts = -1;
+        private float toastUntil;
+
         private void Update()
         {
             UpdateCompass();
+            if (flash)
+            {
+                // Teleport: a short bright flash that fades out.
+                float age = Time.unscaledTime - mining.LastTeleport;
+                flash.color = new Color(.6f, .9f, 1f, Mathf.Clamp01(1 - age / .55f) * .85f);
+            }
+            var freight = mining && mining.Elevator ? mining.Elevator.Freight : null;
+            if (freight != null)
+            {
+                if (seenContracts >= 0 && freight.CompletedContracts > seenContracts)
+                {
+                    var done = freight.Program.Contracts[freight.CompletedContracts - 1];
+                    toastLabel.text = Localization.Format("hud.contractDone", done.BonusCredits);
+                    toast.gameObject.SetActive(true);
+                    toast.GetComponent<Punch>().Play();
+                    orderPunch.Play();
+                    toastUntil = Time.unscaledTime + 3.5f;
+                }
+                seenContracts = freight.CompletedContracts;
+                if (toast.gameObject.activeSelf && Time.unscaledTime > toastUntil) toast.gameObject.SetActive(false);
+            }
             if (UnityEngine.InputSystem.Keyboard.current?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
             sampleTime += Time.unscaledDeltaTime;
             measuredFrames++;
@@ -75,14 +104,15 @@ namespace PlanetHarvest.UI
         private void Start()
         {
             mining = GetComponent<EarthMining>();
-            font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            font = UiKit.Font;
             var canvas = new GameObject("Feldanzeige", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvas.transform.SetParent(transform, false);
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280,720);
-            scaler.matchWidthOrHeight = .5f;
+            // Height decides the scale: 16:9 and 21:9 show the same layout height, wider screens just get more room.
+            scaler.matchWidthOrHeight = 1f;
             var screen = (RectTransform)canvas.transform;
             canvas.AddComponent<GraphicRaycaster>();
             var root = (RectTransform)new GameObject("Spielanzeige", typeof(RectTransform)).transform;
@@ -111,6 +141,7 @@ namespace PlanetHarvest.UI
 
             var order = Panel(root, "Lieferauftrag", Vector2.one, new Vector2(-22,-16), new Vector2(312,168), UiKit.Navy);
             UiKit.Round(order.GetComponent<Image>());
+            orderPunch = order.gameObject.AddComponent<Punch>();
             level = Label(order, 18,10,276,17,12,Mint,true);
             title = Label(order, 17,28,280,32,25,Paper,true);
             instruction = Label(order, 18,62,280,22,15,Paper);
@@ -122,6 +153,7 @@ namespace PlanetHarvest.UI
             Box(order, 18,114,276,1,UiKit.NavyLight);
             soil = Label(order,18,120,276,17,14,Paper);
             stone = Label(order,18,139,150,17,14,Paper,true);
+            creditCounter = stone.gameObject.AddComponent<CountUp>();
             flight = Label(order,150,139,144,17,12,Muted,false,TextAlignmentOptions.MidlineRight);
 
             tipPanel = Panel(root, "Nächster Schritt", Vector2.one, new Vector2(-22,-192), new Vector2(312,58), new Color32(255,210,63,235));
@@ -163,7 +195,17 @@ namespace PlanetHarvest.UI
             UiKit.Round(pocket.GetComponent<Image>());
             keyHint = Label(pocket,12,4,280,22,13,Paper,true);
             telemetry = Label(pocket,12,27,284,66,12,Muted,false,TextAlignmentOptions.TopLeft);
+            toast = Panel(root, "Meldung", new Vector2(.5f,1), new Vector2(0,-64), new Vector2(420,52), UiKit.Selection);
+            UiKit.Round(toast.GetComponent<Image>(), 26);
+            toast.gameObject.AddComponent<Punch>();
+            toastLabel = Label(toast, 10, 6, 400, 40, 22, new Color32(30,30,70,255), true, TextAlignmentOptions.Center);
+            toast.gameObject.SetActive(false);
+            flash = Panel(screen, "Teleportblitz", new Vector2(.5f,.5f), Vector2.zero, Vector2.zero, new Color(.6f,.9f,1f,0)).GetComponent<Image>();
+            flash.rectTransform.anchorMin = Vector2.zero;
+            flash.rectTransform.anchorMax = Vector2.one;
+            flash.rectTransform.sizeDelta = Vector2.zero;
             BuildMenu(screen);
+            gameObject.AddComponent<BankMenu>().Initialize(mining, screen);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Ending = gameObject.AddComponent<EndingScreen>();
@@ -181,7 +223,8 @@ namespace PlanetHarvest.UI
                 events = host.GetComponent<EventSystem>();
             }
             modal = Panel(root,"Feldmenü",new Vector2(.5f,.5f),Vector2.zero,new Vector2(590,652),Ink);
-            Box(modal,0,0,590,4,Mint);
+            UiKit.Round(modal.GetComponent<Image>(), 30);
+            modal.gameObject.AddComponent<UiFader>();
             menuTitle = Label(modal,22,16,320,42,30,Paper,true);
             wallet = Label(modal,346,21,218,28,18,Mint,true,TextAlignmentOptions.MidlineRight);
             Label(modal,22,78,183,23,14,Mint,true).text = "ROHSTOFFE";
@@ -241,13 +284,12 @@ namespace PlanetHarvest.UI
         private static Button MenuButton(Image image, UnityEngine.Events.UnityAction action)
         {
             image.raycastTarget = true;
+            UiKit.Round(image, Mathf.Min(22, image.rectTransform.sizeDelta.y / 2));
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            var colors = button.colors;
-            colors.selectedColor = new Color(.68f,1,.82f);
-            colors.disabledColor = new Color(.70f,.70f,.70f);
-            button.colors = colors;
+            UiKit.Tint(button);
             button.onClick.AddListener(action);
+            image.gameObject.AddComponent<ButtonJuice>();
             return button;
         }
 
@@ -281,7 +323,7 @@ namespace PlanetHarvest.UI
             crewStatus.text = mining.Crew.Paired ? $"{mining.Crew.Status}    ·    Partner trägt {mining.Crew.PartnerLoad/unit} m³" : mining.Crew.Status;
             crewButton.text = mining.Crew.Hosting || mining.Crew.IsGuest ? "Trennen" : "Crew hosten";
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
-                mining.AtWorkshop || mining.AtPad, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
+                mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
                 mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - mining.Beams.Chain.Revision
                     : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1);
@@ -289,7 +331,7 @@ namespace PlanetHarvest.UI
             last = state;
             initialized = true;
             displayedMenu = mining.Menu;
-            bool open = displayedMenu == FieldMenu.Inventory || displayedMenu == FieldMenu.Workshop;
+            bool open = displayedMenu == FieldMenu.Inventory;
             gameplay.gameObject.SetActive(displayedMenu == FieldMenu.Closed);
             modal.gameObject.SetActive(open);
             keyHint.text = Localization.Text("hud.keys") + "     F10";
@@ -338,7 +380,7 @@ namespace PlanetHarvest.UI
             bar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(8, ContractBarWidth * share));
             progress.text = contract == null ? $"{contracts.Count} / {contracts.Count}"
                 : $"{contracts.CurrentProgress / unit} / {contract.RequiredVolume / unit} m³";
-            stone.text = $"Guthaben    {cargo.Credits} Credits";
+            creditCounter.Set(cargo.Credits, "Guthaben    {0} Credits");
             flight.text = cargo.Flying == MaterialId.None ? "Voll beladen = Abflug" :
                 cargo.Flying.Name() + (cargo.Returning ? " · Rückkehr" : " · Aufstieg");
             beltTool.text = MiningTools.Spec(last.active).Name;
@@ -347,7 +389,9 @@ namespace PlanetHarvest.UI
                 outlines[i].color = i == last.slot ? (Color)UiKit.Selection : UiKit.NavyLight;
                 if (i > 0) quantities[i].text = (pack.AmountOf(Materials[i]) / unit).ToString();
             }
-            if (mining.AtPad) hint.text = mining.Location == Station.CrewLocation.Planet ? "E   Teleport zur Raumstation" : "E   Teleport zurück zum Planeten";
+            if (mining.Riding != null) hint.text = Localization.Text("vehicle.riding");
+            else if (mining.AtPad) hint.text = Localization.Text(mining.Location == Station.CrewLocation.Planet ? "teleport.toStation" : "teleport.toPlanet");
+            else if (mining.NearVehicle != null) hint.text = Localization.Format("vehicle.mount", global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
             else if (last.shop) hint.text = "E   Upgrade-Bank öffnen";
             else if (mining.AimingAtPlant)
                 hint.text = pack.Free < unit ? "Rucksack voll" : "LMB   Pflanze ernten (Biomasse)";
@@ -377,7 +421,7 @@ namespace PlanetHarvest.UI
             else if (pack.Free < unit) hint.text = "Rucksack voll · am Lift mit E entladen";
             else if (last.target != MaterialId.None)
                 hint.text = last.slot == 0 ? $"LMB   {last.target.Name()} abbauen" : "1   Werkzeug ausrüsten";
-            else if (mining.Location == Station.CrewLocation.Station) hint.text = "Upgrade-Bank vorn · Teleporter zum Planeten hinten";
+            else if (mining.Location == Station.CrewLocation.Station) hint.text = Localization.Text("teleport.aboard");
             else hint.text = "LMB  Bohren    ·    R  Form wechseln    ·    E  Verladen";
         }
 
@@ -524,6 +568,7 @@ namespace PlanetHarvest.UI
             label.alignment = alignment;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
+            if (bold && size >= 20) label.outlineWidth = .12f;
             return label;
         }
     }

@@ -4,28 +4,49 @@ using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
-    /// <summary>Small helpers to build the code-driven overlay panels in the HUD's flat style.</summary>
+    /// <summary>
+    /// Cartoon UI kit for the code-built screens: big rounded corners (pill buttons), thick light outline, soft drop
+    /// shadow, a gentle top-to-bottom gradient, the rounded Fredoka typeface and springy buttons. Palette from
+    /// Docs/Art/ART_BIBLE.md (navy, mint, warm yellow), slightly brightened.
+    /// </summary>
     internal static class UiKit
     {
-        public static readonly Color32 Ink = new Color32(24, 43, 49, 245);
-        public static readonly Color32 Slate = new Color32(52, 76, 79, 248);
-        public static readonly Color32 Paper = new Color32(246, 244, 222, 255);
-        public static readonly Color32 Muted = new Color32(186, 204, 200, 255);
-        public static readonly Color32 Mint = new Color32(128, 229, 190, 255);
+        public static readonly Color32 Ink = new Color32(34, 40, 84, 246);
+        public static readonly Color32 Slate = new Color32(64, 76, 136, 250);
+        public static readonly Color32 Paper = new Color32(255, 250, 236, 255);
+        public static readonly Color32 Muted = new Color32(196, 202, 232, 255);
+        public static readonly Color32 Mint = new Color32(128, 236, 196, 255);
         /// <summary>Art bible UI colours: navy panel, warm yellow selection.</summary>
-        public static readonly Color32 Navy = new Color32(28, 33, 64, 228);
-        public static readonly Color32 NavyLight = new Color32(48, 56, 98, 240);
+        public static readonly Color32 Navy = new Color32(38, 44, 92, 236);
+        public static readonly Color32 NavyLight = new Color32(66, 78, 138, 246);
         public static readonly Color32 Selection = new Color32(255, 210, 63, 255);
+        public static readonly Color32 Pink = new Color32(255, 120, 196, 255);
+        /// <summary>Light outline drawn around rounded cards and buttons.</summary>
+        public static readonly Color32 Rim = new Color32(255, 255, 255, 120);
+        public const int SpriteRadius = 32;
 
         private static Sprite rounded;
+        private static TMP_FontAsset font;
 
-        /// <summary>White rounded rectangle (radius 12 px) for 9-sliced panels, generated once at runtime.</summary>
+        /// <summary>Fredoka (SIL OFL, Art/Fonts) with LiberationSans as fallback.</summary>
+        public static TMP_FontAsset Font
+        {
+            get
+            {
+                if (font) return font;
+                font = Resources.Load<TMP_FontAsset>("Fonts/Fredoka SDF");
+                if (!font) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+                return font;
+            }
+        }
+
+        /// <summary>White rounded rectangle (radius 32 px) with a soft vertical gradient for 9-sliced panels.</summary>
         public static Sprite Rounded
         {
             get
             {
                 if (rounded) return rounded;
-                const int size = 48, radius = 12;
+                const int size = 96, radius = SpriteRadius;
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
                 {
                     name = "UI Rundung", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
@@ -37,7 +58,9 @@ namespace PlanetHarvest.UI
                     float dx = Mathf.Max(0, Mathf.Max(radius - x - .5f, x + .5f - (size - radius)));
                     float dy = Mathf.Max(0, Mathf.Max(radius - y - .5f, y + .5f - (size - radius)));
                     float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + .5f);
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255));
+                    // Top brighter than bottom; the 9-slice stretches the middle band smoothly.
+                    byte shade = (byte)Mathf.Lerp(214, 255, y / (size - 1f));
+                    pixels[y * size + x] = new Color32(shade, shade, shade, (byte)(alpha * 255));
                 }
                 texture.SetPixels32(pixels);
                 texture.Apply(false, true);
@@ -48,12 +71,34 @@ namespace PlanetHarvest.UI
             }
         }
 
-        /// <summary>Gives an image the rounded 9-sliced look; small bars keep a proportionally smaller radius.</summary>
-        public static void Round(Image image, float radius = 12)
+        /// <summary>
+        /// Gives an image the rounded 9-sliced cartoon look. From 12 px radius on it also gets the light outline and
+        /// the soft shadow; small bars stay plain.
+        /// </summary>
+        public static void Round(Image image, float radius = 24)
         {
             image.sprite = Rounded;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = 12f / Mathf.Max(1, radius);
+            image.pixelsPerUnitMultiplier = SpriteRadius / Mathf.Max(1, radius);
+            if (radius >= 12) Cartoon(image);
+        }
+
+        /// <summary>Thick light outline plus soft drop shadow (UGUI mesh effects, no extra objects).</summary>
+        public static void Cartoon(Graphic graphic, bool outline = true)
+        {
+            if (outline && !graphic.GetComponent<Outline>())
+            {
+                var rim = graphic.gameObject.AddComponent<Outline>();
+                rim.effectColor = Rim;
+                rim.effectDistance = new Vector2(2.5f, -2.5f);
+                rim.useGraphicAlpha = true;
+            }
+            if (!graphic.GetComponent<Shadow>() || graphic.GetComponents<Shadow>().Length < (outline ? 2 : 1))
+            {
+                var shadow = graphic.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(.05f, .04f, .16f, .38f);
+                shadow.effectDistance = new Vector2(0, -5);
+            }
         }
 
         public static RectTransform Panel(RectTransform parent, string name, Vector2 size, Color color)
@@ -65,6 +110,8 @@ namespace PlanetHarvest.UI
             var image = rect.gameObject.AddComponent<Image>();
             image.color = color;
             image.raycastTarget = false;
+            Round(image, 28);
+            rect.gameObject.AddComponent<UiFader>();
             return rect;
         }
 
@@ -90,7 +137,7 @@ namespace PlanetHarvest.UI
             rect.anchoredPosition = new Vector2(x, -y);
             rect.sizeDelta = new Vector2(w, h);
             var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = font;
+            label.font = Font ? Font : font;
             label.fontSize = size;
             label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             label.color = color;
@@ -104,12 +151,29 @@ namespace PlanetHarvest.UI
             float w, float h, UnityEngine.Events.UnityAction action)
         {
             var image = Box(parent, x, y, w, h, Slate);
+            Round(image, h / 2);
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
+            Tint(button);
             button.onClick.AddListener(action);
-            var label = Label(image.rectTransform, font, 4, 1, w - 8, h - 2, 15, Paper, true, TextAlignmentOptions.Center);
+            image.gameObject.AddComponent<ButtonJuice>();
+            var label = Label(image.rectTransform, font, 6, 1, w - 12, h - 2, 16, Paper, true, TextAlignmentOptions.Center);
             return (button, label);
+        }
+
+        /// <summary>Button colour states of the kit: bright hover, yellow press/selection, dimmed when disabled.</summary>
+        public static void Tint(Button button)
+        {
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.12f, 1.12f, 1.2f);
+            colors.selectedColor = new Color(1f, .93f, .62f);
+            colors.pressedColor = new Color(1f, .85f, .35f);
+            colors.disabledColor = new Color(.62f, .62f, .7f, .85f);
+            colors.colorMultiplier = 1.1f;
+            colors.fadeDuration = .08f;
+            button.colors = colors;
         }
     }
 }
