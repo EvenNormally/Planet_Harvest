@@ -30,6 +30,14 @@ namespace PlanetHarvest.Logistics
             face.SetPropertyBlock(colors);
         }
 
+        /// <summary>Puts the container on its deck slot (local to the elevator root).</summary>
+        internal void Dock(Vector3 position, Quaternion rotation, float scale)
+        {
+            rest = transform.localPosition = position;
+            transform.localRotation = rotation;
+            transform.localScale = Vector3.one * scale;
+        }
+
         private Transform contents, cargoHeap;
         private float lastFill = -1;
 

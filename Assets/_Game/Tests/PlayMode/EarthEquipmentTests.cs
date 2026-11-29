@@ -67,8 +67,10 @@ namespace PlanetHarvest.Tests
                 // Approach the labelled front of the soil bin. The normal player ray must hit it.
                 Vector3 up = dock.transform.up;
                 var body = mining.GetComponent<Rigidbody>();
-                body.position = soil.transform.position - dock.transform.forward * 2.5f + up * .35f;
-                body.rotation = Quaternion.LookRotation(dock.transform.forward, up);
+                // Containers face the tower: the player stands on the deck in front of the labelled side.
+                Vector3 facing = Vector3.ProjectOnPlane(soil.transform.forward, up).normalized;
+                body.position = soil.transform.position - facing * 2.5f + up * .35f;
+                body.rotation = Quaternion.LookRotation(facing, up);
                 body.linearVelocity = Vector3.zero;
                 var camera = mining.GetComponentInChildren<Camera>();
                 // A short look-down input puts the crosshair on the container front.
@@ -79,11 +81,13 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 Assert.AreSame(soil,mining.Bin,$"Camera {camera.transform.position} pointing {camera.transform.forward}");
                 Vector3 start = soil.transform.position;
+                Vector3 cabin = dock.Rig.Cabin.position;
                 yield return Press(pad, GamepadButton.North);
                 yield return new WaitForSeconds(.3f);
                 Assert.AreEqual(MaterialId.Soil,dock.Freight.Flying);
                 Assert.IsFalse(soil.GetComponent<Collider>().enabled);
-                Assert.Greater(Vector3.Dot(soil.transform.position - start, up), .1f);
+                Assert.Greater(Vector3.Dot(dock.Rig.Cabin.position - cabin, up), .1f, "The cabin carries the load up");
+                Assert.Less(Vector3.Distance(start, soil.transform.position), .01f, "The container stays on the deck");
                 Assert.AreEqual(0,mining.Inventory.Amount);
                 Assert.IsFalse(mining.Equipment.transform.GetChild(1).gameObject.activeSelf);
                 yield return new WaitForSeconds(EarthFreight.LegSeconds * 2 + .2f);

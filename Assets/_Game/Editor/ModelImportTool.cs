@@ -46,16 +46,19 @@ namespace PlanetHarvest.Editor
             try
             {
                 foreach (var path in paths)
-                    if (ConfigureImporter(path)) report.reimported++;
+                    if (!Logistics.SpaceElevatorModel.IsElevatorAsset(path) && ConfigureImporter(path)) report.reimported++;
             }
             finally { AssetDatabase.StopAssetEditing(); }
             AssetDatabase.Refresh();
             foreach (var path in paths)
             {
                 report.models++;
+                // The space elevator v3 has its own prefab with LODs and colliders (SpaceElevatorImport).
+                if (Logistics.SpaceElevatorModel.IsElevatorAsset(path)) continue;
                 UpdatePrefab(path, finish, glow, ref report);
             }
             FillLibrary();
+            if (paths.Any(Logistics.SpaceElevatorModel.IsElevatorAsset)) SpaceElevatorImport.BuildPrefab();
             AssetDatabase.SaveAssets();
             return report;
         }
@@ -163,7 +166,8 @@ namespace PlanetHarvest.Editor
         }
 
         public static bool IsGlowName(string materialName) =>
-            materialName != null && (materialName.StartsWith("PH_glow") || materialName.StartsWith("FieldGlow"));
+            materialName != null && (materialName.StartsWith("PH_glow") || materialName.StartsWith("FieldGlow") ||
+                materialName.StartsWith("SE_Glow"));
 
         private static Material GlowMaterial()
         {

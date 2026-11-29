@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09dbb6c19cf5c8c4791e0646e2b01ab8, type: 3}
+  m_Name: PlacementRules
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Planets.Placement.PlacementCatalog
+  elevatorBase:
+    id: Space Elevator
+    shape: 1
+    size: {x: 15.4, y: 15.4}
+    clearance: 0
+    maxSlope: 18
+    sink: 0.1
+    foundation: 1
+    maxFoundation: 8
+    align: 0
+    underground: 1
+    bodyHeight: 3
+  teleportPad:
+    id: Teleporter
+    shape: 0
+    size: {x: 2.9, y: 2.9}
+    clearance: 30
+    maxSlope: 20
+    sink: 0.12
+    foundation: 1
+    maxFoundation: 1.8
+    align: 0
+    underground: 1
+    bodyHeight: 1
+  pump:
+    id: Pumpe
+    shape: 0
+    size: {x: 2.2, y: 2.2}
+    clearance: 30
+    maxSlope: 24
+    sink: 0.12
+    foundation: 1
+    maxFoundation: 2.5
+    align: 0
+    underground: 1
+    bodyHeight: 1.6
+  beamHopper:
+    id: Sammeltrichter
+    shape: 0
+    size: {x: 1.8, y: 1.8}
+    clearance: 30
+    maxSlope: 26
+    sink: 0.12
+    foundation: 1
+    maxFoundation: 1.4
+    align: 0
+    underground: 0
+    bodyHeight: 1.2
+  tractorMast:
+    id: Traktormast
+    shape: 0
+    size: {x: 1, y: 1}
+    clearance: 30
+    maxSlope: 30
+    sink: 0.12
+    foundation: 1
+    maxFoundation: 1.4
+    align: 0
+    underground: 0
+    bodyHeight: 2.6
+  drillRobot:
+    id: Bohrroboter
+    shape: 0
+    size: {x: 1.4, y: 1.6}
+    clearance: 30
+    maxSlope: 28
+    sink: 0.12
+    foundation: 0
+    maxFoundation: 0.6
+    align: 0
+    underground: 2
+    bodyHeight: 1.3
+  vehicle:
+    id: Fahrzeug
+    shape: 0
+    size: {x: 1.6, y: 2.6}
+    clearance: 1.6
+    maxSlope: 30
+    sink: 0.05
+    foundation: 0
+    maxFoundation: 1.2
+    align: 1
+    underground: 0
+    bodyHeight: 1.2
+  landmark:
+    id: Deko
+    shape: 0
+    size: {x: 0.8, y: 0.8}
+    clearance: 0
+    maxSlope: 35
+    sink: 0.08
+    foundation: 0
+    maxFoundation: 0.8
+    align: 1
+    underground: 2
+    bodyHeight: 1

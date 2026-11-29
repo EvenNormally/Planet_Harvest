@@ -16,13 +16,26 @@ namespace PlanetHarvest.Tests
     {
         private const long Unit = HarvestInventory.CubicMetre;
 
-        private static Vector3 Ground(EarthMining miner, Vector3 offset)
+        /// <summary>
+        /// Aimed ground point near an offset beside the elevator (local) where the given kind may stand by the ground
+        /// rules alone (chain rules are what the test checks).
+        /// </summary>
+        private static Vector3 Ground(EarthMining miner, Vector3 offset, Planets.Placement.PlaceableKind kind = Planets.Placement.PlaceableKind.TractorMast)
         {
             var dock = miner.Elevator.transform;
-            Vector3 probe = dock.position + dock.TransformDirection(offset);
-            Vector3 up = (probe - miner.Planet.transform.position).normalized;
-            Assert.IsTrue(Physics.Raycast(probe + up * 12, -up, out var hit, 30, ~0, QueryTriggerInteraction.Ignore));
-            return hit.point;
+            var placement = miner.Placement;
+            for (float ring = 0; ring <= 3; ring += .75f)
+            for (int i = 0; i < (ring == 0 ? 1 : 8); i++)
+            {
+                float angle = i * Mathf.PI / 4;
+                Vector3 probe = dock.position + dock.TransformDirection(offset + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * ring);
+                Vector3 up = (probe - miner.Planet.transform.position).normalized;
+                if (!Physics.Raycast(probe + up * 12, -up, out var hit, 30, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore))
+                    continue;
+                if (placement.Evaluate(placement.Request(kind, hit.point, 0, hit.normal)).Valid) return hit.point;
+            }
+            Assert.Fail($"No valid {kind} site near {offset}");
+            return default;
         }
 
         [UnityTest]
@@ -33,7 +46,7 @@ namespace PlanetHarvest.Tests
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var freight = miner.Elevator.Freight;
             var beams = miner.Beams;
-            Assert.IsFalse(beams.TryBuild(Ground(miner, new Vector3(0, 0, -12)), freight, out var locked));
+            Assert.IsFalse(beams.TryBuild(Ground(miner, new Vector3(17, 0, 4), Planets.Placement.PlaceableKind.BeamHopper), freight, out var locked));
             Assert.AreEqual(UI.Localization.Text("place.locked"), locked);
 
             // Earn the unlock and enough credits with real terrain so the save balance holds.
@@ -45,9 +58,9 @@ namespace PlanetHarvest.Tests
             }
             Assert.AreEqual(1, freight.CompletedContracts);
             long credits = freight.Credits;
-            Assert.IsTrue(beams.TryBuild(Ground(miner, new Vector3(0, 0, -12)), freight, out var reason), reason);
-            Assert.IsFalse(beams.TryBuild(Ground(miner, new Vector3(0, 0, -30)), freight, out reason), "Out of range.");
-            Assert.IsTrue(beams.TryBuild(Ground(miner, new Vector3(0, 0, -6)), freight, out reason), reason);
+            Assert.IsTrue(beams.TryBuild(Ground(miner, new Vector3(17, 0, 4), Planets.Placement.PlaceableKind.BeamHopper), freight, out var reason), reason);
+            Assert.IsFalse(beams.TryBuild(Ground(miner, new Vector3(17, 0, -22)), freight, out reason), "Out of range.");
+            Assert.IsTrue(beams.TryBuild(Ground(miner, new Vector3(11, 0, 2)), freight, out reason), reason);
             Assert.AreEqual(credits - beams.Settings.HopperPrice - beams.Settings.MastPrice, freight.Credits);
             Assert.IsTrue(beams.Connected, "The mast next to the elevator links to the intake.");
             yield return null;

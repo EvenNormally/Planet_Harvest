@@ -34,6 +34,45 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void SpaceElevatorV3HasLodsCollidersAndTheChosenScale()
+        {
+            var prefab = Library().Prefab(GameModel.SpaceElevator);
+            Assert.That(AssetDatabase.GetAssetPath(prefab), Does.Contain("SpaceElevator_v3"));
+            var lods = prefab.GetComponent<LODGroup>();
+            Assert.NotNull(lods, "LODGroup");
+            Assert.AreEqual(3, lods.lodCount);
+            foreach (var lod in lods.GetLODs()) Assert.Greater(lod.renderers.Length, 20);
+            Transform Part(string name)
+            {
+                foreach (var t in prefab.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+                Assert.Fail(name + " missing");
+                return null;
+            }
+            // Manifest: 28 m platform, cabin travel 66.5 m, keep-out r 9.5 m, all at scale 0.55.
+            float scale = Logistics.SpaceElevatorModel.Scale;
+            Assert.AreEqual(28 * scale, Part("SE_Platform").GetComponent<ModelPart>().Bounds.size.x, .1f);
+            Assert.AreEqual(66.5f * scale, Part("SE_Cabin").GetComponent<ModelPart>().TravelMax, .01f);
+            var keepout = Part("COL_CoreAnchor_Keepout");
+            Assert.IsTrue(keepout.GetComponent<ModelPart>().Keepout);
+            Assert.IsNull(keepout.GetComponent<Collider>(), "Keep-out is a volume, not a collider");
+            Assert.AreEqual(9.5f * scale, keepout.GetComponent<ModelPart>().Bounds.extents.x, .15f);
+            foreach (var t in prefab.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.StartsWith("COL_")) continue;
+                Assert.IsNull(t.GetComponent<Renderer>(), $"{t.name} is never rendered");
+                if (t != keepout) Assert.NotNull(t.GetComponent<Collider>(), $"{t.name} has a collider");
+            }
+            // Moving parts carry their followers and every LOD.
+            Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_Gate").parent);
+            Assert.AreEqual(Part("SE_Cabin"), Part("COL_Cabin_Floor").parent);
+            Assert.AreEqual(Part("SE_Bridge_Straight"), Part("COL_Bridge_Rail_L").parent);
+            Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_LOD1").parent);
+            // Total height stays below the station orbit (150 m from the planet centre, ~48 m radius).
+            float top = Part("SE_Tether").localPosition.y + Part("SE_Tether").GetComponent<ModelPart>().Bounds.max.y;
+            Assert.Less(48 + top, 150 - 20);
+        }
+
+        [Test]
         public void EveryModelIsAssignedAndCarriesVertexColours()
         {
             var library = Library();

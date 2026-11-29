@@ -86,7 +86,8 @@ namespace PlanetHarvest.Art
 
         /// <summary>True for Blender glow materials (PH_glow_*) and the project glow material.</summary>
         public static bool IsGlow(Material material) =>
-            material && (material.name.StartsWith("PH_glow") || material.name.StartsWith("FieldGlow"));
+            material && (material.name.StartsWith("PH_glow") || material.name.StartsWith("FieldGlow") ||
+            material.name.StartsWith("SE_Glow"));
 
         /// <summary>
         /// Mesh of a single-mesh prop with its submeshes merged: submesh 0 = every colour slot, submesh 1 = glow slots
@@ -140,16 +141,22 @@ namespace PlanetHarvest.Art
         private static GameObject Extra(GameObject[] list, int index) => index >= 0 && index < list.Length ? list[index] : null;
 
         /// <summary>Instantiates a model under a parent; null when the model is not assigned.</summary>
-        public Transform Spawn(GameModel model, Transform parent, Material finish) => Spawn(Prefab(model), parent, finish);
+        public Transform Spawn(GameModel model, Transform parent, Material finish, bool keepColliders = false) =>
+            Spawn(Prefab(model), parent, finish, keepColliders);
 
         public Transform SpawnContainer(ContainerKind kind, Transform parent, Material finish) => Spawn(Container(kind), parent, finish);
 
-        public static Transform Spawn(GameObject prefab, Transform parent, Material finish)
+        /// <summary>
+        /// Instantiates a model. Colliders are removed unless <paramref name="keepColliders"/> (models with authored
+        /// collider proxies such as the space elevator v3).
+        /// </summary>
+        public static Transform Spawn(GameObject prefab, Transform parent, Material finish, bool keepColliders = false)
         {
             if (!prefab) return null;
             var instance = Instantiate(prefab, parent, false);
             instance.name = prefab.name;
-            foreach (var collider in instance.GetComponentsInChildren<Collider>()) Destroy(collider);
+            if (!keepColliders)
+                foreach (var collider in instance.GetComponentsInChildren<Collider>()) Destroy(collider);
             // Final exports have one submesh per colour material: every slot gets the vertex-colour finish,
             // glow slots keep their light through the emissive variant.
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())

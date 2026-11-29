@@ -65,7 +65,7 @@ namespace PlanetHarvest.Logistics
         public int MastCount => Math.Max(0, nodes.Count - 1);
         public bool HasHopper => nodes.Count > 0;
         public int LayoutRevision { get; private set; }
-        public Vector3 IntakePoint => elevator.transform.position + elevator.transform.up * 1.6f;
+        public Vector3 IntakePoint => elevator.IntakePoint;
         public bool Connected => MastCount > 0 && Vector3.Distance(Orb(nodes.Count - 1), IntakePoint) <= Settings.Range;
         /// <summary>Next thing the chain builds: the hopper first, then masts.</summary>
         public Planets.Placement.PlaceableKind NextKind => HasHopper ? Planets.Placement.PlaceableKind.TractorMast : Planets.Placement.PlaceableKind.BeamHopper;

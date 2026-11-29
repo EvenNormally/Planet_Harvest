@@ -69,6 +69,17 @@ namespace PlanetHarvest.Planets.Placement
             return false;
         }
 
+        private readonly List<Func<Vector3, bool>> kept = new List<Func<Vector3, bool>>();
+
+        /// <summary>Area kept free of buildings and decoration (platform, bridge), but not protected from mining.</summary>
+        public void Keep(Func<Vector3, bool> area) => kept.Add(area);
+
+        public bool IsKept(Vector3 world)
+        {
+            foreach (var area in kept) if (area(world)) return true;
+            return false;
+        }
+
         /// <summary>Request for a planet-local target (network and save convention) and yaw.</summary>
         public PlacementRequest Request(PlaceableKind kind, Vector3 worldTarget, float yaw, Vector3 hitNormal = default,
             Vector3 viewer = default, float maxReach = 0) => new PlacementRequest
@@ -111,6 +122,7 @@ namespace PlanetHarvest.Planets.Placement
                 Vector3 local = i == 4 ? Vector3.zero : new Vector3(i % 2 == 0 ? -half.x : half.x, 0, i < 2 ? -half.y : half.y);
                 Vector3 point = result.Pose.position + result.Pose.rotation * local;
                 if (IsProtected(point - result.Up * .3f)) return result.Reject("place.protected");
+                if (footprint.Shape != FootprintShape.Circle && IsKept(point)) return result.Reject("place.protected");
                 if (Water != null && Water(point)) return result.Reject("place.water");
             }
             return result;

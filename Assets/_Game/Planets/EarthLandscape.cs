@@ -144,6 +144,8 @@ namespace PlanetHarvest.Planets
                 var ray = new Ray(transform.TransformPoint(normal * (moon.Earth.Extent + 3)), transform.TransformDirection(-normal));
                 if (!Physics.Raycast(ray, out var hit, moon.Earth.Extent, Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
                     || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
+                // Flags stand beside the base, never on the platform, the bridge or the pad.
+                if (placement != null && (placement.IsKept(hit.point) || placement.IsProtected(hit.point - hit.normal * .3f))) continue;
                 var instance = ModelLibrary.Spawn(flag, transform, foliage);
                 instance.SetPositionAndRotation(hit.point - hit.normal * .1f, Quaternion.FromToRotation(Vector3.up, hit.normal));
             }
@@ -255,7 +257,7 @@ namespace PlanetHarvest.Planets
             Vector3 normal = point.normalized;
             return (normal - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 ||
                 (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
-                (placement != null && placement.IsProtected(transform.TransformPoint(point)));
+                (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
         }
 
         /// <summary>True if a world point lies in the lake basin below its water line (placement rule).</summary>

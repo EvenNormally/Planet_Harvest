@@ -90,7 +90,7 @@ namespace PlanetHarvest.Mining
             return cut;
         }
 
-        internal bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
+        public bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
 
         /// <summary>World point inside the elevator protection or below the base pad (mining and building refused).</summary>
         public bool IsProtected(Vector3 world)
@@ -114,7 +114,8 @@ namespace PlanetHarvest.Mining
             Elevator = Instantiate(elevatorPrefab, planet.transform.parent);
             Placement = new Planets.Placement.PlanetPlacement(planet, Elevator.PlacementRules);
             Placement.Protect(IsProtected);
-            Elevator.Place(planet);
+            Placement.Keep(world => Elevator.Occupies(world));
+            Elevator.Place(planet, Placement);
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
             BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
