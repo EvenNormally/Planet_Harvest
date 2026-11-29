@@ -63,7 +63,7 @@ PrefabInstance:
     - target: {fileID: -6570215654801258300, guid: dc8ba783f37f90649af2aecd49e1e340, type: 3}
       propertyPath: 'm_Materials.Array.data[3]'
       value: 
-      objectReference: {fileID: 2100000, guid: 1121e82000434b84e81ebcc4c97c3ac0, type: 2}
+      objectReference: {fileID: 2100000, guid: d2c70093556dedc44aadca45c915c4eb, type: 2}
     - target: {fileID: 919132149155446097, guid: dc8ba783f37f90649af2aecd49e1e340, type: 3}
       propertyPath: m_Name
       value: Tree_Alien_B

@@ -1,35 +1,61 @@
+using System.Collections.Generic;
 using PlanetHarvest.Mining;
 using UnityEngine;
 
 namespace PlanetHarvest.Art
 {
+    /// <summary>Gameplay models. Values are appended only; new entries live in <c>ModelLibrary.more</c> by offset.</summary>
     public enum GameModel
     {
-        HandDrill, Workbench, TractorMast, BeamHopper, DrillRobot, Pump, AlienCrew, SpaceElevator
+        HandDrill, Workbench, TractorMast, BeamHopper, DrillRobot, Pump, AlienCrew, SpaceElevator,
+        // v2 (BlenderExports, 28.11.2026): stored in ModelLibrary.more, index = value - LaserPick.
+        LaserPick, DrillGlove, SuctionTrunk, ResidueScanner,
+        PlasmaDrill, TwinRotorDrill, TunnelBorer, LaserDrillTower, SeismicHammer, CoreDrillRig,
+        MaterialSorter, PowerCell,
+        SuctionTubeStraight, SuctionTubeBend, SuctionTubeInlet, TowDrone, GravitySling, AntigravCart, Rover,
+        HoverBike, HoverHauler, DrillTank, MiningMech, OrbitalHarvester,
+        CrawlerExcavator, BucketWheelDrill, MegaDrillRing,
+        SpaceStation, TeleportPad
     }
 
     /// <summary>
-    /// Planet decoration and scenery from the final Blender set (E:\Planet_Miner\BlenderExports, Art/Models/Props).
-    /// Values are appended only; the ModelLibrary asset stores them by index.
+    /// Planet decoration and scenery from the final Blender set (E:\Planet_Miner\BlenderExports, Art/Models/Props,
+    /// Vegetation, Landscape). Values are appended only; the ModelLibrary asset stores them by index.
     /// </summary>
     public enum PropModel
     {
         MushroomOrange, MushroomRed, GrassTuft, Rock, RockCluster, CrystalMagenta, CrystalCyan,
-        MushroomCluster, Bush, Boulder, TreeRound, TreeSpire, CompanyFlag, ConfettiMushroom
+        MushroomCluster, Bush, Boulder, TreeRound, TreeSpire, CompanyFlag, ConfettiMushroom,
+        ParkingMeter, LastBoulder,
+        // Vegetation
+        GrassPatch, GrassTall, FlowerGlow, FlowerStar, FlowerBell, Fern, BushRound, BushBerry, PlantTentacle, PlantPod,
+        CactusAlien, ReedCluster, LilyPad, MossClump, Sapling, TreeBulb, TreePalm, TreeSpiral, TreeGiantMushroom, TreeCrystal,
+        // Landscape
+        RockArch, RockPillar, RockLayered, RockPebbles, CliffChunk, FloatingIsland, LogFallen, TreeStump, CrystalGeode,
+        CaveEntrance, PondRim, GeyserVent, LampPost, Signpost, FenceSegment, CrateSupply, BarrelFuel, PathStones,
+        BridgeSmall, BeaconTower
     }
 
-    /// <summary>Hand-held material samples (Art/Models/Rohstoffe).</summary>
-    public enum ResourceModel { Soil, Stone, Iron, Copper, Quartz, Crystal, Water, Biomass }
+    /// <summary>Hand-held material samples (Art/Models/Rohstoffe). Append only.</summary>
+    public enum ResourceModel { Soil, Stone, Iron, Copper, Quartz, Crystal, Water, Biomass, Gold, Titanium, AlienAlloy, CoreMaterial }
 
     /// <summary>
-    /// References to the Blender-generated models (Tools/Blender/build_models.py). Every system keeps a primitive
-    /// fallback, so a missing model never breaks gameplay. Instances use the shared vertex-colour finish.
+    /// References to the Blender models. Every system keeps a primitive fallback, so a missing model never breaks
+    /// gameplay. Instances use the shared vertex-colour finish; Blender glow slots (PH_glow_*) use the emissive glow
+    /// variant of the same shader so URP bloom can pick them up.
     /// </summary>
     [CreateAssetMenu(menuName = "Planet Harvest/Modellbibliothek")]
     public sealed class ModelLibrary : ScriptableObject
     {
+        /// <summary>_Glow of the glow material: lifts the vertex colour above 1 so bloom (threshold 1) catches it.</summary>
+        public const float GlowStrength = 2.4f;
+
         [SerializeField] private GameObject handDrill, workbench, tractorMast, beamHopper, drillRobot, pump, alienCrew, spaceElevator;
         [SerializeField] private GameObject pressTub, barrel, oreHopper, magneticBin, prismBox, glassSphere, organicTank, glowPrism;
+        [Tooltip("GameModel ab LaserPick, indiziert mit Wert - LaserPick.")]
+        [SerializeField] private GameObject[] more = new GameObject[0];
+        [Tooltip("ContainerKind ab GoldVault, indiziert mit Wert - GoldVault.")]
+        [SerializeField] private GameObject[] moreContainers = new GameObject[0];
         [Tooltip("Indexed by PropModel.")]
         [SerializeField] private GameObject[] props = new GameObject[0];
         [Tooltip("Indexed by ResourceModel.")]
@@ -39,31 +65,52 @@ namespace PlanetHarvest.Art
 
         public GameObject Prop(PropModel model) => (int)model < props.Length ? props[(int)model] : null;
 
-        [System.NonSerialized] private System.Collections.Generic.Dictionary<Mesh, Mesh> merged;
+        [System.NonSerialized] private Dictionary<Mesh, Mesh> merged;
+        private static Material glow;
+
+        /// <summary>Shared emissive variant of the field finish for glow slots. Created once, lives for the session.</summary>
+        public static Material Glow
+        {
+            get
+            {
+                if (glow) return glow;
+                glow = new Material(Resources.Load<Shader>("FieldFinish")) { name = "FieldGlow (Laufzeit)", enableInstancing = true };
+                glow.SetFloat("_Glow", GlowStrength);
+                return glow;
+            }
+        }
+
+        /// <summary>True for Blender glow materials (PH_glow_*) and the project glow material.</summary>
+        public static bool IsGlow(Material material) =>
+            material && (material.name.StartsWith("PH_glow") || material.name.StartsWith("FieldGlow"));
 
         /// <summary>
-        /// Mesh of a single-mesh prop with all submeshes merged into one. The final Blender exports carry one submesh
-        /// per colour material, but colour also lives in the vertex colours, so one draw with the shared finish suffices.
+        /// Mesh of a single-mesh prop with its submeshes merged: submesh 0 = every colour slot, submesh 1 = glow slots
+        /// (only if the prop has any). Colour lives in the vertex colours, so at most two draws are needed.
         /// Null when the prop is not assigned.
         /// </summary>
         public Mesh PropMesh(PropModel model)
         {
             var prefab = Prop(model);
-            var filter = prefab ? prefab.GetComponentInChildren<MeshFilter>() : null;
-            return filter ? SingleSubmesh(filter.sharedMesh) : null;
+            var renderer = prefab ? prefab.GetComponentInChildren<MeshRenderer>() : null;
+            var filter = renderer ? renderer.GetComponent<MeshFilter>() : null;
+            return filter ? Merge(filter.sharedMesh, renderer.sharedMaterials) : null;
         }
 
-        private Mesh SingleSubmesh(Mesh source)
+        private Mesh Merge(Mesh source, Material[] slots)
         {
             if (!source || source.subMeshCount <= 1) return source;
-            merged ??= new System.Collections.Generic.Dictionary<Mesh, Mesh>();
+            merged ??= new Dictionary<Mesh, Mesh>();
             if (merged.TryGetValue(source, out var mesh) && mesh) return mesh;
             mesh = Instantiate(source);
             mesh.name = source.name + " (vereint)";
-            var indices = new System.Collections.Generic.List<int>(source.triangles.Length);
-            for (int i = 0; i < source.subMeshCount; i++) indices.AddRange(source.GetTriangles(i));
-            mesh.subMeshCount = 1;
-            mesh.SetTriangles(indices, 0);
+            var plain = new List<int>(source.triangles.Length);
+            var lit = new List<int>();
+            for (int i = 0; i < source.subMeshCount; i++)
+                (i < slots.Length && IsGlow(slots[i]) ? lit : plain).AddRange(source.GetTriangles(i));
+            mesh.subMeshCount = lit.Count > 0 ? 2 : 1;
+            mesh.SetTriangles(plain, 0);
+            if (lit.Count > 0) mesh.SetTriangles(lit, 1);
             mesh.RecalculateBounds();
             merged[source] = mesh;
             return mesh;
@@ -73,7 +120,8 @@ namespace PlanetHarvest.Art
         {
             GameModel.HandDrill => handDrill, GameModel.Workbench => workbench, GameModel.TractorMast => tractorMast,
             GameModel.BeamHopper => beamHopper, GameModel.DrillRobot => drillRobot, GameModel.Pump => pump,
-            GameModel.AlienCrew => alienCrew, GameModel.SpaceElevator => spaceElevator, _ => null
+            GameModel.AlienCrew => alienCrew, GameModel.SpaceElevator => spaceElevator,
+            _ => Extra(more, (int)model - (int)GameModel.LaserPick)
         };
 
         public GameObject Container(ContainerKind kind) => kind switch
@@ -81,8 +129,11 @@ namespace PlanetHarvest.Art
             ContainerKind.PressTub => pressTub, ContainerKind.Barrel => barrel, ContainerKind.OreHopper => oreHopper,
             ContainerKind.MagneticBin => magneticBin, ContainerKind.PrismBox => prismBox,
             ContainerKind.GlassSphere => glassSphere, ContainerKind.OrganicTank => organicTank,
-            ContainerKind.GlowPrism => glowPrism, _ => null
+            ContainerKind.GlowPrism => glowPrism,
+            _ => Extra(moreContainers, (int)kind - (int)ContainerKind.GoldVault)
         };
+
+        private static GameObject Extra(GameObject[] list, int index) => index >= 0 && index < list.Length ? list[index] : null;
 
         /// <summary>Instantiates a model under a parent; null when the model is not assigned.</summary>
         public Transform Spawn(GameModel model, Transform parent, Material finish) => Spawn(Prefab(model), parent, finish);
@@ -95,11 +146,13 @@ namespace PlanetHarvest.Art
             var instance = Instantiate(prefab, parent, false);
             instance.name = prefab.name;
             foreach (var collider in instance.GetComponentsInChildren<Collider>()) Destroy(collider);
-            // Final exports have one submesh per colour material: every slot gets the vertex-colour finish.
+            // Final exports have one submesh per colour material: every slot gets the vertex-colour finish,
+            // glow slots keep their light through the emissive variant.
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
             {
-                var slots = new Material[Mathf.Max(1, renderer.sharedMaterials.Length)];
-                for (int i = 0; i < slots.Length; i++) slots[i] = finish;
+                var source = renderer.sharedMaterials;
+                var slots = new Material[Mathf.Max(1, source.Length)];
+                for (int i = 0; i < slots.Length; i++) slots[i] = i < source.Length && IsGlow(source[i]) ? Glow : finish;
                 renderer.sharedMaterials = slots;
             }
             return instance.transform;
@@ -112,6 +165,20 @@ namespace PlanetHarvest.Art
             foreach (var child in root.GetComponentsInChildren<Transform>(true))
                 if (child.name == name) return child;
             return null;
+        }
+
+        /// <summary>
+        /// Re-parents parts that follow another part (BlenderExports manifest "follows"), so code-driven motion of
+        /// the parent carries them. World pose is kept.
+        /// </summary>
+        public static void ApplyFollows(Transform root, params (string child, string parent)[] links)
+        {
+            foreach (var (child, parent) in links)
+            {
+                var c = Find(root, child);
+                var p = Find(root, parent);
+                if (c && p && c != p) c.SetParent(p, true);
+            }
         }
     }
 }

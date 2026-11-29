@@ -67,7 +67,7 @@ PrefabInstance:
     - target: {fileID: 459266864670195413, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
       propertyPath: 'm_Materials.Array.data[4]'
       value: 
-      objectReference: {fileID: 2100000, guid: 1121e82000434b84e81ebcc4c97c3ac0, type: 2}
+      objectReference: {fileID: 2100000, guid: d2c70093556dedc44aadca45c915c4eb, type: 2}
     - target: {fileID: 459266864670195413, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
       propertyPath: 'm_Materials.Array.data[5]'
       value: 
@@ -79,7 +79,7 @@ PrefabInstance:
     - target: {fileID: 459266864670195413, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
       propertyPath: 'm_Materials.Array.data[7]'
       value: 
-      objectReference: {fileID: 2100000, guid: 1121e82000434b84e81ebcc4c97c3ac0, type: 2}
+      objectReference: {fileID: 2100000, guid: d2c70093556dedc44aadca45c915c4eb, type: 2}
     - target: {fileID: 459266864670195413, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
       propertyPath: 'm_Materials.Array.data[8]'
       value: 
@@ -107,7 +107,7 @@ PrefabInstance:
     - target: {fileID: 459266864670195413, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
       propertyPath: 'm_Materials.Array.data[14]'
       value: 
-      objectReference: {fileID: 2100000, guid: 1121e82000434b84e81ebcc4c97c3ac0, type: 2}
+      objectReference: {fileID: 2100000, guid: d2c70093556dedc44aadca45c915c4eb, type: 2}
     - target: {fileID: 919132149155446097, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
       propertyPath: m_Name
       value: AlienCrew

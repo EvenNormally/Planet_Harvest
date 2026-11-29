@@ -48,6 +48,17 @@ namespace PlanetHarvest.Planets
             var round = models ? models.PropMesh(PropModel.TreeRound) : null;
             var spire = models ? models.PropMesh(PropModel.TreeSpire) : null;
             treeMeshes = round && spire ? new[] { round, spire } : new[] { treeMesh };
+            // v2 trees add variety; which mesh a tree uses is cosmetic, its key (cell) stays the same.
+            if (round && spire)
+            {
+                var extra = new List<Mesh>(treeMeshes);
+                foreach (var kind in new[] { PropModel.TreeBulb, PropModel.TreePalm, PropModel.TreeSpiral })
+                {
+                    var mesh = models.PropMesh(kind);
+                    if (mesh) extra.Add(mesh);
+                }
+                treeMeshes = extra.ToArray();
+            }
             Physics.SyncTransforms();
             for (int i = 0; i < 200; i++)
             {
@@ -63,11 +74,23 @@ namespace PlanetHarvest.Planets
                 Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (8.5f + i % 3);
                 Plant((EarthPlanetField.LakeDirection * moon.Earth.Radius + offset).normalized, i);
             }
+            // Berry bushes are a second, smaller biomass source (one harvest each, same rules as trees).
+            var berry = models ? models.PropMesh(PropModel.BushBerry) : null;
+            if (berry)
+                for (int i = 0; i < 40; i++)
+                {
+                    float y = 1 - 2 * (i + .37f) / 40;
+                    float ring = Mathf.Sqrt(1 - y * y);
+                    float angle = i * 2.399963f + 1.1f;
+                    Plant(new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)), i, berry, .32f);
+                }
             PlaceMushroom(moon.Earth, models);
             PlaceFlags(moon, models);
             Decoration = new GameObject("Dekoration").AddComponent<PlanetDecoration>();
             Decoration.transform.SetParent(transform, false);
             Decoration.Scatter(moon, models, IsReserved);
+            PlaceBaseProps(moon, models);
+            PlaceLilyPads(moon, models);
             planet.CellMined += RemoveUnsupportedTree;
             planet.CellRestored += RestoreTree;
         }
@@ -122,6 +145,57 @@ namespace PlanetHarvest.Planets
             }
         }
 
+        /// <summary>
+        /// Furniture of the landing base (planet-local offsets from the spawn point) and a jetty at the lake. Bound to
+        /// their cells like all decoration, so mining under them removes them.
+        /// </summary>
+        private void PlaceBaseProps(VoxelPlanet moon, ModelLibrary models)
+        {
+            if (!models) return;
+            Vector3 spawn = moon.Earth.SpawnDirection * moon.Earth.Radius;
+            (PropModel model, Vector3 offset, float yaw, bool solid)[] layout =
+            {
+                (PropModel.CrateSupply, new Vector3(-7.5f, 0, -1.5f), 15, true),
+                (PropModel.CrateSupply, new Vector3(-8.6f, 0, -.4f), 40, true),
+                (PropModel.BarrelFuel, new Vector3(-7.2f, 0, .4f), 0, true),
+                (PropModel.BarrelFuel, new Vector3(-8.1f, 0, 1.3f), 0, true),
+                (PropModel.LampPost, new Vector3(-2.5f, 0, -3.5f), 0, true),
+                (PropModel.LampPost, new Vector3(3.5f, 0, 2.5f), 0, true),
+                (PropModel.LampPost, new Vector3(-1.5f, 0, 12.5f), 0, true),
+                (PropModel.Signpost, new Vector3(1.5f, 0, -4.5f), 200, true),
+                (PropModel.FenceSegment, new Vector3(-10.5f, 0, 3.5f), 90, true),
+                (PropModel.FenceSegment, new Vector3(-10.5f, 0, .5f), 90, true),
+            };
+            foreach (var (model, offset, yaw, solid) in layout)
+                Decoration.PlaceLandmark(models, model, spawn + offset, yaw, 1, solid, model == PropModel.FenceSegment ? .15f : .08f);
+            // Jetty: a small arch bridge reaching from the shore over the lake (walkable).
+            Vector3 lakeUp = EarthPlanetField.LakeDirection;
+            Vector3 side = Vector3.Cross(lakeUp, Vector3.right).normalized;
+            Vector3 shore = (lakeUp * moon.Earth.Radius + side * 7.8f).normalized;
+            Vector3 forward = Vector3.ProjectOnPlane(Quaternion.FromToRotation(Vector3.up, shore) * Vector3.forward, shore);
+            Vector3 toLake = Vector3.ProjectOnPlane(lakeUp - shore, shore);
+            Decoration.PlaceWalkable(models, PropModel.BridgeSmall, shore, Vector3.SignedAngle(forward, toLake, shore), .25f);
+        }
+
+        /// <summary>Lily pads float on the lake surface and sink with it while the lake is pumped dry.</summary>
+        private void PlaceLilyPads(VoxelPlanet moon, ModelLibrary models)
+        {
+            var pad = models ? models.Prop(PropModel.LilyPad) : null;
+            if (!pad || !LakeSurface) return;
+            Vector3 up = EarthPlanetField.LakeDirection;
+            var turn = Quaternion.FromToRotation(Vector3.up, up);
+            for (int i = 0; i < 9; i++)
+            {
+                float angle = i * 2.399963f;
+                var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (1.6f + (i % 4) * 1.1f);
+                Vector3 local = (up * moon.Earth.WaterRadius + turn * offset).normalized * (moon.Earth.WaterRadius + .02f);
+                var lily = ModelLibrary.Spawn(pad, LakeSurface, foliage);
+                lily.localPosition = local;
+                lily.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 53, 0);
+                lily.localScale = Vector3.one * (.8f + .1f * (i % 3));
+            }
+        }
+
         /// <summary>Pops the mushroom if the view ray passes its cap within reach.</summary>
         public bool TryPopMushroom(Vector3 origin, Vector3 direction, float reach)
         {
@@ -146,7 +220,12 @@ namespace PlanetHarvest.Planets
             if (view) sky.SetVector("_LocalUp", (view.transform.position - transform.position).normalized);
         }
 
-        private void Plant(Vector3 normal, int index)
+        private void Plant(Vector3 normal, int index) => Plant(normal, index, null, 1);
+
+        /// <summary>Trunk height factor of each plant for the harvest ray (trees 1, bushes ~0.3).</summary>
+        private readonly Dictionary<Vector3Int, float> plantHeight = new Dictionary<Vector3Int, float>();
+
+        private void Plant(Vector3 normal, int index, Mesh mesh, float height)
         {
             var field = planet.Earth;
             Vector3 point = normal * field.SurfaceRadius(normal);
@@ -156,11 +235,12 @@ namespace PlanetHarvest.Planets
                 Vector3.Dot(hit.normal, -ray.direction) < .7f) return;
             Vector3Int cell = planet.CellAt(hit);
             if (trees.ContainsKey(cell)) return;
-            var tree = Model("Kiefer", treeMeshes[index % treeMeshes.Length], foliage);
+            var tree = Model(mesh ? "Beerenbusch" : "Kiefer", mesh ? mesh : treeMeshes[index % treeMeshes.Length], foliage);
             tree.transform.position = hit.point + ray.direction * .09f;
             tree.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0,index * 37,0);
-            tree.transform.localScale = Vector3.one * (.72f + .13f * (index % 6));
+            tree.transform.localScale = Vector3.one * (mesh ? 1.1f + .1f * (index % 3) : .72f + .13f * (index % 6));
             trees.Add(cell, tree);
+            plantHeight[cell] = height;
         }
 
         /// <summary>Lake basin and the landing base stay free of plants and decoration (planet-local point).</summary>
@@ -183,7 +263,7 @@ namespace PlanetHarvest.Planets
             {
                 var tree = pair.Value.transform;
                 if (!pair.Value.activeSelf) continue;
-                float scale = tree.localScale.x;
+                float scale = tree.localScale.x * plantHeight[pair.Key];
                 for (int i = 0; i < 3; i++)
                 {
                     Vector3 point = tree.position + tree.up * (.6f + i * 1.1f) * scale;
@@ -231,7 +311,10 @@ namespace PlanetHarvest.Planets
             var obj = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
             obj.transform.SetParent(transform, false);
             obj.GetComponent<MeshFilter>().sharedMesh = mesh;
-            obj.GetComponent<MeshRenderer>().sharedMaterial = finish;
+            var renderer = obj.GetComponent<MeshRenderer>();
+            // Merged v2 props carry their glow parts (berries, lanterns) as a second submesh.
+            if (mesh.subMeshCount > 1) renderer.sharedMaterials = new[] { finish, ModelLibrary.Glow };
+            else renderer.sharedMaterial = finish;
             return obj;
         }
 

@@ -22,6 +22,8 @@ namespace PlanetHarvest.Core
         public GameLanguage language = GameLanguage.German;
         /// <summary>Input System binding overrides (SaveBindingOverridesAsJson).</summary>
         public string bindings = string.Empty;
+        /// <summary>Bloom on glowing parts (URP post-processing). Missing in older files, which load as on.</summary>
+        public bool bloom = true;
 
         /// <summary>Brings every value into its valid range; returns this for chaining.</summary>
         public GameSettings Sanitize(int qualityLevels)

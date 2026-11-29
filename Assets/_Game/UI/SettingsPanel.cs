@@ -21,7 +21,7 @@ namespace PlanetHarvest.UI
         private TMP_FontAsset font;
         private RectTransform panel;
         private TextMeshProUGUI title, volume, quality, scale, language, rebind, reset, close, hint;
-        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName;
+        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
         public GameSettings Settings { get; private set; }
         public string SettingsPath => Path.Combine(Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath, "settings.json");
@@ -38,7 +38,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 420), UiKit.Ink);
+            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 470), UiKit.Ink);
             UiKit.Box(panel, 0, 0, 520, 4, UiKit.Mint);
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
@@ -46,10 +46,11 @@ namespace PlanetHarvest.UI
             (scaleName, scale) = Row(160, () => Change(ref Settings.uiScale, -.125f, GameSettings.MinUiScale, GameSettings.MaxUiScale),
                 () => Change(ref Settings.uiScale, .125f, GameSettings.MinUiScale, GameSettings.MaxUiScale));
             (languageName, language) = Row(210, ToggleLanguage, ToggleLanguage);
-            rebind = UiKit.Button(panel, font, 22, 268, 230, 36, StartRebind).label;
-            reset = UiKit.Button(panel, font, 268, 268, 230, 36, ResetBindings).label;
-            close = UiKit.Button(panel, font, 22, 330, 476, 36, () => mining.CloseMenu()).label;
-            hint = UiKit.Label(panel, font, 22, 378, 476, 30, 14, UiKit.Muted);
+            (bloomName, bloom) = Row(260, ToggleBloom, ToggleBloom);
+            rebind = UiKit.Button(panel, font, 22, 318, 230, 36, StartRebind).label;
+            reset = UiKit.Button(panel, font, 268, 318, 230, 36, ResetBindings).label;
+            close = UiKit.Button(panel, font, 22, 380, 476, 36, () => mining.CloseMenu()).label;
+            hint = UiKit.Label(panel, font, 22, 428, 476, 30, 14, UiKit.Muted);
             panel.gameObject.SetActive(false);
         }
 
@@ -79,6 +80,12 @@ namespace PlanetHarvest.UI
         public void ToggleLanguage()
         {
             Settings.language = Settings.language == GameLanguage.German ? GameLanguage.English : GameLanguage.German;
+            Apply(true);
+        }
+
+        public void ToggleBloom()
+        {
+            Settings.bloom = !Settings.bloom;
             Apply(true);
         }
 
@@ -118,6 +125,7 @@ namespace PlanetHarvest.UI
             if (Settings.quality >= 0 && Settings.quality != QualitySettings.GetQualityLevel())
                 QualitySettings.SetQualityLevel(Settings.quality, true);
             Localization.Language = Settings.language;
+            Art.PostEffects.Apply(mining.View, Settings.bloom);
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
                 scaler.referenceResolution = ReferenceResolution / Settings.uiScale;
             if (player.Actions != null && !string.IsNullOrEmpty(Settings.bindings) && !save)
@@ -140,6 +148,8 @@ namespace PlanetHarvest.UI
             scale.text = $"{Settings.uiScale * 100:F0} %";
             languageName.text = Localization.Text("settings.language");
             language.text = Localization.Text("settings.languageName");
+            bloomName.text = Localization.Text("settings.bloom");
+            bloom.text = Localization.Text(Settings.bloom ? "settings.on" : "settings.off");
             rebind.text = $"{Localization.Text("settings.rebind")} ({InteractBinding()})";
             reset.text = Localization.Text("settings.reset");
             close.text = Localization.Text("settings.close");

@@ -5,7 +5,7 @@ Shader "Planet Harvest/Field Finish"
     Properties
     {
         _Tint ("Tint", Color) = (1,1,1,1)
-        _Glow ("Glow", Range(0, 2)) = 0
+        _Glow ("Glow", Range(0, 6)) = 0
     }
     SubShader
     {

@@ -13,7 +13,15 @@ namespace PlanetHarvest.Mining
         PrismBox = 4,
         GlassSphere = 5,
         OrganicTank = 6,
-        GlowPrism = 7
+        GlowPrism = 7,
+        /// <summary>Gold: sealed jewel vault.</summary>
+        GoldVault = 8,
+        /// <summary>Titanium: heavy-duty container.</summary>
+        HeavyDuty = 9,
+        /// <summary>Alien alloy: hovering stasis ring.</summary>
+        StasisRing = 10,
+        /// <summary>Core material: magnetic containment field.</summary>
+        CoreField = 11
     }
 
     /// <summary>Immutable runtime copy of a <see cref="MaterialDefinition"/>.</summary>
