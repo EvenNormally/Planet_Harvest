@@ -19,7 +19,12 @@ namespace PlanetHarvest.Core
         public const string StationSwitch = "-ph-benchmark-station";
         /// <summary>Planet surface with the inventory open (3D crew preview renders every frame).</summary>
         public const string InventorySwitch = "-ph-benchmark-inventory";
-        private static bool aboard, inventory;
+        /// <summary>Large world (QA-006): standing in the landing gallery underground.</summary>
+        public const string TunnelSwitch = "-ph-benchmark-tunnel";
+        /// <summary>Large world (QA-006): on the deck of the elevator platform among the containers and ports.</summary>
+        public const string BaseSwitch = "-ph-benchmark-base";
+        private static bool aboard, inventory, tunnel, onBase;
+        private float loadSeconds;
         private const float WarmUp = 5, Duration = 20, DigInterval = .15f;
         private readonly List<float> frames = new List<float>(4096);
         private EarthMining mining;
@@ -34,7 +39,9 @@ namespace PlanetHarvest.Core
             var args = System.Environment.GetCommandLineArgs();
             aboard = System.Array.Exists(args, a => a == StationSwitch);
             inventory = System.Array.Exists(args, a => a == InventorySwitch);
-            if (!aboard && !inventory && !System.Array.Exists(args, a => a == Switch)) return;
+            tunnel = System.Array.Exists(args, a => a == TunnelSwitch);
+            onBase = System.Array.Exists(args, a => a == BaseSwitch);
+            if (!aboard && !inventory && !tunnel && !onBase && !System.Array.Exists(args, a => a == Switch)) return;
             DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
         }
 
@@ -45,7 +52,25 @@ namespace PlanetHarvest.Core
                 mining = FindFirstObjectByType<EarthMining>();
                 if (!mining) return;
                 started = Time.unscaledTime;
+                loadSeconds = Time.realtimeSinceStartup;
                 if (aboard) mining.ArriveAt(Station.CrewLocation.Station);
+                var earth = mining.Planet.Earth;
+                if (tunnel)
+                {
+                    // Landing gallery, about 6.5 m below the surface along the descent from the spawn.
+                    Vector3 local = new Vector3(0, earth.Radius, 22).normalized;
+                    Vector3 point = local * (earth.SurfaceRadius(local) - 6.5f);
+                    mining.Place(Station.CrewLocation.Planet, mining.Planet.transform.TransformPoint(point),
+                        Quaternion.LookRotation(mining.Planet.transform.forward, local));
+                }
+                if (onBase)
+                {
+                    var root = mining.Elevator.transform;
+                    var rig = mining.Elevator.Rig;
+                    float r = rig != null ? rig.TowerFoot + 2.5f : 8;
+                    Vector3 deck = root.TransformPoint(new Vector3(r, (rig != null ? rig.DeckHeight : 3) + 1.2f, 0));
+                    mining.Place(Station.CrewLocation.Planet, deck, Quaternion.LookRotation(root.forward, root.up));
+                }
                 sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
             }
             if (inventory) { if (mining.Menu != FieldMenu.Inventory) mining.OpenMenu(FieldMenu.Inventory); }
@@ -102,13 +127,16 @@ namespace PlanetHarvest.Core
             text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
-            text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : "Planetenoberfläche")}");
+            text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : "Planetenoberfläche")}");
+            text.AppendLine($"Start bis spielbar: {loadSeconds.ToString("F1", c)} s · Speicher (Unity) {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB · " +
+                $"Chunks mit Daten {mining.Planet.Data.SampledChunks} · Planet {mining.Planet.Data.InitialCount} Zellen");
             text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m).");
             text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +
                 $"Median {Pct(.5f).ToString("F2", c)} · P95 {Pct(.95f).ToString("F2", c)} · P99 {Pct(.99f).ToString("F2", c)} · Max {Pct(1).ToString("F2", c)} ms");
             text.AppendLine($"Frames über 16,7 ms: {sorted.FindAll(f => f > 1000f / 60).Count}");
             text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
-            string path = Path.Combine(Application.persistentDataPath, aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt" : "benchmark.txt");
+            string path = Path.Combine(Application.persistentDataPath, aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
+                : tunnel ? "benchmark-tunnel.txt" : onBase ? "benchmark-base.txt" : "benchmark.txt");
             File.WriteAllText(path, text.ToString());
             Debug.Log("[Benchmark] " + text);
             Application.Quit();
