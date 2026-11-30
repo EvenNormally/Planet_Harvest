@@ -317,9 +317,41 @@ namespace PlanetHarvest.Progression
         }
 
         /// <summary>Starts the next waiting trip when the cabin is free: the container load moves into the cabin.</summary>
+        /// <summary>
+        /// While true, no new cabin trip starts (trips wait in the queue): the platform is sinking (ENTSCHEIDUNGEN.md #76).
+        /// </summary>
+        public bool Hold
+        {
+            get => hold;
+            set
+            {
+                if (hold == value) return;
+                hold = value;
+                if (!hold) StartNext();
+            }
+        }
+        private bool hold;
+
+        /// <summary>
+        /// Books terrain that went straight up the tower without a cabin trip (the anchor pillar cells the sinking platform
+        /// sweeps through): counts for contracts, credits and the planet quota exactly like a cabin arrival.
+        /// </summary>
+        public long DeliverDirect(MaterialId material, long volume)
+        {
+            if (volume <= 0 || !Program.Contains(material)) return 0;
+            var spec = Program.Material(material);
+            long before = Contracts.Delivered(material);
+            long bonus = Contracts.Record(material, volume);
+            long earned = spec.CreditsFor(before + volume) - spec.CreditsFor(before) + bonus;
+            Credits += earned;
+            Revision++;
+            Unlocks.Refresh(Contracts.Completed);
+            return earned;
+        }
+
         private void StartNext()
         {
-            if (Flying != MaterialId.None) return;
+            if (Flying != MaterialId.None || hold) return;
             while (queue.Count > 0)
             {
                 var next = queue[0];

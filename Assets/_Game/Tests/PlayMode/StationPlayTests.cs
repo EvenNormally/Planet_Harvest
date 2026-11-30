@@ -28,7 +28,7 @@ namespace PlanetHarvest.Tests
             Assert.NotNull(hub);
             Assert.AreEqual(CrewLocation.Planet, mining.Location);
             float distance = Vector3.Distance(hub.transform.position, mining.Planet.transform.position);
-            Assert.AreEqual(SpaceStationHub.OrbitRadius, distance, .5f, "Station orbits at 150 m from the centre");
+            Assert.AreEqual(hub.OrbitRadius, distance, .5f, "Station orbits 150 m above the mean surface");
             Vector3 before = hub.transform.position;
             float phase = hub.Phase;
             yield return new WaitForSeconds(1);

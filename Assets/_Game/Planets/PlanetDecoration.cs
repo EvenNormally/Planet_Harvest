@@ -6,7 +6,7 @@ using UnityEngine;
 namespace PlanetHarvest.Planets
 {
     /// <summary>Surface region a prop belongs to. Derived from the generator, so host and guest agree.</summary>
-    public enum Biome { Meadow, Shore, Highland, Cave, Any }
+    public enum Biome { Meadow, Shore, Highland, Cave, Any, Mushroom, Rocks }
 
     /// <summary>
     /// Scatters the Blender decoration set (grass, flowers, mushrooms, rocks, crystals, landscape pieces) over the
@@ -77,7 +77,24 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.PondRim, 2, .8f, .9f, Biome.Meadow, false, .25f),
             new Entry(PropModel.PathStones, 4, 1f, 1f, Biome.Shore, false, .02f),
             new Entry(PropModel.ParkingMeter, 1, 1f, 1f, Biome.Highland),
+            // Generator 5 regions: mushroom forests and rock fields cover about a sixth of the surface each, hence the higher counts.
+            new Entry(PropModel.TreeGiantMushroom, 60, .8f, 1.1f, Biome.Mushroom, true, .3f),
+            new Entry(PropModel.MushroomOrange, 240, 1f, 2f, Biome.Mushroom),
+            new Entry(PropModel.MushroomRed, 180, .8f, 1.5f, Biome.Mushroom),
+            new Entry(PropModel.MushroomCluster, 180, .9f, 1.5f, Biome.Mushroom),
+            new Entry(PropModel.MossClump, 150, .9f, 1.4f, Biome.Mushroom, false),
+            new Entry(PropModel.GrassTuft, 300, 2.4f, 4f, Biome.Mushroom, false),
+            new Entry(PropModel.Boulder, 60, .7f, 1.2f, Biome.Rocks, true, .3f),
+            new Entry(PropModel.RockLayered, 50, .7f, 1.1f, Biome.Rocks, true, .45f),
+            new Entry(PropModel.RockPillar, 40, .8f, 1.2f, Biome.Rocks, true, .4f),
+            new Entry(PropModel.RockCluster, 100, .8f, 1.4f, Biome.Rocks),
+            new Entry(PropModel.RockPebbles, 120, .9f, 1.4f, Biome.Rocks, false),
+            new Entry(PropModel.CliffChunk, 15, .7f, .9f, Biome.Rocks, true, .9f),
         };
+        /// <summary>Planet radius the attempt counts were authored for; larger planets scale them by area.</summary>
+        private const float AuthoredRadius = 48;
+        /// <summary>Decoration sectors farther than this from the camera are switched off (render streaming).</summary>
+        public const float SectorDistance = 95, SectorSize = 28;
 
         /// <summary>Crystal cave interior (rays from the cave centre to its walls).</summary>
         private static readonly Entry[] CavePlan =
@@ -90,6 +107,12 @@ namespace PlanetHarvest.Planets
         };
 
         private readonly Dictionary<Vector3Int, List<GameObject>> byCell = new Dictionary<Vector3Int, List<GameObject>>();
+        private readonly Dictionary<Vector3Int, Transform> sectors = new Dictionary<Vector3Int, Transform>();
+        private readonly List<Transform> sectorList = new List<Transform>();
+        private float nextSectorCheck;
+        /// <summary>Active decoration sectors (diagnostics).</summary>
+        public int ActiveSectors { get; private set; }
+        public int SectorCount => sectorList.Count;
         private readonly List<Transform> floating = new List<Transform>();
         private readonly List<Vector3> floatingRest = new List<Vector3>();
         private VoxelPlanet planet;
@@ -109,14 +132,17 @@ namespace PlanetHarvest.Planets
             var field = moon.Earth;
             Physics.SyncTransforms();
             int seedOffset = 0;
+            float area = Mathf.Max(1, field.Radius / AuthoredRadius);
+            area *= area;
             foreach (var entry in Plan)
             {
                 var mesh = models.PropMesh(entry.Model);
                 seedOffset += 7919;
                 if (!mesh) continue;
-                for (int i = 0; i < entry.Attempts; i++)
+                int attempts = Mathf.RoundToInt(entry.Attempts * area);
+                for (int i = 0; i < attempts; i++)
                 {
-                    float y = 1 - 2 * (i + Hash(i, seedOffset, 1)) / entry.Attempts;
+                    float y = 1 - 2 * (i + Hash(i, seedOffset, 1)) / attempts;
                     float ring = Mathf.Sqrt(Mathf.Max(0, 1 - y * y));
                     float angle = i * 2.399963f + Hash(i, seedOffset, 2) * 6.2832f;
                     var normal = new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)).normalized;
@@ -132,42 +158,71 @@ namespace PlanetHarvest.Planets
                 }
             }
             ScatterCave(moon, models);
+            PlaceCaveEntrances(moon, models, reserved);
             PlaceFloatingIslands(moon, models);
             moon.CellMined += Hide;
             moon.CellRestored += Show;
         }
 
         /// <summary>Region of a surface direction (planet-local unit vector).</summary>
-        public static Biome BiomeAt(EarthPlanetField field, Vector3 normal)
+        public static Biome BiomeAt(EarthPlanetField field, Vector3 normal) => field.BiomeAt(normal) switch
         {
-            float lake = (normal - EarthPlanetField.LakeDirection).magnitude * field.Radius;
-            if (lake < 15) return Biome.Shore;
-            return field.SurfaceRadius(normal) - field.Radius > 2.2f ? Biome.Highland : Biome.Meadow;
-        }
+            SurfaceBiome.Shore => Biome.Shore,
+            SurfaceBiome.Highland => Biome.Highland,
+            SurfaceBiome.MushroomForest => Biome.Mushroom,
+            SurfaceBiome.RockField => Biome.Rocks,
+            _ => field.SurfaceRadius(normal) - field.Radius > 2.2f ? Biome.Highland : Biome.Meadow
+        };
 
         private static bool Matches(Biome wanted, Biome actual) =>
-            wanted == actual || (wanted == Biome.Any && actual != Biome.Shore);
+            wanted == actual || (wanted == Biome.Any && actual != Biome.Shore && actual != Biome.Mushroom);
 
+        /// <summary>Crystal cave interiors (every crystal cavern of the field; rays from the centre to the walls).</summary>
         private void ScatterCave(VoxelPlanet moon, ModelLibrary models)
         {
             var field = moon.Earth;
-            Vector3 centre = transform.TransformPoint(field.CrystalCave);
-            Vector3 caveUp = transform.TransformDirection(EarthPlanetField.CrystalDirection);
-            int seedOffset = 104729;
-            foreach (var entry in CavePlan)
+            for (int cave = 0; cave < field.CrystalCaverns.Count; cave++)
             {
-                var mesh = models.PropMesh(entry.Model);
-                seedOffset += 7919;
-                if (!mesh) continue;
-                for (int i = 0; i < entry.Attempts; i++)
+                var (local, size) = field.CrystalCaverns[cave];
+                Vector3 centre = transform.TransformPoint(local);
+                Vector3 caveUp = transform.TransformDirection(cave == 0 ? EarthPlanetField.CrystalDirection : local.normalized);
+                int seedOffset = 104729 + cave * 31;
+                foreach (var entry in CavePlan)
                 {
-                    // Lower hemisphere of the cave: floor and lower walls.
-                    var dir = new Vector3(Hash(i, seedOffset, 1) * 2 - 1, -.35f - Hash(i, seedOffset, 2), Hash(i, seedOffset, 3) * 2 - 1).normalized;
-                    var world = Quaternion.FromToRotation(Vector3.up, caveUp) * dir;
-                    if (!Physics.Raycast(centre, world, out var hit, EarthPlanetField.CrystalCaveRadius + 2, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
-                        || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
-                    Place(entry, mesh, moon.CellAt(hit), hit.point, hit.normal, i, seedOffset);
+                    var mesh = models.PropMesh(entry.Model);
+                    seedOffset += 7919;
+                    if (!mesh) continue;
+                    for (int i = 0; i < entry.Attempts; i++)
+                    {
+                        // Lower hemisphere of the cave: floor and lower walls.
+                        var dir = new Vector3(Hash(i, seedOffset, 1) * 2 - 1, -.35f - Hash(i, seedOffset, 2), Hash(i, seedOffset, 3) * 2 - 1).normalized;
+                        var world = Quaternion.FromToRotation(Vector3.up, caveUp) * dir;
+                        if (!Physics.Raycast(centre, world, out var hit, size + 2, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
+                            || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
+                        Place(entry, mesh, moon.CellAt(hit), hit.point, hit.normal, i, seedOffset);
+                    }
                 }
+            }
+        }
+
+        /// <summary>A cave-entrance arch where each generated gallery opens to the surface (landmark for explorers).</summary>
+        private void PlaceCaveEntrances(VoxelPlanet moon, ModelLibrary models, System.Func<Vector3, bool> reserved)
+        {
+            var mesh = models.PropMesh(PropModel.CaveEntrance);
+            if (!mesh) return;
+            var field = moon.Earth;
+            var entry = new Entry(PropModel.CaveEntrance, 1, 1f, 1f, Biome.Any, true, .3f);
+            for (int i = 0; i < field.GalleryEntrances.Count; i++)
+            {
+                // A few metres beside the mouth so the arch frames the opening without blocking it.
+                Vector3 mouth = field.GalleryEntrances[i];
+                Vector3 side = Vector3.Cross(mouth, Vector3.up).sqrMagnitude > .01f ? Vector3.Cross(mouth, Vector3.up).normalized : Vector3.right;
+                Vector3 normal = (mouth * field.Radius + side * 5).normalized;
+                if (reserved(normal * field.SurfaceRadius(normal))) continue;
+                var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
+                if (!Physics.Raycast(ray, out var hit, field.Extent, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
+                    || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
+                Place(entry, mesh, moon.CellAt(hit), hit.point, -ray.direction, i, 7331);
             }
         }
 
@@ -194,7 +249,7 @@ namespace PlanetHarvest.Planets
         private Transform Place(in Entry entry, Mesh mesh, Vector3Int cell, Vector3 point, Vector3 up, int i, int seedOffset)
         {
             var prop = new GameObject(entry.Model.ToString(), typeof(MeshFilter), typeof(MeshRenderer));
-            prop.transform.SetParent(transform, false);
+            prop.transform.SetParent(Sector(transform.InverseTransformPoint(point)), false);
             prop.GetComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = prop.GetComponent<MeshRenderer>();
             if (mesh.subMeshCount > 1) renderer.sharedMaterials = lit;
@@ -310,8 +365,45 @@ namespace PlanetHarvest.Planets
             if (byCell.TryGetValue(cell, out var list)) foreach (var prop in list) prop.SetActive(true);
         }
 
+        /// <summary>Sector parent of a planet-local point: props of one 28-m patch are shown and hidden together.</summary>
+        private Transform Sector(Vector3 local)
+        {
+            var key = Vector3Int.FloorToInt(local / SectorSize);
+            if (sectors.TryGetValue(key, out var sector)) return sector;
+            sector = new GameObject("Sektor " + key).transform;
+            sector.SetParent(transform, false);
+            sector.localPosition = ((Vector3)key + Vector3.one * .5f) * SectorSize;
+            sectors.Add(key, sector);
+            sectorList.Add(sector);
+            return sector;
+        }
+
+        /// <summary>
+        /// Render streaming of the decoration: sectors beyond <see cref="SectorDistance"/> of the camera are switched
+        /// off a few times per second (a full scan of a few hundred sectors, no allocation).
+        /// </summary>
+        private void UpdateSectors()
+        {
+            if (Time.unscaledTime < nextSectorCheck) return;
+            nextSectorCheck = Time.unscaledTime + .25f;
+            var view = Camera.main;
+            if (!view) return;
+            Vector3 eye = view.transform.position;
+            float near = SectorDistance * SectorDistance, far = (SectorDistance + 10) * (SectorDistance + 10);
+            int active = 0;
+            foreach (var sector in sectorList)
+            {
+                float distance = (sector.position - eye).sqrMagnitude;
+                bool show = sector.gameObject.activeSelf ? distance < far : distance < near;
+                if (sector.gameObject.activeSelf != show) sector.gameObject.SetActive(show);
+                if (show) active++;
+            }
+            ActiveSectors = active;
+        }
+
         private void Update()
         {
+            UpdateSectors();
             // Floating islands bob gently; three transforms, no allocation.
             for (int i = 0; i < floating.Count; i++)
                 floating[i].localPosition = floatingRest[i] + floatingRest[i].normalized * (Mathf.Sin(Time.time * .4f + i * 2.1f) * .6f);

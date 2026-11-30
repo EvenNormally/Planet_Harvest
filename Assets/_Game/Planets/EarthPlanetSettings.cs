@@ -7,12 +7,12 @@ namespace PlanetHarvest.Planets
     {
         [SerializeField] private string planetId = "earth-starter";
         [SerializeField] private int seed = 7219;
-        [SerializeField, Range(26, 64)] private int radius = 48;
-        [SerializeField, Range(0, 8)] private float hillHeight = 5;
-        [SerializeField, Range(1, 5)] private float hillFrequency = 3;
+        [SerializeField, Range(26, 200)] private int radius = 120;
+        [SerializeField, Range(0, 16)] private float hillHeight = 10;
+        [SerializeField, Range(1, 12)] private float hillFrequency = 6;
         [SerializeField, Range(2.3f, 3.5f)] private float tunnelRadius = 2.8f;
         [SerializeField, Range(8, 14)] private float caveDepth = 10;
-        [SerializeField, Range(1, 4)] private float soilDepth = 2;
+        [SerializeField, Range(1, 4)] private float soilDepth = 2.5f;
         [SerializeField, Range(5, 10)] private float minimumOreDepth = 7;
         [SerializeField, Range(0.05f, 0.5f)] private float oreClusterChance = 0.28f;
 

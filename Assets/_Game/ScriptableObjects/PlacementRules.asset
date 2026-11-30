@@ -15,7 +15,7 @@ MonoBehaviour:
   elevatorBase:
     id: Space Elevator
     shape: 1
-    size: {x: 15.4, y: 15.4}
+    size: {x: 35, y: 35}
     clearance: 0
     maxSlope: 18
     sink: 0.1

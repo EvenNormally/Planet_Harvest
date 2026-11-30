@@ -16,7 +16,11 @@ namespace PlanetHarvest.Station
     [DefaultExecutionOrder(-50)]
     public sealed class SpaceStationHub : MonoBehaviour
     {
-        public const float OrbitRadius = 150, OrbitSeconds = 240, DeckRadius = 7.9f;
+        public const float OrbitSeconds = 240, DeckRadius = 7.9f;
+        /// <summary>Orbit height above the mean surface (prototype: 150 m from the centre of the 48-m planet = 102 m).</summary>
+        public const float OrbitAltitude = 150;
+        /// <summary>Orbit radius from the planet centre: planet radius plus <see cref="OrbitAltitude"/> (270 m on the large planet).</summary>
+        public float OrbitRadius => (planet && planet.Earth != null ? planet.Earth.Radius : 48) + OrbitAltitude;
         public static readonly Vector3 PadLocal = new Vector3(0, 0, -5), BankLocal = new Vector3(0, 0, 5);
         private VoxelPlanet planet;
         private EarthFreight freight;

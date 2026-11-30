@@ -12,7 +12,7 @@ namespace PlanetHarvest.Tests
     /// <summary>Chunked storage of mined cells and its compact delta (save v9, join snapshot).</summary>
     public class VoxelStorageTests
     {
-        private static EarthPlanetField Field(int radius = 48) => new EarthPlanetField(7219, radius);
+        private static EarthPlanetField Field(int radius = 48, float amplitude = 10) => new EarthPlanetField(7219, radius, amplitude);
         private static readonly System.Reflection.MethodInfo RemoveMethod = typeof(VoxelData).GetMethod("TryRemove",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         private static readonly System.Reflection.MethodInfo RestoreMethod = typeof(VoxelData).GetMethod("RestoreCell",
@@ -47,7 +47,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void MiningSamplesOnlyTheTouchedChunkAndKeepsMaterials()
         {
-            var field = Field();
+            var field = Field(80, 4);
             var data = new VoxelData(field, 16);
             int sampled = data.SampledChunks;
             var deep = new Vector3Int(1, 2, 3); // near the centre: solid core, never sampled at start
@@ -95,7 +95,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void SurfaceVerticesDoNotDependOnWhichChunksAreSampled()
         {
-            var field = Field();
+            var field = Field(80, 4);
             var lazy = new VoxelData(field, 16);
             var eager = new VoxelData(field, 16);
             // Sample every chunk of the eager copy by mining and restoring one cell in each.
@@ -112,7 +112,7 @@ namespace PlanetHarvest.Tests
             Assert.Greater(eager.SampledChunks, lazy.SampledChunks);
             for (int i = -60; i <= 60; i += 3)
             {
-                var corner = new Vector3Int(i, 47 + (i & 3) - 2, 16 * (i / 16));
+                var corner = new Vector3Int(i, 79 + (i & 3) - 2, 16 * (i / 16));
                 Assert.AreEqual(lazy.RoundSurfaceVertex(corner), eager.RoundSurfaceVertex(corner));
                 Assert.AreEqual(lazy.SurfaceNormal(corner), eager.SurfaceNormal(corner));
             }
@@ -121,7 +121,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void CorruptOrForeignDeltasAreRejected()
         {
-            var data = new VoxelData(Field(), 16);
+            var data = new VoxelData(Field(80, 4), 16);
             Assert.Throws<InvalidDataException>(() => data.DecodeRemoved(new byte[] { 1, 2, 3, 4 }));
             var other = ChunkDeltaCodec.Encode(8, new[] { new Vector3Int(1, 1, 1) });
             Assert.Throws<InvalidDataException>(() => data.DecodeRemoved(other), "Chunk size must match.");

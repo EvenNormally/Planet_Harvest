@@ -9,7 +9,7 @@ using UnityEngine;
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Import of the space elevator v3 (E:\Planet_Miner\BlenderExports\SpaceElevator): uniform scale
+    /// Import of the space elevator v4 (E:\Planet_Miner\BlenderExports\SpaceElevator, se_build_v4.py): uniform scale
     /// <see cref="SpaceElevatorModel.Scale"/>, Blender custom properties (ph_*) as <see cref="ModelPart"/>, collider
     /// proxies (COL_*) as Box/convex Mesh colliders without renderer, the keep-out volume as bounds only.
     /// </summary>
@@ -19,7 +19,7 @@ namespace PlanetHarvest.Editor
         {
             if (!SpaceElevatorModel.IsElevatorAsset(assetPath)) return;
             var importer = (ModelImporter)assetImporter;
-            importer.globalScale = SpaceElevatorModel.Scale;
+            importer.globalScale = SpaceElevatorModel.ScaleFor(assetPath);
             importer.useFileScale = true;
             importer.addCollider = false;
             importer.importNormals = ModelImporterNormals.Import;
@@ -30,7 +30,8 @@ namespace PlanetHarvest.Editor
         {
             if (!SpaceElevatorModel.IsElevatorAsset(assetPath)) return;
             var part = go.GetComponent<ModelPart>() ?? go.AddComponent<ModelPart>();
-            for (int i = 0; i < names.Length; i++) part.Set(names[i], values[i], SpaceElevatorModel.Scale);
+            float scale = SpaceElevatorModel.ScaleFor(assetPath);
+            for (int i = 0; i < names.Length; i++) part.Set(names[i], values[i], scale);
         }
 
         private void OnPostprocessModel(GameObject root)
@@ -90,13 +91,13 @@ namespace PlanetHarvest.Editor
         /// motion moves every LOD), parts that follow a moving part (ph_follows) parented to it, one LODGroup, and every
         /// material slot on the shared finish (glow slots SE_Glow_* / PH_glow_* on the emissive glow material).
         /// </summary>
-        [MenuItem("Planet Harvest/Modelle/Space Elevator v3 Prefab bauen")]
+        [MenuItem("Planet Harvest/Modelle/Space Elevator v4 Prefab bauen")]
         public static void BuildPrefab()
         {
             var finish = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.FinishPath);
             var glow = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.GlowPath);
             var lod0 = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + SpaceElevatorModel.AssetName + ".fbx");
-            if (!lod0 || !finish || !glow) throw new FileNotFoundException("Space Elevator v3 oder Materialien fehlen.");
+            if (!lod0 || !finish || !glow) throw new FileNotFoundException("Space Elevator v4 oder Materialien fehlen.");
             var root = new GameObject(SpaceElevatorModel.AssetName);
             try
             {
@@ -129,7 +130,7 @@ namespace PlanetHarvest.Editor
                 {
                     var info = part.GetComponent<ModelPart>();
                     string follows = info ? info.Follows : null;
-                    if (part.name.StartsWith("COL_Bridge_Rail_")) follows = "SE_Bridge_Straight";
+                    if (string.IsNullOrEmpty(follows) && part.name.StartsWith("COL_Bridge_Rail_")) follows = "SE_Bridge_Straight";
                     if (!string.IsNullOrEmpty(follows) && parts.TryGetValue(follows, out var leader) && leader != part)
                         part.SetParent(leader, true);
                 }
@@ -163,7 +164,7 @@ namespace PlanetHarvest.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
-            Debug.Log($"Space Elevator v3: Prefab {PrefabPath} gebaut und in der Modellbibliothek eingetragen.");
+            Debug.Log($"Space Elevator v4: Prefab {PrefabPath} gebaut und in der Modellbibliothek eingetragen.");
         }
 
         public static bool IsGlow(string materialName) =>

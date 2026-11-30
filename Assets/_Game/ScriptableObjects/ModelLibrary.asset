@@ -19,7 +19,7 @@ MonoBehaviour:
   drillRobot: {fileID: 919132149155446097, guid: 157353c247e0b0f4fa27d20ab0827a5a, type: 3}
   pump: {fileID: 919132149155446097, guid: cedaee06f92392d4b93468f80a1a2812, type: 3}
   alienCrew: {fileID: 919132149155446097, guid: effd2846159a9a24aa873f7479a0e6db, type: 3}
-  spaceElevator: {fileID: 2161297885450493499, guid: a1db44638dc8e704fb88866f16626b49, type: 3}
+  spaceElevator: {fileID: 4848029649284799966, guid: 1d38c7f6b98729640b5644baa6cd3236, type: 3}
   pressTub: {fileID: 919132149155446097, guid: d1836d02e9b0827458aa6a058973346b, type: 3}
   barrel: {fileID: 919132149155446097, guid: cb6978ea87b07fe4ba6c76234ef986f0, type: 3}
   oreHopper: {fileID: 919132149155446097, guid: 6afc1e5711091bf4aa989b8336c46da1, type: 3}

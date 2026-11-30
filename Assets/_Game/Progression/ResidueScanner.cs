@@ -16,6 +16,13 @@ namespace PlanetHarvest.Progression
         {
             nearest = default;
             material = MaterialId.None;
+            if (terrain.SupportsChunkSearch)
+            {
+                // Large planet: search whole chunks from near to far instead of every cell of every shell.
+                if (!terrain.TryNearestSolidByChunks(origin, maxRadius, out nearest)) return false;
+                material = terrain.MaterialAt(nearest);
+                return true;
+            }
             float best = float.MaxValue;
             for (int shell = 0; shell <= maxRadius; shell++)
             {

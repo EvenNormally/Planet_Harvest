@@ -57,6 +57,8 @@ namespace PlanetHarvest.Mining
         public ExpeditionRules Rules => rules ??= new ExpeditionRules(Elevator.Freight.Program, Equipment.UpgradeCatalog,
             Elevator.BeamSettings, Elevator.RobotSettings, Elevator.WaterSettings, landscape.IsPlant);
         public bool AtHopper { get; private set; }
+        /// <summary>Chain of the aimed hopper (filter, fill), null when not aiming at one.</summary>
+        public Logistics.BeamLine AimedHopper { get; private set; }
         /// <summary>Aiming at the elevator intake hopper (E held: unload the whole backpack, sorted).</summary>
         public bool AtIntake { get; private set; }
         /// <summary>Aiming at the shipping terminal at the tower foot (E: shipping menu).</summary>
@@ -104,7 +106,6 @@ namespace PlanetHarvest.Mining
         public bool IsProtected(Vector3 world)
         {
             if (Elevator && Elevator.InFootprint(Elevator.transform.InverseTransformPoint(world))) return true;
-            if (Elevator && Elevator.InYardFoundation(world)) return true;
             if (!BasePad) return false;
             Vector3 pad = BasePad.transform.InverseTransformPoint(world);
             return Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f);
@@ -125,6 +126,7 @@ namespace PlanetHarvest.Mining
             Placement.Protect(IsProtected);
             Placement.Keep(world => Elevator.Occupies(world));
             Elevator.Place(planet, Placement);
+            Elevator.PlatformNotice += (key, argument) => Notify(UI.Localization.Format(key, argument));
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
             BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
@@ -401,7 +403,7 @@ namespace PlanetHarvest.Mining
             if (!Progression.ResidueScanner.Unlocked(Elevator.Freight))
                 return Say(UI.Localization.Text("scanner.locked"));
             Vector3Int origin = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(view.transform.position));
-            if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, 48, out var cell, out var material))
+            if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, planet.Data.Radius * 2, out var cell, out var material))
                 return Say(UI.Localization.Text("scanner.none"));
             Vector3 world = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
             if (!scanPing)
@@ -470,6 +472,7 @@ namespace PlanetHarvest.Mining
             AtWorkshop = false;
             AtPad = false;
             AtHopper = false;
+            AimedHopper = null;
             AtIntake = false;
             AtTerminal = false;
             AimedRobot = null;
@@ -659,10 +662,12 @@ namespace PlanetHarvest.Mining
             {
                 if (hit.distance > InteractReach) return;
                 AtHopper = true;
+                AimedHopper = Beams.LineOf(hit.collider);
                 if (player.InteractPressed)
                 {
-                    if (Crew.IsGuest) Crew.Request("hopper", 0);
-                    else Beams.LoadHopper(Inventory);
+                    if (AimedHopper != null && AimedHopper.Port <= 0) Notify(UI.Localization.Text("hint.hopperNoPort"));
+                    else if (Crew.IsGuest) Crew.Request("hopper", 0);
+                    else Beams.LoadHopper(Inventory, AimedHopper);
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;

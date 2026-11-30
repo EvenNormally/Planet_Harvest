@@ -61,7 +61,10 @@ namespace PlanetHarvest.Tests
                 EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Soil, 8);
                 EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Stone, 5);
                 EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.IronOre, 2);
-                yield return StandAndLook(mining, new Vector3(3.8f, elevator.Rig.DeckHeight, -2.5f), elevator.IntakePoint);
+                // Stand on the inner walkway in front of the intake plot (towards the tower) and look at the hopper.
+                var intake = elevator.Rig.IntakeSlot.Value;
+                Vector3 stand = intake.Rotation * Vector3.forward * (elevator.Rig.TowerFoot + 4f) + Vector3.up * elevator.Rig.DeckHeight;
+                yield return StandAndLook(mining, stand, elevator.IntakePoint);
                 Assert.IsTrue(mining.AtIntake, "The crosshair rests on the intake hopper");
                 // Hold E (gamepad Y): the ring fills, then the backpack is sorted.
                 InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.North));
@@ -83,7 +86,9 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(elevator.Stream.Flying, 0, "Material stream from the hopper to the containers");
 
                 // Terminal at the tower foot: E opens the shipping menu, "Send contract" sends soil and stone.
-                yield return StandAndLook(mining, new Vector3(3.8f, elevator.Rig.DeckHeight, -2.5f), elevator.transform.position + elevator.transform.up * 3);
+                // On the inner walkway at +x (beside the cabin portal), looking at the tower foot.
+                yield return StandAndLook(mining, new Vector3(elevator.Rig.TowerFoot + 2.5f, elevator.Rig.DeckHeight, 0),
+                    elevator.transform.position + elevator.transform.up * (elevator.Rig.DeckHeight + 1.5f));
                 Assert.IsTrue(mining.AtTerminal, "Tower foot is the terminal");
                 yield return Press(pad, GamepadButton.North);
                 Assert.AreEqual(FieldMenu.Shipping, mining.Menu);
@@ -117,75 +122,83 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator ContainerRingKeepsWalkwayGapsAndLanesAndThePlayerWalksAround()
+        public IEnumerator DeckContainersLeaveWalkwaysAndThePlayerWalksEverywhere()
         {
             yield return Load();
             var mining = Object.FindFirstObjectByType<EarthMining>();
             var elevator = mining.Elevator;
+            var rig = elevator.Rig;
             var root = elevator.transform;
             var freight = elevator.Freight;
+            Assert.NotNull(rig, "Model v4 loaded");
+            Assert.AreEqual(2, rig.Ramps.Count, "Two ramps");
+            Assert.GreaterOrEqual(rig.Slots.Count, 16, "Plots for every material plus reserve");
+            Assert.IsTrue(rig.IntakeSlot.HasValue, "Intake hopper plot");
             foreach (var spec in freight.Program.Materials) freight.Unlocks.Unlock(spec.Id);
             yield return new WaitForSeconds(Logistics.EarthElevator.LandingSeconds + .2f);
-            Assert.IsEmpty(elevator.YardReport, "Every yard slot was valid");
             var size = Logistics.EarthElevator.ContainerSize;
-            var points = new List<Vector2>();
+            float inner = rig.RingRadius - size.y * .5f, outer = rig.RingRadius + size.y * .5f;
+            Assert.GreaterOrEqual(inner - rig.TowerFoot, 3f, "Walkway between tower foot and containers");
+            Assert.GreaterOrEqual(elevator.PlatformRadius - .3f - outer, 2.5f, "Walkway between containers and rim");
+            var plots = new List<Vector2>();
+            foreach (var plot in rig.Slots) plots.Add(new Vector2(plot.Local.x, plot.Local.z));
+            plots.Add(new Vector2(rig.IntakeSlot.Value.Local.x, rig.IntakeSlot.Value.Local.z));
+            for (int i = 0; i < plots.Count; i++)
+            {
+                for (int j = i + 1; j < plots.Count; j++)
+                    Assert.GreaterOrEqual(Vector2.Distance(plots[i], plots[j]) * inner / rig.RingRadius - size.x, 1.5f - .02f, $"Gap {i}/{j}");
+                foreach (var ramp in rig.Ramps)
+                    Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(plots[i].x, plots[i].y) * Mathf.Rad2Deg, ramp.Yaw)), 20, $"Plot {i} blocks a ramp");
+            }
+            // Every unlocked container stands on its deck plot (not on the ground).
             for (int i = 0; i < elevator.SlotCount; i++)
-            {
-                Vector3 local = root.InverseTransformPoint(elevator.Slot(i).position);
-                var flat = new Vector2(local.x, local.z);
-                points.Add(flat);
-                Assert.GreaterOrEqual(flat.magnitude - size.y * .5f - elevator.PlatformRadius, 3 - .05f, $"Walkway at slot {i}");
-                Assert.IsFalse(elevator.Bin(freight.Program.Materials[i].Id).GetComponent<Collider>().bounds.Intersects(
-                    mining.BasePad.GetComponentInChildren<Collider>() ? mining.BasePad.GetComponentInChildren<Collider>().bounds : new Bounds()), "Pad free");
-            }
-            for (int i = 0; i < points.Count; i++)
-            for (int j = i + 1; j < points.Count; j++)
-                Assert.GreaterOrEqual(Vector2.Distance(points[i], points[j]) - size.x, 1.5f - .05f, $"Gap {i}/{j}");
-            // Lanes: nothing within bridge/dock half width + 4 m, nothing in the intake lane.
-            foreach (var opening in elevator.YardOpenings)
-                foreach (var p in points)
-                    Assert.IsFalse(ElevatorYardLayout.InLane(new Vector3(p.x, 0, p.y) * 1, new ElevatorYardLayout.Opening(opening.Angle,
-                        opening.HalfWidth + size.x * .5f - .05f, opening.Clearance)), $"Slot at {p} in lane {opening.Angle}");
-            // Parked vehicles and the pad keep their distance to the ring.
-            foreach (Transform vehicle in mining.Vehicles.transform)
-                Assert.Greater(new Vector2(root.InverseTransformPoint(vehicle.position).x, root.InverseTransformPoint(vehicle.position).z).magnitude,
-                    elevator.YardRadius + size.y, $"{vehicle.name} outside the ring");
+                Assert.AreEqual(rig.DeckHeight, root.InverseTransformPoint(elevator.Slot(i).position).y, .05f, $"Container {i} on the deck");
 
-            // Walk: a full round between platform and ring (detours through the lanes around ramp foot and dock tip),
-            // then once between two neighbouring containers out of the ring.
-            float walk = (elevator.PlatformRadius + elevator.YardRadius - size.y * .5f) * .5f;
+            float innerWalk = (rig.TowerFoot + inner) * .5f, outerWalk = (outer + elevator.PlatformRadius - .3f) * .5f;
+            // Headroom: nothing lower than 2.6 m above the walkways.
+            for (float a = 0; a < 360; a += 5)
+                foreach (float r in new[] { innerWalk, outerWalk })
+                {
+                    Vector3 deck = root.TransformPoint(Quaternion.Euler(0, a, 0) * Vector3.forward * r + Vector3.up * (rig.DeckHeight + .2f));
+                    Assert.IsFalse(Physics.Raycast(deck, root.up, 2.4f, ~(1 << 2), QueryTriggerInteraction.Ignore), $"Low ceiling at {a}° r {r:F1}");
+                }
+
+            Vector3 RampPoint(Logistics.RampSet ramp, float along)
+            {
+                Vector3 foot = root.InverseTransformPoint(ramp.Foot);
+                Vector3 rim = Quaternion.Euler(0, ramp.Yaw, 0) * Vector3.forward * (elevator.PlatformRadius - 1);
+                return Vector3.Lerp(foot + (foot - rim).normalized * 1.5f, rim, along);
+            }
+            var main = rig.Ramps[0];
+            var rear = rig.Ramps[1];
+            // Up the main ramp, once around the tower, once along the rim, between two neighbours, down the rear ramp.
             var route = new List<Vector3>();
-            float bridge = elevator.YardOpenings[0].Angle, dock = elevator.YardOpenings[1].Angle;
-            for (float a = bridge + 30; a <= bridge + 330; a += 10)
-            {
-                float r = Mathf.Abs(Mathf.DeltaAngle(a, dock)) < 22 ? elevator.Rig.JetpackDock.magnitude + 3.2f : walk;
-                route.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * r);
-            }
-            // Around the ramp foot back to the start.
-            Vector3 foot = root.InverseTransformPoint(elevator.Rig.BridgeFoot);
-            route.Add(Quaternion.Euler(0, bridge - 22, 0) * Vector3.forward * (foot.magnitude + 2.5f));
-            route.Add(Quaternion.Euler(0, bridge + 22, 0) * Vector3.forward * (foot.magnitude + 2.5f));
-            route.Add(Quaternion.Euler(0, bridge + 30, 0) * Vector3.forward * walk);
-            yield return Walk(mining, route, "round");
-            // Between the first two neighbours (reservation order alternates sides; pick two adjacent by angle).
-            float best = float.MaxValue; int first = 0, second = 1;
-            for (int i = 0; i < points.Count; i++)
-            for (int j = i + 1; j < points.Count; j++)
-            {
-                float d = Vector2.Distance(points[i], points[j]);
-                if (d < best) { best = d; first = i; second = j; }
-            }
-            Vector2 mid = (points[first] + points[second]) * .5f;
-            var between = new List<Vector3>
-            {
-                new Vector3(mid.x, 0, mid.y).normalized * walk,
-                new Vector3(mid.x, 0, mid.y).normalized * (elevator.YardRadius + 3)
-            };
-            yield return Walk(mining, between, "between containers");
+            for (float t = 0; t <= 1.001f; t += .2f) route.Add(RampPoint(main, t));
+            for (float a = 0; a <= 360; a += 12) route.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * innerWalk);
+            for (float a = 0; a <= 360; a += 8) route.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * outerWalk);
+            var first = rig.Slots[0];
+            Logistics.DeckSlot neighbour = rig.Slots[1];
+            foreach (var plot in rig.Slots)
+                if (plot.Index != first.Index && Mathf.Abs(Mathf.DeltaAngle(plot.Angle, first.Angle)) <
+                    Mathf.Abs(Mathf.DeltaAngle(neighbour.Angle, first.Angle))) neighbour = plot;
+            float gapAngle = first.Angle + Mathf.DeltaAngle(first.Angle, neighbour.Angle) * .5f;
+            route.Add(Quaternion.Euler(0, gapAngle, 0) * Vector3.forward * outerWalk);
+            route.Add(Quaternion.Euler(0, gapAngle, 0) * Vector3.forward * innerWalk);
+            route.Add(Quaternion.Euler(0, gapAngle, 0) * Vector3.forward * outerWalk);
+            for (float a = gapAngle; Mathf.Abs(Mathf.DeltaAngle(a, rear.Yaw)) > 8; a += Mathf.Sign(Mathf.DeltaAngle(gapAngle, rear.Yaw)) * 8)
+                route.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * outerWalk);
+            for (float t = 1; t >= -.001f; t -= .2f) route.Add(RampPoint(rear, t));
+            yield return Walk(mining, route, "deck", true);
+            // Back up the rear ramp and down the main ramp.
+            var back = new List<Vector3>();
+            for (float t = 0; t <= 1.001f; t += .2f) back.Add(RampPoint(rear, t));
+            for (float a = rear.Yaw; Mathf.Abs(Mathf.DeltaAngle(a, main.Yaw)) > 8; a += 8) back.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * outerWalk);
+            for (float t = 1; t >= -.001f; t -= .2f) back.Add(RampPoint(main, t));
+            yield return Walk(mining, back, "ramps", true);
         }
 
         /// <summary>Drives the player capsule through local waypoints with the normal physics; fails when it gets stuck.</summary>
-        private static IEnumerator Walk(EarthMining mining, List<Vector3> localPoints, string label)
+        private static IEnumerator Walk(EarthMining mining, List<Vector3> localPoints, string label, bool anySurface = false)
         {
             var root = mining.Elevator.transform;
             var body = mining.GetComponent<Rigidbody>();
@@ -194,6 +207,15 @@ namespace PlanetHarvest.Tests
             {
                 Vector3 world = root.TransformPoint(local);
                 Vector3 up = (world - centre).normalized;
+                if (anySurface)
+                {
+                    // Deck, ramps or terrain: the highest walkable surface below a point 12 m up (the player is skipped).
+                    float nearest = float.MaxValue;
+                    foreach (var hit in Physics.RaycastAll(world + up * 12, -up, 40, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                        if (hit.rigidbody != body && hit.distance < nearest) nearest = hit.distance;
+                    Assert.Less(nearest, float.MaxValue, $"Surface at {local}");
+                    return world + up * 12 - up * nearest;
+                }
                 Assert.IsTrue(mining.Placement.Ground.Cast(world + up * 12, -up, 40, out float d, out _), $"Ground at {local}");
                 return world + up * 12 - up * d;
             }
@@ -248,7 +270,8 @@ namespace PlanetHarvest.Tests
             Assert.Greater(Vector3.Distance(bin.transform.position, reserved), 2, "Still in the air");
             yield return new WaitForSeconds(EarthElevator.LandingSeconds + .2f);
             Assert.Less(Vector3.Distance(elevator.Slot(quartz).position, reserved), .01f, "Reserved slot: nothing moved");
-            Assert.Less(Vector3.Distance(bin.transform.position, reserved + elevator.Slot(quartz).up * .85f), .05f, "Landed on its slot");
+            Assert.Less(Vector3.Distance(bin.transform.position, reserved + elevator.Slot(quartz).up * (.85f * EarthElevator.ContainerScale)), .05f,
+                "Landed on its plot");
             Assert.AreEqual(3, hud.GetComponentInChildren<OreList>(true).Count, "Ore list shows quartz");
             // Stage: fulfilling the landing contract activates "Tragwerk" (iron).
             foreach (var requirement in freight.Program.Contracts[0].Requirements)

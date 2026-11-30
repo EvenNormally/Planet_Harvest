@@ -307,7 +307,7 @@ namespace PlanetHarvest.UI
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
-                mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - mining.Beams.Chain.Revision
+                mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
                     : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1, Localization.Revision, place);
             if (initialized && last.Equals(state)) return;
             last = state;
@@ -360,7 +360,14 @@ namespace PlanetHarvest.UI
                     ? Localization.Format("hint.robotTake", robot.Hopper.Amount / unit, phase, robot.Progress * 100)
                     : Localization.Format("hint.robotToggle", phase, robot.Progress * 100);
             }
-            if (mining.AtHopper) return Localization.Text(mining.Beams.Chain.Hopper.Free < unit ? "hint.hopperFull" : "hint.hopperLoad");
+            if (mining.AtHopper)
+            {
+                var line = mining.AimedHopper;
+                if (line == null || line.Port <= 0) return Localization.Text("hint.hopperNoPort");
+                var material = mining.Beams.PortMaterial(line.Port);
+                return line.Chain.Hopper.Free < unit ? Localization.Text("hint.hopperFull")
+                    : Localization.Format("hint.hopperLoadMaterial", material.Name(), pack.AmountOf(material) / unit);
+            }
             if (mining.AtIntake)
                 return pack.Amount < unit ? Localization.Text("hint.intakeEmpty") : Localization.Format("hint.intake", pack.Amount / unit);
             if (mining.AtTerminal) return Localization.Text("hint.terminal");
@@ -373,7 +380,7 @@ namespace PlanetHarvest.UI
             }
             if (pack.Free < unit) return Localization.Text("hint.packFullUnload");
             if (pack.Amount >= unit && mining.Location == Station.CrewLocation.Planet &&
-                Vector3.Distance(mining.transform.position, mining.Elevator.transform.position) < mining.Elevator.YardRadius + 4)
+                Vector3.Distance(mining.transform.position, mining.Elevator.transform.position) < mining.Elevator.PlatformRadius + 4)
                 return Localization.Text("hint.goIntake");
             if (last.target != MaterialId.None)
                 return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) : Localization.Text("hint.equipTool");
@@ -471,10 +478,14 @@ namespace PlanetHarvest.UI
             var beams = mining.Beams;
             if (beams == null) return string.Empty;
             if (!beams.Unlocked) return Localization.Text("beam.locked");
-            if (!beams.HasHopper) return Localization.Format("beam.buildHopper", beams.NextPrice);
-            string link = Localization.Text(beams.MastCount == 0 ? "beam.noMast" : beams.Connected ? "beam.linked" : "beam.unlinked");
-            string jam = beams.Chain.Blocked ? Localization.Text("beam.jam") : string.Empty;
-            return Localization.Format("beam.status", beams.MastCount, link, beams.Chain.LumpCount, jam);
+            var line = beams.StatusLine;
+            if (line == null) return Localization.Format("beam.buildHopper", beams.NextPrice);
+            string link = Localization.Text(line.MastCount == 0 ? "beam.noMast" : beams.IsConnected(line) ? "beam.linked"
+                : line.Port > 0 ? "beam.broken" : "beam.unlinked");
+            string jam = line.Chain.Blocked ? Localization.Text("beam.jam") : string.Empty;
+            int connected = 0;
+            foreach (var chain in beams.Lines) if (beams.IsConnected(chain)) connected++;
+            return Localization.Format("beam.statusLines", beams.Lines.Count, connected, line.MastCount, link, line.Chain.LumpCount, jam);
         }
 
         private static string Describe(UpgradeAxis axis, float value) =>

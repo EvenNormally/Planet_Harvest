@@ -36,8 +36,8 @@ namespace PlanetHarvest.Tests
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var elevator = miner.Elevator;
             var rig = elevator.Rig;
-            Assert.IsNotNull(rig, "Model v3 spawned");
-            Assert.AreEqual(7.7f, rig.PlatformRadius, .2f, "28 m platform at scale 0.55");
+            Assert.IsNotNull(rig, "Model v4 spawned");
+            Assert.AreEqual(17.5f, rig.PlatformRadius, .05f, "35 m platform at scale 1");
             var root = elevator.transform;
             // No hill shows through the deck, and the struts (down to ~12 m below the deck) reach the ground everywhere.
             for (int ring = 0; ring <= 3; ring++)
@@ -49,17 +49,21 @@ namespace PlanetHarvest.Tests
                 Assert.GreaterOrEqual(gap, -.05f, $"Ground pokes through the slab at r {r:F1}, {i * 22.5f}°");
                 Assert.Less(gap, 8, $"Platform hangs too high above the ground at r {r:F1}");
             }
-            // Ramp foot and supports touch the ground (supports may sink a little into it).
-            Assert.That(GroundBelow(miner, rig.BridgeFoot, out _), Is.InRange(-.45f, .1f), "Ramp foot on (slightly in) the ground");
-            foreach (var support in new[] { rig.Support, rig.ExtraSupport })
+            // Both ramps: foot and supports touch the ground (supports may sink a little into it), slope walkable.
+            Assert.AreEqual(2, rig.Ramps.Count);
+            foreach (var ramp in rig.Ramps)
             {
-                if (!support) continue;
-                var info = rig.Support.GetComponent<Art.ModelPart>();
-                Vector3 bottom = support.TransformPoint(Vector3.up * info.Bounds.min.y);
-                float gap = GroundBelow(miner, bottom, out _);
-                Assert.That(gap, Is.InRange(-.6f, .1f), $"{support.name}: bottom {gap:F2} m from the ground");
+                Assert.That(GroundBelow(miner, ramp.Foot, out _), Is.InRange(-.7f, .1f), $"{ramp.Prefix}: foot on (slightly in) the ground");
+                foreach (var support in new[] { ramp.Support, ramp.ExtraSupport })
+                {
+                    if (!support) continue;
+                    var info = ramp.Support.GetComponent<Art.ModelPart>();
+                    Vector3 bottom = support.TransformPoint(Vector3.up * info.Bounds.min.y);
+                    float gap = GroundBelow(miner, bottom, out _);
+                    Assert.That(gap, Is.InRange(-.6f, .1f), $"{support.name}: bottom {gap:F2} m from the ground");
+                }
+                Assert.That(ramp.DownPitch, Is.InRange(-5f, 32f), $"{ramp.Prefix} walkable");
             }
-            Assert.That(rig.BridgeDownPitch, Is.InRange(-5f, 32f), "Ramp walkable");
         }
 
         [UnityTest]

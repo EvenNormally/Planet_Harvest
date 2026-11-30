@@ -98,7 +98,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.host.amounts.Length);
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.guest.amounts.Length);
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.freight.loadsByMaterial.Length);
-            Assert.AreEqual(HarvestInventory.MaterialSlots, state.logistics.chain.hopper.Length);
+            // Version 10 turns the (hopper-less) single chain into an empty chain list.
+            Assert.IsEmpty(state.logistics.lines, "No hopper, no chain");
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.robot.hopper.Length);
             Assert.AreEqual(3 * Unit, state.freight.deliveredByMaterial[(int)MaterialId.Quartz]);
             Assert.AreEqual(Unit, state.host.amounts[(int)MaterialId.Stone]);

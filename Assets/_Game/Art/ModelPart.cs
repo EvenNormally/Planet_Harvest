@@ -12,7 +12,9 @@ namespace PlanetHarvest.Art
         [SerializeField] private string follows, anim, role, module, note;
         [SerializeField] private bool colliderProxy, keepout, nonMinable, optional;
         [SerializeField] private float travelMin, travelMax, length, drop, leg;
-        [SerializeField] private int segmentIndex;
+        [SerializeField] private int segmentIndex, slot = -1, port, legIndex, ramp;
+        [SerializeField] private float slotAngle, platformRadius, ringRadius, towerFoot;
+        [SerializeField] private bool telescope, tint;
         [SerializeField] private Bounds bounds;
 
         public string Follows => follows;
@@ -29,6 +31,22 @@ namespace PlanetHarvest.Art
         public float Drop => drop;
         public float Leg => leg;
         public int SegmentIndex => segmentIndex;
+        /// <summary>Deck plot of a container (1-based, reservation order) or 0 for the intake hopper; -1 = no plot.</summary>
+        public int Slot => slot;
+        /// <summary>Direction of a plot or port around the tower (degrees, 0 = +z main ramp, 90 = +x); not scaled.</summary>
+        public float SlotAngle => slotAngle;
+        /// <summary>Beam port index (1-based, same as its container plot); 0 = no port.</summary>
+        public int Port => port;
+        /// <summary>Telescopic leg index (1-based); 0 = no leg.</summary>
+        public int LegIndex => legIndex;
+        /// <summary>Ramp number of a bridge module (1 = main ramp +z, 2 = rear ramp); 0 = none.</summary>
+        public int Ramp => ramp;
+        public bool Telescope => telescope;
+        /// <summary>Vertex colour is white; the game tints it with a material colour.</summary>
+        public bool Tint => tint;
+        public float PlatformRadius => platformRadius;
+        public float RingRadius => ringRadius;
+        public float TowerFoot => towerFoot;
         /// <summary>Local bounds of the part's mesh (import scale applied).</summary>
         public Bounds Bounds => bounds;
 
@@ -52,6 +70,15 @@ namespace PlanetHarvest.Art
                 case "ph_drop": drop = Number(value) * scale; break;
                 case "ph_leg": leg = Number(value) * scale; break;
                 case "ph_segment_index": segmentIndex = Mathf.RoundToInt(Number(value)); break;
+                case "ph_slot": slot = Mathf.RoundToInt(Number(value)); break;
+                case "ph_slot_angle": slotAngle = Number(value); break;
+                case "ph_port": port = Mathf.RoundToInt(Number(value)); break;
+                case "ph_ramp": ramp = Mathf.RoundToInt(Number(value)); break;
+                case "ph_telescope": telescope = Flag(value); break;
+                case "ph_tint": tint = Flag(value); break;
+                case "ph_platform_radius": platformRadius = Number(value) * scale; break;
+                case "ph_ring_radius": ringRadius = Number(value) * scale; break;
+                case "ph_tower_foot": towerFoot = Number(value) * scale; break;
             }
         }
 

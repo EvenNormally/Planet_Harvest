@@ -10,23 +10,25 @@ using UnityEngine;
 namespace PlanetHarvest.Logistics
 {
     /// <summary>
-    /// The space elevator base (model v3, BlenderExports/SpaceElevator): placed through the shared placement rules on
-    /// a round footprint. The material containers stand in a yard ring on the ground around the platform
-    /// (<see cref="ElevatorYardLayout"/>, every slot reserved, each container placed with the placement rules and a
-    /// foundation); a container shows up once its material is unlocked and lands on its slot from orbit. The intake
-    /// hopper sorts backpacks into the containers (visible material stream), the terminal at the tower foot sends
-    /// them, and the model's own cabin carries each load up the shaft (<see cref="EarthFreight"/> leg progress). The
-    /// tower grows by one segment per fulfilled contract and the tether lengthens with the later ones.
+    /// The space elevator base (model v4, BlenderExports/SpaceElevator/se_build_v4.py): placed through the shared
+    /// placement rules on a round footprint. The material containers stand directly on the deck, one per marked plot
+    /// of the model (SE_Slot_XX, ENTSCHEIDUNGEN.md #71, replaces the ground ring of #44/#45); every plot is reserved
+    /// from the start, a container shows up once its material is unlocked and lands on its plot from orbit. The intake
+    /// hopper (its own plot) sorts backpacks into the containers (visible material stream), the terminal at the tower
+    /// foot sends them, and the model's own cabin carries each load up the shaft (<see cref="EarthFreight"/> leg
+    /// progress). The tower grows by one segment per fulfilled contract and the tether lengthens with the later ones.
     /// </summary>
     public sealed class EarthElevator : MonoBehaviour
     {
         /// <summary>Tower segments standing at the landing; one more per fulfilled contract up to the full eight.</summary>
         public const int InitialSegments = 4;
         private static readonly Color Idle = Color.white, Loading = new Color(1f, .72f, .25f), Launch = new Color(.45f, 1f, .55f);
-        /// <summary>Yard containers stand at full size: width x depth of the footprint (m).</summary>
-        public static readonly Vector2 ContainerSize = new Vector2(1.6f, 1.5f);
-        /// <summary>Container pivot above its foot (body from -0.85 to 0.75, see EarthCargoBin).</summary>
-        private const float ContainerFoot = .85f;
+        /// <summary>Containers on the deck stand at 1.25 times the model size (1.6 x 1.5 m model footprint).</summary>
+        public const float ContainerScale = 1.25f;
+        /// <summary>Container footprint on the deck: width x depth (m).</summary>
+        public static readonly Vector2 ContainerSize = new Vector2(1.6f, 1.5f) * ContainerScale;
+        /// <summary>Container pivot above its foot (body from -0.85 to 0.75, see EarthCargoBin), at deck scale.</summary>
+        private const float ContainerFoot = .85f * ContainerScale;
         /// <summary>Share of the upward leg spent loading the cabin (gate closes, the load flies in).</summary>
         public const float Boarding = .25f;
         public const float LandingSeconds = 1.3f;
@@ -45,29 +47,50 @@ namespace PlanetHarvest.Logistics
         public WaterSettings WaterSettings => waterSettings;
         [SerializeField] private ModelLibrary models;
         public ModelLibrary Models => models;
+        [SerializeField] private PlatformSettings platformSettings;
+        public PlatformSettings PlatformSettings => platformSettings ? platformSettings : PlatformSettings.Defaults;
+
+        /// <summary>Sinking state of the platform (Paket 4): host decides, replicas follow the synchronised drop.</summary>
+        public enum PlatformState { Standing, Warning, Sinking }
+        public PlatformState Platform { get; private set; }
+        /// <summary>Metres the platform has sunk below its landing pose, along its up axis (saved, replicated).</summary>
+        public float PlatformDrop { get; private set; }
+        /// <summary>Depth the platform is heading for (equals <see cref="PlatformDrop"/> while standing).</summary>
+        public float PlatformTarget { get; private set; }
+        /// <summary>Sirens and warning lights are on.</summary>
+        public bool PlatformAlarm => Platform != PlatformState.Standing;
+        /// <summary>Localization key + argument of platform messages for the HUD toast (EarthMining shows them).</summary>
+        public event System.Action<string, object> PlatformNotice;
+        private Pose landingPose;
+        private float[] legRest;
+        private float warningUntil, nextGroundCheck;
+        private PlanetPlacement placementRef;
+        private readonly System.Collections.Generic.List<Vector3> legTops = new System.Collections.Generic.List<Vector3>();
+        private readonly System.Collections.Generic.List<float?> legGround = new System.Collections.Generic.List<float?>(),
+            footprintGround = new System.Collections.Generic.List<float?>();
+        private readonly System.Collections.Generic.List<Vector3Int> swept = new System.Collections.Generic.List<Vector3Int>();
+        /// <summary>Anchor pillar volume delivered directly by the sinking platform (diagnostics, tests).</summary>
+        public long AnchorDelivered { get; private set; }
         private EarthCargoBin[] bins;
         private Transform[] anchors;
-        private float[] foundationDepth, landingStart;
+        private float[] landingStart;
         private long[] seenAmount;
         private Material hardware;
         private MaterialId launched;
-        private bool carrying, wasUp, yardReady;
+        private bool carrying, wasUp;
         private MaterialId wasFlying;
         private float loadingUntil;
         private int labelLanguage = -1, shownMask = -1;
-        private ElevatorYardLayout.Layout yard;
-        private ElevatorYardLayout.Opening[] openings;
+        private System.Collections.Generic.List<DeckSlot> plots;
         private CargoStream stream;
         private VoxelPlanet planetRef;
 
-        /// <summary>Radius of the container yard ring (container centres, m).</summary>
-        public float YardRadius => yard.Angles != null ? yard.Radius : 0;
-        /// <summary>Lanes kept open in the ring: bridge, landing dock, intake (beam corridor).</summary>
-        public System.Collections.Generic.IReadOnlyList<ElevatorYardLayout.Opening> YardOpenings => openings;
-        /// <summary>Placement problems of the yard slots at build time (empty when every slot was valid).</summary>
-        public System.Collections.Generic.List<string> YardReport { get; } = new System.Collections.Generic.List<string>();
+        /// <summary>Radius of the container plots on the deck (container centres, m).</summary>
+        public float RingRadius => Rig != null ? Rig.RingRadius : PlatformRadius * .78f;
+        /// <summary>Every container plot of the deck in reservation order (more plots than materials = reserve).</summary>
+        public System.Collections.Generic.IReadOnlyList<DeckSlot> Plots => plots;
         public CargoStream Stream => stream;
-        /// <summary>Ground frame of a container slot (foot pose; also for locked, hidden containers).</summary>
+        /// <summary>Deck frame of a container plot (foot pose; also for locked, hidden containers).</summary>
         public Transform Slot(int index) => anchors != null && index < anchors.Length ? anchors[index] : null;
         public int SlotCount => anchors?.Length ?? 0;
         public EarthCargoBin Bin(MaterialId material)
@@ -98,38 +121,28 @@ namespace PlanetHarvest.Logistics
         public bool InFootprint(Vector3 local, float margin = .3f) =>
             Rig != null ? Rig.InKeepout(local, margin) : new Vector2(local.x, local.z).magnitude < 3 + margin && local.y < 2 && local.y > -8;
 
-        /// <summary>True if a world point lies under or on the platform or the bridge (kept free of props and buildings).</summary>
+        /// <summary>
+        /// True if a world point lies under or on the platform or a ramp (kept free of props and buildings). Everything
+        /// beyond the platform rim except the ramps is free: the containers stand on the deck, and the ground in front of
+        /// every beam port stays a building plot for the last mast of a chain.
+        /// </summary>
         public bool Occupies(Vector3 world, float margin = 1)
         {
             Vector3 local = transform.InverseTransformPoint(world);
-            if (local.y < -8 || local.y > 60) return false;
+            if (local.y < -40 || local.y > 120) return false;
             float flat = new Vector2(local.x, local.z).magnitude;
             if (flat < PlatformRadius + margin) return true;
-            // Container yard: the ring and its walkway stay free, except the intake lane (beam masts reach the hopper there).
-            if (yardReady && flat < yard.Radius + ContainerSize.y * .5f + margin && !ElevatorYardLayout.InLane(local, openings[2]))
+            if (Rig != null && Rig.JetpackDock is Vector3 dock &&
+                Vector2.Distance(new Vector2(local.x, local.z), new Vector2(dock.x, dock.z)) < 2.6f + margin)
                 return true;
-            if (Rig != null && Vector2.Distance(new Vector2(local.x, local.z), new Vector2(Rig.JetpackDock.x, Rig.JetpackDock.z)) < 2.6f + margin)
-                return true;
-            if (Rig == null || !Rig.Bridge) return false;
-            Vector3 start = transform.InverseTransformPoint(Rig.Bridge.position);
-            Vector3 end = transform.InverseTransformPoint(Rig.BridgeFoot);
-            Vector2 a = new Vector2(start.x, start.z), b = new Vector2(end.x, end.z), p = new Vector2(local.x, local.z);
-            float t = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max(.01f, (b - a).sqrMagnitude));
-            return Vector2.Distance(p, a + (b - a) * t) < 2 + margin;
-        }
-
-        /// <summary>
-        /// True for a world point in the ground below a container slot down to its foundation (mining refused there,
-        /// like the pad), so the containers never hang in the air.
-        /// </summary>
-        public bool InYardFoundation(Vector3 world)
-        {
-            if (!yardReady) return false;
-            for (int i = 0; i < anchors.Length; i++)
+            if (Rig == null) return false;
+            foreach (var ramp in Rig.Ramps)
             {
-                Vector3 local = anchors[i].InverseTransformPoint(world);
-                if (Mathf.Abs(local.x) < ContainerSize.x * .5f + .1f && Mathf.Abs(local.z) < ContainerSize.y * .5f + .1f &&
-                    local.y < .4f && local.y > -(foundationDepth[i] + 1.5f)) return true;
+                Vector3 start = transform.InverseTransformPoint(ramp.Straight.position);
+                Vector3 end = transform.InverseTransformPoint(ramp.Foot);
+                Vector2 a = new Vector2(start.x, start.z), b = new Vector2(end.x, end.z), p = new Vector2(local.x, local.z);
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max(.01f, (b - a).sqrMagnitude));
+                if (Vector2.Distance(p, a + (b - a) * t) < 3.4f + margin) return true;
             }
             return false;
         }
@@ -151,7 +164,8 @@ namespace PlanetHarvest.Logistics
             if (model) Rig = new SpaceElevatorRig(model);
             var field = planet.Earth;
             Vector3 spawn = field.SpawnDirection * field.Radius;
-            Vector3 local = (spawn + new Vector3(16, 0, 16)).normalized;
+            // Far enough beside the landing site that the 35-m platform and its 22-m ramp leave the spawn free.
+            Vector3 local = (spawn + BaseOffset).normalized;
             Vector3 toSpawn = planet.transform.TransformDirection(spawn.normalized - local);
             var site = placement.Site(PlaceableKind.ElevatorBase, local, toSpawn, 0, 6, null, transform, false);
             transform.SetPositionAndRotation(site.Pose.position, site.Pose.rotation);
@@ -161,6 +175,14 @@ namespace PlanetHarvest.Logistics
                 transform.position += transform.up * Mathf.Max(0, -Rig.SlabBottom + .02f);
                 Physics.SyncTransforms();
                 Rig.LayBridge(planet.transform.position, world => GroundBelow(placement, planet, world));
+                Rig.StandLegs(planet.transform.position, world => GroundBelow(placement, planet, world));
+                landingPose = new Pose(transform.position, transform.rotation);
+                placementRef = placement;
+                planetRef = planet;
+                // Ground under every leg at landing: the reference for "lost contact".
+                Rig.LegTops(legTops);
+                legRest = new float[legTops.Count];
+                for (int i = 0; i < legTops.Count; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
             }
             Physics.SyncTransforms();
             planetRef = planet;
@@ -169,6 +191,9 @@ namespace PlanetHarvest.Logistics
             UpdateTower();
             Physics.SyncTransforms();
         }
+
+        /// <summary>Elevator centre relative to the spawn point on the surface (planet-local metres).</summary>
+        public static readonly Vector3 BaseOffset = new Vector3(32, 0, 32);
 
         /// <summary>Intake hopper and conveyor take backpacks (hold E); the tower foot with its status displays is the shipping terminal.</summary>
         private void MarkInteraction()
@@ -194,20 +219,12 @@ namespace PlanetHarvest.Logistics
             int count = program.Materials.Count;
             bins = new EarthCargoBin[count];
             anchors = new Transform[count];
-            foundationDepth = new float[count];
             landingStart = new float[count];
             seenAmount = new long[count];
             for (int i = 0; i < count; i++) landingStart[i] = -10;
-            openings = BuildOpenings();
-            var footprint = placement.Catalog.Footprint(PlaceableKind.Container);
-            // Ground check per angle: the ring leaves out craters and steep flanks like it leaves lanes (deterministic,
-            // both host and guest evaluate the untouched starting terrain here).
-            bool GroundOk(float angle, float radius)
-            {
-                var site = SiteAt(Quaternion.Euler(0, angle, 0) * Vector3.forward * radius, planet, placement);
-                return site.Valid && site.FoundationDepth <= MaxYardFoundation;
-            }
-            yard = ElevatorYardLayout.Solve(PlatformRadius, ContainerSize, count, openings, GroundOk);
+            plots = Rig != null && Rig.Slots.Count >= count
+                ? new System.Collections.Generic.List<DeckSlot>(Rig.Slots)
+                : FallbackPlots(Mathf.Max(count, 16), RingRadius, Rig != null ? Rig.DeckHeight : 1.65f);
             for (int i = 0; i < count; i++)
             {
                 var spec = program.Materials[i];
@@ -219,14 +236,12 @@ namespace PlanetHarvest.Logistics
                     bins[i] = Instantiate(stone, transform);
                     bins[i].ConfigureOre(spec, Vector3.zero);
                 }
-                anchors[i] = new GameObject($"Containerplatz {i + 1} · {spec.Id}").transform;
+                anchors[i] = new GameObject($"Containerplatz {plots[i].Index} · {spec.Id}").transform;
                 anchors[i].SetParent(transform, false);
-                var result = SiteAt(yard.Position(i), planet, placement);
-                if (!result.Valid) YardReport.Add($"{spec.Id}: {result.Reason} {result.Argument}");
-                var plinth = Grounding.Apply(anchors[i], result, footprint, models, hardware);
-                foundationDepth[i] = plinth ? result.FoundationDepth : 0;
+                anchors[i].localPosition = plots[i].Local;
+                anchors[i].localRotation = plots[i].Rotation;
                 bins[i].transform.SetParent(anchors[i], false);
-                bins[i].Dock(Vector3.up * ContainerFoot, Quaternion.identity, 1);
+                bins[i].Dock(Vector3.up * ContainerFoot, Quaternion.identity, ContainerScale);
                 bins[i].BuildGauge(hardware, spec.Container, models);
             }
             if (!program.Contains(soil.Material)) soil.gameObject.SetActive(false);
@@ -234,46 +249,28 @@ namespace PlanetHarvest.Logistics
             stream = new GameObject("Materialstrom").AddComponent<CargoStream>();
             stream.transform.SetParent(transform, false);
             stream.Initialize(models, hardware);
-            yardReady = true;
             SnapContainers();
         }
 
-        /// <summary>Tallest foundation a yard container may get before the ring avoids the spot.</summary>
-        public const float MaxYardFoundation = 1.2f;
-
-        /// <summary>Container site for a local yard position: ground below, placement rules, pose facing the tower.</summary>
-        private PlacementResult SiteAt(Vector3 local, VoxelPlanet planet, PlanetPlacement placement)
+        /// <summary>
+        /// Plots without the v4 model (tests, missing model): an even ring on the deck that leaves 25 degrees free on both
+        /// sides of the two ramp directions, in reservation order (nearest the main ramp first, alternating sides).
+        /// </summary>
+        public static System.Collections.Generic.List<DeckSlot> FallbackPlots(int count, float radius, float deck)
         {
-            Vector3 centre = planet.transform.position;
-            Vector3 slot = transform.TransformPoint(local);
-            Vector3 outward = transform.TransformDirection(local.normalized);
-            Vector3 direction = planet.transform.InverseTransformDirection(slot - centre).normalized;
-            if (!placement.Surface(direction, out var point, out var normal))
+            var angles = new System.Collections.Generic.List<float>();
+            int perSide = (count + 1) / 2;
+            for (int k = 0; k < perSide; k++)
             {
-                var none = PlacementResult.Invalid("place.noGround");
-                none.Pose = new Pose(slot, PlacementService.Frame(slot, centre, outward, 0));
-                return none;
+                float a = Mathf.Lerp(25, 155, perSide == 1 ? .5f : k / (float)(perSide - 1));
+                angles.Add(a);
+                angles.Add(-a);
             }
-            var request = placement.Request(PlaceableKind.Container, point, 0, normal);
-            request.ReferenceForward = outward;
-            var result = placement.Evaluate(request);
-            if (result.Contacts == 0) result.Pose = new Pose(point, PlacementService.Frame(point, centre, outward, 0));
+            angles.Sort((a, b) => Mathf.Abs(a) != Mathf.Abs(b) ? Mathf.Abs(a).CompareTo(Mathf.Abs(b)) : a.CompareTo(b));
+            var result = new System.Collections.Generic.List<DeckSlot>(count);
+            for (int i = 0; i < count; i++)
+                result.Add(new DeckSlot(i + 1, angles[i], Quaternion.Euler(0, angles[i], 0) * Vector3.forward * radius + Vector3.up * deck));
             return result;
-        }
-
-        /// <summary>Lanes of the ring from the model: bridge, landing dock and the intake side (beam corridor).</summary>
-        private ElevatorYardLayout.Opening[] BuildOpenings()
-        {
-            float Angle(Vector3 local) => Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
-            float bridge = Rig != null && Rig.Bridge ? Angle(transform.InverseTransformPoint(Rig.Bridge.position)) : 0;
-            float dock = Rig != null ? Angle(Rig.JetpackDock) : 180;
-            float intake = Rig != null ? Angle(Rig.Intake) : 90;
-            return new[]
-            {
-                new ElevatorYardLayout.Opening(bridge, 2.1f),
-                new ElevatorYardLayout.Opening(dock, 2.45f),
-                new ElevatorYardLayout.Opening(intake, 0, ElevatorYardLayout.Lane * .5f)
-            };
         }
 
         /// <summary>Shows exactly the unlocked containers without landing animation (start, loading a save, joining).</summary>
@@ -306,8 +303,163 @@ namespace PlanetHarvest.Logistics
 
         private void OnDestroy() => Destroy(hardware);
 
+        // ------------------------------------------------------------------ sinking platform (Paket 4)
+        /// <summary>Ground below a world point, radially, as height along the platform up axis relative to its origin.</summary>
+        private float? GroundHeight(Vector3 world)
+        {
+            if (placementRef == null || planetRef == null) return null;
+            Vector3 up = (world - planetRef.transform.position).normalized;
+            Vector3 origin = world + up * .5f;
+            if (!placementRef.Ground.Cast(origin, -up, 400, out float distance, out _)) return null;
+            Vector3 ground = origin - up * distance;
+            return Vector3.Dot(ground - transform.position, transform.up);
+        }
+
+        /// <summary>Ground heights on a grid under the deck, leaving out the anchor pillar (it sinks with the platform).</summary>
+        private void SampleFootprint()
+        {
+            footprintGround.Clear();
+            float spacing = PlatformSettings.SampleSpacing, radius = PlatformRadius - .3f;
+            float pillar = (Rig != null ? Rig.KeepoutRadius : 3) + .6f;
+            float slab = Rig != null ? Rig.SlabBottom : .2f;
+            for (float x = -radius; x <= radius; x += spacing)
+            for (float z = -radius; z <= radius; z += spacing)
+            {
+                float r = Mathf.Sqrt(x * x + z * z);
+                if (r > radius || r < pillar) continue;
+                footprintGround.Add(GroundHeight(transform.TransformPoint(new Vector3(x, slab, z))));
+            }
+        }
+
+        /// <summary>Deepest the origin may go: keeps it the core margin above the core-material ball.</summary>
+        private float MaximumDrop
+        {
+            get
+            {
+                if (planetRef == null || planetRef.Earth == null) return 0;
+                float radius = Vector3.Distance(landingPose.position, planetRef.transform.position);
+                return Mathf.Max(0, radius - planetRef.Earth.CoreRadius - PlatformSettings.CoreMargin);
+            }
+        }
+
+        /// <summary>Host: checks the ground every few seconds; warns, then sinks smoothly to the new level.</summary>
+        private void UpdatePlatform()
+        {
+            if (Rig == null || legRest == null || planetRef == null) return;
+            var settings = PlatformSettings;
+            if (Replica)
+            {
+                // Replicas glide to the host's depth.
+                float target = PlatformTarget;
+                if (!Mathf.Approximately(PlatformDrop, target)) MoveTo(Mathf.MoveTowards(PlatformDrop, target, settings.Speed * Time.deltaTime));
+                return;
+            }
+            switch (Platform)
+            {
+                case PlatformState.Standing:
+                    if (Time.time < nextGroundCheck) return;
+                    nextGroundCheck = Time.time + settings.CheckSeconds;
+                    Rig.LegTops(legTops);
+                    legGround.Clear();
+                    foreach (var top in legTops) legGround.Add(GroundHeight(top));
+                    // Legs hang more than the threshold above the ground they were placed on.
+                    var rest = new float[legRest.Length];
+                    for (int i = 0; i < rest.Length; i++) rest[i] = legRest[i] - (PlatformDrop - landingDropAtRest);
+                    if (!PlatformLowering.LegsLostGround(legGround, rest, settings.LostLegShare, settings.MinimumDrop)) return;
+                    SampleFootprint();
+                    float drop = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, MaximumDrop - PlatformDrop);
+                    if (drop < settings.MinimumDrop) return;
+                    // The cabin finishes its trip first; new trips wait until the platform stands again.
+                    if (Freight.Flying != MaterialId.None) return;
+                    Freight.Hold = true;
+                    PlatformTarget = PlatformDrop + drop;
+                    Platform = PlatformState.Warning;
+                    warningUntil = Time.time + settings.WarningSeconds;
+                    PlatformNotice?.Invoke("platform.warning", drop);
+                    return;
+                case PlatformState.Warning:
+                    if (Time.time < warningUntil) return;
+                    ReleaseAnchor(PlatformTarget - PlatformDrop);
+                    Platform = PlatformState.Sinking;
+                    PlatformNotice?.Invoke("platform.sinking", PlatformTarget - PlatformDrop);
+                    return;
+                case PlatformState.Sinking:
+                    MoveTo(Mathf.MoveTowards(PlatformDrop, PlatformTarget, settings.Speed * Time.deltaTime));
+                    if (PlatformDrop < PlatformTarget - 1e-4f) return;
+                    Settle();
+                    Platform = PlatformState.Standing;
+                    Freight.Hold = false;
+                    nextGroundCheck = Time.time + settings.CheckSeconds;
+                    PlatformNotice?.Invoke("platform.landed", PlatformDrop);
+                    return;
+            }
+        }
+
+        /// <summary>Leg reference after a completed sink: the legs now stand on the new ground.</summary>
+        private float landingDropAtRest;
+
+        /// <summary>
+        /// The slab sweeps through the top of the anchor pillar: those cells are removed and delivered straight up the
+        /// tower (contracts, credits, quota) – the global balance stays exact and 100 % stays reachable.
+        /// </summary>
+        private void ReleaseAnchor(float drop)
+        {
+            if (Rig == null || drop <= 0) return;
+            var platformToPlanet = planetRef.transform.worldToLocalMatrix * transform.localToWorldMatrix;
+            PlatformLowering.SweptAnchorCells(platformToPlanet, Rig.KeepoutRadius, Rig.SlabBottom + .5f, Rig.SlabBottom - drop,
+                cell => planetRef.Data.IsSolid(cell), swept);
+            if (swept.Count == 0) return;
+            var pack = new HarvestInventory(swept.Count * HarvestInventory.CubicMetre);
+            using (planetRef.Batch())
+                foreach (var cell in swept) planetRef.TryMine(pack, cell, out _);
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                long amount = pack.AmountOf(material);
+                if (amount <= 0) continue;
+                Freight.DeliverDirect(material, amount);
+                AnchorDelivered += amount;
+            }
+            PlatformNotice?.Invoke("platform.anchor", pack.Amount / HarvestInventory.CubicMetre);
+        }
+
+        /// <summary>Moves the whole base (deck, containers, ports, cabin, legs) along its landing up axis.</summary>
+        private void MoveTo(float drop)
+        {
+            PlatformDrop = drop;
+            transform.position = landingPose.position - landingPose.rotation * Vector3.up * drop;
+            Physics.SyncTransforms();
+            Rig?.StandLegs(planetRef.transform.position, world => GroundBelow(placementRef, planetRef, world));
+        }
+
+        /// <summary>After sinking (or loading a sunk platform): ramps to the new ground, legs reset their reference.</summary>
+        private void Settle()
+        {
+            if (Rig == null || planetRef == null) return;
+            Physics.SyncTransforms();
+            Rig.LayBridge(planetRef.transform.position, world => GroundBelow(placementRef, planetRef, world));
+            Rig.StandLegs(planetRef.transform.position, world => GroundBelow(placementRef, planetRef, world));
+            Rig.LegTops(legTops);
+            for (int i = 0; i < legTops.Count && i < legRest.Length; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
+            landingDropAtRest = PlatformDrop;
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>Saved or replicated depth: a load mid-sink lands on the target depth (host), replicas glide there.</summary>
+        public void RestorePlatform(float drop, bool snap)
+        {
+            drop = Mathf.Max(0, drop);
+            PlatformTarget = drop;
+            if (!snap && Replica) return;
+            Platform = PlatformState.Standing;
+            Freight.Hold = false;
+            MoveTo(drop);
+            Settle();
+        }
+
         private void Update()
         {
+            UpdatePlatform();
             if (!Replica) Freight.Advance(Time.deltaTime);
             if (bins == null) return;
             UpdateTower();
@@ -344,7 +496,9 @@ namespace PlanetHarvest.Logistics
                 : 1 - Mathf.SmoothStep(0, 1, progress);
             Rig.SetCabin(Rig.Travel * ride, flying == MaterialId.None ? 1 : 0);
             bool loading = Time.time < loadingUntil;
-            Rig.Animate(Time.deltaTime, loading, flying != MaterialId.None && !(up && progress < Boarding) ? Launch : loading ? Loading : Idle, launchedNow);
+            Rig.Alarm = PlatformAlarm;
+            Rig.Animate(Time.deltaTime, loading, PlatformAlarm ? Loading
+                : flying != MaterialId.None && !(up && progress < Boarding) ? Launch : loading ? Loading : Idle, launchedNow);
         }
 
         /// <summary>Containers: unlocked ones land on their slot, fill gauges follow, sorted material streams in from the hopper.</summary>

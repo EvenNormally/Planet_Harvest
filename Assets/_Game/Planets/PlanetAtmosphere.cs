@@ -13,7 +13,8 @@ namespace PlanetHarvest.Planets
         public const float SunIntensity = 1.25f;
         public static readonly Color Ambient = new Color(.46f, .44f, .66f);
         public static readonly Color Haze = new Color(.80f, .68f, .95f);
-        public const float HazeDensity = .0045f;
+        /// <summary>Exponential-squared haze; halved for the 120-m planet so hills stay visible across the larger horizon.</summary>
+        public const float HazeDensity = .0022f;
 
         public static void Apply(Light sun)
         {

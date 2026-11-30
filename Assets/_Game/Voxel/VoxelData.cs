@@ -77,6 +77,15 @@ namespace PlanetHarvest.Voxel
             }
         }
 
+        /// <summary>Nearest solid cell by chunk search (earth planets); false for the test sphere.</summary>
+        public bool TryNearestSolidByChunks(Vector3Int origin, int maxDistance, out Vector3Int nearest)
+        {
+            nearest = default;
+            return earth != null && earth.NearestSolid(origin, maxDistance, out nearest);
+        }
+
+        public bool SupportsChunkSearch => earth != null;
+
         public bool IsRemoved(Vector3Int cell) => earth != null ? earth.IsRemoved(cell) : removed.Contains(cell);
 
         public bool IsOriginalSolid(Vector3Int cell) => earth != null

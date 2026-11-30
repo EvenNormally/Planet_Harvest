@@ -38,6 +38,21 @@ namespace PlanetHarvest.Tests
             Assert.Greater(Vector3.Angle(up, field.SpawnDirection), 90, "Far from the landing site.");
         }
 
+        /// <summary>
+        /// Material volumes of the planet, estimated from every second cell on each axis (x8). The full 120-m world has
+        /// about 24 million cells; the estimate is accurate to a few percent for every material that matters here.
+        /// </summary>
+        internal static long[] EstimatedVolumes(EarthPlanetField field)
+        {
+            var available = new long[HarvestInventory.MaterialSlots];
+            int r = field.Extent;
+            for (int x = -r; x < r; x += 2)
+            for (int y = -r; y < r; y += 2)
+            for (int z = -r; z < r; z += 2)
+                available[(int)field.MaterialAt(new Vector3(x + .5f, y + .5f, z + .5f))] += 8 * Unit;
+            return available;
+        }
+
         [Test]
         public void EveryContractCanBeFulfilledWithTheFiniteWorld()
         {
@@ -46,19 +61,15 @@ namespace PlanetHarvest.Tests
             foreach (var contract in program.Contracts)
                 foreach (var requirement in contract.Requirements)
                     required[(int)requirement.Material] += requirement.Volume;
-            var terrain = new VoxelData(new EarthPlanetField(7219));
-            var available = new long[HarvestInventory.MaterialSlots];
-            int r = terrain.Radius;
-            for (int x = -r; x < r; x++)
-            for (int y = -r; y < r; y++)
-            for (int z = -r; z < r; z++)
-                available[(int)terrain.MaterialAt(new Vector3Int(x, y, z))] += Unit;
+            var available = EstimatedVolumes(new EarthPlanetField(7219));
             var water = AssetDatabase.LoadAssetAtPath<WaterSettings>("Assets/_Game/ScriptableObjects/WaterAndPump.asset");
             available[(int)MaterialId.Water] = water.LakeCubicMetres * Unit;
             for (int m = 1; m < required.Length; m++)
             {
                 if ((MaterialId)m == MaterialId.Biomass) continue; // plants are checked in the scene test
-                Assert.GreaterOrEqual(available[m], required[m], $"{(MaterialId)m}: {available[m] / Unit} m³ for {required[m] / Unit} m³ required");
+                // Twice the requirement: the estimate is sampled, and players never find every last cell.
+                long needed = (MaterialId)m == MaterialId.Water ? required[m] : 2 * required[m];
+                Assert.GreaterOrEqual(available[m], needed, $"{(MaterialId)m}: {available[m] / Unit} m³ for {required[m] / Unit} m³ required");
             }
             var acts = new HashSet<string>();
             foreach (var contract in program.Contracts) acts.Add(contract.Act);
@@ -66,28 +77,40 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void GeneratorFourHidesMetalsInTheRockZoneAndACoreAtTheCentre()
+        public void GeneratorFiveLayersTheResourcesByDepthInActOrder()
         {
             var field = new EarthPlanetField(7219);
-            Assert.AreEqual(4, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(5, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(120, field.Radius);
             Assert.AreEqual(MaterialId.CoreMaterial, field.MaterialAt(Vector3.zero));
-            var terrain = new VoxelData(field);
             var count = new long[HarvestInventory.MaterialSlots];
-            int r = terrain.Radius;
-            for (int x = -r; x < r; x++)
-            for (int y = -r; y < r; y++)
-            for (int z = -r; z < r; z++)
+            var shallowest = new float[HarvestInventory.MaterialSlots];
+            for (int i = 0; i < shallowest.Length; i++) shallowest[i] = float.MaxValue;
+            int r = field.Extent;
+            for (int x = -r; x < r; x += 2)
+            for (int y = -r; y < r; y += 2)
+            for (int z = -r; z < r; z += 2)
             {
-                var cell = new Vector3Int(x, y, z);
-                var material = terrain.MaterialAt(cell);
-                count[(int)material]++;
-                if (material == MaterialId.Gold || material == MaterialId.Titanium || material == MaterialId.AlienAlloy)
-                    Assert.Greater(field.Depth((Vector3)cell + Vector3.one * .5f), EarthPlanetField.RockZoneDepth - 1, $"{material} at {cell} is too shallow");
+                var p = new Vector3(x + .5f, y + .5f, z + .5f);
+                var material = field.MaterialAt(p);
+                count[(int)material] += 8;
+                if (material != MaterialId.None) shallowest[(int)material] = Mathf.Min(shallowest[(int)material], field.Depth(p));
             }
-            Assert.Greater(count[(int)MaterialId.Titanium], 500);
-            Assert.Greater(count[(int)MaterialId.Gold], 50);
-            Assert.Greater(count[(int)MaterialId.AlienAlloy], 0, "Rare, but present");
-            Assert.Greater(count[(int)MaterialId.CoreMaterial], 500);
+            var report = new System.Text.StringBuilder();
+            foreach (var m in new[] { MaterialId.Soil, MaterialId.Stone, MaterialId.CopperOre, MaterialId.IronOre, MaterialId.Quartz,
+                MaterialId.Crystal, MaterialId.Titanium, MaterialId.Gold, MaterialId.AlienAlloy, MaterialId.CoreMaterial })
+                report.Append(m).Append(' ').Append(count[(int)m].ToString("N0")).Append(" m³ ab ").Append(shallowest[(int)m].ToString("0.0")).Append(" m; ");
+            TestContext.WriteLine(report.ToString());
+            // Act order: copper near the surface, iron in the rock below, then titanium, gold, alien alloy, core.
+            Assert.Less(shallowest[(int)MaterialId.CopperOre], 5);
+            Assert.GreaterOrEqual(shallowest[(int)MaterialId.Titanium], EarthPlanetField.TitaniumDepth);
+            Assert.GreaterOrEqual(shallowest[(int)MaterialId.Gold], EarthPlanetField.GoldDepth);
+            Assert.GreaterOrEqual(shallowest[(int)MaterialId.AlienAlloy], EarthPlanetField.AlienDepth);
+            Assert.Greater(count[(int)MaterialId.Titanium], 5000);
+            Assert.Greater(count[(int)MaterialId.Gold], 500);
+            Assert.Greater(count[(int)MaterialId.AlienAlloy], 100, "Rare, but present");
+            Assert.Greater(count[(int)MaterialId.Crystal], 300, "Crystal caverns");
+            Assert.Greater(count[(int)MaterialId.CoreMaterial], 15000);
             Assert.AreEqual(10, (int)MaterialId.Gold);
             Assert.AreEqual(13, (int)MaterialId.CoreMaterial);
             foreach (var material in new[] { MaterialId.Gold, MaterialId.Titanium, MaterialId.AlienAlloy, MaterialId.CoreMaterial })
@@ -95,6 +118,30 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(material.IsTerrain());
                 Assert.IsTrue(Program().Contains(material), $"{material} has a lift container");
             }
+        }
+
+        [Test]
+        public void TheLargeWorldHasCavesBiomesAndAnUntouchedLandingSite()
+        {
+            var field = new EarthPlanetField(7219);
+            Assert.Greater(field.CarveCount, 60, "Galleries, chambers and caverns");
+            var biomes = new HashSet<SurfaceBiome>();
+            var random = new System.Random(3);
+            for (int i = 0; i < 4000; i++)
+            {
+                var direction = new Vector3((float)random.NextDouble() * 2 - 1, (float)random.NextDouble() * 2 - 1, (float)random.NextDouble() * 2 - 1);
+                if (direction.sqrMagnitude < .01f) continue;
+                biomes.Add(field.BiomeAt(direction));
+            }
+            CollectionAssert.IsSupersetOf(biomes, new[] { SurfaceBiome.Meadow, SurfaceBiome.Highland, SurfaceBiome.MushroomForest,
+                SurfaceBiome.RockField, SurfaceBiome.Shore });
+            // The landing site (and the base beside it) stands on solid ground without caves below.
+            Vector3 spawn = field.SpawnDirection;
+            Assert.AreEqual(SurfaceBiome.Meadow, field.BiomeAt(spawn));
+            Vector3 side = Vector3.Cross(spawn, Vector3.right).normalized;
+            Vector3 site = (spawn * field.Radius + side * 22).normalized;
+            for (float d = 2; d < 12; d += 1)
+                Assert.Greater(field.Density(site * (field.SurfaceRadius(site) - d)), 0, $"Ground below the base site at {d} m");
         }
 
         [Test]

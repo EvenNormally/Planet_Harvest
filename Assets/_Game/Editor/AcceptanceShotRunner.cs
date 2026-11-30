@@ -122,7 +122,7 @@ namespace PlanetHarvest.Editor
             World("ring_laufweg", () =>
             {
                 Vector3 dir = Quaternion.AngleAxis(-70, root.up) * root.forward;
-                float r = (elevator.PlatformRadius + elevator.YardRadius - .75f) * .5f;
+                float r = (elevator.Rig != null ? elevator.Rig.TowerFoot : 6.25f) * .5f + elevator.RingRadius * .5f - .75f;
                 Vector3 eye = Ground(root.position + dir * r) + Up(root.position + dir * r) * 1.7f;
                 Vector3 ahead = Quaternion.AngleAxis(-35, root.up) * dir;
                 Look(eye, Ground(root.position + ahead * r) + Up(root.position) * 1.2f);

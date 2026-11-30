@@ -15,11 +15,11 @@ MonoBehaviour:
   planetId: earth-starter
   chunkCells: 16
   seed: 7219
-  radius: 48
-  hillHeight: 5
-  hillFrequency: 3
+  radius: 120
+  hillHeight: 10
+  hillFrequency: 6
   tunnelRadius: 2.8
   caveDepth: 10
-  soilDepth: 2
+  soilDepth: 2.5
   minimumOreDepth: 7
   oreClusterChance: 0.28

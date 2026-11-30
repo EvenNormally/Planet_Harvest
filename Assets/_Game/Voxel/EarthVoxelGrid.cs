@@ -23,7 +23,8 @@ namespace PlanetHarvest.Voxel
             public readonly byte[] Materials;
             /// <summary>One bit per cell, set when the cell was mined.</summary>
             public readonly ulong[] Removed;
-            public int RemovedCount;
+            public int RemovedCount, OriginalSolid;
+            public int SolidCount => OriginalSolid - RemovedCount;
 
             public Chunk(int cells)
             {
@@ -103,7 +104,11 @@ namespace PlanetHarvest.Voxel
                 Vector3 centre = (Vector3)cell + Vector3.one * .5f;
                 float density = field.Density(centre);
                 chunk.Densities[i] = density;
-                if (density > 0) chunk.Materials[i] = (byte)field.SolidMaterial(centre);
+                if (density > 0)
+                {
+                    chunk.Materials[i] = (byte)field.SolidMaterial(centre);
+                    chunk.OriginalSolid++;
+                }
             }
             chunks[index] = chunk;
             SampledChunks++;
@@ -201,6 +206,47 @@ namespace PlanetHarvest.Voxel
                 int ix = index / (span * span), iy = index / span % span, iz = index % span;
                 yield return (new Vector3Int(ix + min, iy + min, iz + min), chunk.Removed);
             }
+        }
+
+        /// <summary>
+        /// Nearest solid cell to <paramref name="origin"/> within <paramref name="maxDistance"/> (Chebyshev), searching
+        /// whole chunks from near to far and skipping air and dug-out chunks (residue scanner on the large planet).
+        /// </summary>
+        public bool NearestSolid(Vector3Int origin, int maxDistance, out Vector3Int nearest)
+        {
+            nearest = default;
+            var candidates = new List<(float distance, int index)>();
+            for (int index = 0; index < fills.Length; index++)
+            {
+                var chunk = chunks[index];
+                if (chunk != null ? chunk.SolidCount == 0 : fills[index] != Fill.Solid) continue;
+                int ix = index / (span * span), iy = index / span % span, iz = index % span;
+                Vector3Int low = new Vector3Int(ix + min, iy + min, iz + min) * size;
+                Vector3Int gap = Vector3Int.Max(Vector3Int.zero, Vector3Int.Max(low - origin, origin - (low + Vector3Int.one * (size - 1))));
+                if (Mathf.Max(gap.x, Mathf.Max(gap.y, gap.z)) > maxDistance) continue;
+                candidates.Add((gap.sqrMagnitude, index));
+            }
+            candidates.Sort((a, b) => a.distance.CompareTo(b.distance));
+            float best = float.MaxValue;
+            foreach (var (distance, index) in candidates)
+            {
+                if (distance >= best) break;
+                int ix = index / (span * span), iy = index / span % span, iz = index % span;
+                Vector3Int low = new Vector3Int(ix + min, iy + min, iz + min) * size;
+                for (int x = 0; x < size; x++)
+                for (int y = 0; y < size; y++)
+                for (int z = 0; z < size; z++)
+                {
+                    var cell = low + new Vector3Int(x, y, z);
+                    float d = (cell - origin).sqrMagnitude;
+                    if (d >= best || !IsSolid(cell)) continue;
+                    Vector3Int offset = cell - origin;
+                    if (Mathf.Max(Mathf.Abs(offset.x), Mathf.Max(Mathf.Abs(offset.y), Mathf.Abs(offset.z))) > maxDistance) continue;
+                    best = d;
+                    nearest = cell;
+                }
+            }
+            return best < float.MaxValue;
         }
 
         /// <summary>Cell of a bit in a chunk's removal bitset.</summary>

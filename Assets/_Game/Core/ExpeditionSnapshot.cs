@@ -91,10 +91,12 @@ namespace PlanetHarvest.Core
         public Vector3Int[] plants;
         /// <summary>Orbit phase of the hub station (0..1); absent before version 6.</summary>
         public float stationPhase;
+        /// <summary>Version 11: metres the elevator platform has sunk (target depth while sinking); 0 before.</summary>
+        public float platformDrop;
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
 
-        public const int CurrentVersion = 9;
+        public const int CurrentVersion = 11;
 
         /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
         public const string PrototypeWorldPrefix = "earth-starter/4/";
@@ -206,6 +208,32 @@ namespace PlanetHarvest.Core
                 // the next save writes the compact delta.
                 version = 9;
             }
+            if (version == 9)
+            {
+                // Several chains with ports: the single chain becomes chain 1. Its port (-1) is assigned on load from the
+                // material it carries most, if its last mast reaches that port (BeamNetwork.MigratedPort).
+                if (logistics != null && logistics.lines == null)
+                {
+                    var nodes = logistics.nodes ?? Array.Empty<Vector3>();
+                    logistics.lines = nodes.Length == 0 ? Array.Empty<BeamLineSnapshot>() : new[]
+                    {
+                        new BeamLineSnapshot { nodes = nodes, yaws = logistics.yaws, foundations = logistics.foundations,
+                            chain = logistics.chain, port = -1 }
+                    };
+                    logistics.active = nodes.Length > 0 ? 0 : -1;
+                    logistics.nodes = Array.Empty<Vector3>();
+                    logistics.yaws = null;
+                    logistics.foundations = null;
+                    logistics.chain = null;
+                }
+                version = 10;
+            }
+            if (version == 10)
+            {
+                // Sinking platform: every older save stands at its landing height.
+                platformDrop = 0;
+                version = 11;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -238,9 +266,10 @@ namespace PlanetHarvest.Core
             if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
+            if (!(platformDrop >= 0 && platformDrop < moon.Data.Radius * 2)) throw new InvalidDataException("Ungültige Plattformhöhe.");
             Vehicles.VehicleBay.Validate(vehicles);
-            if (logistics != null && logistics.nodes == null && logistics.chain == null) logistics = null;
-            BeamNetwork.Validate(logistics, beams, moon.Data.Radius);
+            if (logistics != null && logistics.nodes == null && logistics.chain == null && logistics.lines == null) logistics = null;
+            BeamNetwork.Validate(logistics, beams, moon.Data.Radius, program.Materials.Count + 8);
             if (robot != null && robot.hopper == null && !robot.placed) robot = null;
             Machines.DrillRobot.Validate(robot, robots.HopperCubicMetres * HarvestInventory.CubicMetre, robots.StrokeSeconds);
             WaterPump.Validate(water, lake, rules.Water.TankCubicMetres * HarvestInventory.CubicMetre, rules.Water.PumpSeconds);
@@ -305,7 +334,7 @@ namespace PlanetHarvest.Core
                 int id = (int)spec.Id;
                 long booked = host.amounts[id] + guest.amounts[id] + freight.loadsByMaterial[id] + freight.deliveredByMaterial[id]
                     + (freight.flying == spec.Id ? freight.cabinLoad : 0)
-                    + BeamChain.Holding(logistics?.chain, spec.Id) + Machines.DrillRobot.Holding(robot, spec.Id)
+                    + BeamNetwork.Holding(logistics, spec.Id) + Machines.DrillRobot.Holding(robot, spec.Id)
                     + (spec.Id == MaterialId.Water ? water?.tank ?? 0 : 0);
                 long extracted = quantities[id] + (spec.Id == MaterialId.Water ? WaterPump.Drawn(water, lake) : 0)
                     + (spec.Id == MaterialId.Biomass ? plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre : 0);

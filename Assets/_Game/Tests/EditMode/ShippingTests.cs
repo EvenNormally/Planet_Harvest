@@ -236,40 +236,31 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void YardRingKeepsWalkwayGapsAndLanes()
+        public void FallbackDeckPlotsKeepGapsAndRampOpenings()
         {
-            var openings = new[]
+            const float radius = 13.6f;
+            var plots = EarthElevator.FallbackPlots(16, radius, 3);
+            Assert.AreEqual(16, plots.Count);
+            var size = EarthElevator.ContainerSize;
+            float inner = radius - size.y / 2;
+            for (int i = 0; i < plots.Count; i++)
             {
-                new ElevatorYardLayout.Opening(0, 2.1f), new ElevatorYardLayout.Opening(180, 2.45f),
-                new ElevatorYardLayout.Opening(90, 0, ElevatorYardLayout.Lane * .5f)
-            };
-            var size = new Vector2(1.6f, 1.5f);
-            var layout = ElevatorYardLayout.Solve(7.7f, size, 12, openings);
-            Assert.AreEqual(12, layout.Angles.Length);
-            float inner = layout.Radius - size.y / 2;
-            Assert.GreaterOrEqual(inner - 7.7f, ElevatorYardLayout.Walkway - 1e-3f, "Walkway between platform and ring.");
-            for (int i = 0; i < 12; i++)
-            {
-                Vector3 p = layout.Position(i);
+                Assert.AreEqual(i + 1, plots[i].Index);
+                Assert.AreEqual(3, plots[i].Local.y, 1e-4f, "Plots lie on the deck.");
+                Assert.AreEqual(radius, new Vector2(plots[i].Local.x, plots[i].Local.z).magnitude, 1e-3f);
+                // Both ramp entrances (0 and 180 degrees) stay free.
+                Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(plots[i].Angle, 0)), 24, $"Plot {i} blocks the main ramp");
+                Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(plots[i].Angle, 180)), 24, $"Plot {i} blocks the rear ramp");
                 for (int j = 0; j < i; j++)
                 {
-                    float centre = Vector3.Distance(p, layout.Position(j));
-                    // Inner corners are closer than centres: scale the centre distance to the inner radius.
-                    Assert.GreaterOrEqual(centre * inner / layout.Radius - size.x, ElevatorYardLayout.Gap - 1e-2f, $"Gap {i}/{j}");
-                }
-                foreach (var opening in openings)
-                {
-                    // Container sides keep the opening's half width plus the lane free.
-                    Vector3 axis = Quaternion.Euler(0, opening.Angle, 0) * Vector3.forward;
-                    if (Vector3.Dot(p, axis) <= 0) continue;
-                    float lateral = Vector3.Cross(axis, p).magnitude;
-                    Assert.GreaterOrEqual(lateral - size.x / 2, opening.HalfWidth + opening.Clearance - .05f, $"Lane {opening.Angle} slot {i}");
+                    float centre = Vector3.Distance(plots[i].Local, plots[j].Local);
+                    Assert.GreaterOrEqual(centre * inner / radius - size.x, 1.5f - 1e-2f, $"Gap {i}/{j}");
                 }
             }
-            // Deterministic: host and guest compute the same ring.
-            CollectionAssert.AreEqual(layout.Angles, ElevatorYardLayout.Solve(7.7f, size, 12, openings).Angles);
-            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(0, layout.Angles[0])), Mathf.Abs(Mathf.DeltaAngle(0, layout.Angles[11])),
-                "The first reserved slots are next to the bridge.");
+            Assert.Less(Mathf.Abs(plots[0].Angle), Mathf.Abs(plots[15].Angle), "The first reserved plots are next to the main ramp.");
+            // Deterministic: host and guest compute the same plots.
+            var again = EarthElevator.FallbackPlots(16, radius, 3);
+            for (int i = 0; i < plots.Count; i++) Assert.AreEqual(plots[i].Angle, again[i].Angle);
         }
     }
 }

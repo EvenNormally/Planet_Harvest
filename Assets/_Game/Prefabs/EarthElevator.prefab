@@ -577,6 +577,7 @@ MonoBehaviour:
   robotSettings: {fileID: 11400000, guid: 76f34df07aa14585a8724165fea11e01, type: 2}
   waterSettings: {fileID: 11400000, guid: 6db132b3ab2847738b7c2f522b6f4f86, type: 2}
   models: {fileID: 11400000, guid: f8c0e03d3c3a446d82cf2700442c4292, type: 2}
+  platformSettings: {fileID: 11400000, guid: de4cc51f09c7332498c4052cf23f5fa5, type: 2}
 --- !u!1 &4857454538395859932
 GameObject:
   m_ObjectHideFlags: 0

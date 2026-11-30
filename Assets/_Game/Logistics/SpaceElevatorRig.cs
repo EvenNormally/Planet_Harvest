@@ -5,8 +5,50 @@ using UnityEngine;
 
 namespace PlanetHarvest.Logistics
 {
+    /// <summary>A plot on the deck (model marker SE_Slot_XX): centre on the deck and its direction around the tower.</summary>
+    public readonly struct DeckSlot
+    {
+        /// <summary>1-based reservation order of container plots; 0 = intake hopper plot.</summary>
+        public readonly int Index;
+        public readonly float Angle;
+        /// <summary>Plot centre on the walking surface (elevator-local).</summary>
+        public readonly Vector3 Local;
+
+        public DeckSlot(int index, float angle, Vector3 local)
+        {
+            Index = index;
+            Angle = angle;
+            Local = local;
+        }
+
+        /// <summary>Rotation of the plot frame: local +z points away from the tower.</summary>
+        public Quaternion Rotation => Quaternion.Euler(0, Angle, 0);
+    }
+
+    /// <summary>Beam receiver of one container plot (SE_Port_XX with ring, status light and sign).</summary>
+    public sealed class PortPart
+    {
+        public int Index;
+        public float Angle;
+        public Transform Root, Sign;
+        public readonly List<Renderer> Rings = new List<Renderer>(), Lights = new List<Renderer>();
+        public Collider Collider;
+        /// <summary>Elevator-local centre of the receiver ring (beam target).</summary>
+        public Vector3 Receiver;
+    }
+
+    /// <summary>One ramp of the platform (bridge modules connector, straight, ramp, support), laid against the terrain.</summary>
+    public sealed class RampSet
+    {
+        public string Prefix;
+        public float Yaw;
+        public Transform Straight, Ramp, Support, ExtraSupport;
+        public Vector3 Foot;
+        public float DownPitch;
+    }
+
     /// <summary>
-    /// Runtime side of the space elevator v3 model: finds its parts (BlenderExports manifest names), derives every
+    /// Runtime side of the space elevator v4 model: finds its parts (BlenderExports manifest names), derives every
     /// measure from the model instead of hard-coded rectangles, and drives the moving parts from game state:
     /// tower segments grow with completed contracts, the cabin carries freight up the shaft with its gate,
     /// the crown ring spins, beacons blink, dock rollers run while loading, status screens show the state.
@@ -22,17 +64,34 @@ namespace PlanetHarvest.Logistics
         private readonly Dictionary<string, Transform> parts = new Dictionary<string, Transform>();
         private readonly List<Transform> segments = new List<Transform>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
-        private Transform cabin, gate, crown, crownRing, tether, shaftCollider, towerBase, rollers, straight, ramp, support;
+        private Transform cabin, gate, crown, crownRing, tether, shaftCollider, towerBase, rollers;
         private Vector3 crownRest, crownRingRest, tetherRest, shaftRest, shaftScale, rollersRest, towerBaseScale;
         private readonly List<(MeshFilter filter, Mesh full)> beacons = new List<(MeshFilter, Mesh)>();
         private readonly Dictionary<(Mesh, int), Mesh> clippedBeacons = new Dictionary<(Mesh, int), Mesh>();
         private readonly List<(Renderer renderer, int slot)> beaconGlow = new List<(Renderer, int)>(), statusGlow = new List<(Renderer, int)>();
         private int built = -1;
         private float gateAngle, rollerPhase, pulse;
-        private Transform extraSupport;
         private Transform freightModel;
+        private readonly List<RampSet> ramps = new List<RampSet>();
+        private readonly List<DeckSlot> slots = new List<DeckSlot>();
+        private readonly List<PortPart> ports = new List<PortPart>();
+        private readonly List<(Transform sleeve, Transform inner, Transform foot, float length)> legs =
+            new List<(Transform, Transform, Transform, float)>();
+        /// <summary>Container plots on the deck in reservation order (index 1..n).</summary>
+        public IReadOnlyList<DeckSlot> Slots => slots;
+        /// <summary>The intake hopper plot (index 0), or null on models without plots.</summary>
+        public DeckSlot? IntakeSlot { get; private set; }
+        public IReadOnlyList<PortPart> Ports => ports;
+        public IReadOnlyList<RampSet> Ramps => ramps;
+        public int LegCount => legs.Count;
+        /// <summary>Radius of the container plot centres.</summary>
+        public float RingRadius { get; }
+        /// <summary>Outer radius of the tower foot on the deck.</summary>
+        public float TowerFoot { get; }
 
         public float SegmentHeight { get; }
+        /// <summary>Platform warning (sinking): beacons flash fast and amber.</summary>
+        public bool Alarm { get; set; }
         public float PlatformRadius { get; }
         /// <summary>Walkable deck height above the elevator origin.</summary>
         public float DeckHeight { get; }
@@ -51,15 +110,16 @@ namespace PlanetHarvest.Logistics
         public int BuiltSegments => built;
         /// <summary>Cabin travel of the tower as built.</summary>
         public float Travel => FullTravel - (SegmentCount - Mathf.Max(0, built)) * SegmentHeight;
-        public Transform Bridge => straight;
-        public Transform Ramp => ramp;
-        public Transform Support => support;
-        public Transform ExtraSupport => extraSupport;
-        /// <summary>Centre of the landing pad beyond the platform (local).</summary>
-        public Vector3 JetpackDock { get; }
-        /// <summary>Ramp foot on the ground after <see cref="LayBridge"/> (world).</summary>
-        public Vector3 BridgeFoot { get; private set; }
-        public float BridgeDownPitch { get; private set; }
+        /// <summary>Main ramp (+z) modules; see <see cref="Ramps"/> for all ramps.</summary>
+        public Transform Bridge => ramps.Count > 0 ? ramps[0].Straight : null;
+        public Transform Ramp => ramps.Count > 0 ? ramps[0].Ramp : null;
+        public Transform Support => ramps.Count > 0 ? ramps[0].Support : null;
+        public Transform ExtraSupport => ramps.Count > 0 ? ramps[0].ExtraSupport : null;
+        /// <summary>Centre of the landing pad beyond the platform (local), null on models without one (v4).</summary>
+        public Vector3? JetpackDock { get; }
+        /// <summary>Main ramp foot on the ground after <see cref="LayBridge"/> (world).</summary>
+        public Vector3 BridgeFoot => ramps.Count > 0 ? ramps[0].Foot : root.position;
+        public float BridgeDownPitch => ramps.Count > 0 ? ramps[0].DownPitch : 0;
 
         public SpaceElevatorRig(Transform model)
         {
@@ -75,12 +135,17 @@ namespace PlanetHarvest.Logistics
             shaftCollider = Part("COL_Tower_Shaft");
             towerBase = Part("SE_Tower_Base");
             rollers = Part("SE_Dock_Rollers");
-            straight = Part("SE_Bridge_Straight");
-            ramp = Part("SE_Bridge_Ramp");
-            support = Part("SE_Bridge_Support");
+            foreach (var (prefix, yaw) in new[] { ("SE_Bridge", 0f), ("SE_BridgeB", 180f) })
+            {
+                var set = new RampSet { Prefix = prefix, Yaw = yaw, Straight = Part(prefix + "_Straight"), Ramp = Part(prefix + "_Ramp"),
+                    Support = Part(prefix + "_Support") };
+                if (set.Straight && set.Ramp) ramps.Add(set);
+            }
             var platform = Info("SE_Platform");
             var platformPart = Part("SE_Platform");
-            PlatformRadius = platform ? platform.Bounds.extents.x : 7.7f;
+            PlatformRadius = platform ? (platform.PlatformRadius > 0 ? platform.PlatformRadius : platform.Bounds.extents.x) : 7.7f;
+            RingRadius = platform && platform.RingRadius > 0 ? platform.RingRadius : PlatformRadius * .78f;
+            TowerFoot = platform && platform.TowerFoot > 0 ? platform.TowerFoot : 6.25f;
             DeckHeight = platformPart ? platformPart.localPosition.y : 1.65f;
             SlabBottom = platformPart && platform ? platformPart.localPosition.y + platform.Bounds.min.y : .2f;
             FullTravel = Info("SE_Cabin") ? Info("SE_Cabin").TravelMax : 36.6f;
@@ -114,7 +179,62 @@ namespace PlanetHarvest.Logistics
             foreach (var t in parts.Values)
                 if (t.name.StartsWith("SE_Prop_Container") && t.GetComponent<ModelPart>() is { Optional: true }) t.gameObject.SetActive(false);
             var dock = Part("SE_JetpackDock");
-            JetpackDock = dock ? root.InverseTransformPoint(dock.position) : new Vector3(0, DeckHeight, -10.2f);
+            JetpackDock = dock ? root.InverseTransformPoint(dock.position) : (Vector3?)null;
+            CollectPlots();
+        }
+
+        /// <summary>Deck plots, beam ports and telescopic legs of the v4 model (all read from the model, no fixed numbers).</summary>
+        private void CollectPlots()
+        {
+            foreach (var t in parts.Values)
+            {
+                var info = t.GetComponent<ModelPart>();
+                if (!info) continue;
+                if (t.name.StartsWith("SE_Slot_"))
+                {
+                    var plot = new DeckSlot(info.Slot, info.SlotAngle, new Vector3(t.localPosition.x, DeckHeight, t.localPosition.z));
+                    if (info.Slot == 0) IntakeSlot = plot;
+                    else if (info.Slot > 0) slots.Add(plot);
+                }
+                else if (t.name.StartsWith("SE_Port_") && info.Port > 0 && !t.name.EndsWith("_Ring") && !t.name.EndsWith("_Light") && !t.name.EndsWith("_Sign"))
+                {
+                    var port = new PortPart { Index = info.Port, Root = t, Receiver = root.InverseTransformPoint(t.position) };
+                    port.Angle = Mathf.Atan2(port.Receiver.x, port.Receiver.z) * Mathf.Rad2Deg;
+                    ports.Add(port);
+                }
+                else if (t.name.StartsWith("SE_Leg_") && !t.name.Contains("_Inner") && !t.name.Contains("_Foot"))
+                {
+                    var inner = Part(t.name + "_Inner");
+                    var foot = Part(t.name + "_Foot");
+                    // The pad follows the end of the stretched tube by position only, so it must not inherit the stretch.
+                    if (foot && inner && foot.parent == inner) foot.SetParent(t, true);
+                    var innerInfo = inner ? inner.GetComponent<ModelPart>() : null;
+                    legs.Add((t, inner, foot, innerInfo && innerInfo.Length > 0 ? innerInfo.Length : 2.4f));
+                }
+            }
+            slots.Sort((a, b) => a.Index.CompareTo(b.Index));
+            ports.Sort((a, b) => a.Index.CompareTo(b.Index));
+            foreach (var port in ports)
+            {
+                port.Sign = Part($"SE_Port_{port.Index:00}_Sign");
+                Collect(Part($"SE_Port_{port.Index:00}_Ring"), port.Rings);
+                Collect(Part($"SE_Port_{port.Index:00}_Light"), port.Lights);
+                var proxy = Part($"COL_Port_{port.Index:00}");
+                port.Collider = proxy ? proxy.GetComponent<Collider>() : null;
+            }
+        }
+
+        private static void Collect(Transform owner, List<Renderer> list)
+        {
+            if (!owner) return;
+            list.AddRange(owner.GetComponentsInChildren<Renderer>(true));
+        }
+
+        /// <summary>Port of a container plot (same index), or null.</summary>
+        public PortPart PortOf(int slotIndex)
+        {
+            foreach (var port in ports) if (port.Index == slotIndex) return port;
+            return null;
         }
 
         private Transform Part(string name) => parts.TryGetValue(name, out var t) ? t : null;
@@ -229,7 +349,8 @@ namespace PlanetHarvest.Logistics
         {
             float time = Time.time;
             if (crownRing) crownRing.Rotate(0, 25 * deltaTime, 0, Space.Self);
-            float blink = Mathf.Repeat(time, 1.6f) < .25f ? ModelLibrary.GlowStrength * 1.4f : .35f;
+            float blink = Alarm ? (Mathf.Repeat(time, .5f) < .25f ? ModelLibrary.GlowStrength * 1.8f : .2f)
+                : Mathf.Repeat(time, 1.6f) < .25f ? ModelLibrary.GlowStrength * 1.4f : .35f;
             foreach (var (renderer, slot) in beaconGlow)
             {
                 renderer.GetPropertyBlock(block, slot);
@@ -257,18 +378,26 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Lays the bridge from the connector over straight and ramp to the ground. Every hinge pitches by the planet
+        /// Lays every ramp from its connector over straight and ramp to the ground. Every hinge pitches by the planet
         /// curvature at its position plus a common extra pitch solved by bisection so the ramp foot touches the ground
         /// (plan_chain in se_render.py, here against the real terrain). Supports stand radially under the hinges and are
         /// stretched to the ground. <paramref name="groundBelow"/> returns the ground point below a world point.
         /// </summary>
         public void LayBridge(Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
         {
-            if (!straight || !ramp) return;
+            foreach (var set in ramps) Lay(set, planetCentre, groundBelow);
+        }
+
+        private void Lay(RampSet set, Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
+        {
+            // The rear ramp is the main ramp turned by its yaw around the tower axis: solve in the ramp's own frame.
+            Quaternion yaw = Quaternion.Euler(0, set.Yaw, 0), unyaw = Quaternion.Inverse(yaw);
+            var straightPart = set.Straight;
+            var rampPart = set.Ramp;
             float radius = Vector3.Distance(root.position, planetCentre);
             float s = SpaceElevatorModel.Scale;
-            Vector3 j1 = straight.localPosition;
-            var straightInfo = straight.GetComponent<ModelPart>();
+            Vector3 j1 = unyaw * straightPart.localPosition;
+            var straightInfo = straightPart.GetComponent<ModelPart>();
             float length = straightInfo && straightInfo.Length > 0 ? straightInfo.Length : 8 * s;
             Vector3 rampVector = new Vector3(0, -3.6f, 10.4f) * s;
             float Beta(Vector3 p) => Mathf.Atan2(p.z, p.y + radius);
@@ -284,11 +413,12 @@ namespace PlanetHarvest.Logistics
             }
             float Clearance()
             {
-                Vector3 world = root.TransformPoint(end);
+                Vector3 world = root.TransformPoint(yaw * end);
                 var ground = groundBelow(world);
                 if (ground == null) return 1;
-                // The ramp lip is ~0.33 m thick: its underside sinks 0.22 m so the walking surface meets the ground flush.
-                return Vector3.Distance(world, planetCentre) - Vector3.Distance(ground.Value, planetCentre) + .22f;
+                // The ramp lip is ~0.6 m thick (model scale 1): its underside sinks 0.4 m so the walking surface meets the
+                // ground flush.
+                return Vector3.Distance(world, planetCentre) - Vector3.Distance(ground.Value, planetCentre) + .4f * s;
             }
             for (int i = 0; i < 40; i++)
             {
@@ -297,35 +427,70 @@ namespace PlanetHarvest.Logistics
                 if (Clearance() > 0) lo = mid; else hi = mid;
             }
             Run((lo + hi) * .5f);
-            BridgeDownPitch = p2 * Mathf.Rad2Deg;
-            straight.localRotation = Quaternion.Euler(p1 * Mathf.Rad2Deg, 0, 0);
-            ramp.localPosition = j2;
-            ramp.localRotation = Quaternion.Euler(p2 * Mathf.Rad2Deg, 0, 0);
-            BridgeFoot = root.TransformPoint(end);
-            if (support) StandSupport(support, j2, planetCentre, groundBelow);
+            set.DownPitch = p2 * Mathf.Rad2Deg;
+            // Model parts of the rear ramp carry the yaw in their meshes (rotation 0): pitch about the ramp's own axis.
+            straightPart.localRotation = yaw * Quaternion.Euler(p1 * Mathf.Rad2Deg, 0, 0) * unyaw;
+            rampPart.localPosition = yaw * j2;
+            rampPart.localRotation = yaw * Quaternion.Euler(p2 * Mathf.Rad2Deg, 0, 0) * unyaw;
+            set.Foot = root.TransformPoint(yaw * end);
+            if (set.Support) StandSupport(set.Support, set.Support, yaw * j2, planetCentre, groundBelow);
             // A second support under the first hinge when the connector end hangs high above the ground.
-            Vector3 hinge = root.TransformPoint(j1);
+            Vector3 hinge = root.TransformPoint(yaw * j1);
             var below = groundBelow(hinge);
-            if (support && below != null && Vector3.Distance(hinge, below.Value) > 1.2f)
+            if (set.Support && below != null && Vector3.Distance(hinge, below.Value) > 1.2f)
             {
-                if (!extraSupport)
+                if (!set.ExtraSupport)
                 {
-                    extraSupport = UnityEngine.Object.Instantiate(support.gameObject, support.parent).transform;
-                    extraSupport.name = "SE_Bridge_Support (Gelenk 1)";
+                    set.ExtraSupport = UnityEngine.Object.Instantiate(set.Support.gameObject, set.Support.parent).transform;
+                    set.ExtraSupport.name = set.Prefix + "_Support (Gelenk 1)";
                     // The copy shows the full-detail mesh only; LOD children of the original stay with the LODGroup.
-                    foreach (Transform child in extraSupport.Cast()) if (child.name.Contains("_LOD")) UnityEngine.Object.Destroy(child.gameObject);
+                    foreach (Transform child in set.ExtraSupport.Cast()) if (child.name.Contains("_LOD")) UnityEngine.Object.Destroy(child.gameObject);
                 }
-                StandSupport(extraSupport, j1, planetCentre, groundBelow);
+                StandSupport(set.ExtraSupport, set.Support, yaw * j1, planetCentre, groundBelow);
             }
         }
 
-        private void StandSupport(Transform leg, Vector3 hinge, Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
+        /// <summary>
+        /// Telescopic legs: each inner tube (pivot at its top) is stretched along the platform's down axis to the ground
+        /// below its foot; the pad follows. Returns the share of legs that reach solid ground within their travel.
+        /// </summary>
+        public float StandLegs(Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow, float maxLength = 60)
+        {
+            if (legs.Count == 0) return 1;
+            int grounded = 0;
+            foreach (var (sleeve, inner, foot, length) in legs)
+            {
+                if (!inner) continue;
+                Vector3 top = inner.position;
+                var ground = groundBelow(top);
+                float needed = ground != null ? Vector3.Distance(top, ground.Value) + .3f : length;
+                if (ground != null && needed <= maxLength) grounded++;
+                float stretch = Mathf.Clamp(needed, .3f, maxLength) / Mathf.Max(.01f, length);
+                inner.localScale = new Vector3(1, stretch, 1);
+                if (foot)
+                {
+                    // The pad sits at the end of the tube in the platform frame.
+                    Vector3 end = inner.position - root.up * Mathf.Clamp(needed, .3f, maxLength);
+                    foot.position = end;
+                }
+            }
+            return grounded / (float)legs.Count;
+        }
+
+        /// <summary>World positions of the leg tops (ground probes of the lowering rule).</summary>
+        public void LegTops(List<Vector3> into)
+        {
+            into.Clear();
+            foreach (var (_, inner, _, _) in legs) if (inner) into.Add(inner.position);
+        }
+
+        private void StandSupport(Transform leg, Transform model, Vector3 hinge, Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
         {
             Vector3 world = root.TransformPoint(hinge);
             Vector3 up = (world - planetCentre).normalized;
             leg.position = world;
             leg.rotation = Quaternion.FromToRotation(root.up, up) * root.rotation;
-            var info = support.GetComponent<ModelPart>();
+            var info = model.GetComponent<ModelPart>();
             float reach = info ? -info.Bounds.min.y : 4.6f;
             var ground = groundBelow(world);
             float needed = ground != null ? Vector3.Distance(world, ground.Value) + .25f : reach;

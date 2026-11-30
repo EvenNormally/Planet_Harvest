@@ -121,7 +121,7 @@ namespace PlanetHarvest.Tests
         public void ElevatorSinkFillsTheMatchingContainerAndBacksUpDuringFlight()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            var sink = new ElevatorBeamSink(freight);
+            var sink = new PortSink(freight) { Material = MaterialId.IronOre };
             var chain = Chain(1);
             chain.Hopper.TryAdd(MaterialId.IronOre, 6 * Unit);
             // The iron container holds 4 m³: the fourth lump fills it, the load moves into the cabin and the container is free again.
@@ -137,6 +137,99 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(4 * Unit, freight.Delivered(MaterialId.IronOre));
             Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount);
             Assert.AreEqual(0, chain.LumpCount);
+        }
+
+        [Test]
+        public void PortSinkTakesOnlyItsOwnMaterialAndBooksEveryLumpOnce()
+        {
+            var freight = new EarthFreight(TestFreight.Act1());
+            var stonePort = new PortSink(freight) { Material = MaterialId.Stone };
+            var ironPort = new PortSink(freight) { Material = MaterialId.IronOre };
+            var stoneChain = Chain(1);
+            var ironChain = Chain(1);
+            stoneChain.Hopper.TryAdd(MaterialId.Stone, 3 * Unit);
+            ironChain.Hopper.TryAdd(MaterialId.IronOre, 2 * Unit);
+            for (int i = 0; i < 40; i++)
+            {
+                stoneChain.Advance(.5f, stonePort);
+                ironChain.Advance(.5f, ironPort);
+            }
+            Assert.AreEqual(3 * Unit, freight.Container(MaterialId.Stone).Amount);
+            Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount);
+            Assert.AreEqual(0, stoneChain.LumpCount + ironChain.LumpCount);
+            // A foreign lump at a port is refused and waits (no loss, no double booking).
+            var wrong = Chain(1);
+            wrong.Hopper.TryAdd(MaterialId.Soil, Unit);
+            for (int i = 0; i < 10; i++) wrong.Advance(.5f, stonePort);
+            Assert.IsTrue(wrong.Blocked);
+            Assert.AreEqual(Unit, wrong.Lane.Amount + wrong.Hopper.Amount);
+            Assert.AreEqual(0, freight.Container(MaterialId.Soil).Amount);
+        }
+
+        [Test]
+        public void MigratedChainTakesThePortOfItsSingleMaterialWhenInReach()
+        {
+            var program = TestFreight.Act1();
+            var chain = Chain(2);
+            chain.Hopper.TryAdd(MaterialId.Stone, 2 * Unit);
+            var state = chain.Capture();
+            int stonePort = program.IndexOf(MaterialId.Stone) + 1;
+            Assert.AreEqual(stonePort, BeamNetwork.MigratedPort(state, program, port => true));
+            Assert.AreEqual(0, BeamNetwork.MigratedPort(state, program, port => false), "Out of reach: stays unconnected");
+            var mixed = Chain(2);
+            mixed.Hopper.TryAdd(MaterialId.Stone, 2 * Unit);
+            mixed.Hopper.TryAdd(MaterialId.Soil, Unit);
+            Assert.AreEqual(0, BeamNetwork.MigratedPort(mixed.Capture(), program, port => true), "Mixed leftovers would block a port");
+            Assert.AreEqual(0, BeamNetwork.MigratedPort(Chain(2).Capture(), program, port => true), "Empty chain: no guess");
+        }
+
+        [Test]
+        public void VersionNineChainBecomesTheFirstLineOfVersionTen()
+        {
+            var chain = Chain(2);
+            chain.Hopper.TryAdd(MaterialId.Stone, Unit);
+            var state = new PlanetHarvest.Core.ExpeditionSnapshot
+            {
+                version = 9,
+                logistics = new BeamNetworkSnapshot
+                {
+                    nodes = new[] { Vector3.one, Vector3.one * 2, Vector3.one * 3 }, yaws = new float[3], foundations = new float[3],
+                    chain = chain.Capture()
+                }
+            };
+            state.Upgrade(TestFreight.Act1());
+            Assert.AreEqual(PlanetHarvest.Core.ExpeditionSnapshot.CurrentVersion, state.version);
+            Assert.AreEqual(1, state.logistics.lines.Length);
+            Assert.AreEqual(3, state.logistics.lines[0].nodes.Length);
+            Assert.AreEqual(-1, state.logistics.lines[0].port, "Assigned on load");
+            Assert.AreEqual(0, state.logistics.active);
+            Assert.IsEmpty(state.logistics.nodes);
+            Assert.AreEqual(Unit, BeamNetwork.Holding(state.logistics, MaterialId.Stone), "Balance keeps the hopper content");
+            // JSON round trip of the new layout.
+            var copy = JsonUtility.FromJson<PlanetHarvest.Core.ExpeditionSnapshot>(JsonUtility.ToJson(state));
+            Assert.AreEqual(3, copy.logistics.lines[0].nodes.Length);
+            Assert.AreEqual(-1, copy.logistics.lines[0].port);
+        }
+
+        [Test]
+        public void SnapshotValidationRejectsTwoChainsOnOnePort()
+        {
+            var settings = ScriptableObject.CreateInstance<BeamSettings>();
+            try
+            {
+                BeamLineSnapshot Line(int port) => new BeamLineSnapshot
+                {
+                    nodes = new[] { Vector3.one, Vector3.one * 2 }, yaws = new float[2], foundations = new float[2], port = port,
+                    chain = Chain(1).Capture()
+                };
+                var ok = new BeamNetworkSnapshot { lines = new[] { Line(1), Line(2) }, active = -1 };
+                BeamNetwork.Validate(ok, settings, 150, 17);
+                var doubled = new BeamNetworkSnapshot { lines = new[] { Line(2), Line(2) }, active = -1 };
+                Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(doubled, settings, 150, 17));
+                var outside = new BeamNetworkSnapshot { lines = new[] { Line(30) }, active = -1 };
+                Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(outside, settings, 150, 17));
+            }
+            finally { Object.DestroyImmediate(settings); }
         }
     }
 }

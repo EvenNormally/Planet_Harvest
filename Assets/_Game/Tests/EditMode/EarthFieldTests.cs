@@ -14,9 +14,9 @@ namespace PlanetHarvest.Tests
             var b = new EarthPlanetField(7219);
             var other = new EarthPlanetField(-31);
             int different = 0;
-            for (int x = -33; x <= 33; x += 3)
-            for (int y = -33; y <= 33; y += 3)
-            for (int z = -33; z <= 33; z += 3)
+            for (int x = -123; x <= 123; x += 6)
+            for (int y = -123; y <= 123; y += 6)
+            for (int z = -123; z <= 123; z += 6)
             {
                 var p = new Vector3(x, y, z) + Vector3.one * 0.5f;
                 b.MaterialAt(-p);
@@ -32,9 +32,9 @@ namespace PlanetHarvest.Tests
         {
             var field = new EarthPlanetField(7219);
             int soil = 0, stone = 0, iron = 0, copper = 0, quartz = 0, caveAir = 0;
-            for (int x = -field.Extent; x <= field.Extent; x += 2)
-            for (int y = -field.Extent; y <= field.Extent; y += 2)
-            for (int z = -field.Extent; z <= field.Extent; z += 2)
+            for (int x = -field.Extent; x <= field.Extent; x += 3)
+            for (int y = -field.Extent; y <= field.Extent; y += 3)
+            for (int z = -field.Extent; z <= field.Extent; z += 3)
             {
                 Vector3 p = new Vector3(x, y, z) + Vector3.one * 0.5f;
                 var material = field.MaterialAt(p);
@@ -42,16 +42,17 @@ namespace PlanetHarvest.Tests
                 switch (material)
                 {
                     case MaterialId.None: if (depth > 3) caveAir++; break;
-                    case MaterialId.Soil: Assert.That(depth, Is.InRange(0f, 2f)); soil++; break;
-                    case MaterialId.Stone: Assert.Greater(depth, 2f); stone++; break;
+                    case MaterialId.Soil: Assert.That(depth, Is.InRange(0f, 3f)); soil++; break;
+                    case MaterialId.Stone: Assert.Greater(depth, .3f); stone++; break;
                     case MaterialId.IronOre: Assert.GreaterOrEqual(depth, 7f); iron++; break;
                     case MaterialId.CopperOre: Assert.Greater(depth, 2f); copper++; break;
                     case MaterialId.Quartz: Assert.Greater(depth, 2f); quartz++; break;
                     case MaterialId.Crystal: Assert.Greater(depth, 2f); break;
-                    // Generator 4: metals only in the rock zone, the core at the centre.
-                    case MaterialId.Gold: case MaterialId.Titanium: case MaterialId.AlienAlloy:
-                        Assert.Greater(depth, EarthPlanetField.RockZoneDepth); break;
-                    case MaterialId.CoreMaterial: Assert.Less(p.magnitude, EarthPlanetField.CoreRadius); break;
+                    // Generator 5: metals in act order below their depth band, the core at the centre.
+                    case MaterialId.Titanium: Assert.Greater(depth, EarthPlanetField.TitaniumDepth); break;
+                    case MaterialId.Gold: Assert.Greater(depth, EarthPlanetField.GoldDepth); break;
+                    case MaterialId.AlienAlloy: Assert.Greater(depth, EarthPlanetField.AlienDepth); break;
+                    case MaterialId.CoreMaterial: Assert.Less(p.magnitude, field.CoreRadius); break;
                     default: Assert.Fail(material.ToString()); break;
                 }
             }

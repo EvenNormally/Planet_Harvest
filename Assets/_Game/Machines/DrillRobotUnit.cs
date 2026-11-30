@@ -171,10 +171,9 @@ namespace PlanetHarvest.Machines
 
         private void Unload()
         {
-            if (!Robot.Placed || Robot.Hopper.Amount == 0 || beams == null || !beams.HasHopper) return;
-            if (Vector3.Distance(body.position, beams.Orb(0)) > Settings.UnloadRange) return;
-            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
-                Robot.Hopper.TransferTo(beams.Chain.Hopper, (MaterialId)m);
+            // Each nearby hopper takes the material of its port; the rest waits in the robot.
+            if (!Robot.Placed || Robot.Hopper.Amount == 0 || beams == null) return;
+            beams.Feed(Robot.Hopper, body.position, Settings.UnloadRange);
         }
 
         private void BuildBody()

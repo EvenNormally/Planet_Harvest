@@ -32,6 +32,8 @@ namespace PlanetHarvest.Mining
         public bool HasTarget { get; private set; }
         public float Yaw { get; private set; }
         public bool Snap { get; private set; } = true;
+        /// <summary>Beam port the player aims at (or the mast preview would connect to); 0 = none.</summary>
+        public int AimedPort { get; private set; }
         /// <summary>Aimed ground point and normal of the current preview (world).</summary>
         public Vector3 Target { get; private set; }
         public Vector3 TargetNormal { get; private set; }
@@ -55,6 +57,8 @@ namespace PlanetHarvest.Mining
         {
             Active = BuildChoice.None;
             HasTarget = false;
+            AimedPort = 0;
+            if (miner && miner.Beams) miner.Beams.PreviewPort = 0;
             if (ghost) ghost.Hide();
         }
 
@@ -73,8 +77,13 @@ namespace PlanetHarvest.Mining
                 if (!HasTarget) return Localization.Text("place.noGround");
                 if (!Preview.Valid) return Localization.Format(Preview.Reason, Preview.Argument);
                 if (Active != BuildChoice.Beam || !miner.Beams.HasHopper) return Localization.Text("place.ok");
-                return miner.Beams.ReachesIntake(Preview.Pose.position) ? Localization.Text("build.intakeLink")
-                    : Localization.Format("build.intakeDistance", Vector3.Distance(miner.Beams.MastEmitter(Preview.Pose.position), miner.Beams.IntakePoint), miner.Beams.Settings.Range);
+                var beams = miner.Beams;
+                int port = beams.BestPort(Preview.Pose.position, beams.Active, AimedPort, out string problem, out float distance);
+                if (port > 0) return Localization.Format("build.portLink", beams.PortMaterial(port).Name());
+                if (problem != null) return Localization.Format("build.portUnusable", Localization.Text(problem));
+                return distance < float.MaxValue
+                    ? Localization.Format("build.portDistance", distance, beams.PortRange)
+                    : Localization.Text("place.ok");
             }
         }
 
@@ -122,13 +131,23 @@ namespace PlanetHarvest.Mining
         {
             var view = miner.View.transform;
             HasTarget = false;
+            AimedPort = 0;
+            miner.Beams.PreviewPort = 0;
             bool mast = Active == BuildChoice.Beam && miner.Beams.HasHopper;
-            bool hitSomething = Physics.Raycast(view.position, view.forward, out var hit, EarthMining.BuildReach, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            // Ports sit high on the platform rim: look further for them than for the ground.
+            bool hitSomething = Physics.Raycast(view.position, view.forward, out var hit, mast ? PortAimReach : EarthMining.BuildReach,
+                ~(1 << 2), QueryTriggerInteraction.Ignore);
+            int port = mast && hitSomething ? PortOf(hit.collider) : 0;
+            if (port == 0 && hitSomething && hit.distance > EarthMining.BuildReach) hitSomething = false;
             airTarget = !hitSomething && mast;
             if (!hitSomething && !airTarget) return;
-            if (mast && hitSomething && hit.collider.GetComponentInParent<Logistics.ElevatorIntake>())
+            if (port > 0)
             {
-                Preview = miner.Beams.PlanIntakeMast(view.position, EarthMining.BuildReach, Yaw, out var site, out var siteNormal);
+                // Aiming at a port snaps the mast onto a free site in front of it (Weiterentwicklung von PlanIntakeMast).
+                AimedPort = port;
+                miner.Beams.PreviewPort = port;
+                Preview = miner.Beams.PlanPortMast(port, view.position + view.forward * EarthMining.BuildReach, view.position,
+                    EarthMining.BuildReach, Yaw, out var site, out var siteNormal);
                 Target = site;
                 TargetNormal = siteNormal;
                 HasTarget = true;
@@ -142,6 +161,21 @@ namespace PlanetHarvest.Mining
             TargetNormal = normal;
             HasTarget = true;
             Preview = Plan(target, Yaw, normal, view.position, EarthMining.BuildReach);
+            if (mast && Preview.Valid) miner.Beams.PreviewPort = miner.Beams.BestPort(Preview.Pose.position, miner.Beams.Active, 0, out _, out _);
+        }
+
+        /// <summary>How far the build ray looks for a beam port on the platform rim.</summary>
+        public const float PortAimReach = 24;
+
+        /// <summary>Port index of a collider (COL_Port_XX or anything under SE_Port_XX), 0 for anything else.</summary>
+        private static int PortOf(Collider collider)
+        {
+            for (var t = collider.transform; t; t = t.parent)
+            {
+                var part = t.GetComponent<Art.ModelPart>();
+                if (part && part.Port > 0) return part.Port;
+            }
+            return 0;
         }
 
         /// <summary>Same evaluation the host runs for a guest request.</summary>
@@ -189,8 +223,9 @@ namespace PlanetHarvest.Mining
                 {
                     ghost.Circle(miner.Beams.LastFoot, miner.Beams.Settings.Range, centre);
                     Vector3 foot = Preview.Pose.position;
+                    int port = Preview.Valid ? miner.Beams.BestPort(foot, miner.Beams.Active, AimedPort, out _, out _) : 0;
                     ghost.Link(miner.Beams.Orb(miner.Beams.MastCount), miner.Beams.MastEmitter(foot),
-                        Preview.Valid && miner.Beams.ReachesIntake(foot) ? miner.Beams.IntakePoint : (Vector3?)null);
+                        port > 0 ? miner.Beams.PortPoint(port) : (Vector3?)null);
                 }
                 else
                 {
@@ -210,7 +245,7 @@ namespace PlanetHarvest.Mining
             var view = miner.View.transform;
             if (miner.Crew.IsGuest)
             {
-                miner.Crew.RequestPlacement(Active == BuildChoice.Robot ? "robot_place" : airTarget ? "build_air" : "build", Target, Yaw, TargetNormal);
+                miner.Crew.RequestPlacement(Active == BuildChoice.Robot ? "robot_place" : airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
                 miner.Notify(Localization.Text("place.sentToHost"));
                 return;
             }
@@ -218,9 +253,13 @@ namespace PlanetHarvest.Mining
                 : miner.Beams.HasHopper ? Localization.Format("build.mast", miner.Beams.MastCount + 1) : Localization.Text("build.hopper");
             bool built = Active == BuildChoice.Robot
                 ? miner.Robot.TryPlace(Target, out var reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach)
-                : miner.Beams.TryBuild(Target, miner.Elevator.Freight, out reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget);
+                : miner.Beams.TryBuild(Target, miner.Elevator.Freight, out reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget, AimedPort);
             if (!built) { miner.Notify(reason); return; }
-            miner.Notify(Active == BuildChoice.Robot ? Localization.Text("build.robotPlaced") : miner.Beams.Connected ? Localization.Text("build.liftConnected") : Localization.Format("build.built", name));
+            var line = miner.Beams.StatusLine;
+            bool linked = Active == BuildChoice.Beam && line != null && line.MastCount > 0 && miner.Beams.IsConnected(line) && miner.Beams.Active == null;
+            miner.Notify(Active == BuildChoice.Robot ? Localization.Text("build.robotPlaced")
+                : linked ? Localization.Format("build.portConnected", miner.Beams.PortMaterial(line.Port).Name())
+                : Localization.Format("build.built", name));
             // The robot is a single machine; the beam chain usually grows mast by mast, so its mode stays open.
             if (Active == BuildChoice.Robot) Cancel();
         }

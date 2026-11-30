@@ -13,7 +13,7 @@ namespace PlanetHarvest.Planets.Placement
     public sealed class PlacementCatalog : ScriptableObject
     {
         [SerializeField] private PlacementFootprint elevatorBase = new PlacementFootprint("Space Elevator", FootprintShape.Circle,
-            new Vector2(15.4f, 15.4f), maxSlope: 18, maxFoundation: 8, clearance: 0, sink: .1f, bodyHeight: 3,
+            new Vector2(35f, 35f), maxSlope: 18, maxFoundation: 8, clearance: 0, sink: .1f, bodyHeight: 3,
             underground: UndergroundRule.KeepWithSupports);
         [SerializeField] private PlacementFootprint teleportPad = new PlacementFootprint("Teleporter", FootprintShape.Rectangle,
             new Vector2(2.9f, 2.9f), maxSlope: 20, maxFoundation: 1.8f, clearance: 30, bodyHeight: 1,

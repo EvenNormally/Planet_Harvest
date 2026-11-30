@@ -128,9 +128,8 @@ namespace PlanetHarvest.Logistics
             if (!Replica)
             {
                 Pump.Advance(Time.deltaTime);
-                if (Pump.Tank.Amount > 0 && beams != null && beams.HasHopper &&
-                    Vector3.Distance(transform.position, beams.Orb(0)) <= Settings.UnloadRange)
-                    Pump.Tank.TransferTo(beams.Chain.Hopper, MaterialId.Water);
+                // Water goes into a nearby hopper whose chain feeds the water port.
+                if (Pump.Tank.Amount > 0 && beams != null) beams.Feed(Pump.Tank, transform.position, Settings.UnloadRange);
             }
             Animate();
         }

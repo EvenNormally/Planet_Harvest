@@ -7,7 +7,8 @@ namespace PlanetHarvest.Audio
     public sealed class ExpeditionAudio : MonoBehaviour
     {
         private AudioSource source;
-        private AudioClip drill, launch, arrival;
+        private AudioClip drill, launch, arrival, siren;
+        private float nextSiren;
         private MaterialId lastFlight;
         private bool returning;
         private EarthMining miner;
@@ -20,6 +21,7 @@ namespace PlanetHarvest.Audio
             drill = Tone("Bohrkontakt", .14f, 195, 72, .45f);
             launch = Tone("Liftstart", .54f, 82, 380, .08f);
             arrival = Tone("Orbitbestätigung", .26f, 475, 760, 0);
+            siren = Tone("Plattformsirene", .6f, 540, 820, 0);
         }
 
         public void Contact(MaterialId material)
@@ -43,6 +45,13 @@ namespace PlanetHarvest.Audio
             }
             lastFlight = freight.Flying;
             returning = freight.Returning;
+            // Siren while the platform warns and sinks.
+            if (miner.Elevator.PlatformAlarm && Time.time >= nextSiren)
+            {
+                nextSiren = Time.time + .9f;
+                source.pitch = 1;
+                source.PlayOneShot(siren, .22f);
+            }
         }
 
         private static AudioClip Tone(string name, float seconds, float start, float end, float grit)
@@ -69,6 +78,7 @@ namespace PlanetHarvest.Audio
             Destroy(drill);
             Destroy(launch);
             Destroy(arrival);
+            Destroy(siren);
         }
     }
 }

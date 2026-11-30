@@ -13,7 +13,8 @@ namespace PlanetHarvest.Station
     /// </summary>
     public sealed class StationHologram : MonoBehaviour
     {
-        public const int Block = 3;
+        /// <summary>Cells per hologram block: 3 on small planets, coarser on large ones (about 35³ blocks at most).</summary>
+        public int Block { get; private set; } = 3;
         public const float GlobeRadius = .62f;
         private VoxelData data;
         private Mesh mesh;
@@ -35,6 +36,7 @@ namespace PlanetHarvest.Station
             var renderer = gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+            Block = Mathf.Max(3, Mathf.CeilToInt(data.Radius / 18f));
             transform.localScale = Vector3.one * (GlobeRadius / Mathf.Max(1, data.Radius));
             Rebuild();
         }

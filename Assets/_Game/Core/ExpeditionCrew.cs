@@ -221,6 +221,8 @@ namespace PlanetHarvest.Core
                 guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
                     otherLocation),
                 stationPhase = miner.Hub.Phase,
+                // Mid-sink saves and joins use the target depth: loading lands there directly.
+                platformDrop = miner.Elevator.PlatformTarget,
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
@@ -255,6 +257,7 @@ namespace PlanetHarvest.Core
             else if (full) miner.Hub.SetPhase(state.stationPhase);
             miner.Elevator.Freight.Restore(state.freight);
             if (full) miner.Elevator.SnapContainers();
+            if (full || guest) miner.Elevator.RestorePlatform(state.platformDrop, full);
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
             miner.Pump.Pump.Restore(state.water);
@@ -315,10 +318,11 @@ namespace PlanetHarvest.Core
         /// Guest build request with the full pose: the host checks the same planet-local target, normal and yaw with
         /// the same placement call the guest preview used, and answers with a notice.
         /// </summary>
-        public void RequestPlacement(string kind, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        public void RequestPlacement(string kind, Vector3 worldTarget, float yaw, Vector3 worldNormal, int port = 0)
         {
             if (!link.Joined || !ready) return;
             var command = Pose(kind);
+            command.choice = port;
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
@@ -542,7 +546,7 @@ namespace PlanetHarvest.Core
             }
             float reach = p.kind == "cut" ? spec.Reach : EarthMining.InteractReach;
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, ~0, QueryTriggerInteraction.Ignore)) return;
-            if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper _)) miner.Beams.LoadHopper(otherPack);
+            if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(otherPack, hopper.Line);
             if (p.kind == "robot" && hit.collider.TryGetComponent(out Machines.DrillRobotMarker marker)) marker.Unit.Use(otherPack);
             if (p.kind == "pump" && hit.collider.TryGetComponent(out PumpStation pump)) pump.Use(otherPack);
 
@@ -569,11 +573,14 @@ namespace PlanetHarvest.Core
             if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
             int mast = miner.Beams.MastCount + 1;
             bool hopper = !miner.Beams.HasHopper;
+            var line = miner.Beams.Active;
+            // choice = port the guest aimed at (0 = none): the host connects to it when the mast reaches it.
             bool built = robot ? miner.Robot.TryPlace(world, out _, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                : miner.Beams.TryBuild(world, miner.Elevator.Freight, out _, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
+                : miner.Beams.TryBuild(world, miner.Elevator.Freight, out _, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air", p.choice);
             if (!built) Notice("place.credits", robot ? miner.Robot.Settings.Price : miner.Beams.NextPrice);
             else if (robot) Notice("build.robotPlaced");
-            else if (miner.Beams.Connected) Notice("build.liftConnected");
+            else if (line != null && line.Port > 0 && miner.Beams.IsConnected(line))
+                Notice("build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
             else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
         }
 
