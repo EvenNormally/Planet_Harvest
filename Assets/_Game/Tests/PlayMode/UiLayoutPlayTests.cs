@@ -53,6 +53,16 @@ namespace PlanetHarvest.Tests
             foreach (var spec in freight.Program.Materials) pack.TransferTo(new HarvestInventory(1000 * HarvestInventory.CubicMetre), spec.Id);
             for (int i = 0; i < count && i < freight.Program.Materials.Count; i++)
                 pack.TryAdd(freight.Program.Materials[i].Id, HarvestInventory.CubicMetre * (1 + i % 3));
+            // Late game: every tool owned and both buildings unlocked, so the hotbar holds its widest set.
+            bool late = count >= 12;
+            mining.Equipment.Tools.Restore(late ? Player.MiningTools.AllOwned : 1, Player.MiningTool.Pick);
+            // The landing contract stays done in every pass (buildings in the hotbar); toggling it would replay the
+            // contract celebration between screens.
+            state = freight.Capture();
+            state.deliveredByMaterial[(int)MaterialId.Soil] = 20 * HarvestInventory.CubicMetre;
+            state.deliveredByMaterial[(int)MaterialId.Stone] = 12 * HarvestInventory.CubicMetre;
+            state.rewardedContracts = 1;
+            freight.Restore(state);
         }
 
         [UnityTest]
@@ -136,8 +146,12 @@ namespace PlanetHarvest.Tests
             {
                 Localization.Language = previous;
                 mining.CloseMenu();
+                mining.Equipment.Tools.Restore(1, Player.MiningTool.Pick);
                 var state = mining.Elevator.Freight.Capture();
                 state.unlocked = savedMask;
+                state.deliveredByMaterial[(int)MaterialId.Soil] = 0;
+                state.deliveredByMaterial[(int)MaterialId.Stone] = 0;
+                state.rewardedContracts = 0;
                 mining.Elevator.Freight.Restore(state);
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 scaler.enabled = true;
@@ -205,7 +219,7 @@ namespace PlanetHarvest.Tests
             {
                 if (!Visible(label.rectTransform) || string.IsNullOrWhiteSpace(label.text)) continue;
                 label.ForceMeshUpdate();
-                if (label.isTextOverflowing)
+                if (label.isTextOverflowing || label.isTextTruncated)
                     failures.Add($"{state}: \"{Short(label.text)}\" ({Path(label.transform)}) is cut");
             }
             foreach (var rect in root.GetComponentsInChildren<RectTransform>())

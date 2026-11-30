@@ -93,6 +93,8 @@ namespace PlanetHarvest.UI
             hotbar = HotbarView.Create(card, UiKit.Font, "Inventar-Hotbar", new Vector2(20, 10));
             var bar = (RectTransform)hotbar.transform;
             bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.zero;
+            // Smaller than in the HUD, so nine tiles end before the key hints on the right.
+            bar.localScale = Vector3.one * .78f;
             footer = ScreenKit.KeyHint(card, 800, Height - 58, Width - 820, TextAlignmentOptions.MidlineRight);
             preview = InventoryPreview.Create(mining.Elevator ? mining.Elevator.Models : null);
             preview.transform.SetParent(transform, true);

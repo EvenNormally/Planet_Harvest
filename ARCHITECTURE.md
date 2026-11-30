@@ -51,7 +51,7 @@ radialen Planet-Hochachse mit Yaw, freier Himmel über dem Platz, Mehrpunktprobe
 Ausgleichsebene (Neigung, Rauheit), Fuß auf dem höchsten Kontakt minus Sinktiefe, Fundament bis unter den tiefsten Kontakt,
 danach die Regeln des Aufrufers. Ergebnis ist ein `PlacementResult` (Pose, Fundamenttiefe, Lokalisierungsschlüssel des
 Grundes). `PlanetPlacement` verbindet das mit der Szene: Terrain-Layer `Terrain` (nur Voxel-Chunks), Überlappung gegen alle
-anderen Layer, Schutzzonen (Elevator-Kernanker, Pad), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock), Wasser,
+anderen Layer, Schutzzonen (Elevator-Kernanker, Pad), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock, Containerring mit Laufweg), Wasser,
 und eine Standortsuche (`Site`) für vom Spiel gesetzte Objekte. Footprints liegen im `PlacementCatalog`
 (`ScriptableObjects/PlacementRules.asset`). Nutzer: Elevator, Teleporter-Pad, Pumpe, Sammeltrichter, Traktormasten,
 Bohrroboter, Fahrzeuge (Parken/Absteigen), Basis-Deko. `Grounding` baut nur noch das sichtbare Fundament einer bestätigten
@@ -66,9 +66,27 @@ liest die `ph_*`-Properties in `Art/ModelPart`, macht aus `COL_*` Collider (Keep
 LODGroup; LOD1/2-Teile hängen unter ihrem LOD0-Teil, Folgeteile (`ph_follows`) unter dem bewegten Teil.
 `SpaceElevatorRig` liest alle Maße aus dem Modell (Plattformradius, Deckhöhe, Kabinenweg, Keep-out-Zylinder, Einspeisung)
 und steuert Turmsegmente, Krone/Tether, Kabine mit Schranke, Leuchten, Rollen, Statusanzeigen und die Brücke (Port von
-`plan_chain` gegen das echte Gelände). `EarthElevator` verbindet das mit `EarthFreight`: Container stehen als Lager auf dem
-Deck (`ElevatorDeckLayout`), die Kabine fährt die Ladung mit `LegProgress`. Im Koop folgen Replikate allein dem
-synchronisierten Frachtzustand.
+`plan_chain` gegen das echte Gelände). `EarthElevator` verbindet das mit `EarthFreight`: Die Container stehen im
+Containerring am Boden (`ElevatorYardLayout`, rein geometrisch + Bodenprüfung auf dem Startgelände, 12 reservierte Plätze,
+je Platz Platzierungsregeln und Fundament), die Kabine fährt die Ladung mit `LegProgress` (erste 25 % = Beladung).
+`CargoStream` zeigt den Materialstrom Trichter → Container → Kabine aus beobachteten Zustandsänderungen. Im Koop folgen
+Replikate allein dem synchronisierten Frachtzustand.
+
+## Versand und Freischaltung (Progression)
+
+`EarthFreight` (rein, ohne Unity-Objekte): `Unload(pack)` sortiert einen Rucksack in die Container (Annahme-Trichter,
+Marker `ElevatorIntake`), `Load` lädt ein Material (E am Container, Traktorstrahl), `Ship`/`ShipContract` stellen Fahrten in
+die Warteschlange (Terminal, Marker `ShippingTerminal` am Turmfuß), `SetAutoShip` je Container; bei Abfahrt wandert die
+Containerladung in `CabinLoad`. `MaterialUnlocks` ist der einzige Freischaltungszustand (Bitmaske; Stufe = erster Auftrag,
+der ein Material verlangt, oder Entdeckung im Rucksack) für Container, Erzliste, Inventar, Versandmenü und Sortierung.
+Koop: Gast sendet `unload`, `load`, `ship` (Material oder −1 = Auftrag), `autoship`; der Host prüft Nähe (Trichter bzw.
+Plattform) und Freischaltung mit denselben Funktionen und synchronisiert den Frachtzustand. Spielstand Version 8.
+
+## Hotbar (Player)
+
+`Player/Hotbar` (rein) setzt die Kacheln aus Besitz und Freischaltung zusammen: Werkzeuge, Restscanner, Gebäude (nie
+Materialien). `FieldEquipment` hält Auswahl und Handmodelle, `EarthMining.UseHotbar` führt aus (ausrüsten, scannen,
+Baumodus über `BuildPlanner`).
 
 ## UI
 
@@ -76,6 +94,11 @@ synchronisierten Frachtzustand.
 passen bei jeder UI-Skalierung), `HudScaler` (HUD mindestens 1080×600 Layoutpixel), `SafeArea`, Tasten-Chips, Kontrast-
 Hilfen. Meldungen laufen über `EarthMining.Notify` in den `Toaster` (eigener Bereich). Alle sichtbaren Texte kommen aus
 `Localization` (Schlüssel) bzw. `Localization.Data` (Datentexte, Deutsch als Autorensprache).
+Vollbildmenüs im Stil von `Docs/Art/Referenzen/Referenz_Inventar.png` bauen auf `ScreenKit` auf (Panel mit Cyan-Rand,
+aktive Pille cyan, Fortschritt orange, Pips): `InventoryScreen` (vier Reiter, Raster, Detailkarte, `InventoryPreview` mit
+eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu` (Terminal), `BankMenu`. HUD-Bausteine: `OreList`
+(freigeschaltete Rohstoffe, ab 7 zweispaltig), `HotbarView` (HUD und Inventar). Icons kommen aus `IconLibrary`
+(`Editor/IconBaker` rendert sie aus den Blender-Modellen), Rückfall `IconKit`.
 
 ## Weitere Entwicklungsrichtung
 

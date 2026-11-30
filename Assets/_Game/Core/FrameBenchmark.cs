@@ -17,7 +17,9 @@ namespace PlanetHarvest.Core
         public const string Switch = "-ph-benchmark";
         /// <summary>Same measurement while standing in the orbital station (planet seen through the windows).</summary>
         public const string StationSwitch = "-ph-benchmark-station";
-        private static bool aboard;
+        /// <summary>Planet surface with the inventory open (3D crew preview renders every frame).</summary>
+        public const string InventorySwitch = "-ph-benchmark-inventory";
+        private static bool aboard, inventory;
         private const float WarmUp = 5, Duration = 20, DigInterval = .15f;
         private readonly List<float> frames = new List<float>(4096);
         private EarthMining mining;
@@ -31,7 +33,8 @@ namespace PlanetHarvest.Core
         {
             var args = System.Environment.GetCommandLineArgs();
             aboard = System.Array.Exists(args, a => a == StationSwitch);
-            if (!aboard && !System.Array.Exists(args, a => a == Switch)) return;
+            inventory = System.Array.Exists(args, a => a == InventorySwitch);
+            if (!aboard && !inventory && !System.Array.Exists(args, a => a == Switch)) return;
             DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
         }
 
@@ -45,7 +48,8 @@ namespace PlanetHarvest.Core
                 if (aboard) mining.ArriveAt(Station.CrewLocation.Station);
                 sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
             }
-            if (mining.Menu != FieldMenu.Closed) mining.CloseMenu();
+            if (inventory) { if (mining.Menu != FieldMenu.Inventory) mining.OpenMenu(FieldMenu.Inventory); }
+            else if (mining.Menu != FieldMenu.Closed) mining.CloseMenu();
             float elapsed = Time.unscaledTime - started;
             var view = Camera.main;
             if (view) view.transform.Rotate(0, 18 * Time.unscaledDeltaTime, 0, Space.Self);
@@ -98,13 +102,13 @@ namespace PlanetHarvest.Core
             text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
-            text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : "Planetenoberfläche")}");
+            text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : "Planetenoberfläche")}");
             text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m).");
             text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +
                 $"Median {Pct(.5f).ToString("F2", c)} · P95 {Pct(.95f).ToString("F2", c)} · P99 {Pct(.99f).ToString("F2", c)} · Max {Pct(1).ToString("F2", c)} ms");
             text.AppendLine($"Frames über 16,7 ms: {sorted.FindAll(f => f > 1000f / 60).Count}");
             text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
-            string path = Path.Combine(Application.persistentDataPath, aboard ? "benchmark-station.txt" : "benchmark.txt");
+            string path = Path.Combine(Application.persistentDataPath, aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt" : "benchmark.txt");
             File.WriteAllText(path, text.ToString());
             Debug.Log("[Benchmark] " + text);
             Application.Quit();

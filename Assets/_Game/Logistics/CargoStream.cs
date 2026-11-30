@@ -106,7 +106,8 @@ namespace PlanetHarvest.Logistics
                 if (!lump.gameObject.activeSelf) lump.gameObject.SetActive(true);
                 lump.position = position;
                 lump.rotation = Quaternion.Euler(now * 220 + i * 40, now * 160 + i * 70, 0);
-                lump.localScale = Vector3.one * (.55f * Mathf.Sin(Mathf.PI * Mathf.Lerp(.15f, 1, t)) + .1f);
+                // Samples are ~0.5 m models: grow to ~0.65 m in flight, shrink into the container.
+                lump.localScale = Vector3.one * (1.05f * Mathf.Sin(Mathf.PI * Mathf.Lerp(.15f, 1, t)) + .25f);
             }
         }
     }

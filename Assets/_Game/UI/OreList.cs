@@ -16,7 +16,7 @@ namespace PlanetHarvest.UI
     public sealed class OreList : MonoBehaviour
     {
         public const int CompactFrom = 7;
-        private const float RowHeight = 30, CompactHeight = 28, Width = 196, CompactWidth = 156, Spacing = 4;
+        private const float RowHeight = 30, CompactHeight = 28, Width = 196, CompactWidth = 186, Spacing = 4;
 
         private sealed class Row
         {
@@ -86,10 +86,11 @@ namespace PlanetHarvest.UI
                 row.Icon.rectTransform.anchoredPosition = new Vector2(8, -1);
                 row.Icon.rectTransform.sizeDelta = new Vector2(icon, icon);
                 row.Name.rectTransform.anchoredPosition = new Vector2(icon + 12, -2);
-                row.Name.rectTransform.sizeDelta = new Vector2(width - icon - 12 - 46, height - 4);
+                float amount = compact ? 30 : 38;
+                row.Name.rectTransform.sizeDelta = new Vector2(width - icon - 12 - amount - 8, height - 4);
                 row.Name.fontSizeMax = compact ? 13 : 14;
-                row.Amount.rectTransform.anchoredPosition = new Vector2(width - 46, -2);
-                row.Amount.rectTransform.sizeDelta = new Vector2(38, height - 4);
+                row.Amount.rectTransform.anchoredPosition = new Vector2(width - amount - 8, -2);
+                row.Amount.rectTransform.sizeDelta = new Vector2(amount, height - 4);
                 row.Marker.rectTransform.anchoredPosition = new Vector2(3, -5);
                 row.Marker.rectTransform.sizeDelta = new Vector2(4, height - 10);
             }

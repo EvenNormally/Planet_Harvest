@@ -341,6 +341,56 @@ namespace PlanetHarvest.Tests
             finally { InputSystem.RemoveDevice(pad); }
         }
 
+        [UnityTest]
+        public IEnumerator VersionSevenSaveLoadsIntoTheNewShipping()
+        {
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".gz");
+            try
+            {
+                yield return Load();
+                var mining = Object.FindFirstObjectByType<EarthMining>();
+                var freight = mining.Elevator.Freight;
+                // A version 7 world: stone in its container, a soil load "flying" (old layout: still in the container),
+                // copper in the backpack. Built from real terrain so the balance check of the load applies.
+                EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Stone, 4);
+                freight.Load(mining.Inventory, MaterialId.Stone);
+                EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Soil, 6);
+                freight.Load(mining.Inventory, MaterialId.Soil);
+                freight.Ship(MaterialId.Soil);
+                freight.Advance(.6f);
+                EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.CopperOre, 1);
+                mining.Crew.Save(path);
+                Assert.AreEqual(Localization.Text("crew.saved"), mining.Crew.Status);
+                var state = Core.ExpeditionSnapshot.Read(path);
+                state.version = 7;
+                state.freight.loadsByMaterial[(int)MaterialId.Soil] = state.freight.cabinLoad;
+                state.freight.cabinLoad = 0;
+                state.freight.queue = null;
+                state.freight.unlocked = 0;
+                state.freight.manualShipping = 0;
+                state.freight.arrivals = 0;
+                Core.ExpeditionSnapshot.Write(path, state);
+                mining.Crew.Load(path);
+                Assert.AreEqual(Localization.Text("crew.loaded"), mining.Crew.Status, "Version 7 loads");
+                Assert.AreEqual(MaterialId.Soil, freight.Flying);
+                Assert.AreEqual(6 * Unit, freight.CabinLoad, "The flying soil became the cabin load");
+                Assert.AreEqual(0, freight.Container(MaterialId.Soil).Amount);
+                Assert.AreEqual(4 * Unit, freight.Container(MaterialId.Stone).Amount);
+                Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.CopperOre), "Copper in the backpack is unlocked");
+                Assert.IsTrue(freight.AutoShip(MaterialId.Stone));
+                yield return null;
+                Assert.IsTrue(mining.Elevator.Slot(freight.Program.IndexOf(MaterialId.CopperOre)).gameObject.activeSelf);
+                Assert.IsFalse(mining.Elevator.Landing(MaterialId.CopperOre), "Loading shows containers without the landing");
+                yield return new WaitForSeconds(EarthFreight.LegSeconds + .3f);
+                Assert.AreEqual(6 * Unit, freight.Delivered(MaterialId.Soil));
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+                System.IO.File.Delete(path + ".bak");
+            }
+        }
+
         /// <summary>Books a delivery through containers and cabin (volume from a scratch pack, not from the terrain).</summary>
         private static void Deliver(EarthFreight freight, MaterialId material, int cubicMetres)
         {

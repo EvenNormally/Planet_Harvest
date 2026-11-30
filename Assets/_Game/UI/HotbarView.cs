@@ -14,7 +14,7 @@ namespace PlanetHarvest.UI
     /// </summary>
     public sealed class HotbarView : MonoBehaviour
     {
-        public const float Tile = 86, Step = 94;
+        public const float Tile = 94, Step = 102;
 
         private sealed class TileView
         {
@@ -114,10 +114,10 @@ namespace PlanetHarvest.UI
 
         private static string Caption(EarthMining mining, HotbarEntry entry) => entry.Kind switch
         {
-            HotbarKind.Tool => MiningTools.Spec(entry.Tool).Name,
+            HotbarKind.Tool => Localization.Text("hotbar.tool" + (int)entry.Tool),
             HotbarKind.Scanner => Localization.Text("hotbar.scanner"),
             _ => entry.Building == BuildChoice.Robot ? Localization.Text("build.robot")
-                : mining.Beams && mining.Beams.HasHopper ? Localization.Text("hotbar.mast") : Localization.Text("build.hopper")
+                : mining.Beams && mining.Beams.HasHopper ? Localization.Text("hotbar.mast") : Localization.Text("hotbar.hopper")
         };
 
         private static string Price(EarthMining mining, HotbarEntry entry)

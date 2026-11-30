@@ -112,6 +112,11 @@ namespace PlanetHarvest.UI
             // Hotbar
             ["hotbar.scanner"] = ("Scanner", "Scanner"),
             ["hotbar.mast"] = ("Traktormast", "Tractor mast"),
+            ["hotbar.hopper"] = ("Trichter", "Hopper"),
+            // Short tool names for the hotbar tiles (full names in the inventory and the bank).
+            ["hotbar.tool0"] = ("Handbohrer", "Hand drill"), ["hotbar.tool1"] = ("Laser", "Laser"),
+            ["hotbar.tool2"] = ("Handschuh", "Glove"), ["hotbar.tool3"] = ("Rüssel", "Trunk"),
+            ["hotbar.tool4"] = ("Plasma", "Plasma"), ["hotbar.tool5"] = ("Doppelrotor", "Twin rotor"),
             ["hotbar.price"] = ("{0} Cr", "{0} cr"),
             // Pump
             ["pump.bought"] = ("Pumpe gebaut", "Pump built"),

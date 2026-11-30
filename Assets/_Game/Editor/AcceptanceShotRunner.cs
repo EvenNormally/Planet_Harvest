@@ -32,9 +32,29 @@ namespace PlanetHarvest.Editor
         public static bool Busy => Steps.Count > 0;
         public static string Report { get; private set; } = string.Empty;
 
-        public static void Run()
+        /// <summary>Only the hopper stream shot (re-take after tuning).</summary>
+        public static void RunStream()
         {
             if (Busy || !Application.isPlaying) return;
+            Prepare();
+            var elevator = mining.Elevator;
+            var root = elevator.transform;
+            Vector3 deck = root.position + root.up * 1.6f;
+            Add(.2f, () =>
+            {
+                UiScreenshotRunner.SetGameViewSize(1920, 1080);
+                mining.CloseMenu();
+                Freeze(true);
+                foreach (var spec in elevator.Freight.Program.Materials) elevator.Freight.SetAutoShip(spec.Id, false);
+            });
+            StreamShot(elevator, root, deck);
+            Add(.2f, () => Freeze(false));
+            EditorApplication.update -= Tick;
+            EditorApplication.update += Tick;
+        }
+
+        private static void Prepare()
+        {
             Report = string.Empty;
             Directory.CreateDirectory(WorldFolder);
             Directory.CreateDirectory(UiFolder);
@@ -43,6 +63,29 @@ namespace PlanetHarvest.Editor
             body = mining.GetComponent<Rigidbody>();
             controller = mining.GetComponent<Player.RadialPlayer>();
             hud = mining.GetComponent<EarthHud>();
+        }
+
+        /// <summary>Above the bridge side of the ring, looking at the hopper while a mixed backpack is sorted.</summary>
+        private static void StreamShot(Logistics.EarthElevator elevator, Transform root, Vector3 deck)
+        {
+            World("versand_abladen_materialstrom", () =>
+            {
+                long unit = HarvestInventory.CubicMetre;
+                foreach (var spec in elevator.Freight.Program.Materials)
+                    if (elevator.Freight.Unlocks.IsUnlocked(spec.Id)) mining.Inventory.TryAdd(spec.Id, 2 * unit);
+                Vector3 intake = elevator.IntakePoint;
+                // Behind and above the hopper, looking over it towards the first containers next to the bridge.
+                Vector3 slot = elevator.Slot(0).position;
+                Vector3 mid = (intake + slot) * .5f;
+                Look(intake + (intake - slot).normalized * 6 + Up(intake) * 9, mid);
+                mining.UnloadAt(mining.Inventory);
+            }, .45f);
+        }
+
+        public static void Run()
+        {
+            if (Busy || !Application.isPlaying) return;
+            Prepare();
             var elevator = mining.Elevator;
             var root = elevator.transform;
             var freight = elevator.Freight;
@@ -94,13 +137,7 @@ namespace PlanetHarvest.Editor
                 mining.Inventory.TryAdd(MaterialId.IronOre, 3 * HarvestInventory.CubicMetre);
                 mining.Inventory.TryAdd(MaterialId.CopperOre, 2 * HarvestInventory.CubicMetre);
             });
-            World("versand_abladen_materialstrom", () =>
-            {
-                Vector3 intake = elevator.IntakePoint;
-                Vector3 dir = Quaternion.AngleAxis(25, root.up) * root.right;
-                Look(intake + dir * 12 + root.up * 7, Vector3.Lerp(intake, root.position + root.right * elevator.YardRadius, .6f));
-                mining.UnloadAt(mining.Inventory);
-            }, .35f);
+            StreamShot(elevator, root, deck);
             Add(.2f, () => Freeze(false));
             foreach (var lang in new[] { GameLanguage.German, GameLanguage.English })
             {
