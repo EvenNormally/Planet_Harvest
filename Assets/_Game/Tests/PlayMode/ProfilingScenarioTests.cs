@@ -139,7 +139,7 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(totalRemoved, 0);
                 Assert.Greater(hostSent, 0, "The host must stream terrain edits to the guest.");
                 var roundtrip = ExpeditionSnapshot.Read(savePath);
-                Assert.AreEqual(moon.Data.InitialCount - moon.Data.SolidCount, roundtrip.removed.Length);
+                Assert.AreEqual(moon.Data.InitialCount - moon.Data.SolidCount, roundtrip.Cells(moon).Length);
 
                 string report = Report(drills, interval, scale, frameMs, rebuildsPerFrame, rebuildMs, backlog, saves,
                     totalRemoved, drilling, hostSent, hostReceived, guestBytes);
@@ -160,15 +160,15 @@ namespace PlanetHarvest.Tests
 
         private static (int, long, long) MeasureSave(Voxel.VoxelPlanet moon, EarthMining miner, string path)
         {
-            // Same layout the crew writes; only the removed cells grow with the number of modifications.
+            // Same layout the crew writes (save version 9): only the chunk delta grows with the modifications.
             var state = new ExpeditionSnapshot
             {
-                version = ExpeditionSnapshot.CurrentVersion, world = moon.WorldKey,
-                removed = moon.Data.Removed.ToArray(), host = new MinerSnapshot(), guest = new MinerSnapshot(),
+                version = ExpeditionSnapshot.CurrentVersion, world = moon.WorldKey, removed = Array.Empty<Vector3Int>(),
+                terrain = Convert.ToBase64String(moon.Data.EncodeRemoved()), host = new MinerSnapshot(), guest = new MinerSnapshot(),
                 freight = miner.Elevator.Freight.Capture()
             };
             ExpeditionSnapshot.Write(path, state);
-            return (state.removed.Length, Encoding.UTF8.GetByteCount(JsonUtility.ToJson(state)), new FileInfo(path).Length);
+            return (moon.Data.RemovedCount, Encoding.UTF8.GetByteCount(JsonUtility.ToJson(state)), new FileInfo(path).Length);
         }
 
         private static string Report(Drill[] drills, float interval, float scale, List<float> frameMs, List<int> rebuilds,

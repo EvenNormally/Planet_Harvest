@@ -1,8 +1,12 @@
+using System.Collections.Generic;
 using PlanetHarvest.Mining;
 using UnityEngine;
 
 namespace PlanetHarvest.Planets
 {
+    /// <summary>What a box of cells contains, decided conservatively from field bounds (chunk storage).</summary>
+    public enum ChunkFill : byte { Air, Solid, Mixed }
+
     // Planet-local metres. Positive density is solid. The field has no mutable random state.
     public sealed class EarthPlanetField
     {
@@ -74,6 +78,32 @@ namespace PlanetHarvest.Planets
         }
 
         public float Depth(Vector3 p) => SurfaceRadius(p) - p.magnitude;
+
+        /// <summary>Conservative content of an axis-aligned box (planet-local metres).</summary>
+        public ChunkFill Classify(Vector3 min, Vector3 max)
+        {
+            Vector3 centre = (min + max) * .5f, half = (max - min) * .5f;
+            float near = new Vector3(Mathf.Max(0, Mathf.Abs(centre.x) - half.x), Mathf.Max(0, Mathf.Abs(centre.y) - half.y),
+                Mathf.Max(0, Mathf.Abs(centre.z) - half.z)).magnitude;
+            float far = new Vector3(Mathf.Abs(centre.x) + half.x, Mathf.Abs(centre.y) + half.y, Mathf.Abs(centre.z) + half.z).magnitude;
+            float highest = radius + amplitude + .5f, lowest = radius - amplitude - 4.1f;
+            if (near > highest) return ChunkFill.Air;
+            if (far < lowest - radius * .8f) return ChunkFill.Solid;
+            if (far >= lowest) return ChunkFill.Mixed;
+            float reach = half.magnitude;
+            foreach (var (a, b, r) in Carves())
+                if (Mathf.Sqrt(SegmentDistanceSquared(centre, a, b)) < reach + r + .5f) return ChunkFill.Mixed;
+            return ChunkFill.Solid;
+        }
+
+        private IEnumerable<(Vector3, Vector3, float)> Carves()
+        {
+            for (int i = 1; i < passage.Length; i++) yield return (passage[i - 1], passage[i], tunnelRadius);
+            yield return (passage[5], branchEnd, tunnelRadius);
+            yield return (chamber, chamber, tunnelRadius + 1.4f);
+            yield return (crystalCave, crystalCave, CrystalCaveRadius);
+            yield return (shaftTop, crystalCave, ShaftRadius);
+        }
 
         public float Density(Vector3 p)
         {

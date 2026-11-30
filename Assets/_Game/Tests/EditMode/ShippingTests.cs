@@ -179,7 +179,7 @@ namespace PlanetHarvest.Tests
             state.freight.loadsByMaterial[(int)MaterialId.Soil] = 3 * Unit;
             state.guest.amounts[(int)MaterialId.CopperOre] = Unit;
             state.Upgrade(program);
-            Assert.AreEqual(8, state.version);
+            Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(12 * Unit, state.freight.cabinLoad, "The flying container load moves into the cabin.");
             Assert.AreEqual(0, state.freight.loadsByMaterial[(int)MaterialId.Stone]);
             Assert.AreEqual(3 * Unit, state.freight.loadsByMaterial[(int)MaterialId.Soil]);

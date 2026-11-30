@@ -1,67 +1,229 @@
+using System;
+using System.Collections.Generic;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets;
 using UnityEngine;
+using Fill = PlanetHarvest.Planets.ChunkFill;
 
 namespace PlanetHarvest.Voxel
 {
-    // Sample the immutable field once. Meshes on either side of a chunk boundary use
-    // exactly the same eight cell centres to locate their shared surface-net vertex.
+    /// <summary>
+    /// Chunked, lazily sampled view of the immutable planet field plus the mined cells (ENTSCHEIDUNGEN.md #68).
+    /// Every chunk is classified once from the field's bounds: pure air and untouched solid rock need no memory and
+    /// answer from the field directly; only chunks that cross the surface or a cave, or in which something was mined,
+    /// hold sampled densities, materials and a removal bitset. Meshes on either side of a chunk boundary still use
+    /// exactly the same eight cell centres for their shared surface-net vertex, because a cell's density is the same
+    /// whether it is sampled into a chunk or read from the field.
+    /// </summary>
     internal sealed class EarthVoxelGrid
     {
-        private readonly EarthPlanetField field;
-        private readonly int extent, side;
-        private readonly float[] densities;
-        private readonly byte[] materials;
-        public int SolidCount { get; }
-
-        public EarthVoxelGrid(EarthPlanetField field)
+        internal sealed class Chunk
         {
-            this.field = field;
-            extent = field.Extent;
-            side = 2 * extent;
-            densities = new float[side * side * side];
-            materials = new byte[densities.Length];
-            int count = 0;
-            for (int x = -extent; x < extent; x++)
-            for (int y = -extent; y < extent; y++)
-            for (int z = -extent; z < extent; z++)
+            public readonly float[] Densities;
+            public readonly byte[] Materials;
+            /// <summary>One bit per cell, set when the cell was mined.</summary>
+            public readonly ulong[] Removed;
+            public int RemovedCount;
+
+            public Chunk(int cells)
             {
-                var cell = new Vector3Int(x, y, z);
-                Vector3 centre = (Vector3)cell + Vector3.one * 0.5f;
-                int i = Index(cell);
-                float density = field.Density(centre);
-                densities[i] = density;
-                if (density <= 0) continue;
-                materials[i] = (byte)field.SolidMaterial(centre);
-                count++;
+                Densities = new float[cells];
+                Materials = new byte[cells];
+                Removed = new ulong[(cells + 63) / 64];
             }
-            SolidCount = count;
         }
 
-        private int Index(Vector3Int p) => ((p.x + extent) * side + p.y + extent) * side + p.z + extent;
+        private const float RemovedDensity = -.75f;
+        private readonly EarthPlanetField field;
+        private readonly int size, cellsPerChunk, min, span;
+        private readonly Fill[] fills;
+        private readonly Chunk[] chunks;
+        private readonly int extent;
+        public int SolidCount { get; }
+        public int ChunkSize => size;
+        /// <summary>Chunks holding sampled data (diagnostics: memory).</summary>
+        public int SampledChunks { get; private set; }
+
+        public EarthVoxelGrid(EarthPlanetField field, int chunkSize)
+        {
+            if (chunkSize < 4 || chunkSize > 32 || (chunkSize * chunkSize * chunkSize) % 64 != 0)
+                throw new ArgumentOutOfRangeException(nameof(chunkSize));
+            this.field = field;
+            size = chunkSize;
+            cellsPerChunk = size * size * size;
+            extent = field.Extent;
+            min = FloorDiv(-extent, size);
+            int max = FloorDiv(extent - 1, size);
+            span = max - min + 1;
+            fills = new Fill[span * span * span];
+            chunks = new Chunk[fills.Length];
+            long count = 0;
+            for (int x = 0; x < span; x++)
+            for (int y = 0; y < span; y++)
+            for (int z = 0; z < span; z++)
+            {
+                int index = (x * span + y) * span + z;
+                Vector3Int origin = new Vector3Int(x + min, y + min, z + min) * size;
+                fills[index] = Classify(origin);
+                if (fills[index] == Fill.Solid) count += cellsPerChunk;
+                else if (fills[index] == Fill.Mixed)
+                {
+                    var chunk = Sample(index, origin);
+                    for (int i = 0; i < cellsPerChunk; i++) if (chunk.Materials[i] != 0) count++;
+                }
+            }
+            SolidCount = (int)count;
+        }
+
+        private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
+
+        /// <summary>Air, solid rock or something in between, decided conservatively from the field bounds.</summary>
+        private Fill Classify(Vector3Int origin)
+        {
+            // Cells outside the old dense grid stay air so the planet keeps its exact extent.
+            var fill = field.Classify((Vector3)origin, (Vector3)(origin + Vector3Int.one * size));
+            if (fill == Fill.Solid && !InsideGrid(origin, size)) fill = Fill.Mixed;
+            return fill;
+        }
+
+        private bool InsideGrid(Vector3Int origin, int length) =>
+            origin.x >= -extent && origin.y >= -extent && origin.z >= -extent &&
+            origin.x + length <= extent && origin.y + length <= extent && origin.z + length <= extent;
+
+        private Chunk Sample(int index, Vector3Int origin)
+        {
+            var chunk = new Chunk(cellsPerChunk);
+            int i = 0;
+            for (int x = 0; x < size; x++)
+            for (int y = 0; y < size; y++)
+            for (int z = 0; z < size; z++, i++)
+            {
+                var cell = new Vector3Int(origin.x + x, origin.y + y, origin.z + z);
+                if (!Contains(cell)) { chunk.Densities[i] = -1; continue; }
+                Vector3 centre = (Vector3)cell + Vector3.one * .5f;
+                float density = field.Density(centre);
+                chunk.Densities[i] = density;
+                if (density > 0) chunk.Materials[i] = (byte)field.SolidMaterial(centre);
+            }
+            chunks[index] = chunk;
+            SampledChunks++;
+            return chunk;
+        }
+
         private bool Contains(Vector3Int p) => p.x >= -extent && p.x < extent && p.y >= -extent
             && p.y < extent && p.z >= -extent && p.z < extent;
-        public MaterialId MaterialAt(Vector3Int p) => Contains(p) ? (MaterialId)materials[Index(p)] : MaterialId.None;
-        private float Density(Vector3Int p) => Contains(p) ? densities[Index(p)] : -1;
 
-        /// <summary>
-        /// Current solidity without a hash lookup: removed cells carry a negative density (see SetRemoved), so a
-        /// cell is solid exactly when it was originally solid and its density is still positive.
-        /// </summary>
+        private int ChunkIndex(Vector3Int p, out int local)
+        {
+            int cx = FloorDiv(p.x, size), cy = FloorDiv(p.y, size), cz = FloorDiv(p.z, size);
+            int ix = cx - min, iy = cy - min, iz = cz - min;
+            local = ((p.x - cx * size) * size + (p.y - cy * size)) * size + (p.z - cz * size);
+            if ((uint)ix >= (uint)span || (uint)iy >= (uint)span || (uint)iz >= (uint)span) return -1;
+            return (ix * span + iy) * span + iz;
+        }
+
+        private Chunk Ensure(int index)
+        {
+            var chunk = chunks[index];
+            if (chunk != null) return chunk;
+            int ix = index / (span * span), iy = index / span % span, iz = index % span;
+            return Sample(index, new Vector3Int(ix + min, iy + min, iz + min) * size);
+        }
+
+        /// <summary>Original material of a cell (ignores mining).</summary>
+        public MaterialId MaterialAt(Vector3Int p)
+        {
+            if (!Contains(p)) return MaterialId.None;
+            int index = ChunkIndex(p, out int local);
+            var chunk = chunks[index];
+            if (chunk != null) return (MaterialId)chunk.Materials[local];
+            return fills[index] == Fill.Solid ? field.SolidMaterial((Vector3)p + Vector3.one * .5f) : MaterialId.None;
+        }
+
+        private float Density(Vector3Int p)
+        {
+            if (!Contains(p)) return -1;
+            int index = ChunkIndex(p, out int local);
+            var chunk = chunks[index];
+            if (chunk != null) return chunk.Densities[local];
+            // Same value a sampled chunk would hold, so surface vertices do not depend on which chunks are sampled.
+            return field.Density((Vector3)p + Vector3.one * .5f);
+        }
+
+        /// <summary>Current solidity: originally solid and not mined.</summary>
         public bool IsSolid(Vector3Int p)
         {
             if (!Contains(p)) return false;
-            int i = Index(p);
-            return materials[i] != 0 && densities[i] > 0;
+            int index = ChunkIndex(p, out int local);
+            var chunk = chunks[index];
+            if (chunk != null) return chunk.Materials[local] != 0 && chunk.Densities[local] > 0;
+            return fills[index] == Fill.Solid;
         }
 
+        public bool IsRemoved(Vector3Int p)
+        {
+            if (!Contains(p)) return false;
+            int index = ChunkIndex(p, out int local);
+            var chunk = chunks[index];
+            return chunk != null && (chunk.Removed[local >> 6] & (1UL << (local & 63))) != 0;
+        }
+
+        /// <summary>Marks a cell mined or restores it; the chunk is sampled on first change.</summary>
         public void SetRemoved(Vector3Int cell, bool removed)
         {
-            densities[Index(cell)] = removed ? -.75f : field.Density((Vector3)cell + Vector3.one * .5f);
+            int index = ChunkIndex(cell, out int local);
+            if (index < 0) return;
+            var chunk = Ensure(index);
+            ulong bit = 1UL << (local & 63);
+            bool was = (chunk.Removed[local >> 6] & bit) != 0;
+            if (was == removed) return;
+            if (removed)
+            {
+                chunk.Removed[local >> 6] |= bit;
+                chunk.RemovedCount++;
+                chunk.Densities[local] = RemovedDensity;
+            }
+            else
+            {
+                chunk.Removed[local >> 6] &= ~bit;
+                chunk.RemovedCount--;
+                chunk.Densities[local] = field.Density((Vector3)cell + Vector3.one * .5f);
+            }
         }
+
+        /// <summary>Chunk keys (in chunk units) and removal bitsets of every chunk with mined cells, in a fixed order.</summary>
+        public IEnumerable<(Vector3Int key, ulong[] bits)> RemovedChunks()
+        {
+            for (int index = 0; index < chunks.Length; index++)
+            {
+                var chunk = chunks[index];
+                if (chunk == null || chunk.RemovedCount == 0) continue;
+                int ix = index / (span * span), iy = index / span % span, iz = index % span;
+                yield return (new Vector3Int(ix + min, iy + min, iz + min), chunk.Removed);
+            }
+        }
+
+        /// <summary>Cell of a bit in a chunk's removal bitset.</summary>
+        public Vector3Int CellOf(Vector3Int key, int local) =>
+            key * size + new Vector3Int(local / (size * size), local / size % size, local % size);
 
         public bool HasBoundary(Vector3Int key, int chunkSize)
         {
+            if (chunkSize == size)
+            {
+                // Untouched air or rock surrounded by the same kind has no surface inside.
+                Fill own = FillOf(key);
+                if (own != Fill.Mixed && chunks[IndexOf(key)] == null)
+                {
+                    bool uniform = true;
+                    for (int d = 0; d < 6 && uniform; d++)
+                    {
+                        var neighbour = key + Faces[d];
+                        uniform = FillOf(neighbour) == own && (IndexOf(neighbour) < 0 || chunks[IndexOf(neighbour)] == null);
+                    }
+                    if (uniform) return false;
+                }
+            }
             Vector3Int start = key * chunkSize - Vector3Int.one;
             bool first = MaterialAt(start) != MaterialId.None;
             for (int x = 0; x < chunkSize + 2; x++)
@@ -70,6 +232,22 @@ namespace PlanetHarvest.Voxel
                 if ((MaterialAt(start + new Vector3Int(x, y, z)) != MaterialId.None) != first)
                     return true;
             return false;
+        }
+
+        private static readonly Vector3Int[] Faces =
+            { Vector3Int.right, Vector3Int.left, Vector3Int.up, Vector3Int.down, Vector3Int.forward, Vector3Int.back };
+
+        private int IndexOf(Vector3Int key)
+        {
+            int ix = key.x - min, iy = key.y - min, iz = key.z - min;
+            if ((uint)ix >= (uint)span || (uint)iy >= (uint)span || (uint)iz >= (uint)span) return -1;
+            return (ix * span + iy) * span + iz;
+        }
+
+        private Fill FillOf(Vector3Int key)
+        {
+            int index = IndexOf(key);
+            return index < 0 ? Fill.Air : fills[index];
         }
 
         public Vector3 SurfaceVertex(Vector3Int corner)

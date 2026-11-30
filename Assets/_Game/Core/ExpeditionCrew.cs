@@ -5,6 +5,7 @@ using PlanetHarvest.Art;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
+using PlanetHarvest.Voxel;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -38,6 +39,13 @@ namespace PlanetHarvest.Core
         private readonly MiningTools otherTools = new MiningTools();
         private ToolUpgrades otherUpgrades;
         private readonly List<Vector3Int> pendingCells = new List<Vector3Int>();
+        /// <summary>Guest: chunk groups of the join snapshot received so far.</summary>
+        private readonly List<Vector3Int> terrainCells = new List<Vector3Int>();
+        private int terrainEpoch = -1, terrainReceived;
+        /// <summary>Chunks per terrain packet of the join snapshot.</summary>
+        public const int ChunksPerTerrainPacket = 256;
+        /// <summary>Diagnostics: bytes of the last join snapshot (terrain packets plus world packet).</summary>
+        public long LastWorldBytes { get; private set; }
         private Transform avatar;
         private Material suit;
         private Rigidbody body;
@@ -178,12 +186,36 @@ namespace PlanetHarvest.Core
             Status = Hosting ? "crew.rejoin" : "crew.lost";
         }
 
+        /// <summary>
+        /// Sends a full world: the mined cells as chunk-group packets of the same epoch, then the world packet with
+        /// everything else (save version 9 layout, terrain left out).
+        /// </summary>
+        private void SendWorld(ExpeditionSnapshot state)
+        {
+            int next = ++epoch;
+            var parts = ChunkDeltaCodec.EncodeParts(miner.Planet.Data.CellsPerChunk, miner.Planet.Data.Removed, ChunksPerTerrainPacket);
+            long bytes = 0;
+            foreach (var part in parts)
+            {
+                var packet = new CrewPacket { kind = "terrain", epoch = next, text = Convert.ToBase64String(part) };
+                bytes += packet.text.Length;
+                Send(packet);
+            }
+            state.terrain = null;
+            state.terrainParts = parts.Count;
+            var world = new CrewPacket { kind = "world", epoch = next, state = state };
+            bytes += JsonUtility.ToJson(world).Length;
+            LastWorldBytes = bytes;
+            Send(world);
+        }
+
         private ExpeditionSnapshot Capture(bool full)
         {
             return new ExpeditionSnapshot
             {
                 version = ExpeditionSnapshot.CurrentVersion, world = miner.Planet.WorldKey,
-                removed = full ? new List<Vector3Int>(miner.Planet.Data.Removed).ToArray() : pendingCells.ToArray(),
+                removed = full ? Array.Empty<Vector3Int>() : pendingCells.ToArray(),
+                terrain = full ? Convert.ToBase64String(miner.Planet.Data.EncodeRemoved()) : null,
                 host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
                     miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location),
                 guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
@@ -209,7 +241,8 @@ namespace PlanetHarvest.Core
             var program = miner.Elevator.Freight.Program;
             state.Upgrade(program);
             state.Validate(miner.Planet, miner.Rules, full);
-            if (full || state.removed.Length > 0) miner.Planet.ApplyCells(state.removed, full);
+            var cells = state.Cells(miner.Planet);
+            if (full || cells.Length > 0) miner.Planet.ApplyCells(cells, full);
             var local = guest ? state.guest : state.host;
             var remote = guest ? state.host : state.guest;
             local.Apply(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades);
@@ -264,7 +297,7 @@ namespace PlanetHarvest.Core
                 var state = ExpeditionSnapshot.Read(path);
                 Apply(state, true, false);
                 pendingCells.Clear();
-                if (ready) Send(new CrewPacket { kind = "world", epoch = ++epoch, state = state });
+                if (ready) SendWorld(Capture(true));
                 Status = "crew.loaded";
             }
             catch (Exception e) { SetStatus("crew.loadFailed", e.Message); }
@@ -347,7 +380,7 @@ namespace PlanetHarvest.Core
                 {
                     if (packet.kind != "hello" || packet.world != miner.Planet.WorldKey)
                         throw new InvalidDataException("Unterschiedliche Planetenversionen.");
-                    Send(new CrewPacket { kind = "world", epoch = ++epoch, state = Capture(true) });
+                    SendWorld(Capture(true));
                     ready = true;
                     Status = "crew.hostLinked";
                     ShowPartner();
@@ -363,7 +396,26 @@ namespace PlanetHarvest.Core
                         miner.Notify(UI.Localization.Format(packet.world, packet.text ?? string.Empty));
                     return;
                 }
+                if (packet.kind == "terrain")
+                {
+                    // Join snapshot: chunk groups of the mined world arrive before the world packet of the same epoch.
+                    if (packet.epoch != terrainEpoch) { terrainEpoch = packet.epoch; terrainCells.Clear(); terrainReceived = 0; }
+                    byte[] part;
+                    try { part = Convert.FromBase64String(packet.text ?? string.Empty); }
+                    catch (FormatException) { throw new InvalidDataException("Ungültige Terraindaten."); }
+                    terrainCells.AddRange(miner.Planet.Data.DecodeRemoved(part));
+                    terrainReceived++;
+                    return;
+                }
                 bool full = packet.kind == "world";
+                if (full && packet.state != null && packet.state.terrainParts > 0)
+                {
+                    if (packet.epoch != terrainEpoch || terrainReceived != packet.state.terrainParts)
+                        throw new InvalidDataException("Weltstand unvollständig.");
+                    packet.state.terrainCells = terrainCells.ToArray();
+                    terrainCells.Clear();
+                    terrainReceived = 0;
+                }
                 if ((!full && (!ready || packet.kind != "update")) || packet.state?.removed == null)
                     throw new InvalidDataException("Weltstand fehlt.");
                 if (full) epoch = packet.epoch;

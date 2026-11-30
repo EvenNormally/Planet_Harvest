@@ -212,6 +212,8 @@ namespace PlanetHarvest.UI
             ["crew.saveFailed"] = ("Speichern fehlgeschlagen · {0}", "Saving failed · {0}"),
             ["crew.loaded"] = ("Expedition geladen", "Expedition loaded"),
             ["crew.loadFailed"] = ("Laden fehlgeschlagen · {0}", "Loading failed · {0}"),
+            ["save.prototypeWorld"] = ("Spielstand der Prototyp-Welt (48-m-Planet) – mit der großen Welt nicht ladbar. Die Datei bleibt erhalten.",
+                "Save from the prototype world (48 m planet) – cannot be loaded into the large world. The file is kept."),
             // Title and pause
             ["title.tagline"] = ("Baue den ganzen Planeten ab. Wirklich den ganzen.", "Mine the whole planet. Really the whole thing."),
             ["title.start"] = ("Expedition starten", "Start expedition"),

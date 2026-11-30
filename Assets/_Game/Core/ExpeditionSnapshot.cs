@@ -71,7 +71,14 @@ namespace PlanetHarvest.Core
     {
         public int version;
         public string world;
+        /// <summary>Network update: cells mined since the last update. Full snapshots before version 9: every mined cell.</summary>
         public Vector3Int[] removed;
+        /// <summary>Version 9 full snapshots: every mined cell as a compact chunk delta (base64, <see cref="ChunkDeltaCodec"/>).</summary>
+        public string terrain;
+        /// <summary>Join snapshot: number of separate terrain packets that carry the chunk delta instead of <see cref="terrain"/>.</summary>
+        public int terrainParts;
+        /// <summary>Decoded mined cells of a full snapshot (filled on validation or from received terrain packets).</summary>
+        [NonSerialized] internal Vector3Int[] terrainCells;
         public MinerSnapshot host, guest;
         public FreightSnapshot freight;
         /// <summary>Tractor-beam chain. Absent before version 3, which means no chain.</summary>
@@ -87,7 +94,12 @@ namespace PlanetHarvest.Core
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
 
-        public const int CurrentVersion = 8;
+        public const int CurrentVersion = 9;
+
+        /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
+        public const string PrototypeWorldPrefix = "earth-starter/4/";
+
+        public static bool IsPrototypeWorld(string key) => key != null && key.StartsWith(PrototypeWorldPrefix, StringComparison.Ordinal);
 
         /// <summary>Migrates older save layouts in place to <see cref="CurrentVersion"/>.</summary>
         public void Upgrade(FreightProgram program)
@@ -188,6 +200,22 @@ namespace PlanetHarvest.Core
                 }
                 version = 8;
             }
+            if (version == 8)
+            {
+                // Chunk storage: version 8 lists every mined cell in `removed`; it stays there (Cells reads it) until
+                // the next save writes the compact delta.
+                version = 9;
+            }
+        }
+
+        /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
+        public Vector3Int[] Cells(VoxelPlanet moon)
+        {
+            if (terrainCells != null) return terrainCells;
+            if (string.IsNullOrEmpty(terrain)) return removed;
+            try { terrainCells = moon.Data.DecodeRemoved(Convert.FromBase64String(terrain)); }
+            catch (FormatException) { throw new InvalidDataException("Ungültige Terraindaten."); }
+            return terrainCells;
         }
 
         internal static long[] Pad(long[] values)
@@ -205,6 +233,8 @@ namespace PlanetHarvest.Core
             var beams = rules.Beams;
             var robots = rules.Robots;
             long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
+            if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
+                throw new InvalidDataException(UI.Localization.Text("save.prototypeWorld"));
             if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
@@ -254,12 +284,13 @@ namespace PlanetHarvest.Core
             }
             if (freight.rewardedContracts > ContractLedger.CountCompleted(program, freight.deliveredByMaterial))
                 throw new InvalidDataException("Ungültiger Auftragsstand.");
-            if (!validFlight || (full && removed == null)) throw new InvalidDataException("Unvollständiger Weltstand.");
-            if (removed == null) return;
-            if (removed.Length > moon.Data.InitialCount) throw new InvalidDataException("Ungültige Terrainmenge.");
+            var cells = Cells(moon);
+            if (!validFlight || (full && cells == null)) throw new InvalidDataException("Unvollständiger Weltstand.");
+            if (cells == null) return;
+            if (cells.Length > moon.Data.InitialCount) throw new InvalidDataException("Ungültige Terrainmenge.");
             var quantities = full ? new long[slots] : null;
             var unique = full ? new HashSet<Vector3Int>() : null;
-            foreach (var cell in removed)
+            foreach (var cell in cells)
             {
                 if (cell.x < -moon.Data.Radius || cell.y < -moon.Data.Radius || cell.z < -moon.Data.Radius ||
                     cell.x >= moon.Data.Radius || cell.y >= moon.Data.Radius || cell.z >= moon.Data.Radius ||
