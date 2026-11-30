@@ -94,7 +94,8 @@ namespace PlanetHarvest.Mining
         internal List<Vector3Int> Cut(HarvestInventory pack, MiningTool tool, DrillProfile profile,
             Vector3Int cell, Vector3 forward, float radiusMultiplier)
         {
-            float scale = MiningTools.Spec(tool).CutScale * radiusMultiplier;
+            // Developer mode "big drill" only enlarges the local player's own cuts.
+            float scale = MiningTools.Spec(tool).CutScale * radiusMultiplier * (pack == Inventory ? Core.DeveloperMode.CutBoost : 1);
             DrillStroke.Cut(planet, pack, cell, planet.transform.InverseTransformDirection(forward),
                 profile, scale, IsFoundation, cut);
             return cut;
@@ -164,6 +165,7 @@ namespace PlanetHarvest.Mining
             Crew.Initialize(this);
             feedback = gameObject.AddComponent<Audio.ExpeditionAudio>();
             feedback.Initialize(this);
+            gameObject.AddComponent<Core.DeveloperMode>().Initialize(this);
         }
 
         private void OnDestroy()

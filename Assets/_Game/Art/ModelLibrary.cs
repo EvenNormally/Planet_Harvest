@@ -33,7 +33,10 @@ namespace PlanetHarvest.Art
         // Landscape
         RockArch, RockPillar, RockLayered, RockPebbles, CliffChunk, FloatingIsland, LogFallen, TreeStump, CrystalGeode,
         CaveEntrance, PondRim, GeyserVent, LampPost, Signpost, FenceSegment, CrateSupply, BarrelFuel, PathStones,
-        BridgeSmall, BeaconTower
+        BridgeSmall, BeaconTower,
+        // Alien biomes (BlenderExports/Scripts/models_alien.py)
+        AlienCrystalSpire, AlienGlowPod, AlienTentacleTree, AlienSporePuff, AlienJellyTree, AlienCoralFan,
+        AlienEyeStalk, AlienRibArch, AlienBubbleShroom, AlienLakeLotus
     }
 
     /// <summary>Hand-held material samples (Art/Models/Rohstoffe). Append only.</summary>

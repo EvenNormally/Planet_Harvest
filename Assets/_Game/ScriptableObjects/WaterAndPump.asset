@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3706cc589456440c99c2b543cc159020, type: 3}
   m_Name: WaterAndPump
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Logistics.WaterSettings
-  lakeCubicMetres: 60
+  lakeCubicMetres: 400
   pumpPrice: 60
   unlockAfterContracts: 1
   pumpSeconds: 1.5

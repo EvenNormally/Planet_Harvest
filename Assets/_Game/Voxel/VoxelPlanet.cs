@@ -264,7 +264,7 @@ namespace PlanetHarvest.Voxel
                 };
                 var faceTriangles = indices[layer];
                 var faceOwners = cells[layer];
-                float depth = 0;
+                float depth = 0, biomeTint = 0;
                 bool depthKnown = false;
                 for (int d = 0; d < Directions.Length; d++)
                 {
@@ -288,6 +288,9 @@ namespace PlanetHarvest.Voxel
                     {
                         depth = Earth.Depth((Vector3)cell + Vector3.one * 0.5f);
                         depthKnown = true;
+                        // Turf colour of the surface biome (alien biomes tint the grass; shader reads blue = index / 16).
+                        biomeTint = resource == MaterialId.Soil && depth < 1.5f
+                            ? (int)Earth.BiomeAt((Vector3)cell + Vector3.one * 0.5f) / 16f : 0;
                     }
                     for (int i = 0; i < 4; i++)
                     {
@@ -299,7 +302,7 @@ namespace PlanetHarvest.Voxel
                             // Turf follows the smoothed normal so grass edges curve instead of zig-zagging per cell.
                             bool turf = resource == MaterialId.Soil && depth < 1 && originalFace
                                 && Vector3.Dot(normal, vertex.normalized) > 0.42f;
-                            colors.Add(new Color(turf ? 1 : 0, Mathf.Clamp01(depth / 8), 0, 1));
+                            colors.Add(new Color(turf ? 1 : 0, Mathf.Clamp01(depth / 8), biomeTint, 1));
                         }
                         else normal = exterior ? vertex.normalized : faceNormal;
                         normals.Add(normal);

@@ -93,10 +93,12 @@ namespace PlanetHarvest.Core
         public float stationPhase;
         /// <summary>Version 11: metres the elevator platform has sunk (target depth while sinking); 0 before.</summary>
         public float platformDrop;
+        /// <summary>Version 12: the session used developer cheats; its saves skip the material balance check.</summary>
+        public bool developer;
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
 
-        public const int CurrentVersion = 11;
+        public const int CurrentVersion = 12;
 
         /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
         public const string PrototypeWorldPrefix = "earth-starter/4/";
@@ -234,6 +236,12 @@ namespace PlanetHarvest.Core
                 platformDrop = 0;
                 version = 11;
             }
+            if (version == 11)
+            {
+                // Developer flag: older saves were made without cheats.
+                developer = false;
+                version = 12;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -328,7 +336,7 @@ namespace PlanetHarvest.Core
                 if (!unique.Add(cell)) throw new InvalidDataException("Doppelte Terrainänderung.");
                 quantities[(int)moon.Data.OriginalMaterial(cell)] += HarvestInventory.CubicMetre;
             }
-            if (!full) return;
+            if (!full || developer) return;
             foreach (var spec in program.Materials)
             {
                 int id = (int)spec.Id;

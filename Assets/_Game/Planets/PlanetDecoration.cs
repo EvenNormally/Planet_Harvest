@@ -6,7 +6,7 @@ using UnityEngine;
 namespace PlanetHarvest.Planets
 {
     /// <summary>Surface region a prop belongs to. Derived from the generator, so host and guest agree.</summary>
-    public enum Biome { Meadow, Shore, Highland, Cave, Any, Mushroom, Rocks }
+    public enum Biome { Meadow, Shore, Highland, Cave, Any, Mushroom, Rocks, CrystalSteppe, GlowMarsh, TentacleJungle, SporeFields }
 
     /// <summary>
     /// Scatters the Blender decoration set (grass, flowers, mushrooms, rocks, crystals, landscape pieces) over the
@@ -90,6 +90,26 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.RockCluster, 100, .8f, 1.4f, Biome.Rocks),
             new Entry(PropModel.RockPebbles, 120, .9f, 1.4f, Biome.Rocks, false),
             new Entry(PropModel.CliffChunk, 15, .7f, .9f, Biome.Rocks, true, .9f),
+            // Alien biomes of generator 6 (models_alien.py): each covers a few percent of the surface.
+            new Entry(PropModel.AlienCrystalSpire, 70, .8f, 1.4f, Biome.CrystalSteppe, true, .2f),
+            new Entry(PropModel.CrystalMagenta, 90, .8f, 1.5f, Biome.CrystalSteppe),
+            new Entry(PropModel.CrystalCyan, 90, .8f, 1.5f, Biome.CrystalSteppe),
+            new Entry(PropModel.CrystalGeode, 18, .7f, 1f, Biome.CrystalSteppe, true, .2f),
+            new Entry(PropModel.AlienRibArch, 6, .9f, 1.2f, Biome.CrystalSteppe, true, .4f),
+            new Entry(PropModel.AlienGlowPod, 140, .8f, 1.4f, Biome.GlowMarsh),
+            new Entry(PropModel.AlienJellyTree, 35, .8f, 1.2f, Biome.GlowMarsh, true, .15f),
+            new Entry(PropModel.ReedCluster, 90, .9f, 1.4f, Biome.GlowMarsh, false),
+            new Entry(PropModel.MossClump, 80, .9f, 1.4f, Biome.GlowMarsh, false),
+            new Entry(PropModel.AlienTentacleTree, 80, .8f, 1.3f, Biome.TentacleJungle, true, .2f),
+            new Entry(PropModel.PlantTentacle, 100, .9f, 1.5f, Biome.TentacleJungle),
+            new Entry(PropModel.AlienCoralFan, 60, .8f, 1.3f, Biome.TentacleJungle),
+            new Entry(PropModel.AlienEyeStalk, 30, .9f, 1.2f, Biome.TentacleJungle),
+            new Entry(PropModel.Fern, 80, .9f, 1.4f, Biome.TentacleJungle, false),
+            new Entry(PropModel.AlienSporePuff, 120, .8f, 1.4f, Biome.SporeFields),
+            new Entry(PropModel.AlienBubbleShroom, 45, .8f, 1.2f, Biome.SporeFields, true, .15f),
+            new Entry(PropModel.AlienEyeStalk, 20, .9f, 1.2f, Biome.SporeFields),
+            new Entry(PropModel.AlienRibArch, 5, .9f, 1.2f, Biome.SporeFields, true, .4f),
+            new Entry(PropModel.GrassTuft, 120, 2.4f, 4f, Biome.SporeFields, false),
         };
         /// <summary>Planet radius the attempt counts were authored for; larger planets scale them by area.</summary>
         private const float AuthoredRadius = 48;
@@ -171,6 +191,10 @@ namespace PlanetHarvest.Planets
             SurfaceBiome.Highland => Biome.Highland,
             SurfaceBiome.MushroomForest => Biome.Mushroom,
             SurfaceBiome.RockField => Biome.Rocks,
+            SurfaceBiome.CrystalSteppe => Biome.CrystalSteppe,
+            SurfaceBiome.GlowMarsh => Biome.GlowMarsh,
+            SurfaceBiome.TentacleJungle => Biome.TentacleJungle,
+            SurfaceBiome.SporeFields => Biome.SporeFields,
             _ => field.SurfaceRadius(normal) - field.Radius > 2.2f ? Biome.Highland : Biome.Meadow
         };
 

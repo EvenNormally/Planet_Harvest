@@ -11,6 +11,9 @@ namespace PlanetHarvest.Planets
         private Camera view;
         private Material sky, water, foliage;
         private Mesh treeMesh, lakeMesh;
+        private readonly List<Mesh> lakeMeshes = new List<Mesh>();
+        /// <summary>Water surfaces of the large lakes (index 1.. of EarthPlanetField.Lakes).</summary>
+        public IReadOnlyList<Mesh> LakeMeshes => lakeMeshes;
         // Final Blender trees when assigned; the generated pine stays as fallback (and is the only mesh we own).
         private Mesh[] treeMeshes;
         private readonly Dictionary<Vector3Int, GameObject> trees = new Dictionary<Vector3Int, GameObject>();
@@ -45,8 +48,31 @@ namespace PlanetHarvest.Planets
             var backdrop = view.gameObject.AddComponent<Skybox>();
             backdrop.material = sky;
             view.clearFlags = CameraClearFlags.Skybox;
-            lakeMesh = Lake(moon.Earth);
+            lakeMesh = Lake(moon.Earth, moon.Earth.Lakes[0]);
             LakeSurface = Model("Bergsee", lakeMesh, water).transform;
+            // Generator 6: large lakes with their own water surface and floating alien lotus.
+            var lotus = models ? models.Prop(PropModel.AlienLakeLotus) : null;
+            for (int l = 1; l < moon.Earth.Lakes.Count; l++)
+            {
+                var basin = moon.Earth.Lakes[l];
+                var mesh = Lake(moon.Earth, basin);
+                lakeMeshes.Add(mesh);
+                var surface = Model($"Großsee {l}", mesh, water).transform;
+                if (!lotus) continue;
+                var turn = Quaternion.FromToRotation(Vector3.up, basin.Direction);
+                int count = Mathf.RoundToInt(basin.Radius * .6f);
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i * 2.399963f + l;
+                    float r = basin.Radius * .55f * Mathf.Sqrt((i + .5f) / count);
+                    var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * r;
+                    Vector3 local = (basin.Direction * moon.Earth.WaterLevel + turn * offset).normalized * (moon.Earth.WaterLevel + .02f);
+                    var pad = ModelLibrary.Spawn(lotus, surface, foliage);
+                    pad.localPosition = local;
+                    pad.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 47, 0);
+                    pad.localScale = Vector3.one * (.9f + .25f * (i % 3));
+                }
+            }
             treeMesh = Pine();
             var round = models ? models.PropMesh(PropModel.TreeRound) : null;
             var spire = models ? models.PropMesh(PropModel.TreeSpire) : null;
@@ -63,9 +89,11 @@ namespace PlanetHarvest.Planets
                 treeMeshes = extra.ToArray();
             }
             Physics.SyncTransforms();
-            for (int i = 0; i < 200; i++)
+            // Trees scale with the surface (200 on the 120-m planet).
+            int treeCount = Mathf.RoundToInt(200 * moon.Earth.Radius * moon.Earth.Radius / (120f * 120f));
+            for (int i = 0; i < treeCount; i++)
             {
-                float y = 1 - 2 * (i + .5f) / 200;
+                float y = 1 - 2 * (i + .5f) / treeCount;
                 float ring = Mathf.Sqrt(1 - y * y);
                 float angle = i * 2.399963f;
                 Plant(new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)), i);
@@ -74,7 +102,7 @@ namespace PlanetHarvest.Planets
             for (int i = 0; i < 10; i++)
             {
                 float angle = i * 2.399963f;
-                Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (8.5f + i % 3);
+                Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (moon.Earth.Lakes[0].Radius + .5f + i % 3);
                 Plant((EarthPlanetField.LakeDirection * moon.Earth.Radius + offset).normalized, i);
             }
             // Berry bushes are a second, smaller biomass source (one harvest each, same rules as trees).
@@ -177,7 +205,7 @@ namespace PlanetHarvest.Planets
             // Jetty: a small arch bridge reaching from the shore over the lake (walkable).
             Vector3 lakeUp = EarthPlanetField.LakeDirection;
             Vector3 side = Vector3.Cross(lakeUp, Vector3.right).normalized;
-            Vector3 shore = (lakeUp * moon.Earth.Radius + side * 7.8f).normalized;
+            Vector3 shore = (lakeUp * moon.Earth.Radius + side * (moon.Earth.Lakes[0].Radius * .65f)).normalized;
             Vector3 forward = Vector3.ProjectOnPlane(Quaternion.FromToRotation(Vector3.up, shore) * Vector3.forward, shore);
             Vector3 toLake = Vector3.ProjectOnPlane(lakeUp - shore, shore);
             Decoration.PlaceWalkable(models, PropModel.BridgeSmall, shore, Vector3.SignedAngle(forward, toLake, shore), .25f);
@@ -255,7 +283,7 @@ namespace PlanetHarvest.Planets
         {
             var field = planet.Earth;
             Vector3 normal = point.normalized;
-            return (normal - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 ||
+            return (field.InLakeBasin(normal, out _) && point.magnitude < field.WaterLevel + 1.5f) ||
                 (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
                 (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
         }
@@ -266,8 +294,7 @@ namespace PlanetHarvest.Planets
             if (!planet) return false;
             Vector3 local = transform.InverseTransformPoint(world);
             var field = planet.Earth;
-            return (local.normalized - EarthPlanetField.LakeDirection).sqrMagnitude * field.Radius * field.Radius < 53 &&
-                local.magnitude < field.WaterRadius + .3f;
+            return field.InLakeBasin(local, out _) && local.magnitude < field.WaterRadius + .3f;
         }
 
         public bool IsPlant(Vector3Int key) => trees.ContainsKey(key);
@@ -336,10 +363,11 @@ namespace PlanetHarvest.Planets
             return obj;
         }
 
-        private static Mesh Lake(EarthPlanetField field)
+        private static Mesh Lake(EarthPlanetField field, LakeBasin basin)
         {
-            const int sides = 48, rings = 8;
-            var up = EarthPlanetField.LakeDirection;
+            const int sides = 48, rings = 10;
+            var up = basin.Direction;
+            float spacing = basin.Radius / rings;
             var rotation = Quaternion.FromToRotation(Vector3.up, up);
             var vertices = new Vector3[1 + sides * rings];
             var uv = new Vector2[vertices.Length];
@@ -349,7 +377,7 @@ namespace PlanetHarvest.Planets
             for (int j = 0; j < sides; j++)
             {
                 float angle = j * 2 * Mathf.PI / sides;
-                var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (ring + 1);
+                var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * ((ring + 1) * spacing);
                 int a = 1 + ring * sides + j, b = 1 + ring * sides + (j + 1) % sides;
                 vertices[a] = (up * field.WaterRadius + rotation * offset).normalized * field.WaterRadius;
                 uv[a] = new Vector2(offset.x, offset.z);
@@ -401,6 +429,7 @@ namespace PlanetHarvest.Planets
         {
             if (planet) { planet.CellMined -= RemoveUnsupportedTree; planet.CellRestored -= RestoreTree; }
             Destroy(treeMesh); Destroy(lakeMesh);
+            foreach (var mesh in lakeMeshes) Destroy(mesh);
             Destroy(foliage); Destroy(water); Destroy(sky);
         }
     }

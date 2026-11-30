@@ -8,7 +8,21 @@ namespace PlanetHarvest.Planets
     public enum ChunkFill : byte { Air, Solid, Mixed }
 
     /// <summary>Surface regions of generator 5 (Spieldesign §4); decoration and the soil layer follow them.</summary>
-    public enum SurfaceBiome : byte { Meadow, Highland, MushroomForest, RockField, Shore }
+    public enum SurfaceBiome : byte { Meadow, Highland, MushroomForest, RockField, Shore, CrystalSteppe, GlowMarsh, TentacleJungle, SporeFields }
+
+    /// <summary>A lake basin: centre direction (unit), radius of the basin in metres and its depth below the rim.</summary>
+    public readonly struct LakeBasin
+    {
+        public readonly Vector3 Direction;
+        public readonly float Radius, Depth;
+
+        public LakeBasin(Vector3 direction, float radius, float depth)
+        {
+            Direction = direction.normalized;
+            Radius = radius;
+            Depth = depth;
+        }
+    }
 
     /// <summary>
     /// The planet as an immutable density field in planet-local metres (positive = solid), generator 5: a 120-m world
@@ -21,7 +35,7 @@ namespace PlanetHarvest.Planets
     /// </summary>
     public sealed class EarthPlanetField
     {
-        public const int GeneratorVersion = 5;
+        public const int GeneratorVersion = 6;
         /// <summary>Direction of the crystal cave, far from the landing site.</summary>
         public static readonly Vector3 CrystalDirection = new Vector3(0.55f, -0.6f, 0.58f).normalized;
         public const float CrystalCaveRadius = 4.6f, CrystalDepth = 15, ShaftRadius = 1.7f, RockZoneDepth = 13;
@@ -54,6 +68,12 @@ namespace PlanetHarvest.Planets
         private readonly Vector3 chamber, chamberVein, crystalCave, shaftTop;
         private readonly List<Carve> carves = new List<Carve>();
         private readonly List<int>[] buckets;
+        private readonly List<LakeBasin> lakes = new List<LakeBasin>();
+        /// <summary>Lake basins: index 0 is the mountain lake with the pump, the rest are the large lakes of generator 6.</summary>
+        public IReadOnlyList<LakeBasin> Lakes => lakes;
+        /// <summary>Water level of every lake (radius from the centre): the rim is levelled to the mean radius.</summary>
+        public float WaterLevel => radius - 1.2f;
+        private const float MaxLakeDepth = 8;
         private readonly int bucketMin, bucketSpan;
 
         public int Extent => Mathf.CeilToInt(radius + amplitude + mountainHeight + 1);
@@ -71,7 +91,7 @@ namespace PlanetHarvest.Planets
         /// <summary>Crystal caverns (centre, radius), the original crystal cave first.</summary>
         public IReadOnlyList<(Vector3 centre, float radius)> CrystalCaverns => caverns;
 
-        public EarthPlanetField(int seed, int radius = 120, float amplitude = 10, float frequency = 6,
+        public EarthPlanetField(int seed, int radius = 150, float amplitude = 10, float frequency = 6,
             float tunnelRadius = 2.8f, float caveDepth = 10, float soilDepth = 2.5f,
             float oreDepth = 7, float oreChance = 0.28f)
         {
@@ -85,6 +105,7 @@ namespace PlanetHarvest.Planets
             this.oreChance = Mathf.Clamp(oreChance, 0.05f, 0.5f);
             mountainHeight = this.amplitude * 1.4f;
             phases = new Vector3(UnitHash(1, 0, 0), UnitHash(0, 1, 0), UnitHash(0, 0, 1)) * (2 * Mathf.PI);
+            AddLakes();
 
             // Landing gallery: descends along the curvature from the spawn and ends in a larger chamber; its first
             // section starts outside the hillside so the mouth always opens.
@@ -147,6 +168,10 @@ namespace PlanetHarvest.Planets
             {
                 Vector3 direction = RandomDirection(attempt, 21);
                 if (Vector3.Angle(direction, spawn) < 25 || Vector3.Angle(direction, CrystalDirection) < 15) continue;
+                // No gallery opens in a lake bed (the water would hang above the hole).
+                bool wet = false;
+                foreach (var lake in lakes) if ((direction - lake.Direction).magnitude * radius < lake.Radius * 2.2f) wet = true;
+                if (wet) continue;
                 placed++;
                 Vector3 tangent = Vector3.Cross(direction, RandomDirection(attempt, 22)).normalized;
                 float width = Mathf.Lerp(2.3f, 3.2f, UnitHash(attempt, 0, 0, 23));
@@ -216,9 +241,19 @@ namespace PlanetHarvest.Planets
             float broad = Mathf.Sin(p.x + phases.x) * Mathf.Cos(p.z + phases.z);
             float hills = Mathf.Sin(p.y * 2 + p.z + phases.y) * Mathf.Cos(2 * p.x - p.y);
             float relief = Relief(n);
-            float shoreDistance = (n - LakeDirection).magnitude * radius;
-            float basin = 3.6f * (1 - Mathf.SmoothStep(0, 1, shoreDistance / 8));
-            return radius + amplitude * relief * (0.65f * broad + 0.35f * hills) + mountainHeight * relief * Mountain(n) - basin;
+            float surface = radius + amplitude * relief * (0.65f * broad + 0.35f * hills) + mountainHeight * relief * Mountain(n);
+            // Lakes: the land around a basin is levelled to the mean radius (so the water line closes all round),
+            // then the bowl is cut in.
+            float basin = 0;
+            foreach (var lake in lakes)
+            {
+                float d = (n - lake.Direction).magnitude * radius;
+                if (d > lake.Radius * 1.9f) continue;
+                float level = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lake.Radius * 1.15f, lake.Radius * 1.9f, d));
+                surface = Mathf.Lerp(surface, radius, level);
+                basin = Mathf.Max(basin, lake.Depth * (1 - Mathf.SmoothStep(0, 1, d / lake.Radius)));
+            }
+            return surface - basin;
         }
 
         /// <summary>
@@ -257,14 +292,52 @@ namespace PlanetHarvest.Planets
         public SurfaceBiome BiomeAt(Vector3 direction)
         {
             Vector3 n = direction.normalized;
-            if ((n - LakeDirection).magnitude * radius < 15) return SurfaceBiome.Shore;
+            for (int i = 0; i < lakes.Count; i++)
+                if ((n - lakes[i].Direction).magnitude * radius < lakes[i].Radius + 6) return SurfaceBiome.Shore;
+            // The landing meadow (flat cap with spawn, base and ramps) stays a meadow; regions start beyond it.
+            if (n.y > LandingCapCos) return SurfaceBiome.Meadow;
+            // The large lakes are ringed by a glowing marsh.
+            for (int i = 1; i < lakes.Count; i++)
+                if ((n - lakes[i].Direction).magnitude * radius < lakes[i].Radius * 2.3f) return SurfaceBiome.GlowMarsh;
             float relief = Relief(n);
             if (relief * Mountain(n) > .25f) return SurfaceBiome.Highland;
-            // The landing meadow stays a meadow; regions start beyond it.
-            if (n.y > .93f) return SurfaceBiome.Meadow;
-            if (Region(n, 2.2f, 43) > .7f) return SurfaceBiome.RockField;
-            if (Region(n, 2.6f, 47) > .68f) return SurfaceBiome.MushroomForest;
+            if (Region(n, 2.2f, 43) > .72f) return SurfaceBiome.RockField;
+            if (Region(n, 1.9f, 53) > .63f) return SurfaceBiome.CrystalSteppe;
+            if (Region(n, 2.4f, 59) > .63f) return SurfaceBiome.TentacleJungle;
+            if (Region(n, 2.1f, 61) > .64f) return SurfaceBiome.SporeFields;
+            if (Region(n, 2.6f, 47) > .66f) return SurfaceBiome.MushroomForest;
             return SurfaceBiome.Meadow;
+        }
+
+        /// <summary>
+        /// Mountain lake (pump) near the landing site plus large lakes (radius 24-40 m) away from the landing cap, the
+        /// crystal cave and each other (generator 6).
+        /// </summary>
+        private void AddLakes()
+        {
+            lakes.Add(new LakeBasin(LakeDirection, 12, 4.5f));
+            int wanted = Mathf.RoundToInt(radius / 30f);
+            for (int attempt = 0; lakes.Count < wanted + 1 && attempt < wanted * 20; attempt++)
+            {
+                Vector3 direction = RandomDirection(attempt, 71);
+                float size = Mathf.Lerp(24, 40, UnitHash(attempt, 0, 0, 72));
+                if (Vector3.Angle(direction, Vector3.up) < 42 || Vector3.Angle(direction, CrystalDirection) < 28) continue;
+                bool clear = true;
+                foreach (var other in lakes)
+                    if ((direction - other.Direction).magnitude * radius < (size + other.Radius) * 2.4f) clear = false;
+                if (!clear) continue;
+                lakes.Add(new LakeBasin(direction, size, Mathf.Lerp(5, MaxLakeDepth, UnitHash(attempt, 0, 0, 73))));
+            }
+        }
+
+        /// <summary>True for a planet-local direction inside a lake basin (within its radius).</summary>
+        public bool InLakeBasin(Vector3 direction, out int lake)
+        {
+            Vector3 n = direction.normalized;
+            for (lake = 0; lake < lakes.Count; lake++)
+                if ((n - lakes[lake].Direction).magnitude * radius < lakes[lake].Radius) return true;
+            lake = -1;
+            return false;
         }
 
         /// <summary>Soil thickness of a biome: rock fields show bare stone, highlands a thin turf.</summary>
@@ -273,6 +346,8 @@ namespace PlanetHarvest.Planets
             SurfaceBiome.RockField => .4f,
             SurfaceBiome.Highland => 1.2f,
             SurfaceBiome.MushroomForest => soilDepth + .5f,
+            SurfaceBiome.CrystalSteppe => 1f,
+            SurfaceBiome.TentacleJungle => soilDepth + .5f,
             _ => soilDepth
         };
 
@@ -280,7 +355,7 @@ namespace PlanetHarvest.Planets
 
         /// <summary>Highest and lowest possible surface radius.</summary>
         private float Highest => radius + amplitude + mountainHeight;
-        private float Lowest => radius - amplitude - 3.6f;
+        private float Lowest => radius - amplitude - MaxLakeDepth - .5f;
 
         /// <summary>
         /// Conservative content of an axis-aligned box (planet-local metres): air when every point lies above the

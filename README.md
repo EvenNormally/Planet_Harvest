@@ -2,11 +2,13 @@
 
 ## Erster spielbarer Prototyp
 
-Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/PlanetHarvest_Earth.unity` in Unity und drücke Play. Der Planet hat jetzt **120 m Radius** (Generator v5): eine flache Landewiese um den Startpunkt vor dem Höhleneingang, dahinter Hügel und Bergkämme, Pilzwälder, Felsfelder, ein See, Höhlengänge mit Eingängen und tief liegende Kristallkavernen. Erze liegen nach Tiefe: Kupfer dicht unter der Oberfläche, Eisen in der Felszone, Titan ab 28 m, Gold ab 42 m, Alien-Legierung ab 55 m, Kernmaterial im Zentrum. Rechts vor dem Startpunkt steht der Space Elevator auf einer **35-m-Plattform**: zwei Rampen, Container direkt auf dem Deck, der Annahme-Trichter auf seinem eigenen Platz und rundum ein **Port je Material**. Spielstände der alten 48-m-Welt werden mit Hinweis abgelehnt (die Datei bleibt erhalten).
+Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/PlanetHarvest_Earth.unity` in Unity und drücke Play. Der Planet hat jetzt **150 m Radius** (Generator 6): eine flache Landewiese um den Startpunkt vor dem Höhleneingang, dahinter Hügel und Bergkämme, Pilzwälder, Felsfelder, die Alien-Biome **Kristallsteppe, Leuchtsumpf, Tentakeldschungel und Sporenfelder**, der Bergsee und fünf große Seen (bis 39 m Radius), Höhlengänge mit Eingängen und tief liegende Kristallkavernen. Erze liegen nach Tiefe: Kupfer dicht unter der Oberfläche, Eisen in der Felszone, Titan ab 28 m, Gold ab 42 m, Alien-Legierung ab 55 m, Kernmaterial im Zentrum. Rechts vor dem Startpunkt steht der Space Elevator auf einer **35-m-Plattform**: zwei Rampen, Container direkt auf dem Deck, der Annahme-Trichter auf seinem eigenen Platz und rundum ein **Port je Material**. Spielstände der alten 48-m-Welt werden mit Hinweis abgelehnt (die Datei bleibt erhalten).
 
 | Eingabe | Aktion |
 | --- | --- |
 | WASD, Maus, Leertaste | Laufen, schauen, springen |
+| Shift (Gamepad: linker Stick drücken) | Sprinten (×1,75) |
+| F12 / F6 | Entwicklermodus: Panel / Fliegen (Editor, Development-Build oder Start mit `-ph-dev`) |
 | Linke Maustaste halten | Mit dem ausgerüsteten Bohrer abbauen |
 | R oder Steuerkreuz rechts | Zwischen Mulde, Tunnel und Scheibe wechseln |
 | 1–4 oder Mausrad | Werkzeug oder Materialprobe in die Hand nehmen |

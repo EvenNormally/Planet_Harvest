@@ -223,6 +223,7 @@ namespace PlanetHarvest.Core
                 stationPhase = miner.Hub.Phase,
                 // Mid-sink saves and joins use the target depth: loading lands there directly.
                 platformDrop = miner.Elevator.PlatformTarget,
+                developer = DeveloperMode.Tainted,
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
@@ -258,6 +259,7 @@ namespace PlanetHarvest.Core
             miner.Elevator.Freight.Restore(state.freight);
             if (full) miner.Elevator.SnapContainers();
             if (full || guest) miner.Elevator.RestorePlatform(state.platformDrop, full);
+            if (full && state.developer) DeveloperMode.Tainted = true;
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
             miner.Pump.Pump.Restore(state.water);

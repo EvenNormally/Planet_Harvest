@@ -22,7 +22,7 @@ namespace PlanetHarvest.Editor
         public const string GlowPath = "Assets/_Game/Art/Materials/FieldGlow.mat";
         private static readonly string[] LoopingClips = { "Work", "Rig|Idle", "Rig|Walk", "Rig|Dig", "Idle", "Walk", "Dig" };
         /// <summary>Scenery whose submeshes are merged at runtime (needs CPU-readable meshes).</summary>
-        private static readonly string[] ReadableFolders = { "/Props/", "/Vegetation/", "/Landscape/", "/Station/" };
+        private static readonly string[] ReadableFolders = { "/Props/", "/Vegetation/", "/Landscape/", "/Station/", "/Alien/" };
 
         [MenuItem("Planet Harvest/Modelle/Import-Einstellungen und Prefabs aktualisieren")]
         public static void RefreshAll()
@@ -88,7 +88,10 @@ namespace PlanetHarvest.Editor
             "Tree_Palm", "Tree_Spiral", "Tree_GiantMushroom", "Tree_Crystal",
             "Rock_Arch", "Rock_Pillar", "Rock_Layered", "Rock_Pebbles", "Cliff_Chunk", "FloatingIsland", "Log_Fallen",
             "Tree_Stump", "Crystal_Geode", "Cave_Entrance", "Pond_Rim", "Geyser_Vent", "Lamp_Post", "Signpost",
-            "Fence_Segment", "Crate_Supply", "Barrel_Fuel", "Path_Stones", "Bridge_Small", "Beacon_Tower"
+            "Fence_Segment", "Crate_Supply", "Barrel_Fuel", "Path_Stones", "Bridge_Small", "Beacon_Tower",
+            // Alien biome kit (models_alien.py)
+            "Alien_CrystalSpire", "Alien_GlowPod", "Alien_TentacleTree", "Alien_SporePuff", "Alien_JellyTree", "Alien_CoralFan",
+            "Alien_EyeStalk", "Alien_RibArch", "Alien_BubbleShroom", "Alien_LakeLotus"
         };
         private static readonly string[] Resources =
         {

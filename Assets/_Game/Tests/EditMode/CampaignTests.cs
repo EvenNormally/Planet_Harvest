@@ -80,8 +80,8 @@ namespace PlanetHarvest.Tests
         public void GeneratorFiveLayersTheResourcesByDepthInActOrder()
         {
             var field = new EarthPlanetField(7219);
-            Assert.AreEqual(5, EarthPlanetField.GeneratorVersion);
-            Assert.AreEqual(120, field.Radius);
+            Assert.AreEqual(6, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(150, field.Radius);
             Assert.AreEqual(MaterialId.CoreMaterial, field.MaterialAt(Vector3.zero));
             var count = new long[HarvestInventory.MaterialSlots];
             var shallowest = new float[HarvestInventory.MaterialSlots];
@@ -134,7 +134,8 @@ namespace PlanetHarvest.Tests
                 biomes.Add(field.BiomeAt(direction));
             }
             CollectionAssert.IsSupersetOf(biomes, new[] { SurfaceBiome.Meadow, SurfaceBiome.Highland, SurfaceBiome.MushroomForest,
-                SurfaceBiome.RockField, SurfaceBiome.Shore });
+                SurfaceBiome.RockField, SurfaceBiome.Shore, SurfaceBiome.CrystalSteppe, SurfaceBiome.GlowMarsh,
+                SurfaceBiome.TentacleJungle, SurfaceBiome.SporeFields });
             // The landing site (and the base beside it) stands on solid ground without caves below.
             Vector3 spawn = field.SpawnDirection;
             Assert.AreEqual(SurfaceBiome.Meadow, field.BiomeAt(spawn));

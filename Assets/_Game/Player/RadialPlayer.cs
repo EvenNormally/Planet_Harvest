@@ -15,7 +15,7 @@ namespace PlanetHarvest.Player
         private InputActionAsset actions;
         /// <summary>The player's own copy of the input actions (for rebinding).</summary>
         public InputActionAsset Actions => actions;
-        private InputAction move, look, jump, attack, interact;
+        private InputAction move, look, jump, attack, interact, sprint;
         private Rigidbody body;
         private CapsuleCollider capsule;
         private PhysicsMaterial contactMaterial;
@@ -37,6 +37,26 @@ namespace PlanetHarvest.Player
             }
         }
         public bool IsGrounded { get; private set; }
+        /// <summary>Sprint factor on the walking speed while Sprint is held and the player moves forward.</summary>
+        public const float SprintFactor = 1.75f;
+        /// <summary>Sprint held (Shift / left stick press) while moving forward.</summary>
+        public bool Sprinting { get; private set; }
+        /// <summary>Developer mode: free flight without collision or gravity (noclip).</summary>
+        public bool Flying
+        {
+            get => flying;
+            set
+            {
+                if (flying == value) return;
+                flying = value;
+                if (capsule) capsule.enabled = !value;
+                if (body) body.linearVelocity = Vector3.zero;
+            }
+        }
+        private bool flying;
+        /// <summary>Flight speed in m/s (Sprint triples it).</summary>
+        public float FlySpeed { get; set; } = 16;
+        private float flyVertical;
         /// <summary>Factor on the walking speed (vehicles).</summary>
         public float SpeedFactor { get; set; } = 1;
         public bool Captured { get; private set; }
@@ -77,6 +97,7 @@ namespace PlanetHarvest.Player
             jump = actions.FindAction("Player/Jump", true);
             attack = actions.FindAction("Player/Attack", true);
             interact = actions.FindAction("Player/Interact", true);
+            sprint = actions.FindAction("Player/Sprint", false);
         }
 
         private void OnEnable() { actions.Enable(); SetCapture(true); }
@@ -136,6 +157,12 @@ namespace PlanetHarvest.Player
             }
             movement = Captured ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
             if (Captured && jump.WasPressedThisFrame()) jumpQueued = true;
+            bool sprintHeld = Captured && sprint != null && sprint.IsPressed();
+            Sprinting = sprintHeld && (flying || movement.y > .2f);
+            // Flight: Space up, C / left Ctrl / gamepad B down.
+            var keys = Keyboard.current;
+            flyVertical = !Captured ? 0 : (jump.IsPressed() ? 1 : 0)
+                - ((keys != null && (keys.cKey.isPressed || keys.leftCtrlKey.isPressed)) || (Gamepad.current?.buttonEast.isPressed ?? false) ? 1 : 0);
         }
 
         private void FixedUpdate()
@@ -151,6 +178,16 @@ namespace PlanetHarvest.Player
             rotation = Quaternion.AngleAxis(pendingYaw, up) * rotation;
             pendingYaw = 0;
             body.MoveRotation(rotation);
+            if (flying)
+            {
+                // Noclip flight along the view (developer mode): no gravity, no ground contact.
+                Transform view = eyes ? eyes : transform;
+                Vector3 direction = view.forward * movement.y + view.right * movement.x + up * flyVertical;
+                body.linearVelocity = frameVelocity + Vector3.ClampMagnitude(direction, 1) * FlySpeed * (Sprinting ? 3 : 1);
+                IsGrounded = false;
+                jumpQueued = false;
+                return;
+            }
 
             Vector3 groundNormal = up;
             Vector3 footSphere = body.position - up * (capsule.height * 0.5f - capsule.radius);
@@ -172,7 +209,7 @@ namespace PlanetHarvest.Player
             Vector3 tangent = rotation * new Vector3(movement.x, 0, movement.y);
             if (IsGrounded && tangent.sqrMagnitude > 0)
                 tangent = Vector3.ProjectOnPlane(tangent, groundNormal).normalized * movement.magnitude;
-            Vector3 target = tangent * settings.MoveSpeed * SpeedFactor;
+            Vector3 target = tangent * settings.MoveSpeed * SpeedFactor * (Sprinting ? SprintFactor : 1);
             Vector3 current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
             body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
             // Keep the capsule on the actual mesh at contacts between chunk colliders.

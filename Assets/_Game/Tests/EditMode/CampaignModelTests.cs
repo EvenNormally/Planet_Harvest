@@ -9,8 +9,8 @@ namespace PlanetHarvest.Tests
     public class CampaignModelTests
     {
         /// <summary>Radii the model compares when the world size is chosen (ENTSCHEIDUNGEN.md #67).</summary>
-        private static readonly int[] Candidates = { 48, 64, 80, 96, 120, 144, 160 };
-        public const int ChosenRadius = 120;
+        private static readonly int[] Candidates = { 48, 64, 80, 96, 120, 144, 150, 160 };
+        public const int ChosenRadius = 150;
 
         [Test]
         public void SoloCampaignOnTheChosenRadiusLastsFifteenToThirtyHours()
@@ -23,12 +23,16 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ChosenRadiusIsTheSmallestCandidateThatReachesFifteenHours()
+        public void ChosenRadiusIsTheLargestCandidateInsideTheThirtyHourCorridor()
         {
+            // ENTSCHEIDUNGEN.md #81: the world grows as far as the solo campaign stays within 15-30 h.
             var model = CampaignModel.Default();
             int chosen = -1;
             foreach (int radius in Candidates)
-                if (model.Estimate(radius, 1).TotalHours >= 15) { chosen = radius; break; }
+            {
+                double hours = model.Estimate(radius, 1).TotalHours;
+                if (hours >= 15 && hours <= 30) chosen = radius;
+            }
             Assert.AreEqual(ChosenRadius, chosen);
         }
 

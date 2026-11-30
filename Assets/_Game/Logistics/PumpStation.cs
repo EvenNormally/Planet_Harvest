@@ -60,7 +60,7 @@ namespace PlanetHarvest.Logistics
             var field = planet.Earth;
             Vector3 lakeUp = Planets.EarthPlanetField.LakeDirection;
             Vector3 tangent = Vector3.Cross(lakeUp, Vector3.forward).normalized;
-            Vector3 direction = (lakeUp * field.Radius + tangent * 9.5f).normalized;
+            Vector3 direction = (lakeUp * field.Radius + tangent * (field.Lakes[0].Radius + 1.5f)).normalized;
             Vector3 up = planet.transform.TransformDirection(direction);
             Vector3 toLake = Vector3.ProjectOnPlane(planet.transform.TransformDirection(lakeUp) - up, up);
             // Shore site through the shared placement rules; the water rule keeps the pump out of the lake.

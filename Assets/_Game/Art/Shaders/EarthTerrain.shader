@@ -1,6 +1,6 @@
 Shader "Planet Harvest/Earth Terrain"
 {
-    // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = burial depth (0..8 m).
+    // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = burial depth (0..8 m), b = surface biome / 16.
     Properties
     {
         _Layer ("Layer (soil, stone, ore)", Float) = 0
@@ -39,7 +39,7 @@ Shader "Planet Harvest/Earth Terrain"
                 float3 p : TEXCOORD0;      // planet-local position: patterns continue across chunks
                 float3 positionWS : TEXCOORD1;
                 half3 normalWS : TEXCOORD2;
-                half2 tint : TEXCOORD3;    // turf, burial
+                half3 tint : TEXCOORD3;    // turf, burial, biome
                 half fog : TEXCOORD4;
             };
 
@@ -50,7 +50,7 @@ Shader "Planet Harvest/Earth Terrain"
                 o.clip = TransformWorldToHClip(o.positionWS);
                 o.p = v.p.xyz;
                 o.normalWS = TransformObjectToWorldNormal(v.n);
-                o.tint = v.color.rg;
+                o.tint = v.color.rgb;
                 o.fog = ComputeFogFactor(o.clip.z);
                 return o;
             }
@@ -75,8 +75,15 @@ Shader "Planet Harvest/Earth Terrain"
                     // Exposed soil: warm terracotta in concentric strata like a freshly cut crater.
                     float stratum = frac(radius * 0.85 + patch * 0.35);
                     color = lerp(_Ground.rgb, _Mark.rgb, smoothstep(0.45, 0.55, stratum));
+                    // Turf per surface biome (EarthPlanetField.SurfaceBiome): alien biomes wear alien colours.
+                    int biome = (int)round(i.tint.z * 16);
                     half3 grassLow = SRGBToLinear(half3(0.33, 0.63, 0.20));
                     half3 grassHigh = SRGBToLinear(half3(0.49, 0.77, 0.27));
+                    if (biome == 2) { grassLow = SRGBToLinear(half3(0.20, 0.52, 0.42)); grassHigh = SRGBToLinear(half3(0.34, 0.70, 0.52)); }
+                    else if (biome == 5) { grassLow = SRGBToLinear(half3(0.60, 0.50, 0.82)); grassHigh = SRGBToLinear(half3(0.86, 0.70, 0.96)); }
+                    else if (biome == 6) { grassLow = SRGBToLinear(half3(0.06, 0.38, 0.42)); grassHigh = SRGBToLinear(half3(0.18, 0.66, 0.62)); }
+                    else if (biome == 7) { grassLow = SRGBToLinear(half3(0.48, 0.16, 0.44)); grassHigh = SRGBToLinear(half3(0.76, 0.32, 0.62)); }
+                    else if (biome == 8) { grassLow = SRGBToLinear(half3(0.80, 0.50, 0.16)); grassHigh = SRGBToLinear(half3(0.96, 0.72, 0.30)); }
                     half3 grass = lerp(grassLow, grassHigh, smoothstep(0.35, 0.7, patch));
                     color = lerp(color, grass, saturate(i.tint.x));
                 }
@@ -99,6 +106,9 @@ Shader "Planet Harvest/Earth Terrain"
                 half3 lit = PlanetToonLight(color, i.positionWS, normalWS);
                 // Ore facets glow a little so they read in dark tunnels (art bible: emission only on crystals and devices).
                 if (_Layer > 1.5) lit += _Mark.rgb * 0.22 * smoothstep(0.5, 0.7, Noise(p * 1.7 + 3.1));
+                // Glow marsh: faint bioluminescent speckles in the turf.
+                if (_Layer < 0.5 && (int)round(i.tint.z * 16) == 6)
+                    lit += SRGBToLinear(half3(0.25, 0.95, 0.85)) * 0.35 * saturate(i.tint.x) * smoothstep(0.78, 0.86, Noise(p * 2.3));
                 lit = PlanetRim(lit, normalWS, i.positionWS, 0.10);
                 return half4(MixFog(lit, i.fog), 1);
             }

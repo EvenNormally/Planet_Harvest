@@ -74,14 +74,20 @@ Replikate allein dem synchronisierten Frachtzustand.
 
 ## Große Welt, Chunk-Speicher und Streaming (Stand 30.11.2026)
 
-Planet r 120 m (`StarterEarth.asset`, Generator v5 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
-Hügel/Bergkämme, Pilzwald, Felsfelder, See; Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
+Planet r 150 m (`StarterEarth.asset`, Generator 6 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
+Hügel/Bergkämme, Pilzwald, Felsfelder, die Alien-Biome Kristallsteppe, Leuchtsumpf, Tentakeldschungel und Sporenfelder
+(`SurfaceBiome`; Bodenfarbe über den Blaukanal der Vertexfarbe im `EarthTerrain`-Shader), Seeliste `Lakes`
+(`LakeBasin`: Bergsee plus fünf große Seen, Land ringsum eingeebnet); Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
 16-m-Bucket-Raster, damit eine Dichteabfrage nur nahe Höhlen prüft; Erze nach Tiefe in Akt-Reihenfolge.
 `EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels
 haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
 beim ersten Abbau. Je Chunk ein Abbau-Bitset; `ChunkDeltaCodec` schreibt daraus komprimierte Deltas (Spielstand v9,
 Beitritts-Snapshot in `terrain`-Paketen zu ≤ 256 Chunks). Meshes: alle Oberflächenchunks beim Start, danach nur
 geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ab 95 m Kameraabstand ausgeblendet.
+
+Entwicklermodus (`Core/DeveloperMode`, nur Editor, Development-Build oder `-ph-dev`): IMGUI-Panel (F12) und Flug
+ohne Kollision (`RadialPlayer.Flying`, F6). Abkürzungen setzen `DeveloperMode.Tainted`; das landet als `developer`
+im Spielstand v12 und schaltet für diesen Stand die Materialbilanz ab.
 `Progression/Balancing/CampaignModel` ist das Rechenmodell der Kampagnendauer (Docs/Balancing).
 
 ## Space Elevator v4: Plattform, Ports, Absenken
