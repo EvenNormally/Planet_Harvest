@@ -476,6 +476,9 @@ namespace PlanetHarvest.Mining
             AtPump = false;
             AimingAtPlant = false;
             CheckEnding();
+            // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
+            float scale = FreezesTime(Menu) ? 0 : 1;
+            if (Time.timeScale != scale && (Menu == FieldMenu.Pause || Menu == FieldMenu.Title)) Time.timeScale = scale;
             if (scanPing) scanPing.gameObject.SetActive(Time.time < scanPingUntil);
             if (Elevator && Equipment)
             {

@@ -156,6 +156,79 @@ namespace PlanetHarvest.Tests
                 finally { if (!host.HasExited) { host.Kill(); host.WaitForExit(5000); } }
             }
         }
+
+        /// <summary>
+        /// Two real processes: the Windows build hosts, the editor joins as guest. The guest mines, unloads at the
+        /// intake hopper (hold E), sends the contract at the terminal, and its replica shows what the host decided:
+        /// sorted containers, the cabin trip, the delivery and the unlock state.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator WindowsHostAcceptsGuestUnloadAndShipment()
+        {
+            string exe = Path.GetFullPath("Builds/Prototyp/PlanetHarvest.exe");
+            if (!File.Exists(exe)) Assert.Ignore("Erfordert den Windows-Build unter Builds/Prototyp.");
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            string log = Path.GetFullPath("Logs/coop-versand.log");
+            using var host = Process.Start(new ProcessStartInfo(exe,
+                $"-batchmode -nographics -harvestHost -logFile \"{log}\"") { UseShellExecute = false, CreateNoWindow = true });
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                float limit = Time.realtimeSinceStartup + 60;
+                while (!miner.Crew.Paired && Time.realtimeSinceStartup < limit)
+                {
+                    Assert.IsFalse(host.HasExited, "Windows player exited. See " + log);
+                    if (!miner.Crew.IsGuest) miner.Crew.Join("127.0.0.1");
+                    yield return new WaitForSecondsRealtime(.4f);
+                }
+                Assert.IsTrue(miner.Crew.Paired, miner.Crew.Status);
+                var freight = miner.Elevator.Freight;
+                Assert.IsTrue(miner.Elevator.Replica);
+                Assert.AreEqual(freight.Unlocks.Mask, (1 << (int)MaterialId.Soil) | (1 << (int)MaterialId.Stone), "Unlocks come from the host");
+                // Mine a little (host-confirmed).
+                InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down });
+                yield return new WaitForSecondsRealtime(.9f);
+                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.West));
+                yield return new WaitForSecondsRealtime(1.4f);
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+                yield return new WaitForSecondsRealtime(.5f);
+                long carried = miner.Inventory.Amount;
+                Assert.Greater(carried, 0, "Guest carries host-confirmed material");
+                // Onto the deck in front of the intake, hold E.
+                var root = miner.Elevator.transform;
+                Vector3 feet = root.TransformPoint(new Vector3(3.8f, miner.Elevator.Rig.DeckHeight, -2.5f));
+                // Place = teleport: level view (the drilling tilted it down), no carried velocity.
+                miner.Place(Station.CrewLocation.Planet, feet + root.up * 1.15f,
+                    Quaternion.LookRotation(Vector3.ProjectOnPlane(miner.Elevator.IntakePoint - feet, root.up), root.up));
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.IsTrue(miner.AtIntake, "Guest aims at the intake");
+                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.North));
+                yield return new WaitForSecondsRealtime(2.2f);
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+                limit = Time.realtimeSinceStartup + 5;
+                while (miner.Inventory.Amount > 0 && Time.realtimeSinceStartup < limit) yield return null;
+                Assert.AreEqual(0, miner.Inventory.Amount, "Host emptied the guest backpack");
+                Assert.AreEqual(carried, freight.AtDock + freight.InFlight + freight.TotalDelivered, "Replica shows the sorted load");
+                // Terminal: send the contract (host decides), the replica follows the cabin and the delivery.
+                miner.RequestShipContract();
+                limit = Time.realtimeSinceStartup + 20;
+                while (freight.TotalDelivered < carried && Time.realtimeSinceStartup < limit) yield return null;
+                Assert.AreEqual(carried, freight.TotalDelivered, "Delivered on the host, visible on the guest");
+                Assert.Greater(freight.Arrivals, 0);
+                Assert.Greater(freight.Credits, 0);
+            }
+            finally
+            {
+                try
+                {
+                    if (miner && miner.Crew) miner.Crew.StopSession();
+                    InputSystem.RemoveDevice(pad);
+                }
+                finally { if (!host.HasExited) { host.Kill(); host.WaitForExit(5000); } }
+            }
+        }
 #endif
     }
 }
