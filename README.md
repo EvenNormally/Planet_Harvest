@@ -2,7 +2,7 @@
 
 ## Erster spielbarer Prototyp
 
-Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/PlanetHarvest_Earth.unity` in Unity und drücke Play. Auf dem 48-m-Planeten beginnt die Crew vor dem Höhleneingang. Rechts steht der Space Elevator, links die Werkzeugstation. Der Landevertrag verlangt insgesamt 20 m³ Erde und 12 m³ Stein. Weitere Aufträge verwenden die bereits vorhandenen Eisen-, Kupfer- und Quarzadern.
+Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/PlanetHarvest_Earth.unity` in Unity und drücke Play. Der Planet hat jetzt **120 m Radius** (Generator v5): eine flache Landewiese um den Startpunkt vor dem Höhleneingang, dahinter Hügel und Bergkämme, Pilzwälder, Felsfelder, ein See, Höhlengänge mit Eingängen und tief liegende Kristallkavernen. Erze liegen nach Tiefe: Kupfer dicht unter der Oberfläche, Eisen in der Felszone, Titan ab 28 m, Gold ab 42 m, Alien-Legierung ab 55 m, Kernmaterial im Zentrum. Rechts vor dem Startpunkt steht der Space Elevator auf einer **35-m-Plattform**: zwei Rampen, Container direkt auf dem Deck, der Annahme-Trichter auf seinem eigenen Platz und rundum ein **Port je Material**. Spielstände der alten 48-m-Welt werden mit Hinweis abgelehnt (die Datei bleibt erhalten).
 
 | Eingabe | Aktion |
 | --- | --- |
@@ -15,8 +15,11 @@ Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/Plan
 | Tab oder I | Inventar und Crew-Menü öffnen |
 | F5 / F9 | Expedition speichern / letzten Speicherpunkt laden |
 | F3 | Bildrate einblenden |
-| B, dann LMB oder E | Nach dem Landevertrag zuerst den Sammeltrichter setzen, dann Traktormasten in Richtung Space Elevator bauen. Beim Zielen auf den Annahmetrichter schlägt die Vorschau einen Anschlussmast vor. Ein Strahl vom Mast zum Einlass zeigt den Anschluss vor dem Bauen. |
+| B, dann LMB oder E | Nach dem Landevertrag einen Sammeltrichter setzen, dann Traktormasten in Richtung Elevator bauen. **Auf einen Port am Plattformrand zielen** (bis 24 m): die Vorschau rastet auf einen freien Mastplatz davor ein und zeigt den Strahl zum Port. Mit dem Anschluss übernimmt der Trichter das Material des Ports (Anzeige über dem Trichter); jeder Port nimmt nur sein Material, je Port eine Kette. Danach startet B eine neue Kette. |
+| N | Letzten Mast der offenen bzw. jüngsten Kette abbauen (Preis zurück) |
 | Beim Mastbau ins Freie zielen | Mast in der Luft setzen. Er fällt zum nächsten Boden und rutscht beim Untergraben nach. |
+
+**Plattform senkt sich.** Wird der Boden unter der Plattform abgebaut (mindestens die Hälfte der Teleskopbeine hängt 2 m über dem Boden), warnt der Elevator 3 s (Sirene, Leuchtfeuer, Hinweis) und senkt die Plattform mit allem darauf auf den höchsten verbleibenden Boden. Der freigelegte Teil des Ankerpfeilers geht direkt in den Orbit. Kabinenfahrten warten so lange. Verbundene Ketten bleiben verbunden, solange der Port in Reichweite bleibt; sonst blinkt der Port bernstein.
 
 **Zu zweit spielen.** Beide starten dieselbe Version. Im Inventar wählt einer **Crew hosten**, der andere trägt die erreichbare IP des Hosts ein und wählt **IP beitreten**. Für zwei Instanzen auf demselben Rechner gilt `127.0.0.1`. Direktverbindung über TCP-Port 24781, im LAN über die lokale IP. Der Gast kann nach einer Unterbrechung denselben zweiten Crewplatz wieder übernehmen. Der Host verwaltet Gelände, Lift und Credits. Beide haben einen eigenen Rucksack und eigene Werkzeugkäufe.
 

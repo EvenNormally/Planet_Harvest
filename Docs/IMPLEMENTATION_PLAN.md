@@ -187,3 +187,54 @@ Für die erste Aufgabe kann `NN` direkt durch `01` ersetzt werden. Die Umsetzung
 | Unity-Assets bleiben referenzierbar | Meta-/GUID-Prüfung und PlayMode-Smoke-Test |
 
 Die bestehende grobe Phasenübersicht bleibt in [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md). Dieser Plan ist die operative Reihenfolge für einzelne Codex-Aufträge.
+
+## Abschnitt E Nächste Meilensteine nach dem Elevator-/Weltausbau (geplant 30.11.2026)
+
+Nicht umgesetzt in diesem Auftrag. Jedes Ticket: Spielerproblem · Modul · Akzeptanzkriterium · Testfall.
+
+### M1-01 Kampagne Akt 1–6 als Daten
+- Problem: Heute 12 Aufträge bis Akt 4; Gold, Alien-Legierung, Kernmaterial nur per Entdeckung; Mengen passen zur 48-m-Welt.
+- Modul: `ScriptableObjects/ElevatorContracts_Kampagne.asset` (ersetzt `_Akt1`), `Progression/ContractLedger`, `MaterialUnlocks`.
+- Akzeptanz: 24 Aufträge in 6 Akten mit den Volumen aus `Docs/Balancing/KAMPAGNE.md` (Akt 1: 200 m³ … Akt 6: Rest bis 99,5 %); Titan in Akt 4 (Entscheidung: Asset behält Akt 4, Spieldesign nennt Akt 3 – im Ticket bestätigen).
+- Test: EditMode – jede Anforderung ist in der Welt (Stichprobe × 2) vorhanden; Freischaltstufen je Akt; Migration v11 → v12 bewahrt erfüllte Aufträge.
+
+### M1-02 Mitwachsende Kabine
+- Problem: Das Modell verlangt 100 → 20 000 m³/min Kabinenleistung; heute fährt eine Containerladung (2–20 m³) je 6 s.
+- Modul: `EarthFreight` (Ladung je Fahrt = Containerkapazität × Akt-Faktor), `MaterialDefinition`, Containeranzeige.
+- Akzeptanz: Kabinenleistung je Akt ≥ Tabellenwert; Füllanzeige skaliert; keine Bilanzänderung.
+- Test: EditMode Durchsatz je Akt; PlayMode Fahrt mit großer Ladung.
+
+### M1-03 Akt-Anzeige und Finale auf der großen Welt
+- Problem: HUD zeigt Akt nur als Text; Finale (Restscanner, „0,0001 %“, letzter Stein) ist auf 48 m abgestimmt.
+- Modul: `EarthHud`, `ExpeditionEnding`, `ResidueScanner` (chunkweise schon umgesetzt).
+- Test: PlayMode Restscan über den ganzen Planeten < 50 ms; Finale nach 99,5 % mit abgesenkter Plattform.
+
+### M2-01 Energie
+- Problem: Spieldesign §7 verlangt Energie, Arbeitsbereich, Start/Stopp und Statusleuchte für Maschinen.
+- Modul: neues `Machines/PowerGrid` (Generatoren/Solarmasten mit Reichweite), Verbraucher Bohrroboter, Traktormasten, Pumpe; Modell `PowerCell` ist vorhanden.
+- Akzeptanz: Überlast drosselt (nie Materialverlust), HUD-Hinweis; Koop-Sync.
+- Test: EditMode Bilanz Erzeugung/Verbrauch; PlayMode Roboter stoppt ohne Strom und läuft weiter.
+
+### M3-01 Großbohrer mit Port-Ausgabe
+- Problem: Akt 4–6 brauchen 1 500–16 000 m³/min; Handwerkzeuge und eine Kette (120 m³/min) reichen nicht.
+- Modul: `Machines/LargeDrill` auf Basis `DrillStroke` mit eigener Schnittform, Tranchen pro Frame (Terrain-Budget aus QA-006), Ausgabe direkt an einen Port (eigene Hochleistungs-Kette).
+- Test: PlayMode Bilanz über 10 000 Zellen, Bildrate ≥ 60 FPS (QA-Szenario).
+
+### M3-02 Abbauplaner
+- Problem: Maschinen dürfen Basis und Elevator nicht untergraben, außer das Absenken ist gewollt.
+- Modul: `Planets/Placement` Zonen, UI im Baumodus.
+- Test: Roboter im Schutzbereich bricht mit Grund ab; freigegebene Zone unter der Plattform löst Absenken aus.
+
+### M4-01 Mehrere Wasserreservoire und Pflanzenbiomasse
+- Problem: Nur der Bergsee (60 m³) ist ein Reservoir; die große Welt hat Seen/Reservoire im Spieldesign §4.
+- Modul: `WaterPump` → Reservoirliste aus dem Generator, Pumpen je Reservoir.
+- Test: EditMode Reservoirbilanz; PlayMode Pumpe am zweiten See.
+
+### M4-02 Easter Eggs
+- Konfetti-Pilz existiert; Alien-Parkuhr mit Strafzettel (Modell `ParkingMeter` vorhanden) als Interaktion ohne Spielwirkung.
+
+### M5-01 Koop bis 4 Spieler
+- Problem: Ein Host + ein Gast; Spielstand hat zwei Crewplätze.
+- Modul: `CrewConnection` (mehrere Peers), `ExpeditionSnapshot` (Crewliste, v12+), UI.
+- Voraussetzung: M1–M3 stabil.
+- Test: Vier-Prozess-Test (Build + Editor), Beitritt/Abbruch/Rejoin.

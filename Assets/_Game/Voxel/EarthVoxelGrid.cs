@@ -59,6 +59,7 @@ namespace PlanetHarvest.Voxel
             fills = new Fill[span * span * span];
             chunks = new Chunk[fills.Length];
             long count = 0;
+            var mixed = new List<int>();
             for (int x = 0; x < span; x++)
             for (int y = 0; y < span; y++)
             for (int z = 0; z < span; z++)
@@ -67,12 +68,18 @@ namespace PlanetHarvest.Voxel
                 Vector3Int origin = new Vector3Int(x + min, y + min, z + min) * size;
                 fills[index] = Classify(origin);
                 if (fills[index] == Fill.Solid) count += cellsPerChunk;
-                else if (fills[index] == Fill.Mixed)
-                {
-                    var chunk = Sample(index, origin);
-                    for (int i = 0; i < cellsPerChunk; i++) if (chunk.Materials[i] != 0) count++;
-                }
+                else if (fills[index] == Fill.Mixed) mixed.Add(index);
             }
+            // The field is pure, so the surface chunks are sampled on all cores (QA-006: 10.6 s single-threaded).
+            var counts = new int[mixed.Count];
+            System.Threading.Tasks.Parallel.For(0, mixed.Count, i =>
+            {
+                var chunk = Build(OriginOf(mixed[i]));
+                chunks[mixed[i]] = chunk;
+                counts[i] = chunk.OriginalSolid;
+            });
+            SampledChunks = mixed.Count;
+            foreach (int solid in counts) count += solid;
             SolidCount = (int)count;
         }
 
@@ -91,7 +98,22 @@ namespace PlanetHarvest.Voxel
             origin.x >= -extent && origin.y >= -extent && origin.z >= -extent &&
             origin.x + length <= extent && origin.y + length <= extent && origin.z + length <= extent;
 
+        private Vector3Int OriginOf(int index)
+        {
+            int ix = index / (span * span), iy = index / span % span, iz = index % span;
+            return new Vector3Int(ix + min, iy + min, iz + min) * size;
+        }
+
         private Chunk Sample(int index, Vector3Int origin)
+        {
+            var chunk = Build(origin);
+            chunks[index] = chunk;
+            SampledChunks++;
+            return chunk;
+        }
+
+        /// <summary>Samples one chunk from the field (thread-safe: reads only the immutable field).</summary>
+        private Chunk Build(Vector3Int origin)
         {
             var chunk = new Chunk(cellsPerChunk);
             int i = 0;
@@ -102,16 +124,14 @@ namespace PlanetHarvest.Voxel
                 var cell = new Vector3Int(origin.x + x, origin.y + y, origin.z + z);
                 if (!Contains(cell)) { chunk.Densities[i] = -1; continue; }
                 Vector3 centre = (Vector3)cell + Vector3.one * .5f;
-                float density = field.Density(centre);
+                float density = field.Density(centre, out float depth);
                 chunk.Densities[i] = density;
                 if (density > 0)
                 {
-                    chunk.Materials[i] = (byte)field.SolidMaterial(centre);
+                    chunk.Materials[i] = (byte)field.SolidMaterial(centre, depth);
                     chunk.OriginalSolid++;
                 }
             }
-            chunks[index] = chunk;
-            SampledChunks++;
             return chunk;
         }
 
@@ -131,8 +151,7 @@ namespace PlanetHarvest.Voxel
         {
             var chunk = chunks[index];
             if (chunk != null) return chunk;
-            int ix = index / (span * span), iy = index / span % span, iz = index % span;
-            return Sample(index, new Vector3Int(ix + min, iy + min, iz + min) * size);
+            return Sample(index, OriginOf(index));
         }
 
         /// <summary>Original material of a cell (ignores mining).</summary>

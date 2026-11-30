@@ -123,7 +123,7 @@ namespace PlanetHarvest.UI
             ["build.portNeedsHopper"] = ("Erst einen Sammeltrichter setzen, dann zum Port bauen", "Place a collector hopper first, then build towards the port"),
             ["build.noPortSite"] = ("Kein freier Mastplatz vor dem Port in Reichweite · näher herangehen", "No free mast site in front of the port within reach · move closer"),
             ["platform.warning"] = ("Achtung: Die Plattform senkt sich gleich um {0:F1} m · Kabine wartet", "Warning: the platform is about to sink by {0:F1} m · cabin waits"),
-            ["platform.sinking"] = ("Plattform senkt sich … {0:F1} m", "Platform sinking … {0:F1} m"),
+            ["platform.sinking"] = ("Plattform senkt sich um {0:F1} m", "Platform sinking by {0:F1} m"),
             ["platform.landed"] = ("Plattform steht auf neuer Höhe · {0:F1} m unter der Landung", "Platform stands on its new level · {0:F1} m below the landing"),
             ["platform.anchor"] = ("Ankerpfeiler freigelegt · {0} m³ direkt in den Orbit", "Anchor pillar released · {0} m³ straight into orbit"),
             ["place.maxChains"] = ("Jeder Port hat schon eine Kette", "Every port already has a chain"),

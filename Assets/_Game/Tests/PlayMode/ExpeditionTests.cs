@@ -198,7 +198,9 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(carried, 0, "Guest carries host-confirmed material");
                 // Onto the deck in front of the intake, hold E.
                 var root = miner.Elevator.transform;
-                Vector3 feet = root.TransformPoint(new Vector3(3.8f, miner.Elevator.Rig.DeckHeight, -2.5f));
+                var intake = miner.Elevator.Rig.IntakeSlot.Value;
+                Vector3 feet = root.TransformPoint(intake.Rotation * Vector3.forward * (miner.Elevator.Rig.TowerFoot + 4f)
+                    + Vector3.up * miner.Elevator.Rig.DeckHeight);
                 // Place = teleport: level view (the drilling tilted it down), no carried velocity.
                 miner.Place(Station.CrewLocation.Planet, feet + root.up * 1.15f,
                     Quaternion.LookRotation(Vector3.ProjectOnPlane(miner.Elevator.IntakePoint - feet, root.up), root.up));

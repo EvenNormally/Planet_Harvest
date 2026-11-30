@@ -312,9 +312,12 @@ namespace PlanetHarvest.Planets
             return ChunkFill.Solid;
         }
 
-        public float Density(Vector3 p)
+        public float Density(Vector3 p) => Density(p, out _);
+
+        /// <summary>Density and the depth below the local surface (computed once, reused by the chunk sampler).</summary>
+        public float Density(Vector3 p, out float depth)
         {
-            float depth = Depth(p);
+            depth = Depth(p);
             if (depth < -1) return depth;
             var near = CarvesNear(p);
             if (near == null) return depth;
@@ -334,9 +337,10 @@ namespace PlanetHarvest.Planets
         }
 
         // Called on known solid samples by the chunker.
-        internal MaterialId SolidMaterial(Vector3 p)
+        internal MaterialId SolidMaterial(Vector3 p) => SolidMaterial(p, Depth(p));
+
+        internal MaterialId SolidMaterial(Vector3 p, float depth)
         {
-            float depth = Depth(p);
             if (depth <= soilDepth + .5f && depth <= SoilDepthAt(p)) return MaterialId.Soil;
             // Accessible seams in the landing gallery lead prospectors towards the deeper chamber.
             if ((p - (passage[4] - Vector3.right * tunnelRadius)).sqrMagnitude < 5) return MaterialId.CopperOre;

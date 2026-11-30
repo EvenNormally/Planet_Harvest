@@ -54,13 +54,14 @@ namespace PlanetHarvest.Voxel
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
             int min = Mathf.FloorToInt(-Data.Radius / (float)Data.CellsPerChunk);
             int max = Mathf.FloorToInt((Data.Radius - 1) / (float)Data.CellsPerChunk);
-            for (int x = min; x <= max; x++)
-            for (int y = min; y <= max; y++)
-            for (int z = min; z <= max; z++)
-            {
-                var key = new Vector3Int(x, y, z);
-                if (Data.IsSurfaceChunk(key)) Rebuild(key);
-            }
+            // Finding the surface chunks only reads the field and sampled chunks: done on all cores, meshed in order.
+            int span = max - min + 1;
+            var surface = new bool[span * span * span];
+            var data = Data;
+            System.Threading.Tasks.Parallel.For(0, surface.Length, i =>
+                surface[i] = data.IsSurfaceChunk(new Vector3Int(i / (span * span) + min, i / span % span + min, i % span + min)));
+            for (int i = 0; i < surface.Length; i++)
+                if (surface[i]) Rebuild(new Vector3Int(i / (span * span) + min, i / span % span + min, i % span + min));
         }
 
         private Material OreFinish(string label, Color host, Color seam)

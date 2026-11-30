@@ -937,11 +937,11 @@ namespace PlanetHarvest.Logistics
                 label.enableAutoSizing = true;
                 label.fontSizeMin = .8f;
                 label.fontSizeMax = 2.4f;
-                label.outlineWidth = .2f;
                 portLabels[port.Index] = label;
             }
             label.text = text;
-            label.color = Color.Lerp(colour, Color.white, .35f);
+            // Dark text on the glowing cyan sign face (contrast); the ring carries the material colour.
+            label.color = new Color(.04f, .07f, .16f);
         }
 
         private static void AddIfFound(List<Transform> list, Transform item)

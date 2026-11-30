@@ -72,6 +72,29 @@ je Platz Platzierungsregeln und Fundament), die Kabine fährt die Ladung mit `Le
 `CargoStream` zeigt den Materialstrom Trichter → Container → Kabine aus beobachteten Zustandsänderungen. Im Koop folgen
 Replikate allein dem synchronisierten Frachtzustand.
 
+## Große Welt, Chunk-Speicher und Streaming (Stand 30.11.2026)
+
+Planet r 120 m (`StarterEarth.asset`, Generator v5 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
+Hügel/Bergkämme, Pilzwald, Felsfelder, See; Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
+16-m-Bucket-Raster, damit eine Dichteabfrage nur nahe Höhlen prüft; Erze nach Tiefe in Akt-Reihenfolge.
+`EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels
+haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
+beim ersten Abbau. Je Chunk ein Abbau-Bitset; `ChunkDeltaCodec` schreibt daraus komprimierte Deltas (Spielstand v9,
+Beitritts-Snapshot in `terrain`-Paketen zu ≤ 256 Chunks). Meshes: alle Oberflächenchunks beim Start, danach nur
+geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ab 95 m Kameraabstand ausgeblendet.
+`Progression/Balancing/CampaignModel` ist das Rechenmodell der Kampagnendauer (Docs/Balancing).
+
+## Space Elevator v4: Plattform, Ports, Absenken
+
+Modell `BlenderExports/SpaceElevator/Scripts/se_build_v4.py`, Import Maßstab 1. `SpaceElevatorRig` liest Plätze
+(`SE_Slot_XX`), Ports (`SE_Port_XX` mit Ring/Licht/Schild), Teleskopbeine (`SE_Leg_XX`) und beide Rampen aus dem
+Modell. `EarthElevator` stellt die Container auf die Deck-Plätze (Reihenfolge = Programm), der Trichterplatz trägt den
+Annahme-Trichter. `BeamNetwork` verwaltet mehrere `BeamLine`s; eine Kette verbindet sich mit dem Port in 10 m
+Reichweite ihres letzten Masts, ihr Trichter nimmt dann nur dessen Material, `PortSink` lädt nur dieses Material in den
+Container. `PlatformLowering` (rein) entscheidet Auslöser und Zieltiefe, `EarthElevator.UpdatePlatform` führt
+Warnung, Ankerfreigabe (`EarthFreight.DeliverDirect`) und Absenken aus; Kabinenfahrten warten (`EarthFreight.Hold`).
+Spielstand v10 (Kettenliste mit Ports), v11 (`platformDrop`). Koop: Host entscheidet, Gast folgt dem Zustand.
+
 ## Versand und Freischaltung (Progression)
 
 `EarthFreight` (rein, ohne Unity-Objekte): `Unload(pack)` sortiert einen Rucksack in die Container (Annahme-Trichter,
@@ -155,4 +178,4 @@ Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Ro
 
 Die Erd-Szene ist die einzige vorhandene Spiel- und Build-Szene. Künftig getrennte Bootstrap-, Planet-
 und Test-Szenen, modulare Player/Tool/Container-Prefabs. Szeneigentümer pro Aufgabe abstimmen.
-Der aktuelle Netzwerkumfang sind ein Host und ein beitretender Gast.
+Der aktuelle Netzwerkumfang sind ein Host und ein beitretender Gast (bis 4: Ticket M5-01).

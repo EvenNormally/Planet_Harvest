@@ -24,7 +24,8 @@ namespace PlanetHarvest.Core
         /// <summary>Large world (QA-006): on the deck of the elevator platform among the containers and ports.</summary>
         public const string BaseSwitch = "-ph-benchmark-base";
         private static bool aboard, inventory, tunnel, onBase;
-        private float loadSeconds;
+        private float loadSeconds, firstFrames;
+        private int warmFrames;
         private const float WarmUp = 5, Duration = 20, DigInterval = .15f;
         private readonly List<float> frames = new List<float>(4096);
         private EarthMining mining;
@@ -83,7 +84,11 @@ namespace PlanetHarvest.Core
                 startRebuilds = mining.Planet.MeshRebuilds;
                 startRebuildMs = mining.Planet.RebuildMilliseconds;
             }
-            if (elapsed >= WarmUp) frames.Add(Time.unscaledDeltaTime * 1000);
+            // The first frames after loading (shader and mesh upload) are startup, not frame time: reported separately.
+            warmFrames++;
+            if (warmFrames <= 3) firstFrames = Mathf.Max(firstFrames, Time.unscaledDeltaTime);
+            if (warmFrames <= 30) started = Time.unscaledTime;
+            if (elapsed >= WarmUp && warmFrames > 30) frames.Add(Time.unscaledDeltaTime * 1000);
             if (Time.unscaledTime >= nextDig) Dig();
             if (elapsed >= WarmUp + Duration) Finish();
         }
@@ -128,7 +133,7 @@ namespace PlanetHarvest.Core
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
             text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : "Planetenoberfläche")}");
-            text.AppendLine($"Start bis spielbar: {loadSeconds.ToString("F1", c)} s · Speicher (Unity) {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB · " +
+            text.AppendLine($"Laden bis Szene: {loadSeconds.ToString("F1", c)} s · längster der ersten Frames {firstFrames.ToString("F1", c)} s · Speicher (Unity) {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB · " +
                 $"Chunks mit Daten {mining.Planet.Data.SampledChunks} · Planet {mining.Planet.Data.InitialCount} Zellen");
             text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m).");
             text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +

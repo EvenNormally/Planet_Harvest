@@ -52,19 +52,20 @@ namespace PlanetHarvest.Tests
                 catalog.Footprint(PlaceableKind.TeleportPad).Sink, "Teleporter an der Basis");
             AssertGrounded(placement, mining.Pump.transform, catalog.Footprint(PlaceableKind.Pump).Size * .5f,
                 catalog.Footprint(PlaceableKind.Pump).Sink, "Pumpe");
-            // Container yard: every reserved slot (also the still hidden ones) rests on the ground with its foundation,
-            // and each container stands on its slot.
+            // Containers stand on their deck plots (v4, ENTSCHEIDUNGEN.md #71): every plot (also the hidden ones) lies on
+            // the deck surface, and each container stands on it.
             var elevator = mining.Elevator;
-            var container = catalog.Footprint(PlaceableKind.Container);
             Assert.AreEqual(elevator.Freight.Program.Materials.Count, elevator.SlotCount);
             for (int i = 0; i < elevator.SlotCount; i++)
             {
                 var slot = elevator.Slot(i);
-                AssertGrounded(placement, slot, container.Size * .5f, container.Sink, slot.name);
+                Assert.AreEqual(elevator.Rig.DeckHeight, elevator.transform.InverseTransformPoint(slot.position).y, .02f, $"{slot.name} on the deck");
+                Assert.IsTrue(Physics.Raycast(slot.position + slot.up * .5f, -slot.up, out var deck, 1, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                    && deck.collider.name.StartsWith("COL_Platform"), $"{slot.name}: deck collider below");
                 var bin = slot.GetComponentInChildren<EarthCargoBin>(true);
                 var box = bin.GetComponent<BoxCollider>();
                 float bottom = slot.InverseTransformPoint(bin.transform.TransformPoint(box.center - Vector3.up * box.size.y * .5f)).y;
-                Assert.AreEqual(.1f, bottom, .1f, $"{bin.name} stands on its slot (body from -0.85, hit box from -0.75)");
+                Assert.AreEqual(.1f * EarthElevator.ContainerScale, bottom, .15f, $"{bin.name} stands on its plot (body from -0.85, hit box from -0.75)");
             }
         }
     }
