@@ -43,7 +43,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(credits - unit.Settings.Price, freight.Credits);
             Assert.AreEqual(RobotState.Stopped, unit.Robot.State);
             var before = moon.Data.Removed.ToHashSet();
-            StringAssert.Contains("läuft", unit.Use(miner.Inventory));
+            Assert.AreEqual(UI.Localization.Text("robot.started"), unit.Use(miner.Inventory));
             yield return new WaitForSeconds(unit.Settings.StrokeSeconds * 6.5f);
             Assert.Greater(unit.Robot.Strokes, 0, "The robot cut terrain.");
             var dug = moon.Data.Removed.Where(c => !before.Contains(c)).ToArray();
@@ -55,18 +55,18 @@ namespace PlanetHarvest.Tests
             try
             {
                 miner.Crew.Save(path);
-                Assert.AreEqual("Expedition gespeichert", miner.Crew.Status);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
                 int cursor = unit.Robot.Cursor;
                 long load = unit.Robot.Hopper.Amount;
                 var savedState = unit.Robot.State;
                 yield return new WaitForSeconds(unit.Settings.StrokeSeconds * 3);
                 miner.Crew.Load(path);
-                Assert.AreEqual("Expedition geladen", miner.Crew.Status);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
                 Assert.AreEqual(cursor, unit.Robot.Cursor);
                 Assert.AreEqual(load, unit.Robot.Hopper.Amount);
                 Assert.AreEqual(savedState, unit.Robot.State);
 
-                StringAssert.Contains("übernommen", unit.Use(miner.Inventory));
+                StringAssert.Contains(UI.Localization.Format("robot.taken", "").Trim(), unit.Use(miner.Inventory));
                 Assert.AreEqual(load, miner.Inventory.Amount);
                 unit.Use(miner.Inventory);
                 Assert.AreEqual(RobotState.Stopped, unit.Robot.State);

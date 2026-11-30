@@ -16,7 +16,10 @@ namespace PlanetHarvest.Vehicles
 
     public readonly struct VehicleSpec
     {
-        public readonly string Name, Description;
+        private readonly string name, description;
+        /// <summary>Display name in the current language (authored in German).</summary>
+        public string Name => UI.Localization.Data(name);
+        public string Description => UI.Localization.Data(description);
         public readonly int Price, RequiredContracts;
         /// <summary>Walking speed factor while riding.</summary>
         public readonly float SpeedFactor;
@@ -24,7 +27,7 @@ namespace PlanetHarvest.Vehicles
 
         public VehicleSpec(string name, string description, int price, int requiredContracts, float speedFactor, GameModel model)
         {
-            Name = name; Description = description; Price = price; RequiredContracts = requiredContracts;
+            this.name = name; this.description = description; Price = price; RequiredContracts = requiredContracts;
             SpeedFactor = speedFactor; Model = model;
         }
     }

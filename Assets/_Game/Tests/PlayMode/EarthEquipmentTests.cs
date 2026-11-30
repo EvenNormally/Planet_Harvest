@@ -227,7 +227,7 @@ namespace PlanetHarvest.Tests
                 // Reset the player's state, then load: levels, the bigger pack and its contents return.
                 mining.Equipment.Upgrades.Restore(new int[UpgradeCatalog.AxisCount], null);
                 mining.Crew.Load(path);
-                Assert.AreEqual("Expedition geladen", mining.Crew.Status);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), mining.Crew.Status);
                 Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Capacity));
                 Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Radius));
                 Assert.AreEqual(capacity, mining.Inventory.Capacity);

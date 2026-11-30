@@ -44,12 +44,17 @@ namespace PlanetHarvest.UI
     {
         public const float Seconds = .18f;
         private CanvasGroup group;
+        private FitToScreen fit;
         private float shown;
+
+        /// <summary>Current pop factor; multiplied with the screen fit (see <see cref="FitToScreen"/>).</summary>
+        public float Pop { get; private set; } = 1;
 
         private void OnEnable()
         {
             if (!group) group = GetComponent<CanvasGroup>();
             if (!group) group = gameObject.AddComponent<CanvasGroup>();
+            if (!fit) fit = GetComponent<FitToScreen>();
             shown = 0;
             Apply();
         }
@@ -65,8 +70,8 @@ namespace PlanetHarvest.UI
         {
             float eased = 1 - (1 - shown) * (1 - shown);
             group.alpha = eased;
-            float pop = 1 + .06f * Mathf.Sin(eased * Mathf.PI) - .04f * (1 - eased);
-            transform.localScale = Vector3.one * pop;
+            Pop = 1 + .06f * Mathf.Sin(eased * Mathf.PI) - .04f * (1 - eased);
+            transform.localScale = Vector3.one * (Pop * (fit ? fit.Scale : 1));
         }
     }
 

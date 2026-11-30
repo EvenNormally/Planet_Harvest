@@ -35,15 +35,15 @@ namespace PlanetHarvest.Tests
                 freight.Advance(EarthFreight.LegSeconds * 2);
             }
             long credits = freight.Credits;
-            StringAssert.Contains("gebaut", station.Use(miner.Inventory));
+            Assert.AreEqual(UI.Localization.Text("pump.bought"), station.Use(miner.Inventory));
             Assert.AreEqual(credits - station.Settings.PumpPrice, freight.Credits);
-            StringAssert.Contains("läuft", station.Use(miner.Inventory));
+            Assert.AreEqual(UI.Localization.Text("pump.running"), station.Use(miner.Inventory));
             yield return new WaitForSeconds(station.Settings.PumpSeconds * 3.3f);
             long pumped = station.Pump.Tank.Amount;
             Assert.GreaterOrEqual(pumped, 3 * Unit);
             Assert.AreEqual(station.Pump.Reservoir.Capacity - pumped, station.Pump.Reservoir.Remaining);
             Assert.Less(miner.Landscape.LakeSurface.localScale.x, 1, "The lake surface sinks.");
-            StringAssert.Contains("übernommen", station.Use(miner.Inventory));
+            StringAssert.Contains("m³", station.Use(miner.Inventory));
             long water = miner.Inventory.AmountOf(MaterialId.Water);
             Assert.GreaterOrEqual(water, pumped);
 
@@ -54,7 +54,7 @@ namespace PlanetHarvest.Tests
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
             {
-                StringAssert.Contains("gestoppt", station.Use(miner.Inventory));
+                Assert.AreEqual(UI.Localization.Text("pump.stopped"), station.Use(miner.Inventory));
                 long tank = station.Pump.Tank.Amount;
                 long remaining = station.Pump.Reservoir.Remaining;
                 miner.Crew.Save(path);

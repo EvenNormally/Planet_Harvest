@@ -211,9 +211,9 @@ namespace PlanetHarvest.Mining
         /// <summary>E on a pad: the host teleports at once, a guest asks the host (host-authoritative).</summary>
         public void Travel()
         {
-            if (Riding != null) { BuildMessage = "Erst absteigen (E), dann teleportieren"; return; }
+            if (Riding != null) { Notify(UI.Localization.Text("msg.dismountFirst")); return; }
             var target = Location == Station.CrewLocation.Planet ? Station.CrewLocation.Station : Station.CrewLocation.Planet;
-            if (Crew.IsGuest) { Crew.Request("teleport", (int)target); BuildMessage = "Teleport angefragt …"; return; }
+            if (Crew.IsGuest) { Crew.Request("teleport", (int)target); Notify(UI.Localization.Text("msg.teleportAsked")); return; }
             ArriveAt(target);
         }
 
@@ -227,7 +227,7 @@ namespace PlanetHarvest.Mining
             Place(target, pose.position, pose.rotation);
             (target == Station.CrewLocation.Station ? Hub.Pad : BasePad).Flash();
             LastTeleport = Time.unscaledTime;
-            BuildMessage = target == Station.CrewLocation.Station ? "Willkommen auf der Raumstation" : "Zurück auf dem Planeten";
+            Notify(UI.Localization.Text(target == Station.CrewLocation.Station ? "msg.welcomeStation" : "msg.backOnPlanet"));
         }
 
         /// <summary>Places the player in a location at a world pose and switches gravity and haze.</summary>
@@ -276,10 +276,10 @@ namespace PlanetHarvest.Mining
         public string Scan()
         {
             if (!Progression.ResidueScanner.Unlocked(Elevator.Freight))
-                return BuildMessage = UI.Localization.Text("scanner.locked");
+                return Say(UI.Localization.Text("scanner.locked"));
             Vector3Int origin = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(view.transform.position));
             if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, 48, out var cell, out var material))
-                return BuildMessage = UI.Localization.Text("scanner.none");
+                return Say(UI.Localization.Text("scanner.none"));
             Vector3 world = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
             if (!scanPing)
             {
@@ -290,7 +290,13 @@ namespace PlanetHarvest.Mining
             }
             scanPing.position = world;
             scanPingUntil = Time.time + 6;
-            return BuildMessage = UI.Localization.Format("scanner.found", material.Name(), Vector3.Distance(world, view.transform.position));
+            return Say(UI.Localization.Format("scanner.found", material.Name(), Vector3.Distance(world, view.transform.position)));
+        }
+
+        private string Say(string message)
+        {
+            Notify(message);
+            return message;
         }
 
         /// <summary>J: removes a placed robot, otherwise opens the build mode for it (placement with preview).</summary>
@@ -318,7 +324,7 @@ namespace PlanetHarvest.Mining
             if (Menu != FieldMenu.Workshop) return false;
             if (Crew.IsGuest) { Crew.Request("vehicle_buy", (int)kind); return true; }
             bool bought = Vehicles.TryBuy(kind, Elevator.Freight, true);
-            if (bought) { Hub.Bank.Celebrate(); BuildMessage = $"{(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name)} parkt am Teleporter der Basis"; }
+            if (bought) { Hub.Bank.Celebrate(); Notify(UI.Localization.Format("msg.vehicleParked", global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name)); }
             return bought;
         }
 
@@ -415,8 +421,9 @@ namespace PlanetHarvest.Mining
             if (NearVehicle != null && player.InteractPressed)
             {
                 if (Crew.IsGuest) Crew.Request("vehicle_mount", (int)NearVehicle.Value);
-                else BuildMessage = Vehicles.TryMount(NearVehicle.Value, RiderId, transform.position)
-                    ? $"{(global::PlanetHarvest.Vehicles.VehicleBay.Spec(NearVehicle.Value).Name)} · E zum Absteigen" : "Fahrzeug besetzt";
+                else Notify(Vehicles.TryMount(NearVehicle.Value, RiderId, transform.position)
+                    ? UI.Localization.Format("msg.vehicleRide", global::PlanetHarvest.Vehicles.VehicleBay.Spec(NearVehicle.Value).Name)
+                    : UI.Localization.Text("msg.vehicleTaken"));
                 return;
             }
             if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
@@ -434,7 +441,7 @@ namespace PlanetHarvest.Mining
             if (Equipment.Slot == 0 && (player.MinePressed || player.MineHeld) &&
                 landscape.TryPopMushroom(view.transform.position, view.transform.forward, hitSomething ? hit.distance + .3f : reach))
             {
-                BuildMessage = $"Konfetti-Pilz! ({landscape.ConfettiPops}× gefunden)";
+                Notify(UI.Localization.Format("msg.confetti", landscape.ConfettiPops));
                 Equipment.Strike();
                 return;
             }
@@ -460,7 +467,7 @@ namespace PlanetHarvest.Mining
                 if (player.InteractPressed)
                 {
                     if (Crew.IsGuest) Crew.Request("pump", 0);
-                    else BuildMessage = pump.Use(Inventory);
+                    else Notify(pump.Use(Inventory));
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;
@@ -478,7 +485,7 @@ namespace PlanetHarvest.Mining
                 if (player.InteractPressed)
                 {
                     if (Crew.IsGuest) Crew.Request("robot", 0);
-                    else BuildMessage = marker.Unit.Use(Inventory);
+                    else Notify(marker.Unit.Use(Inventory));
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;

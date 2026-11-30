@@ -7,7 +7,10 @@ namespace PlanetHarvest.Player
 
     public readonly struct ToolSpec
     {
-        public readonly string Name, Description;
+        private readonly string name, description;
+        /// <summary>Display name in the current language (authored in German).</summary>
+        public string Name => UI.Localization.Data(name);
+        public string Description => UI.Localization.Data(description);
         public readonly int Price;
         public readonly float Reach, RepeatSeconds;
         /// <summary>Factor on the cut shape (before the radius upgrade).</summary>
@@ -18,8 +21,8 @@ namespace PlanetHarvest.Player
         public ToolSpec(string name, string description, int price, float reach, float repeatSeconds, float cutScale = 1,
             int requiredContracts = 0)
         {
-            Name = name;
-            Description = description;
+            this.name = name;
+            this.description = description;
             Price = price;
             Reach = reach;
             RepeatSeconds = repeatSeconds;

@@ -25,8 +25,13 @@ namespace PlanetHarvest.Progression
     {
         private readonly MaterialRequirement[] requirements;
         public string Id { get; }
-        public string Title { get; }
-        public string Act { get; }
+        private readonly string title, act;
+        /// <summary>Display title and act in the current language (authored in German in the contract asset).</summary>
+        public string Title => UI.Localization.Data(title);
+        public string Act => UI.Localization.Data(act);
+        /// <summary>Authored (German) title, the key for translations.</summary>
+        public string AuthoredTitle => title;
+        public string AuthoredAct => act;
         public int BonusCredits { get; }
         public IReadOnlyList<MaterialRequirement> Requirements => requirements;
         public long RequiredVolume { get; }
@@ -42,8 +47,8 @@ namespace PlanetHarvest.Progression
                 if (requirements[i].Material == requirements[j].Material)
                     throw new ArgumentException($"Material {requirements[i].Material} doppelt in Auftrag {id}.");
             Id = id;
-            Title = string.IsNullOrWhiteSpace(title) ? id : title;
-            Act = act ?? string.Empty;
+            this.title = string.IsNullOrWhiteSpace(title) ? id : title;
+            this.act = act ?? string.Empty;
             BonusCredits = bonusCredits;
             this.requirements = (MaterialRequirement[])requirements.Clone();
             foreach (var requirement in this.requirements) RequiredVolume += requirement.Volume;

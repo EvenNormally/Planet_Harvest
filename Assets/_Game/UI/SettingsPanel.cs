@@ -39,6 +39,7 @@ namespace PlanetHarvest.UI
         private void Build(RectTransform screen)
         {
             panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 470), UiKit.Ink);
+            panel.gameObject.AddComponent<FitToScreen>();
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
             (qualityName, quality) = Row(110, () => StepQuality(-1), () => StepQuality(1));
@@ -152,7 +153,7 @@ namespace PlanetHarvest.UI
             rebind.text = $"{Localization.Text("settings.rebind")} ({InteractBinding()})";
             reset.text = Localization.Text("settings.reset");
             close.text = Localization.Text("settings.close");
-            hint.text = Localization.Text("settings.hint");
+            hint.text = UiText.Keys(Localization.Text("settings.hint"));
         }
 
         private string InteractBinding()

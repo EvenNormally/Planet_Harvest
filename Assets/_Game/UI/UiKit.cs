@@ -9,12 +9,13 @@ namespace PlanetHarvest.UI
     /// shadow, a gentle top-to-bottom gradient, the rounded Fredoka typeface and springy buttons. Palette from
     /// Docs/Art/ART_BIBLE.md (navy, mint, warm yellow), slightly brightened.
     /// </summary>
-    internal static class UiKit
+    public static class UiKit
     {
         public static readonly Color32 Ink = new Color32(34, 40, 84, 246);
         public static readonly Color32 Slate = new Color32(64, 76, 136, 250);
         public static readonly Color32 Paper = new Color32(255, 250, 236, 255);
-        public static readonly Color32 Muted = new Color32(196, 202, 232, 255);
+        /// <summary>Secondary text: light enough for WCAG AA (≥ 4.5 : 1) on navy and ink panels.</summary>
+        public static readonly Color32 Muted = new Color32(218, 224, 248, 255);
         public static readonly Color32 Mint = new Color32(128, 236, 196, 255);
         /// <summary>Art bible UI colours: navy panel, warm yellow selection.</summary>
         public static readonly Color32 Navy = new Color32(38, 44, 92, 236);
@@ -128,8 +129,16 @@ namespace PlanetHarvest.UI
             return image;
         }
 
+        /// <summary>Role a label gets when the caller does not name one: big = title, bold = heading, else body text.</summary>
+        public static TextRole RoleFor(float size, bool bold) =>
+            size >= 24 ? TextRole.Title : bold && size >= 15 ? TextRole.Heading : bold ? TextRole.Value : TextRole.Body;
+
         public static TextMeshProUGUI Label(RectTransform parent, TMP_FontAsset font, float x, float y, float w, float h, int size,
-            Color color, bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
+            Color color, bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft) =>
+            Label(parent, font, x, y, w, h, size, color, RoleFor(size, bold), bold, alignment);
+
+        public static TextMeshProUGUI Label(RectTransform parent, TMP_FontAsset font, float x, float y, float w, float h, float size,
+            Color color, TextRole role, bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
         {
             var rect = (RectTransform)new GameObject("Text", typeof(RectTransform)).transform;
             rect.SetParent(parent, false);
@@ -142,7 +151,7 @@ namespace PlanetHarvest.UI
             label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             label.color = color;
             label.alignment = alignment;
-            label.textWrappingMode = TextWrappingModes.Normal;
+            UiText.Apply(label, role, size);
             label.raycastTarget = false;
             return label;
         }
@@ -158,7 +167,7 @@ namespace PlanetHarvest.UI
             Tint(button);
             button.onClick.AddListener(action);
             image.gameObject.AddComponent<ButtonJuice>();
-            var label = Label(image.rectTransform, font, 6, 1, w - 12, h - 2, 16, Paper, true, TextAlignmentOptions.Center);
+            var label = Label(image.rectTransform, font, 8, 1, w - 16, h - 2, 16, Paper, TextRole.Value, true, TextAlignmentOptions.Center);
             return (button, label);
         }
 

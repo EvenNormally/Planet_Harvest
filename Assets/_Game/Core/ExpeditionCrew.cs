@@ -57,12 +57,24 @@ namespace PlanetHarvest.Core
         public bool IsGuest => priorSolo != null;
         public bool Hosting => link.Hosting;
         public bool Paired => ready;
-        public string LinkStatus => IsGuest ? "Gast" : Hosting ? "Host" : "Solo";
+        public string LinkStatus => UI.Localization.Text(IsGuest ? "crew.guest" : Hosting ? "crew.host" : "crew.solo");
+        private string status = "crew.solo", statusArgument;
         public long PartnerLoad => otherPack.Amount;
         /// <summary>Diagnostics for profiling: bytes this side has sent and received on the crew link.</summary>
         public long NetworkBytesSent => link.BytesSent;
         public long NetworkBytesReceived => link.BytesReceived;
-        public string Status { get; private set; } = "Solo";
+        /// <summary>Crew link status in the current language (stored as key and argument, translated on read).</summary>
+        public string Status
+        {
+            get => statusArgument == null ? UI.Localization.Text(status) : UI.Localization.Format(status, statusArgument);
+            private set { status = value; statusArgument = null; }
+        }
+
+        private void SetStatus(string key, object argument)
+        {
+            status = key;
+            statusArgument = argument?.ToString();
+        }
         private string SaveDirectory => Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath;
         public string SavePath => Path.Combine(SaveDirectory, "expedition-v1.json.gz");
         private string AutoPath => Path.Combine(SaveDirectory, "expedition-crew-auto.json.gz");
@@ -105,9 +117,9 @@ namespace PlanetHarvest.Core
             {
                 link.Host(Port);
                 Application.runInBackground = true;
-                Status = $"Host · wartet auf Crew (TCP {Port})";
+                SetStatus("crew.waiting", Port);
             }
-            catch (Exception e) { Status = "Hoststart fehlgeschlagen · " + e.Message; }
+            catch (Exception e) { SetStatus("crew.hostFailed", e.Message); }
         }
 
         public void Join(string address)
@@ -122,9 +134,9 @@ namespace PlanetHarvest.Core
                 miner.Beams.Replica = true;
                 miner.Robot.Replica = true;
                 miner.Pump.Replica = true;
-                Status = "Verbindung wird hergestellt …";
+                Status = "crew.connecting";
             }
-            catch (Exception e) { StopSession(); Status = "Beitritt fehlgeschlagen · " + e.Message; }
+            catch (Exception e) { StopSession(); SetStatus("crew.joinFailed", e.Message); }
         }
 
         public void StopSession()
@@ -132,7 +144,7 @@ namespace PlanetHarvest.Core
             link.Dispose();
             if (priorSolo != null) RestoreSolo();
             Application.runInBackground = previousBackground;
-            Status = "Solo";
+            Status = "crew.solo";
         }
 
         private void RestoreSolo()
@@ -163,7 +175,7 @@ namespace PlanetHarvest.Core
             if (avatar) avatar.gameObject.SetActive(false);
             if (priorSolo != null) RestoreSolo();
             if (!Hosting) Application.runInBackground = previousBackground;
-            Status = Hosting ? "Host · wartet auf Wiederbeitritt" : "Getrennt · Solo-Welt wiederhergestellt";
+            Status = Hosting ? "crew.rejoin" : "crew.lost";
         }
 
         private ExpeditionSnapshot Capture(bool full)
@@ -229,15 +241,15 @@ namespace PlanetHarvest.Core
 
         public void Save(string path)
         {
-            if (IsGuest) { Status = "Der Host speichert die Expedition."; return; }
+            if (IsGuest) { Status = "crew.hostSaves"; return; }
             try
             {
                 var state = Capture(true);
                 state.Validate(miner.Planet, miner.Rules, true);
                 ExpeditionSnapshot.Write(path, state);
-                Status = "Expedition gespeichert";
+                Status = "crew.saved";
             }
-            catch (Exception e) { Status = "Speichern fehlgeschlagen · " + e.Message; }
+            catch (Exception e) { SetStatus("crew.saveFailed", e.Message); }
         }
 
         public void Load() => Load(File.Exists(AutoPath) && (!File.Exists(SavePath) ||
@@ -245,16 +257,16 @@ namespace PlanetHarvest.Core
 
         public void Load(string path)
         {
-            if (IsGuest) { Status = "Der Host lädt die Expedition."; return; }
+            if (IsGuest) { Status = "crew.hostLoads"; return; }
             try
             {
                 var state = ExpeditionSnapshot.Read(path);
                 Apply(state, true, false);
                 pendingCells.Clear();
                 if (ready) Send(new CrewPacket { kind = "world", epoch = ++epoch, state = state });
-                Status = "Expedition geladen";
+                Status = "crew.loaded";
             }
-            catch (Exception e) { Status = "Laden fehlgeschlagen · " + e.Message; }
+            catch (Exception e) { SetStatus("crew.loadFailed", e.Message); }
         }
 
         public void Request(string kind, int choice, Vector3Int contact = default)
@@ -315,7 +327,7 @@ namespace PlanetHarvest.Core
             catch (Exception e)
             {
                 link.DropPeer();
-                Status = "Verbindung unterbrochen · " + e.Message;
+                SetStatus("crew.interrupted", e.Message);
             }
         }
 
@@ -331,7 +343,7 @@ namespace PlanetHarvest.Core
                         throw new InvalidDataException("Unterschiedliche Planetenversionen.");
                     Send(new CrewPacket { kind = "world", epoch = ++epoch, state = Capture(true) });
                     ready = true;
-                    Status = "Host · Crew verbunden";
+                    Status = "crew.hostLinked";
                     ShowPartner();
                     return;
                 }
@@ -350,7 +362,7 @@ namespace PlanetHarvest.Core
                     throw new InvalidDataException("Weltstand fehlt.");
                 if (full) epoch = packet.epoch;
                 Apply(packet.state, full, true);
-                if (!ready) { ready = true; Status = "Gast · Crew verbunden"; ShowPartner(); }
+                if (!ready) { ready = true; Status = "crew.guestLinked"; ShowPartner(); }
             }
         }
 

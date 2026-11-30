@@ -7,9 +7,24 @@ namespace PlanetHarvest.UI
     /// German/English texts for the settings, scanner and ending screens and the key hints. Missing keys fall back
     /// to German, then to the key itself, so a gap never shows an empty label.
     /// </summary>
-    public static class Localization
+    public static partial class Localization
     {
-        public static GameLanguage Language { get; set; } = GameLanguage.German;
+        private static GameLanguage language = GameLanguage.German;
+
+        /// <summary>Current language; every change bumps <see cref="Revision"/> so cached labels refresh.</summary>
+        public static GameLanguage Language
+        {
+            get => language;
+            set
+            {
+                if (language == value) return;
+                language = value;
+                Revision++;
+            }
+        }
+
+        /// <summary>Changes whenever the language changes (labels built once compare it to re-translate).</summary>
+        public static int Revision { get; private set; }
 
         private static readonly Dictionary<string, (string de, string en)> Texts = new Dictionary<string, (string, string)>
         {
@@ -20,10 +35,10 @@ namespace PlanetHarvest.UI
             ["settings.language"] = ("Sprache", "Language"),
             ["settings.languageName"] = ("Deutsch", "English"),
             ["settings.rebind"] = ("Interagieren neu belegen", "Rebind interact"),
-            ["settings.rebindWait"] = ("Taste drücken …", "Press a key …"),
+            ["settings.rebindWait"] = ("Taste drücken ...", "Press a key ..."),
             ["settings.reset"] = ("Belegung zurücksetzen", "Reset bindings"),
             ["settings.close"] = ("Schließen", "Close"),
-            ["settings.hint"] = ("F10 Einstellungen   ·   Esc zurück", "F10 settings   ·   Esc back"),
+            ["settings.hint"] = ("[F10] Einstellungen   [Esc] Zurück", "[F10] Settings   [Esc] Back"),
             ["settings.default"] = ("Standard", "Default"),
             ["settings.bloom"] = ("Leuchteffekte (Bloom)", "Glow effects (bloom)"),
             ["settings.on"] = ("An", "On"),
@@ -41,7 +56,7 @@ namespace PlanetHarvest.UI
             ["bank.maxed"] = ("Höchste Stufe", "Max level"),
             ["bank.level"] = ("Stufe {0}/{1}", "Level {0}/{1}"),
             ["bank.lockedAfter"] = ("Ab {0} erfüllten Aufträgen", "After {0} contracts"),
-            ["bank.rideHint"] = ("E am Fahrzeug: aufsteigen · E: absteigen", "E at the vehicle: ride · E: get off"),
+            ["bank.rideHint"] = ("[E] am Fahrzeug: aufsteigen / absteigen", "[E] at the vehicle: ride / get off"),
             ["bank.robot"] = ("Bohrroboter", "Drill robot"),
             ["bank.robotHint"] = ("Baut einen Bereich selbstständig ab. Auf dem Planeten mit J platzieren.",
                 "Mines an area on its own. Place it on the planet with J."),
@@ -50,13 +65,13 @@ namespace PlanetHarvest.UI
             ["bank.prepared"] = ("Großmaschine · in Vorbereitung", "Heavy machine · in preparation"),
             ["bank.soon"] = ("Bald", "Soon"),
             ["bank.locked"] = ("Gesperrt", "Locked"),
-            ["bank.footer"] = ("1–3 Werkzeug · 4–6 Upgrade · 7–9 neue Werkzeuge · Esc zurück",
-                "1–3 tool · 4–6 upgrade · 7–9 new tools · Esc back"),
-            ["teleport.toStation"] = ("E   Teleport zur Raumstation", "E   Teleport to the space station"),
-            ["teleport.toPlanet"] = ("E   Teleport zurück zum Planeten", "E   Teleport back to the planet"),
+            ["bank.footer"] = ("[1–3] Werkzeug   [4–6] Upgrade   [7–9] neue Werkzeuge   [Esc] Zurück",
+                "[1–3] Tool   [4–6] Upgrade   [7–9] New tools   [Esc] Back"),
+            ["teleport.toStation"] = ("[E] Teleport zur Raumstation", "[E] Teleport to the space station"),
+            ["teleport.toPlanet"] = ("[E] Teleport zurück zum Planeten", "[E] Teleport back to the planet"),
             ["teleport.aboard"] = ("Upgrade-Bank vorn · Teleporter zum Planeten hinten", "Upgrade bank ahead · teleporter to the planet behind"),
-            ["vehicle.mount"] = ("E   {0} fahren", "E   ride {0}"),
-            ["vehicle.riding"] = ("Fahren mit WASD · E absteigen", "Drive with WASD · E get off"),
+            ["vehicle.mount"] = ("[E] {0} fahren", "[E] Ride {0}"),
+            ["vehicle.riding"] = ("Fahren mit [WASD]  ·  [E] absteigen", "Drive with [WASD]  ·  [E] get off"),
             ["hud.contractDone"] = ("Auftrag erfüllt! +{0} Credits", "Contract fulfilled! +{0} credits"),
             ["hud.keys"] = ("Tab  Inventar & Crew     R  Bohrform", "Tab  Inventory & crew     R  drill shape"),
             ["scanner.locked"] = ("Restscanner nach allen Aufträgen", "Residue scanner after all contracts"),
@@ -83,12 +98,12 @@ namespace PlanetHarvest.UI
             ["place.credits"] = ("{0} Credits nötig", "{0} credits needed"),
             ["place.robotExists"] = ("Es gibt schon einen Bohrroboter", "There already is a drill robot"),
             ["place.robotBase"] = ("Schutzzone um Lift und Teleporter", "Protected zone around lift and teleporter"),
-            ["place.sentToHost"] = ("Bauauftrag an den Host …", "Build request sent to the host …"),
+            ["place.sentToHost"] = ("Bauauftrag an den Host ...", "Build request sent to the host ..."),
             ["build.hopper"] = ("Sammeltrichter", "Collector hopper"),
             ["build.mast"] = ("Traktormast {0}", "Tractor mast {0}"),
             ["build.robot"] = ("Bohrroboter", "Drill robot"),
-            ["build.hint"] = ("LMB/E bauen · RMB/Esc abbrechen · Mausrad/Q/R drehen · G Raster {0}",
-                "LMB/E build · RMB/Esc cancel · wheel/Q/R rotate · G snap {0}"),
+            ["build.hint"] = ("[LMB]/[E] Bauen   [RMB]/[Esc] Abbrechen   [Q]/[R] Drehen   [G] Raster {0}",
+                "[LMB]/[E] Build   [RMB]/[Esc] Cancel   [Q]/[R] Rotate   [G] Snap {0}"),
             ["build.price"] = ("{0} · {1} Credits", "{0} · {1} credits"),
             ["build.built"] = ("{0} gebaut", "{0} built"),
             ["build.robotPlaced"] = ("Bohrroboter platziert · E startet", "Drill robot placed · E starts it"),
@@ -98,26 +113,47 @@ namespace PlanetHarvest.UI
             ["build.removeBlocked"] = ("Abbau erst bei leerem Abschnitt", "Remove only when the section is empty"),
             ["build.cancelled"] = ("Bauen abgebrochen", "Building cancelled"),
             ["ending.title"] =("Planet geerntet!", "Planet harvested!"),
-            ["ending.subtitle"] = ("Der letzte Brocken ist im Orbit. Die Firma ist … fast zufrieden.",
-                "The last chunk is in orbit. The company is … almost pleased."),
+            ["ending.subtitle"] = ("Der letzte Brocken ist im Orbit. Die Firma ist ... fast zufrieden.",
+                "The last chunk is in orbit. The company is ... almost pleased."),
             ["ending.orbit"] = ("Im Orbit", "In orbit"),
             ["ending.credits"] = ("Credits", "Credits"),
             ["ending.contracts"] = ("Aufträge", "Contracts"),
             ["ending.time"] = ("Spielzeit", "Play time"),
-            ["ending.continue"] = ("Esc  weiter abbauen", "Esc  keep mining"),
+            ["ending.continue"] = ("[Esc] Weiter abbauen", "[Esc] Keep mining"),
             ["ending.crew"] = ("Crew: die Alien-Abbaucrew · Ein Spiel des Planet-Harvest-Teams",
                 "Crew: the alien mining crew · A game by the Planet Harvest team"),
         };
 
         public static string Text(string key)
         {
-            if (!Texts.TryGetValue(key, out var entry)) return key;
+            if (key == null) return string.Empty;
+            if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
+
+        /// <summary>
+        /// Translates a German text that comes from game data (material, contract, tool, upgrade and vehicle names in
+        /// ScriptableObjects and catalogs). Unknown texts are shown as they are.
+        /// </summary>
+        public static string Data(string german)
+        {
+            if (string.IsNullOrEmpty(german) || Language != GameLanguage.English) return german ?? string.Empty;
+            return DataTexts.TryGetValue(german, out var english) ? english : german;
+        }
+
+        /// <summary>For tests: whether a data text has an English translation.</summary>
+        public static bool HasData(string german) => DataTexts.ContainsKey(german);
 
         public static string Format(string key, params object[] values) => string.Format(Text(key), values);
 
         /// <summary>For tests: every key has both languages.</summary>
-        public static IEnumerable<KeyValuePair<string, (string de, string en)>> All => Texts;
+        public static IEnumerable<KeyValuePair<string, (string de, string en)>> All
+        {
+            get
+            {
+                foreach (var entry in Texts) yield return entry;
+                foreach (var entry in GameTexts) yield return entry;
+            }
+        }
     }
 }

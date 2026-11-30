@@ -28,7 +28,11 @@ namespace PlanetHarvest.Mining
 
     public static class HarvestMaterial
     {
-        public static string Name(this MaterialId material) => material switch
+        /// <summary>Display name in the current language.</summary>
+        public static string Name(this MaterialId material) => UI.Localization.Data(material.GermanName());
+
+        /// <summary>Authored (German) name, the key for translations.</summary>
+        public static string GermanName(this MaterialId material) => material switch
         {
             MaterialId.Regolith => "Regolith",
             MaterialId.Stone => "Stein",

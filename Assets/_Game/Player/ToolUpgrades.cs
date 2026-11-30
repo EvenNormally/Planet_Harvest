@@ -63,7 +63,7 @@ namespace PlanetHarvest.Player
             names[(int)axis] = string.IsNullOrWhiteSpace(label) ? axis.ToString() : label;
         }
 
-        public string Name(UpgradeAxis axis) => names[(int)axis];
+        public string Name(UpgradeAxis axis) => UI.Localization.Data(names[(int)axis]);
         public int MaxLevel(UpgradeAxis axis) => steps[(int)axis].Length - 1;
         public UpgradeStep Step(UpgradeAxis axis, int level) => steps[(int)axis][level];
         public long CapacityAt(int level) => (long)Step(UpgradeAxis.Capacity, level).Value * HarvestInventory.CubicMetre;

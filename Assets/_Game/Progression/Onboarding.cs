@@ -33,18 +33,18 @@ namespace PlanetHarvest.Progression
         {
             if (s.DeliveredCubicMetres == 0 && s.LoadedAtLiftCubicMetres == 0)
                 return s.CarriedCubicMetres == 0
-                    ? "Halte LMB auf den Boden: Der Bohrer schneidet Erde und Stein in deinen Rucksack."
-                    : "Bring das Material zum Space Elevator und lade es mit E in den passenden Container.";
+                    ? UI.Localization.Text("tip.mine")
+                    : UI.Localization.Text("tip.load");
             if (s.CompletedContracts == 0)
                 return s.DeliveredCubicMetres == 0
-                    ? "Volle Container fliegen automatisch in den Orbit. E mit leerem Fach schickt eine Teilladung."
-                    : "Liefere weiter Erde und Stein, bis der Landevertrag erfüllt ist.";
+                    ? UI.Localization.Text("tip.launch")
+                    : UI.Localization.Text("tip.contract");
             if (s.UpgradesBought == 0)
                 return s.Credits >= s.CheapestUpgrade
-                    ? "Genug Credits! Teleportiere zur Station (E auf dem Teleporter), um dein erstes Upgrade zu kaufen."
-                    : "Sammle Credits für dein erstes Upgrade an der Upgrade-Bank der Raumstation.";
+                    ? UI.Localization.Text("tip.teleport")
+                    : UI.Localization.Text("tip.save");
             if (s.BeamUnlocked && !s.HasHopper)
-                return "Neu freigeschaltet: B baut einen Sammeltrichter, Masten tragen das Material schwebend zum Lift.";
+                return UI.Localization.Text("tip.beam");
             return null;
         }
     }

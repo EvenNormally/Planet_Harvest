@@ -30,6 +30,13 @@ namespace PlanetHarvest.Logistics
             face.SetPropertyBlock(colors);
         }
 
+        /// <summary>World sign on the container front in the current language.</summary>
+        internal void Relabel(string materialName)
+        {
+            var label = GetComponentInChildren<TMPro.TextMeshPro>();
+            if (label) label.text = materialName.ToUpperInvariant();
+        }
+
         /// <summary>Puts the container on its deck slot (local to the elevator root).</summary>
         internal void Dock(Vector3 position, Quaternion rotation, float scale)
         {

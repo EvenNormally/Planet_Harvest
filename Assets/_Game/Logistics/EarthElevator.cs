@@ -42,6 +42,7 @@ namespace PlanetHarvest.Logistics
         private bool carrying;
         private long lastStored;
         private float loadingUntil;
+        private int labelLanguage = -1;
 
         public bool Replica { get; set; }
         public EarthFreight Freight { get; private set; }
@@ -165,6 +166,11 @@ namespace PlanetHarvest.Logistics
             if (!Replica) Freight.Advance(Time.deltaTime);
             if (bins == null) return;
             UpdateTower();
+            if (labelLanguage != UI.Localization.Revision)
+            {
+                labelLanguage = UI.Localization.Revision;
+                foreach (var bin in bins) bin.Relabel(Freight.Program.Material(bin.Material).Name);
+            }
             var flying = Freight.Flying;
             bool launchedNow = flying != launched && flying != MaterialId.None && !Freight.Returning;
             launched = flying;

@@ -27,6 +27,7 @@ namespace PlanetHarvest.Machines
         private Predicate<Vector3Int> foundation;
         private Func<Vector3, bool> nearBase;
         private Planets.Placement.PlanetPlacement placement;
+        private readonly Vector3[] areaCorners = new Vector3[8];
         private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> robotRule;
         private Material finish;
         private MaterialPropertyBlock tint;
@@ -73,6 +74,15 @@ namespace PlanetHarvest.Machines
             if (!Unlocked) return result.Reject("place.locked");
             if (Robot.Placed) return result.Reject("place.robotExists");
             if (nearBase(result.Pose.position)) return result.Reject("place.robotBase");
+            // The whole work area stays clear of the elevator platform, bridge, pad and protected ground: the robot
+            // walks over its area and must never climb onto the bridge or dig under the base.
+            AreaCorners(AreaCell(result.Pose.position), areaCorners);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 up = (areaCorners[i] - planet.transform.position).normalized;
+                Vector3 ground = areaCorners[i] - up * (RobotWorkArea.Above + .5f);
+                if (placement.IsKept(ground) || placement.IsProtected(ground) || nearBase(ground)) return result.Reject("place.robotBase");
+            }
             return result;
         }
 
@@ -127,9 +137,9 @@ namespace PlanetHarvest.Machines
             long moved = 0;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
                 moved += Robot.Hopper.TransferTo(pack, (MaterialId)m);
-            if (moved > 0) return $"{moved / HarvestInventory.CubicMetre} m³ übernommen";
+            if (moved > 0) return UI.Localization.Format("robot.taken", moved / HarvestInventory.CubicMetre);
             Robot.Toggle();
-            return Robot.State == RobotState.Stopped ? "Bohrroboter gestoppt" : "Bohrroboter läuft";
+            return UI.Localization.Text(Robot.State == RobotState.Stopped ? "robot.halted" : "robot.started");
         }
 
         public RobotSnapshot Capture() => Robot.Capture();

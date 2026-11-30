@@ -43,6 +43,40 @@ der Werkbank (Tasten 4–6 im Werkstattmenü). Im Koop sendet der Gast eine `upg
 Nähe zur Werkbank und Guthaben, wendet Radius und Takt auf die Gast-Schnitte an und überträgt die Stufen im
 `MinerSnapshot`. Die Stufen liegen im Spielstand je Crewplatz; ältere Stände ohne Feld laden als Stufe 0.
 
+## Platzierung (Planets/Placement)
+
+Ein Regelwerk für alles, was auf dem Planeten steht. `PlacementService` ist reine Berechnung über eine
+`IPlacementGround`-Schnittstelle (Strahl gegen das Terrain): Wand-/Deckenprüfung am Zielpunkt, Reichweite, Rahmen auf der
+radialen Planet-Hochachse mit Yaw, freier Himmel über dem Platz, Mehrpunktprobe über den Footprint (Raster bzw. Ringe),
+Ausgleichsebene (Neigung, Rauheit), Fuß auf dem höchsten Kontakt minus Sinktiefe, Fundament bis unter den tiefsten Kontakt,
+danach die Regeln des Aufrufers. Ergebnis ist ein `PlacementResult` (Pose, Fundamenttiefe, Lokalisierungsschlüssel des
+Grundes). `PlanetPlacement` verbindet das mit der Szene: Terrain-Layer `Terrain` (nur Voxel-Chunks), Überlappung gegen alle
+anderen Layer, Schutzzonen (Elevator-Kernanker, Pad), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock), Wasser,
+und eine Standortsuche (`Site`) für vom Spiel gesetzte Objekte. Footprints liegen im `PlacementCatalog`
+(`ScriptableObjects/PlacementRules.asset`). Nutzer: Elevator, Teleporter-Pad, Pumpe, Sammeltrichter, Traktormasten,
+Bohrroboter, Fahrzeuge (Parken/Absteigen), Basis-Deko. `Grounding` baut nur noch das sichtbare Fundament einer bestätigten
+Pose. Der Baumodus (`Mining/BuildPlanner`) zeigt einen Ghost (`PlacementGhost`) mit derselben Auswertung; ein Gast sendet
+Ziel, Normale und Yaw planet-lokal, der Host prüft mit derselben Funktion und meldet das Ergebnis zurück. Gespeichert wird
+die bestätigte Pose (Spielstand Version 7).
+
+## Space Elevator v3 (Logistics)
+
+Modell aus `BlenderExports/SpaceElevator` mit Importskala 0,55 (`SpaceElevatorModel.Scale`). `Editor/SpaceElevatorImport`
+liest die `ph_*`-Properties in `Art/ModelPart`, macht aus `COL_*` Collider (Keep-out nur als Volumen) und baut das Prefab mit
+LODGroup; LOD1/2-Teile hängen unter ihrem LOD0-Teil, Folgeteile (`ph_follows`) unter dem bewegten Teil.
+`SpaceElevatorRig` liest alle Maße aus dem Modell (Plattformradius, Deckhöhe, Kabinenweg, Keep-out-Zylinder, Einspeisung)
+und steuert Turmsegmente, Krone/Tether, Kabine mit Schranke, Leuchten, Rollen, Statusanzeigen und die Brücke (Port von
+`plan_chain` gegen das echte Gelände). `EarthElevator` verbindet das mit `EarthFreight`: Container stehen als Lager auf dem
+Deck (`ElevatorDeckLayout`), die Kabine fährt die Ladung mit `LegProgress`. Im Koop folgen Replikate allein dem
+synchronisierten Frachtzustand.
+
+## UI
+
+`UiKit` + `UI/UiLayout`: Textrollen (Wrap, Auto-Size-Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen` (Panels
+passen bei jeder UI-Skalierung), `HudScaler` (HUD mindestens 1080×600 Layoutpixel), `SafeArea`, Tasten-Chips, Kontrast-
+Hilfen. Meldungen laufen über `EarthMining.Notify` in den `Toaster` (eigener Bereich). Alle sichtbaren Texte kommen aus
+`Localization` (Schlüssel) bzw. `Localization.Data` (Datentexte, Deutsch als Autorensprache).
+
 ## Weitere Entwicklungsrichtung
 
 ## Systemgrenzen
@@ -60,7 +94,8 @@ Nähe zur Werkbank und Guthaben, wendet Radius und Takt auf die Gast-Schnitte an
 | UI/Audio/Art | Darstellung von Zuständen und Ereignissen |
 | ScriptableObjects | Unveränderliche Definitionen für Material, Werkzeug und Planet |
 
-Konkrete Interfaces erst bei Implementierung einführen, etwa ITerrainEditor und IMaterialStorage.
+Konkrete Interfaces erst bei Implementierung einführen, etwa ITerrainEditor und IMaterialStorage. Vorhanden:
+`IPlacementGround` (Planets/Placement) für Bodenproben der Platzierung.
 `IGravityProvider` existiert seit dem Raumstation-Hub (`Planets/IGravityProvider.cs`): `PlanetGravity` (radial) und
 `Station/StationGravity` (Deck der umlaufenden Station, liefert Trägergeschwindigkeit und -drehung); `RadialPlayer`
 läuft relativ zu diesem Bezugssystem. Runtime-Assemblies dürfen nicht von Editor/Test-Assemblies

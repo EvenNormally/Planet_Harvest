@@ -1,7 +1,7 @@
 {
   "name": "PlanetHarvest.PlayModeTests",
   "rootNamespace": "PlanetHarvest.Tests",
-  "references": ["PlanetHarvest.Runtime", "Unity.InputSystem"],
+  "references": ["PlanetHarvest.Runtime", "Unity.InputSystem", "Unity.TextMeshPro", "Unity.ugui"],
   "optionalUnityReferences": [
     "TestAssemblies"
   ],

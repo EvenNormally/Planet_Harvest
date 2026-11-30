@@ -111,15 +111,15 @@ namespace PlanetHarvest.Logistics
         {
             if (!Pump.Built)
             {
-                if (!Unlocked) return "Pumpe nach dem Landevertrag";
-                if (!wallet.Spend(Settings.PumpPrice)) return $"Pumpe kostet {Settings.PumpPrice} Credits";
+                if (!Unlocked) return UI.Localization.Text("pump.locked");
+                if (!wallet.Spend(Settings.PumpPrice)) return UI.Localization.Format("pump.price", Settings.PumpPrice);
                 Pump.Build();
-                return "Pumpe gebaut · E startet";
+                return UI.Localization.Text("pump.bought");
             }
             long moved = Pump.Tank.TransferTo(pack, MaterialId.Water);
-            if (moved > 0) return $"{moved / HarvestInventory.CubicMetre} m³ Wasser übernommen";
+            if (moved > 0) return UI.Localization.Format("pump.taken", moved / HarvestInventory.CubicMetre);
             Pump.Toggle();
-            return Pump.State == PumpState.Pumping ? "Pumpe läuft" : Pump.State == PumpState.Dry ? "See ist leer" : "Pumpe gestoppt";
+            return UI.Localization.Text(Pump.State == PumpState.Pumping ? "pump.running" : Pump.State == PumpState.Dry ? "pump.dry" : "pump.stopped");
         }
 
         private void Update()
@@ -138,7 +138,9 @@ namespace PlanetHarvest.Logistics
         private void Animate()
         {
             built.gameObject.SetActive(Pump.Built);
-            sign.text = Pump.Built ? $"WASSER {Pump.Reservoir.Remaining / HarvestInventory.CubicMetre} m³" : $"PUMPE · {Settings.PumpPrice} Cr";
+            sign.text = Pump.Built
+                ? $"{MaterialId.Water.Name().ToUpperInvariant()} {Pump.Reservoir.Remaining / HarvestInventory.CubicMetre} m³"
+                : $"{UI.Localization.Text("pump.sign")} · {Settings.PumpPrice} Cr";
             float fill = (float)Pump.Tank.Amount / Pump.Tank.Capacity;
             waterColumn.localScale = Vector3.one * Mathf.Lerp(.1f, 1.02f, fill);
             waterColumn.localPosition = new Vector3(-.95f, Mathf.Lerp(.6f, 1.1f, fill), 0);

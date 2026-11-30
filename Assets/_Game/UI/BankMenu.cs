@@ -16,7 +16,7 @@ namespace PlanetHarvest.UI
     /// </summary>
     public sealed class BankMenu : MonoBehaviour
     {
-        private const float Width = 900, Height = 600, CardW = 272, CardH = 184;
+        private const float Width = 900, Height = 616, CardW = 272, CardH = 184, CardsTop = 142, CardGap = 14;
         private sealed class Card
         {
             public RectTransform Root;
@@ -28,7 +28,7 @@ namespace PlanetHarvest.UI
         private enum Tab { Tools, Upgrades, Garage }
         private EarthMining mining;
         private RectTransform veil, panel;
-        private TextMeshProUGUI title, footer, status, closeLabel;
+        private TextMeshProUGUI title, footer, closeLabel;
         private CountUp wallet;
         private readonly Card[] cards = new Card[6];
         private readonly Button[] tabs = new Button[3];
@@ -50,9 +50,10 @@ namespace PlanetHarvest.UI
             var dim = veil.gameObject.AddComponent<Image>();
             dim.color = new Color32(16, 12, 44, 140);
             panel = UiKit.Panel(veil, "Bankkarte", new Vector2(Width, Height), UiKit.Ink);
+            panel.gameObject.AddComponent<FitToScreen>();
             var coin = UiKit.Box(panel, Width - 270, 24, 40, 40, Color.white);
             coin.sprite = IconKit.Get(Icon.Credits);
-            var credits = UiKit.Label(panel, UiKit.Font, Width - 222, 20, 196, 48, 30, UiKit.Selection, true, TextAlignmentOptions.MidlineLeft);
+            var credits = UiKit.Label(panel, UiKit.Font, Width - 222, 20, 196, 48, 30, UiKit.Selection, TextRole.Value, true, TextAlignmentOptions.MidlineLeft);
             wallet = credits.gameObject.AddComponent<CountUp>();
             title = UiKit.Label(panel, UiKit.Font, 32, 18, 420, 52, 38, UiKit.Paper, true);
             for (int i = 0; i < tabs.Length; i++)
@@ -63,25 +64,28 @@ namespace PlanetHarvest.UI
                 tabLabels[i] = label;
             }
             for (int i = 0; i < cards.Length; i++) cards[i] = BuildCard(i);
-            footer = UiKit.Label(panel, UiKit.Font, 32, Height - 56, 560, 36, 15, UiKit.Muted);
-            status = UiKit.Label(panel, UiKit.Font, Width - 300, 64, 270, 24, 14, UiKit.Mint, false, TextAlignmentOptions.MidlineRight);
-            var (_, close) = UiKit.Button(panel, UiKit.Font, Width - 220, Height - 64, 190, 44, () => mining.CloseMenu());
+            // Footer row below the card grid with a fixed gap: key hints left, "Back" right. Status messages go to the
+            // HUD toast area above the panel, never over cards or buttons.
+            float footerY = CardsTop + 2 * (CardH + CardGap) + 4;
+            footer = UiKit.Label(panel, UiKit.Font, 32, footerY, Width - 300, 44, 14, UiKit.Muted, TextRole.Hint);
+            var (_, close) = UiKit.Button(panel, UiKit.Font, Width - 222, footerY, 190, 44, () => mining.CloseMenu());
             closeLabel = close;
             veil.gameObject.SetActive(false);
         }
 
         private Card BuildCard(int index)
         {
-            float x = 32 + (index % 3) * (CardW + 14), y = 142 + (index / 3) * (CardH + 14);
+            float x = 32 + (index % 3) * (CardW + CardGap), y = CardsTop + (index / 3) * (CardH + CardGap);
             var frame = UiKit.Box(panel, x, y, CardW, CardH, UiKit.Navy);
             UiKit.Round(frame, 26);
             var card = new Card { Root = frame.rectTransform, Frame = frame };
             var badge = UiKit.Box(card.Root, 14, 14, 64, 64, UiKit.NavyLight);
             UiKit.Round(badge, 32);
             card.Icon = UiKit.Box(badge.rectTransform, 6, 6, 52, 52, Color.white);
-            card.Name = UiKit.Label(card.Root, UiKit.Font, 88, 14, CardW - 100, 30, 20, UiKit.Paper, true);
-            card.Level = UiKit.Label(card.Root, UiKit.Font, 88, 44, CardW - 100, 34, 14, UiKit.Mint);
-            card.Effect = UiKit.Label(card.Root, UiKit.Font, 16, 84, CardW - 32, 50, 15, UiKit.Paper, false, TextAlignmentOptions.TopLeft);
+            card.Name = UiKit.Label(card.Root, UiKit.Font, 88, 14, CardW - 100, 30, 20, UiKit.Paper, TextRole.Heading, true);
+            card.Level = UiKit.Label(card.Root, UiKit.Font, 88, 44, CardW - 100, 34, 13, UiKit.Mint, TextRole.Body);
+            // Effect text ends 6 px above the buy button (button top = CardH - 56).
+            card.Effect = UiKit.Label(card.Root, UiKit.Font, 16, 80, CardW - 32, CardH - 56 - 6 - 80, 13, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
             var (buy, action) = UiKit.Button(card.Root, UiKit.Font, 16, CardH - 56, CardW - 32, 42, () => Choose(index));
             card.Buy = buy;
             card.Action = action;
@@ -95,6 +99,9 @@ namespace PlanetHarvest.UI
             cards[index].Root.GetComponent<Punch>().Play();
             lastSignature = int.MinValue;
         }
+
+        /// <summary>Opens a tab by index (0 tools, 1 upgrades, 2 vehicles &amp; machines); used by tests and screenshots.</summary>
+        public void ShowTab(int index) => Show((Tab)Mathf.Clamp(index, 0, 2));
 
         private void Show(Tab next)
         {
@@ -137,9 +144,8 @@ namespace PlanetHarvest.UI
             actions.Clear();
             int used = tab switch { Tab.Tools => FillTools(freight), Tab.Upgrades => FillUpgrades(freight), _ => FillGarage(freight) };
             for (int i = 0; i < cards.Length; i++) cards[i].Root.gameObject.SetActive(i < used);
-            footer.text = Localization.Text("bank.footer");
+            footer.text = UiText.Keys(Localization.Text("bank.footer"));
             closeLabel.text = Localization.Text("bank.close");
-            status.text = mining.BuildMessage;
             if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
         }
 
@@ -155,10 +161,10 @@ namespace PlanetHarvest.UI
                 var card = cards[i];
                 card.Icon.sprite = IconKit.Get(unlocked || owned ? icons[i] : Icon.Lock);
                 card.Name.text = spec.Name;
-                card.Level.text = owned ? Localization.Text("bank.owned") : unlocked ? $"{spec.Price} Credits"
+                card.Level.text = owned ? Localization.Text("bank.owned") : unlocked ? Localization.Format("bank.price", spec.Price)
                     : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
                 var current = MiningTools.Spec(tools.Active);
-                card.Effect.text = $"{spec.Description}\n<color=#C4CAE8>{current.Reach:0} m → <b>{spec.Reach:0} m</b>  ·  " +
+                card.Effect.text = $"{spec.Description}\n<color=#DAE0F8>{current.Reach:0} m → <b>{spec.Reach:0} m</b>  ·  " +
                     $"{1 / current.RepeatSeconds:0.#}/s → <b>{1 / spec.RepeatSeconds:0.#}/s</b></color>";
                 string key = i < 3 ? (i + 1).ToString() : (i + 4).ToString();
                 card.Action.text = tool == tools.Active ? Localization.Text("bank.equipped")
@@ -204,9 +210,9 @@ namespace PlanetHarvest.UI
                 var card = cards[used++];
                 card.Icon.sprite = IconKit.Get(!unlocked && !owned ? Icon.Lock : kind == VehicleKind.HoverBike ? Icon.Bike : Icon.Hauler);
                 card.Name.text = spec.Name;
-                card.Level.text = owned ? Localization.Text("bank.parked") : unlocked ? $"{spec.Price} Credits"
+                card.Level.text = owned ? Localization.Text("bank.parked") : unlocked ? Localization.Format("bank.price", spec.Price)
                     : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
-                card.Effect.text = spec.Description + $"\n<color=#C4CAE8>{Localization.Text("bank.rideHint")}</color>";
+                card.Effect.text = spec.Description + $"\n<color=#DAE0F8>{UiText.Keys(Localization.Text("bank.rideHint"))}</color>";
                 card.Action.text = owned ? Localization.Text("bank.owned") : !unlocked ? Localization.Text("bank.locked")
                     : $"{Localization.Text("bank.buy")} · {spec.Price}";
                 card.Buy.interactable = !owned && unlocked && freight.Credits >= spec.Price;
@@ -216,16 +222,16 @@ namespace PlanetHarvest.UI
             var robot = cards[used++];
             robot.Icon.sprite = IconKit.Get(Icon.Machine);
             robot.Name.text = Localization.Text("bank.robot");
-            robot.Level.text = $"{mining.Elevator.RobotSettings.Price} Credits · J";
+            robot.Level.text = Localization.Format("bank.robotPrice", mining.Elevator.RobotSettings.Price);
             robot.Effect.text = Localization.Text("bank.robotHint");
             robot.Action.text = Localization.Text("bank.onPlanet");
             robot.Buy.interactable = false;
             actions.Add(null);
-            foreach (var (name, act) in new[] { ("Laser-Bohrturm", 5), ("Seismik-Hammer", 5), ("Kernbohrturm", 6) })
+            foreach (var (name, act) in new[] { ("bank.machineLaser", 5), ("bank.machineSeismic", 5), ("bank.machineCore", 6) })
             {
                 var card = cards[used++];
                 card.Icon.sprite = IconKit.Get(Icon.Lock);
-                card.Name.text = name;
+                card.Name.text = Localization.Text(name);
                 card.Level.text = Localization.Format("bank.act", act);
                 card.Effect.text = Localization.Text("bank.prepared");
                 card.Action.text = Localization.Text("bank.soon");

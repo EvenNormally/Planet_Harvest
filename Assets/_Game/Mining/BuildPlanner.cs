@@ -70,6 +70,14 @@ namespace PlanetHarvest.Mining
 
         public string Hint => Localization.Format("build.hint", Localization.Text(Snap ? "settings.on" : "settings.off"));
 
+        /// <summary>Re-evaluates and shows the preview for the current view without reading input (screenshots, tools).</summary>
+        public void Refresh()
+        {
+            if (Active == BuildChoice.None) return;
+            Evaluate();
+            Show();
+        }
+
         /// <summary>Runs one frame of the build mode. Returns true if it consumed the input of this frame.</summary>
         internal bool Tick(bool cancelPressed)
         {

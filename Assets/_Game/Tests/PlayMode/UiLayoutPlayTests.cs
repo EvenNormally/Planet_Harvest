@@ -1,0 +1,202 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using NUnit.Framework;
+using PlanetHarvest.Core;
+using PlanetHarvest.Mining;
+using PlanetHarvest.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>
+    /// Opens every screen in German and English at 1280×720, 1920×1080, 2560×1440, 3440×1440 (21:9) and 1920×1200
+    /// (16:10) with 75, 100 and 150 % UI scale and checks: no text overflows or is cut, no sibling buttons, labels
+    /// or cards overlap, nothing leaves the screen. The canvas is emulated in world space at the logical size the
+    /// CanvasScaler would produce (match height, reference 720 / UI scale), so the editor's game view size does not
+    /// matter.
+    /// </summary>
+    public class UiLayoutPlayTests
+    {
+        private static readonly Vector2Int[] Resolutions =
+        {
+            new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440), new Vector2Int(3440, 1440), new Vector2Int(1920, 1200)
+        };
+        private static readonly float[] Scales = { .75f, 1, 1.5f };
+
+        private enum Screen { Hud, Pause, Settings, Inventory, BankTools, BankUpgrades, BankGarage, Title, Ending }
+
+        [UnityTest]
+        public IEnumerator EveryScreenFitsInBothLanguagesAtEveryResolutionAndScale()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return new WaitForSeconds(.3f);
+            var mining = Object.FindFirstObjectByType<EarthMining>();
+            var hud = mining.GetComponent<EarthHud>();
+            var root = hud.CanvasRoot;
+            var canvas = root.GetComponent<Canvas>();
+            var scaler = root.GetComponent<CanvasScaler>();
+            var bank = mining.GetComponent<BankMenu>();
+            var previous = Localization.Language;
+            var failures = new List<string>();
+            int checkedStates = 0;
+            try
+            {
+                scaler.enabled = false;
+                canvas.renderMode = RenderMode.WorldSpace;
+                root.position = new Vector3(0, -5000, 0);
+                foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
+                {
+                    Localization.Language = language;
+                    foreach (var resolution in Resolutions)
+                    foreach (float scale in Scales)
+                    {
+                        float reference = 720 / scale;
+                        root.sizeDelta = new Vector2(resolution.x * reference / resolution.y, reference);
+                        root.localScale = Vector3.one;
+                        foreach (Screen screen in System.Enum.GetValues(typeof(Screen)))
+                        {
+                            mining.OpenMenu(Menu(screen));
+                            if (screen >= Screen.BankTools && screen <= Screen.BankGarage) bank.ShowTab(screen - Screen.BankTools);
+                            // A long status message in the toast area must fit between the HUD columns.
+                            if (screen == Screen.Hud) mining.Notify(Localization.Format("msg.vehicleParked", "HoverHauler") + " · " +
+                                Localization.Text("msg.dismountFirst"));
+                            yield return null;
+                            yield return null;
+                            Canvas.ForceUpdateCanvases();
+                            Check(root, $"{language} {resolution.x}×{resolution.y} {scale * 100:F0}% {screen}", failures);
+                            checkedStates++;
+                        }
+                        mining.CloseMenu();
+                    }
+                }
+                // Every action hint in both languages fits the hint box above the hotbar.
+                var hint = FindLabel(root, "Aktion");
+                foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
+                {
+                    Localization.Language = language;
+                    root.sizeDelta = new Vector2(1280, 720);
+                    foreach (var entry in Localization.All)
+                    {
+                        if (!(entry.Key.StartsWith("hint.") || entry.Key.StartsWith("teleport.") || entry.Key.StartsWith("vehicle.") ||
+                              entry.Key.StartsWith("build.hint"))) continue;
+                        hint.text = UiText.Keys(string.Format(Localization.Text(entry.Key), "Alien-Legierung", "arbeitet", 99, 99));
+                        hint.GetComponentInParent<AutoBox>(true).Fit();
+                        Canvas.ForceUpdateCanvases();
+                        hint.ForceMeshUpdate();
+                        if (hint.isTextOverflowing) failures.Add($"{language} hint {entry.Key}: overflows its box");
+                    }
+                }
+            }
+            finally
+            {
+                Localization.Language = previous;
+                mining.CloseMenu();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                scaler.enabled = true;
+            }
+            var report = new StringBuilder();
+            for (int i = 0; i < Mathf.Min(40, failures.Count); i++) report.AppendLine(failures[i]);
+            Assert.Greater(checkedStates, 250);
+            Assert.IsEmpty(failures, $"{failures.Count} layout problems in {checkedStates} screens:\n{report}");
+        }
+
+        private static FieldMenu Menu(Screen screen) => screen switch
+        {
+            Screen.Pause => FieldMenu.Pause,
+            Screen.Settings => FieldMenu.Settings,
+            Screen.Inventory => FieldMenu.Inventory,
+            Screen.BankTools or Screen.BankUpgrades or Screen.BankGarage => FieldMenu.Workshop,
+            Screen.Title => FieldMenu.Title,
+            Screen.Ending => FieldMenu.Ending,
+            _ => FieldMenu.Closed
+        };
+
+        private static TextMeshProUGUI FindLabel(RectTransform root, string panel)
+        {
+            foreach (var rect in root.GetComponentsInChildren<RectTransform>(true))
+                if (rect.name == panel) return rect.GetComponentInChildren<TextMeshProUGUI>(true);
+            Assert.Fail(panel + " missing");
+            return null;
+        }
+
+        /// <summary>Rect of a UI element in the canvas' local space.</summary>
+        private static Rect Bounds(RectTransform root, RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector2 min = root.InverseTransformPoint(corners[0]), max = root.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+        }
+
+        private static bool Visible(RectTransform rect)
+        {
+            if (!rect.gameObject.activeInHierarchy) return false;
+            foreach (var group in rect.GetComponentsInParent<CanvasGroup>())
+                if (group.alpha < .05f) return false;
+            return true;
+        }
+
+        /// <summary>Elements that must not overlap a sibling: buttons, labels with text, cards (images that hold a label).</summary>
+        private static bool Block(RectTransform rect)
+        {
+            if (!Visible(rect)) return false;
+            if (rect.GetComponent<Selectable>()) return true;
+            var label = rect.GetComponent<TMP_Text>();
+            if (label) return !string.IsNullOrWhiteSpace(label.text);
+            // Panels and containers that hold text (cards, hint box, info box, gauge rows, the hotbar); plain bars and
+            // tracks without text may sit under their value labels.
+            return rect.GetComponentInChildren<TMP_Text>() != null;
+        }
+
+        private static void Check(RectTransform root, string state, List<string> failures)
+        {
+            Rect screen = root.rect;
+            foreach (var label in root.GetComponentsInChildren<TMP_Text>())
+            {
+                if (!Visible(label.rectTransform) || string.IsNullOrWhiteSpace(label.text)) continue;
+                label.ForceMeshUpdate();
+                if (label.isTextOverflowing)
+                    failures.Add($"{state}: \"{Short(label.text)}\" ({Path(label.transform)}) is cut");
+            }
+            foreach (var rect in root.GetComponentsInChildren<RectTransform>())
+            {
+                // Scrolling text inside a mask (credits crawl) leaves its window on purpose.
+                if (rect == root || !Visible(rect) || !Block(rect) || rect.GetComponentInParent<RectMask2D>()) continue;
+                var b = Bounds(root, rect);
+                if (b.xMin < screen.xMin - 1 || b.yMin < screen.yMin - 1 || b.xMax > screen.xMax + 1 || b.yMax > screen.yMax + 1)
+                    failures.Add($"{state}: {Path(rect)} leaves the screen ({b})");
+            }
+            foreach (var parent in root.GetComponentsInChildren<RectTransform>())
+            {
+                if (!Visible(parent) || parent.childCount < 2) continue;
+                var blocks = new List<RectTransform>();
+                foreach (Transform child in parent)
+                    if (child is RectTransform r && Block(r)) blocks.Add(r);
+                for (int i = 0; i < blocks.Count; i++)
+                for (int j = i + 1; j < blocks.Count; j++)
+                {
+                    var a = Bounds(root, blocks[i]);
+                    var c = Bounds(root, blocks[j]);
+                    float w = Mathf.Min(a.xMax, c.xMax) - Mathf.Max(a.xMin, c.xMin);
+                    float h = Mathf.Min(a.yMax, c.yMax) - Mathf.Max(a.yMin, c.yMin);
+                    if (w > 1.5f && h > 1.5f)
+                        failures.Add($"{state}: {Path(blocks[i])} overlaps {Path(blocks[j])}");
+                }
+            }
+        }
+
+        private static string Short(string text) => text.Length > 40 ? text.Substring(0, 40) + "…" : text;
+
+        private static string Path(Transform t)
+        {
+            string path = t.name;
+            for (int i = 0; i < 3 && t.parent; i++) { t = t.parent; path = t.name + "/" + path; }
+            return path;
+        }
+    }
+}

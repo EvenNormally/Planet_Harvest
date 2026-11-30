@@ -49,7 +49,7 @@ namespace PlanetHarvest.Tests
                 Assert.IsNotEmpty(changes);
                 cargo.Advance(10);
                 miner.Crew.Load(path);
-                Assert.AreEqual("Expedition geladen", miner.Crew.Status);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
                 CollectionAssert.AreEquivalent(saved, moon.Data.Removed);
                 Assert.AreEqual(pack, miner.Inventory.Amount);
                 Assert.AreEqual(checkpoint.progress, cargo.LegProgress);
@@ -63,7 +63,7 @@ namespace PlanetHarvest.Tests
                 invalid.version = 999;
                 ExpeditionSnapshot.Write(path, invalid);
                 miner.Crew.Load(path);
-                StringAssert.StartsWith("Laden fehlgeschlagen", miner.Crew.Status);
+                StringAssert.StartsWith(UI.Localization.Text("crew.loadFailed").Split('{')[0], miner.Crew.Status);
                 Assert.AreEqual(paid, cargo.Credits);
                 CollectionAssert.AreEquivalent(saved, moon.Data.Removed);
             }

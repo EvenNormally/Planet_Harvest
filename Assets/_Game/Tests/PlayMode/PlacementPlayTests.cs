@@ -150,6 +150,27 @@ namespace PlanetHarvest.Tests
             Assert.Less(Quaternion.Angle(guest.Pose.rotation, host.Pose.rotation), .01f);
         }
 
+        [UnityTest]
+        public IEnumerator RobotWorkAreaNeverReachesUnderTheBridge()
+        {
+            yield return Load();
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var rig = miner.Elevator.Rig;
+            Vector3 foot = rig.BridgeFoot;
+            Vector3 up = (foot - miner.Planet.transform.position).normalized;
+            Vector3 along = Vector3.ProjectOnPlane(foot - miner.Elevator.transform.position, up).normalized;
+            Vector3 side = Vector3.Cross(up, along);
+            // Beside the ramp foot: the robot body would stand on free ground, but its 8 x 8 area overlaps the ramp.
+            foreach (float offset in new[] { 4f, -4f })
+            {
+                Vector3 probe = foot + side * offset + along * 1.5f;
+                Assert.IsTrue(miner.Placement.Surface(miner.Planet.transform.InverseTransformDirection(probe - miner.Planet.transform.position),
+                    out var point, out var normal));
+                var plan = miner.Robot.Plan(point, 0, normal);
+                Assert.IsFalse(plan.Valid, $"Robot area beside the bridge at {offset} m");
+            }
+        }
+
         [System.Serializable] private struct Wire { public Vector3 target, normal; public float yaw; }
 
         /// <summary>First valid site of a kind on the hills beside the base (outside the protected zones).</summary>

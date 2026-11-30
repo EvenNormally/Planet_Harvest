@@ -5,6 +5,11 @@ namespace PlanetHarvest.Tests
 {
     public class OnboardingTests
     {
+        private Core.GameLanguage previous;
+
+        // The texts are localized; these checks read the German wording.
+        [SetUp] public void German() { previous = UI.Localization.Language; UI.Localization.Language = Core.GameLanguage.German; }
+        [TearDown] public void Restore() => UI.Localization.Language = previous;
         private static string Step(long carried = 0, long lift = 0, long delivered = 0, int contracts = 0, long credits = 0,
             int upgrades = 0, bool beam = false, bool hopper = false) =>
             Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, hopper));

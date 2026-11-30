@@ -31,7 +31,9 @@ namespace PlanetHarvest.Mining
         public const float MaxCreditsPerCubicMetre = 10000;
 
         public readonly MaterialId Id;
-        public readonly string Name;
+        private readonly string name;
+        /// <summary>Display name in the current language (authored in German in the MaterialDefinition).</summary>
+        public string Name => UI.Localization.Data(name);
         public readonly float DensityKgPerCubicMetre;
         /// <summary>Delivery value in thousandths of a credit per m³, kept integral to avoid drift.</summary>
         public readonly long MilliCreditsPerCubicMetre;
@@ -49,7 +51,7 @@ namespace PlanetHarvest.Mining
                 throw new ArgumentOutOfRangeException(nameof(creditsPerCubicMetre));
             if (containerCubicMetres < 1) throw new ArgumentOutOfRangeException(nameof(containerCubicMetres));
             Id = id;
-            Name = string.IsNullOrWhiteSpace(name) ? id.Name() : name;
+            this.name = string.IsNullOrWhiteSpace(name) ? id.GermanName() : name;
             DensityKgPerCubicMetre = densityKgPerCubicMetre;
             MilliCreditsPerCubicMetre = (long)Math.Round(creditsPerCubicMetre * (double)MilliPerCredit);
             ContainerCubicMetres = containerCubicMetres;
