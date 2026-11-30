@@ -26,6 +26,9 @@ namespace PlanetHarvest.Tests
 #endif
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var previousLanguage = Localization.Language;
+            UI.SettingsPanel touched = null;
+            var storedLanguage = previousLanguage;
+            float storedVolume = .8f;
             try
             {
                 yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
@@ -36,6 +39,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(FieldMenu.Settings, mining.Menu);
                 var settings = hud.Settings;
                 var before = settings.Settings.language;
+                touched = settings;
+                storedLanguage = before;
+                storedVolume = settings.Settings.masterVolume;
                 settings.ToggleLanguage();
                 Assert.AreNotEqual(before, settings.Settings.language, "Toggling switches the language.");
                 Assert.AreEqual(settings.Settings.language, Localization.Language);
@@ -58,6 +64,13 @@ namespace PlanetHarvest.Tests
             }
             finally
             {
+                // The toggle writes settings.json; put the stored language back so later tests keep their language.
+                if (touched)
+                {
+                    touched.Settings.language = storedLanguage;
+                    touched.Settings.masterVolume = storedVolume;
+                    touched.Apply(true);
+                }
                 Localization.Language = previousLanguage;
                 AudioListener.volume = 1;
                 InputSystem.RemoveDevice(keyboard);

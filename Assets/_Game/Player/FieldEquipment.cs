@@ -10,11 +10,19 @@ namespace PlanetHarvest.Player
         [SerializeField] private GameObject[] items;
         [SerializeField] private ToolUpgradeSet upgradeSet;
         [SerializeField] private ModelLibrary modelLibrary;
-        private static readonly Key[] Keys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
-        private static readonly MaterialId[] Materials = { MaterialId.None, MaterialId.Soil, MaterialId.Stone, MaterialId.IronOre };
-        public bool ShowingTool => Slot == 0 && models[(int)Tools.Active].activeSelf;
+        private static readonly Key[] Keys =
+            { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
+        private readonly System.Collections.Generic.List<HotbarEntry> entries = new System.Collections.Generic.List<HotbarEntry>(Hotbar.MaxSlots);
+        public bool ShowingTool => HoldsTool && models[(int)Tools.Active].activeSelf;
+        /// <summary>Index of the selected hotbar tile (see <see cref="Hotbar"/>).</summary>
         public int Slot { get; private set; }
-        public MaterialId HeldMaterial => Materials[Slot];
+        /// <summary>Hotbar tiles: owned tools, scanner, unlocked buildings. Never materials.</summary>
+        public System.Collections.Generic.IReadOnlyList<HotbarEntry> Entries => entries;
+        public HotbarEntry Current => Slot < entries.Count ? entries[Slot] : HotbarEntry.ForTool(Tools.Active);
+        /// <summary>The selected tile is a hand tool (mining, harvesting).</summary>
+        public bool HoldsTool => Current.Kind == HotbarKind.Tool;
+        /// <summary>Changes whenever the tiles change (HUD rebuild).</summary>
+        public int EntriesRevision { get; private set; }
         public MiningTools Tools { get; } = new MiningTools();
         public ToolUpgrades Upgrades { get; private set; }
         public UpgradeCatalog UpgradeCatalog => Upgrades.Catalog;
@@ -41,6 +49,7 @@ namespace PlanetHarvest.Player
         {
             if (upgradeSet == null) throw new MissingReferenceException($"{name}: Werkzeug-Upgrades fehlen.");
             Upgrades = new ToolUpgrades(upgradeSet.CreateCatalog());
+            Hotbar.Compose(Tools, false, false, false, entries);
             rest = transform.localRotation;
             restPosition = transform.localPosition;
             finish = FieldProps.Finish();
@@ -127,42 +136,71 @@ namespace PlanetHarvest.Player
 
         private void OnDestroy() => Destroy(finish);
 
+        /// <summary>Rebuilds the tiles from what is owned and unlocked; the selection follows the active tool.</summary>
+        public void Compose(bool scanner, bool beam, bool robot)
+        {
+            var previous = Current;
+            int count = entries.Count;
+            ComposeBuffer.Clear();
+            ComposeBuffer.AddRange(entries);
+            Hotbar.Compose(Tools, scanner, beam, robot, entries);
+            bool changed = count != entries.Count;
+            for (int i = 0; !changed && i < count; i++) changed = !entries[i].Same(ComposeBuffer[i]);
+            if (changed) EntriesRevision++;
+            if (previous.Kind == HotbarKind.Tool) previous = HotbarEntry.ForTool(Tools.Active);
+            int index = IndexOf(previous);
+            if (index < 0) index = IndexOf(HotbarEntry.ForTool(Tools.Active));
+            if (index != Slot && index >= 0) { Slot = index; draw = .16f; RefreshHands(); }
+            else if (changed) RefreshHands();
+        }
+
+        private static readonly System.Collections.Generic.List<HotbarEntry> ComposeBuffer = new System.Collections.Generic.List<HotbarEntry>(Hotbar.MaxSlots);
+
+        public int IndexOf(HotbarEntry entry)
+        {
+            for (int i = 0; i < entries.Count; i++) if (entries[i].Same(entry)) return i;
+            return -1;
+        }
+
         public void Select(int slot, HarvestInventory pack)
         {
-            Slot = Mathf.Clamp(slot, 0, items.Length - 1);
+            Slot = Mathf.Clamp(slot, 0, Mathf.Max(0, entries.Count - 1));
             draw = .16f;
             Refresh(pack);
         }
 
         private void RefreshHands()
         {
-            bool scanning = Time.time < scannerUntil;
-            for (int i = 0; i < models.Length; i++) models[i].SetActive(Slot == 0 && i == (int)Tools.Active && !scanning);
-            if (scanner) scanner.SetActive(Slot == 0 && scanning);
+            bool scanning = Time.time < scannerUntil || Current.Kind == HotbarKind.Scanner;
+            bool tool = HoldsTool && !scanning;
+            for (int i = 0; i < models.Length; i++) if (models[i]) models[i].SetActive(tool && i == (int)Tools.Active);
+            if (scanner) scanner.SetActive(scanning && Current.Kind != HotbarKind.Building);
         }
 
         public void Refresh(HarvestInventory pack)
         {
-            for (int i = 1; i < items.Length; i++)
-                items[i].SetActive(i == Slot && pack.AmountOf(Materials[i]) > 0);
-            bool scanning = Time.time < scannerUntil;
-            for (int i = 0; i < models.Length; i++)
-                models[i].SetActive(Slot == 0 && i == (int)Tools.Active && !scanning);
-            if (scanner) scanner.SetActive(Slot == 0 && scanning);
+            // Materials are no longer held in the hand; the old sample models stay hidden.
+            for (int i = 0; i < items.Length; i++) if (items[i]) items[i].SetActive(false);
+            RefreshHands();
         }
 
-        public void ReadSelection(HarvestInventory pack)
+        /// <summary>
+        /// Reads keys 1–9, the mouse wheel and the shoulder buttons. Returns the newly chosen tile index or -1.
+        /// The caller decides what a tile does (equip, scan, build mode).
+        /// </summary>
+        public int ReadSelection()
         {
+            if (entries.Count == 0) return -1;
             int next = Slot;
             var keyboard = Keyboard.current;
-            for (int i = 0; i < Keys.Length; i++)
+            for (int i = 0; i < Keys.Length && i < entries.Count; i++)
                 if (keyboard != null && keyboard[Keys[i]].wasPressedThisFrame) next = i;
             float scroll = Mouse.current?.scroll.ReadValue().y ?? 0;
             var pad = Gamepad.current;
             if (scroll < 0 || (pad != null && pad.rightShoulder.wasPressedThisFrame)) next++;
             if (scroll > 0 || (pad != null && pad.leftShoulder.wasPressedThisFrame)) next--;
-            next = (next + items.Length) % items.Length;
-            if (next != Slot) Select(next, pack);
+            next = (next + entries.Count) % entries.Count;
+            return next != Slot ? next : (keyboard != null && next < Keys.Length && keyboard[Keys[next]].wasPressedThisFrame ? next : -1);
         }
 
         public void Strike() => swing = 0.28f;
@@ -174,8 +212,8 @@ namespace PlanetHarvest.Player
             float phase = 1 - swing / .28f;
             float arc = Mathf.Sin(Mathf.PI * Mathf.Pow(phase, .67f));
             float lift = Mathf.Sin(Mathf.PI * draw / .16f);
-            bool drill = Slot == 0;
-            if (scanner && scanner.activeSelf != (drill && Time.time < scannerUntil)) RefreshHands();
+            bool drill = HoldsTool;
+            if (scanner && scanner.activeSelf != ((drill && Time.time < scannerUntil) || Current.Kind == HotbarKind.Scanner)) RefreshHands();
             if (drill && swing > 0)
                 foreach (var spindle in spindles[(int)Tools.Active])
                     if (spindle) spindle.Rotate(0,0,Time.deltaTime * (spindle.name.EndsWith("_L") ? -1050 : 1050));

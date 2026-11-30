@@ -24,46 +24,37 @@ namespace PlanetHarvest.UI
         private static readonly Color32 Muted = UiKit.Muted;
         private static readonly Color32 Mint = UiKit.Mint;
         private static readonly Color32 DarkInk = new Color32(28, 33, 64, 255);
-        private static readonly MaterialId[] Materials = { MaterialId.None, MaterialId.Soil, MaterialId.Stone, MaterialId.IronOre };
-        private readonly Image[] outlines = new Image[4];
-        // Ore chips top left, in the colours of the terrain veins (art bible), with the material's name.
-        private static readonly MaterialId[] ChipMaterials = { MaterialId.CopperOre, MaterialId.IronOre, MaterialId.Quartz, MaterialId.Crystal };
-        private static readonly Color32[] ChipColors =
-        {
-            new Color32(51,219,224,255), new Color32(255,158,36,255), new Color32(236,220,255,255), new Color32(247,107,219,255)
-        };
-        private readonly TextMeshProUGUI[] chipAmounts = new TextMeshProUGUI[4], chipNames = new TextMeshProUGUI[4];
-        private readonly TextMeshProUGUI[] beltCaptions = new TextMeshProUGUI[4];
+        private OreList ores;
+        private HotbarView hotbar;
+        private RectTransform gaugeColumn, infoColumn;
+        private Image unloadRing;
+        private int seenUnlocks = -1, seenArrivals = -1;
         private Image packBar, planetBar;
         private TextMeshProUGUI packLabel, planetLabel;
         private const float GaugeWidth = 230, ContractBarWidth = 190, CompassHalfWidth = 170, CardWidth = 330;
         private RectTransform compass, tipPanel;
         private TextMeshProUGUI tip, tipHeading;
         private readonly TextMeshProUGUI[] compassMarks = new TextMeshProUGUI[8];
-        private readonly TextMeshProUGUI[] quantities = new TextMeshProUGUI[4];
         private EarthMining mining;
         private TMP_FontAsset font;
         private TextMeshProUGUI level, title, instruction, progress, orbit, balance, flight, hint;
         private Image bar;
-        private TextMeshProUGUI info, crewStatus, crewButton;
+        private TextMeshProUGUI info;
         public SettingsPanel Settings { get; private set; }
         public EndingScreen Ending { get; private set; }
         /// <summary>Full-screen canvas root (tests and screenshots).</summary>
         public RectTransform CanvasRoot { get; private set; }
-        private TMP_InputField address;
-        private TextMeshProUGUI menuTitle, wallet, holdings, footer;
-        private readonly TextMeshProUGUI[] staticModal = new TextMeshProUGUI[7];
-        private readonly TextMeshProUGUI[] toolLabels = new TextMeshProUGUI[MiningTools.Count];
-        private readonly Button[] toolButtons = new Button[MiningTools.Count];
-        private readonly TextMeshProUGUI[] upgradeLabels = new TextMeshProUGUI[UpgradeCatalog.AxisCount];
-        private readonly Button[] upgradeButtons = new Button[UpgradeCatalog.AxisCount];
-        private RectTransform modal, gameplay;
+        private RectTransform gameplay;
+        private GameMenus menus;
+        /// <summary>The inventory screen (reference layout) and the shipping terminal menu.</summary>
+        public InventoryScreen Inventory { get; private set; }
+        public ShippingMenu Shipping { get; private set; }
         private FieldMenu displayedMenu;
         private EventSystem events;
         private float nextRefresh;
         private (int slot, MaterialId target, MaterialId bin, bool shop, int inventory, int freight,
-            MiningTool active, FieldMenu menu, int upgrades, int machine, int language) last;
-        public bool EditingAddress => address && address.isFocused;
+            MiningTool active, FieldMenu menu, int upgrades, int machine, int language, int place) last;
+        public bool EditingAddress => menus && menus.EditingAddress;
         private bool initialized, showPerformance;
         private int measuredFrames, staticLanguage = -1;
         private float sampleTime, fps;
@@ -94,6 +85,28 @@ namespace PlanetHarvest.UI
                     orderPunch.Play();
                 }
                 seenContracts = freight.CompletedContracts;
+                // New container from orbit and cabin arrivals: toasts on every machine (state is synchronised).
+                if (seenUnlocks >= 0 && freight.Unlocks.Revision > seenUnlocks && freight.Unlocks.Latest != MaterialId.None &&
+                    freight.Unlocks.Count > 2)
+                    toaster.Show(Localization.Format("hud.newContainer", freight.Unlocks.Latest.Name()), true);
+                seenUnlocks = freight.Unlocks.Revision;
+                if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
+                {
+                    var arrival = freight.LastArrival;
+                    var contract = freight.Contracts.Current;
+                    string progressText = contract == null ? string.Empty
+                        : "  ·  " + Localization.Format("hud.arrivalProgress", freight.Contracts.CurrentProgress / HarvestInventory.CubicMetre,
+                            contract.RequiredVolume / HarvestInventory.CubicMetre);
+                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.material.Name(),
+                        arrival.volume / HarvestInventory.CubicMetre) + progressText, false);
+                }
+                seenArrivals = freight.Arrivals;
+            }
+            if (unloadRing)
+            {
+                float hold = mining ? mining.UnloadProgress : 0;
+                unloadRing.gameObject.SetActive(hold > 0 && mining.Menu == FieldMenu.Closed);
+                unloadRing.fillAmount = hold;
             }
             // Status messages (build results, teleports, scanner) always go to the toast area, never over buttons.
             if (mining && mining.MessageTime > seenMessage)
@@ -146,15 +159,8 @@ namespace PlanetHarvest.UI
             var brandLabel = Label(brand, 30, 0, 230, 26, 17, Paper, TextRole.Heading, true);
             brandLabel.text = Localization.Text("hud.brand");
             UiText.Readable(brandLabel);
-            for (int i = 0; i < ChipMaterials.Length; i++)
-            {
-                var chip = Panel(root, "Rohstoff", new Vector2(0,1), new Vector2(22,-46 - i*38), new Vector2(178,33), UiKit.Navy);
-                UiKit.Round(chip.GetComponent<Image>(), 16);
-                var gem = Panel(chip, "Symbol", new Vector2(0,.5f), new Vector2(18,0), new Vector2(13,13), ChipColors[i]);
-                gem.localRotation = Quaternion.Euler(0,0,45);
-                chipNames[i] = Label(chip, 34, 3, 100, 27, 14, Paper, TextRole.Value, true);
-                chipAmounts[i] = Label(chip, 134, 3, 36, 27, 15, Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
-            }
+            GameIcons.Library = mining.Elevator && mining.Elevator.Models ? mining.Elevator.Models.Icons : null;
+            ores = OreList.Create(root, font, mining.Elevator.Freight.Program);
 
             var order = Panel(root, "Lieferauftrag", Vector2.one, new Vector2(-22,-16), new Vector2(CardWidth,200), UiKit.Navy);
             UiKit.Round(order.GetComponent<Image>());
@@ -180,25 +186,9 @@ namespace PlanetHarvest.UI
             BuildCompass(root);
 
             var bottom = new Vector2(.5f,0);
-            var belt = Rect(root,"Ausrüstung",bottom,new Vector2(0,14),new Vector2(372,80));
-            for (int i = 0; i < 4; i++)
-            {
-                int x = i * 94;
-                outlines[i] = Box(belt,x,0,86,80,UiKit.NavyLight);
-                UiKit.Round(outlines[i], 12);
-                var tileImage = Box(outlines[i].rectTransform,3,3,80,74,DarkInk);
-                UiKit.Round(tileImage, 10);
-                var tile = tileImage.rectTransform;
-                Label(tile,6,2,17,17,13,Paper,TextRole.Value,true).text = (i+1).ToString();
-                var glyph = Rect(tile,"Symbol",new Vector2(0,1),new Vector2(23,-6),new Vector2(34,34))
-                    .gameObject.AddComponent<EquipmentGlyph>();
-                glyph.Slot = i;
-                glyph.raycastTarget = false;
-                quantities[i] = Label(tile,44,2,30,18,14,Paper,TextRole.Value,true,TextAlignmentOptions.MidlineRight);
-                beltCaptions[i] = Label(tile,3,50,74,20,12,Muted,TextRole.Caption,true,TextAlignmentOptions.Center);
-            }
+            hotbar = HotbarView.Create(root, font, "Ausrüstung", new Vector2(0,12));
             // Action hint above the hotbar: grows with its text, both languages fit.
-            var help = Panel(root,"Aktion",bottom,new Vector2(0,104),new Vector2(400,30),UiKit.Navy);
+            var help = Panel(root,"Aktion",bottom,new Vector2(0,114),new Vector2(400,30),UiKit.Navy);
             help.pivot = new Vector2(.5f, 0);
             UiKit.Round(help.GetComponent<Image>(), 15);
             hint = Label(help,6,1,388,28,15,Paper,TextRole.Hint,false,TextAlignmentOptions.Center);
@@ -207,14 +197,23 @@ namespace PlanetHarvest.UI
             hintBox.MinWidth = 300;
             hintBox.MaxWidth = 760;
             BuildCrosshair(root);
+            unloadRing = Panel(root, "Abladen", new Vector2(.5f,.5f), Vector2.zero, new Vector2(64,64), UiKit.Orange).GetComponent<Image>();
+            unloadRing.sprite = UiKit.Ring;
+            unloadRing.type = Image.Type.Filled;
+            unloadRing.fillMethod = Image.FillMethod.Radial360;
+            unloadRing.fillOrigin = (int)Image.Origin360.Top;
+            unloadRing.fillClockwise = true;
+            unloadRing.gameObject.SetActive(false);
 
             // Left column from the top: brand, ore chips, gauges, info box. The bottom row belongs to the hotbar.
             var gauges = Rect(root, "Anzeigen", new Vector2(0,1), new Vector2(22,-204), new Vector2(300,74));
+            gaugeColumn = gauges;
             packBar = Gauge(gauges, 0, new Color32(255,158,36,255), out packLabel);
             planetBar = Gauge(gauges, 40, new Color32(51,219,224,255), out planetLabel);
             // Info box: keys as chips, then backpack, cabin, beam and crew status. Grows downwards.
             var pocket = Panel(root, "Inventartaste", new Vector2(0,1), new Vector2(22,-286), new Vector2(420,96), UiKit.Navy);
             pocket.pivot = new Vector2(0,1);
+            infoColumn = pocket;
             UiKit.Round(pocket.GetComponent<Image>());
             info = Label(pocket,12,4,396,88,13,Paper,TextRole.Hint,false,TextAlignmentOptions.TopLeft);
             var infoBox = pocket.gameObject.AddComponent<AutoBox>();
@@ -226,67 +225,27 @@ namespace PlanetHarvest.UI
             flash.rectTransform.anchorMin = Vector2.zero;
             flash.rectTransform.anchorMax = Vector2.one;
             flash.rectTransform.sizeDelta = Vector2.zero;
-            BuildMenu(screen);
+            BuildEvents(screen);
+            Inventory = gameObject.AddComponent<InventoryScreen>();
+            Inventory.Initialize(mining, screen);
+            Shipping = gameObject.AddComponent<ShippingMenu>();
+            Shipping.Initialize(mining, screen);
             gameObject.AddComponent<BankMenu>().Initialize(mining, screen);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Ending = gameObject.AddComponent<EndingScreen>();
             Ending.Initialize(mining, screen, font);
-            gameObject.AddComponent<GameMenus>().Initialize(mining, screen, font);
+            menus = gameObject.AddComponent<GameMenus>();
+            menus.Initialize(mining, screen, font);
         }
 
-        private void BuildMenu(RectTransform root)
+        private void BuildEvents(RectTransform root)
         {
             events = EventSystem.current;
-            if (!events)
-            {
-                var host = new GameObject("Menü-Eingabe",typeof(EventSystem),typeof(InputSystemUIInputModule));
-                host.transform.SetParent(root,false);
-                events = host.GetComponent<EventSystem>();
-            }
-            modal = Panel(root,"Feldmenü",new Vector2(.5f,.5f),Vector2.zero,new Vector2(620,660),Ink);
-            UiKit.Round(modal.GetComponent<Image>(), 30);
-            modal.gameObject.AddComponent<UiFader>();
-            modal.gameObject.AddComponent<FitToScreen>();
-            menuTitle = Label(modal,22,14,330,44,30,Paper,TextRole.Title,true);
-            wallet = Label(modal,360,20,236,30,18,Mint,TextRole.Value,true,TextAlignmentOptions.MidlineRight);
-            staticModal[0] = Label(modal,22,74,190,22,14,Mint,TextRole.Heading,true);
-            staticModal[1] = Label(modal,230,74,368,22,14,Mint,TextRole.Heading,true);
-            holdings = Label(modal,22,104,196,180,14,Paper,TextRole.Body,false,TextAlignmentOptions.TopLeft);
-            for (int i = 0; i < MiningTools.Count; i++)
-            {
-                var tool = (MiningTool)i;
-                var row = Box(modal,230,100+i*30,368,27,Slate);
-                toolButtons[i] = MenuButton(row, () => mining.ChooseTool(tool));
-                toolLabels[i] = Label(row.rectTransform,10,1,350,25,13,Paper,TextRole.Value);
-            }
-            staticModal[2] = Label(modal,230,286,368,22,14,Mint,TextRole.Heading,true);
-            for (int i = 0; i < upgradeLabels.Length; i++)
-            {
-                var axis = (UpgradeAxis)i;
-                var row = Box(modal,230,312+i*46,368,42,Slate);
-                upgradeButtons[i] = MenuButton(row, () => mining.ChooseUpgrade(axis));
-                upgradeLabels[i] = Label(row.rectTransform,10,2,350,38,12,Paper,TextRole.Body);
-            }
-            footer = Label(modal,22,456,576,36,13,Muted,TextRole.Body);
-            var close = Box(modal,22,500,170,34,Slate);
-            MenuButton(close, () => mining.CloseMenu());
-            staticModal[3] = Label(close.rectTransform,6,1,158,32,15,Paper,TextRole.Value,true,TextAlignmentOptions.Center);
-            staticModal[4] = Label(modal,204,500,394,34,13,Muted,TextRole.Hint,false,TextAlignmentOptions.MidlineRight);
-            crewStatus = Label(modal,22,544,576,22,13,Mint,TextRole.Value);
-            address = AddressField(modal);
-            var hostButton = Box(modal,22,574,160,34,Slate);
-            MenuButton(hostButton, () =>
-            {
-                if (mining.Crew.Hosting || mining.Crew.IsGuest) mining.Crew.StopSession();
-                else mining.Crew.Host();
-            });
-            crewButton = Label(hostButton.rectTransform,6,1,148,32,14,Paper,TextRole.Value,true,TextAlignmentOptions.Center);
-            var join = Box(modal,434,574,164,34,Slate);
-            MenuButton(join, () => mining.Crew.Join(address.text));
-            staticModal[5] = Label(join.rectTransform,6,1,152,32,14,Paper,TextRole.Value,true,TextAlignmentOptions.Center);
-            staticModal[6] = Label(modal,22,616,576,30,12,Muted,TextRole.Hint);
-            modal.gameObject.SetActive(false);
+            if (events) return;
+            var host = new GameObject("Menü-Eingabe",typeof(EventSystem),typeof(InputSystemUIInputModule));
+            host.transform.SetParent(root,false);
+            events = host.GetComponent<EventSystem>();
         }
 
         /// <summary>Texts of the modal that only change with the language.</summary>
@@ -294,44 +253,8 @@ namespace PlanetHarvest.UI
         {
             if (staticLanguage == Localization.Revision) return;
             staticLanguage = Localization.Revision;
-            staticModal[0].text = Localization.Text("inv.resources");
-            staticModal[1].text = Localization.Text("inv.tools");
-            staticModal[2].text = Localization.Text("inv.upgrades");
-            staticModal[3].text = Localization.Text("inv.close");
-            staticModal[4].text = UiText.Keys(Localization.Text("inv.keys"));
-            staticModal[5].text = Localization.Text("inv.join");
-            staticModal[6].text = UiText.Keys(Localization.Text("inv.saveHint"));
             tipHeading.text = Localization.Text("hud.nextStep");
-            for (int i = 0; i < chipNames.Length; i++) chipNames[i].text = ChipMaterials[i].Name();
-            for (int i = 1; i < beltCaptions.Length; i++) beltCaptions[i].text = Materials[i].Name();
             for (int i = 0; i < compassMarks.Length; i++) compassMarks[i].text = Localization.Text("compass." + i);
-        }
-
-        private TMP_InputField AddressField(RectTransform panel)
-        {
-            var field = Box(panel,192,574,232,34,Slate);
-            field.raycastTarget = true;
-            var input = field.gameObject.AddComponent<TMP_InputField>();
-            var value = Label(field.rectTransform,8,0,216,34,16,Paper,TextRole.Value);
-            input.textViewport = field.rectTransform;
-            input.textComponent = value;
-            input.lineType = TMP_InputField.LineType.SingleLine;
-            input.characterValidation = TMP_InputField.CharacterValidation.None;
-            input.characterLimit = 45;
-            input.text = "127.0.0.1";
-            return input;
-        }
-
-        private static Button MenuButton(Image image, UnityEngine.Events.UnityAction action)
-        {
-            image.raycastTarget = true;
-            UiKit.Round(image, Mathf.Min(22, image.rectTransform.sizeDelta.y / 2));
-            var button = image.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            UiKit.Tint(button);
-            button.onClick.AddListener(action);
-            image.gameObject.AddComponent<ButtonJuice>();
-            return button;
         }
 
         private void LateUpdate()
@@ -359,15 +282,18 @@ namespace PlanetHarvest.UI
                 UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper));
             tipPanel.gameObject.SetActive(step != null);
             if (step != null) tip.text = step;
-            for (int i = 0; i < chipAmounts.Length; i++) chipAmounts[i].text = (pack.AmountOf(ChipMaterials[i]) / unit).ToString();
+            ores.Refresh(cargo, pack);
+            // Gauges and info box follow the ore list (it grows with every unlocked material).
+            float below = 46 + ores.Height + 10;
+            gaugeColumn.anchoredPosition = new Vector2(22, -below);
+            infoColumn.anchoredPosition = new Vector2(22, -(below + 80));
+            hotbar.Refresh(mining);
             float fill = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
             packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
             packLabel.text = $"{pack.Amount / unit} / {pack.Capacity / unit} m³";
             planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.OrbitFraction)));
             planetLabel.text = Localization.Format("hud.planet", planet.OrbitFraction * 100);
-            crewStatus.text = mining.Crew.Paired ? Localization.Format("inv.partner", mining.Crew.Status, mining.Crew.PartnerLoad / unit) : mining.Crew.Status;
-            crewButton.text = Localization.Text(mining.Crew.Hosting || mining.Crew.IsGuest ? "inv.disconnect" : "inv.host");
             var planner = mining.Planner;
             if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
             {
@@ -377,57 +303,18 @@ namespace PlanetHarvest.UI
                 initialized = false;
                 return;
             }
+            int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
                 mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - mining.Beams.Chain.Revision
-                    : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1, Localization.Revision);
+                    : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1, Localization.Revision, place);
             if (initialized && last.Equals(state)) return;
             last = state;
             initialized = true;
             displayedMenu = mining.Menu;
-            bool open = displayedMenu == FieldMenu.Inventory;
             gameplay.gameObject.SetActive(displayedMenu == FieldMenu.Closed);
-            modal.gameObject.SetActive(open);
-            if (!open && displayedMenu != FieldMenu.Closed) return;
-            if (open)
-            {
-                bool shop = displayedMenu == FieldMenu.Workshop;
-                menuTitle.text = Localization.Text(shop ? "inv.bankTitle" : "inv.title");
-                wallet.text = Localization.Format("inv.credits", cargo.Credits);
-                var stock = new System.Text.StringBuilder();
-                foreach (var resource in cargo.Program.Materials)
-                {
-                    long amount = pack.AmountOf(resource.Id) / unit;
-                    if (amount > 0 || resource.Id == MaterialId.Soil || resource.Id == MaterialId.Stone)
-                        stock.Append(resource.Name).Append("  <b>").Append(amount).Append(" m³</b>\n");
-                }
-                holdings.text = stock.ToString();
-                for (int i = 0; i < toolLabels.Length; i++)
-                {
-                    var tool = (MiningTool)i;
-                    var spec = MiningTools.Spec(tool);
-                    bool owned = mining.Equipment.Tools.Owns(tool);
-                    string action = Localization.Text(tool == last.active ? "inv.equipped" : owned ? "inv.equip" : "inv.atBank");
-                    toolLabels[i].text = $"{(i < 3 ? i + 1 : i + 4)}   <b>{spec.Name}</b>   ·   {action}";
-                    toolButtons[i].interactable = owned || (shop && cargo.Credits >= spec.Price);
-                }
-                var upgrades = mining.Equipment.Upgrades;
-                for (int i = 0; i < upgradeLabels.Length; i++)
-                {
-                    var axis = (UpgradeAxis)i;
-                    int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
-                    string next = upgrades.IsMaxed(axis) ? Localization.Text("inv.maxed")
-                        : Localization.Format("inv.next", Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)) + "   ·   " +
-                          (shop ? Localization.Format("inv.credits", upgrades.NextPrice(axis)) : Localization.Text("inv.nextAtBank"));
-                    upgradeLabels[i].text = $"{i+4}   <b>{upgrades.Catalog.Name(axis)}</b>   {Localization.Format("inv.level", level, max)}  ·  " +
-                        $"{Describe(axis, upgrades.Catalog.Step(axis, level).Value)}\n{next}";
-                    upgradeButtons[i].interactable = shop && !upgrades.IsMaxed(axis) && cargo.Credits >= upgrades.NextPrice(axis);
-                }
-                footer.text = Localization.Text(shop ? "inv.footerShop" : "inv.footer");
-                if (menuChanged) events.SetSelectedGameObject(toolButtons[(int)last.active].gameObject);
-                return;
-            }
+            if (displayedMenu != FieldMenu.Closed) return;
             if (menuChanged) events.SetSelectedGameObject(null);
             var contracts = cargo.Contracts;
             var contract = contracts.Current;
@@ -440,14 +327,9 @@ namespace PlanetHarvest.UI
             progress.text = contract == null ? $"{contracts.Count} / {contracts.Count}"
                 : $"{contracts.CurrentProgress / unit} / {contract.RequiredVolume / unit} m³";
             creditCounter.Set(cargo.Credits, Localization.Text("hud.balance"));
-            flight.text = cargo.Flying == MaterialId.None ? Localization.Text("hud.fullLaunches")
+            string cabin = cargo.Flying == MaterialId.None ? Localization.Text("hud.cabinReady")
                 : cargo.Returning ? Localization.Text("hud.cabinDown") : Localization.Format("hud.cabinUp", cargo.Flying.Name());
-            beltCaptions[0].text = MiningTools.Spec(last.active).Name;
-            for (int i = 0; i < outlines.Length; i++)
-            {
-                outlines[i].color = i == last.slot ? (Color)UiKit.Selection : UiKit.NavyLight;
-                if (i > 0) quantities[i].text = (pack.AmountOf(Materials[i]) / unit).ToString();
-            }
+            flight.text = cargo.Queue.Count > 0 ? cabin + "  ·  " + Localization.Format("hud.queue", cargo.Queue.Count) : cabin;
             hint.text = UiText.Keys(Hint(cargo, pack));
         }
 
@@ -479,13 +361,22 @@ namespace PlanetHarvest.UI
                     : Localization.Format("hint.robotToggle", phase, robot.Progress * 100);
             }
             if (mining.AtHopper) return Localization.Text(mining.Beams.Chain.Hopper.Free < unit ? "hint.hopperFull" : "hint.hopperLoad");
+            if (mining.AtIntake)
+                return pack.Amount < unit ? Localization.Text("hint.intakeEmpty") : Localization.Format("hint.intake", pack.Amount / unit);
+            if (mining.AtTerminal) return Localization.Text("hint.terminal");
             if (last.bin != MaterialId.None)
-                return cargo.Container(last.bin).Free == 0 ? Localization.Text("hint.binWaiting")
-                    : pack.AmountOf(last.bin) > 0 ? Localization.Format("hint.binLoad", last.bin.Name())
-                    : cargo.Container(last.bin).Amount > 0 ? Localization.Text("hint.binPartial") : Localization.Format("hint.binEmpty", last.bin.Name());
+            {
+                var bin = cargo.Container(last.bin);
+                string fill = Localization.Format("hint.binFill", last.bin.Name(), bin.Amount / unit, bin.Capacity / unit);
+                return pack.AmountOf(last.bin) > 0 && bin.Free > 0 ? Localization.Format("hint.binLoad", last.bin.Name()) + "  ·  " + fill
+                    : fill + "  ·  " + Localization.Text("hint.binUseTerminal");
+            }
             if (pack.Free < unit) return Localization.Text("hint.packFullUnload");
+            if (pack.Amount >= unit && mining.Location == Station.CrewLocation.Planet &&
+                Vector3.Distance(mining.transform.position, mining.Elevator.transform.position) < mining.Elevator.YardRadius + 4)
+                return Localization.Text("hint.goIntake");
             if (last.target != MaterialId.None)
-                return last.slot == 0 ? Localization.Format("hint.mine", last.target.Name()) : Localization.Text("hint.equipTool");
+                return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) : Localization.Text("hint.equipTool");
             if (mining.Location == Station.CrewLocation.Station) return Localization.Text("teleport.aboard");
             return Localization.Text("hint.default");
         }

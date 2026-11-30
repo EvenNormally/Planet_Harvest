@@ -102,6 +102,13 @@ namespace PlanetHarvest.UI
 
         /// <summary>Factor that makes the panel fit its parent (1 when it already fits).</summary>
         public float Scale { get; private set; } = 1;
+        private float room = 1;
+
+        /// <summary>
+        /// Final scale with an opening pop: the pop may overshoot only as far as the free room allows, so a fitted
+        /// panel never leaves the screen (also between Update and LateUpdate).
+        /// </summary>
+        public float Fitted(float pop) => Mathf.Min(Scale * pop, Mathf.Max(Scale, room));
 
         public void Refresh()
         {
@@ -111,8 +118,9 @@ namespace PlanetHarvest.UI
             if (!parent) return;
             Vector2 available = parent.rect.size - Vector2.one * margin * 2;
             Vector2 size = rect.rect.size;
-            Scale = Mathf.Max(.4f, Mathf.Min(1, available.x / Mathf.Max(1, size.x), available.y / Mathf.Max(1, size.y)));
-            rect.localScale = Vector3.one * (Scale * (fader ? fader.Pop : 1));
+            room = Mathf.Min(available.x / Mathf.Max(1, size.x), available.y / Mathf.Max(1, size.y));
+            Scale = Mathf.Max(.4f, Mathf.Min(1, room));
+            rect.localScale = Vector3.one * Fitted(fader ? fader.Pop : 1);
         }
 
         private void OnEnable() => Refresh();

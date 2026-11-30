@@ -138,12 +138,13 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, climbing.AtElevator);
             Assert.AreEqual(5 * Unit, climbing.Carried);
             Assert.AreEqual(0, climbing.OrbitFraction);
-            Assert.AreEqual(0, freight.Load(pack, MaterialId.Soil), "A container in transit accepts nothing.");
+            Assert.AreEqual(5 * Unit, freight.Load(pack, MaterialId.Soil), "The container takes new material while the cabin is away.");
             freight.Advance(EarthFreight.LegSeconds);
             var arrived = PlanetProgress.Measure(1000, freight, pack.Amount);
             Assert.AreEqual(20 * Unit, arrived.InOrbit);
             Assert.AreEqual(0, arrived.InFlight);
-            Assert.AreEqual(5 * Unit, arrived.Carried);
+            Assert.AreEqual(5 * Unit, arrived.AtElevator);
+            Assert.AreEqual(0, arrived.Carried);
             Assert.AreEqual(.02, arrived.OrbitFraction, 1e-12);
         }
 

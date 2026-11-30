@@ -87,7 +87,7 @@ namespace PlanetHarvest.Core
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
 
-        public const int CurrentVersion = 7;
+        public const int CurrentVersion = 8;
 
         /// <summary>Migrates older save layouts in place to <see cref="CurrentVersion"/>.</summary>
         public void Upgrade(FreightProgram program)
@@ -162,6 +162,32 @@ namespace PlanetHarvest.Core
                 }
                 version = 7;
             }
+            if (version == 7)
+            {
+                // Shipping and unlocks: the cabin load leaves its container at departure, trips wait in a queue, auto
+                // shipping is on everywhere, and every material already in play counts as unlocked.
+                if (freight != null && freight.loadsByMaterial != null && freight.deliveredByMaterial != null)
+                {
+                    int flying = (int)freight.flying;
+                    freight.cabinLoad = 0;
+                    if (freight.flying != MaterialId.None && !freight.returning && flying < freight.loadsByMaterial.Length)
+                    {
+                        freight.cabinLoad = freight.loadsByMaterial[flying];
+                        freight.loadsByMaterial[flying] = 0;
+                    }
+                    var stored = (long[])freight.loadsByMaterial.Clone();
+                    if (freight.cabinLoad > 0) stored[flying] += freight.cabinLoad;
+                    freight.queue = Array.Empty<int>();
+                    freight.manualShipping = 0;
+                    freight.arrivals = 0;
+                    freight.lastMaterial = MaterialId.None;
+                    freight.lastVolume = freight.lastCredits = 0;
+                    int completed = ContractLedger.CountCompleted(program, freight.deliveredByMaterial);
+                    freight.unlocked = MaterialUnlocks.Migrate(program, freight.deliveredByMaterial, stored, completed,
+                        host?.amounts, guest?.amounts, logistics?.chain?.hopper, robot?.hopper);
+                }
+                version = 8;
+            }
         }
 
         internal static long[] Pad(long[] values)
@@ -200,9 +226,22 @@ namespace PlanetHarvest.Core
             int slots = HarvestInventory.MaterialSlots;
             if (freight.loadsByMaterial?.Length != slots || freight.deliveredByMaterial?.Length != slots || freight.credits < 0 ||
                 !(freight.progress >= 0 && freight.progress <= 1) || freight.rewardedContracts < 0 ||
-                (freight.flying != MaterialId.None && !program.Contains(freight.flying)))
+                (freight.flying != MaterialId.None && !program.Contains(freight.flying)) || freight.cabinLoad < 0 ||
+                freight.arrivals < 0 || freight.lastVolume < 0 || freight.lastCredits < 0 ||
+                (freight.lastMaterial != MaterialId.None && !program.Contains(freight.lastMaterial)) ||
+                !MaterialUnlocks.IsValid(program, freight.unlocked) || !MaterialUnlocks.IsValid(program, freight.manualShipping))
                 throw new InvalidDataException("Ungültiger Liftzustand.");
-            bool validFlight = freight.flying == MaterialId.None && !freight.returning && freight.progress == 0;
+            freight.queue ??= Array.Empty<int>();
+            if (freight.queue.Length > program.Materials.Count) throw new InvalidDataException("Ungültige Warteschlange.");
+            for (int i = 0; i < freight.queue.Length; i++)
+            {
+                if (!program.Contains((MaterialId)freight.queue[i])) throw new InvalidDataException("Ungültige Warteschlange.");
+                for (int j = 0; j < i; j++) if (freight.queue[j] == freight.queue[i]) throw new InvalidDataException("Ungültige Warteschlange.");
+            }
+            bool validFlight = freight.flying == MaterialId.None
+                ? !freight.returning && freight.progress == 0 && freight.cabinLoad == 0
+                : freight.returning ? freight.cabinLoad == 0
+                : freight.cabinLoad > 0 && freight.cabinLoad <= program.Material(freight.flying).ContainerCapacity;
             long planetVolume = moon.Data.InitialCount * HarvestInventory.CubicMetre;
             for (int slot = 0; slot < slots; slot++)
             {
@@ -212,8 +251,6 @@ namespace PlanetHarvest.Core
                     freight.deliveredByMaterial[slot] < 0 || freight.deliveredByMaterial[slot] > planetVolume ||
                     (capacity == 0 && freight.deliveredByMaterial[slot] != 0))
                     throw new InvalidDataException("Ungültiger Frachtbestand.");
-                if (freight.flying == material && material != MaterialId.None)
-                    validFlight = freight.returning ? freight.loadsByMaterial[slot] == 0 : freight.loadsByMaterial[slot] > 0;
             }
             if (freight.rewardedContracts > ContractLedger.CountCompleted(program, freight.deliveredByMaterial))
                 throw new InvalidDataException("Ungültiger Auftragsstand.");
@@ -236,6 +273,7 @@ namespace PlanetHarvest.Core
             {
                 int id = (int)spec.Id;
                 long booked = host.amounts[id] + guest.amounts[id] + freight.loadsByMaterial[id] + freight.deliveredByMaterial[id]
+                    + (freight.flying == spec.Id ? freight.cabinLoad : 0)
                     + BeamChain.Holding(logistics?.chain, spec.Id) + Machines.DrillRobot.Holding(robot, spec.Id)
                     + (spec.Id == MaterialId.Water ? water?.tank ?? 0 : 0);
                 long extracted = quantities[id] + (spec.Id == MaterialId.Water ? WaterPump.Drawn(water, lake) : 0)

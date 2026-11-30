@@ -14,7 +14,8 @@ using UnityEngine.UI;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Opens every screen in German and English at 1280×720, 1920×1080, 2560×1440, 3440×1440 (21:9) and 1920×1200
+    /// Opens every screen (HUD, menus, all inventory tabs and filters, shipping terminal; HUD, backpack and shipping
+    /// also with 2, 6 and 12 unlocked materials) in German and English at 1280×720, 1920×1080, 2560×1440, 3440×1440 (21:9) and 1920×1200
     /// (16:10) with 75, 100 and 150 % UI scale and checks: no text overflows or is cut, no sibling buttons, labels
     /// or cards overlap, nothing leaves the screen. The canvas is emulated in world space at the logical size the
     /// CanvasScaler would produce (match height, reference 720 / UI scale), so the editor's game view size does not
@@ -28,7 +29,31 @@ namespace PlanetHarvest.Tests
         };
         private static readonly float[] Scales = { .75f, 1, 1.5f };
 
-        private enum Screen { Hud, Pause, Settings, Inventory, BankTools, BankUpgrades, BankGarage, Title, Ending }
+        private enum Screen
+        {
+            Hud, Pause, Settings, Inventory, BankTools, BankUpgrades, BankGarage, Title, Ending,
+            InventoryOres, InventoryLiquid, InventoryTools, InventoryUpgrades, InventoryBlueprints, Shipping
+        }
+
+        /// <summary>Unlocked materials per pass: start (2), mid game (6), everything (12) with a full backpack.</summary>
+        private static readonly int[] Unlocked = { 2, 6, 12 };
+
+        private static bool Varies(Screen screen) => screen == Screen.Hud || screen == Screen.Inventory || screen == Screen.Shipping;
+
+        /// <summary>Unlocks the first <paramref name="count"/> program materials and puts one m³ of each in the backpack.</summary>
+        private static void SetProgress(EarthMining mining, int count)
+        {
+            var freight = mining.Elevator.Freight;
+            int mask = 0;
+            for (int i = 0; i < count && i < freight.Program.Materials.Count; i++) mask |= 1 << (int)freight.Program.Materials[i].Id;
+            var state = freight.Capture();
+            state.unlocked = mask;
+            freight.Restore(state);
+            var pack = mining.Inventory;
+            foreach (var spec in freight.Program.Materials) pack.TransferTo(new HarvestInventory(1000 * HarvestInventory.CubicMetre), spec.Id);
+            for (int i = 0; i < count && i < freight.Program.Materials.Count; i++)
+                pack.TryAdd(freight.Program.Materials[i].Id, HarvestInventory.CubicMetre * (1 + i % 3));
+        }
 
         [UnityTest]
         public IEnumerator EveryScreenFitsInBothLanguagesAtEveryResolutionAndScale()
@@ -41,6 +66,8 @@ namespace PlanetHarvest.Tests
             var canvas = root.GetComponent<Canvas>();
             var scaler = root.GetComponent<CanvasScaler>();
             var bank = mining.GetComponent<BankMenu>();
+            var inventory = hud.Inventory;
+            int savedMask = mining.Elevator.Freight.Unlocks.Mask;
             var previous = Localization.Language;
             var failures = new List<string>();
             int checkedStates = 0;
@@ -58,17 +85,30 @@ namespace PlanetHarvest.Tests
                         float reference = 720 / scale;
                         root.sizeDelta = new Vector2(resolution.x * reference / resolution.y, reference);
                         root.localScale = Vector3.one;
+                        foreach (int unlocked in Unlocked)
                         foreach (Screen screen in System.Enum.GetValues(typeof(Screen)))
                         {
+                            if (unlocked != Unlocked[0] && !Varies(screen)) continue;
+                            SetProgress(mining, unlocked);
                             mining.OpenMenu(Menu(screen));
                             if (screen >= Screen.BankTools && screen <= Screen.BankGarage) bank.ShowTab(screen - Screen.BankTools);
+                            if (Menu(screen) == FieldMenu.Inventory)
+                            {
+                                inventory.ShowTab(screen switch
+                                {
+                                    Screen.InventoryTools => InventoryTab.Tools, Screen.InventoryUpgrades => InventoryTab.Upgrades,
+                                    Screen.InventoryBlueprints => InventoryTab.Blueprints, _ => InventoryTab.Backpack
+                                });
+                                inventory.ShowFilter(screen == Screen.InventoryOres ? ResourceFilter.Ores
+                                    : screen == Screen.InventoryLiquid ? ResourceFilter.Liquid : ResourceFilter.All);
+                            }
                             // A long status message in the toast area must fit between the HUD columns.
                             if (screen == Screen.Hud) mining.Notify(Localization.Format("msg.vehicleParked", "HoverHauler") + " · " +
                                 Localization.Text("msg.dismountFirst"));
                             yield return null;
                             yield return null;
                             Canvas.ForceUpdateCanvases();
-                            Check(root, $"{language} {resolution.x}×{resolution.y} {scale * 100:F0}% {screen}", failures);
+                            Check(root, $"{language} {resolution.x}×{resolution.y} {scale * 100:F0}% {screen} ({unlocked} Rohstoffe)", failures);
                             checkedStates++;
                         }
                         mining.CloseMenu();
@@ -83,7 +123,7 @@ namespace PlanetHarvest.Tests
                     foreach (var entry in Localization.All)
                     {
                         if (!(entry.Key.StartsWith("hint.") || entry.Key.StartsWith("teleport.") || entry.Key.StartsWith("vehicle.") ||
-                              entry.Key.StartsWith("build.hint"))) continue;
+                              entry.Key.StartsWith("build.hint") || entry.Key.StartsWith("unload.") || entry.Key.StartsWith("ship."))) continue;
                         hint.text = UiText.Keys(string.Format(Localization.Text(entry.Key), "Alien-Legierung", "arbeitet", 99, 99));
                         hint.GetComponentInParent<AutoBox>(true).Fit();
                         Canvas.ForceUpdateCanvases();
@@ -96,12 +136,15 @@ namespace PlanetHarvest.Tests
             {
                 Localization.Language = previous;
                 mining.CloseMenu();
+                var state = mining.Elevator.Freight.Capture();
+                state.unlocked = savedMask;
+                mining.Elevator.Freight.Restore(state);
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 scaler.enabled = true;
             }
             var report = new StringBuilder();
             for (int i = 0; i < Mathf.Min(40, failures.Count); i++) report.AppendLine(failures[i]);
-            Assert.Greater(checkedStates, 250);
+            Assert.Greater(checkedStates, 500);
             Assert.IsEmpty(failures, $"{failures.Count} layout problems in {checkedStates} screens:\n{report}");
         }
 
@@ -109,7 +152,9 @@ namespace PlanetHarvest.Tests
         {
             Screen.Pause => FieldMenu.Pause,
             Screen.Settings => FieldMenu.Settings,
-            Screen.Inventory => FieldMenu.Inventory,
+            Screen.Inventory or Screen.InventoryOres or Screen.InventoryLiquid or Screen.InventoryTools or Screen.InventoryUpgrades
+                or Screen.InventoryBlueprints => FieldMenu.Inventory,
+            Screen.Shipping => FieldMenu.Shipping,
             Screen.BankTools or Screen.BankUpgrades or Screen.BankGarage => FieldMenu.Workshop,
             Screen.Title => FieldMenu.Title,
             Screen.Ending => FieldMenu.Ending,

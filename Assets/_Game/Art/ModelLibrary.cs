@@ -63,9 +63,25 @@ namespace PlanetHarvest.Art
         [Tooltip("Idle mit Jubel-Zustand \"Cheer\" für die Stationscrew.")]
         [SerializeField] private RuntimeAnimatorController crewController;
 
+        [Tooltip("Aus den Modellen gebackene Icons (Editor/IconBaker).")]
+        [SerializeField] private UI.IconLibrary icons;
+
         public RuntimeAnimatorController CrewController => crewController;
+        public UI.IconLibrary Icons => icons;
 
         public GameObject Resource(ResourceModel model) => (int)model < resources.Length ? resources[(int)model] : null;
+
+        /// <summary>Hand-held sample model of a material (lumps in the cargo stream, inventory icons).</summary>
+        public GameObject Resource(MaterialId material) => ResourceFor(material) is ResourceModel model ? Resource(model) : null;
+
+        public static ResourceModel? ResourceFor(MaterialId material) => material switch
+        {
+            MaterialId.Soil => ResourceModel.Soil, MaterialId.Stone => ResourceModel.Stone, MaterialId.IronOre => ResourceModel.Iron,
+            MaterialId.CopperOre => ResourceModel.Copper, MaterialId.Quartz => ResourceModel.Quartz, MaterialId.Crystal => ResourceModel.Crystal,
+            MaterialId.Water => ResourceModel.Water, MaterialId.Biomass => ResourceModel.Biomass, MaterialId.Gold => ResourceModel.Gold,
+            MaterialId.Titanium => ResourceModel.Titanium, MaterialId.AlienAlloy => ResourceModel.AlienAlloy,
+            MaterialId.CoreMaterial => ResourceModel.CoreMaterial, _ => null
+        };
 
         public GameObject Prop(PropModel model) => (int)model < props.Length ? props[(int)model] : null;
 

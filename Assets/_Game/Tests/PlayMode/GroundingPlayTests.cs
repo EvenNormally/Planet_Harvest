@@ -52,19 +52,19 @@ namespace PlanetHarvest.Tests
                 catalog.Footprint(PlaceableKind.TeleportPad).Sink, "Teleporter an der Basis");
             AssertGrounded(placement, mining.Pump.transform, catalog.Footprint(PlaceableKind.Pump).Size * .5f,
                 catalog.Footprint(PlaceableKind.Pump).Sink, "Pumpe");
+            // Container yard: every reserved slot (also the still hidden ones) rests on the ground with its foundation,
+            // and each container stands on its slot.
             var elevator = mining.Elevator;
-            foreach (var bin in elevator.GetComponentsInChildren<EarthCargoBin>())
+            var container = catalog.Footprint(PlaceableKind.Container);
+            Assert.AreEqual(elevator.Freight.Program.Materials.Count, elevator.SlotCount);
+            for (int i = 0; i < elevator.SlotCount; i++)
             {
-                if (!bin.gameObject.activeInHierarchy) continue;
-                Vector3 local = elevator.transform.InverseTransformPoint(bin.transform.position);
-                // On the platform, or in the container yard on the landing pad beyond it.
-                float onDeck = new Vector2(local.x, local.z).magnitude;
-                float onPad = Vector2.Distance(new Vector2(local.x, local.z), new Vector2(elevator.Rig.JetpackDock.x, elevator.Rig.JetpackDock.z));
-                Assert.IsTrue(onDeck < elevator.PlatformRadius || onPad < 2.6f, $"{bin.name} on the platform or the pad ({onDeck:F1}/{onPad:F1} m)");
-                // The container bottom rests on the deck.
+                var slot = elevator.Slot(i);
+                AssertGrounded(placement, slot, container.Size * .5f, container.Sink, slot.name);
+                var bin = slot.GetComponentInChildren<EarthCargoBin>(true);
                 var box = bin.GetComponent<BoxCollider>();
-                float bottom = elevator.transform.InverseTransformPoint(bin.transform.TransformPoint(box.center - Vector3.up * box.size.y * .5f)).y;
-                Assert.AreEqual(elevator.Rig.DeckHeight, bottom, .25f, $"{bin.name} stands on the deck");
+                float bottom = slot.InverseTransformPoint(bin.transform.TransformPoint(box.center - Vector3.up * box.size.y * .5f)).y;
+                Assert.AreEqual(.1f, bottom, .1f, $"{bin.name} stands on its slot (body from -0.85, hit box from -0.75)");
             }
         }
     }

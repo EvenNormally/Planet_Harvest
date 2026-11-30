@@ -1,0 +1,664 @@
+using System.Collections.Generic;
+using PlanetHarvest.Mining;
+using PlanetHarvest.Player;
+using PlanetHarvest.Progression;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace PlanetHarvest.UI
+{
+    public enum InventoryTab { Backpack, Tools, Upgrades, Blueprints }
+    public enum ResourceFilter { All, Ores, Liquid, Organic }
+
+    /// <summary>
+    /// Inventory after Docs/Art/Referenzen/Referenz_Inventar.png (FieldMenu.Inventory): header with logo, title,
+    /// four tabs (backpack, tools, upgrades, blueprints) and credits; the backpack tab shows the collected resources
+    /// as a filterable tile grid with amount badges and the backpack bar (m³), on the right the crew figure (3D
+    /// preview), equipment slots, active upgrades and the detail card of the selected tile; the other tabs show
+    /// cards. The hotbar stays visible below, key chips on the right. Q/R or the shoulder buttons switch tabs,
+    /// E acts on the selection (equip, build), Esc/B closes. Purchases stay at the upgrade bank.
+    /// </summary>
+    public sealed class InventoryScreen : MonoBehaviour
+    {
+        public const float Width = 1220, Height = 660;
+        private const float LeftWidth = 700, RightX = 736, RightWidth = 464, BodyY = 84, BodyHeight = 476;
+        private const int Columns = 4, MinimumTiles = 12, CardCount = 6;
+        private const float TileW = 158, TileH = 100, TileGap = 12;
+
+        private sealed class Tile
+        {
+            public MaterialId Material;
+            public Button Button;
+            public Image Frame, Icon;
+            public TextMeshProUGUI Badge, Plus;
+        }
+
+        private sealed class Card
+        {
+            public RectTransform Rect;
+            public Image Frame, Icon;
+            public TextMeshProUGUI Name, Line1, Line2, Status, ActionLabel;
+            public Button Action;
+            public Image[] Pips;
+            public System.Action OnAction;
+        }
+
+        private EarthMining mining;
+        private RectTransform veil, card, backpack, cards, gridContent, gridViewport;
+        private readonly Button[] tabs = new Button[4];
+        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[4];
+        private readonly Button[] filters = new Button[4];
+        private readonly TextMeshProUGUI[] filterLabels = new TextMeshProUGUI[4];
+        private readonly List<Tile> tiles = new List<Tile>();
+        private readonly Card[] cardViews = new Card[CardCount];
+        private TextMeshProUGUI title, subtitle, wallet, resourcesHeading, packLabel, packPercent, equipmentHeading, upgradesHeading,
+            detailName, detailText, cardsHeading, cardsHint, footer;
+        private readonly TextMeshProUGUI[] slotCaptions = new TextMeshProUGUI[3];
+        private readonly Image[] slotIcons = new Image[3];
+        private readonly Image[] upgradeIcons = new Image[UpgradeCatalog.AxisCount];
+        private readonly TextMeshProUGUI[] upgradeNames = new TextMeshProUGUI[UpgradeCatalog.AxisCount];
+        private readonly Image[][] upgradePips = new Image[UpgradeCatalog.AxisCount][];
+        private Image packFill, detailIcon, detailFrame;
+        private RawImage figure;
+        private InventoryPreview preview;
+        private HotbarView hotbar;
+        private bool open;
+        private float nextRefresh, switchedAt = -10;
+        private int language = -1;
+        private MaterialId selected = MaterialId.None;
+        private readonly List<MaterialId> visible = new List<MaterialId>();
+
+        public InventoryTab Tab { get; private set; }
+        public ResourceFilter Filter { get; private set; }
+        /// <summary>Resource tiles with content in the current filter (tests).</summary>
+        public int ResourceTiles => visible.Count;
+        public RectTransform Root => veil;
+        public bool PreviewRendering => preview && figure && figure.texture && open && Tab == InventoryTab.Backpack;
+
+        public void Initialize(EarthMining owner, RectTransform screen)
+        {
+            mining = owner;
+            veil = ScreenKit.Veil(screen, "Inventar", out card, new Vector2(Width, Height));
+            var background = card.gameObject.AddComponent<Image>();
+            background.color = new Color32(18, 26, 52, 240);
+            background.raycastTarget = true;
+            UiKit.Round(background, 30);
+            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
+            BuildHeader();
+            BuildBackpack();
+            BuildCards();
+            hotbar = HotbarView.Create(card, UiKit.Font, "Inventar-Hotbar", new Vector2(20, 10));
+            var bar = (RectTransform)hotbar.transform;
+            bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.zero;
+            footer = ScreenKit.KeyHint(card, 800, Height - 58, Width - 820, TextAlignmentOptions.MidlineRight);
+            preview = InventoryPreview.Create(mining.Elevator ? mining.Elevator.Models : null);
+            preview.transform.SetParent(transform, true);
+            figure.texture = preview.Texture;
+        }
+
+        private void BuildHeader()
+        {
+            var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
+            logo.name = "Logo";
+            logo.sprite = IconKit.Get(Icon.Radius, UiKit.Orange);
+            var divider = UiKit.Box(card, 84, 20, 2, 40, new Color32(255, 255, 255, 80));
+            divider.name = "Trenner";
+            title = UiKit.Label(card, UiKit.Font, 96, 12, 220, 38, 30, UiKit.Paper, TextRole.Title, true);
+            subtitle = UiKit.Label(card, UiKit.Font, 98, 51, 220, 18, 11, UiKit.Muted, TextRole.Caption, true);
+            subtitle.characterSpacing = 18;
+            Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Machine, UiKit.Paper) };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                int index = i;
+                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, 326 + i * 184, 16, 176, 48, 18, () => ShowTab((InventoryTab)index));
+                var icon = UiKit.Box(tabs[i].GetComponent<RectTransform>(), 14, 11, 26, 26, Color.white);
+                icon.name = "Reiter-Symbol";
+                icon.sprite = icons[i];
+                tabLabels[i].rectTransform.anchoredPosition = new Vector2(44, -1);
+                tabLabels[i].rectTransform.sizeDelta = new Vector2(176 - 54, 46);
+            }
+            var coin = UiKit.Box(card, 1074, 24, 30, 30, Color.white);
+            coin.name = "Credits-Symbol";
+            coin.sprite = IconKit.Get(Icon.Credits);
+            wallet = UiKit.Label(card, UiKit.Font, 1108, 20, 92, 38, 22, UiKit.Selection, TextRole.Value, true);
+        }
+
+        private void BuildBackpack()
+        {
+            backpack = (RectTransform)new GameObject("Rucksack", typeof(RectTransform)).transform;
+            backpack.SetParent(card, false);
+            backpack.anchorMin = backpack.anchorMax = backpack.pivot = new Vector2(0, 1);
+            // The page covers only the body between header and hotbar (no overlap with tabs or footer).
+            backpack.sizeDelta = new Vector2(Width, BodyHeight);
+            backpack.anchoredPosition = new Vector2(0, -BodyY);
+            var left = ScreenKit.Panel(backpack, "Gesammelte Ressourcen", 20, 0, LeftWidth, BodyHeight).rectTransform;
+            resourcesHeading = ScreenKit.Heading(left, IconKit.Get(Icon.Gem, UiKit.Cyan), 16, 14, 290);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                int index = i;
+                (filters[i], filterLabels[i]) = ScreenKit.Pill(left, 312 + i * 94, 14, 88, 32, 13, () => ShowFilter((ResourceFilter)index));
+            }
+            gridViewport = (RectTransform)new GameObject("Raster", typeof(RectTransform), typeof(RectMask2D)).transform;
+            gridViewport.SetParent(left, false);
+            gridViewport.anchorMin = gridViewport.anchorMax = gridViewport.pivot = new Vector2(0, 1);
+            gridViewport.anchoredPosition = new Vector2(16, -60);
+            gridViewport.sizeDelta = new Vector2(Columns * TileW + (Columns - 1) * TileGap, 3 * TileH + 2 * TileGap + 8);
+            gridContent = (RectTransform)new GameObject("Kacheln", typeof(RectTransform)).transform;
+            gridContent.SetParent(gridViewport, false);
+            gridContent.anchorMin = gridContent.anchorMax = gridContent.pivot = new Vector2(0, 1);
+            gridContent.sizeDelta = gridViewport.sizeDelta;
+            var scroll = gridViewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = gridViewport;
+            scroll.content = gridContent;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30;
+            var catcher = gridViewport.gameObject.AddComponent<Image>();
+            catcher.color = new Color(0, 0, 0, 0);
+            int count = Mathf.Max(MinimumTiles, mining.Elevator.Freight.Program.Materials.Count);
+            for (int i = 0; i < count; i++) tiles.Add(MakeTile(i));
+            var packIcon = UiKit.Box(left, 16, 412, 36, 36, Color.white);
+            packIcon.name = "Rucksack-Symbol";
+            packIcon.sprite = IconKit.Get(Icon.Backpack, UiKit.Paper);
+            packLabel = UiKit.Label(left, UiKit.Font, 60, 414, 250, 32, 17, UiKit.Paper, TextRole.Value, true);
+            packFill = ScreenKit.Bar(left, 318, 420, 290, 20);
+            packPercent = UiKit.Label(left, UiKit.Font, 614, 414, 70, 32, 16, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
+
+            var right = ScreenKit.Panel(backpack, "Ausrüstung", RightX, 0, RightWidth, BodyHeight).rectTransform;
+            equipmentHeading = ScreenKit.Heading(right, IconKit.Get(Icon.Star, UiKit.Cyan), 16, 12, 260);
+            var stage = UiKit.Box(right, 16, 46, 262, 176, new Color32(30, 44, 86, 255));
+            stage.name = "Vorschau";
+            UiKit.Round(stage, 16);
+            figure = new GameObject("Figur", typeof(RectTransform)).AddComponent<RawImage>();
+            figure.rectTransform.SetParent(stage.rectTransform, false);
+            figure.rectTransform.anchorMin = figure.rectTransform.anchorMax = figure.rectTransform.pivot = new Vector2(.5f, .5f);
+            figure.rectTransform.sizeDelta = new Vector2(176, 176);
+            figure.raycastTarget = false;
+            for (int i = 0; i < 3; i++)
+            {
+                var slot = UiKit.Box(right, 292, 46 + i * 60, 54, 54, UiKit.DeepTile);
+                slot.name = "Ausrüstungsplatz";
+                UiKit.Round(slot, 12);
+                ScreenKit.Rim(slot, new Color32(58, 224, 255, 90));
+                slotIcons[i] = UiKit.Box(slot.rectTransform, 7, 7, 40, 40, Color.white);
+                slotIcons[i].name = "Symbol";
+                slotIcons[i].preserveAspect = true;
+                slotCaptions[i] = UiKit.Label(right, UiKit.Font, 352, 50 + i * 60, 100, 46, 12, UiKit.Paper, TextRole.Body, true);
+            }
+            upgradesHeading = ScreenKit.Heading(right, IconKit.Get(Icon.Speed, UiKit.Cyan), 16, 230, 300);
+            var upgrades = mining.Equipment.Upgrades;
+            Icon[] axisIcons = { Icon.Radius, Icon.Speed, Icon.Backpack };
+            for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
+            {
+                float y = 262 + i * 32;
+                upgradeIcons[i] = UiKit.Box(right, 18, y, 26, 26, Color.white);
+                upgradeIcons[i].name = "Upgrade-Symbol";
+                upgradeIcons[i].sprite = IconKit.Get(axisIcons[i]);
+                upgradeNames[i] = UiKit.Label(right, UiKit.Font, 52, y, 230, 26, 14, UiKit.Paper, TextRole.Value, true);
+                int levels = Mathf.Max(1, upgrades.Catalog.MaxLevel((UpgradeAxis)i));
+                float pip = Mathf.Min(22, (150 - 4 * (levels - 1)) / (float)levels);
+                upgradePips[i] = ScreenKit.Pips(right, 292, y + 8, levels, pip);
+            }
+            detailFrame = UiKit.Box(right, 16, 362, RightWidth - 32, 100, UiKit.DeepTile);
+            detailFrame.name = "Detailkarte";
+            UiKit.Round(detailFrame, 16);
+            ScreenKit.Rim(detailFrame, UiKit.CyanGlow, 4);
+            detailIcon = UiKit.Box(detailFrame.rectTransform, 10, 10, 80, 80, Color.white);
+            detailIcon.name = "Symbol";
+            detailIcon.preserveAspect = true;
+            var line = UiKit.Box(detailFrame.rectTransform, 100, 12, 2, 76, new Color32(255, 255, 255, 70));
+            line.name = "Trenner";
+            detailName = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 6, 300, 26, 17, UiKit.Paper, TextRole.Heading, true);
+            detailText = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 34, 306, 62, 12, UiKit.Muted, TextRole.Body, false,
+                TextAlignmentOptions.TopLeft);
+        }
+
+        private Tile MakeTile(int index)
+        {
+            var tile = new Tile();
+            int column = index % Columns, line = index / Columns;
+            tile.Frame = UiKit.Box(gridContent, column * (TileW + TileGap) + 2, line * (TileH + TileGap) + 4, TileW - 4, TileH, UiKit.DeepTile);
+            tile.Frame.name = "Kachel";
+            UiKit.Round(tile.Frame, 16);
+            tile.Frame.raycastTarget = true;
+            tile.Button = tile.Frame.gameObject.AddComponent<Button>();
+            tile.Button.targetGraphic = tile.Frame;
+            // Focus and hover lift the tile towards cyan (the selection itself gets the cyan rim).
+            var colors = tile.Button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(.9f, 1.15f, 1.3f);
+            colors.selectedColor = new Color(.9f, 1.15f, 1.3f);
+            colors.pressedColor = new Color(.7f, 1.3f, 1.5f);
+            colors.disabledColor = new Color(.85f, .85f, .9f, 1);
+            colors.colorMultiplier = 1;
+            colors.fadeDuration = .08f;
+            tile.Button.colors = colors;
+            tile.Button.onClick.AddListener(() => Select(tile.Material));
+            tile.Icon = UiKit.Box(tile.Frame.rectTransform, (TileW - 4 - 76) / 2, 6, 76, 76, Color.white);
+            tile.Icon.name = "Symbol";
+            tile.Icon.preserveAspect = true;
+            var badge = UiKit.Box(tile.Frame.rectTransform, TileW - 4 - 76, TileH - 30, 70, 24, new Color32(14, 20, 44, 230));
+            badge.name = "Mengenmarke";
+            UiKit.Round(badge, 10);
+            tile.Badge = UiKit.Label(badge.rectTransform, UiKit.Font, 4, 0, 62, 24, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
+            tile.Plus = UiKit.Label(tile.Frame.rectTransform, UiKit.Font, 0, 20, TileW - 4, 60, 44, new Color32(120, 140, 190, 255), TextRole.Title, true,
+                TextAlignmentOptions.Center);
+            tile.Plus.text = "+";
+            return tile;
+        }
+
+        private void BuildCards()
+        {
+            cards = (RectTransform)new GameObject("Karten", typeof(RectTransform)).transform;
+            cards.SetParent(card, false);
+            cards.anchorMin = cards.anchorMax = cards.pivot = new Vector2(0, 1);
+            cards.sizeDelta = new Vector2(Width, BodyHeight);
+            cards.anchoredPosition = new Vector2(0, -BodyY);
+            var panel = ScreenKit.Panel(cards, "Kartenbereich", 20, 0, Width - 40, BodyHeight).rectTransform;
+            cardsHeading = ScreenKit.Heading(panel, IconKit.Get(Icon.Star, UiKit.Cyan), 18, 12, 560);
+            cardsHint = UiKit.Label(panel, UiKit.Font, 600, 14, Width - 40 - 620, 28, 13, UiKit.Mint, TextRole.Hint, false, TextAlignmentOptions.MidlineRight);
+            const float w = 368, h = 200, gap = 14;
+            for (int i = 0; i < CardCount; i++)
+            {
+                var view = new Card();
+                float x = 18 + (i % 3) * (w + gap), y = 52 + (i / 3) * (h + gap);
+                view.Frame = UiKit.Box(panel, x, y, w, h, UiKit.DeepTile);
+                view.Frame.name = "Karte";
+                UiKit.Round(view.Frame, 18);
+                view.Rect = view.Frame.rectTransform;
+                view.Icon = UiKit.Box(view.Rect, 12, 14, 92, 92, Color.white);
+                view.Icon.name = "Symbol";
+                view.Icon.preserveAspect = true;
+                view.Name = UiKit.Label(view.Rect, UiKit.Font, 116, 12, w - 130, 28, 18, UiKit.Paper, TextRole.Heading, true);
+                view.Line1 = UiKit.Label(view.Rect, UiKit.Font, 116, 42, w - 130, 40, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+                view.Line2 = UiKit.Label(view.Rect, UiKit.Font, 116, 84, w - 130, 22, 13, UiKit.Selection, TextRole.Value, true);
+                view.Pips = ScreenKit.Pips(view.Rect, 116, 112, 5, 26);
+                view.Status = UiKit.Label(view.Rect, UiKit.Font, 14, 120, w - 28, 26, 13, UiKit.Mint, TextRole.Value, true);
+                var current = view;
+                (view.Action, view.ActionLabel) = ScreenKit.Pill(view.Rect, 14, h - 46, w - 28, 36, 15, () => current.OnAction?.Invoke());
+                cardViews[i] = view;
+            }
+            cards.gameObject.SetActive(false);
+        }
+
+        public void ShowTab(InventoryTab tab)
+        {
+            if (Tab != tab) switchedAt = Time.unscaledTime;
+            Tab = tab;
+            backpack.gameObject.SetActive(tab == InventoryTab.Backpack);
+            cards.gameObject.SetActive(tab != InventoryTab.Backpack);
+            for (int i = 0; i < tabs.Length; i++) ScreenKit.SetActive(tabs[i], tabLabels[i], i == (int)tab);
+            Refresh();
+            Focus();
+        }
+
+        public void ShowFilter(ResourceFilter filter)
+        {
+            Filter = filter;
+            for (int i = 0; i < filters.Length; i++) ScreenKit.SetActive(filters[i], filterLabels[i], i == (int)filter);
+            Refresh();
+        }
+
+        private void Select(MaterialId material)
+        {
+            if (material == MaterialId.None) return;
+            selected = material;
+            Refresh();
+        }
+
+        private static bool Matches(ResourceFilter filter, MaterialId material) => filter switch
+        {
+            ResourceFilter.Ores => material.IsTerrain(),
+            ResourceFilter.Liquid => material == MaterialId.Water,
+            ResourceFilter.Organic => material == MaterialId.Biomass,
+            _ => true
+        };
+
+        private void Translate()
+        {
+            if (language == Localization.Revision) return;
+            language = Localization.Revision;
+            title.text = Localization.Text("inv.title").ToUpperInvariant();
+            subtitle.text = Localization.Text("hud.brand");
+            string[] tabKeys = { "inv.tabBackpack", "inv.tabTools", "inv.tabUpgrades", "inv.tabBlueprints" };
+            for (int i = 0; i < tabLabels.Length; i++) tabLabels[i].text = Localization.Text(tabKeys[i]);
+            string[] filterKeys = { "inv.filterAll", "inv.filterOres", "inv.filterLiquid", "inv.filterOrganic" };
+            for (int i = 0; i < filterLabels.Length; i++) filterLabels[i].text = Localization.Text(filterKeys[i]);
+            resourcesHeading.text = Localization.Text("inv.collected");
+            equipmentHeading.text = Localization.Text("inv.equipment");
+            upgradesHeading.text = Localization.Text("inv.activeUpgrades");
+        }
+
+        private void Refresh()
+        {
+            if (!mining || mining.Elevator == null) return;
+            Translate();
+            var freight = mining.Elevator.Freight;
+            wallet.text = freight.Credits.ToString();
+            footer.text = UiText.Keys(Localization.Text(Tab switch
+            {
+                InventoryTab.Tools => "inv.keysTools", InventoryTab.Blueprints => "inv.keysBlueprints", _ => "inv.keysBackpack"
+            }));
+            hotbar.Refresh(mining);
+            if (Tab == InventoryTab.Backpack) RefreshBackpack(freight);
+            else RefreshCards(freight);
+        }
+
+        private void RefreshBackpack(EarthFreight freight)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var pack = mining.Inventory;
+            visible.Clear();
+            // Collected resources: unlocked materials the backpack holds, in stage order.
+            foreach (var material in freight.Program.Materials)
+                if (freight.Unlocks.IsUnlocked(material.Id) && pack.AmountOf(material.Id) > 0 && Matches(Filter, material.Id)) visible.Add(material.Id);
+            visible.Sort((a, b) => Rank(freight, a).CompareTo(Rank(freight, b)));
+            if (!visible.Contains(selected)) selected = visible.Count > 0 ? visible[0] : MaterialId.None;
+            int count = Mathf.Max(MinimumTiles, Mathf.CeilToInt(visible.Count / (float)Columns) * Columns);
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                var tile = tiles[i];
+                bool used = i < count;
+                tile.Frame.gameObject.SetActive(used);
+                if (!used) continue;
+                bool filled = i < visible.Count;
+                tile.Material = filled ? visible[i] : MaterialId.None;
+                tile.Icon.gameObject.SetActive(filled);
+                tile.Badge.transform.parent.gameObject.SetActive(filled);
+                tile.Plus.gameObject.SetActive(!filled);
+                tile.Button.interactable = filled;
+                if (filled)
+                {
+                    tile.Icon.sprite = GameIcons.Material(tile.Material);
+                    tile.Badge.text = Localization.Format("inv.badge", pack.AmountOf(tile.Material) / unit);
+                }
+                bool chosen = filled && tile.Material == selected;
+                ScreenKit.Rim(tile.Frame, chosen ? UiKit.Cyan : new Color32(255, 255, 255, 30), chosen ? 4 : 2);
+                tile.Frame.color = chosen ? new Color32(40, 70, 120, 255) : UiKit.DeepTile;
+            }
+            gridContent.sizeDelta = new Vector2(gridContent.sizeDelta.x, Mathf.CeilToInt(count / (float)Columns) * (TileH + TileGap) + 8);
+            float share = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
+            packLabel.text = Localization.Format("inv.pack", pack.Amount / unit, pack.Capacity / unit);
+            ScreenKit.SetBar(packFill, share, 290);
+            packPercent.text = $"{share * 100:F0} %";
+            var tools = mining.Equipment.Tools;
+            var upgrades = mining.Equipment.Upgrades;
+            slotIcons[0].sprite = GameIcons.Tool(tools.Active);
+            slotCaptions[0].text = MiningTools.Spec(tools.Active).Name;
+            slotIcons[1].sprite = IconKit.Get(Icon.Backpack);
+            int packLevel = upgrades.Level(UpgradeAxis.Capacity);
+            slotCaptions[1].text = Localization.Format("inv.slotPack", upgrades.Capacity / unit, packLevel > 0 ? " " + ScreenKit.Roman(packLevel) : string.Empty);
+            bool scanner = ResidueScanner.Unlocked(freight);
+            slotIcons[2].sprite = scanner ? GameIcons.Scanner : IconKit.Get(Icon.Lock);
+            slotCaptions[2].text = Localization.Text(scanner ? "inv.slotScanner" : "inv.slotSoon");
+            for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
+            {
+                var axis = (UpgradeAxis)i;
+                int level = upgrades.Level(axis);
+                upgradeNames[i].text = level > 0 ? $"{upgrades.Catalog.Name(axis).ToUpperInvariant()} {ScreenKit.Roman(level)}"
+                    : upgrades.Catalog.Name(axis).ToUpperInvariant();
+                ScreenKit.SetPips(upgradePips[i], upgrades.Level(axis));
+            }
+            detailFrame.gameObject.SetActive(true);
+            if (selected == MaterialId.None)
+            {
+                detailIcon.sprite = IconKit.Get(Icon.Backpack);
+                detailName.text = Localization.Text("inv.emptyTitle");
+                detailText.text = Localization.Text("inv.emptyText");
+                return;
+            }
+            var spec = freight.Program.Material(selected);
+            detailIcon.sprite = GameIcons.Material(selected);
+            detailName.text = spec.Name.ToUpperInvariant();
+            long need = freight.NeededForContract(selected);
+            detailText.text = Localization.Format("inv.detail", spec.DensityKgPerCubicMetre, spec.MilliCreditsPerCubicMetre / 1000f,
+                pack.AmountOf(selected) / unit, freight.Container(selected).Amount / unit) +
+                (need > 0 ? "\n" + Localization.Format("inv.detailNeed", (need + unit - 1) / unit) : string.Empty);
+        }
+
+        private static int Rank(EarthFreight freight, MaterialId material)
+        {
+            int stage = freight.Unlocks.StageOf(material);
+            return (stage < 0 ? 1000 : stage) * 100 + freight.Program.IndexOf(material);
+        }
+
+        private void RefreshCards(EarthFreight freight)
+        {
+            for (int i = 0; i < CardCount; i++) cardViews[i].OnAction = null;
+            if (Tab == InventoryTab.Tools) ToolCards(freight);
+            else if (Tab == InventoryTab.Upgrades) UpgradeCards();
+            else BlueprintCards(freight);
+        }
+
+        private void Show(Card view, bool shown)
+        {
+            view.Rect.gameObject.SetActive(shown);
+        }
+
+        private void ToolCards(EarthFreight freight)
+        {
+            cardsHeading.text = Localization.Text("inv.tabTools").ToUpperInvariant();
+            cardsHint.text = Localization.Text("inv.toolsHint");
+            var tools = mining.Equipment.Tools;
+            for (int i = 0; i < CardCount; i++)
+            {
+                var view = cardViews[i];
+                bool exists = i < MiningTools.Count;
+                Show(view, exists);
+                if (!exists) continue;
+                var tool = (MiningTool)i;
+                var spec = MiningTools.Spec(tool);
+                bool owned = tools.Owns(tool), active = tools.Active == tool;
+                view.Icon.sprite = GameIcons.Tool(tool);
+                view.Icon.color = owned ? Color.white : new Color(1, 1, 1, .45f);
+                view.Name.text = spec.Name;
+                view.Line1.text = spec.Description;
+                view.Line2.text = owned ? string.Empty : Localization.Format("bank.price", spec.Price);
+                foreach (var pip in view.Pips) pip.gameObject.SetActive(false);
+                view.Status.text = active ? Localization.Text("bank.equipped") : owned ? Localization.Text("bank.owned")
+                    : MiningTools.Unlocked(tool, freight) ? Localization.Text("inv.buyAtBank") : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
+                view.Status.color = active ? (Color)UiKit.Cyan : owned ? (Color)UiKit.Mint : UiKit.Muted;
+                view.Action.gameObject.SetActive(owned);
+                view.Action.interactable = owned && !active;
+                view.ActionLabel.text = Localization.Text(active ? "bank.equipped" : "bank.equip");
+                ScreenKit.SetActive(view.Action, view.ActionLabel, active);
+                ScreenKit.Rim(view.Frame, active ? UiKit.Cyan : new Color32(255, 255, 255, 30), active ? 4 : 2);
+                view.OnAction = () => mining.EquipTool(tool);
+            }
+        }
+
+        private void UpgradeCards()
+        {
+            cardsHeading.text = Localization.Text("inv.tabUpgrades").ToUpperInvariant();
+            cardsHint.text = Localization.Text("inv.upgradesHint");
+            var upgrades = mining.Equipment.Upgrades;
+            Icon[] axisIcons = { Icon.Radius, Icon.Speed, Icon.Backpack };
+            for (int i = 0; i < CardCount; i++)
+            {
+                var view = cardViews[i];
+                bool exists = i < UpgradeCatalog.AxisCount;
+                Show(view, exists);
+                if (!exists) continue;
+                var axis = (UpgradeAxis)i;
+                int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
+                view.Icon.sprite = IconKit.Get(axisIcons[i]);
+                view.Icon.color = Color.white;
+                view.Name.text = level > 0 ? $"{upgrades.Catalog.Name(axis)} {ScreenKit.Roman(level)}" : upgrades.Catalog.Name(axis);
+                string now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
+                view.Line1.text = upgrades.IsMaxed(axis) ? Localization.Format("inv.upgradeMax", now)
+                    : Localization.Format("inv.upgradeNext", now, Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value));
+                view.Line2.text = upgrades.IsMaxed(axis) ? string.Empty : Localization.Format("bank.price", upgrades.NextPrice(axis));
+                for (int p = 0; p < view.Pips.Length; p++) view.Pips[p].gameObject.SetActive(p < max);
+                ScreenKit.SetPips(view.Pips, level);
+                view.Status.text = Localization.Format("inv.level", level, max);
+                view.Status.color = UiKit.Mint;
+                view.Action.gameObject.SetActive(false);
+                ScreenKit.Rim(view.Frame, new Color32(255, 255, 255, 30));
+            }
+        }
+
+        private void BlueprintCards(EarthFreight freight)
+        {
+            cardsHeading.text = Localization.Text("inv.tabBlueprints").ToUpperInvariant();
+            cardsHint.text = Localization.Text("inv.blueprintsHint");
+            var beams = mining.Beams;
+            var robot = mining.Robot;
+            bool onPlanet = mining.Location == Station.CrewLocation.Planet;
+            // Hopper, mast, robot (placeable with the build mode), pump (fixed site at the lake).
+            for (int i = 0; i < CardCount; i++)
+            {
+                var view = cardViews[i];
+                Show(view, i < 4);
+                if (i >= 4) continue;
+                foreach (var pip in view.Pips) pip.gameObject.SetActive(false);
+                view.Icon.color = Color.white;
+                ScreenKit.Rim(view.Frame, new Color32(255, 255, 255, 30));
+                bool unlocked;
+                bool buildable;
+                BuildChoice choice = BuildChoice.None;
+                switch (i)
+                {
+                    case 0:
+                        view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, false);
+                        view.Name.text = Localization.Text("build.hopper");
+                        view.Line1.text = Localization.Text("inv.bpHopper");
+                        view.Line2.text = Localization.Format("bank.price", beams.Settings.HopperPrice);
+                        unlocked = beams.Unlocked;
+                        buildable = unlocked && !beams.HasHopper;
+                        view.Status.text = beams.HasHopper ? Localization.Text("inv.bpBuilt") : unlocked ? Localization.Text("inv.bpReady")
+                            : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
+                        choice = BuildChoice.Beam;
+                        break;
+                    case 1:
+                        view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, true);
+                        view.Name.text = Localization.Text("hotbar.mast");
+                        view.Line1.text = Localization.Format("inv.bpMast", beams.Settings.Range);
+                        view.Line2.text = Localization.Format("bank.price", beams.Settings.MastPrice);
+                        unlocked = beams.Unlocked && beams.HasHopper;
+                        buildable = unlocked;
+                        view.Status.text = unlocked ? Localization.Format("inv.bpMasts", beams.MastCount)
+                            : beams.Unlocked ? Localization.Text("inv.bpNeedsHopper") : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
+                        choice = BuildChoice.Beam;
+                        break;
+                    case 2:
+                        view.Icon.sprite = GameIcons.Building(BuildChoice.Robot, false);
+                        view.Name.text = Localization.Text("build.robot");
+                        view.Line1.text = Localization.Text("inv.bpRobot");
+                        view.Line2.text = Localization.Format("bank.price", robot.Settings.Price);
+                        unlocked = robot.Unlocked;
+                        buildable = unlocked && !robot.Robot.Placed;
+                        view.Status.text = robot.Robot.Placed ? Localization.Text("inv.bpPlaced") : unlocked ? Localization.Text("inv.bpReady")
+                            : Localization.Format("bank.lockedAfter", robot.Settings.UnlockAfterContracts);
+                        choice = BuildChoice.Robot;
+                        break;
+                    default:
+                        view.Icon.sprite = GameIcons.Library && GameIcons.Library.Pump ? GameIcons.Library.Pump : IconKit.Get(Icon.Machine);
+                        view.Name.text = Localization.Text("inv.bpPump");
+                        view.Line1.text = Localization.Text("inv.bpPumpText");
+                        view.Line2.text = Localization.Format("bank.price", mining.Pump.Settings.PumpPrice);
+                        unlocked = mining.Pump.Pump.Built;
+                        buildable = false;
+                        view.Status.text = Localization.Text(mining.Pump.Pump.Built ? "inv.bpBuilt" : "inv.bpPumpWhere");
+                        break;
+                }
+                view.Status.color = unlocked ? (Color)UiKit.Mint : UiKit.Muted;
+                view.Icon.color = unlocked || buildable ? Color.white : new Color(1, 1, 1, .45f);
+                view.Action.gameObject.SetActive(choice != BuildChoice.None);
+                view.Action.interactable = buildable && onPlanet && mining.Riding == null;
+                view.ActionLabel.text = Localization.Text("inv.bpBuild");
+                ScreenKit.SetActive(view.Action, view.ActionLabel, false);
+                var build = choice;
+                view.OnAction = () => StartBuilding(build);
+            }
+        }
+
+        /// <summary>Blueprint "Build": closes the inventory and opens the build mode with the ghost (same as the hotbar tile).</summary>
+        private void StartBuilding(BuildChoice choice)
+        {
+            int index = mining.Equipment.IndexOf(HotbarEntry.ForBuilding(choice));
+            mining.CloseMenu();
+            if (index >= 0) mining.UseHotbar(index);
+        }
+
+        private static string Describe(UpgradeAxis axis, float value) => axis == UpgradeAxis.Capacity ? $"{value:0} m³" : $"×{value:0.##}";
+
+        private void Focus()
+        {
+            var events = EventSystem.current;
+            if (!events) return;
+            GameObject target = tabs[(int)Tab].gameObject;
+            if (Tab == InventoryTab.Backpack && tiles.Count > 0 && tiles[0].Button.interactable) target = tiles[0].Button.gameObject;
+            else if (Tab != InventoryTab.Backpack)
+                foreach (var view in cardViews)
+                    if (view.Rect.gameObject.activeSelf && view.Action.gameObject.activeSelf && view.Action.interactable) { target = view.Action.gameObject; break; }
+            events.SetSelectedGameObject(target);
+        }
+
+        private void Update()
+        {
+            if (!open) return;
+            var keys = Keyboard.current;
+            var pad = Gamepad.current;
+            int step = 0;
+            if (keys?.qKey.wasPressedThisFrame == true || pad?.leftShoulder.wasPressedThisFrame == true) step = -1;
+            if (keys?.rKey.wasPressedThisFrame == true || pad?.rightShoulder.wasPressedThisFrame == true) step = 1;
+            if (step != 0) ShowTab((InventoryTab)(((int)Tab + step + 4) % 4));
+            if (keys?.eKey.wasPressedThisFrame == true) Activate();
+        }
+
+        /// <summary>E: acts on the focused tile or card (select resource, equip tool, start building).</summary>
+        private void Activate()
+        {
+            var current = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+            if (current && current.TryGetComponent(out Button button) && button.interactable) button.onClick.Invoke();
+        }
+
+        private void LateUpdate()
+        {
+            if (!mining || mining.Elevator == null) return;
+            bool wanted = mining.Menu == FieldMenu.Inventory;
+            if (wanted != open)
+            {
+                open = wanted;
+                veil.gameObject.SetActive(open);
+                if (open) ShowTab(Tab);
+            }
+            preview.Show(open && Tab == InventoryTab.Backpack);
+            if (!open) return;
+            // Tab switch: the new page fades in (it stays in place, so nothing ever leaves the card).
+            float age = Time.unscaledTime - switchedAt;
+            var page = Tab == InventoryTab.Backpack ? backpack : cards;
+            var fade = page.GetComponent<CanvasGroup>();
+            if (!fade) fade = page.gameObject.AddComponent<CanvasGroup>();
+            fade.alpha = Mathf.Lerp(.35f, 1, Mathf.Clamp01(age / .18f));
+            // Gamepad/keyboard focus on a tile selects it for the detail card.
+            var focused = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+            if (focused && Tab == InventoryTab.Backpack)
+                foreach (var tile in tiles)
+                    if (tile.Button.gameObject == focused && tile.Material != MaterialId.None && tile.Material != selected)
+                    {
+                        selected = tile.Material;
+                        nextRefresh = 0;
+                    }
+            if (Time.unscaledTime < nextRefresh) return;
+            nextRefresh = Time.unscaledTime + .1f;
+            Refresh();
+            KeepSelectionVisible();
+        }
+
+        private void KeepSelectionVisible()
+        {
+            var current = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+            if (!current || !current.transform.IsChildOf(gridContent)) return;
+            var rect = (RectTransform)current.transform;
+            float top = -rect.anchoredPosition.y, bottom = top + TileH + 8;
+            float view = gridViewport.rect.height, offset = gridContent.anchoredPosition.y;
+            if (top < offset) offset = top;
+            else if (bottom > offset + view) offset = bottom - view;
+            gridContent.anchoredPosition = new Vector2(0, Mathf.Max(0, offset));
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PlanetHarvest.Mining;
 
 namespace PlanetHarvest.Progression
@@ -19,6 +20,18 @@ namespace PlanetHarvest.Progression
         public MaterialId flying;
         public bool returning;
         public float progress;
+        /// <summary>Version 8: volume riding in the cabin (taken out of its container at departure).</summary>
+        public long cabinLoad;
+        /// <summary>Version 8: waiting cabin trips in order (MaterialId values).</summary>
+        public int[] queue;
+        /// <summary>Version 8: bit per MaterialId whose container does not ship automatically when full.</summary>
+        public int manualShipping;
+        /// <summary>Version 8: bit per MaterialId of unlocked materials (containers, HUD, inventory).</summary>
+        public int unlocked;
+        /// <summary>Version 8: number of cabin arrivals and the last one (credits toast on every machine).</summary>
+        public int arrivals;
+        public MaterialId lastMaterial;
+        public long lastVolume, lastCredits;
 
         /// <summary>
         /// Converts the version 1 layout. Contracts already satisfied by the old totals count as rewarded:
@@ -41,29 +54,66 @@ namespace PlanetHarvest.Progression
         }
     }
 
+    /// <summary>Result of emptying a backpack at the intake hopper.</summary>
+    public readonly struct UnloadResult
+    {
+        /// <summary>Volume sorted into containers.</summary>
+        public readonly long Moved;
+        /// <summary>Deliverable volume that stayed in the backpack because its container is full.</summary>
+        public readonly long Left;
+        /// <summary>First material whose container ran full, or None.</summary>
+        public readonly MaterialId Full;
+
+        public UnloadResult(long moved, long left, MaterialId full)
+        {
+            Moved = moved;
+            Left = left;
+            Full = full;
+        }
+    }
+
     /// <summary>
-    /// Elevator logistics: one container per deliverable material, a single lift cabin and the orbit ledger.
-    /// Credits are paid per delivered volume on arrival plus a one-time bonus per completed contract.
+    /// Elevator logistics: one container per deliverable material, a single lift cabin with a queue of trips and the
+    /// orbit ledger. The intake hopper sorts a whole backpack into the containers; full containers queue themselves
+    /// (auto shipping, per container switchable), the terminal sends single containers or everything the current
+    /// contract still needs. At departure the container load moves into the cabin, so the container takes new
+    /// material during the trip. Credits are paid per delivered volume on arrival plus a one-time bonus per
+    /// completed contract; reaching a contract stage unlocks its materials (<see cref="MaterialUnlocks"/>).
     /// </summary>
     public sealed class EarthFreight
     {
         public const float LegSeconds = 3;
+        /// <summary>Smallest container load the terminal sends on its own (a nearly empty cabin is not worth a trip).</summary>
+        public const long MinimumShipment = HarvestInventory.CubicMetre;
 
         private readonly HarvestInventory[] bins;
+        private readonly bool[] manual;
+        private readonly List<MaterialId> queue = new List<MaterialId>();
         public FreightProgram Program { get; }
         public ContractLedger Contracts { get; }
+        public MaterialUnlocks Unlocks { get; }
         public int Revision { get; private set; }
         public long Credits { get; private set; }
         public int CompletedContracts => Contracts.Completed;
         public MaterialId Flying { get; private set; }
         public bool Returning { get; private set; }
         public float LegProgress { get; private set; }
+        /// <summary>Volume in the cabin while it carries a load up.</summary>
+        public long CabinLoad { get; private set; }
+        /// <summary>Waiting trips in order (the flying one is not part of it).</summary>
+        public IReadOnlyList<MaterialId> Queue => queue;
+        /// <summary>Counts cabin arrivals in orbit; <see cref="LastArrival"/> describes the latest.</summary>
+        public int Arrivals { get; private set; }
+        public (MaterialId material, long volume, long credits) LastArrival { get; private set; }
 
         public EarthFreight(FreightProgram program)
         {
             Program = program ?? throw new ArgumentNullException(nameof(program));
             Contracts = new ContractLedger(program);
+            Unlocks = new MaterialUnlocks(program);
+            Unlocks.Refresh(0);
             bins = new HarvestInventory[program.Materials.Count];
+            manual = new bool[bins.Length];
             for (int i = 0; i < bins.Length; i++)
                 bins[i] = new HarvestInventory(program.Materials[i].ContainerCapacity, program.Materials[i].Id);
         }
@@ -81,12 +131,39 @@ namespace PlanetHarvest.Progression
         public long TotalDelivered => Contracts.TotalDelivered;
 
         /// <summary>Volume currently travelling up in the cabin (not yet in orbit).</summary>
-        public long InFlight => Flying != MaterialId.None && !Returning ? Container(Flying).Amount : 0;
+        public long InFlight => Flying != MaterialId.None && !Returning ? CabinLoad : 0;
 
         /// <summary>Volume waiting in containers at the elevator, excluding the cabin load.</summary>
         public long AtDock
         {
-            get { long sum = 0; foreach (var bin in bins) sum += bin.Amount; return sum - InFlight; }
+            get { long sum = 0; foreach (var bin in bins) sum += bin.Amount; return sum; }
+        }
+
+        /// <summary>Seconds until the cabin is back and free (current trip only; 0 when idle).</summary>
+        public float TripRemaining => Flying == MaterialId.None ? 0
+            : (Returning ? 1 - LegProgress : 2 - LegProgress) * LegSeconds;
+
+        public bool AutoShip(MaterialId material) => !manual[Index(material)];
+
+        public bool IsQueued(MaterialId material) => queue.Contains(material);
+
+        /// <summary>Volume of a material still missing for the current contract (after deliveries and the cabin load).</summary>
+        public long NeededForContract(MaterialId material)
+        {
+            var contract = Contracts.Current;
+            if (contract == null) return 0;
+            foreach (var requirement in contract.Requirements)
+                if (requirement.Material == material)
+                    return Math.Max(0, requirement.Volume - Contracts.Progress(material) - (Flying == material ? InFlight : 0));
+            return 0;
+        }
+
+        /// <summary>Credits the current container load would earn on arrival (volume credits, no bonus).</summary>
+        public long ValueOf(MaterialId material)
+        {
+            var spec = Program.Material(material);
+            long before = Contracts.Delivered(material) + (Flying == material ? InFlight : 0);
+            return spec.CreditsFor(before + Container(material).Amount) - spec.CreditsFor(before);
         }
 
         public FreightSnapshot Capture()
@@ -95,9 +172,16 @@ namespace PlanetHarvest.Progression
             {
                 credits = Credits, flying = Flying, returning = Returning, progress = LegProgress,
                 deliveredByMaterial = Contracts.CaptureDelivered(), loadsByMaterial = new long[HarvestInventory.MaterialSlots],
-                rewardedContracts = Contracts.Rewarded
+                rewardedContracts = Contracts.Rewarded, cabinLoad = CabinLoad, queue = new int[queue.Count],
+                unlocked = Unlocks.Mask, arrivals = Arrivals, lastMaterial = LastArrival.material,
+                lastVolume = LastArrival.volume, lastCredits = LastArrival.credits
             };
-            for (int i = 0; i < bins.Length; i++) state.loadsByMaterial[(int)Program.Materials[i].Id] = bins[i].Amount;
+            for (int i = 0; i < queue.Count; i++) state.queue[i] = (int)queue[i];
+            for (int i = 0; i < bins.Length; i++)
+            {
+                state.loadsByMaterial[(int)Program.Materials[i].Id] = bins[i].Amount;
+                if (manual[i]) state.manualShipping |= 1 << (int)Program.Materials[i].Id;
+            }
             return state;
         }
 
@@ -109,15 +193,21 @@ namespace PlanetHarvest.Progression
             for (int i = 0; i < bins.Length; i++)
             {
                 var material = Program.Materials[i].Id;
-                bins[i].InTransit = false;
                 bins[i].Empty();
                 bins[i].TryAdd(material, state.loadsByMaterial[(int)material]);
-                bins[i].InTransit = material == state.flying;
+                manual[i] = (state.manualShipping & (1 << (int)material)) != 0;
             }
+            queue.Clear();
+            if (state.queue != null) foreach (int material in state.queue) queue.Add((MaterialId)material);
             Credits = state.credits;
             Flying = state.flying;
             Returning = state.returning;
             LegProgress = state.progress;
+            CabinLoad = state.cabinLoad;
+            Arrivals = state.arrivals;
+            LastArrival = (state.lastMaterial, state.lastVolume, state.lastCredits);
+            Unlocks.Restore(state.unlocked);
+            Unlocks.Refresh(Contracts.Completed);
             Revision++;
         }
 
@@ -139,37 +229,110 @@ namespace PlanetHarvest.Progression
 
         public long Load(HarvestInventory pack, MaterialId type) => Load(pack, type, long.MaxValue);
 
-        /// <summary>Loads up to <paramref name="limit"/> of one material into its container.</summary>
+        /// <summary>
+        /// Loads up to <paramref name="limit"/> of one material into its container (E at a container, beam intake).
+        /// A container that runs full queues itself when auto shipping is on.
+        /// </summary>
         public long Load(HarvestInventory pack, MaterialId type, long limit)
         {
-            long moved = pack.TransferTo(Container(type), type, limit);
+            var bin = Container(type);
+            long moved = pack.TransferTo(bin, type, limit);
             if (moved > 0)
             {
+                Unlocks.Unlock(type);
                 Revision++;
-                if (Flying == MaterialId.None) LaunchNext();
+                if (bin.Free == 0 && AutoShip(type)) Enqueue(type);
+                StartNext();
             }
             return moved;
         }
 
-        public bool Dispatch(MaterialId type)
+        /// <summary>
+        /// Intake hopper: sorts every deliverable material of the backpack into its container (discovering what it
+        /// holds first). What does not fit stays in the backpack.
+        /// </summary>
+        public UnloadResult Unload(HarvestInventory pack)
         {
+            if (pack == null) throw new ArgumentNullException(nameof(pack));
+            Unlocks.Discover(pack);
+            long moved = 0, left = 0;
+            var full = MaterialId.None;
+            foreach (var spec in Program.Materials)
+            {
+                if (pack.AmountOf(spec.Id) == 0) continue;
+                moved += Load(pack, spec.Id);
+                long rest = pack.AmountOf(spec.Id);
+                if (rest == 0) continue;
+                left += rest;
+                if (full == MaterialId.None) full = spec.Id;
+            }
+            return new UnloadResult(moved, left, full);
+        }
+
+        /// <summary>Terminal: sends one container (also partly filled, at least <see cref="MinimumShipment"/>).</summary>
+        public bool Ship(MaterialId type)
+        {
+            if (!Program.Contains(type) || queue.Contains(type)) return false;
             var bin = Container(type);
-            if (Flying != MaterialId.None || bin.Amount == 0) return false;
-            Flying = type;
-            bin.InTransit = true;
-            Revision++;
+            if (bin.Amount == 0 || bin.Amount < Math.Min(MinimumShipment, bin.Capacity)) return false;
+            Enqueue(type);
+            StartNext();
             return true;
         }
 
-        private void LaunchNext()
+        /// <summary>Terminal: sends every container whose material the current contract still needs. Returns the number queued.</summary>
+        public int ShipContract()
         {
-            Flying = MaterialId.None;
-            for (int i = 0; i < bins.Length; i++)
+            var contract = Contracts.Current;
+            if (contract == null) return 0;
+            int sent = 0;
+            foreach (var requirement in contract.Requirements)
             {
-                if (bins[i].Free != 0) continue;
-                Flying = Program.Materials[i].Id;
-                bins[i].InTransit = true;
-                break;
+                long need = NeededForContract(requirement.Material);
+                var bin = Container(requirement.Material);
+                if (need <= 0 || queue.Contains(requirement.Material) || bin.Amount == 0) continue;
+                if (bin.Amount < Math.Min(MinimumShipment, need)) continue;
+                Enqueue(requirement.Material);
+                sent++;
+            }
+            StartNext();
+            return sent;
+        }
+
+        /// <summary>Auto shipping of one container; switching it on sends a full container at once.</summary>
+        public void SetAutoShip(MaterialId type, bool on)
+        {
+            int index = Index(type);
+            if (manual[index] == !on) return;
+            manual[index] = !on;
+            Revision++;
+            if (on && bins[index].Free == 0) { Enqueue(type); StartNext(); }
+        }
+
+        private void Enqueue(MaterialId type)
+        {
+            if (queue.Contains(type)) return;
+            queue.Add(type);
+            Revision++;
+        }
+
+        /// <summary>Starts the next waiting trip when the cabin is free: the container load moves into the cabin.</summary>
+        private void StartNext()
+        {
+            if (Flying != MaterialId.None) return;
+            while (queue.Count > 0)
+            {
+                var next = queue[0];
+                queue.RemoveAt(0);
+                var bin = Container(next);
+                if (bin.Amount == 0) continue;
+                Flying = next;
+                Returning = false;
+                LegProgress = 0;
+                CabinLoad = bin.Amount;
+                bin.Empty();
+                Revision++;
+                return;
             }
         }
 
@@ -186,29 +349,31 @@ namespace PlanetHarvest.Progression
                 seconds -= remaining;
                 Revision++;
                 LegProgress = 0;
-                int i = Index(Flying);
                 if (!Returning)
                 {
-                    Arrive(i);
+                    Arrive();
                     Returning = true;
                 }
                 else
                 {
-                    bins[i].InTransit = false;
                     Returning = false;
-                    LaunchNext();
+                    Flying = MaterialId.None;
+                    StartNext();
                 }
             }
         }
 
-        private void Arrive(int index)
+        private void Arrive()
         {
-            var spec = Program.Materials[index];
-            var bin = bins[index];
+            var spec = Program.Material(Flying);
             long before = Contracts.Delivered(spec.Id);
-            long bonus = Contracts.Record(spec.Id, bin.Amount);
-            Credits += spec.CreditsFor(before + bin.Amount) - spec.CreditsFor(before) + bonus;
-            bin.Empty();
+            long bonus = Contracts.Record(spec.Id, CabinLoad);
+            long earned = spec.CreditsFor(before + CabinLoad) - spec.CreditsFor(before) + bonus;
+            Credits += earned;
+            LastArrival = (spec.Id, CabinLoad, earned);
+            Arrivals++;
+            CabinLoad = 0;
+            Unlocks.Refresh(Contracts.Completed);
         }
     }
 }

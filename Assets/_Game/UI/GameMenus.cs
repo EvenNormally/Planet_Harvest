@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Title screen over the live planet and the Esc pause menu (resume, save, load, settings, title, quit).
+    /// Title screen over the live planet and the Esc pause menu (resume, save, load, settings, title, quit) with the
+    /// crew section (host, join by address, disconnect; moved here from the old inventory, function unchanged).
     /// Solo games freeze while either is open; a connected crew keeps running (see EarthMining.FreezesTime).
     /// </summary>
     public sealed class GameMenus : MonoBehaviour
@@ -21,6 +22,12 @@ namespace PlanetHarvest.UI
             new System.Collections.Generic.List<(TextMeshProUGUI, string)>();
         private int language = -1;
         private Button pauseFirst, titleFirst;
+        private TMP_InputField address;
+        private TextMeshProUGUI crewStatus, crewButton, crewHeading, crewHint;
+        private float nextCrewRefresh;
+
+        /// <summary>True while the crew address field has the keyboard (keys must not close the menu).</summary>
+        public bool EditingAddress => address && address.isFocused;
         private FieldMenu shown = (FieldMenu)(-1);
 
         public void Initialize(EarthMining owner, RectTransform screen, TMP_FontAsset typeface)
@@ -57,19 +64,51 @@ namespace PlanetHarvest.UI
         private RectTransform BuildPause(RectTransform screen)
         {
             var veil = Fullscreen(screen, "Pause", new Color32(20, 16, 52, 150));
-            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(420, 456), UiKit.Navy);
+            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(460, 640), UiKit.Navy);
             UiKit.Round(card.GetComponent<Image>(), 32);
             card.gameObject.AddComponent<FitToScreen>();
-            pauseTitle = UiKit.Label(card, font, 0, 20, 420, 44, 32, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
+            pauseTitle = UiKit.Label(card, font, 0, 20, 460, 44, 32, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
             pauseFirst = MenuButton(card, 76, "pause.resume", () => mining.CloseMenu(), 360);
             MenuButton(card, 126, "pause.save", () => { mining.Crew.Save(); pauseStatus.text = Localization.Text("msg.saved"); }, 360);
             MenuButton(card, 176, "pause.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 360);
             MenuButton(card, 226, "pause.settings", () => mining.OpenMenu(FieldMenu.Settings), 360);
             MenuButton(card, 276, "pause.title2", () => mining.OpenMenu(FieldMenu.Title), 360);
             MenuButton(card, 326, "pause.quit", Application.Quit, 360);
-            pauseStatus = UiKit.Label(card, font, 30, 384, 360, 56, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
+            pauseStatus = UiKit.Label(card, font, 30, 378, 400, 40, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
+            BuildCrew(card);
             veil.gameObject.SetActive(false);
             return veil;
+        }
+
+        /// <summary>Crew section of the pause card: status, address, join, host/disconnect, save hint.</summary>
+        private void BuildCrew(RectTransform card)
+        {
+            var line = UiKit.Box(card, 30, 424, 400, 2, new Color32(255, 255, 255, 60));
+            line.name = "Trenner";
+            crewHeading = UiKit.Label(card, font, 30, 432, 400, 26, 16, UiKit.Mint, TextRole.Heading, true);
+            crewStatus = UiKit.Label(card, font, 30, 460, 400, 22, 13, UiKit.Paper, TextRole.Value);
+            var field = UiKit.Box(card, 30, 488, 214, 40, UiKit.Slate);
+            field.name = "Adresse";
+            UiKit.Round(field, 20);
+            field.raycastTarget = true;
+            address = field.gameObject.AddComponent<TMP_InputField>();
+            var value = UiKit.Label(field.rectTransform, font, 14, 0, 190, 40, 16, UiKit.Paper, TextRole.Value);
+            address.textViewport = field.rectTransform;
+            address.textComponent = value;
+            address.lineType = TMP_InputField.LineType.SingleLine;
+            address.characterValidation = TMP_InputField.CharacterValidation.None;
+            address.characterLimit = 45;
+            address.text = "127.0.0.1";
+            var (join, joinLabel) = UiKit.Button(card, font, 254, 488, 176, 40, () => mining.Crew.Join(address.text));
+            captions.Add((joinLabel, "inv.join"));
+            joinLabel.text = Localization.Text("inv.join");
+            var (host, hostLabel) = UiKit.Button(card, font, 30, 538, 400, 40, () =>
+            {
+                if (mining.Crew.Hosting || mining.Crew.IsGuest) mining.Crew.StopSession();
+                else mining.Crew.Host();
+            });
+            crewButton = hostLabel;
+            crewHint = UiKit.Label(card, font, 30, 588, 400, 36, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
         }
 
         /// <summary>Menu button whose caption is a localization key (re-translated when the language changes).</summary>
@@ -114,11 +153,21 @@ namespace PlanetHarvest.UI
             tagline.text = Localization.Text("title.tagline");
             titleStatus.text = UiText.Keys(Localization.Text("title.controls"));
             pauseTitle.text = Localization.Text("pause.title");
+            crewHeading.text = Localization.Text("pause.crewTitle");
+            crewHint.text = UiText.Keys(Localization.Text("inv.saveHint"));
         }
 
         private void LateUpdate()
         {
             Translate();
+            if (mining && mining.Menu == FieldMenu.Pause && Time.unscaledTime >= nextCrewRefresh && mining.Crew)
+            {
+                nextCrewRefresh = Time.unscaledTime + .2f;
+                crewStatus.text = mining.Crew.Paired
+                    ? Localization.Format("inv.partner", mining.Crew.Status, mining.Crew.PartnerLoad / HarvestInventory.CubicMetre)
+                    : mining.Crew.Status;
+                crewButton.text = Localization.Text(mining.Crew.Hosting || mining.Crew.IsGuest ? "inv.disconnect" : "inv.host");
+            }
             if (!mining || mining.Menu == shown) return;
             shown = mining.Menu;
             pause.gameObject.SetActive(shown == FieldMenu.Pause);

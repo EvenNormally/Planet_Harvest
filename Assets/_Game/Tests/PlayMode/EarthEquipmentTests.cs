@@ -18,7 +18,7 @@ namespace PlanetHarvest.Tests
     public class EarthEquipmentTests
     {
         [UnityTest]
-        public IEnumerator SelectedDrillCutsSoilAndResourceSlotDoesNotMine()
+        public IEnumerator HotbarHoldsOnlyToolsAndTheDrillMines()
         {
             var pad = InputSystem.AddDevice<Gamepad>();
             try
@@ -31,19 +31,21 @@ namespace PlanetHarvest.Tests
                 InputSystem.QueueStateEvent(pad, new GamepadState());
                 yield return null;
                 Assert.AreEqual(MaterialId.Soil, mining.Target);
+                // At the start the bar holds the hand drill only: the shoulder buttons stay on it.
+                Assert.AreEqual(1, mining.Equipment.Entries.Count);
                 yield return Press(pad, GamepadButton.RightShoulder);
-                yield return Press(pad, GamepadButton.West);
-                Assert.AreEqual(0, mining.Inventory.Amount);
-                yield return Press(pad, GamepadButton.LeftShoulder);
+                Assert.IsTrue(mining.Equipment.HoldsTool);
+                Assert.IsTrue(mining.Equipment.ShowingTool);
                 yield return Press(pad, GamepadButton.West);
                 Assert.GreaterOrEqual(mining.Inventory.AmountOf(MaterialId.Soil), HarvestInventory.CubicMetre);
                 Assert.Greater(mining.GetComponentInChildren<ParticleSystem>().particleCount, 0);
+                foreach (var entry in mining.Equipment.Entries) Assert.AreNotEqual(HotbarKind.Building, entry.Kind);
             }
             finally { InputSystem.RemoveDevice(pad); }
         }
 
         [UnityTest]
-        public IEnumerator HotbarAndElevatorWorkThroughPlayerInput()
+        public IEnumerator ContainerTakesItsMaterialWithEAndTheTerminalShipsIt()
         {
             var pad = InputSystem.AddDevice<Gamepad>();
             try
@@ -52,49 +54,39 @@ namespace PlanetHarvest.Tests
                 yield return new WaitForSeconds(.4f);
                 var mining = Object.FindFirstObjectByType<EarthMining>();
                 var dock = mining.Elevator;
-                var soil = dock.GetComponentsInChildren<EarthCargoBin>().Single(b => b.Material == MaterialId.Soil);
+                var soil = dock.Bin(MaterialId.Soil);
                 Assert.IsTrue(mining.Equipment.ShowingTool);
                 Assert.AreEqual(1, mining.GetComponentsInChildren<Canvas>().Length);
-                var glyphs = mining.GetComponentsInChildren<EquipmentGlyph>();
-                Assert.AreEqual(4, glyphs.Length);
-                foreach (var glyph in glyphs) Assert.IsNotNull(glyph.GetComponent<CanvasRenderer>());
-                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, dock.Freight.Container(MaterialId.Soil).Capacity));
-                yield return Press(pad, GamepadButton.RightShoulder);
-                Assert.AreEqual(1, mining.Equipment.Slot);
-                Assert.IsFalse(mining.Equipment.ShowingTool);
-                Assert.IsTrue(mining.Equipment.transform.GetChild(1).gameObject.activeSelf);
+                dock.Freight.SetAutoShip(MaterialId.Soil, false);
+                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, 5 * HarvestInventory.CubicMetre));
+                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Stone, 2 * HarvestInventory.CubicMetre));
 
-                // Approach the labelled front of the soil bin. The normal player ray must hit it.
-                Vector3 up = dock.transform.up;
+                // Stand in the walkway in front of the labelled container front (it faces the tower).
+                Vector3 up = soil.transform.up;
                 var body = mining.GetComponent<Rigidbody>();
-                // Containers face the tower: the player stands on the deck in front of the labelled side.
                 Vector3 facing = Vector3.ProjectOnPlane(soil.transform.forward, up).normalized;
-                body.position = soil.transform.position - facing * 2.5f + up * .35f;
+                body.position = soil.transform.position - facing * 2.6f + up * .3f;
                 body.rotation = Quaternion.LookRotation(facing, up);
                 body.linearVelocity = Vector3.zero;
                 var camera = mining.GetComponentInChildren<Camera>();
-                // A short look-down input puts the crosshair on the container front.
                 InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down });
                 yield return new WaitForSeconds(.22f);
                 InputSystem.QueueStateEvent(pad, new GamepadState());
                 yield return null;
                 yield return null;
-                Assert.AreSame(soil,mining.Bin,$"Camera {camera.transform.position} pointing {camera.transform.forward}");
-                Vector3 start = soil.transform.position;
-                Vector3 cabin = dock.Rig.Cabin.position;
+                Assert.AreSame(soil, mining.Bin, $"Camera {camera.transform.position} pointing {camera.transform.forward}");
                 yield return Press(pad, GamepadButton.North);
-                yield return new WaitForSeconds(.3f);
-                Assert.AreEqual(MaterialId.Soil,dock.Freight.Flying);
-                Assert.IsFalse(soil.GetComponent<Collider>().enabled);
-                Assert.Greater(Vector3.Dot(dock.Rig.Cabin.position - cabin, up), .1f, "The cabin carries the load up");
-                Assert.Less(Vector3.Distance(start, soil.transform.position), .01f, "The container stays on the deck");
-                Assert.AreEqual(0,mining.Inventory.Amount);
-                Assert.IsFalse(mining.Equipment.transform.GetChild(1).gameObject.activeSelf);
-                yield return new WaitForSeconds(EarthFreight.LegSeconds * 2 + .2f);
-                Assert.AreEqual(dock.Freight.Container(MaterialId.Soil).Capacity, dock.Freight.Delivered(MaterialId.Soil));
-                Assert.AreEqual(0,dock.Freight.CompletedContracts, "Soil alone does not fulfil the landing contract.");
-                Assert.IsTrue(soil.GetComponent<Collider>().enabled);
-                Assert.Less(Vector3.Distance(start,soil.transform.position), .01f);
+                Assert.AreEqual(5 * HarvestInventory.CubicMetre, dock.Freight.Container(MaterialId.Soil).Amount, "E loads only this material");
+                Assert.AreEqual(2 * HarvestInventory.CubicMetre, mining.Inventory.AmountOf(MaterialId.Stone));
+                Assert.AreEqual(MaterialId.None, dock.Freight.Flying, "Loading never ships by itself (auto shipping off, not full)");
+                yield return Press(pad, GamepadButton.North);
+                Assert.AreEqual(MaterialId.None, dock.Freight.Flying, "The old hidden partial shipment is gone");
+                // The terminal sends it.
+                Assert.IsTrue(mining.RequestShip(MaterialId.Soil));
+                Assert.AreEqual(MaterialId.Soil, dock.Freight.Flying);
+                Assert.IsTrue(soil.GetComponent<Collider>().enabled, "The container stays and takes new material");
+                yield return new WaitForSeconds(EarthFreight.LegSeconds * 2 + .3f);
+                Assert.AreEqual(5 * HarvestInventory.CubicMetre, dock.Freight.Delivered(MaterialId.Soil));
             }
             finally { InputSystem.RemoveDevice(pad); }
         }

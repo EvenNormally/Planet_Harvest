@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PlanetHarvest.Planets.Placement
 {
     /// <summary>Everything the player or the game places on the planet.</summary>
-    public enum PlaceableKind { ElevatorBase, TeleportPad, Pump, BeamHopper, TractorMast, DrillRobot, Vehicle, Landmark }
+    public enum PlaceableKind { ElevatorBase, TeleportPad, Pump, BeamHopper, TractorMast, DrillRobot, Vehicle, Landmark, Container }
 
     /// <summary>
     /// Footprints and rules per placeable type. Field initialisers are the shipped defaults, so a missing asset
@@ -35,6 +35,10 @@ namespace PlanetHarvest.Planets.Placement
             new Vector2(.8f, .8f), maxSlope: 35, maxFoundation: .8f, foundation: false, align: PlacementAlign.SurfaceNormal,
             clearance: 0, sink: .08f, bodyHeight: 1, underground: UndergroundRule.Remove);
 
+        [SerializeField] private PlacementFootprint container = new PlacementFootprint("Materialcontainer", FootprintShape.Rectangle,
+            new Vector2(1.6f, 1.5f), maxSlope: 32, maxFoundation: 5, clearance: 0, sink: .08f, bodyHeight: 1.5f,
+            underground: UndergroundRule.KeepWithSupports);
+
         public PlacementFootprint Footprint(PlaceableKind kind) => kind switch
         {
             PlaceableKind.ElevatorBase => elevatorBase,
@@ -44,6 +48,9 @@ namespace PlanetHarvest.Planets.Placement
             PlaceableKind.TractorMast => tractorMast,
             PlaceableKind.DrillRobot => drillRobot,
             PlaceableKind.Vehicle => vehicle,
+            PlaceableKind.Container => container ?? new PlacementFootprint("Materialcontainer", FootprintShape.Rectangle,
+                new Vector2(1.6f, 1.5f), maxSlope: 32, maxFoundation: 5, clearance: 0, sink: .08f, bodyHeight: 1.5f,
+                underground: UndergroundRule.KeepWithSupports),
             _ => landmark
         };
 

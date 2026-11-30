@@ -71,7 +71,7 @@ namespace PlanetHarvest.UI
             float eased = 1 - (1 - shown) * (1 - shown);
             group.alpha = eased;
             Pop = 1 + .06f * Mathf.Sin(eased * Mathf.PI) - .04f * (1 - eased);
-            transform.localScale = Vector3.one * (Pop * (fit ? fit.Scale : 1));
+            transform.localScale = Vector3.one * (fit ? fit.Fitted(Pop) : Pop);
         }
     }
 

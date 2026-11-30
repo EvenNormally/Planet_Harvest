@@ -57,6 +57,14 @@ namespace PlanetHarvest.Mining
         public ExpeditionRules Rules => rules ??= new ExpeditionRules(Elevator.Freight.Program, Equipment.UpgradeCatalog,
             Elevator.BeamSettings, Elevator.RobotSettings, Elevator.WaterSettings, landscape.IsPlant);
         public bool AtHopper { get; private set; }
+        /// <summary>Aiming at the elevator intake hopper (E held: unload the whole backpack, sorted).</summary>
+        public bool AtIntake { get; private set; }
+        /// <summary>Aiming at the shipping terminal at the tower foot (E: shipping menu).</summary>
+        public bool AtTerminal { get; private set; }
+        /// <summary>Progress of the held E at the intake (0..1, HUD ring).</summary>
+        public float UnloadProgress { get; private set; }
+        private float unloadHeld;
+        private bool unloadDone;
         /// <summary>Feedback of the last build attempt for the HUD.</summary>
         public string BuildMessage { get; private set; } = string.Empty;
         /// <summary>Unscaled time of the last <see cref="BuildMessage"/> change (toast queue in the HUD).</summary>
@@ -96,6 +104,7 @@ namespace PlanetHarvest.Mining
         public bool IsProtected(Vector3 world)
         {
             if (Elevator && Elevator.InFootprint(Elevator.transform.InverseTransformPoint(world))) return true;
+            if (Elevator && Elevator.InYardFoundation(world)) return true;
             if (!BasePad) return false;
             Vector3 pad = BasePad.transform.InverseTransformPoint(world);
             return Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f);
@@ -190,10 +199,124 @@ namespace PlanetHarvest.Mining
         public bool ChooseTool(MiningTool tool)
         {
             if (Menu == FieldMenu.Closed) return false;
+            return EquipTool(tool);
+        }
+
+        /// <summary>Equips a tool: owned tools anywhere (hotbar, inventory), new tools only at the bank.</summary>
+        public bool EquipTool(MiningTool tool)
+        {
+            if (!Equipment.Tools.Owns(tool) && Menu != FieldMenu.Workshop) return false;
             if (Crew.IsGuest) { Crew.Request("equip", (int)tool); return true; }
             if (!Equipment.Tools.Select(tool, Elevator.Freight, Menu == FieldMenu.Workshop)) return false;
-            Equipment.Select(0, Inventory);
+            Equipment.Compose(ScannerUnlocked, Beams.Unlocked, Robot.Unlocked);
+            Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(tool)), Inventory);
             return true;
+        }
+
+        private bool ScannerUnlocked => Progression.ResidueScanner.Unlocked(Elevator.Freight);
+
+        /// <summary>Hotbar tile chosen: a tool is equipped, the scanner is held (LMB scans), a building opens the build mode.</summary>
+        public void UseHotbar(int index)
+        {
+            if (index < 0 || index >= Equipment.Entries.Count) return;
+            var entry = Equipment.Entries[index];
+            switch (entry.Kind)
+            {
+                case Player.HotbarKind.Tool:
+                    Planner.Cancel();
+                    Equipment.Select(index, Inventory);
+                    if (entry.Tool != Equipment.Tools.Active) EquipTool(entry.Tool);
+                    break;
+                case Player.HotbarKind.Scanner:
+                    Planner.Cancel();
+                    Equipment.Select(index, Inventory);
+                    break;
+                default:
+                    if (Location != Station.CrewLocation.Planet || Riding != null) return;
+                    if (entry.Building == BuildChoice.Robot && Robot.Robot.Placed) { Notify(UI.Localization.Text("place.robotExists")); return; }
+                    Equipment.Select(index, Inventory);
+                    if (Planner.Active != entry.Building) Planner.Toggle(entry.Building);
+                    break;
+            }
+        }
+
+        /// <summary>Terminal: sends one container (host decides for guests).</summary>
+        public bool RequestShip(MaterialId material)
+        {
+            if (Crew.IsGuest) { Crew.Request("ship", (int)material); return true; }
+            bool sent = Elevator.Freight.Ship(material);
+            Notify(sent ? UI.Localization.Format("ship.sent", material.Name()) : UI.Localization.Text("ship.tooLittle"));
+            return sent;
+        }
+
+        /// <summary>Terminal: sends every container the current contract still needs.</summary>
+        public int RequestShipContract()
+        {
+            if (Crew.IsGuest) { Crew.Request("ship", -1); return 0; }
+            int sent = Elevator.Freight.ShipContract();
+            Notify(sent > 0 ? UI.Localization.Format("ship.contractSent", sent) : UI.Localization.Text("ship.contractNothing"));
+            return sent;
+        }
+
+        public void RequestAutoShip(MaterialId material, bool on)
+        {
+            if (Crew.IsGuest) { Crew.Request("autoship", (int)material | (on ? 256 : 0)); return; }
+            Elevator.Freight.SetAutoShip(material, on);
+        }
+
+        /// <summary>Intake hopper: sorts a backpack into the containers and describes the result. Host side for both crew members.</summary>
+        public string UnloadAt(HarvestInventory pack)
+        {
+            var freight = Elevator.Freight;
+            var result = freight.Unload(pack);
+            if (result.Moved == 0 && result.Left == 0) return UI.Localization.Text("unload.nothing");
+            if (result.Left > 0)
+                return UI.Localization.Format("unload.full", result.Moved / HarvestInventory.CubicMetre,
+                    freight.Program.Material(result.Full).Name, result.Left / HarvestInventory.CubicMetre);
+            return UI.Localization.Format("unload.done", result.Moved / HarvestInventory.CubicMetre);
+        }
+
+        private static int DigitPressed(Keyboard keys)
+        {
+            if (keys == null) return -1;
+            for (int i = 0; i < 9; i++) if (keys[Key.Digit1 + i].wasPressedThisFrame) return i;
+            return -1;
+        }
+
+        /// <summary>The hotbar marks the building that the build mode places.</summary>
+        private void SyncBuildTile()
+        {
+            if (Planner.Active == BuildChoice.None) return;
+            int index = Equipment.IndexOf(Player.HotbarEntry.ForBuilding(Planner.Active));
+            if (index >= 0 && index != Equipment.Slot) Equipment.Select(index, Inventory);
+        }
+
+        /// <summary>Seconds E must be held at the intake: quick for a few m³, under 1.6 s for a full backpack.</summary>
+        public float UnloadSeconds => .35f + 1.2f * Mathf.Clamp01(Inventory.Capacity > 0 ? (float)Inventory.Amount / Inventory.Capacity : 0);
+
+        private void HoldToUnload()
+        {
+            if (!player.InteractHeld) { ResetUnload(); return; }
+            if (unloadDone) return;
+            if (Inventory.Amount == 0)
+            {
+                if (player.InteractPressed) Notify(UI.Localization.Text("unload.nothing"));
+                unloadDone = true;
+                return;
+            }
+            unloadHeld += Time.deltaTime;
+            UnloadProgress = Mathf.Clamp01(unloadHeld / UnloadSeconds);
+            if (UnloadProgress < 1) return;
+            unloadDone = true;
+            if (Crew.IsGuest) { Crew.Request("unload", 0); Notify(UI.Localization.Text("unload.sent")); }
+            else Notify(UnloadAt(Inventory));
+        }
+
+        private void ResetUnload()
+        {
+            unloadHeld = 0;
+            UnloadProgress = 0;
+            unloadDone = false;
         }
 
 
@@ -347,11 +470,19 @@ namespace PlanetHarvest.Mining
             AtWorkshop = false;
             AtPad = false;
             AtHopper = false;
+            AtIntake = false;
+            AtTerminal = false;
             AimedRobot = null;
             AtPump = false;
             AimingAtPlant = false;
             CheckEnding();
             if (scanPing) scanPing.gameObject.SetActive(Time.time < scanPingUntil);
+            if (Elevator && Equipment)
+            {
+                // Discovery unlock (host decides): ore in a backpack always gets its container.
+                if (Crew == null || !Crew.IsGuest) Elevator.Freight.Unlocks.Discover(Inventory);
+                Equipment.Compose(ScannerUnlocked, Beams && Beams.Unlocked, Robot && Robot.Unlocked);
+            }
             if (keys?.f10Key.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Settings))
             {
                 SetMenu(Menu == FieldMenu.Settings ? FieldMenu.Closed : FieldMenu.Settings);
@@ -374,7 +505,13 @@ namespace PlanetHarvest.Mining
                 if (hud && hud.EditingAddress && keys?.escapeKey.wasPressedThisFrame != true) return;
                 if (inventoryPressed || pausePressed || pad?.buttonEast.wasPressedThisFrame == true)
                     CloseMenu();
-                else if (keys != null)
+                else if (keys != null && Menu == FieldMenu.Inventory)
+                {
+                    // Inventory: number keys pick hotbar tools (buildings start from the blueprints tab).
+                    int digit = DigitPressed(keys);
+                    if (digit >= 0 && digit < Equipment.Entries.Count && Equipment.Entries[digit].Kind == Player.HotbarKind.Tool) UseHotbar(digit);
+                }
+                else if (keys != null && Menu == FieldMenu.Workshop)
                 {
                     if (keys.digit1Key.wasPressedThisFrame) ChooseTool(MiningTool.Pick);
                     if (keys.digit2Key.wasPressedThisFrame) ChooseTool(MiningTool.ProspectingPick);
@@ -391,10 +528,16 @@ namespace PlanetHarvest.Mining
             if (!player.Captured) return;
             if (inventoryPressed) { Planner.Cancel(); SetMenu(FieldMenu.Inventory); return; }
             if (Location != Station.CrewLocation.Planet || Riding != null) Planner.Cancel();
+            if (Planner.Active == BuildChoice.None && Equipment.Current.Kind == Player.HotbarKind.Building)
+                Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(Equipment.Tools.Active)), Inventory);
             if (Planner.Active != BuildChoice.None)
             {
-                if (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.Beam); return; }
-                if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); return; }
+                if (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.Beam); SyncBuildTile(); return; }
+                if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); SyncBuildTile(); return; }
+                // Number keys switch tiles; wheel and shoulders turn the ghost while building (ENTSCHEIDUNGEN.md #10, #47).
+                int digit = DigitPressed(keys);
+                if (digit >= 0 && digit < Equipment.Entries.Count) { UseHotbar(digit); if (Planner.Active == BuildChoice.None) return; }
+                SyncBuildTile();
                 // The hand tool rests while building; it comes back with the next normal frame.
                 if (Equipment.gameObject.activeSelf) Equipment.gameObject.SetActive(false);
                 Planner.Tick(false);
@@ -429,23 +572,27 @@ namespace PlanetHarvest.Mining
             if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
                 Profile = (DrillProfile)(((int)Profile + 1) % 3);
-            Equipment.ReadSelection(Inventory);
+            int chosen = Equipment.ReadSelection();
+            if (chosen >= 0) UseHotbar(chosen);
             if (Location == Station.CrewLocation.Planet && (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true))
-                Planner.Toggle(BuildChoice.Beam);
+            { Planner.Toggle(BuildChoice.Beam); SyncBuildTile(); }
             if (keys?.nKey.wasPressedThisFrame == true || pad?.dpad.down.wasPressedThisFrame == true) RemoveBeam();
-            if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) PlaceRobot();
+            if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); SyncBuildTile(); }
+            if (Planner.Active != BuildChoice.None) return;
             var tool = MiningTools.Spec(Equipment.Tools.Active);
-            float reach = Equipment.Slot == 0 ? tool.Reach : InteractReach;
+            bool holdsTool = Equipment.HoldsTool;
+            if (Equipment.Current.Kind == Player.HotbarKind.Scanner && player.MinePressed) { Scan(); Equipment.ShowScanner(); }
+            float reach = holdsTool ? tool.Reach : InteractReach;
             bool hitSomething = Physics.Raycast(view.transform.position, view.transform.forward, out var hit,
                 reach, ~0, QueryTriggerInteraction.Ignore);
-            if (Equipment.Slot == 0 && (player.MinePressed || player.MineHeld) &&
+            if (holdsTool && (player.MinePressed || player.MineHeld) &&
                 landscape.TryPopMushroom(view.transform.position, view.transform.forward, hitSomething ? hit.distance + .3f : reach))
             {
                 Notify(UI.Localization.Format("msg.confetti", landscape.ConfettiPops));
                 Equipment.Strike();
                 return;
             }
-            if (Equipment.Slot == 0 && landscape.TryFindPlant(view.transform.position, view.transform.forward,
+            if (holdsTool && landscape.TryFindPlant(view.transform.position, view.transform.forward,
                 hitSomething ? hit.distance + .3f : reach, out var plant))
             {
                 AimingAtPlant = true;
@@ -459,7 +606,22 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
-            if (!hitSomething) return;
+            if (!hitSomething) { ResetUnload(); return; }
+            if (hit.collider.TryGetComponent(out ElevatorIntake _))
+            {
+                if (hit.distance > InteractReach) { ResetUnload(); return; }
+                AtIntake = true;
+                HoldToUnload();
+                return;
+            }
+            ResetUnload();
+            if (hit.collider.TryGetComponent(out ShippingTerminal _))
+            {
+                if (hit.distance > InteractReach) return;
+                AtTerminal = true;
+                if (player.InteractPressed) SetMenu(FieldMenu.Shipping);
+                return;
+            }
             if (hit.collider.TryGetComponent(out PumpStation pump))
             {
                 if (hit.distance > InteractReach) return;
@@ -506,11 +668,12 @@ namespace PlanetHarvest.Mining
             {
                 if (hit.distance > InteractReach) return;
                 Bin = bin;
-                if (player.InteractPressed || (player.MinePressed && Equipment.HeldMaterial == bin.Material))
+                if (player.InteractPressed)
                 {
-                    if (Crew.IsGuest) Crew.Request("load", (int)bin.Material);
-                    else if (Elevator.Freight.Load(Inventory, bin.Material) == 0) Elevator.Freight.Dispatch(bin.Material);
-                    Equipment.Select(Equipment.Slot, Inventory);
+                    // E at a container loads only its material; sending happens at the terminal.
+                    if (Inventory.AmountOf(bin.Material) == 0) Notify(UI.Localization.Text("hint.binUseTerminal"));
+                    else if (Crew.IsGuest) Crew.Request("load", (int)bin.Material);
+                    else Elevator.Freight.Load(Inventory, bin.Material);
                 }
                 return;
             }
@@ -518,7 +681,7 @@ namespace PlanetHarvest.Mining
             var cell = planet.CellAt(hit);
             Target = planet.Data.MaterialAt(cell);
             bool strike = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= nextStrike : player.MinePressed;
-            if (strike && Equipment.Slot == 0 && Target != MaterialId.None && Inventory.Free >= HarvestInventory.CubicMetre)
+            if (strike && holdsTool && Target != MaterialId.None && Inventory.Free >= HarvestInventory.CubicMetre)
             {
                 nextStrike = Time.time + Equipment.Upgrades.RepeatSeconds(tool.RepeatSeconds);
                 if (Crew.IsGuest) Crew.Request("cut", 0, cell);

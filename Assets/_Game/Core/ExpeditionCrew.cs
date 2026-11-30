@@ -221,6 +221,7 @@ namespace PlanetHarvest.Core
             if (guest) { miner.Hub.Replica = true; miner.Hub.FollowPhase(state.stationPhase); if (full) miner.Hub.Snap(); }
             else if (full) miner.Hub.SetPhase(state.stationPhase);
             miner.Elevator.Freight.Restore(state.freight);
+            if (full) miner.Elevator.SnapContainers();
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
             miner.Pump.Pump.Restore(state.water);
@@ -297,6 +298,9 @@ namespace PlanetHarvest.Core
             text = argument is float f ? f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : argument?.ToString() ?? string.Empty
         });
 
+        /// <summary>Host → guest: an already composed message (unload result) shown as a toast.</summary>
+        private void SendText(string message) => Send(new CrewPacket { kind = "notice", epoch = epoch, world = "msg.raw", text = message });
+
         private CrewPacket Pose(string kind, int choice = 0) => new CrewPacket
         {
             kind = kind, epoch = epoch, position = miner.CrewPosition, rotation = miner.CrewRotation, profile = miner.Profile,
@@ -319,6 +323,8 @@ namespace PlanetHarvest.Core
                 nextTick = Time.unscaledTime + .1f;
                 if (link.Hosting)
                 {
+                    // Discovery unlock for the guest's backpack too (host decides, replicas follow).
+                    miner.Elevator.Freight.Unlocks.Discover(otherPack);
                     Send(new CrewPacket { kind = "update", state = Capture(false) });
                     pendingCells.Clear();
                 }
@@ -445,6 +451,28 @@ namespace PlanetHarvest.Core
             }
             // Everything below acts on the planet surface.
             if (otherLocation != Station.CrewLocation.Planet) return;
+            var elevator = miner.Elevator;
+            float toBase = Vector3.Distance(p.position, elevator.transform.position);
+            if (p.kind == "ship" || p.kind == "autoship")
+            {
+                // The terminal stands at the tower foot; the guest must be at the elevator.
+                if (toBase > elevator.PlatformRadius + 4) return;
+                if (p.kind == "ship")
+                {
+                    if (p.choice < 0) Notice(elevator.Freight.ShipContract() > 0 ? "ship.contractSent" : "ship.contractNothing", 1);
+                    else if (elevator.Freight.Program.Contains((MaterialId)p.choice))
+                        Notice(elevator.Freight.Ship((MaterialId)p.choice) ? "ship.sent" : "ship.tooLittle", ((MaterialId)p.choice).Name());
+                }
+                else if (elevator.Freight.Program.Contains((MaterialId)(p.choice & 255)))
+                    elevator.Freight.SetAutoShip((MaterialId)(p.choice & 255), (p.choice & 256) != 0);
+                return;
+            }
+            if (p.kind == "unload")
+            {
+                if (Vector3.Distance(p.eye, elevator.IntakePoint) > EarthMining.InteractReach + 1.5f) return;
+                SendText(miner.UnloadAt(otherPack));
+                return;
+            }
             if (!((p.eye - p.position).sqrMagnitude < 4 && p.forward.sqrMagnitude > .98f && p.forward.sqrMagnitude < 1.02f)) return;
             var spec = MiningTools.Spec(otherTools.Active);
             if (p.kind == "plant")
@@ -467,7 +495,7 @@ namespace PlanetHarvest.Core
             if (p.kind == "pump" && hit.collider.TryGetComponent(out PumpStation pump)) pump.Use(otherPack);
 
             if (p.kind == "load" && hit.collider.TryGetComponent(out EarthCargoBin bin) && (int)bin.Material == p.choice)
-                if (miner.Elevator.Freight.Load(otherPack, bin.Material) == 0) miner.Elevator.Freight.Dispatch(bin.Material);
+                miner.Elevator.Freight.Load(otherPack, bin.Material);
             if (p.kind == "cut" && Time.unscaledTime >= nextGuestCut && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet)
             {
                 nextGuestCut = Time.unscaledTime + otherUpgrades.RepeatSeconds(spec.RepeatSeconds);

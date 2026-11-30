@@ -124,13 +124,14 @@ namespace PlanetHarvest.Tests
             var sink = new ElevatorBeamSink(freight);
             var chain = Chain(1);
             chain.Hopper.TryAdd(MaterialId.IronOre, 6 * Unit);
-            // The iron container holds 4 m³: the fourth lump fills it and launches the cabin.
+            // The iron container holds 4 m³: the fourth lump fills it, the load moves into the cabin and the container is free again.
             chain.Advance(.5f * 8, sink);
             Assert.AreEqual(MaterialId.IronOre, freight.Flying);
-            Assert.AreEqual(4 * Unit, freight.Container(MaterialId.IronOre).Amount);
+            Assert.AreEqual(4 * Unit, freight.CabinLoad);
+            Assert.AreEqual(0, freight.Container(MaterialId.IronOre).Amount);
             chain.Advance(.5f * 2, sink);
-            Assert.IsTrue(chain.Blocked, "The container is in transit and refuses lumps.");
-            Assert.AreEqual(6 * Unit, freight.Container(MaterialId.IronOre).Amount + chain.Lane.Amount + chain.Hopper.Amount);
+            Assert.IsFalse(chain.Blocked, "The container takes lumps while the cabin is away.");
+            Assert.AreEqual(6 * Unit, freight.InFlight + freight.Container(MaterialId.IronOre).Amount + chain.Lane.Amount + chain.Hopper.Amount);
             freight.Advance(2 * EarthFreight.LegSeconds);
             chain.Advance(10, sink);
             Assert.AreEqual(4 * Unit, freight.Delivered(MaterialId.IronOre));

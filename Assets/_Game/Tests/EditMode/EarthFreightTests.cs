@@ -38,7 +38,7 @@ namespace PlanetHarvest.Tests
             while (pack.Amount > 0)
             {
                 freight.Load(pack, material);
-                if (freight.Flying == MaterialId.None) Assert.IsTrue(freight.Dispatch(material));
+                if (freight.Flying == MaterialId.None) Assert.IsTrue(freight.Ship(material));
                 freight.Advance(2 * EarthFreight.LegSeconds);
             }
         }
@@ -60,9 +60,12 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(MaterialId.None, freight.Flying);
             Assert.AreEqual(12 * Unit, freight.Load(pack, MaterialId.Stone));
             Assert.AreEqual(MaterialId.Stone, freight.Flying);
-            Assert.AreEqual(0, freight.Load(pack, MaterialId.Stone));
+            Assert.AreEqual(12 * Unit, freight.CabinLoad, "The full container load rides in the cabin.");
+            // The container is free again during the trip and takes the rest.
+            Assert.AreEqual(3 * Unit, freight.Load(pack, MaterialId.Stone));
             Assert.AreEqual(7 * Unit, freight.Container(MaterialId.Soil).Amount);
-            Assert.AreEqual(3 * Unit, pack.AmountOf(MaterialId.Stone));
+            Assert.AreEqual(0, pack.AmountOf(MaterialId.Stone));
+            Assert.AreEqual(3 * Unit, freight.Container(MaterialId.Stone).Amount);
             Assert.AreEqual(2 * Unit, pack.AmountOf(MaterialId.IronOre));
             Assert.IsFalse(freight.Container(MaterialId.Stone).TryAdd(MaterialId.Soil, Unit));
         }
@@ -119,8 +122,8 @@ namespace PlanetHarvest.Tests
             {
                 Assert.IsTrue(pack.TryAdd(MaterialId.Stone, Unit));
                 cargo.Load(pack, MaterialId.Stone);
-                Assert.IsTrue(cargo.Dispatch(MaterialId.Stone));
-                Assert.IsFalse(cargo.Dispatch(MaterialId.Stone));
+                Assert.IsTrue(cargo.Ship(MaterialId.Stone));
+                Assert.IsFalse(cargo.Ship(MaterialId.Stone));
                 cargo.Advance(2 * EarthFreight.LegSeconds);
             }
             Assert.AreEqual(30, cargo.Credits);
@@ -128,12 +131,12 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, cargo.CompletedContracts);
             Assert.IsTrue(pack.TryAdd(MaterialId.Soil, 12 * Unit));
             cargo.Load(pack, MaterialId.Soil);
-            Assert.IsTrue(cargo.Dispatch(MaterialId.Soil));
+            Assert.IsTrue(cargo.Ship(MaterialId.Soil));
             cargo.Advance(2 * EarthFreight.LegSeconds);
             Assert.AreEqual(0, cargo.CompletedContracts);
             Assert.IsTrue(pack.TryAdd(MaterialId.Soil, 8 * Unit));
             cargo.Load(pack, MaterialId.Soil);
-            cargo.Dispatch(MaterialId.Soil);
+            cargo.Ship(MaterialId.Soil);
             cargo.Advance(2 * EarthFreight.LegSeconds);
             Assert.AreEqual(1, cargo.CompletedContracts);
             Assert.AreEqual(50, cargo.Credits);

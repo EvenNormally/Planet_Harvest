@@ -22,6 +22,41 @@ namespace PlanetHarvest.UI
         public static readonly Color32 NavyLight = new Color32(66, 78, 138, 246);
         public static readonly Color32 Selection = new Color32(255, 210, 63, 255);
         public static readonly Color32 Pink = new Color32(255, 120, 196, 255);
+        /// <summary>Inventory reference (Docs/Art/Referenzen/Referenz_Inventar.png): cyan selection with glow, orange progress/active tile.</summary>
+        public static readonly Color32 Cyan = new Color32(58, 224, 255, 255);
+        public static readonly Color32 CyanGlow = new Color32(58, 224, 255, 90);
+        public static readonly Color32 Orange = new Color32(255, 150, 40, 255);
+        /// <summary>Deep navy panel of the inventory screens (alpha ≥ 0.9 per UI rules).</summary>
+        public static readonly Color32 Deep = new Color32(22, 30, 58, 236);
+        public static readonly Color32 DeepTile = new Color32(32, 44, 80, 245);
+        /// <summary>Spacing of the inventory screens (layout pixels at 720p reference).</summary>
+        public const float Gutter = 12, TileSize = 86;
+
+        private static Sprite ring;
+
+        /// <summary>White ring (for radial fill progress such as holding E at the intake).</summary>
+        public static Sprite Ring
+        {
+            get
+            {
+                if (ring) return ring;
+                const int size = 96;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "UI Ring", wrapMode = TextureWrapMode.Clamp };
+                var pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = new Vector2(x + .5f - size / 2f, y + .5f - size / 2f).magnitude;
+                    float alpha = Mathf.Clamp01(Mathf.Min(d - 34, 46 - d) + .5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255));
+                }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                ring = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100);
+                ring.name = "UI Ring";
+                return ring;
+            }
+        }
         /// <summary>Light outline drawn around rounded cards and buttons.</summary>
         public static readonly Color32 Rim = new Color32(255, 255, 255, 120);
         public const int SpriteRadius = 32;

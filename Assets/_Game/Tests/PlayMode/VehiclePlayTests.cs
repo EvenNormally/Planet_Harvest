@@ -27,7 +27,7 @@ namespace PlanetHarvest.Tests
                     while (mining.Inventory.AmountOf(need.Material) > 0)
                     {
                         freight.Load(mining.Inventory, need.Material);
-                        freight.Dispatch(need.Material);
+                        freight.Ship(need.Material);
                         freight.Advance(EarthFreight.LegSeconds * 2);
                     }
                 }

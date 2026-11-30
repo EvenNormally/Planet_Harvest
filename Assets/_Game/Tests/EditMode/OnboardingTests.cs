@@ -18,8 +18,8 @@ namespace PlanetHarvest.Tests
         public void GuidesThroughTheCoreLoopInOrder()
         {
             StringAssert.Contains("LMB", Step());
-            StringAssert.Contains("Space Elevator", Step(carried: 3));
-            StringAssert.Contains("Orbit", Step(lift: 5));
+            StringAssert.Contains("Annahme-Trichter", Step(carried: 3));
+            StringAssert.Contains("Terminal", Step(lift: 5));
             StringAssert.Contains("Landevertrag", Step(delivered: 10));
             StringAssert.Contains("Sammle Credits", Step(delivered: 32, contracts: 1, credits: 5));
             StringAssert.Contains("Teleportiere zur Station", Step(delivered: 32, contracts: 1, credits: 25));

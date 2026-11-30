@@ -49,7 +49,9 @@ namespace PlanetHarvest.UI
             veil.offsetMin = veil.offsetMax = Vector2.zero;
             var dim = veil.gameObject.AddComponent<Image>();
             dim.color = new Color32(16, 12, 44, 140);
-            panel = UiKit.Panel(veil, "Bankkarte", new Vector2(Width, Height), UiKit.Ink);
+            // Same look as the inventory and the shipping terminal: deep navy, cyan rim, cyan active tab.
+            panel = UiKit.Panel(veil, "Bankkarte", new Vector2(Width, Height), new Color32(18, 26, 52, 240));
+            ScreenKit.Rim(panel.GetComponent<Image>(), new Color32(58, 224, 255, 110), 3);
             panel.gameObject.AddComponent<FitToScreen>();
             var coin = UiKit.Box(panel, Width - 270, 24, 40, 40, Color.white);
             coin.sprite = IconKit.Get(Icon.Credits);
@@ -76,8 +78,9 @@ namespace PlanetHarvest.UI
         private Card BuildCard(int index)
         {
             float x = 32 + (index % 3) * (CardW + CardGap), y = CardsTop + (index / 3) * (CardH + CardGap);
-            var frame = UiKit.Box(panel, x, y, CardW, CardH, UiKit.Navy);
+            var frame = UiKit.Box(panel, x, y, CardW, CardH, UiKit.DeepTile);
             UiKit.Round(frame, 26);
+            ScreenKit.Rim(frame, new Color32(58, 224, 255, 60));
             var card = new Card { Root = frame.rectTransform, Frame = frame };
             var badge = UiKit.Box(card.Root, 14, 14, 64, 64, UiKit.NavyLight);
             UiKit.Round(badge, 32);
@@ -138,8 +141,9 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < tabs.Length; i++)
             {
                 tabLabels[i].text = names[i];
-                ((Image)tabs[i].targetGraphic).color = i == (int)tab ? (Color)UiKit.Selection : (Color)UiKit.Slate;
-                tabLabels[i].color = i == (int)tab ? new Color32(30, 30, 70, 255) : UiKit.Paper;
+                ((Image)tabs[i].targetGraphic).color = i == (int)tab ? (Color)UiKit.Cyan : (Color)UiKit.DeepTile;
+                tabLabels[i].color = i == (int)tab ? new Color32(14, 24, 52, 255) : UiKit.Paper;
+                ScreenKit.Rim(tabs[i].targetGraphic, i == (int)tab ? UiKit.CyanGlow : new Color32(255, 255, 255, 40), i == (int)tab ? 4 : 2);
             }
             actions.Clear();
             int used = tab switch { Tab.Tools => FillTools(freight), Tab.Upgrades => FillUpgrades(freight), _ => FillGarage(freight) };

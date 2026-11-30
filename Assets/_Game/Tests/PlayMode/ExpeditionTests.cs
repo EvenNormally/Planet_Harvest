@@ -36,7 +36,7 @@ namespace PlanetHarvest.Tests
             foreach (var spec in cargo.Program.Materials)
                 if (miner.Inventory.AmountOf(spec.Id) > miner.Inventory.AmountOf(shipped)) shipped = spec.Id;
             cargo.Load(miner.Inventory, shipped);
-            if (cargo.Flying == MaterialId.None) Assert.IsTrue(cargo.Dispatch(shipped));
+            if (cargo.Flying == MaterialId.None) Assert.IsTrue(cargo.Ship(shipped));
             cargo.Advance(.75f);
             var checkpoint = cargo.Capture();
             long pack = miner.Inventory.Amount;
@@ -55,7 +55,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(checkpoint.progress, cargo.LegProgress);
                 Assert.AreEqual(0, cargo.Credits);
                 cargo.Advance(10);
-                long paid = cargo.Program.Material(shipped).CreditsFor(checkpoint.loadsByMaterial[(int)shipped]);
+                long paid = cargo.Program.Material(shipped).CreditsFor(checkpoint.cabinLoad);
                 Assert.AreEqual(paid, cargo.Credits);
                 cargo.Advance(10);
                 Assert.AreEqual(paid, cargo.Credits);
