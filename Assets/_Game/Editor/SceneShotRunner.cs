@@ -71,6 +71,7 @@ namespace PlanetHarvest.Editor
             Shot("basis_aus_station", () =>
             {
                 // Just below the orbiting station, looking down the tower at the base.
+                mining.Hub.SetPhase(0); // phase 0: the orbit passes right above the base
                 var hub = mining.Hub.transform;
                 Look(hub.position + (centre - hub.position).normalized * 22, deck);
             });
@@ -90,14 +91,16 @@ namespace PlanetHarvest.Editor
             });
             Add(.1f, () => mining.Equipment.gameObject.SetActive(false));
             Shot("vorschau_gruen", () => { AimAt(mining.Beams.LastFoot, 4.5f, true); mining.Planner.Refresh(); }, 1.2f);
-            Shot("vorschau_rot", () => { AimAtSlope(); mining.Planner.Refresh(); }, 1.2f);
+            Shot("vorschau_rot", () => { AimBesideRamp(); mining.Planner.Refresh(); }, 1.2f);
             Add(.3f, () => { mining.Planner.Cancel(); hud.CanvasRoot.gameObject.SetActive(false); PlaceRobot(); });
             Shot("roboter_kraterrand", () =>
             {
-                var robot = UnityEngine.Object.FindFirstObjectByType<Machines.DrillRobotMarker>().transform;
+                var marker = UnityEngine.Object.FindFirstObjectByType<Machines.DrillRobotMarker>();
+                if (!marker) return;
+                var robot = marker.transform;
                 Vector3 up = Up(robot.position);
                 Vector3 side = Vector3.Cross(up, robot.forward).normalized;
-                Look(robot.position + side * 6 + robot.forward * 4 + up * 4, robot.position);
+                Look(robot.position + side * 9 + robot.forward * 5 + up * 6, robot.position);
             });
             Add(.3f, () =>
             {
@@ -150,6 +153,19 @@ namespace PlanetHarvest.Editor
             Look(eye, target);
         }
 
+        /// <summary>Aims at the ground right beside the bridge ramp: kept free for the base, so the preview turns red.</summary>
+        private static void AimBesideRamp()
+        {
+            var rig = mining.Elevator.Rig;
+            Vector3 foot = rig.BridgeFoot;
+            Vector3 up = Up(foot);
+            Vector3 along = Vector3.ProjectOnPlane(foot - mining.Elevator.transform.position, up).normalized;
+            Vector3 side = Vector3.Cross(up, along);
+            Vector3 target = Ground(foot - along * 2 + side * 2.6f);
+            Vector3 eye = Ground(target + side * 4.5f + along * 1.5f) + Up(target + side * 4.5f) * 1.7f;
+            Look(eye, target);
+        }
+
         /// <summary>Aims at the inner wall of the cave funnel next to the landing site: too steep for a mast.</summary>
         private static void AimAtSlope()
         {
@@ -199,14 +215,14 @@ namespace PlanetHarvest.Editor
 
         private static void PlaceRobot()
         {
-            // The cave mouth funnel at the pole beside the landing site is the crater; try sites along its rim.
+            // Rim of the cave-mouth crater beside the landing site first, then the open hills around the base.
             var robot = mining.Robot;
             Vector3 pole = mining.Planet.transform.position + mining.Planet.transform.up * mining.Planet.Earth.Radius;
             Vector3 up = Up(pole);
             Vector3 forward = Vector3.ProjectOnPlane(mining.Planet.transform.right, up).normalized;
-            for (int i = 0; i < 48; i++)
+            for (int i = 0; i < 96; i++)
             {
-                Vector3 probe = pole + Quaternion.AngleAxis(i * 30, up) * forward * (6 + i / 12 * 1.5f);
+                Vector3 probe = pole + Quaternion.AngleAxis(i * 15, up) * forward * (6 + i / 24 * 4f);
                 if (robot.TryPlace(Ground(probe), out _)) { Report += $"Roboter platziert ({i})\n"; return; }
             }
             Report += "Roboter: kein gültiger Platz gefunden\n";

@@ -142,7 +142,10 @@ namespace PlanetHarvest.Mining
             Vector3 radial = (guess - centre).normalized;
             if (miner.Placement.Ground.Cast(guess + radial * 6, -radial, 14, out float d, out var n))
             {
-                target = guess + radial * 6 - radial * d;
+                Vector3 snapped = guess + radial * 6 - radial * d;
+                // Snap only within the player's reach; otherwise the preview explains the range problem itself.
+                if (Vector3.Distance(miner.View.transform.position, snapped) > EarthMining.BuildReach) return;
+                target = snapped;
                 normal = n;
             }
         }
