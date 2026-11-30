@@ -17,7 +17,6 @@ namespace PlanetHarvest.Planets.Placement
         private Transform model, foundation;
         private LineRenderer circle, link, area;
         private readonly Vector3[] circlePoints = new Vector3[CircleSegments];
-        private readonly Vector3[] linkPoints = new Vector3[2];
         private readonly Vector3[] areaPoints = new Vector3[16];
         private GameModel? shown;
         private Color lastColor;
@@ -81,10 +80,10 @@ namespace PlanetHarvest.Planets.Placement
         }
 
         /// <summary>Moves the ghost to the evaluated pose and tints it.</summary>
-        public void Pose(in PlacementResult result, PlacementFootprint footprint)
+        public void Pose(in PlacementResult result, PlacementFootprint footprint, bool inAir = false)
         {
             bool grounded = result.Contacts > 0;
-            if (model) model.gameObject.SetActive(grounded);
+            if (model) model.gameObject.SetActive(grounded || inAir);
             transform.SetPositionAndRotation(result.Pose.position, result.Pose.rotation);
             Color color = result.Valid ? ValidColor : InvalidColor;
             if (color != lastColor)
@@ -123,13 +122,13 @@ namespace PlanetHarvest.Planets.Placement
 
         public void HideCircle() => circle.enabled = false;
 
-        public void Link(Vector3 from, Vector3 to)
+        public void Link(Vector3 from, Vector3 to, Vector3? intake = null)
         {
             link.enabled = true;
-            linkPoints[0] = from;
-            linkPoints[1] = to;
-            link.positionCount = 2;
-            link.SetPositions(linkPoints);
+            link.positionCount = intake.HasValue ? 3 : 2;
+            link.SetPosition(0, from);
+            link.SetPosition(1, to);
+            if (intake.HasValue) link.SetPosition(2, intake.Value);
         }
 
         public void HideLink() => link.enabled = false;

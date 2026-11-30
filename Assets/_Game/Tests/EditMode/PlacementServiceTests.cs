@@ -68,6 +68,26 @@ namespace PlanetHarvest.Tests
             new Vector2(15.4f, 15.4f), maxSlope: 18, maxFoundation: 8, clearance: 0, sink: .1f);
 
         [Test]
+        public void AirPlacementKeepsTheAimedFootAndStillChecksReachAndSiteRules()
+        {
+            var ground = new AnalyticGround();
+            var air = Request(Mast, Vector3.up * (Radius + 12));
+            Assert.IsFalse(PlacementService.Evaluate(air, ground).Valid);
+            air.InAir = true;
+            var result = PlacementService.Evaluate(air, ground);
+            Assert.IsTrue(result.Valid, result.Reason);
+            Assert.AreEqual(air.Target, result.Pose.position);
+            Assert.AreEqual(0, result.FoundationDepth);
+            Assert.AreEqual(0, result.Contacts);
+            var protectedSite = PlacementService.Evaluate(air, ground,
+                new Func<PlacementResult, PlacementFootprint, PlacementResult>[] { (site, _) => site.Reject("place.protected") });
+            Assert.AreEqual("place.protected", protectedSite.Reason);
+            air.Viewer = Vector3.up * Radius;
+            air.MaxReach = 7;
+            Assert.AreEqual("place.reach", PlacementService.Evaluate(air, ground).Reason);
+        }
+
+        [Test]
         public void FlatGroundIsValidAndTheFootRestsOnTheSurface()
         {
             var ground = new AnalyticGround();

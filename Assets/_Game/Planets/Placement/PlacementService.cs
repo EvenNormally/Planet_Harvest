@@ -27,6 +27,7 @@ namespace PlanetHarvest.Planets.Placement
         /// <summary>Eye of the builder for the reach test; ignored when <see cref="MaxReach"/> is 0.</summary>
         public Vector3 Viewer;
         public float MaxReach;
+        public bool InAir;
     }
 
     /// <summary>Outcome of a placement check. <see cref="Reason"/> is a localization key (null when valid).</summary>
@@ -107,6 +108,9 @@ namespace PlanetHarvest.Planets.Placement
             // Free space above the aimed point: a tunnel roof or cave ceiling right above means no building.
             if (footprint.Clearance > 0 && ground.Cast(request.Target + up * .25f, up, footprint.Clearance, out _, out _))
                 return PlacementResult.Invalid("place.ceiling");
+
+            if (request.InAir)
+                return ApplyRules(new PlacementResult { Pose = new Pose(request.Target, rotation) }, footprint, rules);
 
             points ??= new List<Vector2>(128);
             heights ??= new List<float>(128);

@@ -15,6 +15,8 @@ Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/Plan
 | Tab oder I | Inventar und Crew-Menü öffnen |
 | F5 / F9 | Expedition speichern / letzten Speicherpunkt laden |
 | F3 | Bildrate einblenden |
+| B, dann LMB oder E | Nach dem Landevertrag zuerst den Sammeltrichter setzen, dann Traktormasten in Richtung Space Elevator bauen. Beim Zielen auf den Annahmetrichter schlägt die Vorschau einen Anschlussmast vor. Ein Strahl vom Mast zum Einlass zeigt den Anschluss vor dem Bauen. |
+| Beim Mastbau ins Freie zielen | Mast in der Luft setzen. Er fällt zum nächsten Boden und rutscht beim Untergraben nach. |
 
 **Zu zweit spielen.** Beide starten dieselbe Version. Im Inventar wählt einer **Crew hosten**, der andere trägt die erreichbare IP des Hosts ein und wählt **IP beitreten**. Für zwei Instanzen auf demselben Rechner gilt `127.0.0.1`. Direktverbindung über TCP-Port 24781, im LAN über die lokale IP. Der Gast kann nach einer Unterbrechung denselben zweiten Crewplatz wieder übernehmen. Der Host verwaltet Gelände, Lift und Credits. Beide haben einen eigenen Rucksack und eigene Werkzeugkäufe.
 

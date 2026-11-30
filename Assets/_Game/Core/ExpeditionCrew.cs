@@ -483,7 +483,7 @@ namespace PlanetHarvest.Core
                     miner.HarvestPlant(otherPack, plant);
                 return;
             }
-            if (p.kind == "build" || p.kind == "robot_place")
+            if (p.kind == "build" || p.kind == "build_air" || p.kind == "robot_place")
             {
                 HandlePlacement(p);
                 return;
@@ -513,14 +513,15 @@ namespace PlanetHarvest.Core
             Vector3 normal = planet.TransformDirection(p.normal);
             bool robot = p.kind == "robot_place";
             var plan = robot ? miner.Robot.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                : miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach);
+                : miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
             if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
             int mast = miner.Beams.MastCount + 1;
             bool hopper = !miner.Beams.HasHopper;
             bool built = robot ? miner.Robot.TryPlace(world, out _, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                : miner.Beams.TryBuild(world, miner.Elevator.Freight, out _, p.yaw, normal, p.eye, EarthMining.BuildReach);
+                : miner.Beams.TryBuild(world, miner.Elevator.Freight, out _, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
             if (!built) Notice("place.credits", robot ? miner.Robot.Settings.Price : miner.Beams.NextPrice);
             else if (robot) Notice("build.robotPlaced");
+            else if (miner.Beams.Connected) Notice("build.liftConnected");
             else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
         }
 

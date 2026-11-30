@@ -25,6 +25,7 @@ namespace PlanetHarvest.Mining
         private EarthMining miner;
         private RadialPlayer player;
         private PlacementGhost ghost;
+        private bool airTarget;
 
         public BuildChoice Active { get; private set; }
         public PlacementResult Preview { get; private set; }
@@ -65,10 +66,20 @@ namespace PlanetHarvest.Mining
                 : Localization.Format("build.price", Localization.Text("build.hopper"), miner.Beams.Settings.HopperPrice);
 
         /// <summary>Localized state of the preview: why it is red, or that the site is clear.</summary>
-        public string Status => !HasTarget ? Localization.Text("place.noGround")
-            : Preview.Valid ? Localization.Text("place.ok") : Localization.Format(Preview.Reason, Preview.Argument);
+        public string Status
+        {
+            get
+            {
+                if (!HasTarget) return Localization.Text("place.noGround");
+                if (!Preview.Valid) return Localization.Format(Preview.Reason, Preview.Argument);
+                if (Active != BuildChoice.Beam || !miner.Beams.HasHopper) return Localization.Text("place.ok");
+                return miner.Beams.ReachesIntake(Preview.Pose.position) ? Localization.Text("build.intakeLink")
+                    : Localization.Format("build.intakeDistance", Vector3.Distance(miner.Beams.MastEmitter(Preview.Pose.position), miner.Beams.IntakePoint), miner.Beams.Settings.Range);
+            }
+        }
 
-        public string Hint => Localization.Format("build.hint", Localization.Text(Snap ? "settings.on" : "settings.off"));
+        public string Hint => Localization.Format(Active == BuildChoice.Beam && miner.Beams.HasHopper ? "build.hintMast" : "build.hint",
+            Localization.Text(Snap ? "settings.on" : "settings.off"));
 
         /// <summary>Re-evaluates and shows the preview for the current view without reading input (screenshots, tools).</summary>
         public void Refresh()
@@ -111,11 +122,22 @@ namespace PlanetHarvest.Mining
         {
             var view = miner.View.transform;
             HasTarget = false;
-            if (!Physics.Raycast(view.position, view.forward, out var hit, EarthMining.BuildReach, ~(1 << 2), QueryTriggerInteraction.Ignore)
-                || hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() != miner.Planet) return;
-            Vector3 target = hit.point;
-            Vector3 normal = hit.normal;
-            if (Active == BuildChoice.Beam && Snap && miner.Beams.HasHopper) SnapToRange(ref target, ref normal);
+            bool mast = Active == BuildChoice.Beam && miner.Beams.HasHopper;
+            bool hitSomething = Physics.Raycast(view.position, view.forward, out var hit, EarthMining.BuildReach, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            airTarget = !hitSomething && mast;
+            if (!hitSomething && !airTarget) return;
+            if (mast && hitSomething && hit.collider.GetComponentInParent<Logistics.ElevatorIntake>())
+            {
+                Preview = miner.Beams.PlanIntakeMast(view.position, EarthMining.BuildReach, Yaw, out var site, out var siteNormal);
+                Target = site;
+                TargetNormal = siteNormal;
+                HasTarget = true;
+                return;
+            }
+            if (hitSomething && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() != miner.Planet) return;
+            Vector3 target = airTarget ? view.position + view.forward * (EarthMining.BuildReach * .65f) : hit.point;
+            Vector3 normal = airTarget ? Vector3.zero : hit.normal;
+            if (mast && Snap && !airTarget) SnapToRange(ref target, ref normal);
             Target = target;
             TargetNormal = normal;
             HasTarget = true;
@@ -124,7 +146,7 @@ namespace PlanetHarvest.Mining
 
         /// <summary>Same evaluation the host runs for a guest request.</summary>
         internal PlacementResult Plan(Vector3 target, float yaw, Vector3 normal, Vector3 viewer, float reach) =>
-            Active == BuildChoice.Robot ? miner.Robot.Plan(target, yaw, normal, viewer, reach) : miner.Beams.Plan(target, yaw, normal, viewer, reach);
+            Active == BuildChoice.Robot ? miner.Robot.Plan(target, yaw, normal, viewer, reach) : miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
 
         /// <summary>Pulls a mast that would be out of range onto the range circle of the last node (or out of its spacing).</summary>
         private void SnapToRange(ref Vector3 target, ref Vector3 normal)
@@ -152,13 +174,13 @@ namespace PlanetHarvest.Mining
 
         private void Show()
         {
-            if (!HasTarget) { ghost.Hide(); return; }
+            if (!HasTarget || Preview.Pose.rotation.Equals(default(Quaternion))) { ghost.Hide(); return; }
             var models = miner.Elevator.Models;
             var kind = Active == BuildChoice.Robot ? Art.GameModel.DrillRobot
                 : miner.Beams.HasHopper ? Art.GameModel.TractorMast : Art.GameModel.BeamHopper;
             ghost.Show(kind, models);
             var footprint = miner.Placement.Catalog.Footprint(Active == BuildChoice.Robot ? PlaceableKind.DrillRobot : miner.Beams.NextKind);
-            ghost.Pose(Preview, footprint);
+            ghost.Pose(Preview, footprint, airTarget);
             Vector3 centre = miner.Planet.transform.position;
             if (Active == BuildChoice.Beam)
             {
@@ -166,7 +188,9 @@ namespace PlanetHarvest.Mining
                 if (miner.Beams.HasHopper)
                 {
                     ghost.Circle(miner.Beams.LastFoot, miner.Beams.Settings.Range, centre);
-                    ghost.Link(miner.Beams.Orb(miner.Beams.MastCount), Preview.Pose.position + Preview.Up * 3.2f);
+                    Vector3 foot = Preview.Pose.position;
+                    ghost.Link(miner.Beams.Orb(miner.Beams.MastCount), miner.Beams.MastEmitter(foot),
+                        Preview.Valid && miner.Beams.ReachesIntake(foot) ? miner.Beams.IntakePoint : (Vector3?)null);
                 }
                 else
                 {
@@ -186,7 +210,7 @@ namespace PlanetHarvest.Mining
             var view = miner.View.transform;
             if (miner.Crew.IsGuest)
             {
-                miner.Crew.RequestPlacement(Active == BuildChoice.Robot ? "robot_place" : "build", Target, Yaw, TargetNormal);
+                miner.Crew.RequestPlacement(Active == BuildChoice.Robot ? "robot_place" : airTarget ? "build_air" : "build", Target, Yaw, TargetNormal);
                 miner.Notify(Localization.Text("place.sentToHost"));
                 return;
             }
@@ -194,9 +218,9 @@ namespace PlanetHarvest.Mining
                 : miner.Beams.HasHopper ? Localization.Format("build.mast", miner.Beams.MastCount + 1) : Localization.Text("build.hopper");
             bool built = Active == BuildChoice.Robot
                 ? miner.Robot.TryPlace(Target, out var reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach)
-                : miner.Beams.TryBuild(Target, miner.Elevator.Freight, out reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach);
+                : miner.Beams.TryBuild(Target, miner.Elevator.Freight, out reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget);
             if (!built) { miner.Notify(reason); return; }
-            miner.Notify(Active == BuildChoice.Robot ? Localization.Text("build.robotPlaced") : Localization.Format("build.built", name));
+            miner.Notify(Active == BuildChoice.Robot ? Localization.Text("build.robotPlaced") : miner.Beams.Connected ? Localization.Text("build.liftConnected") : Localization.Format("build.built", name));
             // The robot is a single machine; the beam chain usually grows mast by mast, so its mode stays open.
             if (Active == BuildChoice.Robot) Cancel();
         }
