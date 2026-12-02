@@ -180,6 +180,7 @@ namespace PlanetHarvest.Mining
         {
             Imploded = true;
             core.gameObject.SetActive(false);
+            miner.ShowImplosion(transform.position, radius);
             if (pack != null && miner.Excavations) Swallow(miner, transform.position, radius, pack);
         }
 

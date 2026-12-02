@@ -1,4 +1,5 @@
 using PlanetHarvest.Mining;
+using PlanetHarvest.Player;
 using UnityEngine;
 
 namespace PlanetHarvest.Audio
@@ -7,7 +8,10 @@ namespace PlanetHarvest.Audio
     public sealed class ExpeditionAudio : MonoBehaviour
     {
         private AudioSource source;
-        private AudioClip drill, launch, arrival, siren;
+        private AudioClip drill, launch, arrival, siren, implosion;
+        /// <summary>One cue per alien tool (index = tool - ResonanceFork): ringing fork, cracking lash, rising grapple,
+        /// shimmering splitter, chittering swarm, the singularity's whistle.</summary>
+        private readonly AudioClip[] alien = new AudioClip[6];
         private float nextSiren;
         private MaterialId lastFlight;
         private bool returning;
@@ -22,6 +26,31 @@ namespace PlanetHarvest.Audio
             launch = Tone("Liftstart", .54f, 82, 380, .08f);
             arrival = Tone("Orbitbestätigung", .26f, 475, 760, 0);
             siren = Tone("Plattformsirene", .6f, 540, 820, 0);
+            alien[0] = Tone("Resonanzgabel", .5f, 880, 620, 0);
+            alien[1] = Tone("Plasmapeitsche", .3f, 1400, 300, .35f);
+            alien[2] = Tone("Gravitationsgreifer", .55f, 70, 190, .1f);
+            alien[3] = Tone("Phasenzerleger", .45f, 320, 1250, .2f);
+            alien[4] = Tone("Nanitschwarm", .6f, 2200, 1800, .7f);
+            alien[5] = Tone("Singularitaetswurf", .4f, 600, 150, .05f);
+            implosion = Tone("Implosion", 1.1f, 180, 35, .3f);
+        }
+
+        /// <summary>The cue of an alien tool when it is used (no cue for the classic tools).</summary>
+        public void AlienCue(MiningTool tool)
+        {
+            int index = tool - MiningTool.ResonanceFork;
+            if (index < 0 || index >= alien.Length) return;
+            source.pitch = Random.Range(.94f, 1.06f);
+            source.PlayOneShot(alien[index], .3f);
+        }
+
+        /// <summary>The singularity's collapse, quieter with distance (0 beyond <paramref name="reach"/>).</summary>
+        public void Implosion(float distance, float reach)
+        {
+            float volume = .45f * (1 - Mathf.Clamp01(distance / reach));
+            if (volume <= .01f) return;
+            source.pitch = 1;
+            source.PlayOneShot(implosion, volume);
         }
 
         public void Contact(MaterialId material)
@@ -79,6 +108,8 @@ namespace PlanetHarvest.Audio
             Destroy(launch);
             Destroy(arrival);
             Destroy(siren);
+            Destroy(implosion);
+            foreach (var clip in alien) Destroy(clip);
         }
     }
 }

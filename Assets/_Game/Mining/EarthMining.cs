@@ -22,6 +22,7 @@ namespace PlanetHarvest.Mining
         private RadialPlayer player;
         private UI.EarthHud hud;
         private MiningDebris debris;
+        private AlienToolFx alienFx;
         private Audio.ExpeditionAudio feedback;
         private EarthLandscape landscape;
         /// <summary>When each tool may strike again: a long cooldown (swarm, singularity) does not block the other tools.</summary>
@@ -207,6 +208,14 @@ namespace PlanetHarvest.Mining
             else if (Crew) Crew.NoticeGuest(key, argument);
         }
 
+        /// <summary>Local look and sound of a singularity collapsing at <paramref name="world"/> (every client, also replicas).</summary>
+        internal void ShowImplosion(Vector3 world, float radius)
+        {
+            float distance = view ? Vector3.Distance(view.transform.position, world) : float.MaxValue;
+            if (alienFx) alienFx.Implosion(world, RadialGravity.Up(world, planet.transform.position), radius, view);
+            if (feedback) feedback.Implosion(distance, radius * 8);
+        }
+
         /// <summary>Seconds left before the singularity launcher can throw again (HUD).</summary>
         public float SingularityCooldown => Mathf.Max(0, ReadyAt(MiningTool.SingularityLauncher) - Time.time);
 
@@ -296,6 +305,9 @@ namespace PlanetHarvest.Mining
             debris = new GameObject("Abbausplitter").AddComponent<MiningDebris>();
             debris.transform.SetParent(transform, false);
             debris.Prepare(Equipment.GetComponentInChildren<MeshFilter>().sharedMesh);
+            alienFx = new GameObject("Alienfunken").AddComponent<AlienToolFx>();
+            alienFx.transform.SetParent(transform, false);
+            alienFx.Prepare();
             Finale = gameObject.AddComponent<UI.FinaleCutscene>();
             Finale.Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
@@ -901,6 +913,10 @@ namespace PlanetHarvest.Mining
 
         private void Update()
         {
+            if (alienFx)
+                foreach (var swarm in swarms)
+                    if (swarm != null && swarm.Running)
+                        alienFx.SwarmCloud(planet.transform.TransformPoint(AlienToolRules.Centre(swarm.Head)));
             var keys = Keyboard.current;
             var pad = Gamepad.current;
             bool inventoryPressed = keys?.tabKey.wasPressedThisFrame == true || keys?.iKey.wasPressedThisFrame == true || pad?.selectButton.wasPressedThisFrame == true;
@@ -1072,6 +1088,7 @@ namespace PlanetHarvest.Mining
                 {
                     NextStrike = Time.time + tool.RepeatSeconds;
                     Equipment.Strike();
+                    feedback.AlienCue(MiningTool.SingularityLauncher);
                     if (Crew.IsGuest) Crew.Request("singularity", 0);
                     else LaunchSingularity(view.transform.position, view.transform.forward, Inventory,
                         AlienToolRules.SingularityRadius(Equipment.Tools.Level(MiningTool.SingularityLauncher)));
@@ -1200,6 +1217,13 @@ namespace PlanetHarvest.Mining
                 Equipment.Strike();
                 feedback.Contact(Target);
                 debris.Burst(hit.point, hit.normal, (hit.point - planet.transform.position).normalized, Target);
+                if (tool.Alien)
+                {
+                    var active = Equipment.Tools.Active;
+                    feedback.AlienCue(active);
+                    if (tool.Action == ToolAction.Excavate)
+                        alienFx.Cut(active, Equipment.Tools.Level(active), hit.point, view.transform.forward, view.transform.position);
+                }
             }
         }
     }
