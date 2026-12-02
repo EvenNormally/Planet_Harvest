@@ -26,6 +26,45 @@ namespace PlanetHarvest.Planets
         public IEnumerable<Vector3Int> PlantKeys => trees.Keys;
         public Transform Mushroom { get; private set; }
         public PlanetDecoration Decoration { get; private set; }
+        /// <summary>Instanced 3D grass on the turf near the camera (visual only).</summary>
+        public GrassRenderer Grass { get; private set; }
+        /// <summary>The three cities of the coast planet (baked worlds only).</summary>
+        public CoastSettlements Settlements { get; private set; }
+        /// <summary>Water surface parents per entry of <see cref="EarthPlanetField.Lakes"/> (baked worlds).</summary>
+        public readonly List<Transform> WaterBodies = new List<Transform>();
+
+        /// <summary>Sea, mountain lake (pumpable: <see cref="LakeSurface"/>) and spore lake from the baked water map.</summary>
+        private void BuildBakedWater(EarthPlanetField field, GameObject lotus)
+        {
+            for (int l = 0; l < field.Lakes.Count; l++)
+            {
+                var parent = new GameObject(field.Lakes[l].Name ?? $"Wasser {l}").transform;
+                parent.SetParent(transform, false);
+                foreach (var mesh in WaterSurfaces.Build(field, l))
+                {
+                    lakeMeshes.Add(mesh);
+                    Model(mesh.name, mesh, water).transform.SetParent(parent, false);
+                }
+                WaterBodies.Add(parent);
+                if (l == 0) LakeSurface = parent;
+                if (!lotus || field.Lakes[l].Kind != WaterKind.Lake || l == 0) continue;
+                // Floating alien lotus on the spore lake.
+                var basin = field.Lakes[l];
+                var turn = Quaternion.FromToRotation(Vector3.up, basin.Direction);
+                for (int i = 0; i < 40; i++)
+                {
+                    float angle = i * 2.399963f + l;
+                    float r = 60 * Mathf.Sqrt((i + .5f) / 40);
+                    Vector3 local = (basin.Direction * basin.Level + turn * new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * r).normalized;
+                    if (field.WaterBodyAt(local) != l || field.SurfaceRadius(local) > basin.Level - .4f) continue;
+                    local *= basin.Level + .02f;
+                    var pad = ModelLibrary.Spawn(lotus, parent, foliage);
+                    pad.localPosition = local;
+                    pad.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 47, 0);
+                    pad.localScale = Vector3.one * (.9f + .25f * (i % 3));
+                }
+            }
+        }
         public int ConfettiPops { get; private set; }
         private Mining.MiningDebris confetti;
         private float squash;
@@ -44,15 +83,22 @@ namespace PlanetHarvest.Planets
             var sun = RenderSettings.sun;
             if (!sun) sun = FindFirstObjectByType<Light>();
             PlanetAtmosphere.Apply(sun);
+            sunLight = sun;
             sky.SetVector("_SunDirection", sun ? -sun.transform.forward : Vector3.up);
+            Grass = gameObject.AddComponent<GrassRenderer>();
+            Grass.Initialize(moon, camera);
             var backdrop = view.gameObject.AddComponent<Skybox>();
             backdrop.material = sky;
             view.clearFlags = CameraClearFlags.Skybox;
-            lakeMesh = Lake(moon.Earth, moon.Earth.Lakes[0]);
-            LakeSurface = Model("Bergsee", lakeMesh, water).transform;
-            // Generator 6: large lakes with their own water surface and floating alien lotus.
             var lotus = models ? models.Prop(PropModel.AlienLakeLotus) : null;
-            for (int l = 1; l < moon.Earth.Lakes.Count; l++)
+            if (moon.Earth.Baked != null) BuildBakedWater(moon.Earth, lotus);
+            else
+            {
+                lakeMesh = Lake(moon.Earth, moon.Earth.Lakes[0]);
+                LakeSurface = Model("Bergsee", lakeMesh, water).transform;
+            }
+            // Generator 6: large lakes with their own water surface and floating alien lotus.
+            for (int l = 1; l < moon.Earth.Lakes.Count && moon.Earth.Baked == null; l++)
             {
                 var basin = moon.Earth.Lakes[l];
                 var mesh = Lake(moon.Earth, basin);
@@ -98,8 +144,8 @@ namespace PlanetHarvest.Planets
                 float angle = i * 2.399963f;
                 Plant(new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)), i);
             }
-            // A small grove frames the lake from the landing site.
-            for (int i = 0; i < 10; i++)
+            // A small grove frames the lake from the landing site (prototype planets).
+            for (int i = 0; i < 10 && moon.Earth.Baked == null; i++)
             {
                 float angle = i * 2.399963f;
                 Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (moon.Earth.Lakes[0].Radius + .5f + i % 3);
@@ -123,6 +169,12 @@ namespace PlanetHarvest.Planets
             Decoration.Scatter(moon, models, IsReserved);
             PlaceBaseProps(moon, models);
             PlaceLilyPads(moon, models);
+            if (moon.Earth.Baked != null && models && models.Coast)
+            {
+                Settlements = new GameObject("Küstenstädte").AddComponent<CoastSettlements>();
+                Settlements.transform.SetParent(transform, false);
+                Settlements.Build(moon, models.Coast, foliage);
+            }
             planet.CellMined += RemoveUnsupportedTree;
             planet.CellRestored += RestoreTree;
         }
@@ -130,7 +182,7 @@ namespace PlanetHarvest.Planets
         // Easter egg: a confetti mushroom on the floor of the crystal cave.
         private void PlaceMushroom(EarthPlanetField field, ModelLibrary models)
         {
-            Vector3 up = EarthPlanetField.CrystalDirection;
+            Vector3 up = field.CrystalUp;
             Vector3 floor = field.CrystalCave - up * (EarthPlanetField.CrystalCaveRadius - .05f);
             Mushroom = new GameObject("Konfetti-Pilz").transform;
             Mushroom.SetParent(transform, false);
@@ -202,7 +254,8 @@ namespace PlanetHarvest.Planets
             };
             foreach (var (model, offset, yaw, solid) in layout)
                 Decoration.PlaceLandmark(models, model, spawn + offset, yaw, 1, solid, model == PropModel.FenceSegment ? .15f : .08f);
-            // Jetty: a small arch bridge reaching from the shore over the lake (walkable).
+            // Jetty: a small arch bridge reaching from the shore over the lake (walkable; prototype planets only).
+            if (moon.Earth.Baked != null) return;
             Vector3 lakeUp = EarthPlanetField.LakeDirection;
             Vector3 side = Vector3.Cross(lakeUp, Vector3.right).normalized;
             Vector3 shore = (lakeUp * moon.Earth.Radius + side * (moon.Earth.Lakes[0].Radius * .65f)).normalized;
@@ -216,13 +269,14 @@ namespace PlanetHarvest.Planets
         {
             var pad = models ? models.Prop(PropModel.LilyPad) : null;
             if (!pad || !LakeSurface) return;
-            Vector3 up = EarthPlanetField.LakeDirection;
+            Vector3 up = moon.Earth.PumpLakeDirection;
+            float level = moon.Earth.LevelOf(0);
             var turn = Quaternion.FromToRotation(Vector3.up, up);
             for (int i = 0; i < 9; i++)
             {
                 float angle = i * 2.399963f;
                 var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (1.6f + (i % 4) * 1.1f);
-                Vector3 local = (up * moon.Earth.WaterRadius + turn * offset).normalized * (moon.Earth.WaterRadius + .02f);
+                Vector3 local = (up * level + turn * offset).normalized * (level + .02f);
                 var lily = ModelLibrary.Spawn(pad, LakeSurface, foliage);
                 lily.localPosition = local;
                 lily.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 53, 0);
@@ -251,8 +305,19 @@ namespace PlanetHarvest.Planets
                 float bounce = Mathf.Sin(squash * Mathf.PI * 4) * squash * .35f;
                 Mushroom.localScale = new Vector3(1 + bounce, 1 - bounce, 1 + bounce);
             }
-            if (view) sky.SetVector("_LocalUp", (view.transform.position - transform.position).normalized);
+            if (view) RefreshView(view.transform.position);
         }
+
+        /// <summary>Sky up vector and the local afternoon sun for a viewer position (visual only, see PlanetAtmosphere).</summary>
+        public void RefreshView(Vector3 viewPosition)
+        {
+            if (!sky) return;
+            sky.SetVector("_LocalUp", (viewPosition - transform.position).normalized);
+            Vector3 toSun = PlanetAtmosphere.UpdateView(sunLight, transform, viewPosition, planet ? planet.Earth.Radius : 0);
+            sky.SetVector("_SunDirection", toSun);
+        }
+
+        private Light sunLight;
 
         private void Plant(Vector3 normal, int index) => Plant(normal, index, null, 1);
 
@@ -264,6 +329,19 @@ namespace PlanetHarvest.Planets
             var field = planet.Earth;
             Vector3 point = normal * field.SurfaceRadius(normal);
             if (IsReserved(point)) return;
+            if (planet.Streaming)
+            {
+                // Streamed worlds: ground from the voxel data (no colliders far away at start).
+                if (!planet.TryGround(normal, out var local, out var groundNormal, out var groundCell) || Vector3.Dot(groundNormal, normal) < .7f
+                    || trees.ContainsKey(groundCell) || field.InLakeBasin(normal, out _)) return;
+                var plant = Model(mesh ? "Beerenbusch" : "Kiefer", mesh ? mesh : treeMeshes[index % treeMeshes.Length], foliage);
+                plant.transform.localPosition = local - normal * .09f;
+                plant.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0, index * 37, 0);
+                plant.transform.localScale = Vector3.one * (mesh ? 1.1f + .1f * (index % 3) : .72f + .13f * (index % 6));
+                trees.Add(groundCell, plant);
+                plantHeight[groundCell] = height;
+                return;
+            }
             var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
             if (!Physics.Raycast(ray, out var hit, 23, Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore) ||
                 hit.collider.GetComponentInParent<VoxelPlanet>() != planet ||
@@ -283,9 +361,65 @@ namespace PlanetHarvest.Planets
         {
             var field = planet.Earth;
             Vector3 normal = point.normalized;
-            return (field.InLakeBasin(normal, out _) && point.magnitude < field.WaterLevel + 1.5f) ||
+            return (field.InLakeBasin(normal, out int basin) && point.magnitude < field.LevelOf(basin) + 1.5f) ||
+                (Settlements != null && Settlements.IsReserved(point)) ||
                 (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
                 (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
+        }
+
+        /// <summary>Radius of the mountain lake's surface for a fill of 0..1: the bowl empties towards its bed.</summary>
+        public static float PumpedLevel(EarthPlanetField field, float fill)
+        {
+            float bed = field.Baked != null ? field.LevelOf(0) - field.Lakes[0].Depth : field.SurfaceRadius(EarthPlanetField.LakeDirection);
+            return bed + (field.WaterRadius - bed) * Mathf.Sqrt(Mathf.Clamp01(fill));
+        }
+
+        /// <summary>
+        /// Metres of water above a world point (negative above the surface). False outside every lake. The pumped
+        /// mountain lake uses the level of its visible surface, so swimming and picture always agree (host and guest).
+        /// </summary>
+        public bool TryWaterDepth(Vector3 world, out float depth)
+        {
+            depth = 0;
+            if (!planet) return false;
+            Vector3 local = transform.InverseTransformPoint(world);
+            var field = planet.Earth;
+            float radius = local.magnitude;
+            if (field.Baked != null)
+            {
+                // Baked worlds: the basin a direction drains into decides; each body has its own level, the mountain
+                // lake follows its pumped surface, the sea never changes.
+                Vector3 dir = local / Mathf.Max(radius, 1e-3f);
+                int body = field.WaterBodyAt(dir);
+                if (body < 0) return false;
+                float bodyLevel = field.LevelOf(body);
+                if (body == 0 && LakeSurface)
+                {
+                    if (!LakeSurface.gameObject.activeSelf) return false;
+                    bodyLevel *= LakeSurface.localScale.x;
+                }
+                if (radius > bodyLevel + 2 || field.SurfaceRadius(dir) >= bodyLevel) return false;
+                depth = bodyLevel - radius;
+                return true;
+            }
+            // Cheap rejection far above the water, then the basin of the direction.
+            if (radius > field.WaterLevel + 2 || radius < field.WaterLevel - 14) return false;
+            Vector3 n = local / radius;
+            var lakes = field.Lakes;
+            for (int i = 0; i < lakes.Count; i++)
+            {
+                if ((n - lakes[i].Direction).magnitude * field.Radius > lakes[i].Radius * 1.6f) continue;
+                float level = field.WaterLevel;
+                if (i == 0 && LakeSurface)
+                {
+                    if (!LakeSurface.gameObject.activeSelf) return false;
+                    level = field.WaterRadius * LakeSurface.localScale.x;
+                }
+                if (field.SurfaceRadius(n) >= level) return false;
+                depth = level - radius;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>True if a world point lies in the lake basin below its water line (placement rule).</summary>
@@ -294,7 +428,7 @@ namespace PlanetHarvest.Planets
             if (!planet) return false;
             Vector3 local = transform.InverseTransformPoint(world);
             var field = planet.Earth;
-            return field.InLakeBasin(local, out _) && local.magnitude < field.WaterRadius + .3f;
+            return field.InLakeBasin(local, out int basin) && local.magnitude < field.LevelOf(basin) + .3f;
         }
 
         public bool IsPlant(Vector3Int key) => trees.ContainsKey(key);

@@ -37,6 +37,24 @@ namespace PlanetHarvest.Player
             }
         }
         public bool IsGrounded { get; private set; }
+
+        /// <summary>Metres of water above a world point; false outside water. Set by the game (lakes).</summary>
+        public delegate bool WaterQuery(Vector3 world, out float depth);
+        public WaterQuery Water { get; set; }
+        /// <summary>In deep water: floating, diving with C / Ctrl / gamepad B, rising with Space.</summary>
+        public bool IsSwimming { get; private set; }
+        /// <summary>Swimming speed in m/s before bonuses.</summary>
+        public const float SwimSpeed = 3.2f, DiveSpeed = 2.8f;
+        /// <summary>Depth of the capsule centre while floating: the head stays above water.</summary>
+        public const float FloatDepth = .4f;
+        /// <summary>Skill tree factors on swimming, diving, walking, sprinting and jumping; extra jumps in the air.</summary>
+        public float SwimFactor { get; set; } = 1;
+        public float DiveFactor { get; set; } = 1;
+        public float WalkFactor { get; set; } = 1;
+        public float SprintBonus { get; set; } = 1;
+        public float JumpFactor { get; set; } = 1;
+        public int AirJumps { get; set; }
+        private int airJumpsUsed;
         /// <summary>Sprint factor on the walking speed while Sprint is held and the player moves forward.</summary>
         public const float SprintFactor = 1.75f;
         /// <summary>Sprint held (Shift / left stick press) while moving forward.</summary>
@@ -59,6 +77,37 @@ namespace PlanetHarvest.Player
         private float flyVertical;
         /// <summary>Factor on the walking speed (vehicles).</summary>
         public float SpeedFactor { get; set; } = 1;
+        /// <summary>
+        /// Heavy vehicles: the body rides a seat that the vehicle driver moves (kinematic, no collision, no gravity);
+        /// look input stays with the camera, yaw is taken by the driver (<see cref="TakeYaw"/>).
+        /// </summary>
+        public bool Seated
+        {
+            get => seated;
+            set
+            {
+                if (seated == value) return;
+                seated = value;
+                if (body)
+                {
+                    if (value) body.linearVelocity = Vector3.zero;
+                    body.isKinematic = value;
+                    body.interpolation = value ? RigidbodyInterpolation.None : RigidbodyInterpolation.Interpolate;
+                }
+                if (capsule) capsule.enabled = !value && !flying;
+                jumpQueued = false;
+            }
+        }
+        private bool seated;
+        /// <summary>Movement input of this frame (WASD / stick), zero while the cursor is free.</summary>
+        public Vector2 MoveInput => movement;
+        /// <summary>Returns and clears the yaw (degrees) the look input collected since the last call (seated riders).</summary>
+        public float TakeYaw()
+        {
+            float yaw = pendingYaw;
+            pendingYaw = 0;
+            return yaw;
+        }
         public bool Captured { get; private set; }
         public bool MinePressed => Captured && attack.WasPressedThisFrame();
         public bool MineHeld => Captured && attack.IsPressed();
@@ -100,9 +149,13 @@ namespace PlanetHarvest.Player
             sprint = actions.FindAction("Player/Sprint", false);
         }
 
-        private void OnEnable() { actions.Enable(); SetCapture(true); }
+        /// <summary>Enabled players (terrain streaming focus points).</summary>
+        public static readonly System.Collections.Generic.List<RadialPlayer> Active = new System.Collections.Generic.List<RadialPlayer>();
+
+        private void OnEnable() { actions.Enable(); SetCapture(true); if (!Active.Contains(this)) Active.Add(this); }
         private void OnDisable()
         {
+            Active.Remove(this);
             actions.Disable(); SetCapture(false);
             movement = Vector2.zero; jumpQueued = false; pendingYaw = 0;
             if (body != null) body.linearVelocity = Vector3.zero;
@@ -133,6 +186,16 @@ namespace PlanetHarvest.Player
             Physics.SyncTransforms();
         }
 
+        /// <summary>
+        /// Adds a velocity change (explosion knockback). Movement damps it within a moment; an outward part lifts the
+        /// player off the ground. Ignored while flying in developer mode.
+        /// </summary>
+        public void Push(Vector3 velocityChange)
+        {
+            if (body == null || flying || !(velocityChange.sqrMagnitude < 2500)) return;
+            body.AddForce(velocityChange, ForceMode.VelocityChange);
+        }
+
         public void SetMenuOpen(bool open)
         {
             menuOpen = open;
@@ -159,7 +222,7 @@ namespace PlanetHarvest.Player
             if (Captured && jump.WasPressedThisFrame()) jumpQueued = true;
             bool sprintHeld = Captured && sprint != null && sprint.IsPressed();
             Sprinting = sprintHeld && (flying || movement.y > .2f);
-            // Flight: Space up, C / left Ctrl / gamepad B down.
+            // Flight and swimming: Space up, C / left Ctrl / gamepad B down.
             var keys = Keyboard.current;
             flyVertical = !Captured ? 0 : (jump.IsPressed() ? 1 : 0)
                 - ((keys != null && (keys.cKey.isPressed || keys.leftCtrlKey.isPressed)) || (Gamepad.current?.buttonEast.isPressed ?? false) ? 1 : 0);
@@ -167,6 +230,14 @@ namespace PlanetHarvest.Player
 
         private void FixedUpdate()
         {
+            if (seated)
+            {
+                // The vehicle carries the body; no forces, no ground probe.
+                IsGrounded = true;
+                IsSwimming = false;
+                jumpQueued = false;
+                return;
+            }
             var source = Gravity;
             // Moving frame (station): the body keeps riding the deck; walking happens relative to it.
             Vector3 frameVelocity = source.FrameVelocity(body.position);
@@ -189,6 +260,8 @@ namespace PlanetHarvest.Player
                 return;
             }
 
+            float waterDepth = 0;
+            bool wet = Water != null && Water(body.position, out waterDepth);
             Vector3 groundNormal = up;
             Vector3 footSphere = body.position - up * (capsule.height * 0.5f - capsule.radius);
             const float probeLift = 0.35f;
@@ -206,10 +279,19 @@ namespace PlanetHarvest.Player
                 IsGrounded = Vector3.Dot(body.linearVelocity - frameVelocity, up) <= 1;
             }
 
+            // Walking wades until the water reaches the chest; a swimmer stands up again once the feet find ground.
+            IsSwimming = wet && (IsSwimming ? !(IsGrounded && waterDepth < .55f) && waterDepth > -.35f
+                : waterDepth > (IsGrounded ? .75f : .1f));
+            if (IsSwimming)
+            {
+                Swim(up, rotation, frameVelocity, waterDepth);
+                return;
+            }
+
             Vector3 tangent = rotation * new Vector3(movement.x, 0, movement.y);
             if (IsGrounded && tangent.sqrMagnitude > 0)
                 tangent = Vector3.ProjectOnPlane(tangent, groundNormal).normalized * movement.magnitude;
-            Vector3 target = tangent * settings.MoveSpeed * SpeedFactor * (Sprinting ? SprintFactor : 1);
+            Vector3 target = tangent * settings.MoveSpeed * SpeedFactor * WalkFactor * (Sprinting ? SprintFactor * SprintBonus : 1);
             Vector3 current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
             body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
             // Keep the capsule on the actual mesh at contacts between chunk colliders.
@@ -220,14 +302,45 @@ namespace PlanetHarvest.Player
                 float inwardSpeed = Vector3.Dot(body.linearVelocity - frameVelocity, groundNormal);
                 body.AddForce(groundNormal * Mathf.Max(0, correction - inwardSpeed), ForceMode.VelocityChange);
             }
-            if (jumpQueued && IsGrounded)
+            if (IsGrounded) airJumpsUsed = 0;
+            if (jumpQueued && (IsGrounded || airJumpsUsed < AirJumps))
             {
-                body.AddForce(up * (settings.JumpSpeed - Vector3.Dot(body.linearVelocity - frameVelocity, up)), ForceMode.VelocityChange);
+                if (!IsGrounded) airJumpsUsed++;
+                body.AddForce(up * (settings.JumpSpeed * JumpFactor - Vector3.Dot(body.linearVelocity - frameVelocity, up)), ForceMode.VelocityChange);
                 IsGrounded = false;
             }
             jumpQueued = false;
             // Constant magnitude on every hemisphere; Unity's global gravity is disabled above.
             body.AddForce(source.Acceleration(body.position, settings.Gravity), ForceMode.Acceleration);
+        }
+
+        /// <summary>Buoyant movement relative to the local up: along the surface, under water along the view.</summary>
+        private void Swim(Vector3 up, Quaternion rotation, Vector3 frameVelocity, float depth)
+        {
+            IsGrounded = false;
+            jumpQueued = false;
+            bool under = depth > 1.1f;
+            Quaternion look = under && eyes ? rotation * Quaternion.Euler(pitch, 0, 0) : rotation;
+            float speed = SwimSpeed * SwimFactor * (Sprinting ? 1.35f : 1);
+            Vector3 wanted = look * new Vector3(movement.x, 0, movement.y) * speed;
+            float vertical;
+            if (flyVertical != 0) vertical = flyVertical * DiveSpeed * DiveFactor;
+            // Buoyancy: near the surface the body settles at the floating depth, deeper it drifts up slowly.
+            else vertical = depth < 1.4f ? Mathf.Clamp((depth - FloatDepth) * 2.5f, -2, 1.6f) : .25f;
+            // Rising stops at the surface.
+            if (vertical > 0 && depth < FloatDepth) vertical = Mathf.Max(0, (depth - FloatDepth * .5f) * 2);
+            wanted += up * vertical;
+            // Climb out: a bank right ahead at the surface lifts the swimmer over its edge.
+            Vector3 ahead = Vector3.ProjectOnPlane(wanted, up);
+            if (!under && movement.y > .3f && ahead.sqrMagnitude > .01f)
+            {
+                Vector3 low = body.position - up * .75f;
+                if (Physics.SphereCast(low, capsule.radius * .8f, ahead.normalized, out var bank, .65f, ~0,
+                        QueryTriggerInteraction.Ignore) && bank.collider.attachedRigidbody != body)
+                    wanted = ahead * .8f + up * 3;
+            }
+            Vector3 change = frameVelocity + wanted - body.linearVelocity;
+            body.AddForce(Vector3.ClampMagnitude(change, 18 * Time.fixedDeltaTime), ForceMode.VelocityChange);
         }
     }
 }

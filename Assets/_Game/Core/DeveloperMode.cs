@@ -3,6 +3,7 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.Planets;
 using PlanetHarvest.Player;
 using PlanetHarvest.UI;
+using PlanetHarvest.Vehicles;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -104,6 +105,14 @@ namespace PlanetHarvest.Core
             GUILayout.Label(Localization.Text("dev.teleport"));
             if (GUILayout.Button(Localization.Text("dev.toSpawn"))) TeleportToDirection(miner.Planet.Earth.SpawnDirection, 2);
             if (GUILayout.Button(Localization.Text("dev.toElevator"))) TeleportToElevator();
+            var baked = miner.Planet.Earth.Baked;
+            if (baked != null)
+            {
+                // Coast planet: the named places of the bake.
+                foreach (var site in DevSites)
+                    if (baked.TryGetSite(site, out var place) && GUILayout.Button(Localization.Format("dev.toSite", site)))
+                        TeleportToSite(place);
+            }
             var lakes = miner.Planet.Earth.Lakes;
             if (GUILayout.Button(Localization.Format("dev.toLake", lakeIndex + 1, lakes.Count)))
             {
@@ -158,6 +167,8 @@ namespace PlanetHarvest.Core
                 if (GUILayout.Button("×" + scale)) Time.timeScale = scale;
             GUILayout.EndHorizontal();
             if (GUILayout.Button(Localization.Text("dev.digPlatform"))) DigUnderPlatform(4);
+            if (GUILayout.Button(Localization.Text("finale.devPlay"))) PlayFinale();
+            DrawCatalog();
             GUI.enabled = true;
 
             GUILayout.Space(6);
@@ -178,11 +189,23 @@ namespace PlanetHarvest.Core
             miner.Place(Station.CrewLocation.Planet, world, Quaternion.LookRotation(forward, up));
         }
 
+        private static readonly string[] DevSites =
+            { "harbour.quay", "harbour.lowerQuay", "locks.third", "workshop.front", "hightown.lookout", "observatory.footplate", "lake.mountain", "lake.spore", "cave.first" };
+
+        private void TeleportToSite(PlanetHarvest.Planets.BakedWorld.Site site)
+        {
+            Vector3 up = site.Position.normalized;
+            Vector3 world = miner.Planet.transform.TransformPoint(site.Position + up * 1.3f);
+            Vector3 forward = miner.Planet.transform.TransformDirection(site.Rotation * Vector3.forward);
+            miner.Place(Station.CrewLocation.Planet, world, Quaternion.LookRotation(forward, miner.Planet.transform.TransformDirection(up)));
+        }
+
         private void TeleportToDirection(Vector3 direction, float above)
         {
             var field = miner.Planet.Earth;
             Vector3 n = direction.normalized;
-            float surface = Mathf.Max(field.SurfaceRadius(n), field.WaterLevel);
+            int basin = field.WaterBodyAt(n);
+            float surface = Mathf.Max(field.SurfaceRadius(n), basin >= 0 ? field.LevelOf(basin) : field.WaterLevel);
             Place(miner.Planet.transform.TransformPoint(n * (surface + 1.2f + above)), n);
         }
 
@@ -214,6 +237,194 @@ namespace PlanetHarvest.Core
             if (best == Vector3.zero) { Report(Localization.Format("dev.noBiome", Localization.Text("biome." + biome))); return; }
             TeleportToDirection(best, 3);
             Report(Localization.Format("dev.atBiome", Localization.Text("biome." + biome)));
+        }
+
+        /// <summary>Cheats run on the host or solo only (a guest mirrors the host's state).</summary>
+        private bool CanCheat => Allowed && miner != null && (miner.Crew == null || !miner.Crew.IsGuest);
+
+        private bool Cheated(string text)
+        {
+            Tainted = true;
+            miner.Equipment.Refresh(miner.Inventory);
+            Report(text);
+            return true;
+        }
+
+        /// <summary>Puts a catalogued material into the backpack; the pack grows beyond its upgrades if needed.</summary>
+        public bool GiveMaterial(MaterialId material, long volume)
+        {
+            var pack = miner != null ? miner.Inventory : null;
+            if (!CanCheat || !miner.Elevator.Freight.Program.Contains(material) || volume <= 0 ||
+                volume > MinerSnapshot.DeveloperPackLimit - pack.Amount) return false;
+            if (volume > pack.Free) pack.Resize(pack.Amount + volume);
+            if (!pack.TryAdd(material, volume)) return false;
+            return Cheated(Localization.Format("dev.gave", volume / HarvestInventory.CubicMetre, material.Name()));
+        }
+
+        /// <summary>Adds or removes one hand tool. The starter drill can never be removed.</summary>
+        public bool SetToolOwned(MiningTool tool, bool owned)
+        {
+            if (!CanCheat || (uint)tool >= MiningTools.Count || (tool == MiningTool.Pick && !owned)) return false;
+            var tools = miner.Equipment.Tools;
+            int mask = owned ? tools.Ownership | 1 << (int)tool : tools.Ownership & ~(1 << (int)tool);
+            tools.Restore(mask, !owned && tools.Active == tool ? MiningTool.Pick : tools.Active);
+            return Cheated(Localization.Format(owned ? "dev.toolOn" : "dev.toolOff", MiningTools.Spec(tool).Name));
+        }
+
+        public bool SetUpgradeLevel(UpgradeAxis axis, int level)
+        {
+            if (!CanCheat || (uint)axis >= UpgradeCatalog.AxisCount ||
+                level < 0 || level > miner.Equipment.UpgradeCatalog.MaxLevel(axis)) return false;
+            var upgrades = miner.Equipment.Upgrades;
+            var levels = upgrades.Capture();
+            levels[(int)axis] = level;
+            upgrades.Restore(levels, null);
+            // Never drop collected material: an overfull pack keeps its size until it is emptied.
+            miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, upgrades.Capacity));
+            return Cheated(Localization.Format("dev.level", miner.Equipment.UpgradeCatalog.Name(axis), level));
+        }
+
+        /// <summary>Every skill at its highest level.</summary>
+        public bool GrantAllSkills()
+        {
+            if (!CanCheat) return false;
+            miner.Equipment.Upgrades.Skills.SetAll(true);
+            miner.Inventory.Expand(miner.Equipment.Upgrades.Capacity);
+            return Cheated(Localization.Text("dev.skills"));
+        }
+
+        public bool SetCredits(long credits)
+        {
+            if (!CanCheat || credits < 0 || credits > 1000000000L) return false;
+            miner.Elevator.Freight.SetCredits(credits);
+            return Cheated(Localization.Format("dev.creditsSet", credits));
+        }
+
+        /// <summary>Fulfils contracts up to the given number of completed ones. Only forwards (see presets for a reset).</summary>
+        public bool SetCampaignStage(int completed)
+        {
+            if (!CanCheat) return false;
+            var freight = miner.Elevator.Freight;
+            if (completed < freight.CompletedContracts || completed > freight.Program.Contracts.Count) return false;
+            while (freight.CompletedContracts < completed)
+            {
+                var contract = freight.Contracts.Current;
+                foreach (var requirement in contract.Requirements)
+                {
+                    long missing = requirement.Volume - freight.Contracts.Progress(requirement.Material);
+                    if (missing > 0) freight.DeliverDirect(requirement.Material, missing);
+                }
+            }
+            return Cheated(Localization.Format("dev.stage", freight.CompletedContracts, freight.Program.Contracts.Count));
+        }
+
+        public bool UnlockVehicle(VehicleKind kind)
+        {
+            if (!CanCheat || (uint)kind >= VehicleBay.Count) return false;
+            miner.Vehicles.SetOwned(kind, true);
+            return Cheated(Localization.Format("dev.vehicle", VehicleBay.Spec(kind).Name));
+        }
+
+        /// <summary>Blueprints unlock with contracts, so the campaign advances as far as the last building needs.</summary>
+        public bool UnlockBuildings()
+        {
+            if (!CanCheat) return false;
+            int needed = Mathf.Max(miner.Beams.Settings.UnlockAfterContracts,
+                Mathf.Max(miner.Robot.Settings.UnlockAfterContracts, miner.Pump.Settings.UnlockAfterContracts));
+            return SetCampaignStage(Mathf.Max(needed, miner.Elevator.Freight.CompletedContracts));
+        }
+
+        /// <summary>Test states "start", "mid" and "end". Terrain and placed buildings stay as they are.</summary>
+        public bool ApplyPreset(string id)
+        {
+            if (!CanCheat || (id != "start" && id != "mid" && id != "end")) return false;
+            int stage = id == "start" ? 0 : id == "mid" ? miner.Elevator.Freight.Program.Contracts.Count / 2
+                : miner.Elevator.Freight.Program.Contracts.Count - 1;
+            miner.Elevator.Freight.ResetCampaign();
+            miner.Elevator.SnapContainers();
+            miner.Inventory.Empty();
+            var equipment = miner.Equipment;
+            int owned = id == "start" ? 1 : id == "mid" ? 0b111 : MiningTools.AllOwned;
+            equipment.Tools.Restore(owned, MiningTool.Pick);
+            var levels = new int[UpgradeCatalog.AxisCount];
+            for (int a = 0; a < levels.Length; a++)
+            {
+                int max = equipment.UpgradeCatalog.MaxLevel((UpgradeAxis)a);
+                levels[a] = id == "start" ? 0 : id == "mid" ? max / 2 : max;
+            }
+            equipment.Upgrades.Skills.SetAll(id == "end");
+            equipment.Upgrades.Restore(levels, miner.Inventory);
+            for (int v = 0; v < VehicleBay.Count; v++) miner.Vehicles.SetOwned((VehicleKind)v, id == "end");
+            SetCampaignStage(stage);
+            SetCredits(id == "start" ? 0 : id == "mid" ? 1000 : 20000);
+            return Cheated(Localization.Format("dev.preset", Localization.Text("dev.preset." + id)));
+        }
+
+        private void DrawCatalog()
+        {
+            var freight = miner.Elevator.Freight;
+            GUILayout.Space(6);
+            GUILayout.Label(Localization.Text("dev.presets"));
+            GUILayout.BeginHorizontal();
+            foreach (var id in PresetIds)
+                if (GUILayout.Button(Localization.Text("dev.preset." + id))) ApplyPreset(id);
+            GUILayout.EndHorizontal();
+
+            var materials = freight.Program.Materials;
+            var spec = materials[materialIndex % materials.Count];
+            if (GUILayout.Button(Localization.Format("dev.material", spec.Id.Name(),
+                    miner.Inventory.AmountOf(spec.Id) / HarvestInventory.CubicMetre))) materialIndex++;
+            GUILayout.BeginHorizontal();
+            foreach (int amount in GiveAmounts)
+                if (GUILayout.Button("+" + amount)) GiveMaterial(spec.Id, amount * HarvestInventory.CubicMetre);
+            GUILayout.EndHorizontal();
+
+            var tools = miner.Equipment.Tools;
+            for (int i = 1; i < MiningTools.Count; i++)
+            {
+                bool has = tools.Owns((MiningTool)i);
+                bool wanted = GUILayout.Toggle(has, MiningTools.Spec((MiningTool)i).Name);
+                if (wanted != has) SetToolOwned((MiningTool)i, wanted);
+            }
+            for (int a = 0; a < UpgradeCatalog.AxisCount; a++)
+            {
+                var axis = (UpgradeAxis)a;
+                int level = miner.Equipment.Upgrades.Level(axis);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(Localization.Format("dev.level", miner.Equipment.UpgradeCatalog.Name(axis), level), GUILayout.Width(220));
+                if (GUILayout.Button("-")) SetUpgradeLevel(axis, level - 1);
+                if (GUILayout.Button("+")) SetUpgradeLevel(axis, level + 1);
+                GUILayout.EndHorizontal();
+            }
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(Localization.Format("dev.creditsSet", 0))) SetCredits(0);
+            if (GUILayout.Button("+100")) SetCredits(freight.Credits + 100);
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button(Localization.Format("dev.stageUp", freight.CompletedContracts, freight.Program.Contracts.Count)))
+                SetCampaignStage(freight.CompletedContracts + 1);
+            for (int v = 0; v < VehicleBay.Count; v++)
+                if (GUILayout.Button(Localization.Format("dev.vehicle", VehicleBay.Spec((VehicleKind)v).Name))) UnlockVehicle((VehicleKind)v);
+            if (GUILayout.Button(Localization.Text("dev.buildings"))) UnlockBuildings();
+            if (GUILayout.Button(Localization.Text("dev.skills"))) GrantAllSkills();
+        }
+
+        private static readonly string[] PresetIds = { "start", "mid", "end" };
+        private static readonly int[] GiveAmounts = { 1, 10, 100, 1000 };
+        private int materialIndex;
+
+        /// <summary>
+        /// Plays the finale cutscene as a rehearsal (the expedition is not finished, no empty heart chamber stays).
+        /// Marks the session like every other cheat. Host or solo only; the guest does not see it.
+        /// </summary>
+        public bool PlayFinale()
+        {
+            if (!CanCheat || miner.Finale == null || miner.Finale.Playing) return false;
+            open = false;
+            Tainted = true;
+            Report(Localization.Text("finale.devPlay"));
+            miner.RehearseFinale();
+            return true;
         }
 
         private void CompleteContract()

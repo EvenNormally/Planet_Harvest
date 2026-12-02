@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7d657271e8f4fb4fb9b808fd34b8946, type: 3}
+  m_Name: CoastModels
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.CoastModelSet
+  prefabs:
+  - {fileID: 8512235339020045140, guid: 0f2c04de5d4f87246a0f46e5214ff94d, type: 3}
+  - {fileID: 4470654606012223227, guid: 6e7175650249d93498571237a405bfb3, type: 3}
+  - {fileID: 6005500133609243326, guid: 38981088934937f44bb6814d2bd1fa9d, type: 3}
+  - {fileID: 1120053315742203743, guid: 67deece947efc374595ad820e5458a16, type: 3}
+  - {fileID: 7682494039658536181, guid: c5411078b57827748aa6afa8b6a6d875, type: 3}
+  - {fileID: 8521158345707839607, guid: f4c9778db7e5c2d4d91e1b3a6fd967a7, type: 3}
+  - {fileID: 6537733853475635700, guid: e82deac875a734a4da6f6f0ceca19882, type: 3}
+  - {fileID: 2833061803484168039, guid: 5647466041179c543bd4cfcd08a293ea, type: 3}
+  - {fileID: 2627370981048752112, guid: 1ad45c6a1dc73064eb699a2eb13a8635, type: 3}
+  - {fileID: 3255223623730649626, guid: f174c3942918a3241a63746dc68b70b6, type: 3}
+  - {fileID: 3991898504783464924, guid: bdf532709fa7c514e84d28fa424b8a5b, type: 3}
+  - {fileID: 6980768578549648008, guid: 5e8a3775714fca847ba8c71ea0e9f8cf, type: 3}
+  - {fileID: 2929917735600061720, guid: 1b9e17ea4aebbd34aa41c79308eeb066, type: 3}
+  - {fileID: 1876908858056022339, guid: 2e5fe3aba20ab13438cf012a2a1f5e9d, type: 3}
+  - {fileID: 834272004043871333, guid: efcda2ff5e99d7a439f9a29481d22ed7, type: 3}
+  - {fileID: 9175164717712047528, guid: 6c6d7aa11483ea049808f7583750aa1e, type: 3}
+  - {fileID: 1775128511361574455, guid: 32ecb7a91d8a510479412380d7ce6c89, type: 3}
+  - {fileID: 8692390467390388791, guid: bf8e1e2f2aebdfa47b3b9ad31b4cdcaf, type: 3}
+  - {fileID: 1917837600634574821, guid: 566b1068ec02ea7468254b6888cab174, type: 3}
+  - {fileID: 7367642590530576214, guid: 3250e7647467da14788aac170e10b037, type: 3}
+  - {fileID: 7096685259789644047, guid: 1ef81660c52694647ab6fc00c56f236b, type: 3}
+  - {fileID: 4588711169086376044, guid: af7a734160e13c641a843b29520948f1, type: 3}
+  - {fileID: 695432322498924699, guid: 93f18055ea585014dbe8d706e6c635b7, type: 3}
+  - {fileID: 8070013280776998745, guid: f86f573c0c3c5774592f3577c242ea53, type: 3}
+  - {fileID: 271707435130443521, guid: 71dcef0b46c10ec4483488c6c1c417d2, type: 3}
+  - {fileID: 4637215355068548835, guid: 3538299100c458545b6022510ebbd1ed, type: 3}
+  - {fileID: 2510926852598472906, guid: 8497b5f2c0aa47f40a96a561064d7beb, type: 3}
+  - {fileID: 1451368814971879469, guid: 3ecd622a7aa3f8d44be6ae07ca234771, type: 3}
+  - {fileID: 9148159094393012368, guid: 1af382a7e85faad4ba96a06023a6f6f0, type: 3}
+  - {fileID: 8053223779123468794, guid: ebbcf449d75db8046964d0e834e207eb, type: 3}
+  - {fileID: 6796701305974545335, guid: 8db9126e13dc20b47812d6a3e19cd902, type: 3}
+  - {fileID: 7784801548233396201, guid: 96ffbc9078afcc346aa7501df6ccd517, type: 3}
+  - {fileID: 6196249622905007714, guid: 1d1f9820bc56c994bbe2c2c62e5af7b0, type: 3}
+  - {fileID: 8897521615676141657, guid: fe6082dd7d91bdf4b9c2860efc520cf9, type: 3}
+  - {fileID: 85802120678905533, guid: 708f040363787774f892d93ec27d7ce9, type: 3}
+  - {fileID: 7929502650922328849, guid: f482e9479a7fa0846821d3a2a70d89e8, type: 3}
+  - {fileID: 3945743499882811259, guid: e8a75218644c87e4ebc6323f37ccfbdf, type: 3}

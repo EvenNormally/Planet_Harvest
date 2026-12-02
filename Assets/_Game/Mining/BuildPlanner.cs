@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 namespace PlanetHarvest.Mining
 {
     /// <summary>What the build mode places.</summary>
-    public enum BuildChoice { None, Beam, Robot }
+    public enum BuildChoice { None, Beam, Robot, GiantRobot }
 
     /// <summary>
     /// Build mode with preview. B (pad: d-pad up) picks the next hopper or mast, J (d-pad left) the drill robot.
@@ -63,7 +63,9 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Name and price of what would be built, for the HUD.</summary>
-        public string Title => Active == BuildChoice.Robot
+        public string Title => Active == BuildChoice.GiantRobot
+            ? Localization.Format("build.price", Localization.Text("giant.name"), Machines.GiantRobotSpec.Price)
+            : Active == BuildChoice.Robot
             ? Localization.Format("build.price", Localization.Text("build.robot"), miner.Robot.Settings.Price)
             : miner.Beams.HasHopper
                 ? Localization.Format("build.price", Localization.Format("build.mast", miner.Beams.MastCount + 1), miner.Beams.Settings.MastPrice)
@@ -180,7 +182,8 @@ namespace PlanetHarvest.Mining
 
         /// <summary>Same evaluation the host runs for a guest request.</summary>
         internal PlacementResult Plan(Vector3 target, float yaw, Vector3 normal, Vector3 viewer, float reach) =>
-            Active == BuildChoice.Robot ? miner.Robot.Plan(target, yaw, normal, viewer, reach) : miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
+            Active == BuildChoice.GiantRobot ? miner.Fleet.Plan(target, yaw, normal, viewer, reach)
+            : Active == BuildChoice.Robot ? miner.Robot.Plan(target, yaw, normal, viewer, reach) : miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
 
         /// <summary>Pulls a mast that would be out of range onto the range circle of the last node (or out of its spacing).</summary>
         private void SnapToRange(ref Vector3 target, ref Vector3 normal)
@@ -210,10 +213,11 @@ namespace PlanetHarvest.Mining
         {
             if (!HasTarget || Preview.Pose.rotation.Equals(default(Quaternion))) { ghost.Hide(); return; }
             var models = miner.Elevator.Models;
-            var kind = Active == BuildChoice.Robot ? Art.GameModel.DrillRobot
+            var kind = Active == BuildChoice.GiantRobot ? Art.GameModel.MiningMech : Active == BuildChoice.Robot ? Art.GameModel.DrillRobot
                 : miner.Beams.HasHopper ? Art.GameModel.TractorMast : Art.GameModel.BeamHopper;
             ghost.Show(kind, models);
-            var footprint = miner.Placement.Catalog.Footprint(Active == BuildChoice.Robot ? PlaceableKind.DrillRobot : miner.Beams.NextKind);
+            var footprint = miner.Placement.Catalog.Footprint(Active == BuildChoice.GiantRobot ? PlaceableKind.GiantRobot
+                : Active == BuildChoice.Robot ? PlaceableKind.DrillRobot : miner.Beams.NextKind);
             ghost.Pose(Preview, footprint, airTarget);
             Vector3 centre = miner.Planet.transform.position;
             if (Active == BuildChoice.Beam)
@@ -236,13 +240,28 @@ namespace PlanetHarvest.Mining
             }
             ghost.HideCircle();
             ghost.HideLink();
-            miner.Robot.AreaCorners(miner.Robot.AreaCell(Preview.Pose.position), corners);
+            if (Active == BuildChoice.GiantRobot) miner.Fleet.AreaCorners(miner.Fleet.AreaCell(Preview.Pose.position), corners);
+            else miner.Robot.AreaCorners(miner.Robot.AreaCell(Preview.Pose.position), corners);
             ghost.Area(corners);
         }
 
         private void Confirm()
         {
             var view = miner.View.transform;
+            if (miner.Crew.IsGuest && Active == BuildChoice.GiantRobot)
+            {
+                miner.Crew.RequestPlacement("giant_robot_place", Target, Yaw, TargetNormal);
+                miner.Notify(Localization.Text("place.sentToHost"));
+                return;
+            }
+            if (Active == BuildChoice.GiantRobot)
+            {
+                // A giant robot is a single machine per placement: the mode closes after building.
+                if (!miner.Fleet.TryPlace(Target, out var refused, Yaw, TargetNormal, view.position, EarthMining.BuildReach)) { miner.Notify(refused); return; }
+                miner.Notify(Localization.Text("giant.placed"));
+                Cancel();
+                return;
+            }
             if (miner.Crew.IsGuest)
             {
                 miner.Crew.RequestPlacement(Active == BuildChoice.Robot ? "robot_place" : airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);

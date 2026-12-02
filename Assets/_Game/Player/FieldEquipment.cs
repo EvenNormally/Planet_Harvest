@@ -11,7 +11,7 @@ namespace PlanetHarvest.Player
         [SerializeField] private ToolUpgradeSet upgradeSet;
         [SerializeField] private ModelLibrary modelLibrary;
         private static readonly Key[] Keys =
-            { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
+            { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
         private readonly System.Collections.Generic.List<HotbarEntry> entries = new System.Collections.Generic.List<HotbarEntry>(Hotbar.MaxSlots);
         public bool ShowingTool => HoldsTool && models[(int)Tools.Active].activeSelf;
         /// <summary>Index of the selected hotbar tile (see <see cref="Hotbar"/>).</summary>
@@ -24,6 +24,10 @@ namespace PlanetHarvest.Player
         /// <summary>Changes whenever the tiles change (HUD rebuild).</summary>
         public int EntriesRevision { get; private set; }
         public MiningTools Tools { get; } = new MiningTools();
+        /// <summary>This crew member's consumables (dynamite stock, blast charge level).</summary>
+        public Consumables Consumables { get; } = new Consumables();
+        /// <summary>The selected tile is a consumable (left click throws it).</summary>
+        public bool HoldsConsumable => Current.Kind == HotbarKind.Consumable;
         public ToolUpgrades Upgrades { get; private set; }
         public UpgradeCatalog UpgradeCatalog => Upgrades.Catalog;
         private readonly GameObject[] models = new GameObject[MiningTools.Count];
@@ -38,7 +42,7 @@ namespace PlanetHarvest.Player
             (GameModel.PlasmaDrill, .85f, new[] { "Spindel" }),
             (GameModel.TwinRotorDrill, .85f, new[] { "Spindel_L", "Spindel_R" }),
         };
-        private GameObject scanner;
+        private GameObject scanner, dynamite;
         private float scannerUntil;
         private Material finish;
         private float swing, draw;
@@ -49,7 +53,7 @@ namespace PlanetHarvest.Player
         {
             if (upgradeSet == null) throw new MissingReferenceException($"{name}: Werkzeug-Upgrades fehlen.");
             Upgrades = new ToolUpgrades(upgradeSet.CreateCatalog());
-            Hotbar.Compose(Tools, false, false, false, entries);
+            Hotbar.Compose(Tools, Consumables, false, false, false, entries);
             rest = transform.localRotation;
             restPosition = transform.localPosition;
             finish = FieldProps.Finish();
@@ -123,7 +127,25 @@ namespace PlanetHarvest.Player
                 scan.localScale = Vector3.one * 1.1f;
                 scanner.SetActive(false);
             }
+            dynamite = DynamiteStick(transform, finish);
             drill.SetActive(false);
+        }
+
+        /// <summary>Hand model of a dynamite stick: red tube, dark cap, short fuse.</summary>
+        private static GameObject DynamiteStick(Transform parent, Material finish)
+        {
+            var stick = new GameObject("Dynamitstange");
+            stick.transform.SetParent(parent, false);
+            stick.transform.localRotation = Quaternion.Euler(-20, 0, -12);
+            var tube = FieldProps.Part(stick.transform, "Huelse", PrimitiveType.Cylinder, Vector3.zero,
+                new Vector3(.055f, .11f, .055f), new Color(.86f, .16f, .12f), finish);
+            tube.transform.localRotation = Quaternion.identity;
+            FieldProps.Part(stick.transform, "Kappe", PrimitiveType.Cylinder, Vector3.up * .112f,
+                new Vector3(.058f, .006f, .058f), new Color(.16f, .12f, .14f), finish);
+            FieldProps.Part(stick.transform, "Zuendschnur", PrimitiveType.Cube, Vector3.up * .145f,
+                new Vector3(.008f, .06f, .008f), new Color(.92f, .86f, .7f), finish);
+            stick.SetActive(false);
+            return stick;
         }
 
         /// <summary>Shows the residue scanner in the hand for a moment (Z).</summary>
@@ -143,9 +165,9 @@ namespace PlanetHarvest.Player
             int count = entries.Count;
             ComposeBuffer.Clear();
             ComposeBuffer.AddRange(entries);
-            Hotbar.Compose(Tools, scanner, beam, robot, entries);
+            Hotbar.Compose(Tools, Consumables, scanner, beam, robot, entries);
             bool changed = count != entries.Count;
-            for (int i = 0; !changed && i < count; i++) changed = !entries[i].Same(ComposeBuffer[i]);
+            for (int i = 0; !changed && i < count; i++) changed = !entries[i].SameCount(ComposeBuffer[i]);
             if (changed) EntriesRevision++;
             if (previous.Kind == HotbarKind.Tool) previous = HotbarEntry.ForTool(Tools.Active);
             int index = IndexOf(previous);
@@ -174,7 +196,8 @@ namespace PlanetHarvest.Player
             bool scanning = Time.time < scannerUntil || Current.Kind == HotbarKind.Scanner;
             bool tool = HoldsTool && !scanning;
             for (int i = 0; i < models.Length; i++) if (models[i]) models[i].SetActive(tool && i == (int)Tools.Active);
-            if (scanner) scanner.SetActive(scanning && Current.Kind != HotbarKind.Building);
+            if (scanner) scanner.SetActive(scanning && Current.Kind != HotbarKind.Building && Current.Kind != HotbarKind.BuildTool);
+            if (dynamite) dynamite.SetActive(HoldsConsumable && !scanning);
         }
 
         public void Refresh(HarvestInventory pack)
@@ -185,7 +208,7 @@ namespace PlanetHarvest.Player
         }
 
         /// <summary>
-        /// Reads keys 1–9, the mouse wheel and the shoulder buttons. Returns the newly chosen tile index or -1.
+        /// Reads keys 1–9 and 0, the mouse wheel and the shoulder buttons. Returns the newly chosen tile index or -1.
         /// The caller decides what a tile does (equip, scan, build mode).
         /// </summary>
         public int ReadSelection()

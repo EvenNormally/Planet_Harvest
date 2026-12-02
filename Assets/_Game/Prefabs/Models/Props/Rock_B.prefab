@@ -8,6 +8,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -8732071235678163280, guid: 8abe6f43af3fa4549affc64b2f95f5db, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1121e82000434b84e81ebcc4c97c3ac0, type: 2}
+    - target: {fileID: -8732071235678163280, guid: 8abe6f43af3fa4549affc64b2f95f5db, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1121e82000434b84e81ebcc4c97c3ac0, type: 2}
     - target: {fileID: -8679921383154817045, guid: 8abe6f43af3fa4549affc64b2f95f5db, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0

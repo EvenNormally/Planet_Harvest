@@ -91,7 +91,10 @@ namespace PlanetHarvest.Progression.Balancing
     {
         /// <summary>Radius the act distances and search times were authored for (m).</summary>
         public const double ReferenceRadius = 120;
-        /// <summary>Share of the planet that has to reach orbit for the finale (ExpeditionEnding).</summary>
+        /// <summary>
+        /// Mined share of the minable planet that starts the finale (ExpeditionEnding, ENTSCHEIDUNGEN.md #104). The model
+        /// assumes everything mined is hauled, so it also stands for the hauled share here.
+        /// </summary>
         public const double FinaleShare = .995;
         /// <summary>Unload hold at the intake for a full backpack (EarthMining.UnloadSeconds) plus two strokes.</summary>
         public const double HandlingSeconds = .35 + 1.2 + 2 * .65;

@@ -23,7 +23,12 @@ namespace PlanetHarvest.Mining
         /// <summary>Rare alien-alloy anomalies deep inside the planet.</summary>
         AlienAlloy = 12,
         /// <summary>Glowing core material at the planet centre.</summary>
-        CoreMaterial = 13
+        CoreMaterial = 13,
+        /// <summary>
+        /// Indestructible planet heart inside the core shell (radius EarthPlanetField.HeartRadius). Solid terrain, but no
+        /// resource: it can never be mined, is not counted in the planet volume and has no inventory slot.
+        /// </summary>
+        PlanetHeart = 14
     }
 
     public static class HarvestMaterial
@@ -47,10 +52,11 @@ namespace PlanetHarvest.Mining
             MaterialId.Titanium => "Titan",
             MaterialId.AlienAlloy => "Alien-Legierung",
             MaterialId.CoreMaterial => "Kernmaterial",
+            MaterialId.PlanetHeart => "Planetenherz",
             _ => "Luft"
         };
 
-        /// <summary>True for materials of the solid voxel planet, which define the global extraction quota.</summary>
+        /// <summary>True for materials of the solid voxel planet, which define the global extraction quota (not the heart).</summary>
         public static bool IsTerrain(this MaterialId material) => (material >= MaterialId.Regolith && material <= MaterialId.Quartz)
             || material == MaterialId.Crystal || (material >= MaterialId.Gold && material <= MaterialId.CoreMaterial);
     }

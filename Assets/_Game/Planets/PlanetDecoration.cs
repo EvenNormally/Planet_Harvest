@@ -38,7 +38,7 @@ namespace PlanetHarvest.Planets
         private static readonly Entry[] Plan =
         {
             // v1 set, authored at reference size (tall mushroom ~3 m, tuft 0.4 m).
-            new Entry(PropModel.GrassTuft, 420, 2.4f, 4f, Biome.Any, false),
+            // Blades of grass are the instanced 3D grass (GrassRenderer); props add the larger plants.
             new Entry(PropModel.Bush, 70, .9f, 1.6f, Biome.Meadow, false),
             new Entry(PropModel.MushroomOrange, 36, .9f, 1.7f, Biome.Meadow),
             new Entry(PropModel.MushroomRed, 20, .6f, 1.1f, Biome.Meadow),
@@ -49,12 +49,10 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.CrystalMagenta, 10, .6f, 1.1f, Biome.Highland),
             new Entry(PropModel.CrystalCyan, 10, .6f, 1.1f, Biome.Highland),
             // v2 vegetation
-            new Entry(PropModel.GrassPatch, 150, .9f, 1.4f, Biome.Meadow, false),
-            new Entry(PropModel.GrassTall, 50, .8f, 1.2f, Biome.Meadow, false),
             new Entry(PropModel.FlowerGlow, 36, .9f, 1.3f, Biome.Meadow, false),
             new Entry(PropModel.FlowerStar, 30, .9f, 1.3f, Biome.Meadow, false),
             new Entry(PropModel.FlowerBell, 26, .9f, 1.3f, Biome.Meadow, false),
-            new Entry(PropModel.Fern, 40, .8f, 1.3f, Biome.Meadow, false),
+            new Entry(PropModel.Fern, 80, .8f, 1.4f, Biome.Meadow, false),
             new Entry(PropModel.BushRound, 30, .8f, 1.2f, Biome.Meadow),
             new Entry(PropModel.PlantPod, 18, .9f, 1.2f, Biome.Meadow),
             new Entry(PropModel.PlantTentacle, 14, .9f, 1.2f, Biome.Meadow),
@@ -83,7 +81,6 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.MushroomRed, 180, .8f, 1.5f, Biome.Mushroom),
             new Entry(PropModel.MushroomCluster, 180, .9f, 1.5f, Biome.Mushroom),
             new Entry(PropModel.MossClump, 150, .9f, 1.4f, Biome.Mushroom, false),
-            new Entry(PropModel.GrassTuft, 300, 2.4f, 4f, Biome.Mushroom, false),
             new Entry(PropModel.Boulder, 60, .7f, 1.2f, Biome.Rocks, true, .3f),
             new Entry(PropModel.RockLayered, 50, .7f, 1.1f, Biome.Rocks, true, .45f),
             new Entry(PropModel.RockPillar, 40, .8f, 1.2f, Biome.Rocks, true, .4f),
@@ -109,7 +106,12 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.AlienBubbleShroom, 45, .8f, 1.2f, Biome.SporeFields, true, .15f),
             new Entry(PropModel.AlienEyeStalk, 20, .9f, 1.2f, Biome.SporeFields),
             new Entry(PropModel.AlienRibArch, 5, .9f, 1.2f, Biome.SporeFields, true, .4f),
-            new Entry(PropModel.GrassTuft, 120, 2.4f, 4f, Biome.SporeFields, false),
+            // Harbour coast (spore fields) like the reference: broad-leaf plants, orange and pink mushrooms, violet boulders.
+            new Entry(PropModel.Fern, 70, .9f, 1.5f, Biome.SporeFields, false),
+            new Entry(PropModel.MushroomOrange, 40, .8f, 1.6f, Biome.SporeFields),
+            new Entry(PropModel.MushroomRed, 24, .7f, 1.2f, Biome.SporeFields),
+            new Entry(PropModel.Boulder, 24, .5f, .9f, Biome.SporeFields, true, .3f),
+            new Entry(PropModel.FlowerBell, 40, .9f, 1.3f, Biome.SporeFields, false),
         };
         /// <summary>Planet radius the attempt counts were authored for; larger planets scale them by area.</summary>
         private const float AuthoredRadius = 48;
@@ -124,6 +126,48 @@ namespace PlanetHarvest.Planets
             new Entry(PropModel.CrystalCyan, 6, .6f, 1f, Biome.Cave),
             new Entry(PropModel.CrystalMagenta, 6, .6f, 1f, Biome.Cave),
             new Entry(PropModel.MossClump, 10, .8f, 1.2f, Biome.Cave, false),
+        };
+
+        // Underworld places of generator 7 (EarthPlanetField.UndergroundPlaces). Glowing crystals, glow pods and spires
+        // stand in for lights: no Light components underground.
+        private static readonly Entry[] HallPlan =
+        {
+            new Entry(PropModel.MossClump, 8, .8f, 1.2f, Biome.Cave, false),
+            new Entry(PropModel.MushroomCluster, 4, .7f, 1.1f, Biome.Cave),
+            new Entry(PropModel.RockCluster, 3, .7f, 1.1f, Biome.Cave),
+            new Entry(PropModel.AlienGlowPod, 4, .7f, 1.1f, Biome.Cave),
+            new Entry(PropModel.CrystalCyan, 2, .6f, .9f, Biome.Cave),
+        };
+
+        private static readonly Entry[] DomePlan =
+        {
+            new Entry(PropModel.AlienCrystalSpire, 5, 1f, 1.8f, Biome.Cave, true, .2f),
+            new Entry(PropModel.CrystalMagenta, 8, .8f, 1.6f, Biome.Cave),
+            new Entry(PropModel.CrystalCyan, 8, .8f, 1.6f, Biome.Cave),
+            new Entry(PropModel.CrystalGeode, 3, .8f, 1.2f, Biome.Cave, true, .2f),
+            new Entry(PropModel.AlienGlowPod, 10, .9f, 1.5f, Biome.Cave),
+            new Entry(PropModel.TreeGiantMushroom, 2, .8f, 1.1f, Biome.Cave, true, .3f),
+            new Entry(PropModel.MushroomOrange, 6, 1f, 1.8f, Biome.Cave),
+            new Entry(PropModel.RockPillar, 3, .9f, 1.3f, Biome.Cave, true, .4f),
+            new Entry(PropModel.MossClump, 12, .9f, 1.4f, Biome.Cave, false),
+            new Entry(PropModel.AlienJellyTree, 2, .8f, 1.1f, Biome.Cave, true, .15f),
+        };
+
+        private static readonly Entry[] RuinPlan =
+        {
+            new Entry(PropModel.AlienRibArch, 2, .8f, 1f, Biome.Cave, true, .4f),
+            new Entry(PropModel.AlienEyeStalk, 3, .8f, 1.1f, Biome.Cave),
+            new Entry(PropModel.AlienGlowPod, 4, .7f, 1f, Biome.Cave),
+            new Entry(PropModel.CrystalGeode, 1, .7f, .9f, Biome.Cave, true, .2f),
+            new Entry(PropModel.RockPebbles, 4, .9f, 1.3f, Biome.Cave, false),
+        };
+
+        private static readonly Entry[] HeartViewPlan =
+        {
+            new Entry(PropModel.CrystalMagenta, 6, .7f, 1.2f, Biome.Cave),
+            new Entry(PropModel.AlienCrystalSpire, 2, .7f, 1f, Biome.Cave, true, .2f),
+            new Entry(PropModel.CrystalGeode, 2, .6f, .9f, Biome.Cave, true, .2f),
+            new Entry(PropModel.AlienGlowPod, 3, .7f, 1f, Biome.Cave),
         };
 
         private readonly Dictionary<Vector3Int, List<GameObject>> byCell = new Dictionary<Vector3Int, List<GameObject>>();
@@ -154,6 +198,10 @@ namespace PlanetHarvest.Planets
             int seedOffset = 0;
             float area = Mathf.Max(1, field.Radius / AuthoredRadius);
             area *= area;
+            // Streamed (baked) worlds: props are planned now and instantiated per sector when it first comes into view;
+            // the density is capped so a 340-m planet does not plan hundreds of thousands of props.
+            lazy = moon.Streaming;
+            if (lazy) area = Mathf.Min(area, MaxAreaFactor);
             foreach (var entry in Plan)
             {
                 var mesh = models.PropMesh(entry.Model);
@@ -168,20 +216,52 @@ namespace PlanetHarvest.Planets
                     var normal = new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)).normalized;
                     Vector3 surface = normal * field.SurfaceRadius(normal);
                     if (reserved(surface) || !Matches(entry.Biome, BiomeAt(field, normal))) continue;
-                    var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
-                    if (!Physics.Raycast(ray, out var hit, field.Extent, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
-                        || hit.collider.GetComponentInParent<VoxelPlanet>() != moon
-                        || Vector3.Dot(hit.normal, -ray.direction) < .78f) continue;
+                    if (!Ground(moon, normal, out var point, out var groundNormal, out var cell)
+                        || Vector3.Dot(groundNormal, transform.TransformDirection(normal)) < .78f) continue;
                     // Wide pieces follow planet-up so they do not tip on a single facet; small ones follow the ground.
-                    Vector3 up = entry.Sink > .1f ? -ray.direction : hit.normal;
-                    Place(entry, mesh, moon.CellAt(hit), hit.point, up, i, seedOffset);
+                    Vector3 up = entry.Sink > .1f ? transform.TransformDirection(normal) : groundNormal;
+                    Place(entry, mesh, cell, point, up, i, seedOffset);
                 }
             }
             ScatterCave(moon, models);
+            ScatterUnderground(moon, models);
             PlaceCaveEntrances(moon, models, reserved);
             PlaceFloatingIslands(moon, models);
             moon.CellMined += Hide;
             moon.CellRestored += Show;
+        }
+
+        /// <summary>Cap of the area factor on streamed worlds (about the density of a 180-m planet).</summary>
+        public const float MaxAreaFactor = 14;
+        private bool lazy;
+        private readonly Dictionary<Transform, List<(Entry entry, Mesh mesh, Vector3Int cell, Vector3 point, Vector3 up, int i, int seed)>> planned =
+            new Dictionary<Transform, List<(Entry, Mesh, Vector3Int, Vector3, Vector3, int, int)>>();
+        /// <summary>Props planned but not yet instantiated (lazy sectors).</summary>
+        public int Planned { get; private set; }
+
+        /// <summary>Ground under a direction: the voxel data on streamed worlds, the terrain colliders otherwise (world space out).</summary>
+        private bool Ground(VoxelPlanet moon, Vector3 localNormal, out Vector3 point, out Vector3 normal, out Vector3Int cell)
+        {
+            if (moon.Streaming)
+            {
+                bool found = moon.TryGround(localNormal, out var local, out var n, out cell);
+                point = moon.transform.TransformPoint(local);
+                normal = moon.transform.TransformDirection(n);
+                return found;
+            }
+            var field = moon.Earth;
+            var ray = new Ray(transform.TransformPoint(localNormal * (field.Extent + 3)), transform.TransformDirection(-localNormal));
+            if (!Physics.Raycast(ray, out var hit, field.Extent, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
+                || hit.collider.GetComponentInParent<VoxelPlanet>() != moon)
+            {
+                point = normal = default;
+                cell = default;
+                return false;
+            }
+            point = hit.point;
+            normal = hit.normal;
+            cell = moon.CellAt(hit);
+            return true;
         }
 
         /// <summary>Region of a surface direction (planet-local unit vector).</summary>
@@ -209,7 +289,7 @@ namespace PlanetHarvest.Planets
             {
                 var (local, size) = field.CrystalCaverns[cave];
                 Vector3 centre = transform.TransformPoint(local);
-                Vector3 caveUp = transform.TransformDirection(cave == 0 ? EarthPlanetField.CrystalDirection : local.normalized);
+                Vector3 caveUp = transform.TransformDirection(cave == 0 ? field.CrystalUp : local.normalized);
                 int seedOffset = 104729 + cave * 31;
                 foreach (var entry in CavePlan)
                 {
@@ -221,7 +301,54 @@ namespace PlanetHarvest.Planets
                         // Lower hemisphere of the cave: floor and lower walls.
                         var dir = new Vector3(Hash(i, seedOffset, 1) * 2 - 1, -.35f - Hash(i, seedOffset, 2), Hash(i, seedOffset, 3) * 2 - 1).normalized;
                         var world = Quaternion.FromToRotation(Vector3.up, caveUp) * dir;
+                        if (moon.Streaming)
+                        {
+                            if (!moon.TryVoxelRay(local, transform.InverseTransformDirection(world), size + 2, out var lp, out var ln, out var lc)) continue;
+                            Place(entry, mesh, lc, moon.transform.TransformPoint(lp), moon.transform.TransformDirection(ln), i, seedOffset);
+                            continue;
+                        }
                         if (!Physics.Raycast(centre, world, out var hit, size + 2, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
+                            || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
+                        Place(entry, mesh, moon.CellAt(hit), hit.point, hit.normal, i, seedOffset);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Halls, domes, alien ruins and the heart-view chamber of the underworld: rays from each place's centre into
+        /// its lower half put props on the floor and lower walls. Bound to cells like every prop; on streamed worlds they
+        /// are only planned here and built when their sector first comes within view (deep sectors stay unbuilt until
+        /// someone goes down there).
+        /// </summary>
+        private void ScatterUnderground(VoxelPlanet moon, ModelLibrary models)
+        {
+            var field = moon.Earth;
+            for (int p = 0; p < field.UndergroundPlaces.Count; p++)
+            {
+                var place = field.UndergroundPlaces[p];
+                var plan = place.Kind == CaveFeature.Dome ? DomePlan : place.Kind == CaveFeature.Ruin ? RuinPlan
+                    : place.Kind == CaveFeature.HeartView ? HeartViewPlan : HallPlan;
+                Quaternion frame = Quaternion.LookRotation(place.Forward, place.Up);
+                float reach = place.Radius + 3;
+                int seedOffset = 300007 + p * 53;
+                foreach (var entry in plan)
+                {
+                    var mesh = models.PropMesh(entry.Model);
+                    seedOffset += 7919;
+                    if (!mesh) continue;
+                    for (int i = 0; i < entry.Attempts; i++)
+                    {
+                        Vector3 local = frame * new Vector3(Hash(i, seedOffset, 1) * 2 - 1, -.35f - Hash(i, seedOffset, 2),
+                            Hash(i, seedOffset, 3) * 2 - 1).normalized;
+                        if (moon.Streaming)
+                        {
+                            if (!moon.TryVoxelRay(place.Centre, local, reach, out var lp, out var ln, out var lc)) continue;
+                            Place(entry, mesh, lc, moon.transform.TransformPoint(lp), moon.transform.TransformDirection(ln), i, seedOffset);
+                            continue;
+                        }
+                        if (!Physics.Raycast(transform.TransformPoint(place.Centre), transform.TransformDirection(local), out var hit, reach,
+                                Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
                             || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
                         Place(entry, mesh, moon.CellAt(hit), hit.point, hit.normal, i, seedOffset);
                     }
@@ -243,10 +370,8 @@ namespace PlanetHarvest.Planets
                 Vector3 side = Vector3.Cross(mouth, Vector3.up).sqrMagnitude > .01f ? Vector3.Cross(mouth, Vector3.up).normalized : Vector3.right;
                 Vector3 normal = (mouth * field.Radius + side * 5).normalized;
                 if (reserved(normal * field.SurfaceRadius(normal))) continue;
-                var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
-                if (!Physics.Raycast(ray, out var hit, field.Extent, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
-                    || hit.collider.GetComponentInParent<VoxelPlanet>() != moon) continue;
-                Place(entry, mesh, moon.CellAt(hit), hit.point, -ray.direction, i, 7331);
+                if (!Ground(moon, normal, out var point, out _, out var cell)) continue;
+                Place(entry, mesh, cell, point, transform.TransformDirection(normal), i, 7331);
             }
         }
 
@@ -272,6 +397,21 @@ namespace PlanetHarvest.Planets
 
         private Transform Place(in Entry entry, Mesh mesh, Vector3Int cell, Vector3 point, Vector3 up, int i, int seedOffset)
         {
+            if (lazy)
+            {
+                var sector = Sector(transform.InverseTransformPoint(point));
+                if (!planned.TryGetValue(sector, out var list)) planned[sector] = list = new List<(Entry, Mesh, Vector3Int, Vector3, Vector3, int, int)>();
+                // Stored planet-local so the plan survives a moving planet transform.
+                list.Add((entry, mesh, cell, transform.InverseTransformPoint(point), transform.InverseTransformDirection(up), i, seedOffset));
+                Planned++;
+                Count++;
+                return null;
+            }
+            return Spawn(entry, mesh, cell, point, up, i, seedOffset);
+        }
+
+        private Transform Spawn(in Entry entry, Mesh mesh, Vector3Int cell, Vector3 point, Vector3 up, int i, int seedOffset)
+        {
             var prop = new GameObject(entry.Model.ToString(), typeof(MeshFilter), typeof(MeshRenderer));
             prop.transform.SetParent(Sector(transform.InverseTransformPoint(point)), false);
             prop.GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -293,7 +433,8 @@ namespace PlanetHarvest.Planets
             }
             if (!byCell.TryGetValue(cell, out var list)) byCell.Add(cell, list = new List<GameObject>(2));
             list.Add(prop);
-            Count++;
+            if (!lazy) Count++;
+            else if (planet && !planet.Data.IsSolid(cell)) prop.SetActive(false);
             return prop.transform;
         }
 
@@ -332,7 +473,8 @@ namespace PlanetHarvest.Planets
                 rotation = Quaternion.AngleAxis(yaw, up) * Quaternion.FromToRotation(Vector3.up, up);
             }
             var entry = new Entry(model, 1, scale, scale, Biome.Any, true, sink, false);
-            var placed = Place(entry, mesh, planet.CellAt(hit), hit.point, up, 0, 0);
+            var placed = Spawn(entry, mesh, planet.CellAt(hit), hit.point, up, 0, 0);
+            if (lazy) Count++;
             placed.rotation = rotation;
             if (solid)
             {
@@ -419,10 +561,25 @@ namespace PlanetHarvest.Planets
             {
                 float distance = (sector.position - eye).sqrMagnitude;
                 bool show = sector.gameObject.activeSelf ? distance < far : distance < near;
+                if (show && planned.TryGetValue(sector, out var plan))
+                {
+                    // First view of a lazy sector: build its props now.
+                    planned.Remove(sector);
+                    foreach (var p in plan)
+                        Spawn(p.entry, p.mesh, p.cell, transform.TransformPoint(p.point), transform.TransformDirection(p.up), p.i, p.seed);
+                    Planned -= plan.Count;
+                }
                 if (sector.gameObject.activeSelf != show) sector.gameObject.SetActive(show);
                 if (show) active++;
             }
             ActiveSectors = active;
+        }
+
+        /// <summary>Updates the sector visibility now (shots, tests).</summary>
+        public void RefreshNow()
+        {
+            nextSectorCheck = 0;
+            UpdateSectors();
         }
 
         private void Update()

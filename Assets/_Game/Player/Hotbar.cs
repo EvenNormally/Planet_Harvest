@@ -3,44 +3,64 @@ using PlanetHarvest.Mining;
 
 namespace PlanetHarvest.Player
 {
-    public enum HotbarKind { Tool, Scanner, Building }
+    public enum HotbarKind { Tool, Scanner, Building, BuildTool, Consumable }
 
-    /// <summary>One hotbar tile: a hand tool, the residue scanner or a placeable building (never a material).</summary>
+    /// <summary>One hotbar tile: a hand tool, the residue scanner, a placeable building or a consumable (never a material).</summary>
     public readonly struct HotbarEntry
     {
         public readonly HotbarKind Kind;
         public readonly MiningTool Tool;
         public readonly BuildChoice Building;
+        /// <summary>Consumable tiles: which item and how many are left (shown on the tile).</summary>
+        public readonly ConsumableKind Consumable;
+        public readonly int Count;
 
-        private HotbarEntry(HotbarKind kind, MiningTool tool, BuildChoice building)
+        private HotbarEntry(HotbarKind kind, MiningTool tool, BuildChoice building, ConsumableKind consumable = default, int count = 0)
         {
             Kind = kind;
             Tool = tool;
             Building = building;
+            Consumable = consumable;
+            Count = count;
         }
 
         public static HotbarEntry ForTool(MiningTool tool) => new HotbarEntry(HotbarKind.Tool, tool, BuildChoice.None);
+        public static HotbarEntry BuildTool => new HotbarEntry(HotbarKind.BuildTool, MiningTool.Pick, BuildChoice.None);
         public static HotbarEntry Scanner => new HotbarEntry(HotbarKind.Scanner, MiningTool.Pick, BuildChoice.None);
         public static HotbarEntry ForBuilding(BuildChoice building) => new HotbarEntry(HotbarKind.Building, MiningTool.Pick, building);
+        public static HotbarEntry ForConsumable(ConsumableKind kind, int count) =>
+            new HotbarEntry(HotbarKind.Consumable, MiningTool.Pick, BuildChoice.None, kind, count);
 
-        public bool Same(HotbarEntry other) => Kind == other.Kind && Tool == other.Tool && Building == other.Building;
+        /// <summary>Same tile (the count of a consumable does not matter, see <see cref="SameCount"/>).</summary>
+        public bool Same(HotbarEntry other) => Kind == other.Kind && Tool == other.Tool && Building == other.Building &&
+            Consumable == other.Consumable;
+
+        public bool SameCount(HotbarEntry other) => Same(other) && Count == other.Count;
     }
 
     /// <summary>
-    /// Hotbar contents (pure rule, see ENTSCHEIDUNGEN.md #46): every owned hand tool in tier order, then the residue
-    /// scanner once it is unlocked, then the placeable buildings that are unlocked (collector hopper/tractor mast,
-    /// drill robot). Locked entries are left out, so the bar never shows gaps. At most <see cref="MaxSlots"/> tiles,
-    /// keys 1–9.
+    /// Hotbar contents (pure rule, see ENTSCHEIDUNGEN.md #46 and #87): every owned hand tool in tier order, then the
+    /// build tool (owned from the start), the residue scanner once it is unlocked, then shortcut tiles for the unlocked
+    /// buildings (collector hopper/tractor mast, drill robot). Locked entries are left out, so the bar never shows
+    /// gaps. At most <see cref="MaxSlots"/> tiles, keys 1–9 and 0. Consumables in stock (dynamite) follow the build tool;
+    /// a full bar drops the last building shortcut instead (it stays reachable through the build tool and J).
     /// </summary>
     public static class Hotbar
     {
-        public const int MaxSlots = 9;
+        public const int MaxSlots = 10;
 
-        public static void Compose(MiningTools tools, bool scanner, bool beam, bool robot, List<HotbarEntry> into)
+        public static void Compose(MiningTools tools, bool scanner, bool beam, bool robot, List<HotbarEntry> into) =>
+            Compose(tools, null, scanner, beam, robot, into);
+
+        public static void Compose(MiningTools tools, Consumables consumables, bool scanner, bool beam, bool robot, List<HotbarEntry> into)
         {
             into.Clear();
             for (int i = 0; i < MiningTools.Count; i++)
                 if (tools.Owns((MiningTool)i)) into.Add(HotbarEntry.ForTool((MiningTool)i));
+            into.Add(HotbarEntry.BuildTool);
+            for (int i = 0; consumables != null && i < Consumables.KindCount; i++)
+                if (consumables.Has((ConsumableKind)i))
+                    into.Add(HotbarEntry.ForConsumable((ConsumableKind)i, consumables.Count((ConsumableKind)i)));
             if (scanner) into.Add(HotbarEntry.Scanner);
             if (beam) into.Add(HotbarEntry.ForBuilding(BuildChoice.Beam));
             if (robot) into.Add(HotbarEntry.ForBuilding(BuildChoice.Robot));

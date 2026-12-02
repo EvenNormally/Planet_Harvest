@@ -54,35 +54,43 @@ Shader "Planet Harvest/Earth Sky"
             half4 Frag(Output i) : SV_Target
             {
                 float3 d = normalize(i.ray);
-                float h = saturate(dot(d, _LocalUp));
-                // Art bible: deep indigo zenith, lavender-pink horizon.
-                float3 sky = lerp(float3(.86,.66,.94), float3(.24,.20,.66), pow(h, .6));
-                sky = lerp(sky, float3(.12,.10,.40), smoothstep(.55, 1, h) * .55);
+                float hs = dot(d, _LocalUp);
+                float h = saturate(hs);
+                // References: clear periwinkle zenith, bright lavender-white horizon haze (sRGB).
+                float3 sky = lerp(float3(.78,.78,.97), float3(.42,.46,.90), pow(h, .55));
+                sky = lerp(sky, float3(.30,.33,.82), smoothstep(.6, 1, h) * .5);
+                // Below the horizon (seen from heights): the haze continues, slightly darker.
+                sky = lerp(sky, float3(.62,.62,.86), saturate(-hs * 3));
                 float sun = saturate(dot(d, _SunDirection));
-                sky += float3(.55,.38,.15) * pow(sun,80);
-                sky = lerp(sky,float3(1.8,1.45,.88),smoothstep(.9984,.9989,sun));
-                // Stars only high above the horizon.
+                sky += float3(.30,.24,.10) * pow(sun, 24) + float3(.5,.4,.2) * pow(sun, 200);
+                sky = lerp(sky, float3(1.9,1.7,1.2), smoothstep(.9986,.9991,sun));
+                // A few stars only straight overhead (the station view of the planet keeps its night sky elsewhere).
                 float3 starCell = floor(d * 260);
-                float star = step(.9965, hash(starCell)) * smoothstep(.35, .8, h);
+                float star = step(.9985, hash(starCell)) * smoothstep(.9, 1, h) * .35;
                 sky += star * float3(.9,.9,1);
-                // Striped gas giant with rings of pink and violet bands, plus a small grey moon.
+                // Banded gas giant (smaller than before) and a small moon, fixed in the planet's sky.
                 float3 giantAxis = normalize(float3(.62, .42, .66));
-                float4 giant = Body(d, giantAxis, .30, _SunDirection);
+                float4 giant = Body(d, giantAxis, .17, _SunDirection);
                 if (giant.a > 0)
                 {
                     float lat = dot(giant.xyz, normalize(float3(.25, 1, -.1)));
                     float swirl = noise(giant.xyz * 4) * .9;
                     float bands = sin(lat * 15 + swirl * 3.2);
-                    float3 tone = lerp(float3(.98,.55,.86), float3(.55,.38,.92), smoothstep(-.4, .4, bands));
-                    tone = lerp(tone, float3(.46,.78,.98), smoothstep(.75, .95, sin(lat * 7 + swirl * 5)) * .6);
-                    sky = lerp(sky, tone * (.45 + .75 * giant.a), saturate(giant.a * 4));
+                    float3 tone = lerp(float3(.96,.62,.86), float3(.60,.48,.92), smoothstep(-.4, .4, bands));
+                    tone = lerp(tone, float3(.50,.76,.98), smoothstep(.75, .95, sin(lat * 7 + swirl * 5)) * .5);
+                    // Haze in front of the giant near the horizon.
+                    tone = lerp(tone, sky, .35 * (1 - smoothstep(.1, .5, h)));
+                    sky = lerp(sky, tone * (.55 + .6 * giant.a), saturate(giant.a * 4));
                 }
-                float4 moon = Body(d, normalize(float3(.30, .50, .82)), .035, _SunDirection);
-                if (moon.a > 0) sky = lerp(sky, float3(.80,.76,.90) * (.5 + .6 * moon.a), saturate(moon.a * 4));
-                float3 p = d * 5.4 / (.58 + .55*h) + _LocalUp*h*2.8 + float3(_Time.y*.017,0,0);
-                float cloud = noise(p)*.52 + noise(p*2.1)*.27 + noise(p*4.4)*.14 + noise(p*9)*.07;
-                float cover = smoothstep(.53,.58,cloud)*smoothstep(.01,.16,h)*(1 - smoothstep(.5,.9,h));
-                float3 cloudColor = lerp(float3(.62,.48,.90), float3(.98,.86,.98), smoothstep(.54,.66,cloud));
+                float4 moon = Body(d, normalize(float3(.30, .50, .82)), .03, _SunDirection);
+                if (moon.a > 0) sky = lerp(sky, float3(.84,.80,.94) * (.55 + .55 * moon.a), saturate(moon.a * 4));
+                // Cumulus: bright tops facing the sun, soft lavender undersides, flat-ish bases near the horizon.
+                float3 p = d * 4.6 / (.45 + .6*h) + _LocalUp*h*2.4 + float3(_Time.y*.012,0,0);
+                float cloud = noise(p)*.5 + noise(p*2.1)*.27 + noise(p*4.4)*.15 + noise(p*9)*.08;
+                float cover = smoothstep(.55,.6,cloud)*smoothstep(.02,.14,h)*(1 - smoothstep(.45,.85,h));
+                float top = saturate((cloud - .55) * 6);
+                float3 cloudColor = lerp(float3(.70,.70,.93), float3(1,.99,1), top);
+                cloudColor = lerp(cloudColor, float3(1,.96,.92), pow(sun, 6) * .4);
                 // Palette above is authored in sRGB; the project renders in linear space.
                 return half4(SRGBToLinear(saturate(lerp(sky, cloudColor, cover))) + max(0, sky - 1),1);
             }

@@ -132,7 +132,7 @@ namespace PlanetHarvest.UI
             var freight = mining.Elevator.Freight;
             int signature = (int)tab * 7919 ^ freight.Revision * 31 ^ mining.Equipment.Upgrades.Revision * 131 ^
                 mining.Equipment.Tools.Ownership * 17 ^ (int)mining.Equipment.Tools.Active * 3 ^ mining.Vehicles.Revision * 701 ^
-                (int)Localization.Language;
+                mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language;
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
@@ -200,7 +200,37 @@ namespace PlanetHarvest.UI
                 card.Buy.interactable = !upgrades.IsMaxed(axis) && freight.Credits >= upgrades.NextPrice(axis);
                 actions.Add(() => mining.ChooseUpgrade(axis));
             }
-            return UpgradeCatalog.AxisCount;
+            return UpgradeCatalog.AxisCount + FillConsumables(freight, UpgradeCatalog.AxisCount);
+        }
+
+        /// <summary>Dynamite bundle and the Sprengladung (blast charge) upgrade, after the tool upgrades.</summary>
+        private int FillConsumables(Progression.EarthFreight freight, int first)
+        {
+            var stock = mining.Equipment.Consumables;
+            var kind = ConsumableKind.Dynamite;
+            var card = cards[first];
+            int bundle = stock.NextBundle(kind), price = stock.NextBundlePrice(kind);
+            card.Icon.sprite = IconKit.Get(Icon.Dynamite);
+            card.Name.text = Localization.Text("bank.dynamite");
+            card.Level.text = Localization.Format("bank.dynamiteStock", stock.Count(kind), Consumables.MaxStack);
+            card.Effect.text = UiText.Keys(Localization.Format("bank.dynamiteHint", stock.BlastRadius.ToString("0.#")));
+            card.Action.text = bundle == 0 ? Localization.Text("bank.dynamiteFull")
+                : $"{Localization.Format("bank.dynamiteBuy", bundle)} · {price}";
+            card.Buy.interactable = bundle > 0 && freight.Credits >= price;
+            actions.Add(() => mining.ChooseConsumable(kind));
+            var blast = cards[first + 1];
+            int level = stock.BlastLevel, max = Consumables.MaxBlastLevel;
+            blast.Icon.sprite = IconKit.Get(Icon.Radius, new Color32(235, 64, 52, 255));
+            blast.Name.text = Localization.Text("bank.blast");
+            blast.Level.text = Localization.Format("bank.level", level, max) + "  " + Stars(level, max);
+            string now = $"{stock.BlastRadius:0.#} m";
+            blast.Effect.text = stock.BlastMaxed ? $"{now}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
+                : $"{now} → <b>{Consumables.BlastRadiusAt(level + 1):0.#} m</b>";
+            blast.Action.text = stock.BlastMaxed ? Localization.Text("bank.maxed")
+                : $"{Localization.Text("bank.buy")} · {stock.NextBlastPrice}";
+            blast.Buy.interactable = !stock.BlastMaxed && freight.Credits >= stock.NextBlastPrice;
+            actions.Add(() => mining.ChooseBlastUpgrade());
+            return 2;
         }
 
         private int FillGarage(Progression.EarthFreight freight)
@@ -212,7 +242,8 @@ namespace PlanetHarvest.UI
                 var spec = VehicleBay.Spec(kind);
                 bool owned = mining.Vehicles.Owned(kind), unlocked = VehicleBay.Unlocked(kind, freight);
                 var card = cards[used++];
-                card.Icon.sprite = IconKit.Get(!unlocked && !owned ? Icon.Lock : kind == VehicleKind.HoverBike ? Icon.Bike : Icon.Hauler);
+                card.Icon.sprite = IconKit.Get(!unlocked && !owned ? Icon.Lock : kind == VehicleKind.HoverBike ? Icon.Bike
+                    : spec.Heavy ? Icon.Machine : Icon.Hauler);
                 card.Name.text = spec.Name;
                 card.Level.text = owned ? Localization.Text("bank.parked") : unlocked ? Localization.Format("bank.price", spec.Price)
                     : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
@@ -231,8 +262,24 @@ namespace PlanetHarvest.UI
             robot.Action.text = Localization.Text("bank.onPlanet");
             robot.Buy.interactable = false;
             actions.Add(null);
+            // Großmaschinen: the giant robot is placed on the planet with H (build mode), like the drill robot.
+            if (used < cards.Length)
+            {
+                var giant = cards[used++];
+                bool giantOpen = mining.Fleet != null && mining.Fleet.Unlocked;
+                giant.Icon.sprite = IconKit.Get(giantOpen ? Icon.Machine : Icon.Lock);
+                giant.Name.text = Localization.Text("bank.giantRobot");
+                giant.Level.text = giantOpen ? UiText.Keys(Localization.Format("bank.giantRobotPrice", Machines.GiantRobotSpec.Price))
+                    : Localization.Format("bank.lockedAfter", Machines.GiantRobotSpec.UnlockAfterContracts);
+                giant.Effect.text = Localization.Text("bank.giantRobotHint");
+                giant.Action.text = Localization.Text("bank.onPlanet");
+                giant.Buy.interactable = false;
+                actions.Add(null);
+            }
+            // The garage shows as many prepared rigs as cards remain.
             foreach (var (name, act) in new[] { ("bank.machineLaser", 5), ("bank.machineSeismic", 5), ("bank.machineCore", 6) })
             {
+                if (used >= cards.Length) break;
                 var card = cards[used++];
                 card.Icon.sprite = IconKit.Get(Icon.Lock);
                 card.Name.text = Localization.Text(name);

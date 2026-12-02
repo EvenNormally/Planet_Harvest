@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using PlanetHarvest.Core;
+using PlanetHarvest.Mining;
+using PlanetHarvest.Player;
+using PlanetHarvest.Progression;
+using UnityEngine;
+
+namespace PlanetHarvest.Tests
+{
+    public class ConsumablesTests
+    {
+        private const long Unit = HarvestInventory.CubicMetre;
+
+        /// <summary>Wallet with 60 credits from the landing contract.</summary>
+        private static EarthFreight Wallet()
+        {
+            var freight = new EarthFreight(TestFreight.Act1());
+            TestFreight.Deliver(freight, MaterialId.Soil, 20);
+            TestFreight.Deliver(freight, MaterialId.Stone, 12);
+            Assert.AreEqual(60, freight.Credits);
+            return freight;
+        }
+
+        private static UpgradeCatalog Catalog() => new UpgradeCatalog(
+            new[] { new UpgradeStep(0, 1), new UpgradeStep(25, 1.2f) },
+            new[] { new UpgradeStep(0, 1), new UpgradeStep(20, 2) },
+            new[] { new UpgradeStep(0, 24), new UpgradeStep(20, 32) });
+
+        [Test]
+        public void EveryExpeditionStartsWithFiveSticksAndThrowsUseThemUp()
+        {
+            var stock = new Consumables();
+            Assert.AreEqual(Consumables.StarterDynamite, stock.Count(ConsumableKind.Dynamite));
+            Assert.AreEqual(3.5f, stock.BlastRadius);
+            int revision = stock.Revision;
+            for (int i = 0; i < Consumables.StarterDynamite; i++) Assert.IsTrue(stock.TryUse(ConsumableKind.Dynamite));
+            Assert.IsFalse(stock.TryUse(ConsumableKind.Dynamite), "No stick left.");
+            Assert.AreEqual(0, stock.Count(ConsumableKind.Dynamite));
+            Assert.AreNotEqual(revision, stock.Revision);
+            Assert.IsFalse(stock.TryUse((ConsumableKind)7), "Unknown kinds have no stock.");
+            stock.Refund(ConsumableKind.Dynamite);
+            Assert.AreEqual(1, stock.Count(ConsumableKind.Dynamite));
+        }
+
+        [Test]
+        public void BundlesAreBoughtAtTheBankWithSharedCreditsUpToTheStackLimit()
+        {
+            var wallet = Wallet();
+            var stock = new Consumables();
+            Assert.IsFalse(stock.TryBuy(ConsumableKind.Dynamite, wallet, false), "Only at the bank.");
+            Assert.AreEqual(60, wallet.Credits);
+            int bundle = Consumables.BundleSize * Consumables.DynamitePrice;
+            Assert.AreEqual(bundle, stock.NextBundlePrice(ConsumableKind.Dynamite));
+            Assert.IsTrue(stock.TryBuy(ConsumableKind.Dynamite, wallet, true));
+            Assert.AreEqual(Consumables.StarterDynamite + Consumables.BundleSize, stock.Count(ConsumableKind.Dynamite));
+            Assert.AreEqual(60 - bundle, wallet.Credits);
+            while (stock.NextBundle(ConsumableKind.Dynamite) > 0 && wallet.Credits >= stock.NextBundlePrice(ConsumableKind.Dynamite))
+                Assert.IsTrue(stock.TryBuy(ConsumableKind.Dynamite, wallet, true));
+            Assert.LessOrEqual(stock.Count(ConsumableKind.Dynamite), Consumables.MaxStack);
+            // A nearly full stack only takes (and charges) what still fits.
+            var full = new Consumables();
+            full.Restore(new[] { Consumables.MaxStack - 2, 0 });
+            Assert.AreEqual(2, full.NextBundle(ConsumableKind.Dynamite));
+            var rich = Wallet();
+            Assert.IsTrue(full.TryBuy(ConsumableKind.Dynamite, rich, true));
+            Assert.AreEqual(Consumables.MaxStack, full.Count(ConsumableKind.Dynamite));
+            Assert.AreEqual(60 - 2 * Consumables.DynamitePrice, rich.Credits);
+            Assert.IsFalse(full.TryBuy(ConsumableKind.Dynamite, rich, true), "Stack full.");
+            Assert.AreEqual(60 - 2 * Consumables.DynamitePrice, rich.Credits);
+        }
+
+        [Test]
+        public void BlastChargeWidensTheCraterAndCostsCredits()
+        {
+            var wallet = Wallet();
+            var stock = new Consumables();
+            Assert.IsFalse(stock.TryBuyBlast(wallet, false));
+            Assert.IsTrue(stock.TryBuyBlast(wallet, true));
+            Assert.AreEqual(1, stock.BlastLevel);
+            Assert.AreEqual(4.5f, stock.BlastRadius);
+            Assert.AreEqual(0, wallet.Credits);
+            Assert.IsFalse(stock.TryBuyBlast(wallet, true), "Not enough credits for the next level.");
+            Assert.AreEqual(5.5f, Consumables.BlastRadiusAt(Consumables.MaxBlastLevel));
+            Assert.AreEqual(5.5f, Consumables.BlastRadiusAt(99), "Levels are clamped.");
+        }
+
+        [Test]
+        public void StockSurvivesSaveRoundtripAndOldSavesGetTheStarterStock()
+        {
+            var stock = new Consumables();
+            stock.TryUse(ConsumableKind.Dynamite);
+            stock.TryUse(ConsumableKind.Dynamite);
+            var saved = stock.Capture();
+            Assert.AreEqual(Consumables.SlotCount, saved.Length);
+            var copy = new Consumables();
+            copy.Restore(saved);
+            Assert.AreEqual(3, copy.Count(ConsumableKind.Dynamite));
+            int revision = copy.Revision;
+            copy.Restore(saved);
+            Assert.AreEqual(revision, copy.Revision, "Unchanged network updates do not rebuild the hotbar.");
+            copy.Restore(null);
+            Assert.AreEqual(Consumables.StarterDynamite, copy.Count(ConsumableKind.Dynamite));
+            Assert.AreEqual(0, copy.BlastLevel);
+        }
+
+        [Test]
+        public void MalformedConsumablesAreRejected()
+        {
+            Assert.DoesNotThrow(() => Consumables.Validate(null));
+            Assert.DoesNotThrow(() => Consumables.Validate(new[] { Consumables.MaxStack, Consumables.MaxBlastLevel }));
+            Assert.Throws<InvalidDataException>(() => Consumables.Validate(new int[Consumables.SlotCount + 1]));
+            // JsonUtility writes a missing array as []: it means "nothing saved yet" (starter stock), not a broken save.
+            Assert.DoesNotThrow(() => Consumables.Validate(new int[0]));
+            Assert.Throws<InvalidDataException>(() => Consumables.Validate(new[] { -1, 0 }));
+            Assert.Throws<InvalidDataException>(() => Consumables.Validate(new[] { Consumables.MaxStack + 1, 0 }));
+            Assert.Throws<InvalidDataException>(() => Consumables.Validate(new[] { 3, Consumables.MaxBlastLevel + 1 }));
+            var stock = new Consumables();
+            Assert.Throws<InvalidDataException>(() => stock.Restore(new[] { 99, 0 }));
+            Assert.AreEqual(Consumables.StarterDynamite, stock.Count(ConsumableKind.Dynamite), "A rejected save changes nothing.");
+        }
+
+        [Test]
+        public void MinerSnapshotValidatesConsumablesAndMigratesOlderSaves()
+        {
+            var catalog = Catalog();
+            var state = MinerSnapshot.Capture(new HarvestInventory(24 * Unit), new MiningTools(), new ToolUpgrades(catalog),
+                Vector3.zero, Quaternion.identity, DrillProfile.Bowl);
+            Assert.DoesNotThrow(() => state.Validate(catalog), "null = starter stock");
+            state.consumables = new[] { 7, 1 };
+            Assert.DoesNotThrow(() => state.Validate(catalog));
+            state.consumables = new[] { 21, 0 };
+            Assert.Throws<InvalidDataException>(() => state.Validate(catalog));
+            state.consumables = new[] { 1 };
+            Assert.Throws<InvalidDataException>(() => state.Validate(catalog));
+
+            var old = new ExpeditionSnapshot
+            {
+                version = 14, host = new MinerSnapshot { consumables = new[] { 2, 0 } }, guest = new MinerSnapshot(),
+                freight = new EarthFreight(TestFreight.Act1()).Capture()
+            };
+            old.Upgrade(TestFreight.Act1());
+            Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
+            Assert.IsNull(old.host.consumables, "Older saves start with the starter stock.");
+        }
+
+        [Test]
+        public void HotbarShowsDynamiteAfterTheBuildToolWhileInStock()
+        {
+            var tools = new MiningTools();
+            var stock = new Consumables();
+            var entries = new List<HotbarEntry>();
+            Hotbar.Compose(tools, stock, false, false, false, entries);
+            Assert.AreEqual(3, entries.Count);
+            Assert.AreEqual(HotbarKind.BuildTool, entries[1].Kind);
+            Assert.AreEqual(HotbarKind.Consumable, entries[2].Kind);
+            Assert.AreEqual(ConsumableKind.Dynamite, entries[2].Consumable);
+            Assert.AreEqual(Consumables.StarterDynamite, entries[2].Count);
+            var before = entries[2];
+            stock.TryUse(ConsumableKind.Dynamite);
+            Hotbar.Compose(tools, stock, false, false, false, entries);
+            Assert.IsTrue(entries[2].Same(before), "Same tile, so the selection stays.");
+            Assert.IsFalse(entries[2].SameCount(before), "The count changes the tile.");
+            while (stock.TryUse(ConsumableKind.Dynamite)) { }
+            Hotbar.Compose(tools, stock, false, false, false, entries);
+            Assert.AreEqual(2, entries.Count, "No tile without stock.");
+
+            // A full bar keeps the dynamite and drops the last building shortcut (still reachable through the build tool).
+            stock.Restore(null);
+            tools.Restore(MiningTools.AllOwned, MiningTool.Drill);
+            Hotbar.Compose(tools, stock, true, true, true, entries);
+            Assert.AreEqual(Hotbar.MaxSlots, entries.Count);
+            Assert.AreEqual(HotbarKind.Consumable, entries[MiningTools.Count + 1].Kind);
+            Assert.AreEqual(BuildChoice.Beam, entries[Hotbar.MaxSlots - 1].Building);
+            // Without consumables the bar is unchanged.
+            Hotbar.Compose(tools, true, true, true, entries);
+            Assert.AreEqual(BuildChoice.Robot, entries[Hotbar.MaxSlots - 1].Building);
+        }
+
+        [Test]
+        public void OverflowCapacityHoldsTheWholeBlastSphere()
+        {
+            foreach (float radius in new[] { 3.5f, 4.5f, 5.5f })
+            {
+                long sphere = (long)(4f / 3f * Mathf.PI * radius * radius * radius * 1.3f) * Unit;
+                Assert.GreaterOrEqual(DynamiteCharge.OverflowCapacity(radius), sphere, radius.ToString());
+            }
+        }
+    }
+}

@@ -23,6 +23,13 @@ namespace PlanetHarvest.Core
         public DrillProfile profile;
         /// <summary>Upgrade level per <see cref="UpgradeAxis"/>. Missing in older saves, which load as level 0.</summary>
         public int[] upgrades = new int[UpgradeCatalog.AxisCount];
+        /// <summary>Version 14: skill tree levels by <see cref="SkillCatalog"/> index; older saves have none.</summary>
+        public int[] skills;
+        /// <summary>
+        /// Version 15: stock per Player.ConsumableKind (dynamite …), then the Sprengladung level (layout:
+        /// <see cref="Consumables.Capture"/>); null in older saves = the starter stock.
+        /// </summary>
+        public int[] consumables;
         /// <summary>Station.CrewLocation: 0 planet (world pose), 1 station (pose relative to the station). Missing before version 6 = planet.</summary>
         public int location;
 
@@ -30,16 +37,23 @@ namespace PlanetHarvest.Core
             Vector3 position, Quaternion rotation, DrillProfile profile)
         {
             var state = new MinerSnapshot { position = position, rotation = rotation, profile = profile,
-                owned = tools.Ownership, active = tools.Active, upgrades = upgrades.Capture() };
+                owned = tools.Ownership, active = tools.Active, upgrades = upgrades.Capture(),
+                skills = upgrades.Skills.Capture() };
             for (int i = 1; i < state.amounts.Length; i++) state.amounts[i] = pack.AmountOf((MaterialId)i);
             return state;
         }
 
-        public void Validate(UpgradeCatalog catalog)
+        /// <summary>Largest backpack of a developer session (developer mode may overfill the pack, ENTSCHEIDUNGEN.md #87).</summary>
+        public const long DeveloperPackLimit = 100000 * HarvestInventory.CubicMetre;
+
+        public void Validate(UpgradeCatalog catalog, bool developer = false)
         {
             if (upgrades == null || upgrades.Length == 0) upgrades = new int[UpgradeCatalog.AxisCount];
             if (!catalog.IsValid(upgrades)) throw new InvalidDataException("Ungültige Upgradestufen.");
-            long capacity = catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]);
+            SkillSet.Validate(skills);
+            Consumables.Validate(consumables);
+            long capacity = developer ? DeveloperPackLimit
+                : catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]) + SkillSet.CapacityBonusOf(skills);
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
                 amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > MiningTools.AllOwned || (owned & 1) == 0 ||
                 (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 || (uint)location > 1 ||
@@ -52,7 +66,10 @@ namespace PlanetHarvest.Core
             }
         }
 
-        internal static bool ValidPose(Vector3 p, Quaternion q) => p.sqrMagnitude < 200 * 200 &&
+        /// <summary>Plausibility bound for saved poses: beyond the 340-m coast planet's surface and orbit (was 200 m for r 150).</summary>
+        public const float MaxPoseDistance = 2000;
+
+        internal static bool ValidPose(Vector3 p, Quaternion q) => p.sqrMagnitude < MaxPoseDistance * MaxPoseDistance &&
             Quaternion.Dot(q, q) > .99f && Quaternion.Dot(q, q) < 1.01f;
 
         internal void PadMaterials() => amounts = ExpeditionSnapshot.Pad(amounts);
@@ -60,7 +77,12 @@ namespace PlanetHarvest.Core
         public void Apply(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades)
         {
             pack.Empty();
+            upgrades.Skills.Restore(skills);
             upgrades.Restore(this.upgrades, pack);
+            // Only developer saves pass validation with more than the upgrade capacity.
+            long total = 0;
+            foreach (long amount in amounts) total += amount;
+            if (total > pack.Capacity) pack.Resize(total);
             for (int i = 1; i < amounts.Length; i++) pack.TryAdd((MaterialId)i, amounts[i]);
             tools.Restore(owned, active);
         }
@@ -97,8 +119,12 @@ namespace PlanetHarvest.Core
         public bool developer;
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
+        /// <summary>Version 15: additional robots (giant mining robots …) beyond <see cref="robot"/>; empty before.</summary>
+        public Machines.RobotSnapshot[] fleet;
+        /// <summary>Version 15: the core was collected in the finale (the expedition is over).</summary>
+        public bool finaleDone;
 
-        public const int CurrentVersion = 12;
+        public const int CurrentVersion = 15;
 
         /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
         public const string PrototypeWorldPrefix = "earth-starter/4/";
@@ -242,6 +268,28 @@ namespace PlanetHarvest.Core
                 developer = false;
                 version = 12;
             }
+            if (version == 12)
+            {
+                // The robot stores its confirmed facing; older robots keep facing along their work area.
+                if (robot != null) robot.facing = Vector3.zero;
+                version = 13;
+            }
+            if (version == 13)
+            {
+                // The skill tree arrives: nothing is bought in older saves.
+                if (host != null) host.skills = null;
+                if (guest != null) guest.skills = null;
+                version = 14;
+            }
+            if (version == 14)
+            {
+                // Consumables, robot fleet and finale arrive: starter stock, no extra robots, finale not reached.
+                if (host != null) host.consumables = null;
+                if (guest != null) guest.consumables = null;
+                fleet = Array.Empty<Machines.RobotSnapshot>();
+                finaleDone = false;
+                version = 15;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -271,6 +319,9 @@ namespace PlanetHarvest.Core
             long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
             if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
                 throw new InvalidDataException(UI.Localization.Text("save.prototypeWorld"));
+            // Saves of another (older) base world keep their file; the menu shows why they do not load.
+            if (world != null && world != moon.WorldKey && moon.Earth != null && moon.Earth.Baked != null)
+                throw new InvalidDataException(UI.Localization.Text("save.otherBase"));
             if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
@@ -280,6 +331,9 @@ namespace PlanetHarvest.Core
             BeamNetwork.Validate(logistics, beams, moon.Data.Radius, program.Materials.Count + 8);
             if (robot != null && robot.hopper == null && !robot.placed) robot = null;
             Machines.DrillRobot.Validate(robot, robots.HopperCubicMetres * HarvestInventory.CubicMetre, robots.StrokeSeconds);
+            // Version 15: giant robots of the fleet (code-defined hopper, Machines.GiantRobotSpec).
+            fleet ??= Array.Empty<Machines.RobotSnapshot>();
+            Machines.GiantRobot.ValidateFleet(fleet, Machines.GiantRobotSpec.HopperCapacity);
             WaterPump.Validate(water, lake, rules.Water.TankCubicMetres * HarvestInventory.CubicMetre, rules.Water.PumpSeconds);
             plants ??= Array.Empty<Vector3Int>();
             if (plants.Length > 0)
@@ -288,8 +342,8 @@ namespace PlanetHarvest.Core
                 foreach (var plant in plants)
                     if (!rules.IsPlant(plant) || !distinct.Add(plant)) throw new InvalidDataException("Ungültige Pflanzenernte.");
             }
-            host.Validate(upgrades);
-            guest.Validate(upgrades);
+            host.Validate(upgrades, developer);
+            guest.Validate(upgrades, developer);
             int slots = HarvestInventory.MaterialSlots;
             if (freight.loadsByMaterial?.Length != slots || freight.deliveredByMaterial?.Length != slots || freight.credits < 0 ||
                 !(freight.progress >= 0 && freight.progress <= 1) || freight.rewardedContracts < 0 ||
@@ -343,6 +397,7 @@ namespace PlanetHarvest.Core
                 long booked = host.amounts[id] + guest.amounts[id] + freight.loadsByMaterial[id] + freight.deliveredByMaterial[id]
                     + (freight.flying == spec.Id ? freight.cabinLoad : 0)
                     + BeamNetwork.Holding(logistics, spec.Id) + Machines.DrillRobot.Holding(robot, spec.Id)
+                    + Machines.GiantRobot.Holding(fleet, spec.Id) + Vehicles.VehicleBay.Holding(vehicles, spec.Id)
                     + (spec.Id == MaterialId.Water ? water?.tank ?? 0 : 0);
                 long extracted = quantities[id] + (spec.Id == MaterialId.Water ? WaterPump.Drawn(water, lake) : 0)
                     + (spec.Id == MaterialId.Biomass ? plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre : 0);

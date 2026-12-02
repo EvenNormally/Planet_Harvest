@@ -39,7 +39,11 @@ namespace PlanetHarvest.Tests
             for (int x = -extent; x < extent; x++)
             for (int y = -extent; y < extent; y++)
             for (int z = -extent; z < extent; z++)
-                if (field.Density(new Vector3(x + .5f, y + .5f, z + .5f)) > 0) count++;
+            {
+                var p = new Vector3(x + .5f, y + .5f, z + .5f);
+                // The indestructible planet heart is solid but not part of the minable volume (generator 7).
+                if (field.Density(p) > 0 && !field.IsHeart(p)) count++;
+            }
             Assert.AreEqual(count, data.InitialCount);
             Assert.Less(data.SampledChunks, Mathf.Pow(Mathf.Ceil(2f * extent / 16), 3), "Air and deep rock stay unsampled.");
         }
@@ -50,11 +54,26 @@ namespace PlanetHarvest.Tests
             var field = Field(80, 4);
             var data = new VoxelData(field, 16);
             int sampled = data.SampledChunks;
-            var deep = new Vector3Int(1, 2, 3); // near the centre: solid core, never sampled at start
-            Assert.AreEqual(MaterialId.CoreMaterial, data.MaterialAt(deep));
+            // The centre is the indestructible heart (generator 7): solid, but never mined.
+            var centre = new Vector3Int(1, 2, 3);
+            Assert.AreEqual(MaterialId.PlanetHeart, data.MaterialAt(centre));
+            Assert.IsFalse(Mine(data, centre, null, out _), "The planet heart cannot be mined.");
+            // A cell in a chunk classified as untouched solid rock: never sampled at start.
+            var deep = Vector3Int.zero;
+            bool found = false;
+            for (int i = 0; i < 512 && !found; i++)
+            {
+                var origin = new Vector3Int(i % 8 - 4, i / 8 % 8 - 4, i / 64 - 4) * 16;
+                if (field.Classify(origin, origin + Vector3Int.one * 16) != ChunkFill.Solid) continue;
+                deep = origin + Vector3Int.one * 8;
+                found = true;
+            }
+            Assert.IsTrue(found, "deep solid rock exists");
+            var original = data.MaterialAt(deep);
+            Assert.AreNotEqual(MaterialId.None, original);
             Assert.AreEqual(sampled, data.SampledChunks, "Reading deep rock does not sample it.");
             Assert.IsTrue(Mine(data, deep, null, out var mined));
-            Assert.AreEqual(MaterialId.CoreMaterial, mined);
+            Assert.AreEqual(original, mined);
             Assert.AreEqual(sampled + 1, data.SampledChunks);
             Assert.IsFalse(data.IsSolid(deep));
             Assert.AreEqual(data.InitialCount - 1, data.SolidCount);

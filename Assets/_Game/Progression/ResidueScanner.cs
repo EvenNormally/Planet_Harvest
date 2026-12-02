@@ -10,7 +10,14 @@ namespace PlanetHarvest.Progression
     /// </summary>
     public static class ResidueScanner
     {
-        public static bool Unlocked(EarthFreight freight) => freight.Contracts.AllComplete;
+        /// <summary>
+        /// Mined share from which the scanner works even with open contracts: the goal is the mined planet
+        /// (ENTSCHEIDUNGEN.md #104), so the last crumbs must be findable without finishing the contract chain.
+        /// </summary>
+        public const double MinedShare = .9;
+
+        public static bool Unlocked(EarthFreight freight, double minedFraction = 0) =>
+            freight.Contracts.AllComplete || minedFraction >= MinedShare;
 
         public static bool TryFindNearest(VoxelData terrain, Vector3Int origin, int maxRadius, out Vector3Int nearest, out MaterialId material)
         {

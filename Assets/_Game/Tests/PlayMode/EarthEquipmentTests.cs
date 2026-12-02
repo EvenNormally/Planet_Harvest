@@ -31,9 +31,16 @@ namespace PlanetHarvest.Tests
                 InputSystem.QueueStateEvent(pad, new GamepadState());
                 yield return null;
                 Assert.AreEqual(MaterialId.Soil, mining.Target);
-                // At the start the bar holds the hand drill only: the shoulder buttons stay on it.
-                Assert.AreEqual(1, mining.Equipment.Entries.Count);
+                // At the start: the hand drill, the build tool (ENTSCHEIDUNGEN.md #87) and the starter dynamite; the
+                // shoulders switch between them.
+                Assert.AreEqual(3, mining.Equipment.Entries.Count);
+                Assert.AreEqual(HotbarKind.BuildTool, mining.Equipment.Entries[1].Kind);
+                Assert.AreEqual(HotbarKind.Consumable, mining.Equipment.Entries[2].Kind);
+                Assert.AreEqual(Consumables.StarterDynamite, mining.Equipment.Entries[2].Count);
                 yield return Press(pad, GamepadButton.RightShoulder);
+                Assert.IsFalse(mining.Equipment.HoldsTool, "Build tool in hand: nothing unlocked yet, no mining");
+                Assert.AreEqual(BuildChoice.None, mining.Planner.Active);
+                yield return Press(pad, GamepadButton.LeftShoulder);
                 Assert.IsTrue(mining.Equipment.HoldsTool);
                 Assert.IsTrue(mining.Equipment.ShowingTool);
                 yield return Press(pad, GamepadButton.West);
@@ -248,11 +255,12 @@ namespace PlanetHarvest.Tests
             var mining = Object.FindFirstObjectByType<EarthMining>();
             var moon = mining.Planet;
             var changes = new System.Collections.Generic.List<Vector3Int>();
+            // Core shell above the indestructible heart (the centre itself can no longer be mined).
             var basePack = new HarvestInventory(4000 * HarvestInventory.CubicMetre);
             var upgradedPack = new HarvestInventory(basePack.Capacity);
-            DrillStroke.Cut(moon, basePack, new Vector3Int(-10, 0, 0), Vector3.up, DrillProfile.Bowl, 1, _ => false, changes);
+            DrillStroke.Cut(moon, basePack, new Vector3Int(-10, 24, 0), Vector3.up, DrillProfile.Bowl, 1, _ => false, changes);
             int baseCells = changes.Count;
-            DrillStroke.Cut(moon, upgradedPack, new Vector3Int(10, 0, 0), Vector3.up, DrillProfile.Bowl, 1.65f, _ => false, changes);
+            DrillStroke.Cut(moon, upgradedPack, new Vector3Int(10, 24, 0), Vector3.up, DrillProfile.Bowl, 1.65f, _ => false, changes);
             int upgradedCells = changes.Count;
             Assert.Greater(upgradedCells, baseCells);
             Assert.AreEqual(baseCells * HarvestInventory.CubicMetre, basePack.Amount);

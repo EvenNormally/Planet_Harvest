@@ -43,12 +43,24 @@ namespace PlanetHarvest.Mining
         /// <summary>Unscaled time of the last teleport (HUD flash, VFX).</summary>
         public float LastTeleport { get; private set; } = -10;
         public BeamNetwork Beams { get; private set; }
+        /// <summary>Shared per-frame budget for large excavations (dynamite, heavy vehicles, giant robots).</summary>
+        public ExcavationScheduler Excavations { get; private set; }
         public bool EndingShown { get; private set; }
         private float nextEndingCheck;
+        /// <summary>The heart was collected (finale played or loaded as done): the expedition is over, free roam continues.</summary>
+        public bool FinaleDone { get; private set; }
+        /// <summary>Finale cutscene (ship lifts the planet heart, ENTSCHEIDUNGEN.md #104).</summary>
+        public UI.FinaleCutscene Finale { get; private set; }
+        private int protectedCells, protectedCountedAt = -1;
+        private float nextProtectedCount;
         private Transform scanPing;
         private float scanPingUntil;
         public Machines.DrillRobotUnit Robot { get; private set; }
         public Machines.DrillRobotUnit AimedRobot { get; private set; }
+        /// <summary>Giant mining robots (fleet, placed with H in the build mode).</summary>
+        public Machines.GiantRobotFleet Fleet { get; private set; }
+        /// <summary>Fleet index of the aimed giant robot, -1 when none.</summary>
+        public int AimedGiant { get; private set; } = -1;
         public PumpStation Pump { get; private set; }
         public bool AtPump { get; private set; }
         public bool AimingAtPlant { get; private set; }
@@ -144,12 +156,18 @@ namespace PlanetHarvest.Mining
             Vehicles.transform.SetParent(planet.transform.parent, false);
             Vehicles.Initialize(planet, BasePad.transform, Elevator.Models, Placement);
             Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.PartnerAvatar : null;
+            Excavations = planet.gameObject.AddComponent<ExcavationScheduler>();
+            Excavations.Initialize(planet);
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, Placement, Elevator.Models);
             Robot = new GameObject("Maschinen").AddComponent<Machines.DrillRobotUnit>();
             Robot.transform.SetParent(planet.transform.parent, false);
             Robot.Initialize(planet, Elevator.Freight, Beams, Elevator.RobotSettings, IsFoundation, NearBase, Placement, Elevator.Models);
+            Fleet = new GameObject("Großroboter").AddComponent<Machines.GiantRobotFleet>();
+            Fleet.transform.SetParent(planet.transform.parent, false);
+            Fleet.Initialize(planet, Elevator.Freight, Beams, Excavations, IsFoundation, NearBase, Placement, Elevator.Models);
+            Vehicles.Connect(this);
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
             landscape.Populate(planet, view, Elevator.Models, Placement);
@@ -157,10 +175,13 @@ namespace PlanetHarvest.Mining
             Pump = new GameObject("Pumpstation").AddComponent<PumpStation>();
             Pump.transform.SetParent(planet.transform.parent, false);
             Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.LakeSurface, Placement, Elevator.Models);
+            player.Water = landscape.TryWaterDepth;
             Planner = gameObject.AddComponent<BuildPlanner>();
             debris = new GameObject("Abbausplitter").AddComponent<MiningDebris>();
             debris.transform.SetParent(transform, false);
             debris.Prepare(Equipment.GetComponentInChildren<MeshFilter>().sharedMesh);
+            Finale = gameObject.AddComponent<UI.FinaleCutscene>();
+            Finale.Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
             Crew.Initialize(this);
             feedback = gameObject.AddComponent<Audio.ExpeditionAudio>();
@@ -178,6 +199,7 @@ namespace PlanetHarvest.Mining
             if (Elevator) Destroy(Elevator.gameObject);
             if (Beams) Destroy(Beams.gameObject);
             if (Robot) Destroy(Robot.gameObject);
+            if (Fleet) Destroy(Fleet.gameObject);
             if (Pump) Destroy(Pump.gameObject);
             if (scanPing) Destroy(scanPing.gameObject);
             if (landscape) Destroy(landscape.gameObject);
@@ -217,7 +239,82 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        private bool ScannerUnlocked => Progression.ResidueScanner.Unlocked(Elevator.Freight);
+        private bool ScannerUnlocked => Progression.ResidueScanner.Unlocked(Elevator.Freight, MinedFraction);
+
+        /// <summary>Mined share of the minable planet (campaign goal, ENTSCHEIDUNGEN.md #104); allocation-free.</summary>
+        public double MinedFraction => Progression.PlanetProgress.Mined(planet.Data.InitialCount, planet.Data.RemovedCount, ProtectedSolidCells);
+
+        /// <summary>Planet progress with the mined share (HUD, ending check, ending statistics).</summary>
+        public Progression.PlanetProgress MeasureProgress(long carried) => Progression.PlanetProgress.Measure(
+            planet.Data.InitialCount, planet.Data.RemovedCount, ProtectedSolidCells, Elevator.Freight, carried);
+
+        /// <summary>
+        /// Solid cells that can never be mined right now: the elevator keep-out (it sinks with the platform, whose sweep
+        /// removes and books the cells it passes) and the teleporter foundation. Recounted at most once a second and only
+        /// after the terrain changed, so 99.5 % stays reachable without scanning the planet.
+        /// </summary>
+        public int ProtectedSolidCells
+        {
+            get
+            {
+                if (planet == null || Elevator == null) return 0;
+                int removed = planet.Data.RemovedCount;
+                if (protectedCountedAt >= 0 && (removed == protectedCountedAt || Time.unscaledTime < nextProtectedCount)) return protectedCells;
+                protectedCountedAt = removed;
+                nextProtectedCount = Time.unscaledTime + 1;
+                protectedCells = CountProtected();
+                return protectedCells;
+            }
+        }
+
+        private int CountProtected()
+        {
+            var rig = Elevator.Rig;
+            float radius = (rig != null ? rig.KeepoutRadius : 3) + 1, bottom = (rig != null ? rig.KeepoutBottom : -8) - 1,
+                top = (rig != null ? rig.KeepoutTop : 2) + 1;
+            GetCellBox(Elevator.transform, new Vector3(-radius, bottom, -radius), new Vector3(radius, top, radius), out var lowA, out var highA);
+            int count = CountProtectedIn(lowA, highA, lowA, lowA - Vector3Int.one);
+            if (BasePad)
+            {
+                GetCellBox(BasePad.transform, new Vector3(-2.6f, -(padFoundation + 2.5f), -2.6f), new Vector3(2.6f, 2.5f, 2.6f), out var lowB, out var highB);
+                count += CountProtectedIn(lowB, highB, lowA, highA);
+            }
+            return count;
+        }
+
+        /// <summary>Planet-cell bounds of a box given in the local space of a transform.</summary>
+        private void GetCellBox(Transform frame, Vector3 min, Vector3 max, out Vector3Int low, out Vector3Int high)
+        {
+            Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var local = new Vector3((corner & 1) == 0 ? min.x : max.x, (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z);
+                Vector3 p = planet.transform.InverseTransformPoint(frame.TransformPoint(local));
+                lo = Vector3.Min(lo, p);
+                hi = Vector3.Max(hi, p);
+            }
+            low = Vector3Int.FloorToInt(lo);
+            high = Vector3Int.FloorToInt(hi);
+        }
+
+        /// <summary>Protected solid cells in a cell box, skipping cells of an already counted box.</summary>
+        private int CountProtectedIn(Vector3Int low, Vector3Int high, Vector3Int skipLow, Vector3Int skipHigh)
+        {
+            var data = planet.Data;
+            int count = 0;
+            for (int x = low.x; x <= high.x; x++)
+            for (int y = low.y; y <= high.y; y++)
+            for (int z = low.z; z <= high.z; z++)
+            {
+                if (x >= skipLow.x && x <= skipHigh.x && y >= skipLow.y && y <= skipHigh.y && z >= skipLow.z && z <= skipHigh.z) continue;
+                var cell = new Vector3Int(x, y, z);
+                if (!data.IsSolid(cell) || !IsFoundation(cell)) continue;
+                // The indestructible heart is not part of the initial count (VoxelData), so it is not subtracted either.
+                if (data.MaterialAt(cell) == MaterialId.PlanetHeart) continue;
+                count++;
+            }
+            return count;
+        }
 
         /// <summary>Hotbar tile chosen: a tool is equipped, the scanner is held (LMB scans), a building opens the build mode.</summary>
         public void UseHotbar(int index)
@@ -232,8 +329,17 @@ namespace PlanetHarvest.Mining
                     if (entry.Tool != Equipment.Tools.Active) EquipTool(entry.Tool);
                     break;
                 case Player.HotbarKind.Scanner:
+                case Player.HotbarKind.Consumable:
                     Planner.Cancel();
                     Equipment.Select(index, Inventory);
+                    break;
+                case Player.HotbarKind.BuildTool:
+                    if (Location != Station.CrewLocation.Planet || Riding != null) return;
+                    Equipment.Select(index, Inventory);
+                    if (Planner.Active != BuildChoice.None) break;
+                    var first = FirstBuildChoice();
+                    if (first == BuildChoice.None) Notify(UI.Localization.Text("build.nothingUnlocked"));
+                    else Planner.Toggle(first);
                     break;
                 default:
                     if (Location != Station.CrewLocation.Planet || Riding != null) return;
@@ -284,13 +390,18 @@ namespace PlanetHarvest.Mining
         {
             if (keys == null) return -1;
             for (int i = 0; i < 9; i++) if (keys[Key.Digit1 + i].wasPressedThisFrame) return i;
+            if (keys.digit0Key.wasPressedThisFrame) return 9;
             return -1;
         }
 
-        /// <summary>The hotbar marks the building that the build mode places.</summary>
+        /// <summary>What the build tool offers first: the hopper/mast, otherwise the robot; None while everything is locked.</summary>
+        private BuildChoice FirstBuildChoice() => Beams.Unlocked ? BuildChoice.Beam
+            : Robot.Unlocked && !Robot.Robot.Placed ? BuildChoice.Robot : BuildChoice.None;
+
+        /// <summary>The hotbar marks the building that the build mode places; the build tool stays selected.</summary>
         private void SyncBuildTile()
         {
-            if (Planner.Active == BuildChoice.None) return;
+            if (Planner.Active == BuildChoice.None || Equipment.Current.Kind == Player.HotbarKind.BuildTool) return;
             int index = Equipment.IndexOf(Player.HotbarEntry.ForBuilding(Planner.Active));
             if (index >= 0 && index != Equipment.Slot) Equipment.Select(index, Inventory);
         }
@@ -362,6 +473,8 @@ namespace PlanetHarvest.Mining
         {
             Location = target;
             bool aboard = target == Station.CrewLocation.Station;
+            // Streamed worlds: ground, meshes and colliders exist before the player lands there (teleport, load).
+            if (!aboard && planet) planet.EnsureLoadedAround(world, 40);
             player.Teleport(world, rotation, aboard ? Hub.Gravity : null);
             // Space has no haze: the planet stays crisp in the panorama windows.
             RenderSettings.fogDensity = aboard ? PlanetAtmosphere.HazeDensity * .2f : PlanetAtmosphere.HazeDensity;
@@ -384,13 +497,52 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>Shows the final sequence once per session when the campaign end condition is met.</summary>
+        /// <summary>
+        /// Host and solo: starts the finale once when 99.5 % of the minable planet is gone (ENTSCHEIDUNGEN.md #104).
+        /// A guest never decides; it plays the cutscene when the host's "finale" packet arrives.
+        /// </summary>
         private void CheckEnding()
         {
-            if (EndingShown || Time.time < nextEndingCheck || Elevator == null) return;
+            if (FinaleDone || Finale == null || Finale.Playing || Time.time < nextEndingCheck || Elevator == null) return;
+            if (Crew != null && Crew.IsGuest) return;
             nextEndingCheck = Time.time + 1;
-            var progress = Progression.PlanetProgress.Measure(planet.Data.InitialCount, Elevator.Freight, Inventory.Amount);
-            if (Progression.ExpeditionEnding.IsComplete(progress, Elevator.Freight.Contracts)) ShowEnding();
+            if (Progression.ExpeditionEnding.IsComplete(MeasureProgress(Inventory.Amount))) StartFinale();
+        }
+
+        /// <summary>Host/solo: the heart is collected. Marks the expedition as finished, tells the guest, plays the cutscene.</summary>
+        public void StartFinale()
+        {
+            if (Finale == null || Finale.Playing || (Crew != null && Crew.IsGuest)) return;
+            FinaleDone = true;
+            Planner.Cancel();
+            if (Crew != null) Crew.AnnounceFinale();
+            Finale.Play(false);
+        }
+
+        /// <summary>Guest: the host started the finale; the same cutscene plays here.</summary>
+        public void PlayFinaleFromHost()
+        {
+            if (Finale == null || Finale.Playing) return;
+            FinaleDone = true;
+            Planner.Cancel();
+            Finale.Play(false);
+        }
+
+        /// <summary>Developer test: plays the cutscene without finishing the expedition (no empty heart chamber afterwards).</summary>
+        public void RehearseFinale()
+        {
+            if (Finale == null || Finale.Playing) return;
+            Planner.Cancel();
+            Finale.Play(true);
+        }
+
+        /// <summary>Loading or joining: a finished expedition shows the empty heart chamber, the cutscene does not replay.</summary>
+        public void RestoreFinale(bool done)
+        {
+            FinaleDone = done;
+            EndingShown = done;
+            if (Finale != null) Finale.SetAftermath(done);
+            if (done) Notify(UI.Localization.Text("finale.loadedDone"));
         }
 
         public void ShowEnding()
@@ -399,11 +551,11 @@ namespace PlanetHarvest.Mining
             SetMenu(FieldMenu.Ending);
         }
 
-        /// <summary>Residue scanner (Z): points at the nearest remaining solid cell once every contract is done.</summary>
+        /// <summary>Residue scanner (Z): points at the nearest remaining solid cell once every contract is done or late in the mining.</summary>
         public string Scan()
         {
-            if (!Progression.ResidueScanner.Unlocked(Elevator.Freight))
-                return Say(UI.Localization.Text("scanner.locked"));
+            if (!ScannerUnlocked)
+                return Say(UI.Localization.Text("finale.scannerLocked"));
             Vector3Int origin = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(view.transform.position));
             if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, planet.Data.Radius * 2, out var cell, out var material))
                 return Say(UI.Localization.Text("scanner.none"));
@@ -455,6 +607,72 @@ namespace PlanetHarvest.Mining
             return bought;
         }
 
+        /// <summary>Skill tree purchase with the shared credits (the host decides for a guest).</summary>
+        public bool ChooseSkill(int index)
+        {
+            if (Menu != FieldMenu.Skills) return false;
+            if (Crew.IsGuest) { Crew.Request("skill", index); return true; }
+            if (!Equipment.Upgrades.Skills.TryBuy(index, Elevator.Freight)) return false;
+            Inventory.Expand(Equipment.Upgrades.Capacity);
+            Notify(UI.Localization.Format("skill.bought", UI.Localization.Text("skill." + Progression.SkillCatalog.Nodes[index].Id)));
+            return true;
+        }
+
+        /// <summary>Applies the bought skills to movement, swimming and the backpack.</summary>
+        private void ApplySkills()
+        {
+            var skills = Equipment.Upgrades.Skills;
+            if (appliedSkills == skills.Revision) return;
+            appliedSkills = skills.Revision;
+            player.WalkFactor = skills.WalkFactor;
+            player.SprintBonus = skills.SprintBonus;
+            player.JumpFactor = skills.JumpFactor;
+            player.AirJumps = skills.AirJumps;
+            player.SwimFactor = skills.SwimFactor;
+            player.DiveFactor = skills.DiveFactor;
+            Inventory.Resize(System.Math.Max(Inventory.Amount, System.Math.Max(Equipment.Upgrades.Capacity,
+                Core.DeveloperMode.Tainted ? Inventory.Capacity : 0)));
+        }
+        private int appliedSkills = -1;
+
+        /// <summary>Skill actions: U unloads from anywhere, X pings the nearest ore.</summary>
+        private void SkillActions(Keyboard keys)
+        {
+            if (keys == null) return;
+            var skills = Equipment.Upgrades.Skills;
+            if (keys.uKey.wasPressedThisFrame && skills.RemoteUnload)
+            {
+                if (Crew.IsGuest) Crew.Request("skill_unload", 0);
+                else Notify(UnloadAt(Inventory));
+            }
+            if (keys.xKey.wasPressedThisFrame && skills.Sonar) Notify(Sonar(skills.SonarRange));
+        }
+
+        /// <summary>Nearest ore cell around the player within the sonar range (2 m sampling).</summary>
+        public string Sonar(float range)
+        {
+            var data = Planet.Data;
+            Vector3 here = Planet.transform.InverseTransformPoint(transform.position);
+            var centre = Vector3Int.FloorToInt(here);
+            int r = Mathf.CeilToInt(range);
+            float best = range * range;
+            var found = MaterialId.None;
+            for (int x = -r; x <= r; x += 2)
+            for (int y = -r; y <= r; y += 2)
+            for (int z = -r; z <= r; z += 2)
+            {
+                var cell = centre + new Vector3Int(x, y, z);
+                float d = ((Vector3)cell - here).sqrMagnitude;
+                if (d >= best || !data.IsSolid(cell)) continue;
+                var material = data.MaterialAt(cell);
+                if (material == MaterialId.Stone || material == MaterialId.Soil || material == MaterialId.Regolith) continue;
+                best = d;
+                found = material;
+            }
+            return found == MaterialId.None ? UI.Localization.Text("skill.sonarNothing")
+                : UI.Localization.Format("skill.sonarFound", found.Name(), Mathf.Sqrt(best));
+        }
+
         public bool ChooseUpgrade(UpgradeAxis axis)
         {
             if (Menu != FieldMenu.Workshop) return false;
@@ -462,6 +680,55 @@ namespace PlanetHarvest.Mining
             bool bought = Equipment.Upgrades.TryBuy(axis, Elevator.Freight, true, Inventory);
             if (bought) Hub.Bank.Celebrate();
             return bought;
+        }
+
+        /// <summary>Bank: buys a bundle of a consumable (host decides for guests).</summary>
+        public bool ChooseConsumable(ConsumableKind kind)
+        {
+            if (Menu != FieldMenu.Workshop) return false;
+            if (Crew.IsGuest) { Crew.Request("consumable_buy", (int)kind); return true; }
+            bool bought = Equipment.Consumables.TryBuy(kind, Elevator.Freight, true);
+            if (bought) Hub.Bank.Celebrate();
+            return bought;
+        }
+
+        /// <summary>Bank: next Sprengladung level, a bigger dynamite crater (host decides for guests).</summary>
+        public bool ChooseBlastUpgrade()
+        {
+            if (Menu != FieldMenu.Workshop) return false;
+            if (Crew.IsGuest) { Crew.Request("consumable_buy", -1); return true; }
+            bool bought = Equipment.Consumables.TryBuyBlast(Elevator.Freight, true);
+            if (bought) Hub.Bank.Celebrate();
+            return bought;
+        }
+
+        /// <summary>Seconds between two throws of the same player.</summary>
+        public const float ThrowInterval = .6f;
+        private float nextThrow;
+
+        /// <summary>Left click with a consumable tile, or G: throws a dynamite stick along the view (host decides for guests).</summary>
+        public void ThrowConsumable(ConsumableKind kind)
+        {
+            if (Time.time < nextThrow || Location != Station.CrewLocation.Planet || Riding != null) return;
+            if (!Equipment.Consumables.Has(kind)) { Notify(UI.Localization.Text("dynamite.empty")); return; }
+            nextThrow = Time.time + ThrowInterval;
+            Equipment.Strike();
+            if (Crew.IsGuest) { Crew.Request("throw", (int)kind); return; }
+            if (!Equipment.Consumables.TryUse(kind)) return;
+            LaunchDynamite(view.transform.position, view.transform.forward, Inventory, Equipment.Consumables.BlastRadius);
+        }
+
+        /// <summary>
+        /// Host side for both crew members: spawns a charge from an eye position along a view direction and shows it to
+        /// the guest. The blasted material goes into <paramref name="pack"/>.
+        /// </summary>
+        internal DynamiteCharge LaunchDynamite(Vector3 eye, Vector3 forward, HarvestInventory pack, float radius)
+        {
+            Vector3 origin = eye + forward.normalized * .6f;
+            Vector3 velocity = DynamiteCharge.ThrowVelocity(forward, RadialGravity.Up(origin, planet.transform.position));
+            var charge = DynamiteCharge.Launch(this, origin, velocity, radius, pack);
+            if (charge && Crew) Crew.ShowCharge(origin, velocity, radius);
+            return charge;
         }
 
         private void Update()
@@ -478,6 +745,7 @@ namespace PlanetHarvest.Mining
             AtIntake = false;
             AtTerminal = false;
             AimedRobot = null;
+            AimedGiant = -1;
             AtPump = false;
             AimingAtPlant = false;
             CheckEnding();
@@ -490,6 +758,16 @@ namespace PlanetHarvest.Mining
                 // Discovery unlock (host decides): ore in a backpack always gets its container.
                 if (Crew == null || !Crew.IsGuest) Elevator.Freight.Unlocks.Discover(Inventory);
                 Equipment.Compose(ScannerUnlocked, Beams && Beams.Unlocked, Robot && Robot.Unlocked);
+            }
+            if (Equipment) ApplySkills();
+            // The finale cutscene owns input (Esc skips it there, UI/FinaleCutscene).
+            if (Menu == FieldMenu.Cutscene) return;
+            if (keys?.kKey.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Skills) &&
+                (hud == null || !hud.EditingAddress))
+            {
+                Planner.Cancel();
+                SetMenu(Menu == FieldMenu.Skills ? FieldMenu.Closed : FieldMenu.Skills);
+                return;
             }
             if (keys?.f10Key.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Settings))
             {
@@ -536,12 +814,15 @@ namespace PlanetHarvest.Mining
             if (!player.Captured) return;
             if (inventoryPressed) { Planner.Cancel(); SetMenu(FieldMenu.Inventory); return; }
             if (Location != Station.CrewLocation.Planet || Riding != null) Planner.Cancel();
-            if (Planner.Active == BuildChoice.None && Equipment.Current.Kind == Player.HotbarKind.Building)
+            // After building or cancelling the drill comes back. With nothing unlocked the build tool stays in hand.
+            if (Planner.Active == BuildChoice.None && (Equipment.Current.Kind == Player.HotbarKind.Building ||
+                    (Equipment.Current.Kind == Player.HotbarKind.BuildTool && FirstBuildChoice() != BuildChoice.None)))
                 Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(Equipment.Tools.Active)), Inventory);
             if (Planner.Active != BuildChoice.None)
             {
                 if (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.Beam); SyncBuildTile(); return; }
                 if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); SyncBuildTile(); return; }
+                if (keys?.hKey.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.GiantRobot); return; }
                 // Number keys switch tiles; wheel and shoulders turn the ghost while building (ENTSCHEIDUNGEN.md #10, #47).
                 int digit = DigitPressed(keys);
                 if (digit >= 0 && digit < Equipment.Entries.Count) { UseHotbar(digit); if (Planner.Active == BuildChoice.None) return; }
@@ -553,15 +834,26 @@ namespace PlanetHarvest.Mining
             }
             AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
             if (AtPad && player.InteractPressed) { Travel(); return; }
+            if (Location == Station.CrewLocation.Station && player.InteractPressed)
+            {
+                int arcade = Station.SpaceStationHub.ArcadeAt(Hub.ToLocal(transform.position));
+                if (arcade != 0 && hud != null && hud.Minigame != null)
+                {
+                    hud.Minigame.Scrapball = arcade == 1;
+                    SetMenu(FieldMenu.Minigame);
+                    return;
+                }
+            }
             var riding = Riding;
             player.SpeedFactor = riding != null ? global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).SpeedFactor : 1;
             if (riding != null)
             {
-                // Riding: no mining, E parks the vehicle.
+                // Riding: no mining, E parks the vehicle (heavy vehicles: E unloads near a beam hopper, else parks).
                 Equipment.gameObject.SetActive(false);
                 if (player.InteractPressed)
                 {
                     if (Crew.IsGuest) Crew.Request("vehicle_dismount", (int)riding.Value);
+                    else if (global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).Heavy) Notify(Vehicles.UseHeavy(RiderId));
                     else Vehicles.Dismount(RiderId, transform.position, transform.rotation);
                     Equipment.gameObject.SetActive(true);
                 }
@@ -578,6 +870,7 @@ namespace PlanetHarvest.Mining
                 return;
             }
             if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
+            SkillActions(keys);
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
                 Profile = (DrillProfile)(((int)Profile + 1) % 3);
             int chosen = Equipment.ReadSelection();
@@ -586,11 +879,15 @@ namespace PlanetHarvest.Mining
             { Planner.Toggle(BuildChoice.Beam); SyncBuildTile(); }
             if (keys?.nKey.wasPressedThisFrame == true || pad?.dpad.down.wasPressedThisFrame == true) RemoveBeam();
             if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); SyncBuildTile(); }
+            if (Location == Station.CrewLocation.Planet && keys?.hKey.wasPressedThisFrame == true) Planner.Toggle(BuildChoice.GiantRobot);
             if (Planner.Active != BuildChoice.None) return;
             var tool = MiningTools.Spec(Equipment.Tools.Active);
             bool holdsTool = Equipment.HoldsTool;
             if (Equipment.Current.Kind == Player.HotbarKind.Scanner && player.MinePressed) { Scan(); Equipment.ShowScanner(); }
-            float reach = holdsTool ? tool.Reach : InteractReach;
+            // Dynamite: left click with its tile selected, or G from any tile (quick throw).
+            if (Equipment.HoldsConsumable && player.MinePressed) ThrowConsumable(Equipment.Current.Consumable);
+            else if (keys?.gKey.wasPressedThisFrame == true) ThrowConsumable(ConsumableKind.Dynamite);
+            float reach = holdsTool ? tool.Reach + Equipment.Upgrades.Skills.ReachBonus : InteractReach;
             bool hitSomething = Physics.Raycast(view.transform.position, view.transform.forward, out var hit,
                 reach, ~0, QueryTriggerInteraction.Ignore);
             if (holdsTool && (player.MinePressed || player.MineHeld) &&
@@ -656,6 +953,19 @@ namespace PlanetHarvest.Mining
                 {
                     if (Crew.IsGuest) Crew.Request("robot", 0);
                     else Notify(marker.Unit.Use(Inventory));
+                    Equipment.Select(Equipment.Slot, Inventory);
+                }
+                return;
+            }
+            int giant = Fleet ? Fleet.IndexOf(hit.collider) : -1;
+            if (giant >= 0)
+            {
+                // Giant robot: E starts or stops it (a finished, empty one is dismantled); the host decides for guests.
+                AimedGiant = giant;
+                if (player.InteractPressed)
+                {
+                    if (Crew.IsGuest) Crew.Request("giant_robot_toggle", giant);
+                    else Notify(Fleet.Use(giant));
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;

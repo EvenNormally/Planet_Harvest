@@ -49,6 +49,7 @@ namespace PlanetHarvest.UI
         /// <summary>The inventory screen (reference layout) and the shipping terminal menu.</summary>
         public InventoryScreen Inventory { get; private set; }
         public ShippingMenu Shipping { get; private set; }
+        public MinigameView Minigame { get; private set; }
         private FieldMenu displayedMenu;
         private EventSystem events;
         private float nextRefresh;
@@ -230,6 +231,9 @@ namespace PlanetHarvest.UI
             Inventory.Initialize(mining, screen);
             Shipping = gameObject.AddComponent<ShippingMenu>();
             Shipping.Initialize(mining, screen);
+            gameObject.AddComponent<SkillMenu>().Initialize(mining, screen);
+            Minigame = gameObject.AddComponent<MinigameView>();
+            Minigame.Initialize(mining, screen);
             gameObject.AddComponent<BankMenu>().Initialize(mining, screen);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
@@ -268,12 +272,14 @@ namespace PlanetHarvest.UI
             var pack = mining.Inventory;
             const long unit = HarvestInventory.CubicMetre;
             long carried = pack.Amount + (mining.Crew.Paired ? mining.Crew.PartnerLoad : 0);
-            var planet = PlanetProgress.Measure(mining.Planet.Data.InitialCount, cargo, carried);
+            // The gauge shows the campaign goal (mined share, ENTSCHEIDUNGEN.md #104); the contract card keeps the orbit share.
+            var planet = mining.MeasureProgress(carried);
             var text = new System.Text.StringBuilder(256);
             text.Append("<b>").Append(UiText.Keys(Localization.Text("hud.keysLine"))).Append("</b>\n<color=#DAE0F8>")
                 .Append(Localization.Format("hud.pack", pack.Amount / unit, pack.Capacity / unit, Localization.Text("shape." + (int)mining.Profile))).Append('\n')
                 .Append(Localization.Format("hud.flight", planet.InFlight / unit, planet.AtElevator / unit)).Append('\n')
                 .Append(UiText.Keys(BeamStatus())).Append('\n').Append(mining.Crew.Status);
+            HeavyMachineLines(text);
             if (showPerformance) text.Append("   ·   ").Append(Localization.Format("hud.fps", fps));
             info.text = text.Append("</color>").ToString();
             orbit.text = Localization.Format("hud.orbit", planet.OrbitFraction * 100);
@@ -291,9 +297,10 @@ namespace PlanetHarvest.UI
             float fill = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
             packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
             packLabel.text = $"{pack.Amount / unit} / {pack.Capacity / unit} m³";
+            HeavyCargoGauge();
             planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.OrbitFraction)));
-            planetLabel.text = Localization.Format("hud.planet", planet.OrbitFraction * 100);
+                Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.MinedFraction)));
+            planetLabel.text = Localization.Format("hud.planet", planet.MinedFraction * 100);
             var planner = mining.Planner;
             if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
             {
@@ -307,7 +314,8 @@ namespace PlanetHarvest.UI
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
-                mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
+                mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) != null ? -300000 - mining.AimedGiant * 50000 - mining.Fleet.Robot(mining.AimedGiant).Revision % 50000
+                    : mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
                     : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1, Localization.Revision, place);
             if (initialized && last.Equals(state)) return;
             last = state;
@@ -336,7 +344,13 @@ namespace PlanetHarvest.UI
         private string Hint(EarthFreight cargo, HarvestInventory pack)
         {
             const long unit = HarvestInventory.CubicMetre;
-            if (mining.Riding != null) return Localization.Text("vehicle.riding");
+            if (mining.Riding != null) return Localization.Text(global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.Riding.Value).Dig switch
+            {
+                global::PlanetHarvest.Vehicles.VehicleDig.Tunnel => "heavy.ridingDrill",
+                global::PlanetHarvest.Vehicles.VehicleDig.Strip => "heavy.ridingStrip",
+                _ => "vehicle.riding"
+            });
+            if (mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) is Machines.GiantRobot aimed) return GiantHint(aimed);
             if (mining.AtPad) return Localization.Text(mining.Location == Station.CrewLocation.Planet ? "teleport.toStation" : "teleport.toPlanet");
             if (mining.NearVehicle != null) return Localization.Format("vehicle.mount", global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
             if (last.shop) return Localization.Text("hint.openBank");
@@ -378,10 +392,13 @@ namespace PlanetHarvest.UI
                 return pack.AmountOf(last.bin) > 0 && bin.Free > 0 ? Localization.Format("hint.binLoad", last.bin.Name()) + "  ·  " + fill
                     : fill + "  ·  " + Localization.Text("hint.binUseTerminal");
             }
+            if (mining.Equipment.HoldsConsumable && mining.Location == Station.CrewLocation.Planet)
+                return Localization.Format("hint.dynamite", mining.Equipment.Current.Count, mining.Equipment.Consumables.BlastRadius.ToString("0.#"));
             if (pack.Free < unit) return Localization.Text("hint.packFullUnload");
             if (pack.Amount >= unit && mining.Location == Station.CrewLocation.Planet &&
                 Vector3.Distance(mining.transform.position, mining.Elevator.transform.position) < mining.Elevator.PlatformRadius + 4)
                 return Localization.Text("hint.goIntake");
+            if (last.target == MaterialId.PlanetHeart) return Localization.Text("hint.planetHeart");
             if (last.target != MaterialId.None)
                 return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) : Localization.Text("hint.equipTool");
             if (mining.Location == Station.CrewLocation.Station) return Localization.Text("teleport.aboard");
@@ -471,6 +488,54 @@ namespace PlanetHarvest.UI
                 dash.anchoredPosition = (Vector2)(dash.localRotation * Vector3.right) * 13;
                 dash.localRotation *= Quaternion.Euler(0, 0, 90);
             }
+        }
+
+        // --- Großmaschinen: cargo gauge while driving a heavy vehicle, status lines, aimed giant robot ---
+
+        /// <summary>While driving a heavy vehicle the first gauge shows its cargo hold instead of the backpack.</summary>
+        private void HeavyCargoGauge()
+        {
+            var riding = mining.Riding;
+            var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
+            if (driver == null) return;
+            const long unit = HarvestInventory.CubicMetre;
+            var hold = driver.Cargo;
+            float fill = hold.Capacity > 0 ? (float)hold.Amount / hold.Capacity : 0;
+            packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
+            packLabel.text = Localization.Format(driver.Full ? "heavy.cargoFull" : "heavy.cargo", hold.Amount / unit, hold.Capacity / unit);
+        }
+
+        /// <summary>Info box lines: the driven heavy vehicle (dig, pitch or bench depth, unloading) and the giant robot fleet.</summary>
+        private void HeavyMachineLines(System.Text.StringBuilder text)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var riding = mining.Riding;
+            var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
+            if (driver != null)
+            {
+                string mode = Localization.Text(driver.Unloading ? "heavy.modeUnload" : driver.Full ? "heavy.modeFull"
+                    : driver.Digging ? "heavy.modeDig" : "heavy.modeDrive");
+                text.Append('\n').Append(driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
+                    ? Localization.Format("heavy.statusDrill", mode, driver.ShownPitch)
+                    : Localization.Format("heavy.statusStrip", mode, driver.FloorDepth));
+            }
+            var fleet = mining.Fleet;
+            if (fleet == null || fleet.Count == 0) return;
+            fleet.Status(out int working, out int full, out long held);
+            text.Append('\n').Append(Localization.Format("giant.fleetStatus", fleet.Count, working, full, held / unit));
+        }
+
+        private static string GiantHint(Machines.GiantRobot robot)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            string phase = Localization.Text(robot.State switch
+            {
+                Machines.RobotState.Working => "robot.working", Machines.RobotState.Full => "robot.full",
+                Machines.RobotState.Finished => "robot.finished", _ => "robot.stopped"
+            });
+            return robot.State == Machines.RobotState.Finished && robot.Hopper.Amount == 0
+                ? Localization.Text("giant.hintRemove")
+                : Localization.Format("giant.hint", phase, robot.Progress * 100, robot.Hopper.Amount / unit, robot.Hopper.Capacity / unit);
         }
 
         private string BeamStatus()

@@ -87,8 +87,49 @@ geänderte unter dem Frame-Budget. Deko wird über 28-m-Sektoren ab 95 m Kameraa
 
 Entwicklermodus (`Core/DeveloperMode`, nur Editor, Development-Build oder `-ph-dev`): IMGUI-Panel (F12) und Flug
 ohne Kollision (`RadialPlayer.Flying`, F6). Abkürzungen setzen `DeveloperMode.Tainted`; das landet als `developer`
-im Spielstand v12 und schaltet für diesen Stand die Materialbilanz ab.
+im Spielstand (`developer`, seit v12) und schaltet für diesen Stand die Materialbilanz ab; nur solche Stände dürfen einen
+überfüllten Rucksack tragen. Die Cheats sind öffentliche Methoden (`GiveMaterial`, `SetToolOwned`, `SetUpgradeLevel`,
+`SetCredits`, `SetCampaignStage`, `UnlockVehicle`, `UnlockBuildings`, `ApplyPreset`); Panel und Tests nutzen dieselben,
+nur Host/Solo. Spielstand v13 speichert zusätzlich die Blickrichtung des Bohrroboters. Bei `Replica` bauen oder buchen
+`BeamNetwork`, `DrillRobotUnit` und `PumpStation` nichts.
 `Progression/Balancing/CampaignModel` ist das Rechenmodell der Kampagnendauer (Docs/Balancing).
+
+## Küstenplanet: gebackene Grundwelt, Streaming, Städte (Stand 01.12.2026)
+
+Seit dem Küstenplaneten ist die Grundwelt **eine feste, versionierte Datei für alle Spieler**:
+`Assets/_Game/World/Kuestenplanet.bytes` (≈ 3,7 MB, Deflate), referenziert von `StarterEarth.asset` (`bakedWorld`) und damit im
+Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl **Planet Harvest → Welt → Küstenplanet neu backen**
+(`Editor/WorldBakeTool`, Batch: `-executeMethod PlanetHarvest.Editor.WorldBakeTool.BakeFromCommandLine`).
+
+- `Planets/CoastWorldGenerator` (rein, nur Bake und Tests): Entwurf als vorzeichenbehaftete Abstände und Höhenprofile –
+  Meer (⅓ der Oberfläche, Sichelbucht, Klippen, Strände, zwei Inseln, Hafenbecken), Bergsee zwischen Basaltwänden mit Buchten,
+  Ausläufer und Schleusengraben, Sporensee mit Landzunge, Wasserscheide, Landeplateau, Terrassen der Städte („Pads“ im lokalen
+  Kugelrahmen), Höhlen, Erzadern, Orte und Bauteilposen, Laufroute (Großkreis z = 0 mit Umweg um die Basis).
+- `Planets/BakedWorld`: Würfelkugel-Höhenkarte (6 × 641² Stützstellen, äquiangular, gemeinsame Kantenwerte, bilinear), Biom- und
+  Wasserkörperkarte (Becken, in das eine Richtung entwässert), Kapseln (Höhlen), orientierte Kisten (Sedimentpfropfen, Werkstatt),
+  Adern, Orte (`spawn`, `harbour.quay`, `locks.third`, `workshop.portal`, `observatory.relief`, `pump` …), Bauteile, Route,
+  gezählte feste Zellen. SHA-256 der Nutzdaten = **Basisversion** (`kueste-g1-…`), Teil des Weltschlüssels.
+- `EarthPlanetField(BakedWorld)`: dieselbe API wie der prozedurale Generator (der für Tests und alte Einstellungen bleibt).
+  Wasserkörper stehen in `Lakes` (0 = Bergsee/Pumpe, 1 = Sporensee, 2 = Meer) mit eigenem Pegel (`LevelOf`), `WaterBodyAt`
+  liefert das Becken. Steile Flächen (> ≈ 48°) zeigen Fels statt Rasenkante.
+- **Streaming** (`VoxelPlanet`, `EarthVoxelGrid`, `PlanetFarShell`): gemischte Chunks werden nur bei Bedarf gesampelt; ungesampelte
+  Chunks antworten aus dem Feld mit denselben Werten (Sampling ist ein Cache). Meshes und Collider gibt es nur im Umkreis von
+  104 m um Kamera, Spieler und registrierte Fokuspunkte (Partner-Avatar), aufgebaut nach Entfernung unter dem Frame-Budget,
+  Vorab-Sampling im Hintergrund; jenseits von +24 m werden Meshes, jenseits von +48 m unveränderte Samples freigegeben.
+  `EnsureLoadedAround` lädt synchron (Start, `EarthMining.Place` bei Teleport/Laden, Pumpe). Die Fernansicht ist eine
+  Kachelhülle aus der Höhenkarte (≈ 3,3-m-Raster, 0,45 m tiefer, ohne Collider); Kacheln innerhalb des fertig geladenen
+  Nahbereichs werden ausgeblendet. Abbau fern aller Spieler erscheint in der Fernansicht erst beim Näherkommen.
+- Deko und Bäume suchen ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
+  erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt).
+- **Städte** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus
+  `BlenderExports/FBX/Coast*`): Bauteile an ihren gebackenen Posen (lokal oben = radial), `COL_*`-Hilfskörper als MeshCollider,
+  Stadtgruppen unter 330 m Abstand aktiv. Das Sternwarten-Relief wird zur Laufzeit aus der Höhenkarte erzeugt (alte Uferlinie
+  = Sporensee + 1,4 m, gleiche Ausrichtung wie die Sichtöffnung), die Werkstatt hat eine Lampe.
+- Wasser: `WaterSurfaces` baut die Flächen aus der Wasserkarte; `TryWaterDepth` fragt das Becken der Richtung und dessen Pegel
+  ab. Nur der Bergsee (Index 0) hat einen Pumpvorrat; `PumpStation.Basin` ist das Becken vor dem Einlass, das Meer bleibt fest.
+- Spielstände: Schema unverändert (v14); der Weltschlüssel `earth-starter/base/<Basisversion>` bindet sie an die Grundwelt.
+  Stände einer anderen Basis werden mit `save.otherBase` abgelehnt, die Datei bleibt. Positionsplausibilität jetzt 2 km
+  (`MinerSnapshot.MaxPoseDistance`; vorher 200 m, hätte auf r 340 m Speichern, Koop-Posen und Fahrzeuge abgelehnt).
 
 ## Space Elevator v4: Plattform, Ports, Absenken
 
@@ -111,10 +152,18 @@ der ein Material verlangt, oder Entdeckung im Rucksack) für Container, Erzliste
 Koop: Gast sendet `unload`, `load`, `ship` (Material oder −1 = Auftrag), `autoship`; der Host prüft Nähe (Trichter bzw.
 Plattform) und Freischaltung mit denselben Funktionen und synchronisiert den Frachtzustand. Spielstand Version 8.
 
+## Schwimmen, Fähigkeiten, Minispiele
+
+`EarthLandscape.TryWaterDepth` ist die einzige Wasserabfrage (Becken + Pegel, Bergsee mit Pumpstand);
+`RadialPlayer.Water` nutzt sie für den Schwimmzustand. `Progression/SkillTree` (rein): `SkillCatalog` (Index ist Save-
+und Netzformat, nur anhängen) und `SkillSet` je Spieler in `ToolUpgrades.Skills`; Effekte wirken über `ToolUpgrades`
+(Kapazität, Tempo, Radius), `RadialPlayer` (Bewegung) und `EarthMining` (Reichweite, Aktionen). Spielstand v14,
+Koop-Absichten `skill`, `skill_unload`. `Station/Minigames` (rein) mit `UI/MinigameView`; ohne Spielstand und Netz.
+
 ## Hotbar (Player)
 
-`Player/Hotbar` (rein) setzt die Kacheln aus Besitz und Freischaltung zusammen: Werkzeuge, Restscanner, Gebäude (nie
-Materialien). `FieldEquipment` hält Auswahl und Handmodelle, `EarthMining.UseHotbar` führt aus (ausrüsten, scannen,
+`Player/Hotbar` (rein) setzt die Kacheln aus Besitz und Freischaltung zusammen: Werkzeuge, Bauwerkzeug (immer),
+Restscanner, Gebäude-Abkürzungen (nie Materialien); höchstens 10 Kacheln (Tasten 1–9, 0). `FieldEquipment` hält Auswahl und Handmodelle, `EarthMining.UseHotbar` führt aus (ausrüsten, scannen,
 Baumodus über `BuildPlanner`).
 
 ## UI
@@ -128,6 +177,69 @@ aktive Pille cyan, Fortschritt orange, Pips): `InventoryScreen` (vier Reiter, Ra
 eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu` (Terminal), `BankMenu`. HUD-Bausteine: `OreList`
 (freigeschaltete Rohstoffe, ab 7 zweispaltig), `HotbarView` (HUD und Inventar). Icons kommen aus `IconLibrary`
 (`Editor/IconBaker` rendert sie aus den Blender-Modellen), Rückfall `IconKit`.
+
+## Großabbau, Dynamit, Unterwelt und Finale (Stand 01.12.2026)
+
+- **Großabbau:** `Mining/ExcavationJob` (reine Logik: Kapsel/Kugel in Zellkoordinaten, Ziel-Inventar, Schutzprädikat,
+  optionaler Überlauf) und `Mining/ExcavationScheduler` (an `VoxelPlanet`, nur Host/Solo): ein gemeinsames Budget von
+  1,5 ms / 60 000 Arbeitseinheiten pro Frame, reihum über bis zu 64 Aufträge; die Chunks eines Auftrags werden beim
+  Einreihen im Hintergrund gesampelt. Überlauf geht mit `ExcavationScheduler.DeliverAll` direkt in den Orbit.
+  Neue große Abbauwerkzeuge nutzen ausschließlich diesen Weg, nie eine eigene Schleife über `TryMine`.
+- **Meshing/Collider:** `VoxelPlanet.Flush` verwirft ferne Änderungen ohne Meshing, baut die nächsten Chunks zuerst und
+  kocht Collider per `Physics.BakeMesh` auf Worker-Threads, während der Hauptthread den nächsten Chunk vernetzt; alle
+  Collider sind vor dem Ende des Flush zugewiesen.
+- **Koop:** Updates mit mehr als `ExpeditionCrew.BulkCells` (256) Zellen tragen ein `ChunkDeltaCodec`-Delta im Feld
+  `terrain` statt der Zellliste. `Capture(full)` ruft vorher `Excavations.CompleteAll()`.
+- **Dynamit:** `Player/Consumables` (Vorrat, Kauf, Sprengladungs-Stufe, Spielstand v15) und `Mining/DynamiteCharge`
+  (gepoolt, radiale Ballistik, Lunte, Sprengauftrag in den Rucksack des Werfers).
+- **Unterwelt:** `UnderworldPlan` (gemeinsam für Bake und prozedurales Feld) legt Höhlensysteme, Dome, Ruinen und die
+  Herzkammer an; Deko über `PlanetDecoration.ScatterUnderground`.
+- **Planetenherz:** `MaterialId.PlanetHeart` (14), Radius `EarthPlanetField.PlanetHeartRadius` (10 m): fest, nicht
+  abbaubar (`VoxelData.TryRemove`), nicht in `InitialCount`. Eigene leuchtende Terrainschicht.
+- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) → `EarthMining.StartFinale` → Paket
+  `finale` an den Gast, `UI/FinaleCutscene` nach `Progression/FinaleSequence`, danach `EndingScreen`. Flag `finaleDone`
+  im Spielstand verhindert eine Wiederholung beim Laden.
+
+## Großmaschinen: Abbaufahrzeuge und Großroboter
+
+Beide graben ausschließlich über `Mining/ExcavationScheduler` (gemeinsames Budget pro Frame, nur Host/Solo); jede
+entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trichter gebucht, geschützte Zellen
+(`EarthMining.IsFoundation`) bleiben. Entladen nur an angeschlossenen Sammeltrichtern (`BeamNetwork.Feed`).
+
+- **Fahrzeuge** (`VehicleKind.GiantDrill` = Riesenbohrer, `BucketWheel` = Schaufelradbagger; `VehicleSpec.Heavy`):
+  `Vehicles/HeavyVehicleDriver` fährt kinematisch (kein Rigidbody), oben = weg vom Planetenzentrum, Bodenfolge über
+  Voxelstrahlen (`VoxelPlanet.TryVoxelRay`, sieht frisch gegrabene Zellen sofort), ohne Boden Fall entlang der
+  Schwerkraft. Alle 0,25 s eine Kapsel: Riesenbohrer = Röhre r 4 m entlang der geneigten Fahrtrichtung (Sohle auf
+  Kettenhöhe), Schaufelradbagger = liegender Zylinder r 7 m quer zur Fahrt auf einer festen Abbausohle (Kugelradius).
+  Der Fahrer sitzt kinematisch auf dem Dach (`RadialPlayer.Seated`), Third-Person-Kamera; Fahrzeug ist Streaming-Fokus.
+  Koop: Gast sendet `vehicle_drive` (Achsen + Grabflag), der Host simuliert; Pose und Laderaum kommen über den Snapshot.
+- **Großroboter** (`Machines/GiantRobot` rein, `GiantRobotFleet` Szene, bis 6): Arbeitsbereich bis 64 × 64 × 32
+  (`RobotWorkArea` mit `RobotClass`, Grenzen je Klasse), Abbau in Kapsel-Strichen (r 3 m, Raster 4 m) schichtweise von oben,
+  ein Strich = ein Job; voller Trichter wartet, derselbe Strich läuft nach dem Entladen weiter. Werte in `GiantRobotSpec`
+  (Code statt Asset). Platzierung im Baumodus (H, `BuildChoice.GiantRobot`, `PlaceableKind.GiantRobot`); Koop-Absichten
+  `giant_robot_place`, `giant_robot_toggle`.
+- **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
+  beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
+
+## Grafik-Überarbeitung (Dezember 2026)
+
+Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert (Entscheidungen #109–#113).
+
+- **Licht:** `PlanetAtmosphere.UpdateView` (aus `EarthLandscape.RefreshView`, jedes Frame) stellt die Sonne für die Kamera
+  auf 42° Höhe im lokalen Rahmen und schreibt die Globals `_PH_PlanetCenter`, `_PH_SkyAmbient`, `_PH_GroundAmbient`,
+  `_PH_ShadowTint`. `Art/Shaders/PlanetToon.hlsl` liefert `PlanetToonLightFull` (Hemisphären-Ambient entlang der Radiale,
+  SSAO, Specular für Metall/Messing/Glas) für Gelände, Modelle und Gras. `PlanetDepth.hlsl` ergänzt DepthOnly/DepthNormals
+  (Tiefentextur für Wasser, Normalen für SSAO). Post-Processing (`Art/PostEffects`) zur Laufzeit.
+- **Modelle:** `Field Finish` liest Vertex-Alpha (AO) und UV1 (Materialklasse + 1, Kantenmaske); beides backt
+  `BlenderExports/Scripts/ph_kit2.py` vor jedem Export. Kopien der Overhaul-Skripte in `Tools/Blender/overhaul/`.
+- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen.
+- **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
+- **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
+  Streuung als reine Logik in `Planets/GrassField` (`GrassFieldTests`). Ausschluss unter statischen Kollidern, Daten weit
+  hinter dem Spieler werden freigegeben.
+- **Vergleich:** `Editor/VisualCompareRunner` rendert Presets aus `Docs/Art/Vergleich/ansichten.json` (Ortsrahmen oder
+  Schaugrube `Core/ShowcaseScenario`, Entwicklersitzung) als `vorher`/`nachher` und setzt Streifen
+  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`.
 
 ## Weitere Entwicklungsrichtung
 

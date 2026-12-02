@@ -69,6 +69,10 @@ namespace PlanetHarvest.Art
         [Tooltip("Aus den Modellen gebackene Icons (Editor/IconBaker).")]
         [SerializeField] private UI.IconLibrary icons;
 
+        [Tooltip("Küstenstädte (Hafen, Schleusen, Hochstadt) nach Modellname.")]
+        [SerializeField] private CoastModelSet coast;
+        public CoastModelSet Coast => coast;
+
         public RuntimeAnimatorController CrewController => crewController;
         public UI.IconLibrary Icons => icons;
 

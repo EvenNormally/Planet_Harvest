@@ -77,6 +77,8 @@ namespace PlanetHarvest.UI
         {
             HotbarKind.Tool => Tool(entry.Tool),
             HotbarKind.Scanner => Scanner,
+            HotbarKind.BuildTool => IconKit.Get(Icon.Machine),
+            HotbarKind.Consumable => IconKit.Get(Icon.Dynamite),
             _ => Building(entry.Building, hopperBuilt)
         };
     }

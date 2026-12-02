@@ -220,19 +220,22 @@ namespace PlanetHarvest.Tests
                 Hotbar.Compose(tools, scanner, beam, robot, entries);
                 Assert.LessOrEqual(entries.Count, Hotbar.MaxSlots);
                 Assert.AreEqual(HotbarKind.Tool, entries[0].Kind, "Slot 1 is always the starting tool.");
-                int buildings = 0;
+                int buildings = 0, buildTools = 0;
                 foreach (var entry in entries)
                 {
-                    Assert.IsTrue(entry.Kind == HotbarKind.Tool || entry.Kind == HotbarKind.Scanner || entry.Kind == HotbarKind.Building);
+                    Assert.IsTrue(entry.Kind == HotbarKind.Tool || entry.Kind == HotbarKind.Scanner || entry.Kind == HotbarKind.Building
+                        || entry.Kind == HotbarKind.BuildTool);
+                    if (entry.Kind == HotbarKind.BuildTool) buildTools++;
                     if (entry.Kind == HotbarKind.Tool) Assert.IsTrue(tools.Owns(entry.Tool));
                     if (entry.Kind == HotbarKind.Building) buildings++;
                 }
                 Assert.AreEqual((beam ? 1 : 0) + (robot ? 1 : 0), buildings, "Locked buildings are not shown.");
+                Assert.AreEqual(1, buildTools, "Every campaign carries the build tool (ENTSCHEIDUNGEN.md #87).");
             }
             tools.Restore(MiningTools.AllOwned, MiningTool.Drill);
             Hotbar.Compose(tools, true, true, true, entries);
-            Assert.AreEqual(9, entries.Count);
-            Assert.AreEqual(BuildChoice.Robot, entries[8].Building);
+            Assert.AreEqual(10, entries.Count, "6 tools, build tool, scanner, 2 building shortcuts");
+            Assert.AreEqual(BuildChoice.Robot, entries[9].Building);
         }
 
         [Test]

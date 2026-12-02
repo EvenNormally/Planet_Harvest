@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PlanetHarvest.Planets.Placement
 {
     /// <summary>Everything the player or the game places on the planet.</summary>
-    public enum PlaceableKind { ElevatorBase, TeleportPad, Pump, BeamHopper, TractorMast, DrillRobot, Vehicle, Landmark, Container }
+    public enum PlaceableKind { ElevatorBase, TeleportPad, Pump, BeamHopper, TractorMast, DrillRobot, Vehicle, Landmark, Container, GiantRobot }
 
     /// <summary>
     /// Footprints and rules per placeable type. Field initialisers are the shipped defaults, so a missing asset
@@ -39,6 +39,11 @@ namespace PlanetHarvest.Planets.Placement
             new Vector2(1.6f, 1.5f), maxSlope: 32, maxFoundation: 5, clearance: 0, sink: .08f, bodyHeight: 1.5f,
             underground: UndergroundRule.KeepWithSupports);
 
+        // Giant mining robot (Großmaschinen): large body, no foundation, the ground under it is dug away later.
+        [SerializeField] private PlacementFootprint giantRobot = new PlacementFootprint("Großroboter", FootprintShape.Rectangle,
+            new Vector2(7f, 7f), maxSlope: 30, maxFoundation: 2.5f, foundation: false, clearance: 30, sink: .15f,
+            bodyHeight: 8, underground: UndergroundRule.Remove);
+
         public PlacementFootprint Footprint(PlaceableKind kind) => kind switch
         {
             PlaceableKind.ElevatorBase => elevatorBase,
@@ -48,6 +53,9 @@ namespace PlanetHarvest.Planets.Placement
             PlaceableKind.TractorMast => tractorMast,
             PlaceableKind.DrillRobot => drillRobot,
             PlaceableKind.Vehicle => vehicle,
+            PlaceableKind.GiantRobot => giantRobot ?? new PlacementFootprint("Großroboter", FootprintShape.Rectangle,
+                new Vector2(7f, 7f), maxSlope: 30, maxFoundation: 2.5f, foundation: false, clearance: 30, sink: .15f,
+                bodyHeight: 8, underground: UndergroundRule.Remove),
             PlaceableKind.Container => container ?? new PlacementFootprint("Materialcontainer", FootprintShape.Rectangle,
                 new Vector2(1.6f, 1.5f), maxSlope: 32, maxFoundation: 5, clearance: 0, sink: .08f, bodyHeight: 1.5f,
                 underground: UndergroundRule.KeepWithSupports),

@@ -19,6 +19,9 @@ namespace PlanetHarvest.Tests
 {
     public class ExpeditionTests
     {
+        /// <summary>Solid core shell above the planet heart, crossing chunk borders at x = 0 and z = 0.</summary>
+        private static readonly Vector3Int CoreShell = new Vector3Int(0, 24, 0);
+
         [UnityTest]
         public IEnumerator MidFlightSaveRestoresCraterPacksAndExactlyOnePayment()
         {
@@ -27,11 +30,12 @@ namespace PlanetHarvest.Tests
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var moon = miner.Planet;
             var changes = new List<Vector3Int>();
-            DrillStroke.Cut(moon, miner.Inventory, Vector3Int.zero, Vector3.forward, DrillProfile.Bore, 1, _ => false, changes);
+            // The centre is the indestructible planet heart (ENTSCHEIDUNGEN.md #108): drill in the minable core shell.
+            DrillStroke.Cut(moon, miner.Inventory, CoreShell, Vector3.forward, DrillProfile.Bore, 1, _ => false, changes);
             Assert.Greater(changes.Count, 1);
             var saved = changes.ToArray();
             var cargo = miner.Elevator.Freight;
-            // Generator 4 puts core material at the centre: ship whatever the bore yielded most of.
+            // The core shell is core material: ship whatever the bore yielded most of.
             var shipped = MaterialId.Stone;
             foreach (var spec in cargo.Program.Materials)
                 if (miner.Inventory.AmountOf(spec.Id) > miner.Inventory.AmountOf(shipped)) shipped = spec.Id;
@@ -45,7 +49,7 @@ namespace PlanetHarvest.Tests
             {
                 miner.Crew.Save(path);
                 Assert.IsTrue(File.Exists(path), miner.Crew.Status);
-                DrillStroke.Cut(moon, miner.Inventory, Vector3Int.left * 7, Vector3.up, DrillProfile.Disc, 1, _ => false, changes);
+                DrillStroke.Cut(moon, miner.Inventory, CoreShell + Vector3Int.left * 7, Vector3.up, DrillProfile.Disc, 1, _ => false, changes);
                 Assert.IsNotEmpty(changes);
                 cargo.Advance(10);
                 miner.Crew.Load(path);
@@ -84,7 +88,7 @@ namespace PlanetHarvest.Tests
             for (int x = -16; x < 16; x += 3)
             for (int z = -12; z < 12; z += 3)
             {
-                var contact = new Vector3Int(x,0,z);
+                var contact = CoreShell + new Vector3Int(x, 0, z);
                 DrillStroke.Cut(moon, a, contact, Vector3.up, DrillProfile.Bowl, 1, _ => false, changes);
                 DrillStroke.Cut(moon, b, contact, Vector3.right, DrillProfile.Bore, 1, _ => false, changes);
                 Assert.IsEmpty(changes, "A second command on the removed sample minted material.");

@@ -37,7 +37,9 @@ namespace PlanetHarvest.Tests
                 UI.Localization.Text("place.blocked") }, reason, "Base zone refuses the robot");
 
             Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
-            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, 40));
+            // Streamed world: load the far side before probing it with physics (the game streams round the player).
+            moon.EnsureLoadedAround(moon.transform.position + down * moon.Earth.Radius, 24);
+            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, moon.Earth.Extent));
             long credits = freight.Credits;
             Assert.IsTrue(unit.TryPlace(ground.point, out reason), reason);
             Assert.AreEqual(credits - unit.Settings.Price, freight.Credits);

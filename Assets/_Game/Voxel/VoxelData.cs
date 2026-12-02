@@ -21,7 +21,13 @@ namespace PlanetHarvest.Voxel
         private readonly int initialCount;
         private readonly EarthVoxelGrid earth;
         private int removedCount;
+        /// <summary>
+        /// Minable solid cells of the untouched planet. The indestructible planet heart is not part of it, so mining
+        /// everything (RemovedCount == InitialCount) is reachable.
+        /// </summary>
         public int InitialCount => initialCount;
+        /// <summary>Same as <see cref="InitialCount"/>: the planet volume that can be mined (heart excluded).</summary>
+        public int MinableInitialCount => initialCount;
         public int SolidCount => initialCount - removedCount;
         public int RemovedCount => removedCount;
         public int Radius { get; }
@@ -86,11 +92,31 @@ namespace PlanetHarvest.Voxel
 
         public bool SupportsChunkSearch => earth != null;
 
+        /// <summary>Baked worlds stream their chunks (lazy sampling, meshes near the focus points only).</summary>
+        public bool Streaming => earth != null && earth.Lazy;
+
+        /// <summary>Cheap pre-test for streaming: the chunk crosses the surface or a cave, or holds mined cells.</summary>
+        public bool MayHoldSurface(Vector3Int key) => earth != null && earth.MayHoldSurface(key);
+
+        /// <summary>Samples chunks on all cores (thread-safe; earth planets only).</summary>
+        public void Prefetch(IReadOnlyList<Vector3Int> keys) => earth?.Prefetch(keys);
+
+        /// <summary>Releases the sample cache of unmined chunks matching the predicate.</summary>
+        public void ReleaseWhere(Predicate<Vector3Int> far) => earth?.ReleaseWhere(far);
+
         public bool IsRemoved(Vector3Int cell) => earth != null ? earth.IsRemoved(cell) : removed.Contains(cell);
 
+        /// <summary>
+        /// True for a cell of the untouched planet that can be mined (and so may appear in a mined delta). Cells of the
+        /// indestructible heart are solid (<see cref="IsSolid"/>) but never originally minable, so saves and network
+        /// deltas naming them are rejected.
+        /// </summary>
         public bool IsOriginalSolid(Vector3Int cell) => earth != null
-            ? earth.MaterialAt(cell) != MaterialId.None
+            ? !earth.IsHeart(cell) && earth.MaterialAt(cell) != MaterialId.None
             : ((Vector3)cell + Vector3.one * 0.5f).sqrMagnitude <= Radius * Radius;
+
+        /// <summary>True for a cell of the indestructible planet heart (earth planets; never on the test sphere).</summary>
+        public bool IsHeart(Vector3Int cell) => earth != null && earth.IsHeart(cell);
         // The Earth grid mirrors every removal in its chunk data, so both queries skip the set there.
         public bool IsSolid(Vector3Int cell) => earth != null
             ? earth.IsSolid(cell)
@@ -111,6 +137,8 @@ namespace PlanetHarvest.Voxel
         internal bool TryRemove(Vector3Int cell, out MaterialId material)
         {
             material = MaterialAt(cell);
+            // Hard rule for every removal path (tools, robots, explosives, saves, network): the heart stays.
+            if (material == MaterialId.PlanetHeart) { material = MaterialId.None; return false; }
             if (material == MaterialId.None) return false;
             if (earth != null) earth.SetRemoved(cell, true);
             else removed.Add(cell);

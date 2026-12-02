@@ -116,7 +116,29 @@ namespace PlanetHarvest.Tests
                 }
             }
             Assert.Greater(edges.Count, 1000);
-            foreach (int balance in edges.Values) Assert.AreEqual(0, balance, "Open terrain edge");
+            // Streamed worlds mesh only the near range: edges at its outer rim (towards chunks that are not meshed yet)
+            // are open by design and covered by the far view. Every edge between meshed chunks must close.
+            bool Inner(Vector3 a, Vector3 b)
+            {
+                if (!planet.Streaming) return true;
+                var key = Voxel.VoxelData.ChunkOf(Vector3Int.FloorToInt((a + b) * .5f), planet.Data.CellsPerChunk);
+                for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    var k = key + new Vector3Int(x, y, z);
+                    if (planet.Data.MayHoldSurface(k) && !planet.HasChunkMesh(k)) return false;
+                }
+                return true;
+            }
+            int inner = 0;
+            foreach (var pair in edges)
+            {
+                if (!Inner(pair.Key.Item1, pair.Key.Item2)) continue;
+                inner++;
+                Assert.AreEqual(0, pair.Value, "Open terrain edge");
+            }
+            Assert.Greater(inner, 1000, "edges between meshed chunks");
         }
     }
 }

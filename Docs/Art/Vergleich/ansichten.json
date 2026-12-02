@@ -1,0 +1,137 @@
+{
+ "presets": [
+  {
+   "name": "hafen",
+   "title": "Ansicht 1 · Hafentor, Kaitreppe, Uferwasser, Gras",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.towers",
+   "eye": {
+    "x": 14,
+    "y": -1.3,
+    "z": 25
+   },
+   "target": {
+    "x": -6,
+    "y": -3,
+    "z": 18
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "grube",
+   "title": "Ansicht 2 · Schaufelradbagger vor geschichteter Grubenwand",
+   "reference": "Docs/Art/Referenzen/Referenz_Bergbau.png",
+   "frame": "pit",
+   "site": "",
+   "eye": {
+    "x": 25,
+    "y": 0,
+    "z": -43
+   },
+   "target": {
+    "x": 33,
+    "y": -13,
+    "z": 2
+   },
+   "fov": 60,
+   "eyeHeight": 1.9
+  },
+  {
+   "name": "grube_erhoeht",
+   "title": "Ansicht 2b · Grube von der Anhöhe (wie Referenz)",
+   "reference": "Docs/Art/Referenzen/Referenz_Bergbau.png",
+   "frame": "pit",
+   "site": "",
+   "eye": {
+    "x": 16,
+    "y": 0,
+    "z": -58
+   },
+   "target": {
+    "x": 32,
+    "y": -14,
+    "z": 4
+   },
+   "fov": 60,
+   "eyeHeight": 14
+  },
+  {
+   "name": "hafen_treppe",
+   "title": "Ansicht 1b · Kaitreppe ins Wasser mit Hafenturm (nur Nachher, zusätzliche Wasseransicht)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.towers",
+   "eye": {
+    "x": 18,
+    "y": -1.3,
+    "z": 27.2
+   },
+   "target": {
+    "x": -4,
+    "y": -3.6,
+    "z": 25.5
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "schleuse",
+   "title": "Übrige Welt · Schleusenstadt (nur Nachher; Vorher: Docs/Reports/Screenshots/Kuestenplanet/03_Dritte_Schleuse.png)",
+   "reference": "Docs/Art/Kuestenplanet/03-Schleusenstadt.png",
+   "frame": "site",
+   "site": "locks.view",
+   "eye": {
+    "x": 0,
+    "y": 1.9,
+    "z": 0
+   },
+   "target": {
+    "x": 0,
+    "y": -4,
+    "z": 20
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "hochstadt",
+   "title": "Übrige Welt · Hochstadt-Gasse (nur Nachher; Vorher: Docs/Reports/Screenshots/Kuestenplanet/06_Hochstadt_Gasse.png)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "hightown.alley",
+   "eye": {
+    "x": 0,
+    "y": 0,
+    "z": -3
+   },
+   "target": {
+    "x": 0,
+    "y": -1,
+    "z": 20
+   },
+   "fov": 60,
+   "eyeHeight": 1.9
+  },
+  {
+   "name": "hafen_wasser",
+   "title": "Ansicht 1c · Kaitreppe von oben: Stufen unter Wasser, Kaustik, Schaumkanten (nur Nachher)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.towers",
+   "eye": {
+    "x": -4.8,
+    "y": -1.2,
+    "z": 29.2
+   },
+   "target": {
+    "x": 1.5,
+    "y": -5.6,
+    "z": 29.4
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  }
+ ]
+}

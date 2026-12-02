@@ -20,8 +20,13 @@ namespace PlanetHarvest.Station
         /// <summary>Orbit height above the mean surface (prototype: 150 m from the centre of the 48-m planet = 102 m).</summary>
         public const float OrbitAltitude = 150;
         /// <summary>Orbit radius from the planet centre: planet radius plus <see cref="OrbitAltitude"/> (270 m on the large planet).</summary>
-        public float OrbitRadius => (planet && planet.Earth != null ? planet.Earth.Radius : 48) + OrbitAltitude;
+        /// <remarks>Measured from the landing ground (the coast planet's plateau is 10 m above its radius), so the tether
+        /// on the platform keeps the same clearance to the orbit as before.</remarks>
+        public float OrbitRadius => (planet && planet.Earth != null ? planet.Earth.SurfaceRadius(planet.Earth.SpawnDirection) : 48) + OrbitAltitude;
         public static readonly Vector3 PadLocal = new Vector3(0, 0, -5), BankLocal = new Vector3(0, 0, 5);
+        /// <summary>The two arcade machines aboard (station-local), each facing the open deck.</summary>
+        public static readonly Vector3 ScrapballLocal = new Vector3(-5.2f, 0, -2.4f), CargoSorterLocal = new Vector3(5.2f, 0, -3.2f);
+        public const float MinigameReach = 2.6f;
         private VoxelPlanet planet;
         private EarthFreight freight;
         private Rigidbody body;
@@ -155,6 +160,40 @@ namespace PlanetHarvest.Station
             bankScreen.text = "<b>UPGRADE-BANK</b>\nE · Werkzeuge, Upgrades,\nFahrzeuge und Maschinen";
             SpawnCrew(models);
             SpawnHarvester(models);
+            Arcade("Minispiel:Schrottball", ScrapballLocal, "SCHROTTBALL\nE · Schwerelos werfen", new Color(.98f, .6f, .16f));
+            Arcade("Minispiel:Frachtsortierer", CargoSorterLocal, "FRACHTAMT 7-B\nE · Formulare stempeln", new Color(.38f, .84f, .68f));
+        }
+
+        /// <summary>A simple cabinet with a sign; its forward points to the deck centre.</summary>
+        private void Arcade(string name, Vector3 local, string label, Color colour)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(transform, false);
+            root.localPosition = local;
+            root.localRotation = Quaternion.LookRotation(new Vector3(-local.x, 0, -local.z).normalized, Vector3.up);
+            var box = root.gameObject.AddComponent<BoxCollider>();
+            box.center = Vector3.up * .8f;
+            box.size = new Vector3(1.1f, 1.6f, .7f);
+            FieldProps.Part(root, "Gehäuse", PrimitiveType.Cube, Vector3.up * .7f, new Vector3(1, 1.4f, .6f), colour, finish);
+            FieldProps.Part(root, "Bildschirm", PrimitiveType.Cube, new Vector3(0, 1.25f, .31f), new Vector3(.8f, .45f, .04f),
+                new Color(.1f, .14f, .26f), finish);
+            var sign = new GameObject("Schild").AddComponent<TextMeshPro>();
+            sign.transform.SetParent(root, false);
+            sign.transform.localPosition = new Vector3(0, 1.95f, .1f);
+            sign.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            sign.rectTransform.sizeDelta = new Vector2(2.2f, .7f);
+            sign.fontSize = 1.4f;
+            sign.alignment = TextAlignmentOptions.Center;
+            sign.color = new Color(.85f, 1f, .95f);
+            sign.text = label;
+        }
+
+        /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>
+        public static int ArcadeAt(Vector3 local)
+        {
+            local.y = 0;
+            if ((local - ScrapballLocal).sqrMagnitude < MinigameReach * MinigameReach) return 1;
+            return (local - CargoSorterLocal).sqrMagnitude < MinigameReach * MinigameReach ? 2 : 0;
         }
 
         private TextMeshPro Text(string label, Vector3 local, float size, Vector2 box)

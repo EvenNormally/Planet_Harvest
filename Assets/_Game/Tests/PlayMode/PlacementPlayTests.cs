@@ -80,7 +80,9 @@ namespace PlanetHarvest.Tests
             var placement = miner.Placement;
             var planet = miner.Planet.transform;
             Vector3 centre = planet.TransformPoint(miner.Planet.Earth.CrystalCave);
-            Vector3 down = planet.TransformDirection(-EarthPlanetField.CrystalDirection);
+            Vector3 down = planet.TransformDirection(-miner.Planet.Earth.CrystalUp);
+            // Streamed world: the crystal cave is far from the base; load it like a player arriving there would.
+            miner.Planet.EnsureLoadedAround(centre, 24);
             // Floor of the crystal cave, away from the open shaft: a roof is above it.
             Vector3 side = Vector3.Cross(down, Vector3.right).normalized;
             Vector3 aim = (down + side * .7f).normalized;

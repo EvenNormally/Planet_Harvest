@@ -7,7 +7,7 @@ namespace PlanetHarvest.UI
     /// <summary>Flat cartoon icons, deliberately not copies of the 3D models (see Paket 5).</summary>
     public enum Icon
     {
-        Credits, Gem, Drill, Laser, Glove, Trunk, Plasma, Rotor, Radius, Speed, Backpack, Bike, Hauler, Machine, Teleport, Lock, Star
+        Credits, Gem, Drill, Laser, Glove, Trunk, Plasma, Rotor, Radius, Speed, Backpack, Bike, Hauler, Machine, Teleport, Lock, Star, Dynamite
     }
 
     /// <summary>
@@ -76,6 +76,7 @@ namespace PlanetHarvest.UI
             Icon.Backpack => new Color32(255, 150, 80, 255), Icon.Bike => new Color32(80, 210, 220, 255),
             Icon.Hauler => new Color32(200, 160, 255, 255), Icon.Machine => new Color32(255, 180, 80, 255),
             Icon.Teleport => new Color32(180, 120, 255, 255), Icon.Lock => new Color32(170, 176, 210, 255),
+            Icon.Dynamite => new Color32(235, 64, 52, 255),
             _ => new Color32(255, 230, 120, 255)
         };
 
@@ -182,6 +183,15 @@ namespace PlanetHarvest.UI
                 case Icon.Teleport:
                     return Union(Cut(Box(p, new Vector2(0, -.55f), new Vector2(.75f, .16f), .15f), Box(p, new Vector2(0, -.55f), new Vector2(.5f, .02f))),
                         Cut(Circle(p, new Vector2(0, .2f), .5f), Circle(p, new Vector2(0, .2f), .34f)));
+                case Icon.Dynamite:
+                {
+                    // Two tilted sticks with a fuse and a spark.
+                    var q = Rotate(p, -20);
+                    float sticks = Union(Box(q, new Vector2(-.2f, -.12f), new Vector2(.17f, .58f), .1f),
+                        Box(q, new Vector2(.2f, -.12f), new Vector2(.17f, .58f), .1f));
+                    float fuse = Box(q, new Vector2(.2f, .58f), new Vector2(.04f, .16f), .03f);
+                    return Union(Union(sticks, fuse), Circle(q, new Vector2(.24f, .8f), .12f));
+                }
                 case Icon.Lock:
                     return Union(Box(p, new Vector2(0, -.25f), new Vector2(.55f, .42f), .14f), Cut(Circle(p, new Vector2(0, .3f), .4f), Circle(p, new Vector2(0, .3f), .22f)));
                 default:

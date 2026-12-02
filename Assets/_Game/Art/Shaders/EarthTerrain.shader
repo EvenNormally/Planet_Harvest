@@ -1,6 +1,6 @@
 Shader "Planet Harvest/Earth Terrain"
 {
-    // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = burial depth (0..8 m), b = surface biome / 16.
+    // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = sqrt(burial depth / 220 m), b = surface biome / 16.
     Properties
     {
         _Layer ("Layer (soil, stone, ore)", Float) = 0
@@ -29,6 +29,7 @@ Shader "Planet Harvest/Earth Terrain"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Assets/_Game/Art/Shaders/PlanetToon.hlsl"
 
@@ -64,52 +65,81 @@ Shader "Planet Harvest/Earth Terrain"
                             lerp(lerp(Hash(i + float3(0,0,1)), Hash(i + float3(1,0,1)), f.x), lerp(Hash(i + float3(0,1,1)), Hash(i + float3(1,1,1)), f.x), f.y), f.z);
             }
 
+            // Warm surface strata into cool deep rock (reference "Bergbau"): sRGB stops by burial depth in metres.
+            half3 DepthRamp(float depth)
+            {
+                half3 c = lerp(half3(0.86, 0.50, 0.25), half3(0.80, 0.42, 0.21), smoothstep(0, 4, depth));
+                c = lerp(c, half3(0.76, 0.52, 0.32), smoothstep(4, 12, depth));
+                c = lerp(c, half3(0.56, 0.44, 0.56), smoothstep(12, 26, depth));
+                c = lerp(c, half3(0.27, 0.45, 0.52), smoothstep(24, 48, depth));
+                c = lerp(c, half3(0.14, 0.32, 0.38), smoothstep(48, 110, depth));
+                return SRGBToLinear(c);
+            }
+
+            // Layer bands about 1.4 m high: lit top lip, darker underside, so terraces read as layered rock.
+            half Bands(float radius, float patch, float scale)
+            {
+                float band = frac(radius / scale + patch * 0.3);
+                return 1 + 0.16 * smoothstep(0.86, 0.95, band) - 0.13 * (1 - smoothstep(0.0, 0.22, band));
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 p = i.p;
                 float radius = length(p);
                 float patch = Noise(p * 0.18) * 0.65 + Noise(p * 0.55) * 0.35;
+                float fine = Noise(p * 3.7);
+                float depth = i.tint.y * i.tint.y * 220;
+                int biome = (int)round(i.tint.z * 16);
                 half3 color;
                 if (_Layer < 0.5)
                 {
-                    // Exposed soil: warm terracotta in concentric strata like a freshly cut crater.
-                    float stratum = frac(radius * 0.85 + patch * 0.35);
-                    color = lerp(_Ground.rgb, _Mark.rgb, smoothstep(0.45, 0.55, stratum));
-                    // Turf per surface biome (EarthPlanetField.SurfaceBiome): alien biomes wear alien colours.
-                    int biome = (int)round(i.tint.z * 16);
-                    half3 grassLow = SRGBToLinear(half3(0.33, 0.63, 0.20));
-                    half3 grassHigh = SRGBToLinear(half3(0.49, 0.77, 0.27));
-                    if (biome == 2) { grassLow = SRGBToLinear(half3(0.20, 0.52, 0.42)); grassHigh = SRGBToLinear(half3(0.34, 0.70, 0.52)); }
-                    else if (biome == 5) { grassLow = SRGBToLinear(half3(0.60, 0.50, 0.82)); grassHigh = SRGBToLinear(half3(0.86, 0.70, 0.96)); }
-                    else if (biome == 6) { grassLow = SRGBToLinear(half3(0.06, 0.38, 0.42)); grassHigh = SRGBToLinear(half3(0.18, 0.66, 0.62)); }
-                    else if (biome == 7) { grassLow = SRGBToLinear(half3(0.48, 0.16, 0.44)); grassHigh = SRGBToLinear(half3(0.76, 0.32, 0.62)); }
-                    else if (biome == 8) { grassLow = SRGBToLinear(half3(0.80, 0.50, 0.16)); grassHigh = SRGBToLinear(half3(0.96, 0.72, 0.30)); }
-                    half3 grass = lerp(grassLow, grassHigh, smoothstep(0.35, 0.7, patch));
-                    color = lerp(color, grass, saturate(i.tint.x));
+                    // Exposed soil: warm strata like a freshly cut terrace wall; beaches and the harbour shore are sand.
+                    color = DepthRamp(depth) * (0.92 + 0.12 * patch) * Bands(radius, patch, 1.15);
+                    if (biome == 4 && depth < 2.5)
+                        color = SRGBToLinear(lerp(half3(0.93, 0.80, 0.56), half3(0.98, 0.88, 0.66), patch)) * (0.95 + 0.08 * fine);
+                    // Turf per surface biome (EarthPlanetField.SurfaceBiome): yellow-green meadow, alien biomes tinted.
+                    half3 grassLow = half3(0.40, 0.60, 0.17), grassHigh = half3(0.66, 0.80, 0.25);
+                    if (biome == 1) { grassLow = half3(0.38, 0.62, 0.22); grassHigh = half3(0.62, 0.80, 0.30); }
+                    else if (biome == 2) { grassLow = half3(0.28, 0.60, 0.38); grassHigh = half3(0.50, 0.80, 0.46); }
+                    else if (biome == 5) { grassLow = half3(0.60, 0.50, 0.82); grassHigh = half3(0.86, 0.70, 0.96); }
+                    else if (biome == 6) { grassLow = half3(0.06, 0.38, 0.42); grassHigh = half3(0.18, 0.66, 0.62); }
+                    else if (biome == 7) { grassLow = half3(0.48, 0.16, 0.44); grassHigh = half3(0.76, 0.32, 0.62); }
+                    else if (biome == 8) { grassLow = half3(0.44, 0.62, 0.18); grassHigh = half3(0.66, 0.80, 0.27); }
+                    half3 grass = SRGBToLinear(lerp(grassLow, grassHigh, smoothstep(0.3, 0.75, patch)));
+                    grass *= 0.94 + 0.1 * fine;
+                    // Ragged turf lip over a band of dark red earth where the grass ends at a cut or slope.
+                    half turf = saturate(i.tint.x);
+                    half lip = smoothstep(0.42, 0.62, turf + (Noise(p * 1.9) - 0.5) * 0.45);
+                    half earth = smoothstep(0.02, 0.25, turf) * (1 - lip);
+                    color = lerp(color, SRGBToLinear(half3(0.62, 0.29, 0.17)) * (0.9 + 0.15 * fine), earth);
+                    color = lerp(color, grass, lip);
                 }
                 else if (_Layer < 1.5)
                 {
-                    // Layered rock: soft violet-grey bands with occasional warm sandstone seams.
-                    float stratum = frac(radius * 0.55 + 0.25 * patch);
-                    color = lerp(_Ground.rgb, _Mark.rgb, smoothstep(0.55, 0.62, stratum));
-                    color = lerp(color, SRGBToLinear(half3(0.80, 0.58, 0.42)), step(0.93, stratum) * 0.6);
+                    // Layered rock: the depth ramp, cooler and greyer than soil, banded with warm sandstone seams.
+                    color = lerp(DepthRamp(depth), _Ground.rgb, 0.35) * (0.9 + 0.16 * patch) * Bands(radius, patch, 1.4);
+                    float seam = frac(radius * 0.55 + 0.25 * patch);
+                    color = lerp(color, SRGBToLinear(half3(0.86, 0.62, 0.42)), step(0.94, seam) * 0.5);
+                    color *= 0.94 + 0.1 * fine;
                 }
                 else
                 {
                     // Ore: host rock speckled with bright, readable mineral facets.
                     float vein = Noise(p * 1.7 + 3.1);
-                    color = lerp(_Ground.rgb, _Mark.rgb, smoothstep(0.42, 0.5, vein));
+                    color = lerp(lerp(DepthRamp(depth), _Ground.rgb, 0.6), _Mark.rgb, smoothstep(0.42, 0.5, vein));
                 }
-                // Deeper material cools towards violet instead of turning muddy.
-                color = lerp(color, color * half3(0.55, 0.50, 0.78), saturate(i.tint.y));
                 half3 normalWS = normalize(i.normalWS);
-                half3 lit = PlanetToonLight(color, i.positionWS, normalWS);
+                half3 lit = PlanetToonLightFull(PlanetMatte(color), i.positionWS, normalWS, i.clip);
                 // Ore facets glow a little so they read in dark tunnels (art bible: emission only on crystals and devices).
-                if (_Layer > 1.5) lit += _Mark.rgb * 0.22 * smoothstep(0.5, 0.7, Noise(p * 1.7 + 3.1));
+                if (_Layer > 1.5) lit += _Mark.rgb * 0.28 * smoothstep(0.5, 0.7, Noise(p * 1.7 + 3.1));
+                // Planet heart (pattern alpha below 1): a slowly pulsing self-lit surface that bloom picks up.
+                if (_Mark.a < 0.99)
+                    lit += _Mark.rgb * (1 - _Mark.a) * 3 * (0.65 + 0.35 * sin(_Time.y * 1.7 + Noise(p * 0.35) * 6.2832));
                 // Glow marsh: faint bioluminescent speckles in the turf.
-                if (_Layer < 0.5 && (int)round(i.tint.z * 16) == 6)
+                if (_Layer < 0.5 && biome == 6)
                     lit += SRGBToLinear(half3(0.25, 0.95, 0.85)) * 0.35 * saturate(i.tint.x) * smoothstep(0.78, 0.86, Noise(p * 2.3));
-                lit = PlanetRim(lit, normalWS, i.positionWS, 0.10);
+                lit = PlanetRim(lit, normalWS, i.positionWS, 0.08);
                 return half4(MixFog(lit, i.fog), 1);
             }
             ENDHLSL
@@ -125,6 +155,29 @@ Shader "Planet Harvest/Earth Terrain"
             #pragma fragment PlanetShadowFrag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #include "Assets/_Game/Art/Shaders/PlanetShadowCaster.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R
+            HLSLPROGRAM
+            #pragma vertex PlanetDepthVert
+            #pragma fragment PlanetDepthFrag
+            #include "Assets/_Game/Art/Shaders/PlanetDepth.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex PlanetDepthVert
+            #pragma fragment PlanetDepthNormalsFrag
+            #include "Assets/_Game/Art/Shaders/PlanetDepth.hlsl"
             ENDHLSL
         }
     }

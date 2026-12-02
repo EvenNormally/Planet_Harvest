@@ -114,10 +114,13 @@ namespace PlanetHarvest.Machines
         public bool TryPlace(Vector3 worldTarget, out string reason, float yaw = 0, Vector3 normal = default,
             Vector3 viewer = default, float reach = 0)
         {
+            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
             var plan = Plan(worldTarget, yaw, normal, viewer, reach);
             if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
             if (!wallet.Spend(Settings.Price)) { reason = UI.Localization.Format("place.credits", Settings.Price); return false; }
-            Robot.Place(AreaAt(AreaCell(plan.Pose.position)));
+            // The robot stands as previewed: its facing is part of the confirmed pose (save and network data).
+            Robot.Place(AreaAt(AreaCell(plan.Pose.position)),
+                planet.transform.InverseTransformDirection(plan.Pose.rotation * Vector3.forward));
             areaRevision++;
             reason = null;
             return true;
@@ -125,7 +128,7 @@ namespace PlanetHarvest.Machines
 
         public bool TryRemove()
         {
-            if (!Robot.TryRemove()) return false;
+            if (Replica || !Robot.TryRemove()) return false;
             wallet.Refund(Settings.Price);
             areaRevision++;
             return true;
@@ -261,7 +264,8 @@ namespace PlanetHarvest.Machines
             float step = Time.deltaTime * 2.5f;
             bool moving = Vector3.Distance(body.position, target) > .05f;
             body.position = Vector3.MoveTowards(body.position, target, step);
-            body.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.TransformDirection(area.Forward), up), up);
+            Vector3 facing = Robot.Facing != Vector3.zero ? Robot.Facing : area.Forward;
+            body.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.TransformDirection(facing), up), up);
             shownRevision = Robot.Revision;
             bool working = Robot.State == RobotState.Working;
             if (moving || working) walk += Time.deltaTime * (moving ? 9 : 3);

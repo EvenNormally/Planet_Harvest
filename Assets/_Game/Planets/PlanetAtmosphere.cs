@@ -4,17 +4,40 @@ using UnityEngine.Rendering;
 namespace PlanetHarvest.Planets
 {
     /// <summary>
-    /// Light, ambient and haze of the starter planet (Docs/Art/ART_BIBLE.md). Applied at runtime so the scene
-    /// file stays untouched. The ambient is flat on purpose: on a sphere there is no global "up" for a gradient.
+    /// Light, ambient and haze of the planet (Docs/Art/ART_BIBLE.md, visual overhaul 2026-12). Applied at runtime so the
+    /// scene file stays untouched.
+    /// <list type="bullet">
+    /// <item>Local sun: on the surface the sun stands at a fixed afternoon elevation and azimuth in the frame of the
+    /// viewer's own radial (north = planet axis projected), so every place looks like the references and no side of the
+    /// planet lies in permanent shade. Purely visual, per client. In orbit and aboard the station the scene sun stays.</item>
+    /// <item>Radial hemisphere ambient: the toon shaders light normals that face the local sky with a periwinkle fill
+    /// and normals facing the ground with a warm bounce (globals below, read by PlanetToon.hlsl).</item>
+    /// </list>
     /// </summary>
     public static class PlanetAtmosphere
     {
-        public static readonly Color SunColor = new Color(1f, .95f, .86f);
-        public const float SunIntensity = 1.25f;
-        public static readonly Color Ambient = new Color(.46f, .44f, .66f);
-        public static readonly Color Haze = new Color(.80f, .68f, .95f);
-        /// <summary>Exponential-squared haze; halved for the 120-m planet so hills stay visible across the larger horizon.</summary>
-        public const float HazeDensity = .0022f;
+        public static readonly Color SunColor = new Color(1f, .94f, .82f);
+        public const float SunIntensity = 1.4f;
+        /// <summary>Fallback flat ambient (station, editor previews).</summary>
+        public static readonly Color Ambient = new Color(.50f, .50f, .70f);
+        /// <summary>Horizon haze: light periwinkle like the far coast in the harbour reference.</summary>
+        public static readonly Color Haze = new Color(.74f, .75f, .96f);
+        public const float HazeDensity = .0019f;
+        /// <summary>sRGB colours of the radial hemisphere ambient and of the shadow side.</summary>
+        public static readonly Color SkyFill = new Color(.66f, .70f, 1f), GroundFill = new Color(.80f, .62f, .50f),
+            ShadowTint = new Color(.66f, .66f, .88f);
+        /// <summary>Local sun: elevation above the local horizon and azimuth from local north, degrees.</summary>
+        public const float SunElevation = 42, SunAzimuth = 125;
+        /// <summary>Above this altitude (metres over the radius) the scene's own sun is used (orbit, station).</summary>
+        public const float LocalSunAltitude = 120;
+
+        private static Quaternion sceneSun;
+        private static bool hasSceneSun;
+        private static Vector3 lastView, smoothedSun;
+
+        private static readonly int PlanetCenterId = Shader.PropertyToID("_PH_PlanetCenter"),
+            SkyAmbientId = Shader.PropertyToID("_PH_SkyAmbient"), GroundAmbientId = Shader.PropertyToID("_PH_GroundAmbient"),
+            ShadowTintId = Shader.PropertyToID("_PH_ShadowTint");
 
         public static void Apply(Light sun)
         {
@@ -23,10 +46,12 @@ namespace PlanetHarvest.Planets
                 sun.color = SunColor;
                 sun.intensity = SunIntensity;
                 sun.shadows = LightShadows.Soft;
-                sun.shadowStrength = .85f;
+                sun.shadowStrength = .8f;
                 sun.shadowNormalBias = .6f;
                 sun.shadowBias = .04f;
                 RenderSettings.sun = sun;
+                sceneSun = sun.transform.rotation;
+                hasSceneSun = true;
             }
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = Ambient;
@@ -37,6 +62,48 @@ namespace PlanetHarvest.Planets
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Haze;
             RenderSettings.fogDensity = HazeDensity;
+            Shader.SetGlobalVector(SkyAmbientId, SkyFill.linear);
+            Shader.SetGlobalVector(GroundAmbientId, GroundFill.linear);
+            Shader.SetGlobalVector(ShadowTintId, (Vector4)ShadowTint.linear + new Vector4(0, 0, 0, 1));
+            Shader.SetGlobalVector(PlanetCenterId, Vector4.zero);
+            lastView = new Vector3(float.MaxValue, 0, 0);
+        }
+
+        /// <summary>Direction towards the local sun at a planet-local up (unit), north from the planet axis.</summary>
+        public static Vector3 LocalSunDirection(Vector3 up, Vector3 axis, Vector3 fallbackAxis)
+        {
+            Vector3 north = Vector3.ProjectOnPlane(axis, up);
+            if (north.sqrMagnitude < 1e-3f) north = Vector3.ProjectOnPlane(fallbackAxis, up);
+            north.Normalize();
+            Vector3 heading = Quaternion.AngleAxis(SunAzimuth, up) * north;
+            float elevation = SunElevation * Mathf.Deg2Rad;
+            return (heading * Mathf.Cos(elevation) + up * Mathf.Sin(elevation)).normalized;
+        }
+
+        /// <summary>
+        /// Every frame: places the sun for the viewer and writes the planet globals. Returns the direction towards the
+        /// sun (for the sky). Snaps after teleports, follows walking smoothly.
+        /// </summary>
+        public static Vector3 UpdateView(Light sun, Transform planet, Vector3 view, float radius)
+        {
+            Vector3 centre = planet.position;
+            Vector3 offset = view - centre;
+            float altitude = offset.magnitude - radius;
+            bool local = altitude < LocalSunAltitude;
+            Shader.SetGlobalVector(PlanetCenterId, new Vector4(centre.x, centre.y, centre.z, local ? 1 : 0));
+            if (!sun) return Vector3.up;
+            if (!local)
+            {
+                if (hasSceneSun) sun.transform.rotation = sceneSun;
+                lastView = new Vector3(float.MaxValue, 0, 0);
+                return -sun.transform.forward;
+            }
+            Vector3 target = LocalSunDirection(offset.normalized, planet.up, planet.forward);
+            bool jumped = (view - lastView).sqrMagnitude > 400;
+            smoothedSun = jumped ? target : Vector3.Slerp(smoothedSun, target, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 1.5f));
+            lastView = view;
+            sun.transform.rotation = Quaternion.LookRotation(-smoothedSun, offset.normalized);
+            return smoothedSun;
         }
     }
 }

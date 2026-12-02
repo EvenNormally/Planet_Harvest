@@ -108,3 +108,15 @@ MonoBehaviour:
     align: 1
     underground: 2
     bodyHeight: 1
+  giantRobot:
+    id: "Gro\xDFroboter"
+    shape: 0
+    size: {x: 7, y: 7}
+    clearance: 30
+    maxSlope: 30
+    sink: 0.15
+    foundation: 0
+    maxFoundation: 2.5
+    align: 0
+    underground: 2
+    bodyHeight: 8

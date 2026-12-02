@@ -82,7 +82,7 @@ namespace PlanetHarvest.UI
                     var entry = entries[i];
                     bool hopper = mining.Beams && mining.Beams.HasHopper;
                     tiles[i].Icon.sprite = GameIcons.Entry(entry, hopper);
-                    tiles[i].Number.text = (i + 1).ToString();
+                    tiles[i].Number.text = ((i + 1) % 10).ToString();
                     tiles[i].Caption.text = Caption(mining, entry);
                     tiles[i].Price.text = Price(mining, entry);
                     tiles[i].Rect.anchoredPosition = new Vector2(i * Step, 0);
@@ -116,12 +116,15 @@ namespace PlanetHarvest.UI
         {
             HotbarKind.Tool => Localization.Text("hotbar.tool" + (int)entry.Tool),
             HotbarKind.Scanner => Localization.Text("hotbar.scanner"),
+            HotbarKind.BuildTool => Localization.Text("hotbar.buildTool"),
+            HotbarKind.Consumable => Localization.Text("hotbar.consumable" + (int)entry.Consumable),
             _ => entry.Building == BuildChoice.Robot ? Localization.Text("build.robot")
                 : mining.Beams && mining.Beams.HasHopper ? Localization.Text("hotbar.mast") : Localization.Text("hotbar.hopper")
         };
 
         private static string Price(EarthMining mining, HotbarEntry entry)
         {
+            if (entry.Kind == HotbarKind.Consumable) return Localization.Format("hotbar.count", entry.Count);
             if (entry.Kind != HotbarKind.Building || !mining.Beams) return string.Empty;
             int price = entry.Building == BuildChoice.Robot ? mining.Robot.Settings.Price
                 : mining.Beams.HasHopper ? mining.Beams.Settings.MastPrice : mining.Beams.Settings.HopperPrice;

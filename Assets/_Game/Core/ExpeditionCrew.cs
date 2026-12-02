@@ -38,7 +38,12 @@ namespace PlanetHarvest.Core
         private readonly HarvestInventory otherPack = new HarvestInventory(EarthMining.PackCapacity);
         private readonly MiningTools otherTools = new MiningTools();
         private ToolUpgrades otherUpgrades;
+        /// <summary>The partner's consumables (dynamite stock, blast level), kept by the host.</summary>
+        private readonly Consumables otherConsumables = new Consumables();
+        private float nextGuestThrow;
         private readonly List<Vector3Int> pendingCells = new List<Vector3Int>();
+        /// <summary>Updates with more mined cells than this send them as a chunk delta.</summary>
+        public const int BulkCells = 256;
         /// <summary>Guest: chunk groups of the join snapshot received so far.</summary>
         private readonly List<Vector3Int> terrainCells = new List<Vector3Int>();
         private int terrainEpoch = -1, terrainReceived;
@@ -141,6 +146,7 @@ namespace PlanetHarvest.Core
                 miner.Elevator.Replica = true;
                 miner.Beams.Replica = true;
                 miner.Robot.Replica = true;
+                miner.Fleet.Replica = true;
                 miner.Pump.Replica = true;
                 Status = "crew.connecting";
             }
@@ -162,6 +168,7 @@ namespace PlanetHarvest.Core
             miner.Elevator.Replica = false;
             miner.Beams.Replica = false;
             miner.Robot.Replica = false;
+            miner.Fleet.Replica = false;
             miner.Pump.Replica = false;
             miner.Hub.Replica = false;
             Apply(saved, true, false);
@@ -211,31 +218,41 @@ namespace PlanetHarvest.Core
 
         private ExpeditionSnapshot Capture(bool full)
         {
+            // Running excavations hold blasted material in their overflow until they end; full snapshots (save, join)
+            // finish them first so the material balance closes.
+            if (full && miner.Excavations) miner.Excavations.CompleteAll();
             return new ExpeditionSnapshot
             {
                 version = ExpeditionSnapshot.CurrentVersion, world = miner.Planet.WorldKey,
-                removed = full ? Array.Empty<Vector3Int>() : pendingCells.ToArray(),
-                terrain = full ? Convert.ToBase64String(miner.Planet.Data.EncodeRemoved()) : null,
+                // Large excavations (dynamite, giant machines) travel as a compact chunk delta instead of a cell list
+                // (~43 bytes per cell as JSON, QA-001); the guest applies both forms additively.
+                removed = full || pendingCells.Count > BulkCells ? Array.Empty<Vector3Int>() : pendingCells.ToArray(),
+                terrain = full ? Convert.ToBase64String(miner.Planet.Data.EncodeRemoved())
+                    : pendingCells.Count > BulkCells
+                        ? Convert.ToBase64String(ChunkDeltaCodec.Encode(miner.Planet.Data.CellsPerChunk, pendingCells)) : null,
                 host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
-                    miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location),
+                    miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location, miner.Equipment.Consumables),
                 guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
-                    otherLocation),
+                    otherLocation, otherConsumables),
                 stationPhase = miner.Hub.Phase,
                 // Mid-sink saves and joins use the target depth: loading lands there directly.
                 platformDrop = miner.Elevator.PlatformTarget,
                 developer = DeveloperMode.Tainted,
+                finaleDone = miner.FinaleDone,
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
                 robot = miner.Robot.Capture(),
+                fleet = miner.Fleet.Capture(),
                 water = miner.Pump.Pump.Capture(),
                 plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
             };
         }
 
-        private static MinerSnapshot WithLocation(MinerSnapshot state, Station.CrewLocation location)
+        private static MinerSnapshot WithLocation(MinerSnapshot state, Station.CrewLocation location, Consumables consumables = null)
         {
             state.location = (int)location;
+            if (consumables != null) state.consumables = consumables.Capture();
             return state;
         }
 
@@ -250,6 +267,8 @@ namespace PlanetHarvest.Core
             var remote = guest ? state.host : state.guest;
             local.Apply(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades);
             remote.Apply(otherPack, otherTools, otherUpgrades);
+            miner.Equipment.Consumables.Restore(local.consumables);
+            otherConsumables.Restore(remote.consumables);
             otherPosition = remote.position;
             otherRotation = remote.rotation;
             otherProfile = remote.profile;
@@ -260,10 +279,13 @@ namespace PlanetHarvest.Core
             if (full) miner.Elevator.SnapContainers();
             if (full || guest) miner.Elevator.RestorePlatform(state.platformDrop, full);
             if (full && state.developer) DeveloperMode.Tainted = true;
+            // Finished expeditions load (or join) without replaying the cutscene; updates leave it to the "finale" packet.
+            if (full) miner.RestoreFinale(state.finaleDone);
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
+            miner.Fleet.Restore(state.fleet);
             miner.Pump.Pump.Restore(state.water);
-            miner.Vehicles.Restore(state.vehicles);
+            miner.Vehicles.Restore(state.vehicles, full);
             if (full || state.plants.Length != miner.Landscape.HarvestedCount) miner.Landscape.ApplyHarvested(state.plants);
             if (full)
             {
@@ -331,6 +353,15 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>Guest driving a heavy vehicle: steer, throttle and pitch/floor axes plus the dig flag; the host simulates.</summary>
+        public void RequestDrive(Vector3 axes, bool dig)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose("vehicle_drive", dig ? 1 : 0);
+            command.target = axes;
+            Send(command);
+        }
+
         private void Notice(string key, object argument = null) => Send(new CrewPacket
         {
             kind = "notice", epoch = epoch, world = key,
@@ -339,6 +370,22 @@ namespace PlanetHarvest.Core
 
         /// <summary>Host → guest: an already composed message (unload result) shown as a toast.</summary>
         private void SendText(string message) => Send(new CrewPacket { kind = "notice", epoch = epoch, world = "msg.raw", text = message });
+
+        /// <summary>Host → guest: the finale starts (the guest plays the same cutscene; saves carry finaleDone).</summary>
+        public void AnnounceFinale()
+        {
+            if (ready && link.Hosting) Send(new CrewPacket { kind = "finale", epoch = epoch });
+        }
+
+        /// <summary>
+        /// Host → guest: a thrown dynamite charge (world launch point, velocity, blast radius). The guest flies a visual
+        /// replica; the crater itself arrives with the mined cells of the next updates.
+        /// </summary>
+        internal void ShowCharge(Vector3 origin, Vector3 velocity, float radius)
+        {
+            if (!ready || !link.Hosting) return;
+            Send(new CrewPacket { kind = "charge", epoch = epoch, position = origin, forward = velocity, yaw = radius });
+        }
 
         private CrewPacket Pose(string kind, int choice = 0) => new CrewPacket
         {
@@ -402,6 +449,19 @@ namespace PlanetHarvest.Core
                         miner.Notify(UI.Localization.Format(packet.world, packet.text ?? string.Empty));
                     return;
                 }
+                if (packet.kind == "finale")
+                {
+                    if (ready) miner.PlayFinaleFromHost();
+                    return;
+                }
+                if (packet.kind == "charge")
+                {
+                    // Visual replica only (no backpack): flight, fuse, flash and the local knockback.
+                    if (ready && packet.position.sqrMagnitude < MinerSnapshot.MaxPoseDistance * MinerSnapshot.MaxPoseDistance &&
+                        packet.forward.sqrMagnitude < 2500 && packet.yaw > 0 && packet.yaw <= 8)
+                        DynamiteCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
+                    return;
+                }
                 if (packet.kind == "terrain")
                 {
                     // Join snapshot: chunk groups of the mined world arrive before the world packet of the same epoch.
@@ -460,7 +520,23 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "vehicle_dismount")
             {
-                miner.Vehicles.Dismount(1, p.position, p.rotation);
+                // Heavy vehicles: E unloads near a beam hopper, otherwise the guest climbs off (same call as the host's E).
+                var ridden = miner.Vehicles.RiddenBy(1);
+                if (ridden != null && Vehicles.VehicleBay.Spec(ridden.Value).Heavy) SendText(miner.Vehicles.UseHeavy(1));
+                else miner.Vehicles.Dismount(1, p.position, p.rotation);
+                return;
+            }
+            if (p.kind == "vehicle_drive")
+            {
+                miner.Vehicles.RemoteDrive(1, p.target, p.choice != 0);
+                return;
+            }
+            if (p.kind == "giant_robot_toggle")
+            {
+                // Same reach as aiming with E at the big body (the body is up to 9 m wide).
+                if (otherLocation == Station.CrewLocation.Planet && (uint)p.choice < (uint)miner.Fleet.Count &&
+                    Vector3.Distance(p.position, miner.Fleet.Body(p.choice).position) < 16)
+                    SendText(miner.Fleet.Use(p.choice));
                 return;
             }
             if (p.kind == "teleport")
@@ -501,10 +577,29 @@ namespace PlanetHarvest.Core
                 miner.Beams.TryRemoveLast(miner.Elevator.Freight);
                 return;
             }
+            if (p.kind == "skill")
+            {
+                // Skills are personal: the guest's own set, paid from the shared wallet, anywhere.
+                if (otherUpgrades.Skills.TryBuy(p.choice, miner.Elevator.Freight)) otherPack.Expand(otherUpgrades.Capacity);
+                return;
+            }
+            if (p.kind == "skill_unload")
+            {
+                if (otherUpgrades.Skills.RemoteUnload && otherLocation == Station.CrewLocation.Planet) SendText(miner.UnloadAt(otherPack));
+                return;
+            }
             if (p.kind == "upgrade")
             {
                 if ((uint)p.choice < UpgradeCatalog.AxisCount &&
                     otherUpgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, atBank, otherPack)) miner.Hub.Bank.Celebrate();
+                return;
+            }
+            if (p.kind == "consumable_buy")
+            {
+                // choice = ConsumableKind for a bundle, -1 for the next Sprengladung level.
+                bool bought = p.choice < 0 ? otherConsumables.TryBuyBlast(miner.Elevator.Freight, atBank)
+                    : (uint)p.choice < Consumables.KindCount && otherConsumables.TryBuy((ConsumableKind)p.choice, miner.Elevator.Freight, atBank);
+                if (bought) miner.Hub.Bank.Celebrate();
                 return;
             }
             // Everything below acts on the planet surface.
@@ -532,12 +627,21 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (!((p.eye - p.position).sqrMagnitude < 4 && p.forward.sqrMagnitude > .98f && p.forward.sqrMagnitude < 1.02f)) return;
+            if (p.kind == "throw")
+            {
+                // Same rules as the host's own throw: on foot, from the guest's eye, one stick from its own stock.
+                if (Time.unscaledTime < nextGuestThrow || (uint)p.choice >= Consumables.KindCount || miner.Vehicles.RiddenBy(1) != null) return;
+                nextGuestThrow = Time.unscaledTime + EarthMining.ThrowInterval * .8f;
+                if (!otherConsumables.TryUse((ConsumableKind)p.choice)) { Notice("dynamite.empty"); return; }
+                miner.LaunchDynamite(p.eye, p.forward, otherPack, otherConsumables.BlastRadius);
+                return;
+            }
             var spec = MiningTools.Spec(otherTools.Active);
             if (p.kind == "plant")
             {
                 if (Time.unscaledTime < nextGuestCut) return;
                 nextGuestCut = Time.unscaledTime + otherUpgrades.RepeatSeconds(spec.RepeatSeconds);
-                if (miner.Landscape.TryFindPlant(p.eye, p.forward, spec.Reach, out var plant) && plant == p.contact)
+                if (miner.Landscape.TryFindPlant(p.eye, p.forward, spec.Reach + otherUpgrades.Skills.ReachBonus, out var plant) && plant == p.contact)
                     miner.HarvestPlant(otherPack, plant);
                 return;
             }
@@ -546,7 +650,17 @@ namespace PlanetHarvest.Core
                 HandlePlacement(p);
                 return;
             }
-            float reach = p.kind == "cut" ? spec.Reach : EarthMining.InteractReach;
+            if (p.kind == "giant_robot_place")
+            {
+                // Same placement call as the host's build mode, the guest's eye for the reach test.
+                if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
+                var planetTransform = miner.Planet.transform;
+                Notice(miner.Fleet.TryPlace(planetTransform.TransformPoint(p.target), out var refused, p.yaw,
+                    planetTransform.TransformDirection(p.normal), p.eye, EarthMining.BuildReach) ? "giant.placed" : "msg.raw",
+                    refused ?? string.Empty);
+                return;
+            }
+            float reach = p.kind == "cut" ? spec.Reach + otherUpgrades.Skills.ReachBonus : EarthMining.InteractReach;
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, ~0, QueryTriggerInteraction.Ignore)) return;
             if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(otherPack, hopper.Line);
             if (p.kind == "robot" && hit.collider.TryGetComponent(out Machines.DrillRobotMarker marker)) marker.Unit.Use(otherPack);
@@ -594,6 +708,8 @@ namespace PlanetHarvest.Core
             if (!avatar)
             {
                 avatar = new GameObject("Alien · Crew").transform;
+                // The host streams terrain round the partner too (its intents are checked against colliders there).
+                Voxel.VoxelPlanet.AddFocus(avatar);
                 suit = FieldProps.Finish();
                 if (miner.Elevator.Models && miner.Elevator.Models.Spawn(GameModel.AlienCrew, avatar, suit))
                 {

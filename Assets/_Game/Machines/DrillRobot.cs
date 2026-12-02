@@ -15,6 +15,31 @@ namespace PlanetHarvest.Machines
         Finished = 3
     }
 
+    /// <summary>Robot classes. Values are save data (<see cref="RobotSnapshot.kind"/>): append only.</summary>
+    public enum RobotClass
+    {
+        /// <summary>The small drill robot (single <c>robot</c> entry of the save).</summary>
+        Drill = 0,
+        /// <summary>Giant mining robot of the fleet (version 15).</summary>
+        Giant = 1
+    }
+
+    /// <summary>Largest work area per robot class (cells).</summary>
+    public readonly struct RobotClassLimits
+    {
+        public readonly int MaxWidth, MaxLength, MaxDepth;
+
+        public RobotClassLimits(int maxWidth, int maxLength, int maxDepth)
+        {
+            MaxWidth = maxWidth;
+            MaxLength = maxLength;
+            MaxDepth = maxDepth;
+        }
+
+        public static RobotClassLimits Of(RobotClass robotClass) =>
+            robotClass == RobotClass.Giant ? new RobotClassLimits(64, 64, 32) : new RobotClassLimits(32, 32, 16);
+    }
+
     /// <summary>
     /// Box-shaped work area on the planet surface in planet-local cell space. The box is aligned with the local
     /// up direction at its centre; it is excavated in horizontal tranches from the top down.
@@ -33,9 +58,15 @@ namespace PlanetHarvest.Machines
         public IReadOnlyList<Vector3Int> Contacts => contacts;
         public int Tranches => Depth + Mathf.CeilToInt(Above);
 
-        public RobotWorkArea(Vector3Int centre, int width, int length, int depth)
+        /// <summary>Class whose limits the area obeys; giant areas are dug by strokes, not contacts.</summary>
+        public RobotClass Class { get; }
+
+        public RobotWorkArea(Vector3Int centre, int width, int length, int depth) : this(centre, width, length, depth, RobotClass.Drill) { }
+
+        public RobotWorkArea(Vector3Int centre, int width, int length, int depth, RobotClass robotClass)
         {
-            if (width < 2 || length < 2 || depth < 1 || width > 32 || length > 32 || depth > 16)
+            var limits = RobotClassLimits.Of(robotClass);
+            if (width < 2 || length < 2 || depth < 1 || width > limits.MaxWidth || length > limits.MaxLength || depth > limits.MaxDepth)
                 throw new ArgumentOutOfRangeException(nameof(width));
             Vector3 position = (Vector3)centre + Vector3.one * .5f;
             if (position.sqrMagnitude < 1) throw new ArgumentOutOfRangeException(nameof(centre));
@@ -43,9 +74,12 @@ namespace PlanetHarvest.Machines
             Width = width;
             Length = length;
             Depth = depth;
+            Class = robotClass;
             Up = position.normalized;
             Right = Vector3.Cross(Up, Mathf.Abs(Up.y) < .9f ? Vector3.up : Vector3.right).normalized;
             Forward = Vector3.Cross(Right, Up);
+            // Giant robots dig whole capsule strokes (GiantRobot.BuildStrokes); only the drill robot walks contacts.
+            if (robotClass != RobotClass.Drill) return;
             // Tranches from the top: every layer is visited on a 2-cell grid, rows alternating like a plough.
             for (int layer = 0; layer < Tranches; layer++)
             {
@@ -83,6 +117,10 @@ namespace PlanetHarvest.Machines
         public float timer;
         /// <summary>Hopper indexed by <see cref="MaterialId"/>.</summary>
         public long[] hopper;
+        /// <summary>Version 13: confirmed planet-local facing; zero (older saves) means along the work area.</summary>
+        public Vector3 facing;
+        /// <summary>Version 15: <see cref="RobotClass"/> of the entry; 0 (older saves, the single robot) = drill robot.</summary>
+        public int kind;
     }
 
     /// <summary>
@@ -99,6 +137,8 @@ namespace PlanetHarvest.Machines
         public HarvestInventory Hopper { get; }
         public RobotState State { get; private set; }
         public int Cursor { get; private set; }
+        /// <summary>Planet-local direction the body faces; zero = along the work area.</summary>
+        public Vector3 Facing { get; private set; }
         public float StrokeSeconds { get; }
         public int Revision { get; private set; }
         public int Strokes { get; private set; }
@@ -116,9 +156,10 @@ namespace PlanetHarvest.Machines
         public float Progress => Placed ? (float)Cursor / Area.Contacts.Count : 0;
         public Vector3Int CurrentContact => Area.Contacts[Math.Min(Cursor, Area.Contacts.Count - 1)];
 
-        public void Place(RobotWorkArea area)
+        public void Place(RobotWorkArea area, Vector3 facing = default)
         {
             Area = area ?? throw new ArgumentNullException(nameof(area));
+            Facing = facing;
             Cursor = 0;
             timer = 0;
             State = RobotState.Stopped;
@@ -186,7 +227,8 @@ namespace PlanetHarvest.Machines
         public RobotSnapshot Capture()
         {
             var state = new RobotSnapshot { placed = Placed, centre = Placed ? Area.Centre : default, cursor = Cursor,
-                state = State, timer = timer, hopper = new long[HarvestInventory.MaterialSlots] };
+                state = State, timer = timer, hopper = new long[HarvestInventory.MaterialSlots],
+                facing = Placed ? Facing : Vector3.zero };
             for (int m = 0; m < state.hopper.Length; m++) state.hopper[m] = Hopper.AmountOf((MaterialId)m);
             return state;
         }
@@ -204,6 +246,7 @@ namespace PlanetHarvest.Machines
                 return;
             }
             Area = area(state.centre);
+            Facing = state.facing;
             Cursor = Mathf.Clamp(state.cursor, 0, Area.Contacts.Count);
             State = state.state;
             timer = state.timer;
@@ -218,6 +261,10 @@ namespace PlanetHarvest.Machines
             if (state.hopper == null || state.hopper.Length != HarvestInventory.MaterialSlots || state.hopper[0] != 0 ||
                 state.cursor < 0 || (uint)state.state > (uint)RobotState.Finished || !(state.timer >= 0 && state.timer < strokeSeconds))
                 throw new System.IO.InvalidDataException("Ungültiger Bohrroboter.");
+            // Everything RobotWorkArea would throw on must fail here, before any state is applied.
+            if (state.placed && (((Vector3)state.centre + Vector3.one * .5f).sqrMagnitude < 1 ||
+                    state.centre.sqrMagnitude > 1000 * 1000 || !(state.facing.sqrMagnitude <= 1.01f)))
+                throw new System.IO.InvalidDataException("Ungültige Roboterposition.");
             long total = 0;
             foreach (long amount in state.hopper)
             {

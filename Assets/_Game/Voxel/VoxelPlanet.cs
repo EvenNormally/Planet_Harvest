@@ -3,6 +3,7 @@ using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets;
 using UnityEngine;
+using Unity.Jobs;
 using UnityEngine.Rendering;
 
 namespace PlanetHarvest.Voxel
@@ -15,13 +16,23 @@ namespace PlanetHarvest.Voxel
         [SerializeField] private EarthPlanetSettings earthSettings;
         [SerializeField] private Material ironMaterial;
         private string worldKey;
-        public string WorldKey => worldKey ??= earthSettings.PlanetId + "/" + EarthPlanetField.GeneratorVersion + "/" + JsonUtility.ToJson(earthSettings);
+        /// <summary>
+        /// World identity for saves and the network. Baked worlds use their base version (hash of the shipped data);
+        /// procedural ones the generator version and settings as before.
+        /// </summary>
+        public string WorldKey => worldKey ??= Earth != null && Earth.Baked != null
+            ? earthSettings.PlanetId + "/base/" + Earth.Baked.BaseVersion
+            : earthSettings.PlanetId + "/" + EarthPlanetField.GeneratorVersion + "/" + JsonUtility.ToJson(earthSettings);
         private readonly HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
         private readonly List<Vector3Int> rebuildBatch = new List<Vector3Int>();
         public event System.Action<Vector3Int> CellRestored;
         public EarthPlanetField Earth { get; private set; }
         private Material[] terrainMaterials;
         public event System.Action<Vector3Int> CellMined;
+        /// <summary>A chunk mesh was rebuilt (visual layers such as grass follow it).</summary>
+        public event System.Action<Vector3Int, Mesh> ChunkMeshed;
+        /// <summary>A chunk mesh was removed (streaming).</summary>
+        public event System.Action<Vector3Int> ChunkUnloaded;
         [SerializeField] private GameObject editorPreview;
         public int CellSize => earthSettings != null ? 1 : settings.CellSize;
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
@@ -49,9 +60,24 @@ namespace PlanetHarvest.Voxel
                 OreFinish("Gold", new Color(.42f,.34f,.30f), new Color(1f,.80f,.22f)),
                 OreFinish("Titan", new Color(.38f,.40f,.48f), new Color(.80f,.86f,.95f)),
                 OreFinish("Alien-Legierung", new Color(.20f,.30f,.34f), new Color(.45f,1f,.80f)),
-                OreFinish("Kernmaterial", new Color(.55f,.18f,.10f), new Color(1f,.45f,.12f)) }
+                OreFinish("Kernmaterial", new Color(.55f,.18f,.10f), new Color(1f,.45f,.12f)),
+                // Planet heart: a pattern alpha below 1 makes the terrain shader glow (EarthTerrain.shader).
+                OreFinish("Planetenherz", new Color(.95f,.36f,.10f), new Color(1f,.92f,.55f,.2f)) }
                 : new[] { material, stoneMaterial != null ? stoneMaterial : material };
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
+            if (Data.Streaming)
+            {
+                // Baked world: only the near range around the landing site is meshed now; the rest streams in
+                // around the camera and the players, the far view is the low-detail shell.
+                Streaming = true;
+                EnsureLoadedLocal(Earth.SpawnDirection * Earth.SurfaceRadius(Earth.SpawnDirection), StartRadius);
+                // Not a child of the planet: everything under the planet is a terrain chunk with a collider.
+                FarShell = new GameObject("Fernansicht").AddComponent<PlanetFarShell>();
+                FarShell.transform.SetParent(transform.parent, false);
+                FarShell.transform.SetPositionAndRotation(transform.position, transform.rotation);
+                FarShell.Build(this, material);
+                return;
+            }
             int min = Mathf.FloorToInt(-Data.Radius / (float)Data.CellsPerChunk);
             int max = Mathf.FloorToInt((Data.Radius - 1) / (float)Data.CellsPerChunk);
             // Finding the surface chunks only reads the field and sampled chunks: done on all cores, meshed in order.
@@ -117,7 +143,12 @@ namespace PlanetHarvest.Voxel
             Vector3Int max = Data.ChunkKey(cell + Vector3Int.one);
             for (int x = min.x; x <= max.x; x++)
             for (int y = min.y; y <= max.y; y++)
-            for (int z = min.z; z <= max.z; z++) dirty.Add(new Vector3Int(x, y, z));
+            for (int z = min.z; z <= max.z; z++)
+            {
+                var key = new Vector3Int(x, y, z);
+                dirty.Add(key);
+                if (Streaming) { editedKeys.Add(key); emptyKeys.Remove(key); }
+            }
             if (removed) CellMined?.Invoke(cell);
             else CellRestored?.Invoke(cell);
         }
@@ -139,27 +170,87 @@ namespace PlanetHarvest.Voxel
             if (replace) Flush(int.MaxValue);
         }
 
-        private void LateUpdate() => Flush(8, FrameMeshingBudgetMs);
+        private void LateUpdate()
+        {
+            if (Streaming) UpdateStreaming();
+            Flush(8, FrameMeshingBudgetMs);
+        }
+
+        /// <summary>Rebuilds every pending chunk now (developer scenarios, acceptance shots); no frame budget.</summary>
+        public void FlushAllNow() => Flush(int.MaxValue);
 
         private void Flush(int budget, double milliseconds = double.MaxValue)
         {
             rebuildBatch.Clear();
-            foreach (var key in dirty)
+            if (Streaming && focusLocal.Count > 0)
             {
-                rebuildBatch.Add(key);
-                if (rebuildBatch.Count >= budget) break;
+                // Edits outside the near range of every focus are not meshed now; the chunk is rebuilt on approach.
+                // Large excavations far away (giant robots) therefore cost no meshing at all.
+                farDirty.Clear();
+                foreach (var key in dirty)
+                    if (!InRange(key, MeshRadius + UnloadMargin)) farDirty.Add(key);
+                foreach (var key in farDirty) { dirty.Remove(key); Unload(key); }
+                // The nearest dirty chunks first: the ground under players and machines gets its collider first.
+                if (dirty.Count > budget)
+                {
+                    nearDirty.Clear();
+                    foreach (var key in dirty) nearDirty.Add((Distance(key), key));
+                    nearDirty.Sort((a, b) => a.distance.CompareTo(b.distance));
+                    for (int i = 0; i < budget; i++) rebuildBatch.Add(nearDirty[i].key);
+                }
             }
+            if (rebuildBatch.Count == 0)
+                foreach (var key in dirty)
+                {
+                    rebuildBatch.Add(key);
+                    if (rebuildBatch.Count >= budget) break;
+                }
             if (rebuildBatch.Count == 0) return;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             long limit = milliseconds >= double.MaxValue ? long.MaxValue
                 : started + (long)(milliseconds * System.Diagnostics.Stopwatch.Frequency / 1000);
-            foreach (var key in rebuildBatch)
+            // Collider cooking runs on worker threads while the main thread meshes the next chunk (Physics.BakeMesh);
+            // all colliders are assigned before the flush returns, so physics never sees a stale chunk.
+            deferColliders = true;
+            try
             {
-                Rebuild(key);
-                dirty.Remove(key);
-                if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                foreach (var key in rebuildBatch)
+                {
+                    Rebuild(key);
+                    dirty.Remove(key);
+                    if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                }
+            }
+            finally
+            {
+                deferColliders = false;
+                AssignBakedColliders();
             }
             rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        }
+
+        private readonly List<Vector3Int> farDirty = new List<Vector3Int>(256);
+        private readonly List<(float distance, Vector3Int key)> nearDirty = new List<(float, Vector3Int)>(256);
+        private bool deferColliders;
+        private readonly List<(MeshCollider collider, Mesh mesh, Unity.Jobs.JobHandle bake)> bakes =
+            new List<(MeshCollider, Mesh, Unity.Jobs.JobHandle)>(16);
+
+        private struct ColliderBake : Unity.Jobs.IJob
+        {
+            public EntityId Mesh;
+            public MeshColliderCookingOptions Options;
+            public void Execute() => Physics.BakeMesh(Mesh, false, Options);
+        }
+
+        private void AssignBakedColliders()
+        {
+            foreach (var (collider, mesh, bake) in bakes)
+            {
+                bake.Complete();
+                // The cooked data is reused because mesh and cooking options are unchanged since the bake.
+                if (collider && mesh) collider.sharedMesh = mesh;
+            }
+            bakes.Clear();
         }
 
         public Vector3Int CellAt(RaycastHit hit)
@@ -184,7 +275,8 @@ namespace PlanetHarvest.Voxel
         private readonly int[] cornerQuad = new int[4];
         private Vector3Int cornerOrigin;
         /// <summary>Share of the smooth density normal in the shading normal; the rest keeps the low-poly facet.</summary>
-        private const float SmoothShading = 0.78f;
+        /// <summary>Normal smoothing of soil (soft hills) and of rock and ore (visible facets, low-poly look).</summary>
+        private const float SmoothShading = 0.78f, RockSmoothing = 0.5f;
         private static readonly Vector3[] FaceU = new Vector3[6], FaceV = new Vector3[6];
 
         static VoxelPlanet()
@@ -260,7 +352,8 @@ namespace PlanetHarvest.Voxel
                 {
                     MaterialId.Stone => 1, MaterialId.IronOre => 2,
                     MaterialId.CopperOre => 3, MaterialId.Quartz => 4, MaterialId.Crystal => 4,
-                    MaterialId.Gold => 5, MaterialId.Titanium => 6, MaterialId.AlienAlloy => 7, MaterialId.CoreMaterial => 8, _ => 0
+                    MaterialId.Gold => 5, MaterialId.Titanium => 6, MaterialId.AlienAlloy => 7, MaterialId.CoreMaterial => 8,
+                    MaterialId.PlanetHeart => 9, _ => 0
                 };
                 var faceTriangles = indices[layer];
                 var faceOwners = cells[layer];
@@ -298,11 +391,14 @@ namespace PlanetHarvest.Voxel
                         Vector3 normal;
                         if (colors != null)
                         {
-                            normal = Vector3.Lerp(faceNormal, cornerNormals[quad[i]], SmoothShading).normalized;
+                            normal = Vector3.Lerp(faceNormal, cornerNormals[quad[i]],
+                                resource == MaterialId.Soil ? SmoothShading : RockSmoothing).normalized;
                             // Turf follows the smoothed normal so grass edges curve instead of zig-zagging per cell.
                             bool turf = resource == MaterialId.Soil && depth < 1 && originalFace
                                 && Vector3.Dot(normal, vertex.normalized) > 0.42f;
-                            colors.Add(new Color(turf ? 1 : 0, Mathf.Clamp01(depth / 8), biomeTint, 1));
+                            // Green: burial depth as sqrt(depth / 220 m), so the terrain shader can ramp warm surface
+                            // strata into cool deep rock down to the domes (visual only).
+                            colors.Add(new Color(turf ? 1 : 0, Mathf.Sqrt(Mathf.Clamp01(depth / 220f)), biomeTint, 1));
                         }
                         else normal = exterior ? vertex.normalized : faceNormal;
                         normals.Add(normal);
@@ -315,7 +411,8 @@ namespace PlanetHarvest.Voxel
             }
             if (!chunks.TryGetValue(key, out var filter))
             {
-                if (vertices.Count == 0) return;
+                if (vertices.Count == 0) { if (Streaming) emptyKeys.Add(key); return; }
+                emptyKeys.Remove(key);
                 var chunk = new GameObject($"Chunk {key}", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
                 chunk.transform.SetParent(transform, false);
                 // Placement probes hit only this layer (see Planets/Placement/GroundLayer).
@@ -343,7 +440,11 @@ namespace PlanetHarvest.Voxel
             mesh.subMeshCount = terrainMaterials.Length;
             for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i);
             mesh.RecalculateBounds();
-            if (owners.Count > 0) collider.sharedMesh = mesh;
+            ChunkMeshed?.Invoke(key, mesh);
+            if (owners.Count == 0) return;
+            if (deferColliders)
+                bakes.Add((collider, mesh, new ColliderBake { Mesh = mesh.GetEntityId(), Options = collider.cookingOptions }.Schedule()));
+            else collider.sharedMesh = mesh;
         }
 
         private Vector3 SurfaceVertex(Vector3Int corner) => SurfaceVertex((Vector3)corner);
@@ -370,6 +471,304 @@ namespace PlanetHarvest.Voxel
             if (Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]).sqrMagnitude < 0.00000001f) return;
             indices.Add(a); indices.Add(b); indices.Add(c);
             owners.Add(cell);
+        }
+
+        // ------------------------------------------------------------------ streaming (baked worlds)
+
+        /// <summary>True on baked worlds: chunk meshes and colliders exist only near the focus points.</summary>
+        public bool Streaming { get; private set; }
+        public PlanetFarShell FarShell { get; private set; }
+        /// <summary>Metres around each focus point with meshes and colliders; start radius round the landing site.</summary>
+        public const float MeshRadius = 104, StartRadius = 84, UnloadMargin = 24, ReleaseMargin = 48;
+        /// <summary>Focus points closer than this to the centre count as unplaced (a camera still at the origin).</summary>
+        private const float UnplacedFocus = .5f;
+        private static readonly List<Transform> extraFocus = new List<Transform>();
+        private readonly List<Vector3> focusLocal = new List<Vector3>(8);
+        private readonly List<Vector3> lastFocus = new List<Vector3>(8);
+        private readonly HashSet<Vector3Int> emptyKeys = new HashSet<Vector3Int>();
+        private readonly HashSet<Vector3Int> editedKeys = new HashSet<Vector3Int>();
+        private readonly List<(float distance, Vector3Int key)> pending = new List<(float, Vector3Int)>(1024);
+        private readonly HashSet<Vector3Int> pendingSet = new HashSet<Vector3Int>();
+        private readonly List<Vector3Int> scratchKeys = new List<Vector3Int>(1024);
+        private readonly List<Vector3Int> unloadKeys = new List<Vector3Int>(256);
+        private System.Threading.Tasks.Task prefetch;
+        private float nextStreamingCheck;
+        /// <summary>Radius (m) round the camera inside which every wanted chunk is meshed (far shell hides inside it).</summary>
+        public float ReadyRadius { get; private set; }
+        public int MeshedChunks => chunks.Count;
+        public int PendingChunks => pending.Count;
+
+        /// <summary>Extra streaming focus (the co-op partner's avatar on the host, robots far from the player).</summary>
+        public static void AddFocus(Transform focus) { if (focus && !extraFocus.Contains(focus)) extraFocus.Add(focus); }
+        public static void RemoveFocus(Transform focus) => extraFocus.Remove(focus);
+
+        /// <summary>
+        /// Meshes every chunk within <paramref name="radius"/> of a world point right now (spawn, teleport, loading a
+        /// save): voxels, meshes and colliders are consistent before anyone stands there.
+        /// </summary>
+        public void EnsureLoadedAround(Vector3 world, float radius)
+        {
+            if (!Streaming) return;
+            EnsureLoadedLocal(transform.InverseTransformPoint(world), radius);
+        }
+
+        private void EnsureLoadedLocal(Vector3 local, float radius)
+        {
+            scratchKeys.Clear();
+            CollectKeys(local, radius, scratchKeys);
+            Data.Prefetch(scratchKeys);
+            foreach (var key in scratchKeys)
+            {
+                if (chunks.ContainsKey(key) && !dirty.Contains(key)) continue;
+                if (emptyKeys.Contains(key) && !dirty.Contains(key)) continue;
+                Rebuild(key);
+                dirty.Remove(key);
+                pendingSet.Remove(key);
+            }
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>
+        /// Meshes the chunks a ray segment (world space) passes through if any of them is missing; true if something
+        /// was built (callers then retry their physics query).
+        /// </summary>
+        public bool EnsureLoadedAlong(Vector3 origin, Vector3 direction, float distance)
+        {
+            if (!Streaming) return false;
+            scratchKeys.Clear();
+            Vector3 a = transform.InverseTransformPoint(origin), d = transform.InverseTransformDirection(direction).normalized;
+            int size = Data.CellsPerChunk;
+            for (float t = 0; t <= distance + size; t += size * .5f)
+            {
+                var key = VoxelData.ChunkOf(Vector3Int.FloorToInt(a + d * Mathf.Min(t, distance)), size);
+                for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    var k = key + new Vector3Int(x, y, z);
+                    if (!Data.MayHoldSurface(k) || chunks.ContainsKey(k) || emptyKeys.Contains(k) || scratchKeys.Contains(k)) continue;
+                    scratchKeys.Add(k);
+                }
+            }
+            if (scratchKeys.Count == 0) return false;
+            Data.Prefetch(scratchKeys);
+            var build = new List<Vector3Int>(scratchKeys);
+            foreach (var key in build) { Rebuild(key); dirty.Remove(key); }
+            Physics.SyncTransforms();
+            return true;
+        }
+
+        /// <summary>Chunks that can hold surface within the radius: mixed ones and those next to mined cells.</summary>
+        private void CollectKeys(Vector3 local, float radius, List<Vector3Int> keys)
+        {
+            int size = Data.CellsPerChunk;
+            Vector3Int lo = Vector3Int.FloorToInt((local - Vector3.one * radius) / size);
+            Vector3Int hi = Vector3Int.FloorToInt((local + Vector3.one * radius) / size);
+            float reach = radius + size * .87f;
+            for (int x = lo.x; x <= hi.x; x++)
+            for (int y = lo.y; y <= hi.y; y++)
+            for (int z = lo.z; z <= hi.z; z++)
+            {
+                var key = new Vector3Int(x, y, z);
+                Vector3 centre = ((Vector3)key + Vector3.one * .5f) * size;
+                if ((centre - local).sqrMagnitude > reach * reach) continue;
+                if (Data.MayHoldSurface(key) || editedKeys.Contains(key)) keys.Add(key);
+            }
+        }
+
+        private bool InRange(Vector3Int key, float radius)
+        {
+            Vector3 centre = ((Vector3)key + Vector3.one * .5f) * Data.CellsPerChunk;
+            float reach = radius + Data.CellsPerChunk * .87f;
+            foreach (var focus in focusLocal)
+                if ((centre - focus).sqrMagnitude <= reach * reach) return true;
+            return false;
+        }
+
+        private bool playerFocus;
+
+        private void GatherFocus()
+        {
+            focusLocal.Clear();
+            playerFocus = false;
+            var view = Camera.main;
+            if (view) focusLocal.Add(transform.InverseTransformPoint(view.transform.position));
+            foreach (var player in Player.RadialPlayer.Active)
+                if (player && player.isActiveAndEnabled)
+                {
+                    focusLocal.Add(transform.InverseTransformPoint(player.transform.position));
+                    playerFocus = true;
+                }
+            for (int i = extraFocus.Count - 1; i >= 0; i--)
+            {
+                if (!extraFocus[i]) { extraFocus.RemoveAt(i); continue; }
+                if (extraFocus[i].gameObject.activeInHierarchy) focusLocal.Add(transform.InverseTransformPoint(extraFocus[i].position));
+            }
+            // Points far outside the planet (station, orbit camera) or exactly at the centre (a camera not yet placed) do
+            // not stream terrain. Deep shafts, domes and the core chamber do: the whole planet can be mined out.
+            for (int i = focusLocal.Count - 1; i >= 0; i--)
+                if (focusLocal[i].magnitude > Earth.Extent + MeshRadius || focusLocal[i].sqrMagnitude < UnplacedFocus * UnplacedFocus)
+                    focusLocal.RemoveAt(i);
+        }
+
+        private void UpdateStreaming()
+        {
+            GatherFocus();
+            // A jump (teleport, respawn, load) loads the ground under the new position at once.
+            bool jumped = false;
+            for (int i = 0; i < focusLocal.Count; i++)
+            {
+                bool known = false;
+                foreach (var last in lastFocus) if ((last - focusLocal[i]).sqrMagnitude < 30 * 30) { known = true; break; }
+                if (!known && lastFocus.Count > 0) { EnsureLoadedLocal(focusLocal[i], 48); jumped = true; }
+            }
+            // Without any focus (loading, menus) nothing is unloaded or queued.
+            if (focusLocal.Count == 0) return;
+            if (Time.unscaledTime >= nextStreamingCheck || jumped)
+            {
+                nextStreamingCheck = Time.unscaledTime + .25f;
+                lastFocus.Clear();
+                lastFocus.AddRange(focusLocal);
+                RefreshPending();
+                // Unload only while a player is on the planet (not during loading, menus or a station visit).
+                if (playerFocus) UnloadFar();
+            }
+            BuildPending();
+        }
+
+        private void RefreshPending()
+        {
+            pending.Clear();
+            pendingSet.Clear();
+            foreach (var focus in focusLocal)
+            {
+                scratchKeys.Clear();
+                CollectKeys(focus, MeshRadius, scratchKeys);
+                foreach (var key in scratchKeys)
+                {
+                    if (chunks.ContainsKey(key) || emptyKeys.Contains(key) || !pendingSet.Add(key)) continue;
+                    pending.Add((Distance(key), key));
+                }
+            }
+            pending.Sort((a, b) => b.distance.CompareTo(a.distance));
+            // Sample the next ring in the background while the main thread meshes (the field is immutable).
+            if ((prefetch == null || prefetch.IsCompleted) && pending.Count > 0)
+            {
+                var batch = new List<Vector3Int>(Mathf.Min(pending.Count, 96));
+                for (int i = pending.Count - 1; i >= 0 && batch.Count < 96; i--) batch.Add(pending[i].key);
+                var data = Data;
+                prefetch = System.Threading.Tasks.Task.Run(() => data.Prefetch(batch));
+            }
+            UpdateReadyRadius();
+        }
+
+        private float Distance(Vector3Int key)
+        {
+            Vector3 centre = ((Vector3)key + Vector3.one * .5f) * Data.CellsPerChunk;
+            float best = float.MaxValue;
+            foreach (var focus in focusLocal) best = Mathf.Min(best, (centre - focus).sqrMagnitude);
+            return Mathf.Sqrt(best);
+        }
+
+        private void UpdateReadyRadius()
+        {
+            if (focusLocal.Count == 0) { ReadyRadius = 0; return; }
+            Vector3 eye = focusLocal[0];
+            float nearestPending = MeshRadius;
+            foreach (var (_, key) in pending)
+            {
+                Vector3 centre = ((Vector3)key + Vector3.one * .5f) * Data.CellsPerChunk;
+                nearestPending = Mathf.Min(nearestPending, (centre - eye).magnitude - Data.CellsPerChunk);
+            }
+            ReadyRadius = Mathf.Max(0, nearestPending);
+        }
+
+        private void BuildPending()
+        {
+            if (pending.Count == 0) return;
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long limit = started + (long)(FrameMeshingBudgetMs * System.Diagnostics.Stopwatch.Frequency / 1000);
+            int built = 0;
+            while (pending.Count > 0)
+            {
+                var (_, key) = pending[pending.Count - 1];
+                pending.RemoveAt(pending.Count - 1);
+                pendingSet.Remove(key);
+                if (chunks.ContainsKey(key) || emptyKeys.Contains(key)) continue;
+                Rebuild(key);
+                built++;
+                if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+            }
+            rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            if (pending.Count == 0) UpdateReadyRadius();
+        }
+
+        private void UnloadFar()
+        {
+            unloadKeys.Clear();
+            foreach (var key in chunks.Keys)
+                if (!InRange(key, MeshRadius + UnloadMargin)) unloadKeys.Add(key);
+            foreach (var key in unloadKeys) Unload(key);
+            emptyKeys.RemoveWhere(key => !InRange(key, MeshRadius + UnloadMargin));
+            Data.ReleaseWhere(key => !InRange(key, MeshRadius + ReleaseMargin));
+        }
+
+        private void Unload(Vector3Int key)
+        {
+            if (!chunks.TryGetValue(key, out var filter)) return;
+            chunks.Remove(key);
+            ChunkUnloaded?.Invoke(key);
+            if (!filter) return;
+            var collider = filter.GetComponent<MeshCollider>();
+            if (collider) triangleCells.Remove(collider);
+            if (filter.sharedMesh) Destroy(filter.sharedMesh);
+            Destroy(filter.gameObject);
+        }
+
+        /// <summary>
+        /// Ray against the voxel data instead of colliders (planet-local metres): works for every chunk, streamed or not,
+        /// and respects mined cells. Steps 0.2 m; the hit is the boundary of the first solid cell, the normal the smooth
+        /// density gradient used by the mesher.
+        /// </summary>
+        public bool TryVoxelRay(Vector3 localOrigin, Vector3 localDirection, float maxDistance, out Vector3 localPoint,
+            out Vector3 localNormal, out Vector3Int cell)
+        {
+            Vector3 d = localDirection.normalized;
+            const float step = .2f;
+            Vector3Int last = new Vector3Int(int.MinValue, 0, 0);
+            for (float t = 0; t <= maxDistance; t += step)
+            {
+                Vector3 p = localOrigin + d * t;
+                var c = Vector3Int.FloorToInt(p / CellSize);
+                if (c == last) continue;
+                last = c;
+                if (!Data.IsSolid(c)) continue;
+                cell = c;
+                localPoint = p - d * (step * .5f);
+                localNormal = Data.SurfaceNormal(Vector3Int.RoundToInt(localPoint));
+                if (Vector3.Dot(localNormal, -d) < 0) localNormal = -d;
+                return true;
+            }
+            localPoint = localNormal = default;
+            cell = default;
+            return false;
+        }
+
+        /// <summary>Ground below a planet-local direction (from just above the highest possible surface).</summary>
+        public bool TryGround(Vector3 localDirection, out Vector3 localPoint, out Vector3 localNormal, out Vector3Int cell)
+        {
+            Vector3 n = localDirection.normalized;
+            float top = Earth.SurfaceRadius(n) + 4;
+            return TryVoxelRay(n * top, -n, 24, out localPoint, out localNormal, out cell);
+        }
+
+        /// <summary>True if a chunk currently has a mesh (tests, diagnostics).</summary>
+        public bool HasChunkMesh(Vector3Int key) => chunks.ContainsKey(key);
+
+        /// <summary>Visits every current chunk mesh (visual layers that start after the first meshing).</summary>
+        public void ForEachChunkMesh(System.Action<Vector3Int, Mesh> visit)
+        {
+            foreach (var pair in chunks) if (pair.Value && pair.Value.sharedMesh) visit(pair.Key, pair.Value.sharedMesh);
         }
 
         private void OnDestroy()

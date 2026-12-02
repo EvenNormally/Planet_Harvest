@@ -15,6 +15,16 @@ namespace PlanetHarvest.Planets.Placement
 
         public bool Cast(Vector3 origin, Vector3 direction, float distance, out float hitDistance, out Vector3 normal)
         {
+            if (CastPhysics(origin, direction, distance, out hitDistance, out normal)) return true;
+            // Streamed worlds: the ray may cross chunks that are not meshed (far from every player). Mesh them and retry,
+            // so a machine's ground check never mistakes "not loaded" for "no ground".
+            if (planet && planet.Streaming && planet.EnsureLoadedAlong(origin, direction, distance))
+                return CastPhysics(origin, direction, distance, out hitDistance, out normal);
+            return false;
+        }
+
+        private bool CastPhysics(Vector3 origin, Vector3 direction, float distance, out float hitDistance, out Vector3 normal)
+        {
             int count = Physics.RaycastNonAlloc(origin, direction, Hits, distance, GroundLayer.GroundMask, QueryTriggerInteraction.Ignore);
             hitDistance = float.MaxValue;
             normal = Vector3.zero;

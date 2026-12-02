@@ -1,0 +1,88 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Planet Harvest: Unity-Spiel (Koop-Abbau eines ganzen Planeten), Unity **6000.3.28f1**, C#, URP 17.3.0,
+neues Input System, Windows x64. Projektdokumente sind Deutsch, Code und Kommentare Englisch.
+
+## Verbindliche Regeln
+
+`AGENTS.md` gilt auch für Claude Code (ursprünglich für Codex geschrieben). Das Wichtigste daraus:
+
+- Editor- und Paketversionen nicht ändern. Force Text und Visible Meta Files erhalten.
+- Jedes neue Asset und jeder neue Ordner unter `Assets/` braucht seine `.meta`; GUIDs nie neu erzeugen.
+  Assets über Editor/AssetDatabase verschieben, nicht per Dateisystem. Bestehende Szenen nicht grundlos neu speichern.
+- Ein GameObject pro Voxel ist verboten. Keine Allokationen pro Frame, Mesh/Collider-Updates bündeln.
+- Gravitation ist radial: Welt-Y ist nie „oben“. Immer die Richtung zum Planetenzentrum bzw. `IGravityProvider` nutzen.
+- Editor-Code nur in der Editor-Assembly; Runtime darf nie von Editor- oder Test-Assemblies abhängen.
+- Git: nie auf `main` arbeiten oder pushen, kein `reset --hard`, kein `clean -fd`, kein Force-Push.
+  Feature-Branches (`feature/…`, `fix/…`, `docs/…`); zwei Entwickler arbeiten am Projekt.
+  `Library/`, `Temp/`, `Logs/`, `Builds/`, `UserSettings/`, `.codex/` nicht committen.
+- Keine Tests deaktivieren, keine Testerfolge behaupten, die nicht tatsächlich gelaufen sind.
+  Abschlussbericht: echte Änderungen, exakt ausgeführte Tests mit Ergebnis, nicht geprüfte Bereiche.
+
+## Befehle (PowerShell, im Projektroot)
+
+```powershell
+powershell -File Tools/Validate-Repository.ps1          # Meta/GUID/Ignore-Prüfung, läuft auch in CI
+unity test . --mode EditMode --output Logs/editmode-results.xml
+unity test . --mode PlayMode --output Logs/playmode-results.xml
+```
+
+- Vor Batch-Tests muss der interaktive Unity-Editor geschlossen sein.
+- Einzelner Test: über den Unity-Editor-Batchmodus mit `-runTests -testPlatform EditMode -testFilter <Name>`,
+  z. B. `-testFilter PlanetHarvest.Tests.OnboardingTests`. Testklassen liegen im Namespace `PlanetHarvest.Tests`.
+- Ist der Editor offen: `Tools/Invoke-UnityPipeline.ps1 -Command <cmd>` spricht die lokale Unity-Pipeline an
+  (Token aus `Library/Pipeline/.unity-pipeline-port`). Im Paketmanifest ist außerdem CoplayDev Unity MCP eingetragen.
+- CI (`.github/workflows/repository-integrity.yml`) führt nur `Validate-Repository.ps1` aus. Unity-Tests laufen ausschließlich lokal.
+- Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
+  Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
+  (`Editor/ModelImportTool`, `Editor/SpaceElevatorImport`, `Editor/IconBaker`) importiert.
+
+## Architektur im Überblick
+
+Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passenden Abschnitt lesen.
+
+- **Assemblies:** `Assets/_Game/PlanetHarvest.Runtime.asmdef` (alles unter `_Game`), `Editor/PlanetHarvest.Editor`,
+  `Tests/EditMode` und `Tests/PlayMode`. Namespaces `PlanetHarvest.<Bereich>`.
+- **Szenen:** `PlanetHarvest_Boot` (zeigt das Titelmenü, lädt dann den Planeten) und `PlanetHarvest_Earth` (einzige Spielszene).
+  Wird die Erd-Szene direkt geöffnet (Editor, Tests), wird der Titel übersprungen.
+- **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode
+  testbar: `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
+  `PlatformLowering`, `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`,
+  `EarthMining` verbinden sie mit der Szene. Neue Regeln nach diesem Muster bauen.
+- **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
+  → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
+  Randvertices, begrenztes Mesh-Budget pro Frame). `ChunkDeltaCodec` komprimiert Abbau-Deltas für Spielstand und Netzwerk.
+- **Materialbuchhaltung ist eine Invariante:** Jeder abgebaute Kubikmeter wird genau einmal gebucht (`DrillStroke` → Rucksack →
+  Container → Kabine → Orbit). Die Vollprüfung vergleicht entfernte Menge mit Rucksäcken, Containern und Lieferungen.
+  Neue Materialflüsse müssen diese Bilanz erhalten (Ausnahme: Spielstände mit `DeveloperMode.Tainted`).
+- **Koop:** `Core/ExpeditionCrew` betreibt Solo und Host mit denselben Regeln. Der Gast sendet nur Absichten
+  (`unload`, `load`, `ship`, `upgrade`, Platzierungsziel …); der Host prüft sie mit denselben reinen Funktionen und
+  synchronisiert den Zustand (TCP, Port 24781, Beitritts-Snapshot + Deltas). Neue Interaktionen brauchen beide Wege.
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v12), atomar geschrieben mit Sicherung. Schemaänderungen
+  erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
+  abgelehnt statt still verändert werden.
+- **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
+  Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
+  `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
+- **Platzierung:** Alles, was auf dem Planeten steht (Elevator, Trichter, Masten, Roboter, Fahrzeuge, Deko), läuft über
+  `Planets/Placement` (`PlacementService`, `PlacementCatalog`, Ghost im Baumodus `Mining/BuildPlanner`).
+- **Space Elevator:** `SpaceElevatorRig` liest alle Maße, Plätze (`SE_Slot_XX`), Ports (`SE_Port_XX`) und Beine aus dem
+  importierten Blender-Modell; nicht hart codieren. Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`)
+  zu Ports, **keine Förderbänder** (Designentscheidung).
+- **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts` (Deutsch ist Autorensprache, dazu Englisch).
+  Layout über `UiKit`/`UiLayout`; Vollbildmenüs über `ScreenKit` im Stil von `Docs/Art/Referenzen/Referenz_Inventar.png`.
+- `Assets/_Game/Resources` enthält nur Shader, die per `Resources.Load` geladen werden. Keine großen Daten dort ablegen.
+- Entwicklermodus (`Core/DeveloperMode`): F12-Panel, F6-Flug, nur im Editor, in Development-Builds oder mit `-ph-dev`.
+
+## Dokumentation und Arbeitsweise
+
+- Maßgebliches Design: `Docs/Design/Planet_Harvest_Spieldesign_und_Entwicklungsplan.docx` (geht älteren Markdown-Dokumenten vor),
+  aktuelle Richtung in `Docs/CURRENT_GAME_DIRECTION.md`.
+- Arbeitsaufträge kommen als `AUFTRAG*.md` (Projektroot bzw. `E:\Planet_Miner\`). Den tatsächlichen Stand zuerst mit
+  `git status`, aktuellem Branch und Historie prüfen; vorhandene Systeme nicht neu bauen.
+- Nach einem Arbeitsschritt wird ein Statusbericht `Docs/STAND_<Datum>[a-d].md` angelegt (Branch, Umsetzungstabelle, Hinweise,
+  Offenes). Designentscheidungen werden fortlaufend nummeriert in `ENTSCHEIDUNGEN.md` festgehalten, Bildraten-Messungen als
+  `Docs/Reports/QA-NNN-*.md`. `README.md` (Steuerung) und `ARCHITECTURE.md` bei Verhaltensänderungen aktualisieren.
+- PRs folgen `.github/pull_request_template.md`. PRs nur auf ausdrücklichen Auftrag öffnen.

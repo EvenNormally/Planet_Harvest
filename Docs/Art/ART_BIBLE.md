@@ -4,6 +4,12 @@ Quelle: echtes Referenzbild `E:\Planet_Miner\Planet_Harvest_Visuelle_Referenz.pn
 Design-DOCX eingebetteten Konzeptbild) und Kapitel 10 des Designdokuments. Das Referenzbild ist ein
 Konzeptbild, kein Gameplay-Beleg.
 
+> **Stand Dezember 2026:** Maßgebliche Bildreferenzen sind `Docs/Art/Kuestenplanet/02-Hafenstadt.png` (Küste,
+> Architektur, Wasser, Vegetation) und `Docs/Art/Referenzen/Referenz_Bergbau.png` (Bergbau, Maschinen, Fels). Abweichend von
+> den Regeln unten: Himmel periwinkle statt Indigo, Wasser und Glas transparent (#110), Materialklassen mit Specular für
+> Metall/Messing (#111), echtes 3D-Gras (#112), behauene Einzelsteine statt Kästen (#113). Vergleichsbilder:
+> `Docs/Art/Vergleich/*_vergleich.jpg`.
+
 ## Bildanalyse der Referenz
 
 | Aspekt | Beobachtung | Umsetzung im Spiel |

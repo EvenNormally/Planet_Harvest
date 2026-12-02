@@ -93,8 +93,8 @@ namespace PlanetHarvest.UI
             hotbar = HotbarView.Create(card, UiKit.Font, "Inventar-Hotbar", new Vector2(20, 10));
             var bar = (RectTransform)hotbar.transform;
             bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.zero;
-            // Smaller than in the HUD, so nine tiles end before the key hints on the right.
-            bar.localScale = Vector3.one * .78f;
+            // Smaller than in the HUD, so all ten tiles (with dynamite) end before the key hints at x 800: 20 + 1012 × .74 = 769.
+            bar.localScale = Vector3.one * .74f;
             footer = ScreenKit.KeyHint(card, 800, Height - 58, Width - 820, TextAlignmentOptions.MidlineRight);
             preview = InventoryPreview.Create(mining.Elevator ? mining.Elevator.Models : null);
             preview.transform.SetParent(transform, true);
@@ -393,7 +393,7 @@ namespace PlanetHarvest.UI
             slotIcons[1].sprite = IconKit.Get(Icon.Backpack);
             int packLevel = upgrades.Level(UpgradeAxis.Capacity);
             slotCaptions[1].text = Localization.Format("inv.slotPack", upgrades.Capacity / unit, packLevel > 0 ? " " + ScreenKit.Roman(packLevel) : string.Empty);
-            bool scanner = ResidueScanner.Unlocked(freight);
+            bool scanner = ResidueScanner.Unlocked(freight, mining.MinedFraction);
             slotIcons[2].sprite = scanner ? GameIcons.Scanner : IconKit.Get(Icon.Lock);
             slotCaptions[2].text = Localization.Text(scanner ? "inv.slotScanner" : "inv.slotSoon");
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)

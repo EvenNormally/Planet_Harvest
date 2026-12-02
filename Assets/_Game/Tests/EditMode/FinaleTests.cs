@@ -78,16 +78,21 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void EndingNeedsAllContractsAndTheSolidPlanetInOrbit()
+        public void EndingNeedsTheMinablePlanetMinedNotContractsOrOrbit()
         {
+            // ENTSCHEIDUNGEN.md #104: 99.5 % of the minable cells removed; contracts and orbit volume do not matter.
             var freight = new EarthFreight(TestFreight.Act1());
-            var nearlyAll = new PlanetProgress(1000 * Unit, 999 * Unit, 0, 0, 0);
-            Assert.IsFalse(ExpeditionEnding.IsComplete(nearlyAll, freight.Contracts), "Contracts still open.");
+            var nearlyAll = PlanetProgress.Measure(1000, 999, 0, freight, 0);
+            Assert.IsTrue(ExpeditionEnding.IsComplete(nearlyAll), "Open contracts no longer block the ending.");
             foreach (var contract in freight.Program.Contracts)
                 foreach (var requirement in contract.Requirements)
                     TestFreight.Deliver(freight, requirement.Material, requirement.CubicMetres);
-            Assert.IsTrue(ExpeditionEnding.IsComplete(nearlyAll, freight.Contracts));
-            Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(1000 * Unit, 900 * Unit, 0, 0, 0), freight.Contracts));
+            Assert.IsTrue(ExpeditionEnding.IsComplete(PlanetProgress.Measure(1000, 999, 0, freight, 0)));
+            Assert.IsFalse(ExpeditionEnding.IsComplete(PlanetProgress.Measure(1000, 900, 0, freight, 0)));
+            Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(1000 * Unit, 999 * Unit, 0, 0, 0)),
+                "Orbit volume without mined cells does not count.");
+            Assert.IsTrue(ExpeditionEnding.IsComplete(PlanetProgress.Measure(1000, 900, 99, freight, 0)),
+                "Protected cells (elevator keep-out) are left out: 900 of 901 minable cells.");
         }
     }
 }

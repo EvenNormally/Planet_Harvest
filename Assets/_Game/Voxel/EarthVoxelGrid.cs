@@ -23,6 +23,7 @@ namespace PlanetHarvest.Voxel
             public readonly byte[] Materials;
             /// <summary>One bit per cell, set when the cell was mined.</summary>
             public readonly ulong[] Removed;
+            /// <summary>Mined cells, and the minable solid cells of the untouched chunk (planet heart excluded).</summary>
             public int RemovedCount, OriginalSolid;
             public int SolidCount => OriginalSolid - RemovedCount;
 
@@ -42,10 +43,20 @@ namespace PlanetHarvest.Voxel
         private readonly int extent;
         public int SolidCount { get; }
         public int ChunkSize => size;
+        private int sampledChunks;
         /// <summary>Chunks holding sampled data (diagnostics: memory).</summary>
-        public int SampledChunks { get; private set; }
+        public int SampledChunks => sampledChunks;
+        /// <summary>Chunks crossing the surface or a cave (sampled on demand on baked worlds).</summary>
+        public int MixedChunks { get; }
+        /// <summary>
+        /// Baked worlds sample mixed chunks lazily (ENTSCHEIDUNGEN.md #96): an unsampled chunk answers every query from
+        /// the field with exactly the values a sampled chunk would hold, so sampling is only a cache.
+        /// </summary>
+        public bool Lazy { get; }
 
-        public EarthVoxelGrid(EarthPlanetField field, int chunkSize)
+        public EarthVoxelGrid(EarthPlanetField field, int chunkSize) : this(field, chunkSize, field.Baked != null, false) { }
+
+        private EarthVoxelGrid(EarthPlanetField field, int chunkSize, bool lazy, bool countOnly)
         {
             if (chunkSize < 4 || chunkSize > 32 || (chunkSize * chunkSize * chunkSize) % 64 != 0)
                 throw new ArgumentOutOfRangeException(nameof(chunkSize));
@@ -70,6 +81,16 @@ namespace PlanetHarvest.Voxel
                 if (fills[index] == Fill.Solid) count += cellsPerChunk;
                 else if (fills[index] == Fill.Mixed) mixed.Add(index);
             }
+            MixedChunks = mixed.Count;
+            Lazy = lazy;
+            if (lazy && !countOnly)
+            {
+                // The bake counted the untouched planet with exactly this code (CountSolid).
+                long baked = field.Baked != null ? field.Baked.SolidCells : 0;
+                SolidCount = baked > 0 ? (int)baked : CountMixed(mixed, count);
+                return;
+            }
+            if (countOnly) { SolidCount = CountMixed(mixed, count); return; }
             // The field is pure, so the surface chunks are sampled on all cores (QA-006: 10.6 s single-threaded).
             var counts = new int[mixed.Count];
             System.Threading.Tasks.Parallel.For(0, mixed.Count, i =>
@@ -78,9 +99,79 @@ namespace PlanetHarvest.Voxel
                 chunks[mixed[i]] = chunk;
                 counts[i] = chunk.OriginalSolid;
             });
-            SampledChunks = mixed.Count;
+            sampledChunks = mixed.Count;
             foreach (int solid in counts) count += solid;
             SolidCount = (int)count;
+        }
+
+        private int CountMixed(List<int> mixed, long count)
+        {
+            long total = count;
+            object gate = new object();
+            System.Threading.Tasks.Parallel.For(0, mixed.Count, () => 0L, (i, _, local) => local + Build(OriginOf(mixed[i])).OriginalSolid,
+                local => { lock (gate) total += local; });
+            return (int)total;
+        }
+
+        /// <summary>Solid cells of the untouched planet (the bake stores this; samples every mixed chunk once).</summary>
+        public static long CountSolid(EarthPlanetField field, int chunkSize) => new EarthVoxelGrid(field, chunkSize, true, true).SolidCount;
+
+        /// <summary>Samples the given chunks (keys in chunk units) on all cores; already sampled ones are skipped.</summary>
+        public void Prefetch(IReadOnlyList<Vector3Int> keys)
+        {
+            var wanted = new List<int>(keys.Count);
+            foreach (var key in keys)
+            {
+                int index = IndexOf(key);
+                if (index >= 0 && fills[index] == Fill.Mixed && chunks[index] == null) wanted.Add(index);
+            }
+            if (wanted.Count == 0) return;
+            System.Threading.Tasks.Parallel.For(0, wanted.Count, i => Sample(wanted[i], OriginOf(wanted[i])));
+        }
+
+        /// <summary>Drops the sample cache of an unmined chunk (memory); returns true if it was released.</summary>
+        public bool Release(Vector3Int key)
+        {
+            if (!Lazy) return false;
+            int index = IndexOf(key);
+            if (index < 0) return false;
+            var chunk = chunks[index];
+            if (chunk == null || chunk.RemovedCount != 0) return false;
+            if (System.Threading.Interlocked.CompareExchange(ref chunks[index], null, chunk) != chunk) return false;
+            System.Threading.Interlocked.Decrement(ref sampledChunks);
+            return true;
+        }
+
+        /// <summary>Streaming pre-test: mixed chunks and chunks with mined cells can hold surface.</summary>
+        public bool MayHoldSurface(Vector3Int key)
+        {
+            int index = IndexOf(key);
+            if (index < 0) return false;
+            var chunk = chunks[index];
+            return fills[index] == Fill.Mixed || (chunk != null && chunk.RemovedCount > 0);
+        }
+
+        private readonly List<Vector3Int> releaseScratch = new List<Vector3Int>();
+
+        public void ReleaseWhere(Predicate<Vector3Int> far)
+        {
+            if (!Lazy) return;
+            releaseScratch.Clear();
+            for (int index = 0; index < chunks.Length; index++)
+            {
+                var chunk = chunks[index];
+                if (chunk == null || chunk.RemovedCount != 0) continue;
+                int ix = index / (span * span), iy = index / span % span, iz = index % span;
+                var key = new Vector3Int(ix + min, iy + min, iz + min);
+                if (far(key)) releaseScratch.Add(key);
+            }
+            foreach (var key in releaseScratch) Release(key);
+        }
+
+        public bool IsSampled(Vector3Int key)
+        {
+            int index = IndexOf(key);
+            return index >= 0 && chunks[index] != null;
         }
 
         private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
@@ -106,9 +197,13 @@ namespace PlanetHarvest.Voxel
 
         private Chunk Sample(int index, Vector3Int origin)
         {
+            var existing = chunks[index];
+            if (existing != null) return existing;
             var chunk = Build(origin);
-            chunks[index] = chunk;
-            SampledChunks++;
+            // Thread-safe publish: a chunk sampled concurrently by a prefetch wins, the duplicate is dropped.
+            existing = System.Threading.Interlocked.CompareExchange(ref chunks[index], chunk, null);
+            if (existing != null) return existing;
+            System.Threading.Interlocked.Increment(ref sampledChunks);
             return chunk;
         }
 
@@ -128,8 +223,10 @@ namespace PlanetHarvest.Voxel
                 chunk.Densities[i] = density;
                 if (density > 0)
                 {
-                    chunk.Materials[i] = (byte)field.SolidMaterial(centre, depth);
-                    chunk.OriginalSolid++;
+                    var material = field.SolidMaterial(centre, depth);
+                    chunk.Materials[i] = (byte)material;
+                    // The indestructible heart is solid but not part of the minable planet volume.
+                    if (material != MaterialId.PlanetHeart) chunk.OriginalSolid++;
                 }
             }
             return chunk;
@@ -154,6 +251,9 @@ namespace PlanetHarvest.Voxel
             return Sample(index, OriginOf(index));
         }
 
+        /// <summary>True for a cell whose centre lies in the indestructible planet heart (same test as the field).</summary>
+        public bool IsHeart(Vector3Int p) => field.IsHeart((Vector3)p + Vector3.one * .5f);
+
         /// <summary>Original material of a cell (ignores mining).</summary>
         public MaterialId MaterialAt(Vector3Int p)
         {
@@ -161,6 +261,7 @@ namespace PlanetHarvest.Voxel
             int index = ChunkIndex(p, out int local);
             var chunk = chunks[index];
             if (chunk != null) return (MaterialId)chunk.Materials[local];
+            if (fills[index] == Fill.Mixed) return FieldMaterial(p);
             return fills[index] == Fill.Solid ? field.SolidMaterial((Vector3)p + Vector3.one * .5f) : MaterialId.None;
         }
 
@@ -181,7 +282,16 @@ namespace PlanetHarvest.Voxel
             int index = ChunkIndex(p, out int local);
             var chunk = chunks[index];
             if (chunk != null) return chunk.Materials[local] != 0 && chunk.Densities[local] > 0;
+            if (fills[index] == Fill.Mixed) return FieldMaterial(p) != MaterialId.None;
             return fills[index] == Fill.Solid;
+        }
+
+        /// <summary>The value an unmined sampled cell would hold (unsampled mixed chunks of lazy grids).</summary>
+        private MaterialId FieldMaterial(Vector3Int p)
+        {
+            Vector3 centre = (Vector3)p + Vector3.one * .5f;
+            float density = field.Density(centre, out float depth);
+            return density > 0 ? field.SolidMaterial(centre, depth) : MaterialId.None;
         }
 
         public bool IsRemoved(Vector3Int p)
@@ -238,7 +348,7 @@ namespace PlanetHarvest.Voxel
             for (int index = 0; index < fills.Length; index++)
             {
                 var chunk = chunks[index];
-                if (chunk != null ? chunk.SolidCount == 0 : fills[index] != Fill.Solid) continue;
+                if (chunk != null ? chunk.SolidCount == 0 : fills[index] == Fill.Air) continue;
                 int ix = index / (span * span), iy = index / span % span, iz = index % span;
                 Vector3Int low = new Vector3Int(ix + min, iy + min, iz + min) * size;
                 Vector3Int gap = Vector3Int.Max(Vector3Int.zero, Vector3Int.Max(low - origin, origin - (low + Vector3Int.one * (size - 1))));
@@ -258,7 +368,7 @@ namespace PlanetHarvest.Voxel
                 {
                     var cell = low + new Vector3Int(x, y, z);
                     float d = (cell - origin).sqrMagnitude;
-                    if (d >= best || !IsSolid(cell)) continue;
+                    if (d >= best || !IsSolid(cell) || IsHeart(cell)) continue;
                     Vector3Int offset = cell - origin;
                     if (Mathf.Max(Mathf.Abs(offset.x), Mathf.Max(Mathf.Abs(offset.y), Mathf.Abs(offset.z))) > maxDistance) continue;
                     best = d;

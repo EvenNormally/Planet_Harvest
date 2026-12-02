@@ -51,14 +51,20 @@ namespace PlanetHarvest.Tests
                 yield return Press(keyboard, Key.Escape);
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
 
-                StringAssert.Contains(Localization.Text("scanner.locked"), mining.Scan());
+                StringAssert.Contains(Localization.Text("finale.scannerLocked"), mining.Scan());
+
+                // Fresh planet: far from the mined-share goal, so no finale starts by itself.
+                Assert.Less(mining.MinedFraction, Progression.ExpeditionEnding.MinedThreshold);
+                Assert.Greater(mining.ProtectedSolidCells, 0, "The elevator keep-out holds solid cells that never count.");
+                Assert.IsFalse(mining.FinaleDone);
 
                 mining.ShowEnding();
                 Assert.AreEqual(FieldMenu.Ending, mining.Menu);
                 yield return null;
                 Assert.IsTrue(GameObject.Find("Endsequenz").activeInHierarchy);
-                StringAssert.Contains("Credits", hud.Ending.Describe(mining.Elevator.Freight,
-                    Progression.PlanetProgress.Measure(mining.Planet.Data.InitialCount, mining.Elevator.Freight, 0), 3725));
+                string described = hud.Ending.Describe(mining.Elevator.Freight, mining.MeasureProgress(0), 3725);
+                StringAssert.Contains("Credits", described);
+                StringAssert.Contains(Localization.Text("finale.mined"), described);
                 yield return Press(keyboard, Key.Escape);
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
             }
@@ -80,6 +86,65 @@ namespace PlanetHarvest.Tests
                 Application.runInBackground = previousBackground;
 #endif
             }
+        }
+
+        [UnityTest]
+        public IEnumerator FinaleCutsceneRunsToTheEndingScreenAndLeavesAnEmptyHeartChamber()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return new WaitForSeconds(.4f);
+            var mining = Object.FindFirstObjectByType<EarthMining>();
+            var view = Camera.main;
+            Assert.IsNotNull(view);
+            var restPosition = view.transform.localPosition;
+            var restRotation = view.transform.localRotation;
+
+            mining.StartFinale();
+            Assert.IsTrue(mining.FinaleDone);
+            Assert.IsTrue(mining.Finale.Playing);
+            Assert.AreEqual(FieldMenu.Cutscene, mining.Menu);
+            yield return null;
+            Assert.IsNotNull(GameObject.Find("Finale"), "Ship, heart, beam and light stand on their own stage.");
+            Assert.IsNotNull(GameObject.Find("Planetenherz"));
+            Assert.IsNotNull(GameObject.Find("Finale-Overlay"));
+            Assert.IsNull(GameObject.Find("Spielanzeige"), "The HUD rests during the cutscene.");
+            Assert.AreEqual(Camera.main, view, "The player camera is borrowed, Camera.main stays valid.");
+
+            float until = Time.realtimeSinceStartup + 1;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.Less((int)mining.Finale.Sequence.Phase, (int)Progression.FinalePhase.Fade);
+            Assert.Greater(mining.Finale.Sequence.TotalElapsed, .5f, "The timeline runs in unscaled time.");
+
+            mining.Finale.Skip();
+            Assert.AreEqual(Progression.FinalePhase.Fade, mining.Finale.Sequence.Phase);
+            float deadline = Time.realtimeSinceStartup + Progression.FinaleSequence.FadeSeconds + 3;
+            // The timeline advances at most 0.1 s per frame (hitch guard): an unfocused editor with few frames per second
+            // needs frames, not only wall-clock time.
+            int frames = 0, neededFrames = Mathf.CeilToInt(Progression.FinaleSequence.FadeSeconds / .1f) + 30;
+            while (mining.Menu != FieldMenu.Ending && (Time.realtimeSinceStartup < deadline || frames < neededFrames))
+            {
+                frames++;
+                yield return null;
+            }
+            Assert.AreEqual(FieldMenu.Ending, mining.Menu, "The fade ends on the ending screen.");
+            Assert.IsFalse(mining.Finale.Playing);
+            yield return null;
+            Assert.IsNull(GameObject.Find("Finale"), "The stage is cleaned up.");
+            Assert.IsTrue(mining.Finale.AftermathShown, "The empty heart chamber stays.");
+            Assert.AreEqual(restPosition, view.transform.localPosition);
+            Assert.AreEqual(restRotation, view.transform.localRotation);
+            Assert.IsTrue(GameObject.Find("Endsequenz").activeInHierarchy);
+
+            // Continue: free roam; the finale does not start again and a loaded unfinished state clears the chamber.
+            mining.CloseMenu();
+            until = Time.realtimeSinceStartup + 1.3f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.AreEqual(FieldMenu.Closed, mining.Menu);
+            Assert.IsFalse(mining.Finale.Playing);
+            mining.RestoreFinale(false);
+            yield return null;
+            Assert.IsFalse(mining.FinaleDone);
+            Assert.IsFalse(mining.Finale.AftermathShown);
         }
 
         private static IEnumerator Press(Keyboard keyboard, Key key)

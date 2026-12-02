@@ -1,0 +1,138 @@
+using System.Collections.Generic;
+using PlanetHarvest.Progression;
+using PlanetHarvest.Voxel;
+using UnityEngine;
+
+namespace PlanetHarvest.Mining
+{
+    /// <summary>
+    /// Runs every large excavation (dynamite, heavy vehicles, giant robots) under one shared per-frame budget, round
+    /// robin, so any number of machines can dig at once without frame spikes. Host and solo only: a guest sends intents
+    /// and receives the mined cells as chunk deltas. Meshing of the touched chunks stays under the planet's own budget.
+    /// </summary>
+    [DefaultExecutionOrder(50)]
+    public sealed class ExcavationScheduler : MonoBehaviour
+    {
+        /// <summary>Wall-clock budget per frame for all jobs together.</summary>
+        public const double FrameBudgetMs = 1.5;
+        /// <summary>Work units per frame regardless of the clock (visit = 1, removal = 1 + <see cref="ExcavationJob.MineCost"/>).</summary>
+        public const int FrameWorkUnits = 60000;
+        /// <summary>Work units one job gets per round before the next job's turn.</summary>
+        private const int Slice = 512;
+        /// <summary>Upper bound of queued jobs; further requests are refused (the caller keeps its charge or retries).</summary>
+        public const int MaxJobs = 64;
+
+        private readonly List<ExcavationJob> jobs = new List<ExcavationJob>(16);
+        private readonly List<Vector3Int> mined = new List<Vector3Int>(4096);
+        private VoxelPlanet planet;
+        private int next;
+        private readonly Dictionary<ExcavationJob, System.Threading.Tasks.Task> prefetch =
+            new Dictionary<ExcavationJob, System.Threading.Tasks.Task>();
+
+        public int Active => jobs.Count;
+        /// <summary>Cells removed by scheduled jobs since start (diagnostics, QA).</summary>
+        public long TotalMined { get; private set; }
+        /// <summary>Milliseconds spent in the last frame (diagnostics).</summary>
+        public double LastFrameMs { get; private set; }
+
+        public void Initialize(VoxelPlanet owner) => planet = owner;
+
+        /// <summary>Queues a job; false if the queue is full (nothing happens then).</summary>
+        public bool Enqueue(ExcavationJob job)
+        {
+            if (job == null || !job.Running || jobs.Count >= MaxJobs || jobs.Contains(job)) return false;
+            jobs.Add(job);
+            // Sample the job's chunks on a worker thread (the field is immutable): the main thread then only removes.
+            if (planet != null)
+            {
+                var keys = new List<Vector3Int>();
+                int size = planet.Data.CellsPerChunk;
+                Vector3Int lo = VoxelData.ChunkOf(job.Shape.Min, size), hi = VoxelData.ChunkOf(job.Shape.Max, size);
+                for (int x = lo.x; x <= hi.x; x++)
+                for (int y = lo.y; y <= hi.y; y++)
+                for (int z = lo.z; z <= hi.z; z++) keys.Add(new Vector3Int(x, y, z));
+                var data = planet.Data;
+                prefetch[job] = System.Threading.Tasks.Task.Run(() => data.Prefetch(keys));
+            }
+            return true;
+        }
+
+        /// <summary>Runs all queued jobs to the end right now (tests, saving): no budget.</summary>
+        public void CompleteAll()
+        {
+            while (jobs.Count > 0) Run(int.MaxValue, double.MaxValue);
+        }
+
+        private void Update()
+        {
+            if (planet == null || jobs.Count == 0) { LastFrameMs = 0; return; }
+            Run(FrameWorkUnits, FrameBudgetMs);
+        }
+
+        private void Run(int units, double milliseconds)
+        {
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long limit = milliseconds >= double.MaxValue ? long.MaxValue
+                : started + (long)(milliseconds * System.Diagnostics.Stopwatch.Frequency / 1000);
+            int spent = 0, waited = 0;
+            using (planet.Batch())
+            {
+                while (jobs.Count > 0 && spent < units)
+                {
+                    if (next >= jobs.Count) next = 0;
+                    var job = jobs[next];
+                    // Wait (without blocking) until the job's chunks are sampled; forced runs wait for it.
+                    if (prefetch.TryGetValue(job, out var sampling))
+                    {
+                        if (!sampling.IsCompleted && milliseconds < double.MaxValue)
+                        {
+                            if (++waited >= jobs.Count) break;
+                            next++;
+                            continue;
+                        }
+                        sampling.Wait();
+                        prefetch.Remove(job);
+                    }
+                    mined.Clear();
+                    spent += job.Step(planet.Data, Mathf.Min(Slice, units - spent), mined);
+                    foreach (var cell in mined) planet.Changed(cell, true);
+                    TotalMined += mined.Count;
+                    waited = 0;
+                    if (!job.Running) jobs.RemoveAt(next);
+                    else next++;
+                    if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                }
+            }
+            LastFrameMs = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        }
+
+        /// <summary>
+        /// Delivers everything in <paramref name="pack"/> straight to orbit (contracts, credits, quota), like the
+        /// elevator's anchor release: the overflow of an excavation stays in the material balance.
+        /// Returns the delivered volume in cm³.
+        /// </summary>
+        public static long DeliverAll(HarvestInventory pack, EarthFreight freight)
+        {
+            if (pack == null || freight == null || pack.Amount == 0) return 0;
+            long delivered = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                long amount = pack.AmountOf(material);
+                if (amount <= 0 || !freight.Program.Contains(material)) continue;
+                // Leaves the pack through a transfer: materials outside the program stay booked in the pack.
+                if (pack.TransferTo(new HarvestInventory(amount), material) != amount) continue;
+                freight.DeliverDirect(material, amount);
+                delivered += amount;
+            }
+            return delivered;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var job in jobs) job.Cancel();
+            jobs.Clear();
+            prefetch.Clear();
+        }
+    }
+}

@@ -168,6 +168,8 @@ namespace PlanetHarvest.Logistics
             Vector3 local = (spawn + BaseOffset).normalized;
             Vector3 toSpawn = planet.transform.TransformDirection(spawn.normalized - local);
             var site = placement.Site(PlaceableKind.ElevatorBase, local, toSpawn, 0, 6, null, transform, false);
+            // The base stays meshed while players are elsewhere (legs and ramps check their ground continuously).
+            VoxelPlanet.AddFocus(transform);
             transform.SetPositionAndRotation(site.Pose.position, site.Pose.rotation);
             if (Rig != null)
             {
@@ -309,8 +311,9 @@ namespace PlanetHarvest.Logistics
         {
             if (placementRef == null || planetRef == null) return null;
             Vector3 up = (world - planetRef.transform.position).normalized;
-            Vector3 origin = world + up * .5f;
-            if (!placementRef.Ground.Cast(origin, -up, 400, out float distance, out _)) return null;
+            // Start above the leg top: on flat ground the top sits inside the rock, where a ray finds no surface.
+            Vector3 origin = world + up * 6;
+            if (!placementRef.Ground.Cast(origin, -up, 406, out float distance, out _)) return null;
             Vector3 ground = origin - up * distance;
             return Vector3.Dot(ground - transform.position, transform.up);
         }

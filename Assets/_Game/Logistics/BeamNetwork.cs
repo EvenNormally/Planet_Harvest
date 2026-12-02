@@ -351,6 +351,7 @@ namespace PlanetHarvest.Logistics
         public bool TryBuild(Vector3 worldTarget, EarthFreight wallet, out string reason, float yaw = 0, Vector3 normal = default,
             Vector3 viewer = default, float reach = 0, bool inAir = false, int aimedPort = 0)
         {
+            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
             var plan = Plan(worldTarget, yaw, normal, viewer, reach, inAir);
             if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
             if (!wallet.Spend(NextPrice)) { reason = UI.Localization.Format("place.credits", NextPrice); return false; }
@@ -390,6 +391,7 @@ namespace PlanetHarvest.Logistics
         /// </summary>
         public bool TryRemoveLast(EarthFreight wallet)
         {
+            if (Replica) return false;
             var line = Active ?? (lines.Count > 0 ? lines[lines.Count - 1] : null);
             if (line == null) return false;
             if (line.MastCount > 0)

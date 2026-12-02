@@ -146,3 +146,4 @@ MonoBehaviour:
   - {fileID: 7108105683861892861, guid: c83ce95ec6b528241bb919ec07b18e1b, type: 3}
   crewController: {fileID: 9100000, guid: 93e125f8969a4d64cb2141bb71904eb2, type: 2}
   icons: {fileID: 11400000, guid: c133865e3505540429d3221354494f10, type: 2}
+  coast: {fileID: 11400000, guid: 4db6dba96086aee4d9de5368d0415b58, type: 2}

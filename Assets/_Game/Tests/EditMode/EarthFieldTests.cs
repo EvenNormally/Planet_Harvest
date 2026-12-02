@@ -53,6 +53,8 @@ namespace PlanetHarvest.Tests
                     case MaterialId.Gold: Assert.Greater(depth, EarthPlanetField.GoldDepth); break;
                     case MaterialId.AlienAlloy: Assert.Greater(depth, EarthPlanetField.AlienDepth); break;
                     case MaterialId.CoreMaterial: Assert.Less(p.magnitude, field.CoreRadius); break;
+                    // Generator 7: the indestructible heart inside the core shell.
+                    case MaterialId.PlanetHeart: Assert.Less(p.magnitude, field.PlanetHeartRadius); break;
                     default: Assert.Fail(material.ToString()); break;
                 }
             }

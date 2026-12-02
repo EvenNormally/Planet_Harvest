@@ -49,7 +49,11 @@ namespace PlanetHarvest.Tests
             for (int x = -r; x < r; x += 2)
             for (int y = -r; y < r; y += 2)
             for (int z = -r; z < r; z += 2)
-                available[(int)field.MaterialAt(new Vector3(x + .5f, y + .5f, z + .5f))] += 8 * Unit;
+            {
+                var material = field.MaterialAt(new Vector3(x + .5f, y + .5f, z + .5f));
+                // The indestructible planet heart is no resource and has no slot.
+                if (material != MaterialId.PlanetHeart) available[(int)material] += 8 * Unit;
+            }
             return available;
         }
 
@@ -80,11 +84,17 @@ namespace PlanetHarvest.Tests
         public void GeneratorFiveLayersTheResourcesByDepthInActOrder()
         {
             var field = new EarthPlanetField(7219);
-            Assert.AreEqual(6, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(7, EarthPlanetField.GeneratorVersion);
             Assert.AreEqual(150, field.Radius);
-            Assert.AreEqual(MaterialId.CoreMaterial, field.MaterialAt(Vector3.zero));
-            var count = new long[HarvestInventory.MaterialSlots];
-            var shallowest = new float[HarvestInventory.MaterialSlots];
+            // Generator 7: the indestructible heart (10 m) sits inside the minable core-material shell.
+            Assert.AreEqual(MaterialId.PlanetHeart, field.MaterialAt(Vector3.zero));
+            Assert.AreEqual(EarthPlanetField.HeartRadius, field.PlanetHeartRadius);
+            int shell = 0;
+            foreach (var axis in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back })
+                if (field.MaterialAt(axis * (field.PlanetHeartRadius + field.CoreRadius) * .5f) == MaterialId.CoreMaterial) shell++;
+            Assert.GreaterOrEqual(shell, 5, "core material round the heart (at most one axis meets the heart-view window)");
+            var count = new long[(int)MaterialId.PlanetHeart + 1];
+            var shallowest = new float[count.Length];
             for (int i = 0; i < shallowest.Length; i++) shallowest[i] = float.MaxValue;
             int r = field.Extent;
             for (int x = -r; x < r; x += 2)
@@ -124,7 +134,7 @@ namespace PlanetHarvest.Tests
         public void TheLargeWorldHasCavesBiomesAndAnUntouchedLandingSite()
         {
             var field = new EarthPlanetField(7219);
-            Assert.Greater(field.CarveCount, 60, "Galleries, chambers and caverns");
+            Assert.Greater(field.CarveCount, 200, "Galleries, chambers, caverns and the underworld (generator 7)");
             var biomes = new HashSet<SurfaceBiome>();
             var random = new System.Random(3);
             for (int i = 0; i < 4000; i++)

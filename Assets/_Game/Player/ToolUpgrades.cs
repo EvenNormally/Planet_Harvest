@@ -87,6 +87,8 @@ namespace PlanetHarvest.Player
         private readonly int[] levels = new int[UpgradeCatalog.AxisCount];
         public UpgradeCatalog Catalog { get; }
         public int Revision { get; private set; }
+        /// <summary>This crew member's skill tree levels; they add to the workbench upgrades.</summary>
+        public SkillSet Skills { get; } = new SkillSet();
 
         public ToolUpgrades(UpgradeCatalog catalog)
         {
@@ -96,9 +98,9 @@ namespace PlanetHarvest.Player
         public int Level(UpgradeAxis axis) => levels[(int)axis];
         public bool IsMaxed(UpgradeAxis axis) => Level(axis) >= Catalog.MaxLevel(axis);
         public int NextPrice(UpgradeAxis axis) => IsMaxed(axis) ? 0 : Catalog.Step(axis, Level(axis) + 1).Price;
-        public float RadiusMultiplier => Catalog.Step(UpgradeAxis.Radius, Level(UpgradeAxis.Radius)).Value;
-        public float SpeedMultiplier => Catalog.Step(UpgradeAxis.Speed, Level(UpgradeAxis.Speed)).Value;
-        public long Capacity => Catalog.CapacityAt(Level(UpgradeAxis.Capacity));
+        public float RadiusMultiplier => Catalog.Step(UpgradeAxis.Radius, Level(UpgradeAxis.Radius)).Value * Skills.RadiusFactor;
+        public float SpeedMultiplier => Catalog.Step(UpgradeAxis.Speed, Level(UpgradeAxis.Speed)).Value * Skills.ToolSpeed;
+        public long Capacity => Catalog.CapacityAt(Level(UpgradeAxis.Capacity)) + Skills.CapacityBonus;
 
         /// <summary>Strike interval of a tool after the speed upgrade.</summary>
         public float RepeatSeconds(float baseSeconds) => baseSeconds / SpeedMultiplier;

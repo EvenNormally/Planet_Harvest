@@ -211,6 +211,21 @@ namespace PlanetHarvest.Progression
             Revision++;
         }
 
+        /// <summary>Developer mode only: sets the wallet.</summary>
+        internal void SetCredits(long amount)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+            Credits = amount;
+            Revision++;
+        }
+
+        /// <summary>Developer mode only: back to a fresh campaign (deliveries, credits, containers, queue and cabin).</summary>
+        internal void ResetCampaign()
+        {
+            Hold = false;
+            Restore(new EarthFreight(Program).Capture());
+        }
+
         internal bool Spend(int amount)
         {
             if (amount < 0 || Credits < amount) return false;

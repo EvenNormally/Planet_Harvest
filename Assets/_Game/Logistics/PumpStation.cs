@@ -35,6 +35,8 @@ namespace PlanetHarvest.Logistics
 
         private Planets.Placement.PlanetPlacement placement;
 
+        private Planets.EarthPlanetField field;
+
         public void Initialize(VoxelPlanet planet, EarthFreight wallet, BeamNetwork beams, WaterSettings settings, Transform lakeSurface,
             Planets.Placement.PlanetPlacement placement, ModelLibrary models = null)
         {
@@ -44,6 +46,7 @@ namespace PlanetHarvest.Logistics
             this.beams = beams;
             Settings = settings ? settings : throw new MissingReferenceException("Wassereinstellungen fehlen.");
             Pump = new WaterPump(new WaterReservoir(settings.LakeCubicMetres), settings.TankCubicMetres, settings.PumpSeconds);
+            field = planet.Earth;
             lake = lakeSurface;
             if (lake) { lakeScale = lake.localScale; lakePosition = lake.localPosition; }
             finish = FieldProps.Finish();
@@ -58,16 +61,36 @@ namespace PlanetHarvest.Logistics
         private void Place(VoxelPlanet planet)
         {
             var field = planet.Earth;
-            Vector3 lakeUp = Planets.EarthPlanetField.LakeDirection;
+            Vector3 lakeUp = field.PumpLakeDirection;
             Vector3 tangent = Vector3.Cross(lakeUp, Vector3.forward).normalized;
             Vector3 direction = (lakeUp * field.Radius + tangent * (field.Lakes[0].Radius + 1.5f)).normalized;
+            if (field.Baked != null && field.Baked.TryGetSite("pump", out var pumpSite))
+            {
+                // Coast planet: the pump site on the mountain lake's shore by the lock city; its intake faces the lake.
+                direction = pumpSite.Position.normalized;
+                lakeUp = (direction * field.Radius + pumpSite.Rotation * Vector3.forward * 6).normalized;
+                planet.EnsureLoadedAround(planet.transform.TransformPoint(pumpSite.Position), 24);
+            }
             Vector3 up = planet.transform.TransformDirection(direction);
             Vector3 toLake = Vector3.ProjectOnPlane(planet.transform.TransformDirection(lakeUp) - up, up);
             // Shore site through the shared placement rules; the water rule keeps the pump out of the lake.
             var site = placement.Site(Planets.Placement.PlaceableKind.Pump, direction,
                 toLake.sqrMagnitude > 1e-4f ? toLake : Vector3.Cross(up, Vector3.right), 0, 3);
             Planets.Grounding.Apply(transform, site, placement.Catalog.Footprint(Planets.Placement.PlaceableKind.Pump), models, finish);
+            // The basin the intake reaches: the nearest wet direction within 12 m in front of the pump.
+            Basin = -1;
+            for (float ahead = 1; ahead <= 12 && Basin < 0; ahead += .5f)
+            {
+                Vector3 local = planet.transform.InverseTransformPoint(transform.position + transform.forward * ahead).normalized;
+                if (field.InLakeBasin(local, out int lake)) Basin = lake;
+            }
         }
+
+        /// <summary>
+        /// Index into <see cref="Planets.EarthPlanetField.Lakes"/> of the water the pump draws from (-1 = none). Only the
+        /// pump lake (index 0) has a reservoir; the sea is never lowered.
+        /// </summary>
+        public int Basin { get; private set; } = -1;
 
         private void Assemble()
         {
@@ -109,6 +132,7 @@ namespace PlanetHarvest.Logistics
         /// <summary>E at the pump: build it, hand over the tank, or start/stop.</summary>
         public string Use(HarvestInventory pack)
         {
+            if (Replica) return UI.Localization.Text("place.hostOnly");
             if (!Pump.Built)
             {
                 if (!Unlocked) return UI.Localization.Text("pump.locked");
@@ -161,11 +185,11 @@ namespace PlanetHarvest.Logistics
                 _ => new Color(.55f, .55f, .55f)
             });
             lamp.SetPropertyBlock(tint);
-            if (!lake) return;
+            if (!lake || Basin > 0) return;
             float level = (float)Pump.Reservoir.Fill;
             lake.gameObject.SetActive(level > 0);
-            // The lake sinks towards the planet centre and shrinks as it is drained.
-            lake.localScale = lakeScale * Mathf.Lerp(.965f, 1, level);
+            // The lake sinks towards the planet centre and shrinks as it is drained; swimming follows this surface.
+            lake.localScale = lakeScale * (Planets.EarthLandscape.PumpedLevel(field, level) / field.WaterRadius);
             lake.localPosition = lakePosition;
         }
 
