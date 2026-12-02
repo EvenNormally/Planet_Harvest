@@ -54,7 +54,9 @@ namespace PlanetHarvest.Vehicles
         private Vector2 move, remoteMove, sentMove;
         private float lift, remoteLift, sentLift;
         private bool dig, remoteDig, sentDig;
-        private float remoteUntil, nextSend, nextDig, nextSettle, nextUnload, unloadIdleSince;
+        private float remoteUntil, nextSend, nextDig, nextSettle, nextUnload, unloadIdleSince, autopilotUntil;
+        private Vector3 autopilot;
+        private bool autopilotDig;
         private float fallSpeed, slopeTilt, floorRadius;
         private bool floorSet, wasFull, seated, focused;
         private int lastRider = -1;
@@ -103,6 +105,17 @@ namespace PlanetHarvest.Vehicles
             remoteLift = pitchOrFloor;
             remoteDig = digging;
             remoteUntil = Time.unscaledTime + RemoteTimeout;
+        }
+
+        /// <summary>
+        /// Measurement only (<see cref="Core.FrameBenchmark"/>): drives the local rider like held keys (x turn, y forward,
+        /// z lift) until it expires; the same simulation as a player, so the cost measured is the real one.
+        /// </summary>
+        internal void Autopilot(Vector3 axes, bool digging)
+        {
+            autopilot = axes;
+            autopilotDig = digging;
+            autopilotUntil = Time.unscaledTime + RemoteTimeout;
         }
 
         /// <summary>Load or join: drops the running dig and every transient state; the seat is left without moving the player.</summary>
@@ -168,7 +181,13 @@ namespace PlanetHarvest.Vehicles
             move = Vector2.zero;
             lift = 0;
             dig = false;
-            if (local && player != null && player.Captured)
+            if (local && Time.unscaledTime < autopilotUntil)
+            {
+                move = new Vector2(autopilot.x, autopilot.y);
+                lift = autopilot.z;
+                dig = autopilotDig;
+            }
+            else if (local && player != null && player.Captured)
             {
                 move = player.MoveInput;
                 var keys = Keyboard.current;

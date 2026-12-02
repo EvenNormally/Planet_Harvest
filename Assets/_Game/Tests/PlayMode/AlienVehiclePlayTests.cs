@@ -155,6 +155,93 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(creditsBefore, freight.Credits, "orbit suction pays no volume credits (B-06)");
         }
 
+        /// <summary>
+        /// QA-008 and B-03 in the game: the editor hosts, a raw guest client joins over TCP before and after the leviathan
+        /// swallowed tens of thousands of cells. Measures the join snapshot and the stream while it digs; the second join
+        /// must complete.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Avh05_AGuestJoinsAfterTheLeviathanAndTheStreamStaysSmall()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var crew = miner.Crew;
+            var planet = miner.Planet;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.Leviathan));
+            yield return null;
+            var body = miner.Vehicles.Body(VehicleKind.Leviathan);
+            miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
+            string hello = "{\"kind\":\"hello\",\"world\":\"" + planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}";
+            CrewConnection guest = null;
+            long received = 0;
+            IEnumerator Join()
+            {
+                guest?.Dispose();
+                for (float limit = Time.realtimeSinceStartup + 5; crew.Paired && Time.realtimeSinceStartup < limit;) yield return null;
+                guest = new CrewConnection();
+                var link = guest;
+                received = 0;
+                link.Opened += () => link.Send(hello);
+                link.Received += json => received += System.Text.Encoding.UTF8.GetByteCount(json) + 4;
+                link.Join("127.0.0.1", ExpeditionCrew.Port, Time.unscaledTime);
+                for (float limit = Time.realtimeSinceStartup + 30; !crew.Paired && Time.realtimeSinceStartup < limit;)
+                {
+                    link.Tick(Time.unscaledTime);
+                    yield return null;
+                }
+                // The snapshot follows the pairing: read until the stream has been quiet for half a second.
+                long last = -1;
+                for (float quiet = Time.realtimeSinceStartup + .5f, limit = Time.realtimeSinceStartup + 30; Time.realtimeSinceStartup < quiet &&
+                     Time.realtimeSinceStartup < limit;)
+                {
+                    link.Tick(Time.unscaledTime);
+                    if (received != last) { last = received; quiet = Time.realtimeSinceStartup + .5f; }
+                    yield return null;
+                }
+            }
+            try
+            {
+                crew.Host();
+                yield return Join();
+                Assert.IsTrue(crew.Paired, crew.Status);
+                long firstJoin = received;
+                game.Hold(Key.C);
+                yield return new WaitForSeconds(2.5f);
+                game.Release();
+                int removedBefore = planet.Data.RemovedCount;
+                long streamStart = received;
+                game.Hold(Key.F, Key.W);
+                for (float end = Time.time + 5; Time.time < end;)
+                {
+                    guest.Tick(Time.unscaledTime);
+                    yield return null;
+                }
+                game.Release();
+                miner.Excavations.CompleteAll();
+                for (int i = 0; i < 30; i++) { guest.Tick(Time.unscaledTime); yield return null; }
+                long stream = received - streamStart;
+                int cut = planet.Data.RemovedCount - removedBefore;
+                Assert.Greater(cut, 5000, "the maw swallowed a tube");
+                Assert.IsTrue(guest.Connected, "the guest stayed connected while the maw streamed its edits");
+
+                yield return Join();
+                Assert.IsTrue(crew.Paired, "a second guest joins the mined world (B-03): " + crew.Status);
+                Assert.IsTrue(guest.Connected);
+                Debug.Log($"[QA] leviathan coop: join {firstJoin / 1024} KB fresh, stream {stream / 1024} KB for {cut} m³ in 5 s " +
+                    $"({stream / 5 / 1024} KB/s), join {received / 1024} KB after {planet.Data.RemovedCount} removed cells");
+                Assert.Greater(received, firstJoin, "the second join carries the mined cells");
+            }
+            finally
+            {
+                guest?.Dispose();
+                if (miner && miner.Crew) miner.Crew.StopSession();
+            }
+        }
+
         [UnityTest]
         public IEnumerator Avh03_AParkedHoverVehicleSinksWhenItsGroundIsDugAway()
         {

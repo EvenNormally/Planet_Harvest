@@ -247,7 +247,7 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   hinter dem Spieler werden freigegeben.
 - **Vergleich:** `Editor/VisualCompareRunner` rendert Presets aus `Docs/Art/Vergleich/ansichten.json` (Ortsrahmen oder
   Schaugrube `Core/ShowcaseScenario`, Entwicklersitzung) als `vorher`/`nachher` und setzt Streifen
-  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`.
+  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße.
 
 ## Weitere Entwicklungsrichtung
 
