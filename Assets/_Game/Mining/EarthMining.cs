@@ -24,7 +24,9 @@ namespace PlanetHarvest.Mining
         private MiningDebris debris;
         private Audio.ExpeditionAudio feedback;
         private EarthLandscape landscape;
-        private float nextStrike;
+        /// <summary>When each tool may strike again: a long cooldown (swarm, singularity) does not block the other tools.</summary>
+        private float[] toolReadyAt;
+        private ref float NextStrike => ref ReadyAt(Equipment.Tools.Active);
         public FieldEquipment Equipment { get; private set; }
         public EarthElevator Elevator { get; private set; }
         /// <summary>Teleporter pad at the landing base (replaces the former workbench, see DECISIONS.md).</summary>
@@ -206,7 +208,13 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Seconds left before the singularity launcher can throw again (HUD).</summary>
-        public float SingularityCooldown => Mathf.Max(0, nextStrike - Time.time);
+        public float SingularityCooldown => Mathf.Max(0, ReadyAt(MiningTool.SingularityLauncher) - Time.time);
+
+        private ref float ReadyAt(MiningTool tool)
+        {
+            if (toolReadyAt == null || toolReadyAt.Length != MiningTools.Count) toolReadyAt = new float[MiningTools.Count];
+            return ref toolReadyAt[(int)tool];
+        }
 
         /// <summary>Host side for both crew members: throws a micro singularity and shows it to the guest.</summary>
         internal SingularityCharge LaunchSingularity(Vector3 eye, Vector3 forward, HarvestInventory pack, float radius)
@@ -1060,9 +1068,9 @@ namespace PlanetHarvest.Mining
             {
                 // Thrown, no aim needed; interactions below still work with the short reach.
                 reach = InteractReach;
-                if ((player.MinePressed || player.MineHeld) && Time.time >= nextStrike && Location == Station.CrewLocation.Planet)
+                if ((player.MinePressed || player.MineHeld) && Time.time >= NextStrike && Location == Station.CrewLocation.Planet)
                 {
-                    nextStrike = Time.time + tool.RepeatSeconds;
+                    NextStrike = Time.time + tool.RepeatSeconds;
                     Equipment.Strike();
                     if (Crew.IsGuest) Crew.Request("singularity", 0);
                     else LaunchSingularity(view.transform.position, view.transform.forward, Inventory,
@@ -1082,10 +1090,10 @@ namespace PlanetHarvest.Mining
                 hitSomething ? hit.distance + .3f : reach, out var plant))
             {
                 AimingAtPlant = true;
-                bool chop = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= nextStrike : player.MinePressed;
+                bool chop = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= NextStrike : player.MinePressed;
                 if (chop && Inventory.Free >= BiomassVolume)
                 {
-                    nextStrike = Time.time + Mathf.Min(ToolInterval(tool, Equipment.Upgrades), 1);
+                    NextStrike = Time.time + Mathf.Min(ToolInterval(tool, Equipment.Upgrades), 1);
                     if (Crew.IsGuest) Crew.Request("plant", 0, plant);
                     else HarvestPlant(Inventory, plant);
                     Equipment.Strike();
@@ -1181,11 +1189,11 @@ namespace PlanetHarvest.Mining
             if (hit.collider.GetComponentInParent<VoxelPlanet>() != planet) return;
             var cell = planet.CellAt(hit);
             Target = planet.Data.MaterialAt(cell);
-            bool strike = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= nextStrike : player.MinePressed;
+            bool strike = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= NextStrike : player.MinePressed;
             if (strike && holdsTool && tool.Action != ToolAction.Singularity && Target != MaterialId.None &&
                 Inventory.Free >= HarvestInventory.CubicMetre)
             {
-                nextStrike = Time.time + ToolInterval(tool, Equipment.Upgrades);
+                NextStrike = Time.time + ToolInterval(tool, Equipment.Upgrades);
                 if (Crew.IsGuest) Crew.Request("cut", 0, cell);
                 else if (!UseTool(Inventory, Equipment.Tools, Equipment.Upgrades, Profile, cell, view.transform.forward, RiderId))
                     return;
