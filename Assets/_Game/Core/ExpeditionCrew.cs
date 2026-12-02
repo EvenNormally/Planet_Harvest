@@ -235,8 +235,9 @@ namespace PlanetHarvest.Core
                 guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
                     otherLocation, otherConsumables),
                 stationPhase = miner.Hub.Phase,
-                // Mid-sink saves and joins use the target depth: loading lands there directly.
-                platformDrop = miner.Elevator.PlatformTarget,
+                // Mid-sink saves and joins use the target depth (loading lands there directly), saves during the warning
+                // the current depth: the anchor pillar is not released yet (B-10).
+                platformDrop = miner.Elevator.PlatformSavedDrop,
                 developer = DeveloperMode.Tainted,
                 finaleDone = miner.FinaleDone,
                 vehicles = miner.Vehicles.Capture(full),

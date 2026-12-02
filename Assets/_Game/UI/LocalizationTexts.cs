@@ -173,6 +173,8 @@ namespace PlanetHarvest.UI
             ["hint.intake"] = ("[E] halten: Rucksack abladen ({0} m³)", "Hold [E]: unload backpack ({0} m³)"),
             ["hint.intakeEmpty"] = ("Annahme-Trichter · Rucksack ist leer", "Intake hopper · backpack is empty"),
             ["hint.terminal"] = ("[E] Versandterminal: Container hochschicken", "[E] Shipping terminal: send containers up"),
+            ["hint.liftToRim"] = ("[E] Grav-Lift: hinüber zum Grubenrand", "[E] Grav lift: across to the pit rim"),
+            ["hint.liftToDeck"] = ("[E] Grav-Lift: hinauf zur Plattform", "[E] Grav lift: up to the platform"),
             ["hint.mine"] = ("[LMB] {0} abbauen", "[LMB] Mine {0}"),
             ["hint.equipTool"] = ("[1] Werkzeug ausrüsten", "[1] Equip the tool"),
             ["robot.working"] = ("arbeitet", "working"),

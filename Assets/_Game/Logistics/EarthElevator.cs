@@ -176,11 +176,15 @@ namespace PlanetHarvest.Logistics
                 // The model hangs its slab below the deck; lift it so the slab clears the highest contact.
                 transform.position += transform.up * Mathf.Max(0, -Rig.SlabBottom + .02f);
                 Physics.SyncTransforms();
-                Rig.LayBridge(planet.transform.position, world => GroundBelow(placement, planet, world));
-                Rig.StandLegs(planet.transform.position, world => GroundBelow(placement, planet, world));
-                landingPose = new Pose(transform.position, transform.rotation);
                 placementRef = placement;
                 planetRef = planet;
+                groundProbe = world => GroundBelow(placementRef, planetRef, world);
+                heightProbe = HeightAboveGround;
+                foreach (var ramp in Rig.Ramps) lifts.Add(new GravLift(ramp, transform, models, hardware));
+                LayBridge();
+                Rig.StandLegs(planet.transform.position, groundProbe);
+                landingPose = new Pose(transform.position, transform.rotation);
+                placed = true;
                 // Ground under every leg at landing: the reference for "lost contact".
                 Rig.LegTops(legTops);
                 legRest = new float[legTops.Count];
@@ -213,6 +217,92 @@ namespace PlanetHarvest.Logistics
         {
             Vector3 up = (world - planet.transform.position).normalized;
             return placement.Ground.Cast(world + up * 6, -up, 40, out float distance, out _) ? world + up * 6 - up * distance : (Vector3?)null;
+        }
+
+        /// <summary>How far the probe climbs out of rock (m) and how far below a free point it looks for ground.</summary>
+        public const float ProbeClimb = 40, ProbeReach = 60;
+        private const float ProbeStep = .5f, ProbeLead = 1.5f;
+
+        /// <summary>
+        /// Radial height of a world point above the terrain below it (bridge, supports and grav lift): negative inside
+        /// rock, null with no ground within <see cref="ProbeReach"/>. A point inside rock first climbs out through the
+        /// voxel data (a collider ray that starts in rock finds no surface, the cause of B-01), then a collider ray from
+        /// just above finds the rendered surface. The voxel data sees freshly mined cells before their collider rebuilds.
+        /// </summary>
+        public float? HeightAboveGround(Vector3 world)
+        {
+            if (planetRef == null || placementRef == null) return null;
+            Vector3 centre = planetRef.transform.position;
+            Vector3 up = (world - centre).normalized;
+            float climbed = 0;
+            while (climbed <= ProbeClimb && Solid(world + up * climbed)) climbed += ProbeStep;
+            if (climbed > ProbeClimb) return -ProbeClimb;
+            Vector3 origin = world + up * (climbed + ProbeLead);
+            if (placementRef.Ground.Cast(origin, -up, climbed + ProbeLead + ProbeReach, out float distance, out _))
+                return Vector3.Distance(world, centre) - Vector3.Distance(origin - up * distance, centre);
+            if (climbed > 0) return -climbed;
+            // No collider below (chunk not meshed yet): fall back to the voxel data.
+            Vector3 local = planetRef.transform.InverseTransformPoint(world);
+            Vector3 down = -planetRef.transform.InverseTransformDirection(up);
+            return planetRef.TryVoxelRay(local, down, ProbeReach, out var hit, out _, out _) ? Vector3.Distance(local, hit) : (float?)null;
+        }
+
+        private bool Solid(Vector3 world) =>
+            planetRef.Data.IsSolid(Vector3Int.FloorToInt(planetRef.transform.InverseTransformPoint(world) / planetRef.CellSize));
+
+        private System.Func<Vector3, Vector3?> groundProbe;
+        private System.Func<Vector3, float?> heightProbe;
+        private readonly System.Collections.Generic.List<GravLift> lifts = new System.Collections.Generic.List<GravLift>();
+        /// <summary>One grav lift per ramp; active while its ramp is retracted.</summary>
+        public System.Collections.Generic.IReadOnlyList<GravLift> Lifts => lifts;
+        /// <summary>The landing must be no lower than this under the deck: the pit rim, not its floor (m).</summary>
+        public const float LiftRimBelowDeck = 1.5f;
+        /// <summary>The lift's deck end lies this far inside the platform rim (m).</summary>
+        public const float LiftDeckInset = 1.5f;
+        /// <summary>Bridge and lifts are checked against the terrain this often while the platform stands (s).</summary>
+        public const float BridgeCheckSeconds = 1.5f, LiftSinkingSeconds = .25f;
+        private float nextBridgeCheck, nextLiftUpdate;
+        private bool placed;
+
+        /// <summary>
+        /// Lays both ramps against the current terrain and updates the grav lifts. Same inputs (depth, terrain) give the
+        /// same result on every client.
+        /// </summary>
+        private void LayBridge(bool withLifts = true)
+        {
+            if (Rig == null || planetRef == null) return;
+            Rig.LayBridge(planetRef.transform.position, heightProbe);
+            nextBridgeCheck = Time.time + BridgeCheckSeconds;
+            if (withLifts) UpdateLifts();
+        }
+
+        private void UpdateLifts()
+        {
+            nextLiftUpdate = Time.time + LiftSinkingSeconds;
+            Vector3 centre = planetRef.transform.position, forward = planetRef.transform.forward;
+            foreach (var lift in lifts)
+            {
+                var ramp = lift.Ramp;
+                Vector3? landing = ramp.Laid ? null
+                    : BridgePlanner.FindLanding(ramp.Geometry, ramp.Geometry.Hinge.y, LiftRimBelowDeck, ramp.frameProbe);
+                bool was = lift.Active;
+                if (landing is Vector3 frame) lift.Show(frame, PlatformRadius - LiftDeckInset, centre, forward, ramp.frameProbe);
+                else lift.Hide();
+                if (lift.Active && !was && placed) PlatformNotice?.Invoke("platform.lift", null);
+            }
+        }
+
+        /// <summary>The active lift whose end is within reach of a body centre; <paramref name="fromDeck"/> tells which end.</summary>
+        public GravLift LiftAt(Vector3 body, out bool fromDeck)
+        {
+            fromDeck = false;
+            foreach (var lift in lifts)
+            {
+                if (!lift.Active) continue;
+                if (Vector3.Distance(body, lift.DeckEnd) < GravLift.UseRange) { fromDeck = true; return lift; }
+                if (Vector3.Distance(body, lift.GroundEnd) < GravLift.UseRange) return lift;
+            }
+            return null;
         }
 
         private void BuildContainers(VoxelPlanet planet, PlanetPlacement placement)
@@ -352,29 +442,47 @@ namespace PlanetHarvest.Logistics
             var settings = PlatformSettings;
             if (Replica)
             {
-                // Replicas glide to the host's depth.
+                // Replicas glide to the host's depth and lay the bridge themselves (same depth, same terrain).
                 float target = PlatformTarget;
-                if (!Mathf.Approximately(PlatformDrop, target)) MoveTo(Mathf.MoveTowards(PlatformDrop, target, settings.Speed * Time.deltaTime));
+                if (!Mathf.Approximately(PlatformDrop, target))
+                {
+                    MoveTo(Mathf.MoveTowards(PlatformDrop, target, settings.Speed * Time.deltaTime));
+                    if (Mathf.Approximately(PlatformDrop, target)) Settle();
+                }
+                else if (Time.time >= nextBridgeCheck) LayBridge();
                 return;
             }
             switch (Platform)
             {
                 case PlatformState.Standing:
+                    // Mining along the ramps changes their ground: lay them again now and then.
+                    if (Time.time >= nextBridgeCheck) LayBridge();
                     if (Time.time < nextGroundCheck) return;
                     nextGroundCheck = Time.time + settings.CheckSeconds;
                     Rig.LegTops(legTops);
                     legGround.Clear();
                     foreach (var top in legTops) legGround.Add(GroundHeight(top));
                     // Legs hang more than the threshold above the ground they were placed on.
-                    var rest = new float[legRest.Length];
-                    for (int i = 0; i < rest.Length; i++) rest[i] = legRest[i] - (PlatformDrop - landingDropAtRest);
-                    if (!PlatformLowering.LegsLostGround(legGround, rest, settings.LostLegShare, settings.MinimumDrop)) return;
-                    SampleFootprint();
-                    float drop = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, MaximumDrop - PlatformDrop);
-                    if (drop < settings.MinimumDrop) return;
-                    // The cabin finishes its trip first; new trips wait until the platform stands again.
-                    if (Freight.Flying != MaterialId.None) return;
+                    if (legRestNow == null || legRestNow.Length != legRest.Length) legRestNow = new float[legRest.Length];
+                    for (int i = 0; i < legRestNow.Length; i++) legRestNow[i] = legRest[i] - (PlatformDrop - landingDropAtRest);
+                    float drop = 0;
+                    if (PlatformLowering.LegsLostGround(legGround, legRestNow, settings.LostLegShare, settings.MinimumDrop))
+                    {
+                        SampleFootprint();
+                        drop = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, MaximumDrop - PlatformDrop);
+                    }
+                    if (drop < settings.MinimumDrop)
+                    {
+                        // The ground came back (or was never lost): a held queue runs again.
+                        if (heldForSink) { heldForSink = false; Freight.Hold = false; }
+                        return;
+                    }
+                    // B-08: the cabin finishes its trip, but no new trip may start, or continuous auto shipping would
+                    // postpone the sinking for ever.
                     Freight.Hold = true;
+                    heldForSink = true;
+                    if (Freight.Flying != MaterialId.None) return;
+                    heldForSink = false;
                     PlatformTarget = PlatformDrop + drop;
                     Platform = PlatformState.Warning;
                     warningUntil = Time.time + settings.WarningSeconds;
@@ -400,6 +508,27 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>Leg reference after a completed sink: the legs now stand on the new ground.</summary>
         private float landingDropAtRest;
+        private float[] legRestNow;
+        /// <summary>The queue is held because a sink waits for the cabin (B-08).</summary>
+        private bool heldForSink;
+
+        /// <summary>
+        /// Depth written to saves and join snapshots: the target while sinking (loading lands there directly, the anchor
+        /// was already released), but the current depth during the warning (B-10: the anchor is not released yet; the
+        /// loaded game detects the lost ground again and warns anew).
+        /// </summary>
+        public float PlatformSavedDrop => Platform == PlatformState.Warning ? PlatformDrop : PlatformTarget;
+
+        /// <summary>Moves of the platform (world delta): parked vehicles on the deck follow (B-09).</summary>
+        public event System.Action<Vector3> PlatformMoved;
+
+        /// <summary>True for a world point standing on the deck (within the rim, up to 4 m above the walking surface).</summary>
+        public bool OnDeck(Vector3 world)
+        {
+            if (Rig == null) return false;
+            Vector3 local = transform.InverseTransformPoint(world);
+            return new Vector2(local.x, local.z).magnitude < PlatformRadius && local.y > Rig.DeckHeight - .5f && local.y < Rig.DeckHeight + 4;
+        }
 
         /// <summary>
         /// The slab sweeps through the top of the anchor pillar: those cells are removed and delivered straight up the
@@ -429,10 +558,49 @@ namespace PlanetHarvest.Logistics
         /// <summary>Moves the whole base (deck, containers, ports, cabin, legs) along its landing up axis.</summary>
         private void MoveTo(float drop)
         {
+            Vector3 before = transform.position;
             PlatformDrop = drop;
             transform.position = landingPose.position - landingPose.rotation * Vector3.up * drop;
             Physics.SyncTransforms();
-            Rig?.StandLegs(planetRef.transform.position, world => GroundBelow(placementRef, planetRef, world));
+            if (Rig == null || planetRef == null) return;
+            Rig.StandLegs(planetRef.transform.position, groundProbe);
+            // The bridge follows the terrain at every step (B-01); the lift landing search is heavier and runs less often.
+            LayBridge(Time.time >= nextLiftUpdate);
+            Vector3 delta = transform.position - before;
+            if (delta.sqrMagnitude > 1e-8f)
+            {
+                LiftPlayersOutFromUnder(delta);
+                PlatformMoved?.Invoke(delta);
+            }
+        }
+
+        /// <summary>
+        /// B-09: a player under the slab would be crushed by the sinking deck. Local players inside the footprint whose
+        /// head the slab underside reaches are set onto the deck instead (each client moves its own player).
+        /// </summary>
+        private void LiftPlayersOutFromUnder(Vector3 delta)
+        {
+            if (Vector3.Dot(delta, -transform.up) <= 0) return;
+            float slab = Rig.SlabBottom, radius = PlatformRadius;
+            foreach (var player in Player.RadialPlayer.Active)
+            {
+                if (!player || player.Seated || player.Flying) continue;
+                Vector3 local = transform.InverseTransformPoint(player.transform.position);
+                float flat = new Vector2(local.x, local.z).magnitude;
+                // Body centre below the slab, head (1.1 m above it) within 0.3 m of its underside.
+                if (flat > radius - .2f || local.y > slab + .2f || local.y + 1.1f < slab - .3f) continue;
+                // Onto the deck at the same place (outside the tower foot), upright to the planet.
+                Vector3 onDeck = new Vector3(local.x, Rig.DeckHeight + GravLift.BodyHeight, local.z);
+                if (flat < Rig.TowerFoot + .8f)
+                    onDeck = (flat > .01f ? new Vector3(local.x, 0, local.z) / flat : Vector3.forward) * (Rig.TowerFoot + 1.2f)
+                        + Vector3.up * (Rig.DeckHeight + GravLift.BodyHeight);
+                Vector3 world = transform.TransformPoint(onDeck);
+                Vector3 up = (world - planetRef.transform.position).normalized;
+                Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, up);
+                if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(transform.forward, up);
+                player.Teleport(world, Quaternion.LookRotation(forward.normalized, up), player.Gravity);
+                PlatformNotice?.Invoke("platform.rescued", null);
+            }
         }
 
         /// <summary>After sinking (or loading a sunk platform): ramps to the new ground, legs reset their reference.</summary>
@@ -440,8 +608,8 @@ namespace PlanetHarvest.Logistics
         {
             if (Rig == null || planetRef == null) return;
             Physics.SyncTransforms();
-            Rig.LayBridge(planetRef.transform.position, world => GroundBelow(placementRef, planetRef, world));
-            Rig.StandLegs(planetRef.transform.position, world => GroundBelow(placementRef, planetRef, world));
+            LayBridge();
+            Rig.StandLegs(planetRef.transform.position, groundProbe);
             Rig.LegTops(legTops);
             for (int i = 0; i < legTops.Count && i < legRest.Length; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
             landingDropAtRest = PlatformDrop;
@@ -455,6 +623,7 @@ namespace PlanetHarvest.Logistics
             PlatformTarget = drop;
             if (!snap && Replica) return;
             Platform = PlatformState.Standing;
+            heldForSink = false;
             Freight.Hold = false;
             MoveTo(drop);
             Settle();

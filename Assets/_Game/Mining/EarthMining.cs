@@ -40,6 +40,14 @@ namespace PlanetHarvest.Mining
         public global::PlanetHarvest.Vehicles.VehicleKind? Riding => Vehicles ? Vehicles.RiddenBy(RiderId) : null;
         /// <summary>True while the player stands on the pad of the current location.</summary>
         public bool AtPad { get; private set; }
+        /// <summary>At a grav lift end: 1 on the deck (E rides to the rim), 2 at the rim (E rides up), else 0.</summary>
+        public int AtLift { get; private set; }
+        /// <summary>Riding a grav lift (no mining, no other interaction).</summary>
+        public bool OnLift => lift != null;
+        private Logistics.GravLift lift;
+        private bool liftFromDeck;
+        private float liftDistance;
+        private Vector3 liftFrom, liftTo;
         /// <summary>Unscaled time of the last teleport (HUD flash, VFX).</summary>
         public float LastTeleport { get; private set; } = -10;
         public BeamNetwork Beams { get; private set; }
@@ -140,6 +148,9 @@ namespace PlanetHarvest.Mining
             Placement.Keep(world => Elevator.Occupies(world));
             Elevator.Place(planet, Placement);
             Elevator.PlatformNotice += (key, argument) => Notify(UI.Localization.Format(key, argument));
+            // B-09: parked vehicles on the deck sink with it (host decides; guests receive the poses).
+            System.Func<Vector3, bool> onDeck = Elevator.OnDeck;
+            Elevator.PlatformMoved += delta => { if (Vehicles && (Crew == null || !Crew.IsGuest)) Vehicles.ShiftParked(onDeck, delta); };
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
             BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
@@ -731,6 +742,48 @@ namespace PlanetHarvest.Mining
             return charge;
         }
 
+        /// <summary>
+        /// Starts a grav lift ride (ENTSCHEIDUNGEN.md #117): the body rides kinematically like a vehicle seat. Each
+        /// client moves its own player; the lift itself follows from depth and terrain, so no intent goes to the host.
+        /// </summary>
+        public void StartLift(Logistics.GravLift ride, bool fromDeck)
+        {
+            if (ride == null || !ride.Active || lift != null) return;
+            lift = ride;
+            liftFromDeck = fromDeck;
+            liftDistance = 0;
+            liftFrom = transform.position;
+            liftTo = fromDeck ? ride.GroundEnd : ride.DeckEnd;
+            player.Seated = true;
+            if (Equipment) Equipment.gameObject.SetActive(false);
+        }
+
+        /// <summary>Moves a riding player along the lift path; the live ends follow a still sinking platform.</summary>
+        private void RideLift()
+        {
+            if (lift == null) return;
+            if (Location != Station.CrewLocation.Planet || !player) { EndLift(false); return; }
+            if (lift.Active) liftTo = liftFromDeck ? lift.GroundEnd : lift.DeckEnd;
+            liftDistance += Logistics.GravLiftPath.Speed * Time.deltaTime;
+            Vector3 centre = planet.transform.position;
+            Vector3 p = Logistics.GravLiftPath.At(liftFrom, liftTo, centre, liftDistance, out bool done);
+            Vector3 up = (p - centre).normalized;
+            Vector3 forward = Vector3.ProjectOnPlane(transform.forward, up);
+            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(liftTo - liftFrom, up);
+            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(planet.transform.forward, up);
+            transform.SetPositionAndRotation(p, Quaternion.LookRotation(forward.normalized, up));
+            if (done) EndLift(true);
+        }
+
+        private void EndLift(bool arrived)
+        {
+            lift = null;
+            if (!player) return;
+            player.Seated = false;
+            if (arrived) player.Teleport(transform.position, transform.rotation, player.Gravity);
+            if (Equipment) Equipment.gameObject.SetActive(true);
+        }
+
         private void Update()
         {
             var keys = Keyboard.current;
@@ -740,6 +793,7 @@ namespace PlanetHarvest.Mining
             Bin = null;
             AtWorkshop = false;
             AtPad = false;
+            AtLift = 0;
             AtHopper = false;
             AimedHopper = null;
             AtIntake = false;
@@ -749,6 +803,7 @@ namespace PlanetHarvest.Mining
             AtPump = false;
             AimingAtPlant = false;
             CheckEnding();
+            RideLift();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
             float scale = FreezesTime(Menu) ? 0 : 1;
             if (Time.timeScale != scale && (Menu == FieldMenu.Pause || Menu == FieldMenu.Title)) Time.timeScale = scale;
@@ -858,6 +913,12 @@ namespace PlanetHarvest.Mining
                     Equipment.gameObject.SetActive(true);
                 }
                 return;
+            }
+            if (lift != null) return;
+            if (Location == Station.CrewLocation.Planet && Elevator && Elevator.LiftAt(transform.position, out bool fromDeck) is Logistics.GravLift near)
+            {
+                AtLift = fromDeck ? 1 : 2;
+                if (player.InteractPressed) { StartLift(near, fromDeck); return; }
             }
             if (!Equipment.gameObject.activeSelf) Equipment.gameObject.SetActive(true);
             NearVehicle = Location == Station.CrewLocation.Planet ? Vehicles.Nearby(transform.position) : null;

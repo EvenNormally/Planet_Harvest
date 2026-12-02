@@ -126,6 +126,8 @@ namespace PlanetHarvest.UI
             ["platform.sinking"] = ("Plattform senkt sich um {0:F1} m", "Platform sinking by {0:F1} m"),
             ["platform.landed"] = ("Plattform steht auf neuer Höhe · {0:F1} m unter der Landung", "Platform stands on its new level · {0:F1} m below the landing"),
             ["platform.anchor"] = ("Ankerpfeiler freigelegt · {0} m³ direkt in den Orbit", "Anchor pillar released · {0} m³ straight into orbit"),
+            ["platform.lift"] = ("Brücke eingefahren · der Grav-Lift am Grubenrand bringt dich hinauf (E)", "Bridge retracted · the grav lift at the pit rim takes you up (E)"),
+            ["platform.rescued"] = ("Du standest unter der Plattform · zurück aufs Deck gesetzt", "You stood under the platform · put back on the deck"),
             ["place.maxChains"] = ("Jeder Port hat schon eine Kette", "Every port already has a chain"),
             ["build.robotPlaced"] = ("Bohrroboter platziert · E startet", "Drill robot placed · E starts it"),
             ["build.robotRemoved"] = ("Bohrroboter abgebaut", "Drill robot removed"),
