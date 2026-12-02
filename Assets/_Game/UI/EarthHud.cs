@@ -84,6 +84,10 @@ namespace PlanetHarvest.UI
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
                     toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
                     orderPunch.Play();
+                    // A finished act lifts the logistics tier: bigger containers and cabin loads (ENTSCHEIDUNGEN.md #124).
+                    if (Progression.LogisticsTiers.Tier(freight.CompletedContracts) > Progression.LogisticsTiers.Tier(seenContracts))
+                        toaster.Show(Localization.Format("hud.logisticsTier", Progression.LogisticsTiers.Tier(freight.CompletedContracts) + 1,
+                            Progression.LogisticsTiers.Factor(freight.CompletedContracts)), true);
                 }
                 seenContracts = freight.CompletedContracts;
                 // New container from orbit and cabin arrivals: toasts on every machine (state is synchronised).

@@ -188,7 +188,7 @@ namespace PlanetHarvest.Mining
             if (material == MaterialId.None || !material.IsTerrain() || pack.Free < HarvestInventory.CubicMetre) return false;
             var spec = MiningTools.Spec(tool);
             var job = new VeinJob(cell, material, pack, MiningTools.SwarmCells(tool, level), spec.Pace, IsFoundation);
-            job.Ended += ended => NoticeTo(owner, "alien.swarmDone", $"{ended.Mined} {ended.Material.Name()}");
+            job.Ended += ended => NoticeTo(owner, "alien.swarmDone", $"{ended.Mined}|{ended.Material.Name()}");
             if (!Excavations.Enqueue(job)) return false;
             swarms[owner] = job;
             NoticeTo(owner, "alien.swarmOut", $"{material.Name()}|{job.Limit}");

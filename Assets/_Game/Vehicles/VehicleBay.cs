@@ -115,10 +115,10 @@ namespace PlanetHarvest.Vehicles
                 900, 5, 1, GameModel.DrillTank, VehicleDig.Tunnel, 1500, new Vector3(5.5f, 4.5f, 10f), 6, 2.5f, 4),
             new VehicleSpec("Schaufelradbagger", "Tagebau-Bagger · 4000 m³",
                 1600, 8, 1, GameModel.BucketWheelDrill, VehicleDig.Strip, 4000, new Vector3(8f, 7f, 14f), 4.5f, 2.2f, 7),
-            new VehicleSpec("Schwebe-Sammler", "Alien-Gleiter · 2,4× Tempo · sammelt volle Rucksäcke in 30 m · 400 m³",
+            new VehicleSpec("Schwebe-Sammler", "Sammelt Rucksäcke · 2,4× Tempo",
                 350, 4, 2.4f, GameModel.AlienDriftCollector, VehicleDig.None, 400, new Vector3(4.4f, .9f, 3.6f), 0, 0, 0,
                 collectRange: CollectRange),
-            new VehicleSpec("Kristall-Krabbler", "Sechsbeiniger Alien-Läufer · Zersetzungsfeld 14 m · 6000 m³",
+            new VehicleSpec("Kristall-Krabbler", "Läufer · Schneise 14 m · 6000 m³",
                 2400, 10, 1, GameModel.AlienCrystalCrawler, VehicleDig.Field, 6000, new Vector3(9f, 4.5f, 10f), 5, 3, 2.5f,
                 MaterialId.Crystal, 200),
         };

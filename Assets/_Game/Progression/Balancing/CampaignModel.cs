@@ -37,6 +37,13 @@ namespace PlanetHarvest.Progression.Balancing
         public double BuildMinutes;
         /// <summary>Average credits per shipped m³ (volume credits plus bonuses, spread over the act's volume).</summary>
         public double CreditsPerCubicMetre;
+        /// <summary>
+        /// Devices that send their mass straight to orbit (singularity, leviathan, m³/min, all together): not limited by
+        /// the cabin, only by the terrain budget (ENTSCHEIDUNGEN.md #124).
+        /// </summary>
+        public double DirectCubicMetresPerMinute;
+        /// <summary>Equipment that sets the pace of the act (for the table).</summary>
+        public string Equipment = string.Empty;
     }
 
     /// <summary>Estimated duration of one act.</summary>
@@ -141,7 +148,8 @@ namespace PlanetHarvest.Progression.Balancing
                 if (i == Acts.Count - 1) cubicMetres = Math.Max(cubicMetres, FinaleShare * volume - shipped);
                 double manual = players * CarryRate(act.BackpackCubicMetres, act.TripMetres * scale, act.MoveSpeed);
                 double automated = act.Chains * ChainCubicMetresPerMinute + act.MachineCubicMetresPerMinute * machineFactor;
-                double throughput = Math.Min(Math.Min(manual + automated, act.CabinCubicMetresPerMinute), EngineCubicMetresPerMinute);
+                double throughput = Math.Min(Math.Min(manual + automated, act.CabinCubicMetresPerMinute)
+                    + act.DirectCubicMetresPerMinute, EngineCubicMetresPerMinute);
                 double haul = cubicMetres / throughput;
                 // Hand carrying moves its share of the volume; that time is what feels like farming.
                 double manualMinutes = haul * Math.Min(1, manual / (manual + automated));
@@ -206,6 +214,54 @@ namespace PlanetHarvest.Progression.Balancing
             text.AppendLine(string.Format(c, "\nErstes Upgrade nach {0:0.0} min, erste größere Maschine nach {1:0} min.",
                 estimate.FirstUpgradeMinutes, estimate.FirstMachineMinutes));
             return text.ToString();
+        }
+
+        /// <summary>Solid cells of the coast world (StarterEarth, r 340 m, ENTSCHEIDUNGEN.md #96/#101/#115), 1 m³ each.</summary>
+        public const double CoastWorldCubicMetres = 171.6e6;
+        public const double CoastWorldRadius = 340;
+        /// <summary>Cabin round trip (2 × EarthFreight.LegSeconds): one container per trip.</summary>
+        public const double CabinTripsPerMinute = 60 / 6.0;
+
+        /// <summary>Cabin throughput when stone containers ship back to back at a logistics factor (m³/min).</summary>
+        public static double CabinRate(int factor) => 12 * factor * CabinTripsPerMinute;
+
+        /// <summary>
+        /// The coast world as it is built (ENTSCHEIDUNGEN.md #124): r 340 m, 18 contracts in six acts, cabin from the
+        /// logistics tiers. Distances and search times are authored at the reference radius like Default() and scale
+        /// with the planet (factor 2.83). Search times are shorter than in Default(): the baked world places the act-1 veins
+        /// round the base and the alien tools (resonance fork, grapple) and vehicles reach deposits from afar.
+        /// Logistics tiers: LogisticsTiers 1 / 4 / 10 / 25 / 100 / 250, alien tools and vehicles from their catalogues.
+        /// Act 6 is carried by the singularity launcher and the leviathan, which send their mass straight to orbit; the
+        /// engine budget is the leviathan's planned pace and is checked against QA-008.
+        /// </summary>
+        public static CampaignModel CoastWorld()
+        {
+            var model = new CampaignModel { EngineCubicMetresPerMinute = 1.2e6, MachineUnlockContracts = 1, MachinePrice = 80 };
+            model.Acts.Add(new ActPlan { Name = "1 Landung und Prüfung", Contracts = 4, ContractCubicMetres = 68, Overburden = 2,
+                Equipment = "Handbohrer, Resonanzgabel", BackpackCubicMetres = 24, TripMetres = 25, MoveSpeed = 4,
+                CabinCubicMetresPerMinute = CabinRate(1), ExploreMinutes = 20, BuildMinutes = 4, CreditsPerCubicMetre = 4 });
+            model.Acts.Add(new ActPlan { Name = "2 Logistik aufbauen", Contracts = 2, ContractCubicMetres = 144, Overburden = 4,
+                ClearanceShare = 5e-5, Equipment = "Plasma-Peitsche, Schwebe-Sammler, Ketten", BackpackCubicMetres = 44,
+                TripMetres = 45, MoveSpeed = 9.6, Chains = 1, CabinCubicMetresPerMinute = CabinRate(4),
+                ExploreMinutes = 25, BuildMinutes = 15, CreditsPerCubicMetre = 1.6 });
+            model.Acts.Add(new ActPlan { Name = "3 Flüssigkeiten erschließen", Contracts = 3, ContractCubicMetres = 70, Overburden = 10,
+                ClearanceShare = 5e-4, Equipment = "Gravitationsgreifer, Phasen-Zerleger, Riesenbohrer", BackpackCubicMetres = 60,
+                TripMetres = 60, MoveSpeed = 9.6, Chains = 3, MachineCubicMetresPerMinute = 600,
+                CabinCubicMetresPerMinute = CabinRate(10), ExploreMinutes = 40, BuildMinutes = 25, CreditsPerCubicMetre = 2.5 });
+            model.Acts.Add(new ActPlan { Name = "4 Industrielle Expansion", Contracts = 3, ContractCubicMetres = 76, Overburden = 30,
+                ClearanceShare = 2e-3, Equipment = "Kristall-Krabbler, Nanit-Schwarm, Großroboter", BackpackCubicMetres = 60,
+                TripMetres = 70, MoveSpeed = 9.6, Chains = 5, MachineCubicMetresPerMinute = 2400,
+                CabinCubicMetresPerMinute = CabinRate(25), ExploreMinutes = 45, BuildMinutes = 40, CreditsPerCubicMetre = 1.2 });
+            model.Acts.Add(new ActPlan { Name = "5 Alien-Technik", Contracts = 3, ContractCubicMetres = 74800, Overburden = 1,
+                ClearanceShare = .03, Equipment = "Singularitäts-Werfer, Krabbler-Stufen", BackpackCubicMetres = 60,
+                TripMetres = 80, MoveSpeed = 9.6, Chains = 8, MachineCubicMetresPerMinute = 6000,
+                CabinCubicMetresPerMinute = CabinRate(100), DirectCubicMetresPerMinute = 60000,
+                ExploreMinutes = 35, BuildMinutes = 40, CreditsPerCubicMetre = .3 });
+            model.Acts.Add(new ActPlan { Name = "6 Planetenvernichtung", Contracts = 3, ContractCubicMetres = 557000, Overburden = 0,
+                Equipment = "Leviathan, Singularitäts-Werfer", BackpackCubicMetres = 60, TripMetres = 80, MoveSpeed = 9.6,
+                Chains = 8, MachineCubicMetresPerMinute = 9000, CabinCubicMetresPerMinute = CabinRate(250),
+                DirectCubicMetresPerMinute = 450000, ExploreMinutes = 20, BuildMinutes = 30, CreditsPerCubicMetre = .02 });
+            return model;
         }
 
         /// <summary>

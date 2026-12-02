@@ -73,6 +73,7 @@ namespace PlanetHarvest.UI
             ["vehicle.mount"] = ("[E] {0} fahren", "[E] Ride {0}"),
             ["vehicle.riding"] = ("Fahren mit [WASD]  ·  [E] absteigen", "Drive with [WASD]  ·  [E] get off"),
             ["hud.contractDone"] = ("Auftrag erfüllt! +{0} Credits", "Contract fulfilled! +{0} credits"),
+            ["hud.logisticsTier"] = ("Logistikstufe {0}: Container und Kabine fassen jetzt das {1}-Fache", "Logistics tier {0}: containers and cabin now hold {1} times as much"),
             ["hud.keys"] = ("Tab  Inventar & Crew     R  Bohrform", "Tab  Inventory & crew     R  drill shape"),
             ["scanner.locked"] = ("Restscanner nach allen Aufträgen", "Residue scanner after all contracts"),
             ["scanner.none"] = ("Restscanner: kein Material in Reichweite", "Residue scanner: no material in range"),

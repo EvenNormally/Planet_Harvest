@@ -70,3 +70,38 @@ Radius 120 m · Planetenvolumen 7.238.229 m³ · 4 Spieler · **11,7 h**
 | 6 Der letzte Brocken | 4.989.341 | 20.000 | 249 | 1 % | 34 | 283 | 99.787 |
 
 Erstes Upgrade nach 11,2 min, erste größere Maschine nach 29 min.
+
+## Küstenwelt r 340 m (ab 02.12.2026, ENTSCHEIDUNGEN.md #124)
+
+Code: `CampaignModel.CoastWorld()`, Test: `LogisticsTierTests.TheCoastWorldCampaignReachesTheFinaleInFifteenToThirtyHours`
+(schreibt `KAMPAGNE_KUESTENWELT.md`, wenn `PLANET_HARVEST_BALANCING_REPORT` gesetzt ist). Die Tabellen oben
+(r 120/150, `Default()`) bleiben als Vergleich stehen; maßgeblich für das gebaute Spiel ist dieser Abschnitt.
+
+Neu gegenüber `Default()`:
+
+- **Planetenvolumen** 171,6 Mio m³ (gebackene Zellzahl von `StarterEarth`, nicht die Kugelformel).
+- **Kabine aus den Logistikstufen** (`LogisticsTiers`): eine Containerladung je 6-s-Rundfahrt, Stein-Container
+  12 × Faktor 1 / 4 / 10 / 25 / 100 / 250 → 120 / 480 / 1 200 / 3 000 / 12 000 / 30 000 m³/min.
+- **Orbit-direkt-Durchsatz** (Singularitäts-Werfer, Leviathan) läuft an der Kabine vorbei, begrenzt nur durch das
+  Terrain-Budget: Akt 5 60 000 m³/min, Akt 6 450 000 m³/min, Budget 1,2 Mio m³/min (Plan, Messung QA-008).
+- **Suchzeiten** kürzer als in `Default()` (20 / 25 / 40 / 45 / 35 / 20 min bei r 120, skaliert ×2,83), weil die
+  gebackene Welt die ersten Adern an die Basis legt und Fernwerkzeuge Vorkommen aus 9–18 m erreichen. **Annahme für den
+  Spieltest.**
+- Räumungsanteile 0 / 0,005 % / 0,05 % / 0,2 % / 3 % des Planeten in den Akten 1–5, Akt 6 räumt den Rest bis 99,5 %.
+
+Radius 340 m · Planetenvolumen 171.600.000 m³ · 1 Spieler · **22,9 h**
+
+| Akt | Volumen m³ | Durchsatz m³/min | Fördern min | davon von Hand | Suchen/Bauen min | Summe min |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 Landung und Prüfung | 204 | 38 | 5 | 7 % | 70 | 75 |
+| 2 Logistik aufbauen | 9.300 | 210 | 44 | 15 % | 86 | 130 |
+| 3 Flüssigkeiten erschließen | 86.570 | 1.054 | 82 | 3 % | 138 | 220 |
+| 4 Industrielle Expansion | 345.556 | 3.000 | 115 | 1 % | 168 | 283 |
+| 5 Alien-Technik | 5.297.600 | 67.032 | 79 | 0 % | 139 | 218 |
+| 6 Planetenvernichtung | 165.002.770 | 460.032 | 359 | 1 % | 87 | 445 |
+
+Erstes Upgrade nach 12,3 min, erste größere Maschine (Bohrroboter, Auftrag 1) nach 21 min.
+Zu viert: **15,2 h** (Akte 35 / 54 / 127 / 182 / 129 / 383 min).
+
+Folgen: Akt 6 trägt 96 % des Planeten und gut 6 h der Spielzeit; ohne Leviathan (nur Singularität) läge Akt 6 bei
+etwa 30 h. Der Durchsatz steigt von Akt zu Akt (38 → 460 000 m³/min, gut 12 000-fach).

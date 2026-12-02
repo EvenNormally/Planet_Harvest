@@ -189,12 +189,22 @@ namespace PlanetHarvest.Progression
         {
             if (state?.loadsByMaterial == null || state.loadsByMaterial.Length != HarvestInventory.MaterialSlots)
                 throw new ArgumentException("Ungültiger Liftzustand.", nameof(state));
+            // Checked before anything changes: a container may hold at most its logistics tier (nothing is dropped).
+            int stage = state.deliveredByMaterial != null ? ContractLedger.CountCompleted(Program, state.deliveredByMaterial) : 0;
+            for (int i = 0; i < bins.Length; i++)
+            {
+                long load = state.loadsByMaterial[(int)Program.Materials[i].Id];
+                if (load < 0 || load > LogisticsTiers.Capacity(Program.Materials[i], stage))
+                    throw new ArgumentException("Ungültiger Liftzustand.", nameof(state));
+            }
             Contracts.Restore(state.deliveredByMaterial, state.rewardedContracts);
             for (int i = 0; i < bins.Length; i++)
             {
                 var material = Program.Materials[i].Id;
                 bins[i].Empty();
-                bins[i].TryAdd(material, state.loadsByMaterial[(int)material]);
+                bins[i].Resize(LogisticsTiers.Capacity(Program.Materials[i], Contracts.Completed));
+                long load = state.loadsByMaterial[(int)material];
+                if (load > 0) bins[i].TryAdd(material, load);
                 manual[i] = (state.manualShipping & (1 << (int)material)) != 0;
             }
             queue.Clear();
@@ -351,16 +361,23 @@ namespace PlanetHarvest.Progression
         /// Books terrain that went straight up the tower without a cabin trip (the anchor pillar cells the sinking platform
         /// sweeps through): counts for contracts, credits and the planet quota exactly like a cabin arrival.
         /// </summary>
-        public long DeliverDirect(MaterialId material, long volume)
+        public long DeliverDirect(MaterialId material, long volume) => DeliverDirect(material, volume, true);
+
+        /// <summary>
+        /// <paramref name="volumeCredits"/> false (B-06): deliveries that a tool sends straight up (dynamite overflow,
+        /// singularity) count for contracts, their bonus and the quota, but pay no credits per volume.
+        /// </summary>
+        public long DeliverDirect(MaterialId material, long volume, bool volumeCredits)
         {
             if (volume <= 0 || !Program.Contains(material)) return 0;
             var spec = Program.Material(material);
             long before = Contracts.Delivered(material);
             long bonus = Contracts.Record(material, volume);
-            long earned = spec.CreditsFor(before + volume) - spec.CreditsFor(before) + bonus;
+            long earned = (volumeCredits ? spec.CreditsFor(before + volume) - spec.CreditsFor(before) : 0) + bonus;
             Credits += earned;
             Revision++;
             Unlocks.Refresh(Contracts.Completed);
+            ApplyTier();
             return earned;
         }
 
@@ -421,6 +438,16 @@ namespace PlanetHarvest.Progression
             Arrivals++;
             CabinLoad = 0;
             Unlocks.Refresh(Contracts.Completed);
+            ApplyTier();
+        }
+
+        /// <summary>Logistics tier of the current campaign stage (<see cref="LogisticsTiers"/>).</summary>
+        public int LogisticsTier => LogisticsTiers.Tier(Contracts.Completed);
+
+        /// <summary>Containers grow with the logistics tier (never shrink: stages only advance).</summary>
+        private void ApplyTier()
+        {
+            for (int i = 0; i < bins.Length; i++) bins[i].Expand(LogisticsTiers.Capacity(Program.Materials[i], Contracts.Completed));
         }
     }
 }

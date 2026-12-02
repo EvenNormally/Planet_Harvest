@@ -375,15 +375,16 @@ namespace PlanetHarvest.Core
                 if (!program.Contains((MaterialId)freight.queue[i])) throw new InvalidDataException("Ungültige Warteschlange.");
                 for (int j = 0; j < i; j++) if (freight.queue[j] == freight.queue[i]) throw new InvalidDataException("Ungültige Warteschlange.");
             }
+            int completed = ContractLedger.CountCompleted(program, freight.deliveredByMaterial);
             bool validFlight = freight.flying == MaterialId.None
                 ? !freight.returning && freight.progress == 0 && freight.cabinLoad == 0
                 : freight.returning ? freight.cabinLoad == 0
-                : freight.cabinLoad > 0 && freight.cabinLoad <= program.Material(freight.flying).ContainerCapacity;
+                : freight.cabinLoad > 0 && freight.cabinLoad <= LogisticsTiers.Capacity(program.Material(freight.flying), completed);
             long planetVolume = moon.Data.InitialCount * HarvestInventory.CubicMetre;
             for (int slot = 0; slot < slots; slot++)
             {
                 var material = (MaterialId)slot;
-                long capacity = program.Contains(material) ? program.Material(material).ContainerCapacity : 0;
+                long capacity = program.Contains(material) ? LogisticsTiers.Capacity(program.Material(material), completed) : 0;
                 if (freight.loadsByMaterial[slot] < 0 || freight.loadsByMaterial[slot] > capacity ||
                     freight.deliveredByMaterial[slot] < 0 || freight.deliveredByMaterial[slot] > planetVolume ||
                     (capacity == 0 && freight.deliveredByMaterial[slot] != 0))

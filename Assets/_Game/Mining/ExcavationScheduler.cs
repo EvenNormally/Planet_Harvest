@@ -138,7 +138,8 @@ namespace PlanetHarvest.Mining
         /// <summary>
         /// Delivers everything in <paramref name="pack"/> straight to orbit (contracts, credits, quota), like the
         /// elevator's anchor release: the overflow of an excavation stays in the material balance.
-        /// Returns the delivered volume in cm³.
+        /// Tool deliveries (dynamite, singularity) pay no volume credits (B-06, ENTSCHEIDUNGEN.md #124); contracts, their
+        /// bonus and the quota count as usual. Returns the delivered volume in cm³.
         /// </summary>
         public static long DeliverAll(HarvestInventory pack, EarthFreight freight)
         {
@@ -151,7 +152,7 @@ namespace PlanetHarvest.Mining
                 if (amount <= 0 || !freight.Program.Contains(material)) continue;
                 // Leaves the pack through a transfer: materials outside the program stay booked in the pack.
                 if (pack.TransferTo(new HarvestInventory(amount), material) != amount) continue;
-                freight.DeliverDirect(material, amount);
+                freight.DeliverDirect(material, amount, false);
                 delivered += amount;
             }
             return delivered;

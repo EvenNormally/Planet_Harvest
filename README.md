@@ -20,7 +20,7 @@ Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/Plan
 | Hotbar-Kachel „Dynamit“ + linke Maustaste, oder G | Dynamitstange werfen (Start: 5 Stück, max. 20). Sie klebt am Gelände und sprengt nach 3 s einen Krater (r 3,5 m, mit „Sprengladung“ bis 5,5 m); geschützte Zonen bleiben stehen, Spieler in der Nähe werden weggestoßen. Das Material landet im Rucksack, der Rest geht direkt in den Orbit. Nachschub (5 Stück) und Sprengladung an der Bank der Station, Reiter Upgrades |
 | R oder Steuerkreuz rechts | Zwischen Mulde, Tunnel und Scheibe wechseln |
 | 1–4 oder Mausrad | Werkzeug oder Materialprobe in die Hand nehmen |
-| E am passenden Behälter | Material aus dem 24-m³-Rucksack umladen. Volle Behälter starten automatisch. Erneut E mit leerem Materialfach verschickt eine Teilladung bei freiem Lift. |
+| E am passenden Behälter | Material aus dem 24-m³-Rucksack umladen. Volle Behälter starten automatisch. Erneut E mit leerem Materialfach verschickt eine Teilladung bei freiem Lift. Mit jedem abgeschlossenen Akt steigt die Logistikstufe: alle Container und damit jede Kabinenfahrt fassen das 4- / 10- / 25- / 100- / 250-Fache (Stein 12 → 3 000 m³) |
 | E an der Werkbank | Für gemeinsame Liefererlöse einen persönlichen Bohrer kaufen |
 | Tab oder I | Inventar und Crew-Menü öffnen |
 | F5 / F9 | Expedition speichern / letzten Speicherpunkt laden |

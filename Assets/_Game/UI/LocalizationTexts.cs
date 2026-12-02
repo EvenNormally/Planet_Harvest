@@ -496,6 +496,8 @@ namespace PlanetHarvest.UI
             ["Orbitalsensoren"] = "Orbital sensors", ["Lastenlift"] = "Cargo lift", ["Sortierhalle"] = "Sorting hall",
             ["Kühlkreislauf"] = "Cooling loop", ["Biolabor"] = "Bio lab", ["Kristallresonator"] = "Crystal resonator",
             ["Titanträger"] = "Titanium girders", ["Quarzlinsen"] = "Quartz lenses", ["Industriehalle"] = "Industrial hall",
+            ["Goldkontakte"] = "Gold contacts", ["Orbitalring"] = "Orbital ring",
+            ["Kernbohrung"] = "Core drilling", ["Planetenschale"] = "Planet shell", ["Letzte Lieferung"] = "Final delivery",
             ["Akt 1"] = "Act 1", ["Akt 2"] = "Act 2", ["Akt 3"] = "Act 3", ["Akt 4"] = "Act 4", ["Akt 5"] = "Act 5", ["Akt 6"] = "Act 6",
             // Tools
             ["Handbohrer"] = "Hand drill", ["Laserpickel"] = "Laser pick", ["Bohrhandschuh"] = "Drill glove",
@@ -526,8 +528,8 @@ namespace PlanetHarvest.UI
             ["Tagebau-Bagger · 4000 m³"] = "Strip excavator · 4000 m³",
             // --- Alien vehicles ---
             ["Schwebe-Sammler"] = "Drift collector", ["Kristall-Krabbler"] = "Crystal crawler",
-            ["Alien-Gleiter · 2,4× Tempo · sammelt volle Rucksäcke in 30 m · 400 m³"] = "Alien glider · 2.4× speed · gathers full backpacks within 30 m · 400 m³",
-            ["Sechsbeiniger Alien-Läufer · Zersetzungsfeld 14 m · 6000 m³"] = "Six-legged alien walker · 14-m dissolving field · 6000 m³",
+            ["Sammelt Rucksäcke · 2,4× Tempo"] = "Gathers backpacks · 2.4× speed",
+            ["Läufer · Schneise 14 m · 6000 m³"] = "Walker · 14-m swath · 6000 m³",
         };
     }
 }

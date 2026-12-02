@@ -25,6 +25,14 @@ verloren noch werden sie doppelt gezählt. Der Bonus eines Auftrags wird genau e
 speichert dafür die Zahl bereits vergüteter Aufträge. Volumen-Credits werden kumulativ und ganzzahlig
 (Tausendstel-Credits) abgerundet, sodass Teillieferungen denselben Betrag wie volle Container ergeben.
 
+**Logistikstufen** (`Progression/LogisticsTiers`, ENTSCHEIDUNGEN.md #124): Mit jedem abgeschlossenen Akt wachsen alle
+Lift-Container und damit die Kabinenladung je Fahrt (Faktor 1 / 4 / 10 / 25 / 100 / 250 nach 0 / 4 / 6 / 9 / 12 / 15
+Aufträgen). Die Stufe folgt allein aus den Lieferungen, Spielstand und Gast brauchen kein eigenes Feld; die
+Spielstandprüfung misst Container und Kabine gegen die Stufe ihrer Lieferungen. Werkzeuge, die direkt in den Orbit
+liefern (Dynamit-Überlauf, Singularität, `ExcavationScheduler.DeliverAll`), zählen für Aufträge, Bonus und Quote, zahlen
+aber keine Volumen-Credits (`DeliverDirect(…, volumeCredits: false)`); der Ankerpfeiler beim Absenken zahlt weiter wie
+eine Kabine.
+
 `PlanetProgress` misst die globale Quote als Orbitvolumen relativ zum ursprünglichen festen Planetenvolumen
 und weist Kabine (im Flug), Lift-Container und Rucksäcke getrennt aus. Das HUD zeigt Auftrag, Teilmengen,
 Orbitquote und die getrennten Mengen.
