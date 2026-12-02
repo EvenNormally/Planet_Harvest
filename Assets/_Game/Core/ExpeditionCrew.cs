@@ -73,6 +73,13 @@ namespace PlanetHarvest.Core
         public string LinkStatus => UI.Localization.Text(IsGuest ? "crew.guest" : Hosting ? "crew.host" : "crew.solo");
         private string status = "crew.solo", statusArgument;
         public long PartnerLoad => otherPack.Amount;
+
+        /// <summary>Host: the guest's pack and world position while the guest is on the planet (drift collector), else null.</summary>
+        internal HarvestInventory PartnerPackOnPlanet(out Vector3 world)
+        {
+            world = otherPosition;
+            return !IsGuest && ready && otherLocation == Station.CrewLocation.Planet ? otherPack : null;
+        }
         /// <summary>Diagnostics for profiling: bytes this side has sent and received on the crew link.</summary>
         public long NetworkBytesSent => link.BytesSent;
         public long NetworkBytesReceived => link.BytesReceived;
@@ -531,7 +538,10 @@ namespace PlanetHarvest.Core
             bool atBank = otherLocation == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
             if (p.kind == "vehicle_buy")
             {
-                if ((uint)p.choice < Vehicles.VehicleBay.Count && miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank))
+                // Owned alien vehicles: the same card buys the next level.
+                if ((uint)p.choice < Vehicles.VehicleBay.Count &&
+                    (miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank) ||
+                     miner.Vehicles.TryUpgrade((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank)))
                     miner.Hub.Bank.Celebrate();
                 return;
             }
@@ -544,9 +554,14 @@ namespace PlanetHarvest.Core
             if (p.kind == "vehicle_dismount")
             {
                 // Heavy vehicles: E unloads near a beam hopper, otherwise the guest climbs off (same call as the host's E).
-                var ridden = miner.Vehicles.RiddenBy(1);
-                if (ridden != null && Vehicles.VehicleBay.Spec(ridden.Value).Heavy) SendText(miner.Vehicles.UseHeavy(1));
-                else miner.Vehicles.Dismount(1, p.position, p.rotation);
+                string said = miner.Vehicles.Use(1, p.position, p.rotation);
+                if (!string.IsNullOrEmpty(said)) SendText(said);
+                return;
+            }
+            if (p.kind == "vehicle_call")
+            {
+                if (otherLocation == Station.CrewLocation.Planet && !miner.Vehicles.TryCall(1, p.position, p.rotation))
+                    NoticeGuest("vehicle.callNone");
                 return;
             }
             if (p.kind == "vehicle_drive")

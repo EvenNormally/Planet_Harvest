@@ -1,0 +1,132 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using PlanetHarvest.Core;
+using PlanetHarvest.Mining;
+using PlanetHarvest.Vehicles;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>The alien vehicles in the real world: the crawler's dissolving field and the drift collector's loop.</summary>
+    public class AlienVehiclePlayTests
+    {
+        [TearDown]
+        public void TearDown() => GameDriver.DisposeCurrent();
+
+        [UnityTest]
+        public IEnumerator Avh01_TheCrawlerDissolvesAWideSwathIntoItsHold()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.CrystalCrawler));
+            yield return null;
+            var body = game.Miner.Vehicles.Body(VehicleKind.CrystalCrawler);
+            Assert.NotNull(body);
+            game.Miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, game.Miner.Vehicles.Rider(VehicleKind.CrystalCrawler), "boarded with E");
+            var cargo = game.Miner.Vehicles.Cargo(VehicleKind.CrystalCrawler);
+            var planet = game.Miner.Planet;
+            var before = new System.Collections.Generic.HashSet<Vector3Int>(planet.Data.Removed);
+            var leg = body.GetComponentsInChildren<Transform>().First(t => t.name.StartsWith("Bein"));
+            Vector3 start = body.position, right = body.right;
+            float swing = 0;
+            game.Hold(Key.F, Key.W);
+            for (float end = Time.time + 6; Time.time < end;)
+            {
+                swing = Mathf.Max(swing, Quaternion.Angle(Quaternion.identity, leg.localRotation));
+                yield return null;
+            }
+            game.Release();
+            yield return new WaitForSeconds(.5f);
+            var cut = planet.Data.Removed.Where(c => !before.Contains(c)).ToList();
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (var cell in cut)
+            {
+                float across = Vector3.Dot(planet.transform.TransformPoint(((Vector3)cell + Vector3.one * .5f) * planet.CellSize) - start, right);
+                lo = Mathf.Min(lo, across);
+                hi = Mathf.Max(hi, across);
+            }
+            float width = cut.Count > 0 ? hi - lo : 0;
+            Debug.Log($"[QA] crawler: {cut.Count} m³ in 6 s, swath {width:0.0} m wide, moved {Vector3.Distance(start, body.position):0.0} m, hold {cargo.Amount / GameDriver.Unit} m³");
+            // Flat meadow: the 5-m field starts 2.5 m below the legs, so about 14 × 2.5 m per metre walked.
+            Assert.Greater(cut.Count, 600, "a wide swath, not a tunnel");
+            Assert.GreaterOrEqual(width, 12, "the dissolving field is about 14 m wide");
+            Assert.AreEqual(cut.Count * GameDriver.Unit, cargo.Amount, "every dissolved cell is booked into the hold once");
+            Assert.Greater(Vector3.Distance(start, body.position), 3, "it walks while it digs");
+            Assert.Greater(swing, 5, "the legs swing while it walks");
+        }
+
+        [UnityTest]
+        public IEnumerator Avh02_TheCollectorComesWhenCalledGathersTheFullPackAndUnloadsAtTheElevator()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.DriftCollector));
+            yield return null;
+            var body = miner.Vehicles.Body(VehicleKind.DriftCollector);
+            Assert.NotNull(body);
+            // Walk-free test: stand 60 m from the base on the landing meadow.
+            var planet = miner.Planet;
+            Vector3 n = Quaternion.AngleAxis(10, Vector3.right) * planet.Earth.SpawnDirection;
+            Vector3 up = planet.transform.TransformDirection(n);
+            miner.Place(Station.CrewLocation.Planet, planet.transform.TransformPoint(n * (planet.Earth.SurfaceRadius(n) + 1.2f)),
+                Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.transform.forward, up).normalized, up));
+            yield return new WaitForSeconds(.5f);
+            Assert.Greater(Vector3.Distance(body.position, miner.transform.position), VehicleBay.CollectRange, "starts out of reach");
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, miner.Inventory.Free - 2 * GameDriver.Unit));
+            long carried = miner.Inventory.Amount;
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual(carried, miner.Inventory.Amount, "nothing is gathered out of reach");
+            yield return game.Press(Key.V);
+            yield return new WaitForSeconds(VehicleBay.CallSeconds + VehicleBay.CollectInterval + .5f);
+            Assert.Less(Vector3.Distance(body.position, miner.transform.position), 9, "the collector flew to the player");
+            var hold = miner.Vehicles.Cargo(VehicleKind.DriftCollector);
+            Assert.AreEqual(0, miner.Inventory.Amount, "the full pack emptied into the hold");
+            Assert.AreEqual(carried, hold.Amount);
+
+            Assert.AreEqual(VehicleKind.DriftCollector, miner.Vehicles.Nearby(miner.transform.position));
+            yield return game.Press(Key.E);
+            Assert.AreEqual(VehicleKind.DriftCollector, miner.Riding, "boarded with E");
+            // Ride to the elevator (placed beside the platform) and unload with E: the intake sorts the hold.
+            Vector3 toBase = planet.transform.InverseTransformDirection(miner.Elevator.transform.position - planet.transform.position).normalized;
+            Vector3 beside = Quaternion.AngleAxis(3.8f, Vector3.Cross(toBase, n).normalized) * toBase;
+            Vector3 besideUp = planet.transform.TransformDirection(beside);
+            miner.Place(Station.CrewLocation.Planet, planet.transform.TransformPoint(beside * (planet.Earth.SurfaceRadius(beside) + 1.2f)),
+                Quaternion.LookRotation(Vector3.ProjectOnPlane(miner.Elevator.transform.position - miner.transform.position, besideUp).normalized, besideUp));
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.Less(hold.Amount, carried, "the intake took cargo from the hold");
+            Assert.AreEqual(VehicleKind.DriftCollector, miner.Riding, "unloading does not get the rider off");
+        }
+
+        [UnityTest]
+        public IEnumerator Avh03_AParkedHoverVehicleSinksWhenItsGroundIsDugAway()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.HoverBike));
+            yield return new WaitForSeconds(.3f);
+            var planet = miner.Planet;
+            var body = miner.Vehicles.Body(VehicleKind.HoverBike);
+            float Height() => Vector3.Distance(body.position, planet.transform.position);
+            float parked = Height();
+            // A pit about 3 m deep right under the parked bike (B-17).
+            Vector3 local = planet.transform.InverseTransformPoint(body.position) / planet.CellSize;
+            var pit = new ExcavationJob(ExcavationShape.Sphere(local - local.normalized * 1.5f, 3.5f),
+                new HarvestInventory(400 * GameDriver.Unit), miner.IsFoundation);
+            miner.Excavations.RunNow(pit);
+            Assert.Greater(pit.Mined, 20);
+            yield return new WaitForSeconds(2.5f);
+            Debug.Log($"[QA] parked bike sank {parked - Height():0.00} m");
+            Assert.Greater(parked - Height(), 1.5f, "it no longer hovers over the pit");
+        }
+    }
+}

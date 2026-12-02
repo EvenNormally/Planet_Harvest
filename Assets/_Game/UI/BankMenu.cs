@@ -305,10 +305,26 @@ namespace PlanetHarvest.UI
                 var spec = VehicleBay.Spec(kind);
                 bool owned = mining.Vehicles.Owned(kind), unlocked = VehicleBay.Unlocked(kind, freight);
                 card.Icon.sprite = IconKit.Get(!unlocked && !owned ? Icon.Lock : kind == VehicleKind.HoverBike ? Icon.Bike
+                    : kind == VehicleKind.DriftCollector ? Icon.Collector : kind == VehicleKind.CrystalCrawler ? Icon.Crawler
                     : spec.Heavy ? Icon.Machine : Icon.Hauler);
+                if (owned && spec.Upgradable)
+                {
+                    // Alien vehicles: the card sells the next level (bigger hold).
+                    int level = mining.Vehicles.Level(kind), max = VehicleBay.MaxLevel, price = spec.UpgradePrice(level);
+                    card.Name.text = spec.Name;
+                    card.Level.text = Localization.Format("bank.level", level, max) + "  " + Stars(level, max);
+                    string hold = $"{spec.CargoCapacityAt(level) / Mining.HarvestInventory.CubicMetre} m³";
+                    card.Effect.text = price <= 0 ? $"{hold}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
+                        : $"{hold} → <b>{spec.CargoCapacityAt(level + 1) / Mining.HarvestInventory.CubicMetre} m³</b>";
+                    card.Action.text = price <= 0 ? Localization.Text("bank.maxed") : $"{Localization.Text("bank.buy")} · {price}";
+                    card.Buy.interactable = price > 0 && freight.Credits >= price;
+                    actions.Add(() => mining.ChooseVehicle(kind));
+                    continue;
+                }
                 card.Name.text = spec.Name;
                 card.Level.text = owned ? Localization.Text("bank.parked") : unlocked ? Localization.Format("bank.price", spec.Price)
-                    : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
+                    : freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
+                    : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name());
                 card.Effect.text = spec.Description + $"\n<color=#DAE0F8>{UiText.Keys(Localization.Text("bank.rideHint"))}</color>";
                 card.Action.text = owned ? Localization.Text("bank.owned") : !unlocked ? Localization.Text("bank.locked")
                     : $"{Localization.Text("bank.buy")} · {spec.Price}";

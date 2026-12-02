@@ -732,6 +732,15 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest) { Crew.Request("vehicle_buy", (int)kind); return true; }
             bool bought = Vehicles.TryBuy(kind, Elevator.Freight, true);
             if (bought) { Hub.Bank.Celebrate(); Notify(UI.Localization.Format("msg.vehicleParked", global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name)); }
+            else if (Vehicles.TryUpgrade(kind, Elevator.Freight, true))
+            {
+                // Owned alien vehicles: the card buys the next level (bigger hold).
+                bought = true;
+                Hub.Bank.Celebrate();
+                var spec = global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind);
+                int level = Vehicles.Level(kind);
+                Notify(UI.Localization.Format("vehicle.upgraded", spec.Name, level, spec.CargoCapacityAt(level) / HarvestInventory.CubicMetre));
+            }
             return bought;
         }
 
@@ -1039,9 +1048,12 @@ namespace PlanetHarvest.Mining
                 if (player.InteractPressed)
                 {
                     if (Crew.IsGuest) Crew.Request("vehicle_dismount", (int)riding.Value);
-                    else if (global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).Heavy) Notify(Vehicles.UseHeavy(RiderId));
-                    else Vehicles.Dismount(RiderId, transform.position, transform.rotation);
-                    Equipment.gameObject.SetActive(true);
+                    else
+                    {
+                        string said = Vehicles.Use(RiderId, transform.position, transform.rotation);
+                        if (!string.IsNullOrEmpty(said)) Notify(said);
+                    }
+                    if (Riding == null) Equipment.gameObject.SetActive(true);
                 }
                 return;
             }
@@ -1062,6 +1074,12 @@ namespace PlanetHarvest.Mining
                 return;
             }
             if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
+            if (keys?.vKey.wasPressedThisFrame == true && Location == Station.CrewLocation.Planet)
+            {
+                // V: the drift collector flies to the player (host decides).
+                if (Crew.IsGuest) Crew.Request("vehicle_call", 0);
+                else Notify(UI.Localization.Text(Vehicles.TryCall(RiderId, transform.position, transform.rotation) ? "vehicle.called" : "vehicle.callNone"));
+            }
             SkillActions(keys);
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
                 Profile = (DrillProfile)(((int)Profile + 1) % 3);

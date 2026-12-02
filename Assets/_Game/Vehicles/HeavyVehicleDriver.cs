@@ -26,6 +26,8 @@ namespace PlanetHarvest.Vehicles
         public const float PitchRate = 25, MinPitch = -45, MaxPitch = 30, DefaultPitch = -20;
         /// <summary>Strip excavator: depth of the bench below the tracks when digging starts, and how fast Space / C move it.</summary>
         public const float StripDepth = 2.5f, FloorRate = 1.5f, MaxStripDepth = 10;
+        /// <summary>Crystal crawler: step height of its legs (its field starts <see cref="StripDepth"/> below, like the bench).</summary>
+        public const float CrawlerClimb = 3.5f;
         private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, TurnRate = 45, LiftRate = 8;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
 
@@ -35,6 +37,8 @@ namespace PlanetHarvest.Vehicles
         private VoxelPlanet planet;
         private HarvestInventory cargo;
         private float bodyHeight;
+        /// <summary>Highest step the vehicle walks up: tracks 1.6 m, the crystal crawler's legs 3.5 m.</summary>
+        private float climb = Climb;
         private EarthMining miner;
         private RadialPlayer player;
         private Transform eyes;
@@ -74,6 +78,7 @@ namespace PlanetHarvest.Vehicles
             cargo = hold ?? throw new ArgumentNullException(nameof(hold));
             planet = world;
             bodyHeight = height > 0 ? height : spec.Size.y;
+            climb = spec.Dig == VehicleDig.Field ? CrawlerClimb : Climb;
             jobEnded = OnJobEnded;
         }
 
@@ -264,8 +269,8 @@ namespace PlanetHarvest.Vehicles
         private Vector3 FollowGround(Vector3 from, Vector3 next, Vector3 heading, float dt)
         {
             Vector3 up = Up(next);
-            float reach = Climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f;
-            if (!VoxelRay(next + up * Climb, -up, reach, out float distance))
+            float reach = climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f;
+            if (!VoxelRay(next + up * climb, -up, reach, out float distance))
             {
                 // No ground within reach: fall along gravity (the next frame looks further).
                 fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
@@ -277,18 +282,18 @@ namespace PlanetHarvest.Vehicles
                 fallSpeed = 0;
                 return next == from ? from + up * Mathf.Min(LiftRate * dt, .5f) : from;
             }
-            if (distance > Climb + Snap)
+            if (distance > climb + Snap)
             {
                 fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
-                return next - up * Mathf.Min(fallSpeed * dt, distance - Climb);
+                return next - up * Mathf.Min(fallSpeed * dt, distance - climb);
             }
             fallSpeed = 0;
             float sum = distance;
             int probes = 1;
             float half = spec.Size.z * .35f;
-            if (VoxelRay(next + heading * half + up * Climb, -up, Climb + Snap, out float nose) && nose > .05f) { sum += nose; probes++; }
-            if (VoxelRay(next - heading * half + up * Climb, -up, Climb + Snap, out float tail) && tail > .05f) { sum += tail; probes++; }
-            float rise = Climb - sum / probes;
+            if (VoxelRay(next + heading * half + up * climb, -up, climb + Snap, out float nose) && nose > .05f) { sum += nose; probes++; }
+            if (VoxelRay(next - heading * half + up * climb, -up, climb + Snap, out float tail) && tail > .05f) { sum += tail; probes++; }
+            float rise = climb - sum / probes;
             return next + up * Mathf.Clamp(rise, -LiftRate * 1.5f * dt, LiftRate * dt);
         }
 
@@ -316,7 +321,7 @@ namespace PlanetHarvest.Vehicles
             Vector3 side = Vector3.Cross(localUp, along).normalized * (spec.Size.x * .35f);
             for (int h = 0; h < 2; h++)
             {
-                Vector3 row = p + localUp * (h == 0 ? 2f : 3.2f) + along * front;
+                Vector3 row = p + localUp * (h == 0 ? climb + .4f : climb + 1.6f) + along * front;
                 if (Solid(row) || Solid(row + side) || Solid(row - side)) return true;
             }
             return Physics.Raycast(p + localUp * 2 + along * (spec.Size.z * .5f + .1f), along, step + .4f,
@@ -337,6 +342,15 @@ namespace PlanetHarvest.Vehicles
                 Vector3 axis = p + localUp * spec.CutRadius;
                 from = axis - forward * (spec.Size.z * .5f);
                 to = axis + forward * (spec.Size.z * .5f + spec.CutRadius);
+            }
+            else if (spec.Dig == VehicleDig.Field)
+            {
+                // Dissolving field: a 14-m wide, 5-m high swath right ahead from the floor up (half of it below the legs at first).
+                Vector3 floor = centre + up * floorRadius;
+                Vector3 middle = floor + heading * (spec.Size.z * .5f + spec.CutRadius) + up * spec.CutRadius;
+                Vector3 right = Vector3.Cross(up, heading).normalized * (spec.Size.x * .5f + 2.5f);
+                from = middle - right;
+                to = middle + right;
             }
             else
             {

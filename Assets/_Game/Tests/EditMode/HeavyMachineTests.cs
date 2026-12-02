@@ -180,7 +180,7 @@ namespace PlanetHarvest.Tests
         {
             Assert.AreEqual(2, (int)VehicleKind.GiantDrill, "Vehicle ids are save data: append only.");
             Assert.AreEqual(3, (int)VehicleKind.BucketWheel);
-            Assert.AreEqual(4, VehicleBay.Count);
+            Assert.AreEqual(System.Enum.GetValues(typeof(VehicleKind)).Length, VehicleBay.Count, "one catalogue entry per vehicle id");
             var drill = VehicleBay.Spec(VehicleKind.GiantDrill);
             var wheel = VehicleBay.Spec(VehicleKind.BucketWheel);
             var hauler = VehicleBay.Spec(VehicleKind.HoverHauler);

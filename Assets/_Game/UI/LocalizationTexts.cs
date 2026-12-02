@@ -408,6 +408,10 @@ namespace PlanetHarvest.UI
             ["alien.delivered"] = ("Erst nach {0} m³ {1} im Orbit", "Only after {0} m³ {1} in orbit"),
             ["bank.toolLevel"] = ("Stufe {0} → {1} · {2} Cr", "Level {0} → {1} · {2} cr"),
             ["bank.toolMax"] = ("Höchste Stufe", "Top level"),
+            ["collector.took"] = ("Schwebe-Sammler: {0} m³ aus dem Rucksack übernommen", "Drift collector: took {0} m³ from the backpack"),
+            ["vehicle.called"] = ("Der Schwebe-Sammler ist unterwegs", "The drift collector is on its way"),
+            ["vehicle.callNone"] = ("Kein geparkter Schwebe-Sammler zum Rufen", "No parked drift collector to call"),
+            ["vehicle.upgraded"] = ("{0} Stufe {1} · Laderaum {2} m³", "{0} level {1} · hold {2} m³"),
             ["bank.page"] = ("Seite {0} / {1}", "Page {0} / {1}"),
             ["hint.alienTool"] = ("[LMB] {0} ({1})", "[LMB] {0} ({1})"),
             // --- Dynamit ---
@@ -520,6 +524,10 @@ namespace PlanetHarvest.UI
             ["Riesenbohrer"] = "Giant drill", ["Schaufelradbagger"] = "Bucket wheel excavator",
             ["Tunnelbohrer · 1500 m³"] = "Tunnel borer · 1500 m³",
             ["Tagebau-Bagger · 4000 m³"] = "Strip excavator · 4000 m³",
+            // --- Alien vehicles ---
+            ["Schwebe-Sammler"] = "Drift collector", ["Kristall-Krabbler"] = "Crystal crawler",
+            ["Alien-Gleiter · 2,4× Tempo · sammelt volle Rucksäcke in 30 m · 400 m³"] = "Alien glider · 2.4× speed · gathers full backpacks within 30 m · 400 m³",
+            ["Sechsbeiniger Alien-Läufer · Zersetzungsfeld 14 m · 6000 m³"] = "Six-legged alien walker · 14-m dissolving field · 6000 m³",
         };
     }
 }
