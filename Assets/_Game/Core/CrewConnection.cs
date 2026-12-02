@@ -14,6 +14,15 @@ namespace PlanetHarvest.Core
     public sealed class CrewConnection : IDisposable
     {
         private const int MaxBytes = 48 * 1024 * 1024;
+        /// <summary>
+        /// B-03: limits by volume, not by count. A join snapshot of a heavily mined world is several hundred terrain
+        /// packets; the sender queues up to <see cref="MaxQueuedBytes"/>, the reader stops reading (TCP slows the host
+        /// down) while <see cref="ReadAhead"/> frames wait for the main thread, and writes bundle frames up to
+        /// <see cref="WriteBatchBytes"/>.
+        /// </summary>
+        public const long MaxQueuedBytes = 512L * 1024 * 1024;
+        public const int ReadAhead = 128, WriteBatchBytes = 1 << 20;
+        private long queuedBytes;
         private TcpListener listener;
         private TcpClient socket;
         private Task connecting, writing;
@@ -83,6 +92,20 @@ namespace PlanetHarvest.Core
             if (writing == null && outgoing.Count > 0)
             {
                 byte[] frame = outgoing.Dequeue();
+                queuedBytes -= frame.Length;
+                if (outgoing.Count > 0 && frame.Length < WriteBatchBytes)
+                {
+                    // Small frames go out together: one write per frame would cap the join at one packet per tick.
+                    var batch = new MemoryStream(WriteBatchBytes);
+                    batch.Write(frame, 0, frame.Length);
+                    while (outgoing.Count > 0 && batch.Length + outgoing.Peek().Length <= WriteBatchBytes)
+                    {
+                        var more = outgoing.Dequeue();
+                        queuedBytes -= more.Length;
+                        batch.Write(more, 0, more.Length);
+                    }
+                    frame = batch.ToArray();
+                }
                 writing = stream.WriteAsync(frame, 0, frame.Length);
             }
         }
@@ -102,11 +125,17 @@ namespace PlanetHarvest.Core
             while (await ReadExactly(source, header).ConfigureAwait(false))
             {
                 int length = BitConverter.ToInt32(header, 0);
-                if (length < 1 || length > MaxBytes || queue.Count >= 128) throw new InvalidDataException("Ungültiges Crew-Paket.");
+                if (length < 1 || length > MaxBytes) throw new InvalidDataException("Ungültiges Crew-Paket.");
                 byte[] bytes = new byte[length];
                 if (!await ReadExactly(source, bytes).ConfigureAwait(false)) throw new EndOfStreamException();
                 Interlocked.Add(ref owner.bytesReceived, length + header.Length);
                 queue.Enqueue(Encoding.UTF8.GetString(bytes));
+                // Back pressure instead of an error (B-03): wait until the main thread has taken frames.
+                while (queue.Count >= ReadAhead)
+                {
+                    if (!source.CanRead) return;
+                    await Task.Delay(2).ConfigureAwait(false);
+                }
             }
         }
 
@@ -130,11 +159,12 @@ namespace PlanetHarvest.Core
         {
             if (!Connected) return;
             int count = Encoding.UTF8.GetByteCount(json);
-            if (count > MaxBytes || outgoing.Count >= 128) throw new IOException("Crew-Verbindung überlastet.");
+            if (count > MaxBytes || queuedBytes + count + 4 > MaxQueuedBytes) throw new IOException("Crew-Verbindung überlastet.");
             byte[] frame = new byte[count + 4];
             Buffer.BlockCopy(BitConverter.GetBytes(count), 0, frame, 0, 4);
             Encoding.UTF8.GetBytes(json, 0, json.Length, frame, 4);
             outgoing.Enqueue(frame);
+            queuedBytes += frame.Length;
             BytesSent += frame.Length;
         }
 
@@ -146,6 +176,7 @@ namespace PlanetHarvest.Core
             stream = null;
             connecting = writing = reading = null;
             outgoing.Clear();
+            queuedBytes = 0;
             if (existed) Closed?.Invoke();
         }
 
