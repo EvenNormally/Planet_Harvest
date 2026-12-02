@@ -107,6 +107,55 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
+        public IEnumerator Avh04_TheLeviathanDivesIntoTheRockAndItsMawSendsEveryCellToOrbit()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            Assert.IsTrue(miner.GetComponent<DeveloperMode>().UnlockVehicle(VehicleKind.Leviathan));
+            yield return null;
+            var body = miner.Vehicles.Body(VehicleKind.Leviathan);
+            Assert.NotNull(body);
+            miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
+            var driver = miner.Vehicles.Driver(VehicleKind.Leviathan);
+            var planet = miner.Planet;
+            var freight = miner.Elevator.Freight;
+            float Radius() => Vector3.Distance(body.position, planet.transform.position);
+            float start = Radius();
+            // Sink into the rock (C): it swims, nothing holds it up or blocks it.
+            game.Hold(Key.C);
+            yield return new WaitForSeconds(2.5f);
+            game.Release();
+            Assert.Greater(start - Radius(), 8, "it sinks through solid rock");
+            Assert.Greater(driver.SwimDepth, 5);
+            int removedBefore = planet.Data.RemovedCount;
+            long deliveredBefore = freight.TotalDelivered, creditsBefore = freight.Credits;
+            int completedBefore = freight.CompletedContracts;
+            float worst = 0;
+            game.Hold(Key.F, Key.W);
+            for (float end = Time.time + 5; Time.time < end;)
+            {
+                worst = Mathf.Max(worst, Time.unscaledDeltaTime);
+                yield return null;
+            }
+            game.Release();
+            miner.Excavations.CompleteAll();
+            yield return null;
+            long swallowed = driver.SwallowedTotal;
+            int cut = planet.Data.RemovedCount - removedBefore;
+            Debug.Log($"[QA] leviathan: {cut} m³ in 5 s, {swallowed / GameDriver.Unit} m³ to orbit, depth {driver.SwimDepth:0} m, worst frame {worst * 1000:0} ms");
+            Assert.Greater(cut, 5000, "the maw eats a tube about 32 m wide");
+            Assert.AreEqual(0, driver.Cargo.Amount, "the suction buffer is empty after every bite");
+            Assert.AreEqual(cut * GameDriver.Unit, swallowed, "every swallowed cell goes to orbit exactly once");
+            Assert.AreEqual(deliveredBefore + swallowed, freight.TotalDelivered, "and is booked as delivered");
+            if (freight.CompletedContracts == completedBefore)
+                Assert.AreEqual(creditsBefore, freight.Credits, "orbit suction pays no volume credits (B-06)");
+        }
+
+        [UnityTest]
         public IEnumerator Avh03_AParkedHoverVehicleSinksWhenItsGroundIsDugAway()
         {
             using var game = new GameDriver();

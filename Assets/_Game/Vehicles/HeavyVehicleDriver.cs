@@ -28,6 +28,11 @@ namespace PlanetHarvest.Vehicles
         public const float StripDepth = 2.5f, FloorRate = 1.5f, MaxStripDepth = 10;
         /// <summary>Crystal crawler: step height of its legs (its field starts <see cref="StripDepth"/> below, like the bench).</summary>
         public const float CrawlerClimb = 3.5f;
+        /// <summary>
+        /// Leviathan: radial rise and sink speed on Space / C (m/s), how far above the surface it may swim, the lowest
+        /// distance from the centre, and the visual nose pitch while rising or sinking.
+        /// </summary>
+        public const float SwimRise = 6, SwimCeiling = 30, SwimFloor = 25, SwimPitch = 14;
         private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, TurnRate = 45, LiftRate = 8;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
 
@@ -75,7 +80,8 @@ namespace PlanetHarvest.Vehicles
             bay = owner;
             kind = vehicle;
             spec = VehicleBay.Spec(vehicle);
-            cargo = hold ?? throw new ArgumentNullException(nameof(hold));
+            // The leviathan has no hold: its maw fills a suction buffer that goes straight to orbit when each bite ends.
+            cargo = hold ?? (spec.OrbitSuction ? new HarvestInventory(SuctionCapacity(spec)) : throw new ArgumentNullException(nameof(hold)));
             planet = world;
             bodyHeight = height > 0 ? height : spec.Size.y;
             climb = spec.Dig == VehicleDig.Field ? CrawlerClimb : Climb;
@@ -197,6 +203,7 @@ namespace PlanetHarvest.Vehicles
 
         private void Simulate(int rider)
         {
+            if (spec.OrbitSuction) { Swim(rider); return; }
             float dt = Time.deltaTime;
             bay.Pose(kind, out var p, out var rotation);
             if (rider < 0 && fallSpeed == 0 && !Unloading && (job == null || !job.Running))
@@ -328,6 +335,89 @@ namespace PlanetHarvest.Vehicles
                 GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore);
         }
 
+        // ------------------------------------------------------------------ leviathan
+
+        /// <summary>Suction buffer for one bite at the largest maw (cells, 1 m³ each), with a margin.</summary>
+        private static long SuctionCapacity(VehicleSpec spec)
+        {
+            float r = spec.CutRadiusAt(VehicleBay.MaxLevel);
+            return (long)(4.2f * r * r * r + 64) * HarvestInventory.CubicMetre;
+        }
+
+        /// <summary>Mass the maw has sent to orbit in this session (HUD, tests).</summary>
+        public long SwallowedTotal { get; private set; }
+        /// <summary>Leviathan: metres below the surface (negative above it).</summary>
+        public float SwimDepth { get; private set; }
+
+        /// <summary>
+        /// The leviathan swims: no ground following and no gravity. W/S along the heading, A/D turn, Space/C rise and sink
+        /// radially between <see cref="SwimFloor"/> and <see cref="SwimCeiling"/> above the surface. It moves through rock
+        /// whether it digs or not (it cannot get stuck); while digging the maw bites a sphere at its nose.
+        /// </summary>
+        private void Swim(int rider)
+        {
+            float dt = Time.deltaTime;
+            bay.Pose(kind, out var p, out var rotation);
+            if (rider < 0 && (job == null || !job.Running))
+            {
+                transform.SetPositionAndRotation(p, rotation);
+                Digging = false;
+                return;
+            }
+            if (!(dt > 0)) return;
+            Vector3 centre = planet.transform.position;
+            Vector3 up = Up(p);
+            Vector3 heading = Vector3.ProjectOnPlane(rotation * Vector3.forward, up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(rotation * Vector3.up, up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right);
+            heading.Normalize();
+            if (Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * TurnRate * dt, up) * heading;
+            Digging = dig && miner.Excavations != null && miner.Elevator != null;
+            float speed = move.y * (Digging ? spec.DigSpeed : spec.DriveSpeed);
+            Vector3 next = p + heading * (speed * dt) + up * (lift * SwimRise * dt);
+            Vector3 n = planet.transform.InverseTransformDirection(next - centre).normalized;
+            float ceiling = Vector3.Distance(centre, planet.transform.TransformPoint(n * (planet.Earth.SurfaceRadius(n) + SwimCeiling)));
+            next = centre + (next - centre).normalized * Mathf.Clamp(DistanceFromCentre(next), SwimFloor, ceiling);
+            SwimDepth = ceiling - SwimCeiling - DistanceFromCentre(next);
+            Vector3 nextUp = Up(next);
+            Vector3 nextHeading = Vector3.ProjectOnPlane(heading, nextUp);
+            if (nextHeading.sqrMagnitude < 1e-6f) nextHeading = heading;
+            nextHeading.Normalize();
+            slopeTilt = Mathf.Lerp(slopeTilt, lift * SwimPitch, 1 - Mathf.Exp(-4 * dt));
+            rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-slopeTilt, 0, 0);
+            bay.SetPose(kind, next, rotation);
+            transform.SetPositionAndRotation(next, rotation);
+            if (Digging && Time.time >= nextDig && (job == null || !job.Running)) Bite(next, rotation);
+        }
+
+        /// <summary>One bite of the maw: a sphere at the nose, booked into the suction buffer, sent to orbit when it ends.</summary>
+        private void Bite(Vector3 p, Quaternion rotation)
+        {
+            nextDig = Time.time + DigInterval;
+            float cell = planet.CellSize;
+            float radius = spec.CutRadiusAt(bay.Level(kind));
+            Vector3 mouth = p + rotation * Vector3.forward * (spec.Size.z * .5f) + rotation * Vector3.up * (spec.Size.y * .5f);
+            var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(mouth) / cell, radius / cell);
+            var next = new ExcavationJob(shape, cargo, protectedCell);
+            next.Ended += jobEnded;
+            job = next;
+            if (!miner.Excavations.Enqueue(next) && job == next)
+            {
+                next.Ended -= jobEnded;
+                job = null;
+            }
+        }
+
+        /// <summary>
+        /// Orbit suction: the buffer goes straight up (contracts, bonus and quota count, no volume credits, B-06). Every
+        /// swallowed cell is booked exactly once: the scheduler finishes running bites before a save.
+        /// </summary>
+        private void Swallow()
+        {
+            if (!spec.OrbitSuction || cargo.Amount == 0 || miner == null || !miner.Elevator) return;
+            SwallowedTotal += ExcavationScheduler.DeliverAll(cargo, miner.Elevator.Freight);
+        }
+
         // ------------------------------------------------------------------ digging
 
         private void Dig(Vector3 p, Quaternion rotation, Vector3 up, Vector3 heading, Vector3 centre)
@@ -378,6 +468,7 @@ namespace PlanetHarvest.Vehicles
         {
             ended.Ended -= jobEnded;
             if (ended == job) job = null;
+            Swallow();
         }
 
         private void CancelJob()
@@ -387,6 +478,7 @@ namespace PlanetHarvest.Vehicles
             if (running == null) return;
             running.Ended -= jobEnded;
             running.Cancel();
+            Swallow();
         }
 
         private void KeepUnloading()

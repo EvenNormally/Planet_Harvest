@@ -739,7 +739,8 @@ namespace PlanetHarvest.Mining
                 Hub.Bank.Celebrate();
                 var spec = global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind);
                 int level = Vehicles.Level(kind);
-                Notify(UI.Localization.Format("vehicle.upgraded", spec.Name, level, spec.CargoCapacityAt(level) / HarvestInventory.CubicMetre));
+                Notify(spec.OrbitSuction ? UI.Localization.Format("vehicle.upgradedMaw", spec.Name, level, spec.CutRadiusAt(level).ToString("0"))
+                    : UI.Localization.Format("vehicle.upgraded", spec.Name, level, spec.CargoCapacityAt(level) / HarvestInventory.CubicMetre));
             }
             return bought;
         }

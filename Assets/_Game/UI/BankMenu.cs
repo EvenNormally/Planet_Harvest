@@ -313,9 +313,12 @@ namespace PlanetHarvest.UI
                     int level = mining.Vehicles.Level(kind), max = VehicleBay.MaxLevel, price = spec.UpgradePrice(level);
                     card.Name.text = spec.Name;
                     card.Level.text = Localization.Format("bank.level", level, max) + "  " + Stars(level, max);
-                    string hold = $"{spec.CargoCapacityAt(level) / Mining.HarvestInventory.CubicMetre} m³";
+                    // The leviathan has no hold: its level widens the maw.
+                    string Value(int l) => spec.OrbitSuction ? Localization.Format("vehicle.maw", spec.CutRadiusAt(l).ToString("0"))
+                        : $"{spec.CargoCapacityAt(l) / Mining.HarvestInventory.CubicMetre} m³";
+                    string hold = Value(level);
                     card.Effect.text = price <= 0 ? $"{hold}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
-                        : $"{hold} → <b>{spec.CargoCapacityAt(level + 1) / Mining.HarvestInventory.CubicMetre} m³</b>";
+                        : $"{hold} → <b>{Value(level + 1)}</b>";
                     card.Action.text = price <= 0 ? Localization.Text("bank.maxed") : $"{Localization.Text("bank.buy")} · {price}";
                     card.Buy.interactable = price > 0 && freight.Credits >= price;
                     actions.Add(() => mining.ChooseVehicle(kind));

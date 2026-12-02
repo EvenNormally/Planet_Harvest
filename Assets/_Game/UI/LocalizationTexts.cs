@@ -412,6 +412,9 @@ namespace PlanetHarvest.UI
             ["vehicle.called"] = ("Der Schwebe-Sammler ist unterwegs", "The drift collector is on its way"),
             ["vehicle.callNone"] = ("Kein geparkter Schwebe-Sammler zum Rufen", "No parked drift collector to call"),
             ["vehicle.upgraded"] = ("{0} Stufe {1} · Laderaum {2} m³", "{0} level {1} · hold {2} m³"),
+            ["vehicle.upgradedMaw"] = ("{0} Stufe {1} · Schlund r {2} m", "{0} level {1} · maw r {2} m"),
+            ["vehicle.maw"] = ("Schlund r {0} m", "Maw r {0} m"),
+            ["leviathan.swallowed"] = ("Leviathan: {0} m³ in den Orbit", "Leviathan: {0} m³ to orbit"),
             ["bank.page"] = ("Seite {0} / {1}", "Page {0} / {1}"),
             ["hint.alienTool"] = ("[LMB] {0} ({1})", "[LMB] {0} ({1})"),
             // --- Dynamit ---
@@ -465,6 +468,7 @@ namespace PlanetHarvest.UI
             ["heavy.modeFull"] = ("Laderaum voll", "hold full"),
             ["heavy.modeUnload"] = ("lädt ab", "unloading"),
             ["heavy.statusDrill"] = ("Riesenbohrer: {0} · Neigung {1:0}°", "Giant drill: {0} · pitch {1:0}°"),
+            ["heavy.statusSwim"] = ("Leviathan: {0} · {1:0} m unter der Oberfläche", "Leviathan: {0} · {1:0} m below the surface"),
             ["heavy.statusStrip"] = ("Schaufelradbagger: {0} · Sohle {1:0.0} m tiefer", "Bucket wheel: {0} · bench {1:0.0} m lower"),
             ["giant.name"] = ("Großroboter", "Giant robot"),
             ["giant.placed"] = ("Großroboter platziert · [E] startet ihn", "Giant robot placed · [E] starts it"),
@@ -527,7 +531,8 @@ namespace PlanetHarvest.UI
             ["Tunnelbohrer · 1500 m³"] = "Tunnel borer · 1500 m³",
             ["Tagebau-Bagger · 4000 m³"] = "Strip excavator · 4000 m³",
             // --- Alien vehicles ---
-            ["Schwebe-Sammler"] = "Drift collector", ["Kristall-Krabbler"] = "Crystal crawler",
+            ["Schwebe-Sammler"] = "Drift collector", ["Kristall-Krabbler"] = "Crystal crawler", ["Leviathan"] = "Leviathan",
+            ["Schwimmt durch Fels · Schlund"] = "Swims through rock · maw",
             ["Sammelt Rucksäcke · 2,4× Tempo"] = "Gathers backpacks · 2.4× speed",
             ["Läufer · Schneise 14 m · 6000 m³"] = "Walker · 14-m swath · 6000 m³",
         };

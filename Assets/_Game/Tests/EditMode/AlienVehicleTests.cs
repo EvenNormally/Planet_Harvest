@@ -75,6 +75,33 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void TheLeviathanSwimsWithoutAHoldAndItsMawGrowsWithItsLevel()
+        {
+            Assert.AreEqual(6, (int)VehicleKind.Leviathan, "append only: save and network value");
+            var leviathan = VehicleBay.Spec(VehicleKind.Leviathan);
+            Assert.IsTrue(leviathan.Heavy && leviathan.OrbitSuction);
+            Assert.AreEqual(VehicleDig.Maw, leviathan.Dig);
+            Assert.IsFalse(leviathan.HasCargo, "the maw sends its mass straight to orbit");
+            Assert.AreEqual(16, leviathan.CutRadiusAt(0), 1e-4f);
+            Assert.AreEqual(20, leviathan.CutRadiusAt(1), 1e-4f);
+            Assert.AreEqual(24, leviathan.CutRadiusAt(2), 1e-4f);
+            Assert.AreEqual(leviathan.Price * 3, leviathan.UpgradePrice(0));
+            Assert.AreEqual(MaterialId.CoreMaterial, leviathan.DeliveredMaterial);
+            Assert.AreEqual(VehicleBay.Spec(VehicleKind.CrystalCrawler).CutRadius, VehicleBay.Spec(VehicleKind.CrystalCrawler).CutRadiusAt(2),
+                "only the maw grows its cut");
+            var freight = new EarthFreight(TestFreight.Act1());
+            Assert.IsFalse(VehicleBay.Unlocked(VehicleKind.Leviathan, freight), "act 6 and delivered core material first");
+            var all = new VehicleSnapshot[VehicleBay.Count];
+            for (int i = 0; i < all.Length; i++) all[i] = new VehicleSnapshot();
+            all[(int)VehicleKind.Leviathan] = new VehicleSnapshot { owned = true, level = 2 };
+            Assert.DoesNotThrow(() => VehicleBay.Validate(all));
+            var cargo = new long[HarvestInventory.MaterialSlots];
+            cargo[(int)MaterialId.Stone] = Unit;
+            all[(int)VehicleKind.Leviathan].cargo = cargo;
+            Assert.Throws<InvalidDataException>(() => VehicleBay.Validate(all), "no hold, no cargo in the save");
+        }
+
+        [Test]
         public void SavesCheckHoldsAgainstTheVehicleAndItsLevel()
         {
             VehicleSnapshot[] With(VehicleKind kind, VehicleSnapshot snapshot)

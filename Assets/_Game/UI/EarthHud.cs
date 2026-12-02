@@ -504,6 +504,13 @@ namespace PlanetHarvest.UI
             var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
             if (driver == null) return;
             const long unit = HarvestInventory.CubicMetre;
+            if (driver.Spec.OrbitSuction)
+            {
+                // No hold: the gauge counts what the maw has sent to orbit.
+                packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, GaugeWidth);
+                packLabel.text = Localization.Format("leviathan.swallowed", driver.SwallowedTotal / unit);
+                return;
+            }
             var hold = driver.Cargo;
             float fill = hold.Capacity > 0 ? (float)hold.Amount / hold.Capacity : 0;
             packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
@@ -520,7 +527,8 @@ namespace PlanetHarvest.UI
             {
                 string mode = Localization.Text(driver.Unloading ? "heavy.modeUnload" : driver.Full ? "heavy.modeFull"
                     : driver.Digging ? "heavy.modeDig" : "heavy.modeDrive");
-                text.Append('\n').Append(driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
+                text.Append('\n').Append(driver.Spec.OrbitSuction ? Localization.Format("heavy.statusSwim", mode, driver.SwimDepth)
+                    : driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
                     ? Localization.Format("heavy.statusDrill", mode, driver.ShownPitch)
                     : Localization.Format("heavy.statusStrip", mode, driver.FloorDepth));
             }

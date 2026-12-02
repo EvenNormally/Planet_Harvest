@@ -99,3 +99,4 @@ umgesetzt wurde; Änderungen bitte hier vermerken.
 | 2026-12-02 | Modelle | Alien-Tech-Bausatz als eigenständiges Blender-Skript im Repo, Shaderklasse „Alien-Schale“, Art-Bible-Abschnitt „Alien-Tech“. | ENTSCHEIDUNGEN #122 |
 | 2026-12-02 | Fahrzeuge | Schwebe-Sammler (Sammelstrahl, Rufen) und Kristall-Krabbler (Zersetzungsfeld), Laderaum-Stufen, sortiertes Entladen am Elevator. | ENTSCHEIDUNGEN #123 |
 | 2026-12-02 | Balancing | Logistikstufen je Akt, Akte 5 und 6, Werkzeug-Direktlieferungen ohne Volumen-Credits, Balancing-Modell der Küstenwelt (solo 22,9 h). | ENTSCHEIDUNGEN #124 |
+| 2026-12-02 | Fahrzeuge | Leviathan: frei schwimmendes Endgame-Fahrzeug, Schlund liefert direkt in den Orbit, Stufen über den Schlundradius. | ENTSCHEIDUNGEN #125 |

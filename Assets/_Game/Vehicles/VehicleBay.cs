@@ -20,11 +20,13 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Alien drift collector: fast glider with a cargo hold that gathers full backpacks nearby.</summary>
         DriftCollector = 4,
         /// <summary>Alien crystal crawler: six-legged walker that dissolves a wide swath ahead.</summary>
-        CrystalCrawler = 5
+        CrystalCrawler = 5,
+        /// <summary>Endgame leviathan: swims freely through rock, its maw sends everything it swallows straight to orbit.</summary>
+        Leviathan = 6
     }
 
     /// <summary>How a vehicle digs; hover vehicles do not (they only speed up the rider).</summary>
-    public enum VehicleDig { None, Tunnel, Strip, Field }
+    public enum VehicleDig { None, Tunnel, Strip, Field, Maw }
 
     public readonly struct VehicleSpec
     {
@@ -69,7 +71,11 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Hold at an upgrade level: doubled per level (alien vehicles).</summary>
         public long CargoCapacityAt(int level) => CargoCapacity << Mathf.Clamp(level, 0, VehicleBay.MaxLevel);
         /// <summary>Only the alien vehicles take upgrades (bigger hold).</summary>
-        public bool Upgradable => Collector || Dig == VehicleDig.Field;
+        public bool Upgradable => Collector || Dig == VehicleDig.Field || Dig == VehicleDig.Maw;
+        /// <summary>Leviathan: the maw sends its mass straight to orbit, there is no hold.</summary>
+        public bool OrbitSuction => Dig == VehicleDig.Maw;
+        /// <summary>Cut radius at an upgrade level: the leviathan's maw grows by a quarter per level (16 / 20 / 24 m).</summary>
+        public float CutRadiusAt(int level) => OrbitSuction ? CutRadius * (1 + .25f * Mathf.Clamp(level, 0, VehicleBay.MaxLevel)) : CutRadius;
         /// <summary>Credits for the next level (×3, then ×8 the price), 0 when maxed or not upgradable.</summary>
         public int UpgradePrice(int level) => !Upgradable || level >= VehicleBay.MaxLevel ? 0 : Price * (level == 0 ? 3 : 8);
         /// <summary>Distance from the parked pose within which a rider can board.</summary>
@@ -121,6 +127,9 @@ namespace PlanetHarvest.Vehicles
             new VehicleSpec("Kristall-Krabbler", "Läufer · Schneise 14 m · 6000 m³",
                 2400, 10, 1, GameModel.AlienCrystalCrawler, VehicleDig.Field, 6000, new Vector3(9f, 4.5f, 10f), 5, 3, 2.5f,
                 MaterialId.Crystal, 200),
+            new VehicleSpec("Leviathan", "Schwimmt durch Fels · Schlund",
+                60000, 16, 1, GameModel.AlienLeviathan, VehicleDig.Maw, 0, new Vector3(26f, 18f, 60f), 12, 8, 16,
+                MaterialId.CoreMaterial, 200),
         };
         /// <summary>Drift collector: reach of the gathering beam (m), backpack share that counts as full, seconds per check.</summary>
         public const float CollectRange = 30, CollectShare = .75f, CollectInterval = .5f, CallSeconds = 2.2f;
