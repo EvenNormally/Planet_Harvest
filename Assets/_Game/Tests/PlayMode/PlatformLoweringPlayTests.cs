@@ -68,6 +68,111 @@ namespace PlanetHarvest.Tests
             Assert.GreaterOrEqual(elevator.PlatformDrop, minimumDrop);
         }
 
+        /// <summary>Radial height of a world point above the rendered terrain, negative inside it (ray from 30 m above).</summary>
+        private static float Gap(EarthMining miner, Vector3 world)
+        {
+            Vector3 up = (world - miner.Planet.transform.position).normalized;
+            Assert.IsTrue(miner.Placement.Ground.Cast(world + up * 30, -up, 100, out float distance, out _), $"Ground below {world}");
+            return distance - 30;
+        }
+
+        /// <summary>
+        /// B-01 acceptance per stage, measured independently of the planner: a laid ramp runs nowhere through the terrain,
+        /// its foot and supports touch the ground and the player walks up; a retracted ramp has an active grav lift that
+        /// lands on the ground and carries the player to the deck and back.
+        /// </summary>
+        private static IEnumerator AssertAccess(EarthMining miner, Rigidbody body, string stage)
+        {
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var root = elevator.transform;
+            Vector3 centre = miner.Planet.transform.position;
+            yield return null;
+            Physics.SyncTransforms();
+            Assert.AreEqual(rig.Ramps.Count, elevator.Lifts.Count, "one lift per ramp");
+            for (int i = 0; i < rig.Ramps.Count; i++)
+            {
+                var ramp = rig.Ramps[i];
+                var lift = elevator.Lifts[i];
+                string context = $"{stage}, {ramp.Prefix} ({ramp.Fit}, drop {elevator.PlatformDrop:F2})";
+                TestContext.Out.WriteLine($"{context}: pitch {ramp.DownPitch:F1}°, lift {(lift.Active ? "aktiv" : "aus")}");
+                if (ramp.Laid)
+                {
+                    Assert.IsTrue(ramp.Straight.gameObject.activeSelf && ramp.Ramp.gameObject.activeSelf, context);
+                    Assert.IsFalse(lift.Active, $"{context}: no lift beside a laid ramp");
+                    Vector3 a = ramp.Straight.position, b = ramp.Ramp.position, foot = ramp.Foot;
+                    for (float t = 0; t <= 1.0001f; t += .1f)
+                        Assert.Greater(Gap(miner, Vector3.Lerp(a, b, t)), -(BridgePlanner.StraightBuried + .3f), $"{context}: straight in the ground at {t:F1}");
+                    for (float t = 0; t <= .75f; t += .05f)
+                        Assert.Greater(Gap(miner, Vector3.Lerp(b, foot, t)), -(BridgePlanner.RampBuried + .3f), $"{context}: ramp in the ground at {t:F2}");
+                    Assert.That(Gap(miner, foot), Is.InRange(-.9f, .3f), $"{context}: foot on the ground");
+                    foreach (var support in new[] { ramp.Support, ramp.ExtraSupport })
+                    {
+                        if (!support || !support.gameObject.activeSelf) continue;
+                        var info = ramp.Support.GetComponent<Art.ModelPart>();
+                        Assert.That(Gap(miner, support.TransformPoint(Vector3.up * info.Bounds.min.y)), Is.InRange(-.7f, .3f), $"{context}: {support.name} stands on the ground");
+                    }
+                    Assert.That(Mathf.Abs(ramp.DownPitch), Is.LessThan(32), $"{context}: walkable");
+                    continue;
+                }
+                Assert.IsFalse(ramp.Straight.gameObject.activeSelf || ramp.Ramp.gameObject.activeSelf, $"{context}: retracted");
+                Assert.IsFalse(ramp.Support && ramp.Support.gameObject.activeSelf, $"{context}: support retracted with it");
+                Assert.IsTrue(lift.Active, $"{context}: a grav lift replaces the ramp");
+                Assert.That(Gap(miner, lift.GroundEnd), Is.InRange(GravLift.BodyHeight - .5f, GravLift.BodyHeight + .5f), $"{context}: lift lands on the ground");
+                Assert.Greater(Vector3.Distance(lift.GroundEnd, centre), Vector3.Distance(root.TransformPoint(Vector3.up * rig.DeckHeight), centre) - EarthElevator.LiftRimBelowDeck - .5f,
+                    $"{context}: on the rim, not on the pit floor");
+                // Ride up from the rim, then back down.
+                body.position = lift.GroundEnd;
+                body.linearVelocity = Vector3.zero;
+                yield return new WaitForFixedUpdate();
+                miner.StartLift(lift, false);
+                Assert.IsTrue(miner.OnLift, context);
+                float deadline = Time.time + 20;
+                while (miner.OnLift && Time.time < deadline) yield return null;
+                Assert.IsFalse(miner.OnLift, $"{context}: ride up ends");
+                yield return new WaitForSeconds(.6f);
+                Vector3 local = root.InverseTransformPoint(body.position);
+                Assert.Greater(local.y, rig.DeckHeight - .3f, $"{context}: arrived on the deck ({local})");
+                Assert.Less(new Vector2(local.x, local.z).magnitude, elevator.PlatformRadius, $"{context}: on the platform");
+                miner.StartLift(lift, true);
+                deadline = Time.time + 20;
+                while (miner.OnLift && Time.time < deadline) yield return null;
+                Assert.IsFalse(miner.OnLift, $"{context}: ride down ends");
+                yield return new WaitForSeconds(.6f);
+                Assert.Less(Vector3.Distance(body.position, lift.GroundEnd), 1.5f, $"{context}: arrived at the rim");
+                Assert.That(Gap(miner, body.position), Is.InRange(GravLift.BodyHeight - .6f, GravLift.BodyHeight + .6f), $"{context}: standing on the rim");
+            }
+            if (rig.Ramps[0].Laid)
+            {
+                // The capsule walks from the foot of the main ramp onto the deck.
+                Vector3 foot = rig.Ramps[0].Foot;
+                Vector3 target = root.TransformPoint(Vector3.up * rig.DeckHeight + Vector3.forward * (elevator.PlatformRadius - 2));
+                Vector3 footUp = (foot - centre).normalized;
+                Vector3 heading = Vector3.ProjectOnPlane(target - foot, footUp).normalized;
+                body.position = foot + footUp * 1.3f - heading * 1.5f;
+                body.linearVelocity = Vector3.zero;
+                yield return new WaitForFixedUpdate();
+                float deadline = Time.time + 12;
+                while (Time.time < deadline)
+                {
+                    Vector3 toTarget = Vector3.ProjectOnPlane(target - body.position, (body.position - centre).normalized);
+                    if (toTarget.magnitude < 1.5f) break;
+                    Vector3 up = (body.position - centre).normalized;
+                    body.linearVelocity = toTarget.normalized * 4 + up * Vector3.Dot(body.linearVelocity, up);
+                    yield return new WaitForFixedUpdate();
+                }
+                Assert.Greater(root.InverseTransformPoint(body.position).y, rig.DeckHeight, $"{stage}: walked up the main ramp");
+            }
+        }
+
+        private static IEnumerator BackOnDeck(EarthMining miner, Rigidbody body)
+        {
+            var rig = miner.Elevator.Rig;
+            body.position = miner.Elevator.transform.TransformPoint(Vector3.forward * (rig.TowerFoot + 2.5f) + Vector3.up * (rig.DeckHeight + 1.15f));
+            body.linearVelocity = Vector3.zero;
+            yield return new WaitForSeconds(.5f);
+        }
+
         [UnityTest]
         public IEnumerator PlatformSinksInStagesCarriesThePlayerAndKeepsWorking()
         {
@@ -88,6 +193,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(EarthElevator.PlatformState.Standing, elevator.Platform);
             Assert.AreEqual(0, elevator.PlatformDrop);
             int planetBefore = miner.Planet.Data.SolidCount;
+            yield return AssertAccess(miner, body, "landing");
+            yield return BackOnDeck(miner, body);
 
             // Stage 1: ground 4 m below the origin.
             Assert.Greater(DigUnder(miner, 4), 1000);
@@ -95,10 +202,45 @@ namespace PlanetHarvest.Tests
             float first = elevator.PlatformDrop;
             Assert.AreEqual(first, Vector3.Dot(startPose - elevator.transform.position, up), .05f, "Moved along its own up axis");
             Assert.Greater(elevator.AnchorDelivered, 0, "The pillar top went into orbit");
+            yield return AssertAccess(miner, body, "stage 1");
 
-            // Stage 2: deeper.
+            // Stage 2: deeper. The player waits in the pit under the slab (B-09), and a save during the warning keeps the
+            // current depth (B-10).
             Assert.Greater(DigUnder(miner, first + 5), 1000);
-            yield return WaitForSink(miner, first + 3, body, rig.DeckHeight);
+            body.position = elevator.transform.TransformPoint(new Vector3(rig.TowerFoot + 4, rig.SlabBottom - 1.4f, 0));
+            body.linearVelocity = Vector3.zero;
+            bool sank = false, savedInWarning = false;
+            float stageEnd = Time.time + 30;
+            while (Time.time < stageEnd)
+            {
+                if (elevator.Platform == EarthElevator.PlatformState.Warning && !savedInWarning)
+                {
+                    string warningPath = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
+                    try
+                    {
+                        miner.Crew.Save(warningPath);
+                        var saved = Core.ExpeditionSnapshot.Read(warningPath);
+                        Assert.AreEqual(elevator.PlatformDrop, saved.platformDrop, .01f, "warning save keeps the current depth");
+                        Assert.Less(saved.platformDrop, elevator.PlatformTarget - 1, "not the target");
+                    }
+                    finally
+                    {
+                        File.Delete(warningPath);
+                        File.Delete(warningPath + ".bak");
+                    }
+                    savedInWarning = true;
+                }
+                if (elevator.Platform != EarthElevator.PlatformState.Standing) sank = true;
+                if (sank && elevator.Platform == EarthElevator.PlatformState.Standing) break;
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.IsTrue(sank && savedInWarning, "stage 2 warned and sank");
+            Assert.AreEqual(EarthElevator.PlatformState.Standing, elevator.Platform);
+            Assert.GreaterOrEqual(elevator.PlatformDrop, first + 3);
+            yield return new WaitForSeconds(.5f);
+            Assert.Greater(elevator.transform.InverseTransformPoint(body.position).y, rig.DeckHeight - .3f, "lifted out from under the slab onto the deck");
+            yield return AssertAccess(miner, body, "stage 2");
+            yield return BackOnDeck(miner, body);
 
             // Everything still works: the cabin ships, containers take material, ports moved with the deck.
             EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 3);
@@ -107,7 +249,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(MaterialId.Stone, freight.Flying, "The cabin leaves again");
             var port = rig.PortOf(1);
             Assert.AreEqual(rig.DeckHeight + 2.2f, elevator.transform.InverseTransformPoint(port.Root.position).y, .05f);
-            foreach (var ramp in rig.Ramps) Assert.IsNotNull(ramp.Foot);
             Assert.Less(miner.Planet.Data.SolidCount, planetBefore);
 
             // Save in the deep position, change nothing, load: same depth, full material balance.
@@ -129,6 +270,45 @@ namespace PlanetHarvest.Tests
             {
                 File.Delete(path);
                 File.Delete(path + ".bak");
+            }
+            // The loaded game lays the same access again.
+            yield return AssertAccess(miner, body, "after loading");
+        }
+
+        [UnityTest]
+        public IEnumerator AReplicaLaysTheSameBridgeAsTheHost()
+        {
+            // Guest path: the replica only receives the depth and lays bridge and lifts itself from its own terrain.
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var body = miner.GetComponent<Rigidbody>();
+            Assert.Greater(DigUnder(miner, 4), 1000);
+            elevator.Replica = true;
+            try
+            {
+                elevator.RestorePlatform(3.5f, false);
+                float deadline = Time.time + 10;
+                while (Time.time < deadline && !Mathf.Approximately(elevator.PlatformDrop, 3.5f)) yield return null;
+                Assert.AreEqual(3.5f, elevator.PlatformDrop, .01f, "the replica glides to the host depth");
+                var replica = new BridgeFit[rig.Ramps.Count];
+                var feet = new Vector3[rig.Ramps.Count];
+                for (int i = 0; i < replica.Length; i++) { replica[i] = rig.Ramps[i].Fit; feet[i] = rig.Ramps[i].Foot; }
+                yield return AssertAccess(miner, body, "replica");
+                // The host at the same depth and terrain lays exactly the same.
+                elevator.Replica = false;
+                elevator.RestorePlatform(3.5f, true);
+                for (int i = 0; i < replica.Length; i++)
+                {
+                    Assert.AreEqual(replica[i], rig.Ramps[i].Fit, rig.Ramps[i].Prefix);
+                    Assert.Less(Vector3.Distance(feet[i], rig.Ramps[i].Foot), .05f, rig.Ramps[i].Prefix);
+                }
+            }
+            finally
+            {
+                elevator.Replica = false;
             }
         }
     }

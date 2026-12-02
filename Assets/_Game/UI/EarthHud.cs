@@ -312,7 +312,7 @@ namespace PlanetHarvest.UI
             }
             int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
-                mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
+                mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
                 mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) != null ? -300000 - mining.AimedGiant * 50000 - mining.Fleet.Robot(mining.AimedGiant).Revision % 50000
                     : mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
@@ -353,6 +353,7 @@ namespace PlanetHarvest.UI
             if (mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) is Machines.GiantRobot aimed) return GiantHint(aimed);
             if (mining.AtPad) return Localization.Text(mining.Location == Station.CrewLocation.Planet ? "teleport.toStation" : "teleport.toPlanet");
             if (mining.NearVehicle != null) return Localization.Format("vehicle.mount", global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
+            if (mining.AtLift != 0) return Localization.Text(mining.AtLift == 1 ? "hint.liftToRim" : "hint.liftToDeck");
             if (last.shop) return Localization.Text("hint.openBank");
             if (mining.AimingAtPlant) return Localization.Text(pack.Free < unit ? "hint.packFull" : "hint.harvestPlant");
             if (mining.AtPump)

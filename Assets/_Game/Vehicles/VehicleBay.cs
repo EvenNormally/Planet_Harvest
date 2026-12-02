@@ -159,6 +159,21 @@ namespace PlanetHarvest.Vehicles
             s.rotation = rotation;
         }
 
+        /// <summary>
+        /// B-09: parked vehicles standing on the sinking platform move with it (host; guests get the poses with the next
+        /// vehicle update). <paramref name="carried"/> says whether a parked position lies on the deck.
+        /// </summary>
+        public void ShiftParked(Func<Vector3, bool> carried, Vector3 delta)
+        {
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (s == null || !s.owned || s.rider != -1 || !carried(s.position)) continue;
+                s.position += delta;
+                if (bodies[i]) bodies[i].position += delta;
+            }
+        }
+
         /// <summary>Vehicle ridden by a rider, or null.</summary>
         public VehicleKind? RiddenBy(int rider)
         {
