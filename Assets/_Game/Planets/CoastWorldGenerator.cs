@@ -342,10 +342,26 @@ namespace PlanetHarvest.Planets
             }
         }
 
-        private List<Pad> pads;
+        // Published once, fully built: Sample runs on worker threads (parallel chunk sampling), and the first callers race
+        // to build the lists. Publishing the half-built list let other threads enumerate it while it was still filled
+        // ("Collection was modified", BUGS_2026-12-02 B-22).
+        private volatile List<Pad> pads;
         private List<(Vector3 o, Vector3 f, Vector3 r, Rect area)> dryZones;
+        private readonly object padLock = new object();
 
-        private void BuildPads()
+        private void EnsurePads()
+        {
+            if (pads != null) return;
+            lock (padLock)
+            {
+                if (pads != null) return;
+                BuildPads(out var built, out var dry);
+                dryZones = dry;
+                pads = built;
+            }
+        }
+
+        private void BuildPads(out List<Pad> pads, out List<(Vector3, Vector3, Vector3, Rect)> dryZones)
         {
             pads = new List<Pad>();
             dryZones = new List<(Vector3, Vector3, Vector3, Rect)>();
@@ -440,7 +456,7 @@ namespace PlanetHarvest.Planets
 
         public void Sample(Vector3 n, out float height, out byte biome, out byte water)
         {
-            if (pads == null) lock (this) if (pads == null) BuildPads();
+            EnsurePads();
             float h = Land(n);
             float sea = Sea(n);
             float cliffy = Smooth(-.05f, .25f, Fbm(n, 120, 31));
@@ -570,7 +586,7 @@ namespace PlanetHarvest.Planets
 
         public void Fill(BakedWorld world)
         {
-            if (pads == null) BuildPads();
+            EnsurePads();
             float Surface(Vector3 n) => R + world.Height(n);
             Vector3 At(Vector3 n, float above = 0) => n * (Surface(n) + above);
             Quaternion Frame(Vector3 up, Vector3 forward) => Quaternion.LookRotation(Vector3.ProjectOnPlane(forward, up).normalized, up);
