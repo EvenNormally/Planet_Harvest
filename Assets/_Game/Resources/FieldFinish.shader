@@ -6,7 +6,8 @@ Shader "Planet Harvest/Field Finish"
     //   uv1.x              material class + 1 (0 = legacy model without classes)
     //   uv1.y              edge / curvature mask (0..1)
     // Classes: 1 matte stone, 2 layered rock, 3 painted metal, 4 joint/rubber, 5 brass/gold, 6 glass (opaque fallback),
-    // 7 crystal, 8 wood, 9 foliage, 10 wet stone. Lighting from Assets/_Game/Art/Shaders/PlanetToon.hlsl.
+    // 7 crystal, 8 wood, 9 foliage, 10 wet stone, 11 alien shell (iridescent thin film, Art Bible "Alien-Tech").
+    // Lighting from Assets/_Game/Art/Shaders/PlanetToon.hlsl.
     // _Glow lifts colours for crystals and status lights (bloom).
     Properties
     {

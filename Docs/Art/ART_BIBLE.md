@@ -49,3 +49,23 @@ Konzeptbild, kein Gameplay-Beleg.
 7. **Shader:** Gelände `Planet Harvest/Earth Terrain`, alle Modelle `Planet Harvest/Field Finish`; beide nutzen
    denselben Lichtkern und werfen/empfangen Schatten.
 8. **UI:** Abgerundete Flächen, eine Akzentfarbe je Information, Zahlen fett, nie mehr als drei Ecken belegt.
+
+## Alien-Tech (ab 02.12.2026)
+
+Gilt für die Alien-Werkzeuge 6–11, die Alien-Fahrzeuge und den Grav-Lift (ENTSCHEIDUNGEN.md #118). Quelle:
+`Tools/Blender/alien/models_alien_tech.py`, Vorschau `Docs/Art/Alien_Tech_Vorschau.png`.
+
+- **Formensprache:** organisch-kristallin. Schalen statt Gehäuse, schwebende Segmente ohne sichtbare Achse, Ringe und
+  Linsen statt Bohrkopf und Schaufel. Knochenfarbene Streben verbinden, nichts ist verschraubt.
+- **Oberfläche:** perlmuttartige Schalen (`pearl`, `pearl_teal`, `pearl_rose`, `shell_violet`, `shell_deep`) mit der
+  Shader-Klasse 11 „Alien-Schale“ in `FieldFinish`: Dünnschicht-Schimmer, der mit dem Blickwinkel wandert. Dunkle
+  Griffe und Kammern (`dark`, `shell_night`) als Gelenkklasse.
+- **Leuchten:** biolumineszente Adern und Kerne als `PH_glow_*`-Slots (Bloom). Jedes Gerät hat genau eine Akzentfarbe:
+  Resonanzgabel türkis, Plasma-Peitsche magenta, Gravitationsgreifer violett, Phasen-Zerleger mint, Nanit-Schwarm
+  gelbgrün, Singularitäts-Werfer weiß auf schwarz, Schwebe-Sammler cyan, Kristall-Krabbler pink, Leviathan orange.
+- **Bewegung:** Teile namens `Ring` (Werkzeuge) bzw. `Ring`, `Ring2`, `Ring3` (Leviathan) drehen sich beim Einsatz um
+  die Arbeitsachse +Z; die Beine des Krabblers heißen `Bein0`–`Bein5`.
+- **Maße:** Handwerkzeuge etwa 0,5 m, Ursprung am Griff. Schwebe-Sammler 4,4 × 0,9 × 3,6 m, Kristall-Krabbler etwa
+  9 × 4,5 × 10 m, Leviathan etwa 26 × 18 × 60 m. Fahrzeuge haben einen Marker `Sitzpunkt`.
+- **Abgrenzung:** die klassischen Werkzeuge (Petrol, Beige, Warnstreifen) bleiben menschlich-industriell; Alien-Tech
+  verwendet keine Warnstreifen und keine Metallfarben.

@@ -74,7 +74,11 @@ namespace PlanetHarvest.Editor
             "SuctionTube_Straight", "SuctionTube_Bend", "SuctionTube_Inlet", "TowDrone", "GravitySling", "AntigravCart", "Rover",
             "HoverBike", "HoverHauler", "DrillTank", "MiningMech", "OrbitalHarvester",
             "CrawlerExcavator", "BucketWheelDrill", "MegaDrillRing",
-            "SpaceStation", "TeleportPad", "FoundationBlock"
+            "SpaceStation", "TeleportPad", "FoundationBlock",
+            // Alien tech (Tools/Blender/alien/models_alien_tech.py)
+            "AlienTool_ResonanceFork", "AlienTool_PlasmaLash", "AlienTool_GravityGrapple", "AlienTool_PhaseSplitter",
+            "AlienTool_NaniteHive", "AlienTool_SingularityLauncher",
+            "AlienVehicle_DriftCollector", "AlienVehicle_CrystalCrawler", "AlienVehicle_Leviathan", "GravLift_Anchor"
         };
         private static readonly string[] MoreContainers = { "Container_GoldVault", "Container_HeavyDuty", "Container_StasisRing", "Container_CoreField" };
         private static readonly string[] Props =
