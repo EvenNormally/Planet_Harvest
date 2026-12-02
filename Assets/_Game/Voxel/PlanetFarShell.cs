@@ -9,16 +9,28 @@ namespace PlanetHarvest.Voxel
     /// Low-detail far view of a baked world (ENTSCHEIDUNGEN.md #96): the cube-sphere height map as 6 x 16 x 16 tiles of
     /// about 3.3-m quads, drawn slightly below the true surface and without colliders. Tiles completely inside the meshed
     /// near range of the camera are switched off, so near voxel chunks (with mined holes) are never covered.
-    /// The far view shows the untouched base world; mining far from every player appears once someone gets close.
+    /// B-15: mined cells mark their tile; up to <see cref="TilesPerFrame"/> dirty tiles a frame lower their samples to the
+    /// first solid cell of the column (craters, pits and finally the shrinking planet show from afar; tunnels do not).
     /// </summary>
     public sealed class PlanetFarShell : MonoBehaviour
     {
         public const int TilesPerFace = 16, Step = 4;
         /// <summary>Metres the shell sits below the real surface (no z-fighting where it overlaps near chunks).</summary>
         public const float Sink = .45f;
+        public const int TilesPerFrame = 3;
         private readonly List<(MeshRenderer renderer, Vector3 centre, float radius)> tiles = new List<(MeshRenderer, Vector3, float)>();
         private readonly List<Mesh> meshes = new List<Mesh>();
+        // Per tile: sample directions, current vertices, original radii and colours, sample range (for column scans).
+        private readonly List<Vector3[]> directions = new List<Vector3[]>(), shown = new List<Vector3[]>();
+        private readonly List<float[]> original = new List<float[]>();
+        private readonly List<Color32[]> tints = new List<Color32[]>(), baseTints = new List<Color32[]>();
+        private readonly Queue<int> pending = new Queue<int>();
+        private bool[] queued;
+        private int faceSize, perTile;
         private VoxelPlanet planet;
+        /// <summary>Tiles rebuilt from the voxel data since the start (diagnostics, tests).</summary>
+        public int Refreshes { get; private set; }
+        public int PendingTiles => pending.Count;
         public int VisibleTiles { get; private set; }
         public int TileCount => tiles.Count;
 
@@ -27,7 +39,9 @@ namespace PlanetHarvest.Voxel
             planet = owner;
             var field = owner.Earth;
             var world = field.Baked;
-            int n = world.FaceSize, perTile = n / TilesPerFace;
+            int n = world.FaceSize;
+            perTile = n / TilesPerFace;
+            faceSize = n;
             var vertices = new List<Vector3>();
             var normals = new List<Vector3>();
             var colors = new List<Color32>();
@@ -83,6 +97,14 @@ namespace PlanetHarvest.Voxel
                 }
                 mesh.RecalculateBounds();
                 meshes.Add(mesh);
+                var dirs = new Vector3[vertices.Count];
+                var radii = new float[vertices.Count];
+                for (int k = 0; k < dirs.Length; k++) { dirs[k] = vertices[k].normalized; radii[k] = vertices[k].magnitude; }
+                directions.Add(dirs);
+                original.Add(radii);
+                shown.Add(vertices.ToArray());
+                tints.Add(colors.ToArray());
+                baseTints.Add(colors.ToArray());
                 var tile = new GameObject(mesh.name, typeof(MeshFilter), typeof(MeshRenderer));
                 tile.transform.SetParent(transform, false);
                 tile.GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -91,11 +113,88 @@ namespace PlanetHarvest.Voxel
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 tiles.Add((renderer, mesh.bounds.center, mesh.bounds.extents.magnitude));
             }
+            queued = new bool[tiles.Count];
+            owner.CellMined -= Touch;
+            owner.CellRestored -= Touch;
+            owner.CellMined += Touch;
+            owner.CellRestored += Touch;
+        }
+
+        /// <summary>Tile of a planet-local direction (same layout as <see cref="Build"/>), and its nearest sample.</summary>
+        private int TileOf(Vector3 n, out int sample)
+        {
+            BakedWorld.Project(n, faceSize, out int face, out float x, out float y);
+            int tx = Mathf.Min(TilesPerFace - 1, (int)(x / perTile)), ty = Mathf.Min(TilesPerFace - 1, (int)(y / perTile));
+            int i0 = tx * perTile, j0 = ty * perTile;
+            int j1 = ty == TilesPerFace - 1 ? faceSize : j0 + perTile;
+            int columns = (j1 - j0) / Step + 1;
+            int row = Mathf.RoundToInt((x - i0) / Step), column = Mathf.RoundToInt((y - j0) / Step);
+            int index = (face * TilesPerFace + ty) * TilesPerFace + tx;
+            int count = shown.Count > index ? shown[index].Length : 0;
+            sample = Mathf.Clamp(row * columns + Mathf.Clamp(column, 0, columns - 1), 0, Mathf.Max(0, count - 1));
+            return index;
+        }
+
+        private void Touch(Vector3Int cell)
+        {
+            if (queued == null) return;
+            Vector3 p = ((Vector3)cell + Vector3.one * .5f) * planet.CellSize;
+            if (p.sqrMagnitude < 1e-6f) return;
+            int index = TileOf(p, out _);
+            if (index < 0 || index >= queued.Length || queued[index]) return;
+            queued[index] = true;
+            pending.Enqueue(index);
+        }
+
+        /// <summary>Shown radius of the far view nearest to a planet-local direction (tests).</summary>
+        public float ShownRadius(Vector3 localDirection)
+        {
+            int index = TileOf(localDirection.normalized, out int sample);
+            return shown[index][sample].magnitude;
+        }
+
+        /// <summary>Lowers every sample of the tile to the first solid cell of its column (bare rock where it was dug).</summary>
+        private void Refresh(int index)
+        {
+            queued[index] = false;
+            var dirs = directions[index];
+            var points = shown[index];
+            var radii = original[index];
+            var colors = tints[index];
+            var source = baseTints[index];
+            var data = planet.Data;
+            float cell = planet.CellSize, step = cell * .5f;
+            bool changed = false;
+            for (int k = 0; k < dirs.Length; k++)
+            {
+                Vector3 d = dirs[k];
+                float top = radii[k] + Sink;
+                float r = top + cell;
+                // Untouched columns hit rock within one or two steps; dug ones walk down to the crater floor (or the core).
+                while (r > 0 && !data.IsSolid(Vector3Int.FloorToInt(d * (r / cell)))) r -= step;
+                // Within 1.5 cells of the baked surface counts as untouched (surface nets put the boundary inside that band).
+                float target = r >= top - 1.5f * cell ? radii[k] : Mathf.Max(0, r - Sink);
+                var tint = target < radii[k] - .5f ? new Color32(0, 0, source[k].b, 255) : source[k];
+                if (Mathf.Abs(points[k].magnitude - target) < .01f && colors[k].r == tint.r) continue;
+                points[k] = d * target;
+                colors[k] = tint;
+                changed = true;
+            }
+            Refreshes++;
+            if (!changed) return;
+            var mesh = meshes[index];
+            mesh.SetVertices(points);
+            mesh.SetColors(colors);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var (renderer, _, _) = tiles[index];
+            tiles[index] = (renderer, mesh.bounds.center, mesh.bounds.extents.magnitude);
         }
 
         private void LateUpdate()
         {
             if (!planet) return;
+            for (int k = 0; k < TilesPerFrame && pending.Count > 0; k++) Refresh(pending.Dequeue());
             transform.SetPositionAndRotation(planet.transform.position, planet.transform.rotation);
             var view = Camera.main;
             if (!view) return;
@@ -114,6 +213,7 @@ namespace PlanetHarvest.Voxel
 
         private void OnDestroy()
         {
+            if (planet) { planet.CellMined -= Touch; planet.CellRestored -= Touch; }
             foreach (var mesh in meshes) if (mesh) Destroy(mesh);
         }
     }
