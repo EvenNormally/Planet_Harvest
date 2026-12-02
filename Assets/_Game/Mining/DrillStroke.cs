@@ -5,14 +5,27 @@ using UnityEngine;
 
 namespace PlanetHarvest.Mining
 {
-    public enum DrillProfile { Bowl, Bore, Disc }
+    /// <summary>
+    /// Cut shapes. Bowl, Bore and Disc are the player's choice for the stroke tools (save and net data, only 0–2 there);
+    /// the rest are the fixed shapes of the alien tools. Append only.
+    /// </summary>
+    public enum DrillProfile { Bowl, Bore, Disc, Slot, Mill, Core, Cone, Vein, Sphere }
 
     public static class DrillStroke
     {
+        /// <summary>Profiles the player can choose for the stroke tools (Bowl, Bore, Disc).</summary>
+        public const int ChoosableProfiles = 3;
+
         public static string Name(DrillProfile profile) => profile switch
         {
             DrillProfile.Bore => "Tunnel",
             DrillProfile.Disc => "Scheibe",
+            DrillProfile.Slot => "Graben",
+            DrillProfile.Mill => "Röhre",
+            DrillProfile.Core => "Pfropfen",
+            DrillProfile.Cone => "Kegel",
+            DrillProfile.Vein => "Ader",
+            DrillProfile.Sphere => "Krater",
             _ => "Mulde"
         };
 

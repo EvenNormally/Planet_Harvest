@@ -57,6 +57,17 @@ namespace PlanetHarvest.Mining
         private float nextEndingCheck;
         /// <summary>The heart was collected (finale played or loaded as done): the expedition is over, free roam continues.</summary>
         public bool FinaleDone { get; private set; }
+        private double playedBefore;
+        private float playClockStart;
+        /// <summary>Total play time of the expedition (saved since v16, B-16): earlier sessions plus this one.</summary>
+        public double PlaySeconds => playedBefore + (Time.timeSinceLevelLoad - playClockStart);
+
+        /// <summary>Loading a save: its play time continues from now.</summary>
+        public void RestorePlayTime(double seconds)
+        {
+            playedBefore = seconds;
+            playClockStart = Time.timeSinceLevelLoad;
+        }
         /// <summary>Finale cutscene (ship lifts the planet heart, ENTSCHEIDUNGEN.md #104).</summary>
         public UI.FinaleCutscene Finale { get; private set; }
         private int protectedCells, protectedCountedAt = -1;
@@ -119,6 +130,92 @@ namespace PlanetHarvest.Mining
             DrillStroke.Cut(planet, pack, cell, planet.transform.InverseTransformDirection(forward),
                 profile, scale, IsFoundation, cut);
             return cut;
+        }
+
+        /// <summary>Seconds between two uses of a tool: stroke tools follow the speed upgrade, alien tools their own pace.</summary>
+        public static float ToolInterval(ToolSpec spec, ToolUpgrades upgrades) =>
+            spec.Alien || upgrades == null ? spec.RepeatSeconds : upgrades.RepeatSeconds(spec.RepeatSeconds);
+
+        /// <summary>Running nanite swarm per crew member (0 host or solo, 1 guest); host side only.</summary>
+        private readonly VeinJob[] swarms = new VeinJob[2];
+        public VeinJob Swarm(int owner) => (uint)owner < (uint)swarms.Length ? swarms[owner] : null;
+
+        /// <summary>
+        /// Host side of a tool use for every crew member (solo, host, and the host's check of a guest's "cut"): a stroke
+        /// tool cuts at once, an alien tool queues its excavation or sends its swarm. True if something started or was cut.
+        /// </summary>
+        internal bool UseTool(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades, DrillProfile profile,
+            Vector3Int cell, Vector3 forward, int owner)
+        {
+            var tool = tools.Active;
+            var spec = MiningTools.Spec(tool);
+            switch (spec.Action)
+            {
+                case ToolAction.Stroke:
+                    return Cut(pack, tool, profile, cell, forward, upgrades != null ? upgrades.RadiusMultiplier : 1).Count > 0;
+                case ToolAction.Excavate:
+                    return StartExcavation(pack, tool, tools.Level(tool), cell, forward, owner);
+                case ToolAction.Swarm:
+                    return StartSwarm(pack, tool, tools.Level(tool), cell, owner);
+                default:
+                    return false;
+            }
+        }
+
+        private bool StartExcavation(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, Vector3 forward, int owner)
+        {
+            if (!Excavations || !planet.Data.IsSolid(cell) || IsFoundation(cell) || pack.Free < HarvestInventory.CubicMetre) return false;
+            var shape = AlienToolRules.Shape(tool, level, AlienToolRules.Centre(cell), planet.transform.InverseTransformDirection(forward));
+            var job = new ExcavationJob(shape, pack, IsFoundation, null, AlienToolRules.MaterialScale(tool));
+            job.Ended += ended => AlienCutEnded(ended, tool, owner);
+            if (!Excavations.Enqueue(job)) Excavations.RunNow(job);
+            return true;
+        }
+
+        private void AlienCutEnded(ExcavationJob job, MiningTool tool, int owner)
+        {
+            if (job.State == ExcavationState.Full) NoticeTo(owner, "alien.full");
+        }
+
+        private bool StartSwarm(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, int owner)
+        {
+            if (!Excavations || (uint)owner >= (uint)swarms.Length || IsFoundation(cell)) return false;
+            if (swarms[owner] != null && swarms[owner].Running) { NoticeTo(owner, "alien.swarmBusy"); return false; }
+            var material = planet.Data.MaterialAt(cell);
+            if (material == MaterialId.None || !material.IsTerrain() || pack.Free < HarvestInventory.CubicMetre) return false;
+            var spec = MiningTools.Spec(tool);
+            var job = new VeinJob(cell, material, pack, MiningTools.SwarmCells(tool, level), spec.Pace, IsFoundation);
+            job.Ended += ended => NoticeTo(owner, "alien.swarmDone", $"{ended.Mined} {ended.Material.Name()}");
+            if (!Excavations.Enqueue(job)) return false;
+            swarms[owner] = job;
+            NoticeTo(owner, "alien.swarmOut", $"{material.Name()}|{job.Limit}");
+            return true;
+        }
+
+        /// <summary>A notice for one crew member: shown here for the local player, sent to the guest otherwise.</summary>
+        private void NoticeTo(int owner, string key, string argument = null)
+        {
+            string[] parts = argument?.Split('|');
+            if (owner == RiderId)
+            {
+                if (parts == null) Notify(UI.Localization.Text(key));
+                else if (parts.Length == 1) Notify(UI.Localization.Format(key, parts[0]));
+                else Notify(UI.Localization.Format(key, parts[0], parts[1]));
+            }
+            else if (Crew) Crew.NoticeGuest(key, argument);
+        }
+
+        /// <summary>Seconds left before the singularity launcher can throw again (HUD).</summary>
+        public float SingularityCooldown => Mathf.Max(0, nextStrike - Time.time);
+
+        /// <summary>Host side for both crew members: throws a micro singularity and shows it to the guest.</summary>
+        internal SingularityCharge LaunchSingularity(Vector3 eye, Vector3 forward, HarvestInventory pack, float radius)
+        {
+            Vector3 origin = eye + forward.normalized * .8f;
+            Vector3 velocity = SingularityCharge.ThrowVelocity(forward, RadialGravity.Up(origin, planet.transform.position));
+            var charge = SingularityCharge.Launch(this, origin, velocity, radius, pack);
+            if (charge && Crew) Crew.ShowSingularity(origin, velocity, radius);
+            return charge;
         }
 
         public bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
@@ -693,6 +790,16 @@ namespace PlanetHarvest.Mining
             return bought;
         }
 
+        /// <summary>Bank: next level of an owned alien tool (host decides for guests).</summary>
+        public bool ChooseToolLevel(MiningTool tool)
+        {
+            if (Menu != FieldMenu.Workshop) return false;
+            if (Crew.IsGuest) { Crew.Request("tool_upgrade", (int)tool); return true; }
+            bool bought = Equipment.Tools.Upgrade(tool, Elevator.Freight, true);
+            if (bought) Hub.Bank.Celebrate();
+            return bought;
+        }
+
         /// <summary>Bank: buys a bundle of a consumable (host decides for guests).</summary>
         public bool ChooseConsumable(ConsumableKind kind)
         {
@@ -949,6 +1056,19 @@ namespace PlanetHarvest.Mining
             if (Equipment.HoldsConsumable && player.MinePressed) ThrowConsumable(Equipment.Current.Consumable);
             else if (keys?.gKey.wasPressedThisFrame == true) ThrowConsumable(ConsumableKind.Dynamite);
             float reach = holdsTool ? tool.Reach + Equipment.Upgrades.Skills.ReachBonus : InteractReach;
+            if (holdsTool && tool.Action == ToolAction.Singularity)
+            {
+                // Thrown, no aim needed; interactions below still work with the short reach.
+                reach = InteractReach;
+                if ((player.MinePressed || player.MineHeld) && Time.time >= nextStrike && Location == Station.CrewLocation.Planet)
+                {
+                    nextStrike = Time.time + tool.RepeatSeconds;
+                    Equipment.Strike();
+                    if (Crew.IsGuest) Crew.Request("singularity", 0);
+                    else LaunchSingularity(view.transform.position, view.transform.forward, Inventory,
+                        AlienToolRules.SingularityRadius(Equipment.Tools.Level(MiningTool.SingularityLauncher)));
+                }
+            }
             bool hitSomething = Physics.Raycast(view.transform.position, view.transform.forward, out var hit,
                 reach, ~0, QueryTriggerInteraction.Ignore);
             if (holdsTool && (player.MinePressed || player.MineHeld) &&
@@ -965,7 +1085,7 @@ namespace PlanetHarvest.Mining
                 bool chop = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= nextStrike : player.MinePressed;
                 if (chop && Inventory.Free >= BiomassVolume)
                 {
-                    nextStrike = Time.time + Equipment.Upgrades.RepeatSeconds(tool.RepeatSeconds);
+                    nextStrike = Time.time + Mathf.Min(ToolInterval(tool, Equipment.Upgrades), 1);
                     if (Crew.IsGuest) Crew.Request("plant", 0, plant);
                     else HarvestPlant(Inventory, plant);
                     Equipment.Strike();
@@ -1062,12 +1182,13 @@ namespace PlanetHarvest.Mining
             var cell = planet.CellAt(hit);
             Target = planet.Data.MaterialAt(cell);
             bool strike = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= nextStrike : player.MinePressed;
-            if (strike && holdsTool && Target != MaterialId.None && Inventory.Free >= HarvestInventory.CubicMetre)
+            if (strike && holdsTool && tool.Action != ToolAction.Singularity && Target != MaterialId.None &&
+                Inventory.Free >= HarvestInventory.CubicMetre)
             {
-                nextStrike = Time.time + Equipment.Upgrades.RepeatSeconds(tool.RepeatSeconds);
+                nextStrike = Time.time + ToolInterval(tool, Equipment.Upgrades);
                 if (Crew.IsGuest) Crew.Request("cut", 0, cell);
-                else if (Cut(Inventory, Equipment.Tools.Active, Profile, cell, view.transform.forward,
-                    Equipment.Upgrades.RadiusMultiplier).Count == 0) return;
+                else if (!UseTool(Inventory, Equipment.Tools, Equipment.Upgrades, Profile, cell, view.transform.forward, RiderId))
+                    return;
                 Equipment.Strike();
                 feedback.Contact(Target);
                 debris.Burst(hit.point, hit.normal, (hit.point - planet.transform.position).normalized, Target);

@@ -32,13 +32,15 @@ namespace PlanetHarvest.Core
         public int[] consumables;
         /// <summary>Station.CrewLocation: 0 planet (world pose), 1 station (pose relative to the station). Missing before version 6 = planet.</summary>
         public int location;
+        /// <summary>Version 16: level per MiningTool (alien tools 0–2, see <see cref="MiningTools.RestoreLevels"/>); null = all 0.</summary>
+        public int[] toolLevels;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)
         {
             var state = new MinerSnapshot { position = position, rotation = rotation, profile = profile,
                 owned = tools.Ownership, active = tools.Active, upgrades = upgrades.Capture(),
-                skills = upgrades.Skills.Capture() };
+                skills = upgrades.Skills.Capture(), toolLevels = tools.CaptureLevels() };
             for (int i = 1; i < state.amounts.Length; i++) state.amounts[i] = pack.AmountOf((MaterialId)i);
             return state;
         }
@@ -57,7 +59,8 @@ namespace PlanetHarvest.Core
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
                 amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > MiningTools.AllOwned || (owned & 1) == 0 ||
                 (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 || (uint)location > 1 ||
-                !ValidPose(position, rotation)) throw new InvalidDataException("Ungültiger Crewzustand.");
+                !ValidPose(position, rotation) || !MiningTools.ValidLevels(toolLevels, owned))
+                throw new InvalidDataException("Ungültiger Crewzustand.");
             long total = 0;
             foreach (long amount in amounts)
             {
@@ -85,6 +88,7 @@ namespace PlanetHarvest.Core
             if (total > pack.Capacity) pack.Resize(total);
             for (int i = 1; i < amounts.Length; i++) pack.TryAdd((MaterialId)i, amounts[i]);
             tools.Restore(owned, active);
+            tools.RestoreLevels(toolLevels);
         }
     }
 
@@ -123,8 +127,10 @@ namespace PlanetHarvest.Core
         public Machines.RobotSnapshot[] fleet;
         /// <summary>Version 15: the core was collected in the finale (the expedition is over).</summary>
         public bool finaleDone;
+        /// <summary>Version 16: total play time of the expedition in seconds (ending screen, B-16); 0 before.</summary>
+        public double playSeconds;
 
-        public const int CurrentVersion = 15;
+        public const int CurrentVersion = 16;
 
         /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
         public const string PrototypeWorldPrefix = "earth-starter/4/";
@@ -290,6 +296,15 @@ namespace PlanetHarvest.Core
                 finaleDone = false;
                 version = 15;
             }
+            if (version == 15)
+            {
+                // Alien tools and vehicle levels arrive: everything at level 0; the play time starts counting now.
+                if (host != null) host.toolLevels = null;
+                if (guest != null) guest.toolLevels = null;
+                if (vehicles != null) foreach (var vehicle in vehicles) if (vehicle != null) vehicle.level = 0;
+                playSeconds = 0;
+                version = 16;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -326,6 +341,7 @@ namespace PlanetHarvest.Core
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
             if (!(platformDrop >= 0 && platformDrop < moon.Data.Radius * 2)) throw new InvalidDataException("Ungültige Plattformhöhe.");
+            if (!(playSeconds >= 0 && playSeconds < 1e9)) throw new InvalidDataException("Ungültige Spielzeit.");
             Vehicles.VehicleBay.Validate(vehicles);
             if (logistics != null && logistics.nodes == null && logistics.chain == null && logistics.lines == null) logistics = null;
             BeamNetwork.Validate(logistics, beams, moon.Data.Radius, program.Materials.Count + 8);

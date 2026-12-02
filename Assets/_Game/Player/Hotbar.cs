@@ -48,15 +48,32 @@ namespace PlanetHarvest.Player
     public static class Hotbar
     {
         public const int MaxSlots = 10;
+        /// <summary>
+        /// Tool tiles at most (B-07, ENTSCHEIDUNGEN.md #120): the active tool plus the strongest other owned tools, in
+        /// tier order. Every owned tool stays selectable in the inventory.
+        /// </summary>
+        public const int MaxToolSlots = 6;
 
         public static void Compose(MiningTools tools, bool scanner, bool beam, bool robot, List<HotbarEntry> into) =>
             Compose(tools, null, scanner, beam, robot, into);
+
+        /// <summary>True if <paramref name="tool"/> gets a hotbar tile (see <see cref="MaxToolSlots"/>).</summary>
+        public static bool ShowsTool(MiningTools tools, MiningTool tool)
+        {
+            if (!tools.Owns(tool)) return false;
+            if (tool == tools.Active) return true;
+            // Rank among the other owned tools, strongest (highest tier) first; one tile stays for the active tool.
+            int stronger = 0;
+            for (int i = MiningTools.Count - 1; i > (int)tool; i--)
+                if (tools.Owns((MiningTool)i) && (MiningTool)i != tools.Active) stronger++;
+            return stronger < MaxToolSlots - 1;
+        }
 
         public static void Compose(MiningTools tools, Consumables consumables, bool scanner, bool beam, bool robot, List<HotbarEntry> into)
         {
             into.Clear();
             for (int i = 0; i < MiningTools.Count; i++)
-                if (tools.Owns((MiningTool)i)) into.Add(HotbarEntry.ForTool((MiningTool)i));
+                if (ShowsTool(tools, (MiningTool)i)) into.Add(HotbarEntry.ForTool((MiningTool)i));
             into.Add(HotbarEntry.BuildTool);
             for (int i = 0; consumables != null && i < Consumables.KindCount; i++)
                 if (consumables.Has((ConsumableKind)i))

@@ -71,6 +71,8 @@ namespace PlanetHarvest.Vehicles
         /// hover vehicles) = empty hold. Part of the material balance.
         /// </summary>
         public long[] cargo;
+        /// <summary>Version 16: upgrade level (0–<see cref="VehicleBay.MaxLevel"/>); 0 in older saves.</summary>
+        public int level;
     }
 
     /// <summary>
@@ -83,6 +85,8 @@ namespace PlanetHarvest.Vehicles
     public sealed class VehicleBay : MonoBehaviour
     {
         public const float MountReach = 3.6f;
+        /// <summary>Highest vehicle level (save v16; the alien vehicles use it for their cargo hold).</summary>
+        public const int MaxLevel = 2;
         private static readonly VehicleSpec[] Catalog =
         {
             new VehicleSpec("HoverBike", "Schwebe-Bike · 2,6× Tempo", 150, 2, 2.6f, GameModel.HoverBike),
@@ -401,7 +405,7 @@ namespace PlanetHarvest.Vehicles
             for (int i = 0; i < state.Length; i++)
             {
                 var s = state[i];
-                var c = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider };
+                var c = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider, level = s.level };
                 if (parkRiders && s.rider >= 0 && bodies[i] && !Catalog[i].Heavy)
                 {
                     c.position = bodies[i].position;
@@ -426,7 +430,7 @@ namespace PlanetHarvest.Vehicles
             for (int i = 0; i < state.Length; i++)
             {
                 var s = saved != null && i < saved.Length && saved[i] != null ? saved[i] : new VehicleSnapshot();
-                state[i] = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = s.owned ? s.rider : -1 };
+                state[i] = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = s.owned ? s.rider : -1, level = s.owned ? s.level : 0 };
                 var hold = holds[i];
                 if (hold == null) continue;
                 if (full && drivers[i]) drivers[i].ResetAfterLoad();
@@ -451,6 +455,7 @@ namespace PlanetHarvest.Vehicles
             {
                 var s = saved[i];
                 if (s == null) continue;
+                if (s.level < 0 || s.level > MaxLevel || (s.level > 0 && !s.owned)) throw new InvalidDataException("Ungültige Fahrzeugstufe.");
                 ValidateCargo(s, Catalog[i]);
                 if (!s.owned) { if (s.rider >= 0) throw new InvalidDataException("Ungültiges Fahrzeug."); continue; }
                 if (s.rider < -1 || s.rider > 1 || (!s.owned && s.rider >= 0) || s.position.sqrMagnitude > Core.MinerSnapshot.MaxPoseDistance * Core.MinerSnapshot.MaxPoseDistance ||

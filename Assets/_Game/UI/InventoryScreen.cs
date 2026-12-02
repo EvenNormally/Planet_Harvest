@@ -260,7 +260,9 @@ namespace PlanetHarvest.UI
             cards.sizeDelta = new Vector2(Width, BodyHeight);
             cards.anchoredPosition = new Vector2(0, -BodyY);
             var panel = ScreenKit.Panel(cards, "Kartenbereich", 20, 0, Width - 40, BodyHeight).rectTransform;
-            cardsHeading = ScreenKit.Heading(panel, IconKit.Get(Icon.Star, UiKit.Cyan), 18, 12, 560);
+            cardsHeading = ScreenKit.Heading(panel, IconKit.Get(Icon.Star, UiKit.Cyan), 18, 12, 300);
+            // Card pages (B-07): the tool tab holds more tools than cards.
+            (cardsPage, cardsPageLabel) = ScreenKit.Pill(panel, 330, 10, 220, 34, 14, NextCardPage);
             cardsHint = UiKit.Label(panel, UiKit.Font, 600, 14, Width - 40 - 620, 28, 13, UiKit.Mint, TextRole.Hint, false, TextAlignmentOptions.MidlineRight);
             const float w = 368, h = 200, gap = 14;
             for (int i = 0; i < CardCount; i++)
@@ -440,25 +442,43 @@ namespace PlanetHarvest.UI
             view.Rect.gameObject.SetActive(shown);
         }
 
+        private Button cardsPage;
+        private TextMeshProUGUI cardsPageLabel;
+        /// <summary>Page of the tool cards (six per page).</summary>
+        public int CardPage { get; private set; }
+        public static int ToolPages => (MiningTools.Count + CardCount - 1) / CardCount;
+
+        /// <summary>Next page of the tool cards (wraps around); the page pill, tests and screenshots.</summary>
+        public void NextCardPage()
+        {
+            CardPage = (CardPage + 1) % ToolPages;
+            Refresh();
+        }
+
         private void ToolCards(EarthFreight freight)
         {
             cardsHeading.text = Localization.Text("inv.tabTools").ToUpperInvariant();
             cardsHint.text = Localization.Text("inv.toolsHint");
             var tools = mining.Equipment.Tools;
+            if (CardPage >= ToolPages) CardPage = 0;
+            cardsPage.gameObject.SetActive(ToolPages > 1);
+            cardsPageLabel.text = Localization.Format("bank.page", CardPage + 1, ToolPages) + "  ▶";
             for (int i = 0; i < CardCount; i++)
             {
                 var view = cardViews[i];
-                bool exists = i < MiningTools.Count;
+                int index = CardPage * CardCount + i;
+                bool exists = index < MiningTools.Count;
                 Show(view, exists);
                 if (!exists) continue;
-                var tool = (MiningTool)i;
+                var tool = (MiningTool)index;
                 var spec = MiningTools.Spec(tool);
                 bool owned = tools.Owns(tool), active = tools.Active == tool;
                 view.Icon.sprite = GameIcons.Tool(tool);
                 view.Icon.color = owned ? Color.white : new Color(1, 1, 1, .45f);
                 view.Name.text = spec.Name;
                 view.Line1.text = spec.Description;
-                view.Line2.text = owned ? string.Empty : Localization.Format("bank.price", spec.Price);
+                view.Line2.text = owned ? (spec.Alien ? Localization.Format("alien.level", tools.Level(tool)) : string.Empty)
+                    : Localization.Format("bank.price", spec.Price);
                 foreach (var pip in view.Pips) pip.gameObject.SetActive(false);
                 view.Status.text = active ? Localization.Text("bank.equipped") : owned ? Localization.Text("bank.owned")
                     : MiningTools.Unlocked(tool, freight) ? Localization.Text("inv.buyAtBank") : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
@@ -474,6 +494,7 @@ namespace PlanetHarvest.UI
 
         private void UpgradeCards()
         {
+            cardsPage.gameObject.SetActive(false);
             cardsHeading.text = Localization.Text("inv.tabUpgrades").ToUpperInvariant();
             cardsHint.text = Localization.Text("inv.upgradesHint");
             var upgrades = mining.Equipment.Upgrades;
@@ -504,6 +525,7 @@ namespace PlanetHarvest.UI
 
         private void BlueprintCards(EarthFreight freight)
         {
+            cardsPage.gameObject.SetActive(false);
             cardsHeading.text = Localization.Text("inv.tabBlueprints").ToUpperInvariant();
             cardsHint.text = Localization.Text("inv.blueprintsHint");
             var beams = mining.Beams;

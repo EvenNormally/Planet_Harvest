@@ -247,6 +247,9 @@ namespace PlanetHarvest.UI
             ["hotbar.tool0"] = ("Handbohrer", "Hand drill"), ["hotbar.tool1"] = ("Laser", "Laser"),
             ["hotbar.tool2"] = ("Handschuh", "Glove"), ["hotbar.tool3"] = ("Rüssel", "Trunk"),
             ["hotbar.tool4"] = ("Plasma", "Plasma"), ["hotbar.tool5"] = ("Doppelrotor", "Twin rotor"),
+            ["hotbar.tool6"] = ("Gabel", "Fork"), ["hotbar.tool7"] = ("Peitsche", "Lash"),
+            ["hotbar.tool8"] = ("Greifer", "Grapple"), ["hotbar.tool9"] = ("Zerleger", "Splitter"),
+            ["hotbar.tool10"] = ("Schwarm", "Swarm"), ["hotbar.tool11"] = ("Singularität", "Singularity"),
             ["hotbar.price"] = ("{0} Cr", "{0} cr"),
             // Pump
             ["pump.bought"] = ("Pumpe gebaut", "Pump built"),
@@ -390,6 +393,23 @@ namespace PlanetHarvest.UI
             ["compass.4"] = ("S", "S"), ["compass.5"] = ("SW", "SW"), ["compass.6"] = ("W", "W"), ["compass.7"] = ("NW", "NW"),
             // Drill shapes
             ["shape.0"] = ("Mulde", "Bowl"), ["shape.1"] = ("Tunnel", "Tunnel"), ["shape.2"] = ("Scheibe", "Disc"),
+            ["shape.3"] = ("Graben", "Slot"), ["shape.4"] = ("Röhre", "Tube"), ["shape.5"] = ("Pfropfen", "Core"),
+            ["shape.6"] = ("Kegel", "Cone"), ["shape.7"] = ("Ader", "Vein"), ["shape.8"] = ("Krater", "Crater"),
+            // --- Alien-Werkzeuge ---
+            ["alien.level"] = ("Stufe {0}", "Level {0}"),
+            ["alien.cooldown"] = ("{0} lädt · {1:0.0} s", "{0} charging · {1:0.0} s"),
+            ["alien.full"] = ("Rucksack voll · der Schnitt endet hier", "Backpack full · the cut stops here"),
+            ["alien.cut"] = ("{0}: {1} m³ gelöst", "{0}: {1} m³ loosened"),
+            ["alien.swarmOut"] = ("Nanit-Schwarm frisst {0} · bis {1} m³", "Nanite swarm eating {0} · up to {1} m³"),
+            ["alien.swarmDone"] = ("Nanit-Schwarm zurück: {0} m³ {1}", "Nanite swarm back: {0} m³ {1}"),
+            ["alien.swarmBusy"] = ("Der Schwarm ist noch unterwegs", "The swarm is still out"),
+            ["alien.singularity"] = ("Singularität: {0} m³ verschluckt, {1} m³ direkt in den Orbit", "Singularity: {0} m³ swallowed, {1} m³ straight to orbit"),
+            ["alien.tooClose"] = ("Zu nah am Elevator · die Singularität verpufft", "Too close to the elevator · the singularity fizzles"),
+            ["alien.delivered"] = ("Erst nach {0} m³ {1} im Orbit", "Only after {0} m³ {1} in orbit"),
+            ["bank.toolLevel"] = ("Stufe {0} → {1} · {2} Cr", "Level {0} → {1} · {2} cr"),
+            ["bank.toolMax"] = ("Höchste Stufe", "Top level"),
+            ["bank.page"] = ("Seite {0} / {1}", "Page {0} / {1}"),
+            ["hint.alienTool"] = ("[LMB] {0} ({1})", "[LMB] {0} ({1})"),
             // --- Dynamit ---
             ["hotbar.consumable0"] = ("Dynamit", "Dynamite"),
             ["hotbar.count"] = ("×{0}", "×{0}"),
@@ -482,6 +502,14 @@ namespace PlanetHarvest.UI
             ["Großer, naher Schnitt · 4 m"] = "Big close cut · 4 m",
             ["Schnell und weit · 7 m"] = "Fast and far · 7 m",
             ["Höchstes Tempo · 6 m"] = "Top speed · 6 m",
+            ["Resonanzgabel"] = "Resonance fork", ["Plasma-Peitsche"] = "Plasma lash", ["Gravitationsgreifer"] = "Gravity grapple",
+            ["Phasen-Zerleger"] = "Phase splitter", ["Nanit-Schwarm"] = "Nanite swarm", ["Singularitäts-Werfer"] = "Singularity launcher",
+            ["Schallkegel 9 m · spröder Fels weiter"] = "Sound cone 9 m · reaches further into brittle rock",
+            ["Schmaler Graben 16 m"] = "Narrow trench 16 m",
+            ["Hebt Pfropfen aus 18 m"] = "Lifts plugs from 18 m",
+            ["Begehbarer Tunnel 12 m"] = "Walkable tunnel 12 m",
+            ["Frisst eine ganze Ader"] = "Eats a whole vein",
+            ["Krater 16 m · Masse direkt in den Orbit"] = "16 m crater · mass straight to orbit",
             // Upgrades
             ["Abbauradius"] = "Cutting radius", ["Abbaugeschwindigkeit"] = "Mining speed", ["Aufnahmekapazität"] = "Carrying capacity",
             // Vehicles

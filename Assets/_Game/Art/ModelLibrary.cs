@@ -15,7 +15,10 @@ namespace PlanetHarvest.Art
         SuctionTubeStraight, SuctionTubeBend, SuctionTubeInlet, TowDrone, GravitySling, AntigravCart, Rover,
         HoverBike, HoverHauler, DrillTank, MiningMech, OrbitalHarvester,
         CrawlerExcavator, BucketWheelDrill, MegaDrillRing,
-        SpaceStation, TeleportPad, FoundationBlock
+        SpaceStation, TeleportPad, FoundationBlock,
+        // Alien tech (Tools/Blender/alien, 02.12.2026): hand tools 6–11, vehicles 4–6, grav lift anchor.
+        AlienResonanceFork, AlienPlasmaLash, AlienGravityGrapple, AlienPhaseSplitter, AlienNaniteHive, AlienSingularityLauncher,
+        AlienDriftCollector, AlienCrystalCrawler, AlienLeviathan, GravLiftAnchor
     }
 
     /// <summary>

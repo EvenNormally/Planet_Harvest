@@ -82,7 +82,7 @@ namespace PlanetHarvest.UI
                     var freight = mining.Elevator.Freight;
                     title.text = Localization.Text("ending.title");
                     subtitle.text = Localization.Text(mining.FinaleDone ? "finale.subtitle" : "ending.subtitle");
-                    stats.text = Describe(freight, mining.MeasureProgress(0), Time.timeSinceLevelLoad);
+                    stats.text = Describe(freight, mining.MeasureProgress(0), (float)mining.PlaySeconds);
                     materials.text = DescribeMaterials(freight);
                     credits.text = Localization.Text("ending.crew") + "\n\n" + Localization.Text("ending.title");
                     keepMining.text = Localization.Text("finale.keepMining");

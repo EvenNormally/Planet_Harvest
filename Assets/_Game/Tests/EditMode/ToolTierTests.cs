@@ -10,8 +10,9 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ToolTiersGrowStrongerAndUnlockWithTheCampaign()
         {
-            Assert.AreEqual(6, MiningTools.Count);
-            Assert.AreEqual(63, MiningTools.AllOwned);
+            Assert.AreEqual(12, MiningTools.Count, "6 classic and 6 alien tools (ENTSCHEIDUNGEN.md #118)");
+            Assert.AreEqual(4095, MiningTools.AllOwned);
+            Assert.AreEqual(6, (int)MiningTool.ResonanceFork, "alien tools are appended, older values stay");
             float lastRate = 0;
             foreach (var tool in new[] { MiningTool.Pick, MiningTool.Drill, MiningTool.PlasmaDrill, MiningTool.TwinRotorDrill })
             {

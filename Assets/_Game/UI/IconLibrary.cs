@@ -60,7 +60,10 @@ namespace PlanetHarvest.UI
             return IconKit.Get(tool switch
             {
                 MiningTool.ProspectingPick => Icon.Laser, MiningTool.Drill => Icon.Glove, MiningTool.SuctionTrunk => Icon.Trunk,
-                MiningTool.PlasmaDrill => Icon.Plasma, MiningTool.TwinRotorDrill => Icon.Rotor, _ => Icon.Drill
+                MiningTool.PlasmaDrill => Icon.Plasma, MiningTool.TwinRotorDrill => Icon.Rotor,
+                MiningTool.ResonanceFork => Icon.Fork, MiningTool.PlasmaLash => Icon.Lash, MiningTool.GravityGrapple => Icon.Grapple,
+                MiningTool.PhaseSplitter => Icon.Splitter, MiningTool.NaniteSwarm => Icon.Swarm,
+                MiningTool.SingularityLauncher => Icon.Singularity, _ => Icon.Drill
             });
         }
 

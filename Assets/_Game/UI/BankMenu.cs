@@ -28,7 +28,10 @@ namespace PlanetHarvest.UI
         private enum Tab { Tools, Upgrades, Garage }
         private EarthMining mining;
         private RectTransform veil, panel;
-        private TextMeshProUGUI title, footer, closeLabel;
+        private TextMeshProUGUI title, footer, closeLabel, pageLabel;
+        private Button pageButton;
+        /// <summary>Card pages (B-07): six cards per page, offers beyond them on the next pages.</summary>
+        private int page, offers, pageStart;
         private CountUp wallet;
         private readonly Card[] cards = new Card[6];
         private readonly Button[] tabs = new Button[3];
@@ -69,7 +72,8 @@ namespace PlanetHarvest.UI
             // Footer row below the card grid with a fixed gap: key hints left, "Back" right. Status messages go to the
             // HUD toast area above the panel, never over cards or buttons.
             float footerY = CardsTop + 2 * (CardH + CardGap) + 4;
-            footer = UiKit.Label(panel, UiKit.Font, 32, footerY, Width - 300, 44, 14, UiKit.Muted, TextRole.Hint);
+            footer = UiKit.Label(panel, UiKit.Font, 32, footerY, Width - 500, 44, 14, UiKit.Muted, TextRole.Hint);
+            (pageButton, pageLabel) = UiKit.Button(panel, UiKit.Font, Width - 422, footerY, 190, 44, NextPage);
             var (_, close) = UiKit.Button(panel, UiKit.Font, Width - 222, footerY, 190, 44, () => mining.CloseMenu());
             closeLabel = close;
             veil.gameObject.SetActive(false);
@@ -106,8 +110,27 @@ namespace PlanetHarvest.UI
         /// <summary>Opens a tab by index (0 tools, 1 upgrades, 2 vehicles &amp; machines); used by tests and screenshots.</summary>
         public void ShowTab(int index) => Show((Tab)Mathf.Clamp(index, 0, 2));
 
+        /// <summary>Next card page of the current tab (wraps around); used by the page button, tests and screenshots.</summary>
+        public void NextPage()
+        {
+            page++;
+            lastSignature = int.MinValue;
+            Refresh(false);
+        }
+
+        public int Page => page;
+        public int Pages => Mathf.Max(1, (offers + cards.Length - 1) / cards.Length);
+
+        /// <summary>The card for the next offer on the current page, or null for offers on other pages.</summary>
+        private Card NextCard()
+        {
+            int index = offers++ - pageStart;
+            return index >= 0 && index < cards.Length ? cards[index] : null;
+        }
+
         private void Show(Tab next)
         {
+            if (next != tab) page = 0;
             tab = next;
             lastSignature = int.MinValue;
             Refresh(true);
@@ -132,7 +155,8 @@ namespace PlanetHarvest.UI
             var freight = mining.Elevator.Freight;
             int signature = (int)tab * 7919 ^ freight.Revision * 31 ^ mining.Equipment.Upgrades.Revision * 131 ^
                 mining.Equipment.Tools.Ownership * 17 ^ (int)mining.Equipment.Tools.Active * 3 ^ mining.Vehicles.Revision * 701 ^
-                mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language;
+                mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^ page * 104729 ^
+                LevelSignature(mining.Equipment.Tools) * 7;
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
@@ -145,50 +169,79 @@ namespace PlanetHarvest.UI
                 tabLabels[i].color = i == (int)tab ? new Color32(14, 24, 52, 255) : UiKit.Paper;
                 ScreenKit.Rim(tabs[i].targetGraphic, i == (int)tab ? UiKit.CyanGlow : new Color32(255, 255, 255, 40), i == (int)tab ? 4 : 2);
             }
-            actions.Clear();
-            int used = tab switch { Tab.Tools => FillTools(freight), Tab.Upgrades => FillUpgrades(freight), _ => FillGarage(freight) };
+            Fill(freight);
+            if (page > 0 && pageStart >= offers) { page = 0; Fill(freight); }
+            int used = Mathf.Clamp(offers - pageStart, 0, cards.Length);
             for (int i = 0; i < cards.Length; i++) cards[i].Root.gameObject.SetActive(i < used);
+            pageButton.gameObject.SetActive(Pages > 1);
+            pageLabel.text = Localization.Format("bank.page", page + 1, Pages) + "  ▶";
             footer.text = UiText.Keys(Localization.Text("bank.footer"));
             closeLabel.text = Localization.Text("bank.close");
             if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
         }
 
-        private int FillTools(Progression.EarthFreight freight)
+        private void Fill(Progression.EarthFreight freight)
+        {
+            actions.Clear();
+            offers = 0;
+            pageStart = page * cards.Length;
+            if (tab == Tab.Tools) FillTools(freight);
+            else if (tab == Tab.Upgrades) FillUpgrades(freight);
+            else FillGarage(freight);
+        }
+
+        private static int LevelSignature(MiningTools tools)
+        {
+            int hash = 0;
+            for (int i = 0; i < MiningTools.Count; i++) hash = hash * 3 + tools.Level((MiningTool)i);
+            return hash;
+        }
+
+        private void FillTools(Progression.EarthFreight freight)
         {
             var tools = mining.Equipment.Tools;
-            Icon[] icons = { Icon.Drill, Icon.Laser, Icon.Glove, Icon.Trunk, Icon.Plasma, Icon.Rotor };
             for (int i = 0; i < MiningTools.Count; i++)
             {
+                var card = NextCard();
+                if (card == null) continue;
                 var tool = (MiningTool)i;
                 var spec = MiningTools.Spec(tool);
                 bool owned = tools.Owns(tool), unlocked = MiningTools.Unlocked(tool, freight);
-                var card = cards[i];
-                card.Icon.sprite = IconKit.Get(unlocked || owned ? icons[i] : Icon.Lock);
+                card.Icon.sprite = unlocked || owned ? GameIcons.Tool(tool) : IconKit.Get(Icon.Lock);
                 card.Name.text = spec.Name;
-                card.Level.text = owned ? Localization.Text("bank.owned") : unlocked ? Localization.Format("bank.price", spec.Price)
-                    : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
+                int level = tools.Level(tool), upgrade = tools.UpgradePrice(tool);
+                card.Level.text = owned ? (spec.Alien ? Localization.Format("alien.level", level) + "  " + Stars(level, MiningTools.MaxLevel)
+                        : Localization.Text("bank.owned"))
+                    : unlocked ? Localization.Format("bank.price", spec.Price)
+                    : freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
+                    : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name());
                 var current = MiningTools.Spec(tools.Active);
                 card.Effect.text = $"{spec.Description}\n<color=#DAE0F8>{current.Reach:0} m → <b>{spec.Reach:0} m</b>  ·  " +
                     $"{1 / current.RepeatSeconds:0.#}/s → <b>{1 / spec.RepeatSeconds:0.#}/s</b></color>";
-                string key = i < 3 ? (i + 1).ToString() : (i + 4).ToString();
-                card.Action.text = tool == tools.Active ? Localization.Text("bank.equipped")
-                    : owned ? $"{key}  {Localization.Text("bank.equip")}" : !unlocked ? Localization.Text("bank.locked")
-                    : $"{key}  {Localization.Text("bank.buy")} · {spec.Price}";
-                card.Buy.interactable = tool != tools.Active && (owned || (unlocked && freight.Credits >= spec.Price));
-                actions.Add(() => mining.ChooseTool(tool));
+                // The equipped alien tool offers its next level; the old shortcut keys stay for the first tools.
+                bool upgrading = tool == tools.Active && upgrade > 0;
+                string key = i < 3 ? $"{i + 1}  " : i < 6 ? $"{i + 4}  " : string.Empty;
+                card.Action.text = upgrading ? Localization.Format("bank.toolLevel", level, level + 1, upgrade)
+                    : tool == tools.Active ? (spec.Alien && level >= MiningTools.MaxLevel ? Localization.Text("bank.toolMax") : Localization.Text("bank.equipped"))
+                    : owned ? $"{key}{Localization.Text("bank.equip")}" : !unlocked ? Localization.Text("bank.locked")
+                    : $"{key}{Localization.Text("bank.buy")} · {spec.Price}";
+                card.Buy.interactable = upgrading ? freight.Credits >= upgrade
+                    : tool != tools.Active && (owned || (unlocked && freight.Credits >= spec.Price));
+                if (upgrading) actions.Add(() => mining.ChooseToolLevel(tool));
+                else actions.Add(() => mining.ChooseTool(tool));
             }
-            return MiningTools.Count;
         }
 
-        private int FillUpgrades(Progression.EarthFreight freight)
+        private void FillUpgrades(Progression.EarthFreight freight)
         {
             var upgrades = mining.Equipment.Upgrades;
             Icon[] icons = { Icon.Radius, Icon.Speed, Icon.Backpack };
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
             {
+                var card = NextCard();
+                if (card == null) continue;
                 var axis = (UpgradeAxis)i;
                 int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
-                var card = cards[i];
                 card.Icon.sprite = IconKit.Get(icons[i]);
                 card.Name.text = upgrades.Catalog.Name(axis);
                 card.Level.text = Localization.Format("bank.level", level, max) + "  " + Stars(level, max);
@@ -200,15 +253,22 @@ namespace PlanetHarvest.UI
                 card.Buy.interactable = !upgrades.IsMaxed(axis) && freight.Credits >= upgrades.NextPrice(axis);
                 actions.Add(() => mining.ChooseUpgrade(axis));
             }
-            return UpgradeCatalog.AxisCount + FillConsumables(freight, UpgradeCatalog.AxisCount);
+            FillConsumables(freight);
         }
 
         /// <summary>Dynamite bundle and the Sprengladung (blast charge) upgrade, after the tool upgrades.</summary>
-        private int FillConsumables(Progression.EarthFreight freight, int first)
+        private void FillConsumables(Progression.EarthFreight freight)
         {
             var stock = mining.Equipment.Consumables;
             var kind = ConsumableKind.Dynamite;
-            var card = cards[first];
+            var card = NextCard();
+            if (card != null) FillDynamite(card, freight, stock, kind);
+            var blast = NextCard();
+            if (blast != null) FillBlast(blast, freight, stock);
+        }
+
+        private void FillDynamite(Card card, Progression.EarthFreight freight, Consumables stock, ConsumableKind kind)
+        {
             int bundle = stock.NextBundle(kind), price = stock.NextBundlePrice(kind);
             card.Icon.sprite = IconKit.Get(Icon.Dynamite);
             card.Name.text = Localization.Text("bank.dynamite");
@@ -218,7 +278,10 @@ namespace PlanetHarvest.UI
                 : $"{Localization.Format("bank.dynamiteBuy", bundle)} · {price}";
             card.Buy.interactable = bundle > 0 && freight.Credits >= price;
             actions.Add(() => mining.ChooseConsumable(kind));
-            var blast = cards[first + 1];
+        }
+
+        private void FillBlast(Card blast, Progression.EarthFreight freight, Consumables stock)
+        {
             int level = stock.BlastLevel, max = Consumables.MaxBlastLevel;
             blast.Icon.sprite = IconKit.Get(Icon.Radius, new Color32(235, 64, 52, 255));
             blast.Name.text = Localization.Text("bank.blast");
@@ -230,18 +293,17 @@ namespace PlanetHarvest.UI
                 : $"{Localization.Text("bank.buy")} · {stock.NextBlastPrice}";
             blast.Buy.interactable = !stock.BlastMaxed && freight.Credits >= stock.NextBlastPrice;
             actions.Add(() => mining.ChooseBlastUpgrade());
-            return 2;
         }
 
-        private int FillGarage(Progression.EarthFreight freight)
+        private void FillGarage(Progression.EarthFreight freight)
         {
-            int used = 0;
             for (int i = 0; i < VehicleBay.Count; i++)
             {
+                var card = NextCard();
+                if (card == null) continue;
                 var kind = (VehicleKind)i;
                 var spec = VehicleBay.Spec(kind);
                 bool owned = mining.Vehicles.Owned(kind), unlocked = VehicleBay.Unlocked(kind, freight);
-                var card = cards[used++];
                 card.Icon.sprite = IconKit.Get(!unlocked && !owned ? Icon.Lock : kind == VehicleKind.HoverBike ? Icon.Bike
                     : spec.Heavy ? Icon.Machine : Icon.Hauler);
                 card.Name.text = spec.Name;
@@ -254,7 +316,29 @@ namespace PlanetHarvest.UI
                 actions.Add(() => mining.ChooseVehicle(kind));
             }
             // The drill robot is placed on the planet with J; the big rigs are prepared for acts 5 and 6.
-            var robot = cards[used++];
+            var robot = NextCard();
+            if (robot != null) FillRobot(robot);
+            // Großmaschinen: the giant robot is placed on the planet with H (build mode), like the drill robot.
+            var giant = NextCard();
+            if (giant != null) FillGiant(giant);
+            // Prepared rigs fill the rest of the first page only.
+            foreach (var (name, act) in new[] { ("bank.machineLaser", 5), ("bank.machineSeismic", 5), ("bank.machineCore", 6) })
+            {
+                if (offers >= cards.Length) break;
+                var card = NextCard();
+                if (card == null) continue;
+                card.Icon.sprite = IconKit.Get(Icon.Lock);
+                card.Name.text = Localization.Text(name);
+                card.Level.text = Localization.Format("bank.act", act);
+                card.Effect.text = Localization.Text("bank.prepared");
+                card.Action.text = Localization.Text("bank.soon");
+                card.Buy.interactable = false;
+                actions.Add(null);
+            }
+        }
+
+        private void FillRobot(Card robot)
+        {
             robot.Icon.sprite = IconKit.Get(Icon.Machine);
             robot.Name.text = Localization.Text("bank.robot");
             robot.Level.text = Localization.Format("bank.robotPrice", mining.Elevator.RobotSettings.Price);
@@ -262,10 +346,11 @@ namespace PlanetHarvest.UI
             robot.Action.text = Localization.Text("bank.onPlanet");
             robot.Buy.interactable = false;
             actions.Add(null);
-            // Großmaschinen: the giant robot is placed on the planet with H (build mode), like the drill robot.
-            if (used < cards.Length)
+        }
+
+        private void FillGiant(Card giant)
+        {
             {
-                var giant = cards[used++];
                 bool giantOpen = mining.Fleet != null && mining.Fleet.Unlocked;
                 giant.Icon.sprite = IconKit.Get(giantOpen ? Icon.Machine : Icon.Lock);
                 giant.Name.text = Localization.Text("bank.giantRobot");
@@ -276,20 +361,6 @@ namespace PlanetHarvest.UI
                 giant.Buy.interactable = false;
                 actions.Add(null);
             }
-            // The garage shows as many prepared rigs as cards remain.
-            foreach (var (name, act) in new[] { ("bank.machineLaser", 5), ("bank.machineSeismic", 5), ("bank.machineCore", 6) })
-            {
-                if (used >= cards.Length) break;
-                var card = cards[used++];
-                card.Icon.sprite = IconKit.Get(Icon.Lock);
-                card.Name.text = Localization.Text(name);
-                card.Level.text = Localization.Format("bank.act", act);
-                card.Effect.text = Localization.Text("bank.prepared");
-                card.Action.text = Localization.Text("bank.soon");
-                card.Buy.interactable = false;
-                actions.Add(null);
-            }
-            return used;
         }
 
         private static string Stars(int level, int max)
