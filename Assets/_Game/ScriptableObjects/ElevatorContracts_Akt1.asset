@@ -140,3 +140,61 @@ MonoBehaviour:
       cubicMetres: 10
     - material: 5
       cubicMetres: 6
+  - id: goldkontakte
+    title: Goldkontakte
+    act: Akt 5
+    bonusCredits: 400
+    requirements:
+    - material: 10
+      cubicMetres: 300
+    - material: 5
+      cubicMetres: 1500
+  - id: alienlegierung
+    title: Alien-Legierung
+    act: Akt 5
+    bonusCredits: 600
+    requirements:
+    - material: 12
+      cubicMetres: 500
+    - material: 11
+      cubicMetres: 1500
+  - id: orbitalring
+    title: Orbitalring
+    act: Akt 5
+    bonusCredits: 900
+    requirements:
+    - material: 2
+      cubicMetres: 60000
+    - material: 4
+      cubicMetres: 8000
+    - material: 11
+      cubicMetres: 3000
+  - id: kernbohrung
+    title: Kernbohrung
+    act: Akt 6
+    bonusCredits: 1500
+    requirements:
+    - material: 13
+      cubicMetres: 200
+    - material: 12
+      cubicMetres: 600
+  - id: planetenschale
+    title: Planetenschale
+    act: Akt 6
+    bonusCredits: 2500
+    requirements:
+    - material: 2
+      cubicMetres: 400000
+    - material: 3
+      cubicMetres: 150000
+  - id: letzte_lieferung
+    title: Letzte Lieferung
+    act: Akt 6
+    bonusCredits: 5000
+    requirements:
+    - material: 13
+      cubicMetres: 3000
+    - material: 10
+      cubicMetres: 2000
+    - material: 9
+      cubicMetres: 1200

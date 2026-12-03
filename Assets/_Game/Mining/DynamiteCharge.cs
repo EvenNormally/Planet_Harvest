@@ -145,7 +145,7 @@ namespace PlanetHarvest.Mining
             if (sinceBlast >= BlastSeconds) Finish();
         }
 
-        private void LateUpdate() => TickShake();
+        // The shared shake is ticked by AlienToolFx (always present, late in the frame, after the camera rigs).
 
         private void Fly(float dt)
         {
@@ -266,52 +266,12 @@ namespace PlanetHarvest.Mining
             }
         }
 
-        // ---- camera shake of the local view (shared by all charges, restored when it ends)
-        private static Transform shakeView;
-        private static Vector3 shakeBase;
-        private static float shakeUntil, shakeStrength;
-        private static int shakeFrame = -1;
-
-        private void StartShake(Vector3 at)
-        {
-            var camera = miner.View;
-            if (!camera) return;
-            var view = camera.transform;
-            float reach = ShakeReach * radius / 3.5f;
-            float distance = Vector3.Distance(view.position, at);
-            if (distance >= reach) return;
-            if (shakeView != view)
-            {
-                RestoreShake();
-                shakeView = view;
-                shakeBase = view.localPosition;
-            }
-            float strength = .22f * (1 - distance / reach);
-            shakeStrength = Time.time < shakeUntil ? Mathf.Max(shakeStrength, strength) : strength;
-            shakeUntil = Time.time + ShakeSeconds;
-        }
-
-        private static void TickShake()
-        {
-            if (!shakeView || shakeFrame == Time.frameCount) return;
-            shakeFrame = Time.frameCount;
-            if (Time.time >= shakeUntil) { RestoreShake(); return; }
-            float fade = (shakeUntil - Time.time) / ShakeSeconds;
-            float t = Time.time * 47;
-            shakeView.localPosition = shakeBase +
-                new Vector3(Mathf.PerlinNoise(t, .3f) - .5f, Mathf.PerlinNoise(.7f, t) - .5f, 0) * (2 * shakeStrength * fade);
-        }
-
-        private static void RestoreShake()
-        {
-            if (shakeView) shakeView.localPosition = shakeBase;
-            shakeView = null;
-        }
+        // Camera shake of the local view, shared with the singularity (ViewShake).
+        private void StartShake(Vector3 at) => ViewShake.Start(miner.View, at, ShakeReach * radius / 3.5f, .22f, ShakeSeconds);
 
         private void Finish()
         {
             Live.Remove(this);
-            if (Live.Count == 0) RestoreShake();
             miner = null;
             pack = null;
             if (Pool.Count >= PoolLimit) { Destroy(gameObject); return; }
@@ -322,7 +282,7 @@ namespace PlanetHarvest.Mining
         private void OnDestroy()
         {
             Live.Remove(this);
-            if (Live.Count == 0) RestoreShake();
+            if (Live.Count == 0 && !ViewShake.Active) ViewShake.Restore();
         }
     }
 }

@@ -147,7 +147,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, job.Overflow.Amount, "The overflow is empty after the delivery.");
             Assert.AreEqual(delivered, freight.Delivered(MaterialId.Stone));
             Assert.AreEqual(removed, target.Amount + freight.Delivered(MaterialId.Stone), "Every blasted m³ is booked once.");
-            Assert.Greater(freight.Credits, 0, "Delivered stone earns credits.");
+            // B-06 (ENTSCHEIDUNGEN.md #124, changes #105): the overflow counts for contracts and the quota but pays no
+            // volume credits; the landing contract also needs soil, so no bonus is due either.
+            Assert.AreEqual(0, freight.Credits, "Blasted stone sent straight up pays no volume credits.");
         }
 
         [Test]

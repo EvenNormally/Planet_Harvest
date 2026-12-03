@@ -66,6 +66,46 @@ namespace PlanetHarvest.UI
         private int seenContracts = -1;
         private Toaster toaster;
         private float seenMessage = -10;
+        // Quota watch (FinaleCommentary): last seen mined share and the world it belongs to (-1 = not seeded yet).
+        private double seenMined = -1;
+        private int seenWorld = -1;
+        private Punch planetPunch, planetLabelPunch;
+
+        /// <summary>Toast area below the compass (tests read what is shown or queued).</summary>
+        public Toaster Toasts => toaster;
+
+        /// <summary>How strongly the planet gauge still pulses after a visible quota jump, 0 when at rest.</summary>
+        public float QuotaPulse => planetPunch ? planetPunch.Amount : 0;
+
+        /// <summary>
+        /// Called with every HUD refresh (public for tests): a visible quota jump makes the planet gauge pulse, a crossed
+        /// threshold brings the elevator's comment with the missing planetary mass, from 95 % on with a view shake
+        /// (ENTSCHEIDUNGEN.md #126). A loaded or joined world only reseeds; after the finale the elevator is silent.
+        /// </summary>
+        public void ObserveQuota(double mined)
+        {
+            if (double.IsNaN(mined)) return;
+            if (seenMined < 0 || seenWorld != mining.WorldLoads)
+            {
+                seenWorld = mining.WorldLoads;
+                seenMined = mined;
+                return;
+            }
+            double before = seenMined;
+            seenMined = mined;
+            if (FinaleCommentary.IsJump(before, mined))
+            {
+                planetPunch.Play();
+                planetLabelPunch.Play();
+            }
+            if (mining.FinaleDone) return;
+            int index = FinaleCommentary.Crossed(before, mined);
+            if (index < 0) return;
+            toaster.Show(Localization.Format("finale.commentLine", Localization.Text(FinaleCommentary.Key(index)),
+                FinaleCommentary.MissingPercent(mined)), index >= FinaleCommentary.FinalStretch);
+            float peak = FinaleCommentary.ShakePeak(index);
+            if (peak > 0 && mining.View) ViewShake.Start(mining.View, mining.View.transform.position, 1, peak, 1.4f);
+        }
 
         private void Update()
         {
@@ -84,6 +124,10 @@ namespace PlanetHarvest.UI
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
                     toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
                     orderPunch.Play();
+                    // A finished act lifts the logistics tier: bigger containers and cabin loads (ENTSCHEIDUNGEN.md #124).
+                    if (Progression.LogisticsTiers.Tier(freight.CompletedContracts) > Progression.LogisticsTiers.Tier(seenContracts))
+                        toaster.Show(Localization.Format("hud.logisticsTier", Progression.LogisticsTiers.Tier(freight.CompletedContracts) + 1,
+                            Progression.LogisticsTiers.Factor(freight.CompletedContracts)), true);
                 }
                 seenContracts = freight.CompletedContracts;
                 // New container from orbit and cabin arrivals: toasts on every machine (state is synchronised).
@@ -211,6 +255,8 @@ namespace PlanetHarvest.UI
             gaugeColumn = gauges;
             packBar = Gauge(gauges, 0, new Color32(255,158,36,255), out packLabel);
             planetBar = Gauge(gauges, 40, new Color32(51,219,224,255), out planetLabel);
+            planetPunch = planetBar.gameObject.AddComponent<Punch>();
+            planetLabelPunch = planetLabel.gameObject.AddComponent<Punch>();
             // Info box: keys as chips, then backpack, cabin, beam and crew status. Grows downwards.
             var pocket = Panel(root, "Inventartaste", new Vector2(0,1), new Vector2(22,-286), new Vector2(420,96), UiKit.Navy);
             pocket.pivot = new Vector2(0,1);
@@ -301,6 +347,7 @@ namespace PlanetHarvest.UI
             planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.MinedFraction)));
             planetLabel.text = Localization.Format("hud.planet", planet.MinedFraction * 100);
+            ObserveQuota(planet.MinedFraction);
             var planner = mining.Planner;
             if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
             {
@@ -312,7 +359,7 @@ namespace PlanetHarvest.UI
             }
             int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
-                mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
+                mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
                 mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) != null ? -300000 - mining.AimedGiant * 50000 - mining.Fleet.Robot(mining.AimedGiant).Revision % 50000
                     : mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
@@ -353,6 +400,7 @@ namespace PlanetHarvest.UI
             if (mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) is Machines.GiantRobot aimed) return GiantHint(aimed);
             if (mining.AtPad) return Localization.Text(mining.Location == Station.CrewLocation.Planet ? "teleport.toStation" : "teleport.toPlanet");
             if (mining.NearVehicle != null) return Localization.Format("vehicle.mount", global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
+            if (mining.AtLift != 0) return Localization.Text(mining.AtLift == 1 ? "hint.liftToRim" : "hint.liftToDeck");
             if (last.shop) return Localization.Text("hint.openBank");
             if (mining.AimingAtPlant) return Localization.Text(pack.Free < unit ? "hint.packFull" : "hint.harvestPlant");
             if (mining.AtPump)
@@ -499,6 +547,13 @@ namespace PlanetHarvest.UI
             var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
             if (driver == null) return;
             const long unit = HarvestInventory.CubicMetre;
+            if (driver.Spec.OrbitSuction)
+            {
+                // No hold: the gauge counts what the maw has sent to orbit.
+                packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, GaugeWidth);
+                packLabel.text = Localization.Format("leviathan.swallowed", driver.SwallowedTotal / unit);
+                return;
+            }
             var hold = driver.Cargo;
             float fill = hold.Capacity > 0 ? (float)hold.Amount / hold.Capacity : 0;
             packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
@@ -515,7 +570,8 @@ namespace PlanetHarvest.UI
             {
                 string mode = Localization.Text(driver.Unloading ? "heavy.modeUnload" : driver.Full ? "heavy.modeFull"
                     : driver.Digging ? "heavy.modeDig" : "heavy.modeDrive");
-                text.Append('\n').Append(driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
+                text.Append('\n').Append(driver.Spec.OrbitSuction ? Localization.Format("heavy.statusSwim", mode, driver.SwimDepth)
+                    : driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
                     ? Localization.Format("heavy.statusDrill", mode, driver.ShownPitch)
                     : Localization.Format("heavy.statusStrip", mode, driver.FloorDepth));
             }

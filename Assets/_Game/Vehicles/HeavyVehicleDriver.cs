@@ -26,6 +26,16 @@ namespace PlanetHarvest.Vehicles
         public const float PitchRate = 25, MinPitch = -45, MaxPitch = 30, DefaultPitch = -20;
         /// <summary>Strip excavator: depth of the bench below the tracks when digging starts, and how fast Space / C move it.</summary>
         public const float StripDepth = 2.5f, FloorRate = 1.5f, MaxStripDepth = 10;
+        /// <summary>Crystal crawler: step height of its legs (its field starts <see cref="StripDepth"/> below, like the bench).</summary>
+        public const float CrawlerClimb = 3.5f;
+        /// <summary>
+        /// Leviathan: radial rise and sink speed on Space / C (m/s), how far above the surface it may swim, the lowest
+        /// distance from the centre, and the visual nose pitch while rising or sinking.
+        /// </summary>
+        public const float SwimRise = 6, SwimCeiling = 30, SwimFloor = 25, SwimPitch = 14;
+        /// <summary>Leviathan maw rumble (finale feeling, ENTSCHEIDUNGEN.md #126): interval, reach from the body (m), peak (m).</summary>
+        public const float RumbleInterval = .3f, RumbleReach = 90, RumblePeak = .1f;
+        private float nextRumble;
         private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, TurnRate = 45, LiftRate = 8;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
 
@@ -35,6 +45,8 @@ namespace PlanetHarvest.Vehicles
         private VoxelPlanet planet;
         private HarvestInventory cargo;
         private float bodyHeight;
+        /// <summary>Highest step the vehicle walks up: tracks 1.6 m, the crystal crawler's legs 3.5 m.</summary>
+        private float climb = Climb;
         private EarthMining miner;
         private RadialPlayer player;
         private Transform eyes;
@@ -45,7 +57,9 @@ namespace PlanetHarvest.Vehicles
         private Vector2 move, remoteMove, sentMove;
         private float lift, remoteLift, sentLift;
         private bool dig, remoteDig, sentDig;
-        private float remoteUntil, nextSend, nextDig, nextSettle, nextUnload, unloadIdleSince;
+        private float remoteUntil, nextSend, nextDig, nextSettle, nextUnload, unloadIdleSince, autopilotUntil;
+        private Vector3 autopilot;
+        private bool autopilotDig;
         private float fallSpeed, slopeTilt, floorRadius;
         private bool floorSet, wasFull, seated, focused;
         private int lastRider = -1;
@@ -71,9 +85,11 @@ namespace PlanetHarvest.Vehicles
             bay = owner;
             kind = vehicle;
             spec = VehicleBay.Spec(vehicle);
-            cargo = hold ?? throw new ArgumentNullException(nameof(hold));
+            // The leviathan has no hold: its maw fills a suction buffer that goes straight to orbit when each bite ends.
+            cargo = hold ?? (spec.OrbitSuction ? new HarvestInventory(SuctionCapacity(spec)) : throw new ArgumentNullException(nameof(hold)));
             planet = world;
             bodyHeight = height > 0 ? height : spec.Size.y;
+            climb = spec.Dig == VehicleDig.Field ? CrawlerClimb : Climb;
             jobEnded = OnJobEnded;
         }
 
@@ -92,6 +108,17 @@ namespace PlanetHarvest.Vehicles
             remoteLift = pitchOrFloor;
             remoteDig = digging;
             remoteUntil = Time.unscaledTime + RemoteTimeout;
+        }
+
+        /// <summary>
+        /// Measurement only (<see cref="Core.FrameBenchmark"/>): drives the local rider like held keys (x turn, y forward,
+        /// z lift) until it expires; the same simulation as a player, so the cost measured is the real one.
+        /// </summary>
+        internal void Autopilot(Vector3 axes, bool digging)
+        {
+            autopilot = axes;
+            autopilotDig = digging;
+            autopilotUntil = Time.unscaledTime + RemoteTimeout;
         }
 
         /// <summary>Load or join: drops the running dig and every transient state; the seat is left without moving the player.</summary>
@@ -132,6 +159,12 @@ namespace PlanetHarvest.Vehicles
             bool local = rider >= 0 && rider == miner.RiderId && miner.Location == Station.CrewLocation.Planet;
             ReadInput(local, guestMachine, rider);
             SetFocus(rider >= 0);
+            // The leviathan's maw shakes the local view while it eats (its own rider on either machine, the host near it).
+            if (spec.OrbitSuction && dig && rider >= 0 && Time.time >= nextRumble && miner.View)
+            {
+                nextRumble = Time.time + RumbleInterval;
+                ViewShake.Start(miner.View, transform.position, RumbleReach, RumblePeak, RumbleInterval * 1.6f);
+            }
             if (guestMachine)
             {
                 if (local) SendDrive();
@@ -157,7 +190,13 @@ namespace PlanetHarvest.Vehicles
             move = Vector2.zero;
             lift = 0;
             dig = false;
-            if (local && player != null && player.Captured)
+            if (local && Time.unscaledTime < autopilotUntil)
+            {
+                move = new Vector2(autopilot.x, autopilot.y);
+                lift = autopilot.z;
+                dig = autopilotDig;
+            }
+            else if (local && player != null && player.Captured)
             {
                 move = player.MoveInput;
                 var keys = Keyboard.current;
@@ -192,6 +231,7 @@ namespace PlanetHarvest.Vehicles
 
         private void Simulate(int rider)
         {
+            if (spec.OrbitSuction) { Swim(rider); return; }
             float dt = Time.deltaTime;
             bay.Pose(kind, out var p, out var rotation);
             if (rider < 0 && fallSpeed == 0 && !Unloading && (job == null || !job.Running))
@@ -264,8 +304,8 @@ namespace PlanetHarvest.Vehicles
         private Vector3 FollowGround(Vector3 from, Vector3 next, Vector3 heading, float dt)
         {
             Vector3 up = Up(next);
-            float reach = Climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f;
-            if (!VoxelRay(next + up * Climb, -up, reach, out float distance))
+            float reach = climb + Snap + Mathf.Max(fallSpeed * dt, 0) + .05f;
+            if (!VoxelRay(next + up * climb, -up, reach, out float distance))
             {
                 // No ground within reach: fall along gravity (the next frame looks further).
                 fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
@@ -277,18 +317,18 @@ namespace PlanetHarvest.Vehicles
                 fallSpeed = 0;
                 return next == from ? from + up * Mathf.Min(LiftRate * dt, .5f) : from;
             }
-            if (distance > Climb + Snap)
+            if (distance > climb + Snap)
             {
                 fallSpeed = Mathf.Min(fallSpeed + Gravity * dt, MaxFall);
-                return next - up * Mathf.Min(fallSpeed * dt, distance - Climb);
+                return next - up * Mathf.Min(fallSpeed * dt, distance - climb);
             }
             fallSpeed = 0;
             float sum = distance;
             int probes = 1;
             float half = spec.Size.z * .35f;
-            if (VoxelRay(next + heading * half + up * Climb, -up, Climb + Snap, out float nose) && nose > .05f) { sum += nose; probes++; }
-            if (VoxelRay(next - heading * half + up * Climb, -up, Climb + Snap, out float tail) && tail > .05f) { sum += tail; probes++; }
-            float rise = Climb - sum / probes;
+            if (VoxelRay(next + heading * half + up * climb, -up, climb + Snap, out float nose) && nose > .05f) { sum += nose; probes++; }
+            if (VoxelRay(next - heading * half + up * climb, -up, climb + Snap, out float tail) && tail > .05f) { sum += tail; probes++; }
+            float rise = climb - sum / probes;
             return next + up * Mathf.Clamp(rise, -LiftRate * 1.5f * dt, LiftRate * dt);
         }
 
@@ -316,11 +356,94 @@ namespace PlanetHarvest.Vehicles
             Vector3 side = Vector3.Cross(localUp, along).normalized * (spec.Size.x * .35f);
             for (int h = 0; h < 2; h++)
             {
-                Vector3 row = p + localUp * (h == 0 ? 2f : 3.2f) + along * front;
+                Vector3 row = p + localUp * (h == 0 ? climb + .4f : climb + 1.6f) + along * front;
                 if (Solid(row) || Solid(row + side) || Solid(row - side)) return true;
             }
             return Physics.Raycast(p + localUp * 2 + along * (spec.Size.z * .5f + .1f), along, step + .4f,
                 GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore);
+        }
+
+        // ------------------------------------------------------------------ leviathan
+
+        /// <summary>Suction buffer for one bite at the largest maw (cells, 1 m³ each), with a margin.</summary>
+        private static long SuctionCapacity(VehicleSpec spec)
+        {
+            float r = spec.CutRadiusAt(VehicleBay.MaxLevel);
+            return (long)(4.2f * r * r * r + 64) * HarvestInventory.CubicMetre;
+        }
+
+        /// <summary>Mass the maw has sent to orbit in this session (HUD, tests).</summary>
+        public long SwallowedTotal { get; private set; }
+        /// <summary>Leviathan: metres below the surface (negative above it).</summary>
+        public float SwimDepth { get; private set; }
+
+        /// <summary>
+        /// The leviathan swims: no ground following and no gravity. W/S along the heading, A/D turn, Space/C rise and sink
+        /// radially between <see cref="SwimFloor"/> and <see cref="SwimCeiling"/> above the surface. It moves through rock
+        /// whether it digs or not (it cannot get stuck); while digging the maw bites a sphere at its nose.
+        /// </summary>
+        private void Swim(int rider)
+        {
+            float dt = Time.deltaTime;
+            bay.Pose(kind, out var p, out var rotation);
+            if (rider < 0 && (job == null || !job.Running))
+            {
+                transform.SetPositionAndRotation(p, rotation);
+                Digging = false;
+                return;
+            }
+            if (!(dt > 0)) return;
+            Vector3 centre = planet.transform.position;
+            Vector3 up = Up(p);
+            Vector3 heading = Vector3.ProjectOnPlane(rotation * Vector3.forward, up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(rotation * Vector3.up, up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right);
+            heading.Normalize();
+            if (Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * TurnRate * dt, up) * heading;
+            Digging = dig && miner.Excavations != null && miner.Elevator != null;
+            float speed = move.y * (Digging ? spec.DigSpeed : spec.DriveSpeed);
+            Vector3 next = p + heading * (speed * dt) + up * (lift * SwimRise * dt);
+            Vector3 n = planet.transform.InverseTransformDirection(next - centre).normalized;
+            float ceiling = Vector3.Distance(centre, planet.transform.TransformPoint(n * (planet.Earth.SurfaceRadius(n) + SwimCeiling)));
+            next = centre + (next - centre).normalized * Mathf.Clamp(DistanceFromCentre(next), SwimFloor, ceiling);
+            SwimDepth = ceiling - SwimCeiling - DistanceFromCentre(next);
+            Vector3 nextUp = Up(next);
+            Vector3 nextHeading = Vector3.ProjectOnPlane(heading, nextUp);
+            if (nextHeading.sqrMagnitude < 1e-6f) nextHeading = heading;
+            nextHeading.Normalize();
+            slopeTilt = Mathf.Lerp(slopeTilt, lift * SwimPitch, 1 - Mathf.Exp(-4 * dt));
+            rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-slopeTilt, 0, 0);
+            bay.SetPose(kind, next, rotation);
+            transform.SetPositionAndRotation(next, rotation);
+            if (Digging && Time.time >= nextDig && (job == null || !job.Running)) Bite(next, rotation);
+        }
+
+        /// <summary>One bite of the maw: a sphere at the nose, booked into the suction buffer, sent to orbit when it ends.</summary>
+        private void Bite(Vector3 p, Quaternion rotation)
+        {
+            nextDig = Time.time + DigInterval;
+            float cell = planet.CellSize;
+            float radius = spec.CutRadiusAt(bay.Level(kind));
+            Vector3 mouth = p + rotation * Vector3.forward * (spec.Size.z * .5f) + rotation * Vector3.up * (spec.Size.y * .5f);
+            var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(mouth) / cell, radius / cell);
+            var next = new ExcavationJob(shape, cargo, protectedCell);
+            next.Ended += jobEnded;
+            job = next;
+            if (!miner.Excavations.Enqueue(next) && job == next)
+            {
+                next.Ended -= jobEnded;
+                job = null;
+            }
+        }
+
+        /// <summary>
+        /// Orbit suction: the buffer goes straight up (contracts, bonus and quota count, no volume credits, B-06). Every
+        /// swallowed cell is booked exactly once: the scheduler finishes running bites before a save.
+        /// </summary>
+        private void Swallow()
+        {
+            if (!spec.OrbitSuction || cargo.Amount == 0 || miner == null || !miner.Elevator) return;
+            SwallowedTotal += ExcavationScheduler.DeliverAll(cargo, miner.Elevator.Freight);
         }
 
         // ------------------------------------------------------------------ digging
@@ -337,6 +460,15 @@ namespace PlanetHarvest.Vehicles
                 Vector3 axis = p + localUp * spec.CutRadius;
                 from = axis - forward * (spec.Size.z * .5f);
                 to = axis + forward * (spec.Size.z * .5f + spec.CutRadius);
+            }
+            else if (spec.Dig == VehicleDig.Field)
+            {
+                // Dissolving field: a 14-m wide, 5-m high swath right ahead from the floor up (half of it below the legs at first).
+                Vector3 floor = centre + up * floorRadius;
+                Vector3 middle = floor + heading * (spec.Size.z * .5f + spec.CutRadius) + up * spec.CutRadius;
+                Vector3 right = Vector3.Cross(up, heading).normalized * (spec.Size.x * .5f + 2.5f);
+                from = middle - right;
+                to = middle + right;
             }
             else
             {
@@ -364,6 +496,7 @@ namespace PlanetHarvest.Vehicles
         {
             ended.Ended -= jobEnded;
             if (ended == job) job = null;
+            Swallow();
         }
 
         private void CancelJob()
@@ -373,6 +506,7 @@ namespace PlanetHarvest.Vehicles
             if (running == null) return;
             running.Ended -= jobEnded;
             running.Cancel();
+            Swallow();
         }
 
         private void KeepUnloading()

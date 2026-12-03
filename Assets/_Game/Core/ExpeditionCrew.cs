@@ -73,6 +73,13 @@ namespace PlanetHarvest.Core
         public string LinkStatus => UI.Localization.Text(IsGuest ? "crew.guest" : Hosting ? "crew.host" : "crew.solo");
         private string status = "crew.solo", statusArgument;
         public long PartnerLoad => otherPack.Amount;
+
+        /// <summary>Host: the guest's pack and world position while the guest is on the planet (drift collector), else null.</summary>
+        internal HarvestInventory PartnerPackOnPlanet(out Vector3 world)
+        {
+            world = otherPosition;
+            return !IsGuest && ready && otherLocation == Station.CrewLocation.Planet ? otherPack : null;
+        }
         /// <summary>Diagnostics for profiling: bytes this side has sent and received on the crew link.</summary>
         public long NetworkBytesSent => link.BytesSent;
         public long NetworkBytesReceived => link.BytesReceived;
@@ -235,10 +242,12 @@ namespace PlanetHarvest.Core
                 guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
                     otherLocation, otherConsumables),
                 stationPhase = miner.Hub.Phase,
-                // Mid-sink saves and joins use the target depth: loading lands there directly.
-                platformDrop = miner.Elevator.PlatformTarget,
+                // Mid-sink saves and joins use the target depth (loading lands there directly), saves during the warning
+                // the current depth: the anchor pillar is not released yet (B-10).
+                platformDrop = miner.Elevator.PlatformSavedDrop,
                 developer = DeveloperMode.Tainted,
                 finaleDone = miner.FinaleDone,
+                playSeconds = miner.PlaySeconds,
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
@@ -281,6 +290,7 @@ namespace PlanetHarvest.Core
             if (full && state.developer) DeveloperMode.Tainted = true;
             // Finished expeditions load (or join) without replaying the cutscene; updates leave it to the "finale" packet.
             if (full) miner.RestoreFinale(state.finaleDone);
+            if (full) miner.RestorePlayTime(state.playSeconds);
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
             miner.Fleet.Restore(state.fleet);
@@ -362,6 +372,12 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>Host → guest: a notice (localization key) for the guest only; ignored without a linked guest.</summary>
+        internal void NoticeGuest(string key, object argument = null)
+        {
+            if (ready && link.Hosting) Notice(key, argument);
+        }
+
         private void Notice(string key, object argument = null) => Send(new CrewPacket
         {
             kind = "notice", epoch = epoch, world = key,
@@ -385,6 +401,13 @@ namespace PlanetHarvest.Core
         {
             if (!ready || !link.Hosting) return;
             Send(new CrewPacket { kind = "charge", epoch = epoch, position = origin, forward = velocity, yaw = radius });
+        }
+
+        /// <summary>Host → guest: a thrown micro singularity (visual replica; the crater arrives as mined cells).</summary>
+        internal void ShowSingularity(Vector3 origin, Vector3 velocity, float radius)
+        {
+            if (!ready || !link.Hosting) return;
+            Send(new CrewPacket { kind = "singularity", epoch = epoch, position = origin, forward = velocity, yaw = radius });
         }
 
         private CrewPacket Pose(string kind, int choice = 0) => new CrewPacket
@@ -462,6 +485,13 @@ namespace PlanetHarvest.Core
                         DynamiteCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
                     return;
                 }
+                if (packet.kind == "singularity")
+                {
+                    if (ready && packet.position.sqrMagnitude < MinerSnapshot.MaxPoseDistance * MinerSnapshot.MaxPoseDistance &&
+                        packet.forward.sqrMagnitude < 2500 && packet.yaw > 0 && packet.yaw <= 40)
+                        SingularityCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
+                    return;
+                }
                 if (packet.kind == "terrain")
                 {
                     // Join snapshot: chunk groups of the mined world arrive before the world packet of the same epoch.
@@ -508,7 +538,10 @@ namespace PlanetHarvest.Core
             bool atBank = otherLocation == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
             if (p.kind == "vehicle_buy")
             {
-                if ((uint)p.choice < Vehicles.VehicleBay.Count && miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank))
+                // Owned alien vehicles: the same card buys the next level.
+                if ((uint)p.choice < Vehicles.VehicleBay.Count &&
+                    (miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank) ||
+                     miner.Vehicles.TryUpgrade((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank)))
                     miner.Hub.Bank.Celebrate();
                 return;
             }
@@ -521,9 +554,14 @@ namespace PlanetHarvest.Core
             if (p.kind == "vehicle_dismount")
             {
                 // Heavy vehicles: E unloads near a beam hopper, otherwise the guest climbs off (same call as the host's E).
-                var ridden = miner.Vehicles.RiddenBy(1);
-                if (ridden != null && Vehicles.VehicleBay.Spec(ridden.Value).Heavy) SendText(miner.Vehicles.UseHeavy(1));
-                else miner.Vehicles.Dismount(1, p.position, p.rotation);
+                string said = miner.Vehicles.Use(1, p.position, p.rotation);
+                if (!string.IsNullOrEmpty(said)) SendText(said);
+                return;
+            }
+            if (p.kind == "vehicle_call")
+            {
+                if (otherLocation == Station.CrewLocation.Planet && !miner.Vehicles.TryCall(1, p.position, p.rotation))
+                    NoticeGuest("vehicle.callNone");
                 return;
             }
             if (p.kind == "vehicle_drive")
@@ -594,6 +632,12 @@ namespace PlanetHarvest.Core
                     otherUpgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, atBank, otherPack)) miner.Hub.Bank.Celebrate();
                 return;
             }
+            if (p.kind == "tool_upgrade")
+            {
+                if ((uint)p.choice < MiningTools.Count && otherTools.Upgrade((MiningTool)p.choice, miner.Elevator.Freight, atBank))
+                    miner.Hub.Bank.Celebrate();
+                return;
+            }
             if (p.kind == "consumable_buy")
             {
                 // choice = ConsumableKind for a bundle, -1 for the next Sprengladung level.
@@ -637,10 +681,20 @@ namespace PlanetHarvest.Core
                 return;
             }
             var spec = MiningTools.Spec(otherTools.Active);
+            if (p.kind == "singularity")
+            {
+                // Same rules as the host's own throw: on foot, the launcher in hand, its own pace.
+                if (spec.Action != ToolAction.Singularity || Time.unscaledTime < nextGuestCut || miner.Vehicles.RiddenBy(1) != null ||
+                    otherLocation != Station.CrewLocation.Planet) return;
+                nextGuestCut = Time.unscaledTime + spec.RepeatSeconds * .95f;
+                miner.LaunchSingularity(p.eye, p.forward, otherPack,
+                    AlienToolRules.SingularityRadius(otherTools.Level(MiningTool.SingularityLauncher)));
+                return;
+            }
             if (p.kind == "plant")
             {
                 if (Time.unscaledTime < nextGuestCut) return;
-                nextGuestCut = Time.unscaledTime + otherUpgrades.RepeatSeconds(spec.RepeatSeconds);
+                nextGuestCut = Time.unscaledTime + Mathf.Min(EarthMining.ToolInterval(spec, otherUpgrades), 1);
                 if (miner.Landscape.TryFindPlant(p.eye, p.forward, spec.Reach + otherUpgrades.Skills.ReachBonus, out var plant) && plant == p.contact)
                     miner.HarvestPlant(otherPack, plant);
                 return;
@@ -670,9 +724,10 @@ namespace PlanetHarvest.Core
                 miner.Elevator.Freight.Load(otherPack, bin.Material);
             if (p.kind == "cut" && Time.unscaledTime >= nextGuestCut && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet)
             {
-                nextGuestCut = Time.unscaledTime + otherUpgrades.RepeatSeconds(spec.RepeatSeconds);
+                // Alien tools: a little slack for the link; the same call as the host's own use.
+                nextGuestCut = Time.unscaledTime + EarthMining.ToolInterval(spec, otherUpgrades) * (spec.Alien ? .95f : 1);
                 if (miner.Planet.CellAt(hit) == p.contact)
-                    miner.Cut(otherPack, otherTools.Active, p.profile, p.contact, p.forward, otherUpgrades.RadiusMultiplier);
+                    miner.UseTool(otherPack, otherTools, otherUpgrades, p.profile, p.contact, p.forward, 1);
             }
         }
 

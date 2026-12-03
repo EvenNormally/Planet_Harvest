@@ -22,12 +22,12 @@ namespace PlanetHarvest.Mining
         /// <summary>Upper bound of queued jobs; further requests are refused (the caller keeps its charge or retries).</summary>
         public const int MaxJobs = 64;
 
-        private readonly List<ExcavationJob> jobs = new List<ExcavationJob>(16);
+        private readonly List<IExcavation> jobs = new List<IExcavation>(16);
         private readonly List<Vector3Int> mined = new List<Vector3Int>(4096);
         private VoxelPlanet planet;
         private int next;
-        private readonly Dictionary<ExcavationJob, System.Threading.Tasks.Task> prefetch =
-            new Dictionary<ExcavationJob, System.Threading.Tasks.Task>();
+        private readonly Dictionary<IExcavation, System.Threading.Tasks.Task> prefetch =
+            new Dictionary<IExcavation, System.Threading.Tasks.Task>();
 
         public int Active => jobs.Count;
         /// <summary>Cells removed by scheduled jobs since start (diagnostics, QA).</summary>
@@ -38,7 +38,7 @@ namespace PlanetHarvest.Mining
         public void Initialize(VoxelPlanet owner) => planet = owner;
 
         /// <summary>Queues a job; false if the queue is full (nothing happens then).</summary>
-        public bool Enqueue(ExcavationJob job)
+        public bool Enqueue(IExcavation job)
         {
             if (job == null || !job.Running || jobs.Count >= MaxJobs || jobs.Contains(job)) return false;
             jobs.Add(job);
@@ -47,7 +47,7 @@ namespace PlanetHarvest.Mining
             {
                 var keys = new List<Vector3Int>();
                 int size = planet.Data.CellsPerChunk;
-                Vector3Int lo = VoxelData.ChunkOf(job.Shape.Min, size), hi = VoxelData.ChunkOf(job.Shape.Max, size);
+                Vector3Int lo = VoxelData.ChunkOf(job.Min, size), hi = VoxelData.ChunkOf(job.Max, size);
                 for (int x = lo.x; x <= hi.x; x++)
                 for (int y = lo.y; y <= hi.y; y++)
                 for (int z = lo.z; z <= hi.z; z++) keys.Add(new Vector3Int(x, y, z));
@@ -57,15 +57,36 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
+        /// <summary>Fallback when the queue is full: runs one job to its end at once (rare, one frame spike).</summary>
+        public void RunNow(IExcavation job)
+        {
+            if (planet == null || job == null) return;
+            job.Tick(float.PositiveInfinity);
+            using (planet.Batch())
+                while (job.Running)
+                {
+                    mined.Clear();
+                    job.Step(planet.Data, 1 << 20, mined);
+                    foreach (var cell in mined) planet.Changed(cell, true);
+                    TotalMined += mined.Count;
+                }
+            mined.Clear();
+        }
+
         /// <summary>Runs all queued jobs to the end right now (tests, saving): no budget.</summary>
         public void CompleteAll()
         {
-            while (jobs.Count > 0) Run(int.MaxValue, double.MaxValue);
+            while (jobs.Count > 0)
+            {
+                foreach (var job in jobs) job.Tick(float.PositiveInfinity);
+                Run(int.MaxValue, double.MaxValue);
+            }
         }
 
         private void Update()
         {
             if (planet == null || jobs.Count == 0) { LastFrameMs = 0; return; }
+            for (int i = 0; i < jobs.Count; i++) jobs[i].Tick(Time.deltaTime);
             Run(FrameWorkUnits, FrameBudgetMs);
         }
 
@@ -94,9 +115,17 @@ namespace PlanetHarvest.Mining
                         prefetch.Remove(job);
                     }
                     mined.Clear();
-                    spent += job.Step(planet.Data, Mathf.Min(Slice, units - spent), mined);
+                    int used = job.Step(planet.Data, Mathf.Min(Slice, units - spent), mined);
+                    spent += used;
                     foreach (var cell in mined) planet.Changed(cell, true);
                     TotalMined += mined.Count;
+                    if (used == 0 && job.Running)
+                    {
+                        // A paced job (nanite swarm) waits for its next allowance; stop once every job waits.
+                        if (++waited >= jobs.Count) break;
+                        next++;
+                        continue;
+                    }
                     waited = 0;
                     if (!job.Running) jobs.RemoveAt(next);
                     else next++;
@@ -109,7 +138,8 @@ namespace PlanetHarvest.Mining
         /// <summary>
         /// Delivers everything in <paramref name="pack"/> straight to orbit (contracts, credits, quota), like the
         /// elevator's anchor release: the overflow of an excavation stays in the material balance.
-        /// Returns the delivered volume in cm³.
+        /// Tool deliveries (dynamite, singularity) pay no volume credits (B-06, ENTSCHEIDUNGEN.md #124); contracts, their
+        /// bonus and the quota count as usual. Returns the delivered volume in cm³.
         /// </summary>
         public static long DeliverAll(HarvestInventory pack, EarthFreight freight)
         {
@@ -122,7 +152,7 @@ namespace PlanetHarvest.Mining
                 if (amount <= 0 || !freight.Program.Contains(material)) continue;
                 // Leaves the pack through a transfer: materials outside the program stay booked in the pack.
                 if (pack.TransferTo(new HarvestInventory(amount), material) != amount) continue;
-                freight.DeliverDirect(material, amount);
+                freight.DeliverDirect(material, amount, false);
                 delivered += amount;
             }
             return delivered;

@@ -43,8 +43,20 @@ namespace PlanetHarvest.Logistics
         public string Prefix;
         public float Yaw;
         public Transform Straight, Ramp, Support, ExtraSupport;
+        /// <summary>Ramp foot on the ground (world); the first hinge while the bridge is retracted.</summary>
         public Vector3 Foot;
         public float DownPitch;
+        /// <summary>Result of the last lay: anything but <see cref="BridgeFit.Laid"/> retracts the bridge (grav lift).</summary>
+        public BridgeFit Fit = BridgeFit.Laid;
+        public bool Laid => Fit == BridgeFit.Laid;
+        /// <summary>Geometry of the last lay in the ramp frame (elevator-local turned by <see cref="Yaw"/>).</summary>
+        public BridgeGeometry Geometry;
+        /// <summary>First hinge at the connector (world, last lay).</summary>
+        public Vector3 Hinge;
+        /// <summary>Frame point to world (elevator model frame turned by the yaw).</summary>
+        public Vector3 ToWorld(Vector3 frame) => owner.TransformPoint(Quaternion.Euler(0, Yaw, 0) * frame);
+        internal Transform owner;
+        internal Func<Vector3, float?> frameProbe;
     }
 
     /// <summary>
@@ -138,7 +150,9 @@ namespace PlanetHarvest.Logistics
             foreach (var (prefix, yaw) in new[] { ("SE_Bridge", 0f), ("SE_BridgeB", 180f) })
             {
                 var set = new RampSet { Prefix = prefix, Yaw = yaw, Straight = Part(prefix + "_Straight"), Ramp = Part(prefix + "_Ramp"),
-                    Support = Part(prefix + "_Support") };
+                    Support = Part(prefix + "_Support"), owner = model };
+                // One cached probe per ramp: laying runs every frame while the platform sinks (no allocation per lay).
+                set.frameProbe = frame => heightProbe?.Invoke(set.ToWorld(frame));
                 if (set.Straight && set.Ramp) ramps.Add(set);
             }
             var platform = Info("SE_Platform");
@@ -378,66 +392,65 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Lays every ramp from its connector over straight and ramp to the ground. Every hinge pitches by the planet
-        /// curvature at its position plus a common extra pitch solved by bisection so the ramp foot touches the ground
-        /// (plan_chain in se_render.py, here against the real terrain). Supports stand radially under the hinges and are
-        /// stretched to the ground. <paramref name="groundBelow"/> returns the ground point below a world point.
+        /// Lays every ramp from its connector over straight and ramp to the ground (<see cref="BridgePlanner"/>: every
+        /// hinge pitches by the planet curvature plus a common extra pitch so the foot touches the ground). Supports
+        /// stand radially under the hinges on the measured ground or are hidden. A ramp that cannot be laid walkable is
+        /// retracted (modules and colliders off); <see cref="RampSet.Fit"/> says why. Called on placing, every step while
+        /// the platform sinks, after it settles and periodically while it stands (ENTSCHEIDUNGEN.md #116, #117).
+        /// <paramref name="heightAboveGround"/> returns the radial height of a world point above the terrain below it,
+        /// negative inside rock, null without ground; pass a cached delegate (no allocation per call).
         /// </summary>
-        public void LayBridge(Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
+        public void LayBridge(Vector3 planetCentre, Func<Vector3, float?> heightAboveGround)
         {
-            foreach (var set in ramps) Lay(set, planetCentre, groundBelow);
+            heightProbe = heightAboveGround;
+            foreach (var set in ramps) Lay(set, planetCentre);
         }
 
-        private void Lay(RampSet set, Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
+        private Func<Vector3, float?> heightProbe;
+
+        /// <summary>Highest support stretch (m); beyond it the support is hidden instead of reaching into a hole.</summary>
+        public const float SupportReach = 40;
+        /// <summary>The first-hinge support appears once the connector hangs this high above the ground (m).</summary>
+        public const float ExtraSupportHeight = 1.2f;
+
+        private void Lay(RampSet set, Vector3 planetCentre)
         {
             // The rear ramp is the main ramp turned by its yaw around the tower axis: solve in the ramp's own frame.
             Quaternion yaw = Quaternion.Euler(0, set.Yaw, 0), unyaw = Quaternion.Inverse(yaw);
             var straightPart = set.Straight;
             var rampPart = set.Ramp;
-            float radius = Vector3.Distance(root.position, planetCentre);
             float s = SpaceElevatorModel.Scale;
-            Vector3 j1 = unyaw * straightPart.localPosition;
             var straightInfo = straightPart.GetComponent<ModelPart>();
             float length = straightInfo && straightInfo.Length > 0 ? straightInfo.Length : 8 * s;
-            Vector3 rampVector = new Vector3(0, -3.6f, 10.4f) * s;
-            float Beta(Vector3 p) => Mathf.Atan2(p.z, p.y + radius);
-            float lo = -.2f, hi = .6f;
-            Vector3 j2 = j1, end = j1;
-            float p1 = 0, p2 = 0;
-            void Run(float extra)
+            // The ramp lip is ~0.6 m thick (model scale 1): its underside sinks 0.4 m so the walking surface meets the
+            // ground flush.
+            var geometry = new BridgeGeometry(unyaw * straightPart.localPosition, length, new Vector3(0, -3.6f, 10.4f) * s,
+                Vector3.Distance(root.position, planetCentre), .4f * s);
+            var layout = BridgePlanner.Plan(geometry, set.frameProbe);
+            set.Geometry = geometry;
+            set.Fit = layout.Fit;
+            set.Hinge = set.ToWorld(geometry.Hinge);
+            bool laid = layout.Laid;
+            Show(straightPart, laid);
+            Show(rampPart, laid);
+            if (!laid)
             {
-                p1 = Mathf.Clamp(Beta(j1) + extra, -.35f, .35f);
-                j2 = j1 + Quaternion.Euler(p1 * Mathf.Rad2Deg, 0, 0) * new Vector3(0, 0, length);
-                p2 = Mathf.Clamp(Beta(j2) + extra, p1 - .35f, p1 + .35f);
-                end = j2 + Quaternion.Euler(p2 * Mathf.Rad2Deg, 0, 0) * rampVector;
+                Show(set.Support, false);
+                Show(set.ExtraSupport, false);
+                set.Foot = set.Hinge;
+                set.DownPitch = 0;
+                return;
             }
-            float Clearance()
-            {
-                Vector3 world = root.TransformPoint(yaw * end);
-                var ground = groundBelow(world);
-                if (ground == null) return 1;
-                // The ramp lip is ~0.6 m thick (model scale 1): its underside sinks 0.4 m so the walking surface meets the
-                // ground flush.
-                return Vector3.Distance(world, planetCentre) - Vector3.Distance(ground.Value, planetCentre) + .4f * s;
-            }
-            for (int i = 0; i < 40; i++)
-            {
-                float mid = (lo + hi) * .5f;
-                Run(mid);
-                if (Clearance() > 0) lo = mid; else hi = mid;
-            }
-            Run((lo + hi) * .5f);
-            set.DownPitch = p2 * Mathf.Rad2Deg;
+            set.DownPitch = layout.RampPitch * Mathf.Rad2Deg;
             // Model parts of the rear ramp carry the yaw in their meshes (rotation 0): pitch about the ramp's own axis.
-            straightPart.localRotation = yaw * Quaternion.Euler(p1 * Mathf.Rad2Deg, 0, 0) * unyaw;
-            rampPart.localPosition = yaw * j2;
-            rampPart.localRotation = yaw * Quaternion.Euler(p2 * Mathf.Rad2Deg, 0, 0) * unyaw;
-            set.Foot = root.TransformPoint(yaw * end);
-            if (set.Support) StandSupport(set.Support, set.Support, yaw * j2, planetCentre, groundBelow);
+            straightPart.localRotation = yaw * Quaternion.Euler(layout.StraightPitch * Mathf.Rad2Deg, 0, 0) * unyaw;
+            rampPart.localPosition = yaw * layout.SecondHinge;
+            rampPart.localRotation = yaw * Quaternion.Euler(layout.RampPitch * Mathf.Rad2Deg, 0, 0) * unyaw;
+            set.Foot = set.ToWorld(layout.Foot);
+            if (set.Support) StandSupport(set.Support, set.Support, yaw * layout.SecondHinge, planetCentre, layout.SecondHingeHeight);
             // A second support under the first hinge when the connector end hangs high above the ground.
-            Vector3 hinge = root.TransformPoint(yaw * j1);
-            var below = groundBelow(hinge);
-            if (set.Support && below != null && Vector3.Distance(hinge, below.Value) > 1.2f)
+            float? hingeHeight = layout.FirstHingeHeight;
+            if (set.Support && hingeHeight is float h && h > ExtraSupportHeight && h <= SupportReach)
             {
                 if (!set.ExtraSupport)
                 {
@@ -446,8 +459,14 @@ namespace PlanetHarvest.Logistics
                     // The copy shows the full-detail mesh only; LOD children of the original stay with the LODGroup.
                     foreach (Transform child in set.ExtraSupport.Cast()) if (child.name.Contains("_LOD")) UnityEngine.Object.Destroy(child.gameObject);
                 }
-                StandSupport(set.ExtraSupport, set.Support, yaw * j1, planetCentre, groundBelow);
+                StandSupport(set.ExtraSupport, set.Support, yaw * geometry.Hinge, planetCentre, hingeHeight);
             }
+            else Show(set.ExtraSupport, false);
+        }
+
+        private static void Show(Transform part, bool shown)
+        {
+            if (part && part.gameObject.activeSelf != shown) part.gameObject.SetActive(shown);
         }
 
         /// <summary>
@@ -484,17 +503,21 @@ namespace PlanetHarvest.Logistics
             foreach (var (_, inner, _, _) in legs) if (inner) into.Add(inner.position);
         }
 
-        private void StandSupport(Transform leg, Transform model, Vector3 hinge, Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow)
+        /// <summary>
+        /// Stands a support radially under a hinge on the measured ground (radial height, sinks 0.25 m into it). Without
+        /// ground within <see cref="SupportReach"/>, or with the hinge itself in the ground, the support is hidden.
+        /// </summary>
+        private void StandSupport(Transform leg, Transform model, Vector3 hinge, Vector3 planetCentre, float? height)
         {
+            if (height is not float h || h < 0 || h > SupportReach) { Show(leg, false); return; }
+            Show(leg, true);
             Vector3 world = root.TransformPoint(hinge);
             Vector3 up = (world - planetCentre).normalized;
             leg.position = world;
             leg.rotation = Quaternion.FromToRotation(root.up, up) * root.rotation;
             var info = model.GetComponent<ModelPart>();
             float reach = info ? -info.Bounds.min.y : 4.6f;
-            var ground = groundBelow(world);
-            float needed = ground != null ? Vector3.Distance(world, ground.Value) + .25f : reach;
-            leg.localScale = new Vector3(1, Mathf.Max(.2f, needed / Mathf.Max(.01f, reach)), 1);
+            leg.localScale = new Vector3(1, Mathf.Max(.2f, (h + .25f) / Mathf.Max(.01f, reach)), 1);
         }
     }
 

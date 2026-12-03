@@ -27,7 +27,15 @@ namespace PlanetHarvest.Core
         public const string HarbourSwitch = "-ph-benchmark-harbor";
         /// <summary>Visual overhaul (QA-008): at the rim of the developer showcase pit with the bucket-wheel excavator.</summary>
         public const string PitSwitch = "-ph-benchmark-pit";
-        private static bool aboard, inventory, tunnel, onBase, harbour, pit;
+        /// <summary>Endgame (QA-008): the leviathan swims a circle 15 m deep with its maw open (autopilot, real simulation).</summary>
+        public const string LeviathanSwitch = "-ph-benchmark-leviathan";
+        /// <summary>Endgame (QA-008): a singularity of radius 16 m every 8 s, thrown from a meadow 60 m from the base.</summary>
+        public const string SingularitySwitch = "-ph-benchmark-singularity";
+        private const float ThrowInterval = 8, SinkSeconds = 2.5f;
+        private static bool aboard, inventory, tunnel, onBase, harbour, pit, leviathan, singularity;
+        private float nextThrow, schedulerTotalMs, schedulerWorstMs;
+        private long startMined, startDelivered;
+        private int throws;
         private float loadSeconds, firstFrames;
         private int warmFrames;
         private const float WarmUp = 5, Duration = 20, DigInterval = .15f;
@@ -48,7 +56,10 @@ namespace PlanetHarvest.Core
             onBase = System.Array.Exists(args, a => a == BaseSwitch);
             harbour = System.Array.Exists(args, a => a == HarbourSwitch);
             pit = System.Array.Exists(args, a => a == PitSwitch);
-            if (!aboard && !inventory && !tunnel && !onBase && !harbour && !pit && !System.Array.Exists(args, a => a == Switch)) return;
+            leviathan = System.Array.Exists(args, a => a == LeviathanSwitch);
+            singularity = System.Array.Exists(args, a => a == SingularitySwitch);
+            if (!aboard && !inventory && !tunnel && !onBase && !harbour && !pit && !leviathan && !singularity &&
+                !System.Array.Exists(args, a => a == Switch)) return;
             DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
         }
 
@@ -96,6 +107,7 @@ namespace PlanetHarvest.Core
                     mining.Place(Station.CrewLocation.Planet, mining.Planet.transform.TransformPoint(local),
                         Quaternion.LookRotation(mining.Planet.transform.TransformDirection(frame * Vector3.forward), mining.Planet.transform.TransformDirection(up)));
                 }
+                if (leviathan || singularity) PrepareEndgame();
                 sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
             }
             if (inventory) { if (mining.Menu != FieldMenu.Inventory) mining.OpenMenu(FieldMenu.Inventory); }
@@ -107,15 +119,63 @@ namespace PlanetHarvest.Core
             {
                 startRebuilds = mining.Planet.MeshRebuilds;
                 startRebuildMs = mining.Planet.RebuildMilliseconds;
+                startMined = mining.Excavations.TotalMined;
+                startDelivered = mining.Elevator.Freight.TotalDelivered;
             }
+            if (elapsed >= WarmUp && warmFrames > 30)
+            {
+                double ms = mining.Excavations.LastFrameMs;
+                schedulerTotalMs += (float)ms;
+                schedulerWorstMs = Mathf.Max(schedulerWorstMs, (float)ms);
+            }
+            if (leviathan) DriveLeviathan(elapsed);
+            if (singularity && elapsed >= 1 && Time.unscaledTime >= nextThrow) Throw();
             // The first frames after loading (shader and mesh upload) are startup, not frame time: reported separately.
             warmFrames++;
             if (warmFrames <= 3) firstFrames = Mathf.Max(firstFrames, Time.unscaledDeltaTime);
             if (warmFrames <= 30) started = Time.unscaledTime;
             if (elapsed >= WarmUp && warmFrames > 30) frames.Add(Time.unscaledDeltaTime * 1000);
             // The overhaul scenes measure the look, not digging next to the spawn.
-            if (!harbour && !pit && Time.unscaledTime >= nextDig) Dig();
+            if (!harbour && !pit && !leviathan && !singularity && Time.unscaledTime >= nextDig) Dig();
             if (elapsed >= WarmUp + Duration) Finish();
+        }
+
+        /// <summary>Meadow 60 m from the base (10° on the r 340 m world), looking away from it.</summary>
+        private void PrepareEndgame()
+        {
+            var planet = mining.Planet;
+            Vector3 spawn = planet.Earth.SpawnDirection;
+            Vector3 n = (Quaternion.AngleAxis(10, Vector3.right) * spawn).normalized;
+            Vector3 up = planet.transform.TransformDirection(n);
+            Vector3 away = Vector3.ProjectOnPlane(planet.transform.TransformDirection(n - spawn), up).normalized;
+            Vector3 ground = planet.transform.TransformPoint(n * planet.Earth.SurfaceRadius(n));
+            mining.Place(Station.CrewLocation.Planet, ground + up * 1.2f, Quaternion.LookRotation(away, up));
+            if (!leviathan) return;
+            var kind = Vehicles.VehicleKind.Leviathan;
+            mining.Vehicles.SetOwned(kind, true);
+            mining.Vehicles.SetPose(kind, ground + away * 20, Quaternion.LookRotation(away, up));
+            if (!mining.Vehicles.TryMount(kind, mining.RiderId, ground + away * 20)) Debug.LogWarning("[Benchmark] leviathan mount failed");
+        }
+
+        /// <summary>Sink for the first seconds, then swim a wide circle with the maw open.</summary>
+        private void DriveLeviathan(float elapsed)
+        {
+            var driver = mining.Vehicles.Driver(Vehicles.VehicleKind.Leviathan);
+            if (!driver) return;
+            bool sinking = elapsed < SinkSeconds;
+            driver.Autopilot(sinking ? new Vector3(0, 0, -1) : new Vector3(.15f, 1, 0), !sinking);
+        }
+
+        /// <summary>A singularity of radius 16 m, thrown forward and slightly down; the view turns between throws.</summary>
+        private void Throw()
+        {
+            nextThrow = Time.unscaledTime + ThrowInterval;
+            var view = Camera.main;
+            if (!view) return;
+            Vector3 up = (mining.transform.position - mining.Planet.transform.position).normalized;
+            Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward, up).normalized;
+            Vector3 aim = Quaternion.AngleAxis(20, Vector3.Cross(up, forward)) * forward;
+            if (SingularityCharge.Launch(mining, view.transform.position + forward, SingularityCharge.ThrowVelocity(aim, up), 16, sink) != null) throws++;
         }
 
         /// <summary>Removes a small sphere of cells on a ring around the spawn, like a player drilling.</summary>
@@ -157,19 +217,42 @@ namespace PlanetHarvest.Core
             text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
-            text.AppendLine($"Ort: {(aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : harbour ? "Hafen (Kai, Türme, Wasser, 3D-Gras)" : pit ? "Schaugrube mit Schaufelradbagger" : "Planetenoberfläche")}");
+            text.AppendLine($"Ort: {(leviathan ? "Leviathan, schwimmt mit offenem Schlund (r 16 m) im Kreis" : singularity ? "Wiese 60 m vor der Basis, Singularität r 16 m alle 8 s" : aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : harbour ? "Hafen (Kai, Türme, Wasser, 3D-Gras)" : pit ? "Schaugrube mit Schaufelradbagger" : "Planetenoberfläche")}");
             text.AppendLine($"Laden bis Szene: {loadSeconds.ToString("F1", c)} s · längster der ersten Frames {firstFrames.ToString("F1", c)} s · Speicher (Unity) {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB · " +
                 $"Chunks mit Daten {mining.Planet.Data.SampledChunks} · Planet {mining.Planet.Data.InitialCount} Zellen");
-            text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m).");
+            text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, " + (leviathan
+                ? $"Leviathan sinkt {SinkSeconds.ToString(c)} s und frisst dann im Kreis (Autopilot, echte Simulation)."
+                : singularity ? $"alle {ThrowInterval:0} s eine Singularität (r 16 m) nach vorn und 20° abwärts."
+                : $"alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m)."));
             text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +
                 $"Median {Pct(.5f).ToString("F2", c)} · P95 {Pct(.95f).ToString("F2", c)} · P99 {Pct(.99f).ToString("F2", c)} · Max {Pct(1).ToString("F2", c)} ms");
             text.AppendLine($"Frames über 16,7 ms: {sorted.FindAll(f => f > 1000f / 60).Count}");
+            int measured = Mathf.Max(1, frames.Count);
+            text.AppendLine($"Scheduler: {(mining.Excavations.TotalMined - startMined)} Zellen in der Messung · Mittel {(schedulerTotalMs / measured).ToString("F2", c)} ms · " +
+                $"Max {schedulerWorstMs.ToString("F2", c)} ms je Frame · in den Orbit {(mining.Elevator.Freight.TotalDelivered - startDelivered) / HarvestInventory.CubicMetre} m³ · Würfe {throws}");
+            text.AppendLine(SaveSize());
             text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
-            string path = Path.Combine(Application.persistentDataPath, aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
+            string path = Path.Combine(Application.persistentDataPath, leviathan ? "benchmark-leviathan.txt" : singularity ? "benchmark-singularity.txt" : aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
                 : tunnel ? "benchmark-tunnel.txt" : onBase ? "benchmark-base.txt" : harbour ? "benchmark-harbor.txt" : pit ? "benchmark-pit.txt" : "benchmark.txt");
             File.WriteAllText(path, text.ToString());
             Debug.Log("[Benchmark] " + text);
             Application.Quit();
+        }
+
+        /// <summary>Endgame scenarios: size and time of a full save after the mass excavation (written next to the report, then deleted).</summary>
+        private string SaveSize()
+        {
+            if (!leviathan && !singularity) return "";
+            string file = Path.Combine(Application.temporaryCachePath, "benchmark-save.json.gz");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                mining.Crew.Save(file);
+                long bytes = new FileInfo(file).Length;
+                return $"Spielstand: {bytes / 1024} KB in {clock.ElapsedMilliseconds} ms · abgebaute Zellen gesamt {mining.Planet.Data.RemovedCount}";
+            }
+            catch (System.Exception e) { return "Spielstand: Fehler " + e.Message; }
+            finally { foreach (var left in Directory.GetFiles(Application.temporaryCachePath, "benchmark-save*")) File.Delete(left); }
         }
     }
 }

@@ -171,7 +171,7 @@ namespace PlanetHarvest.Tests
             tools.Restore(MiningTools.AllOwned, MiningTool.Drill);
             Hotbar.Compose(tools, stock, true, true, true, entries);
             Assert.AreEqual(Hotbar.MaxSlots, entries.Count);
-            Assert.AreEqual(HotbarKind.Consumable, entries[MiningTools.Count + 1].Kind);
+            Assert.AreEqual(HotbarKind.Consumable, entries[Hotbar.MaxToolSlots + 1].Kind, "after the tool tiles and the build tool");
             Assert.AreEqual(BuildChoice.Beam, entries[Hotbar.MaxSlots - 1].Building);
             // Without consumables the bar is unchanged.
             Hotbar.Compose(tools, true, true, true, entries);

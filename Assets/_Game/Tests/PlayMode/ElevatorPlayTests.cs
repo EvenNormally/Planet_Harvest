@@ -56,7 +56,8 @@ namespace PlanetHarvest.Tests
                 Assert.That(GroundBelow(miner, ramp.Foot, out _), Is.InRange(-.7f, .1f), $"{ramp.Prefix}: foot on (slightly in) the ground");
                 foreach (var support in new[] { ramp.Support, ramp.ExtraSupport })
                 {
-                    if (!support) continue;
+                    // Hidden supports (hinge low over the ground or no ground in reach) carry nothing.
+                    if (!support || !support.gameObject.activeSelf) continue;
                     var info = ramp.Support.GetComponent<Art.ModelPart>();
                     Vector3 bottom = support.TransformPoint(Vector3.up * info.Bounds.min.y);
                     float gap = GroundBelow(miner, bottom, out _);

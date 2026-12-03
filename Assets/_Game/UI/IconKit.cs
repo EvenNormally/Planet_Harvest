@@ -7,7 +7,9 @@ namespace PlanetHarvest.UI
     /// <summary>Flat cartoon icons, deliberately not copies of the 3D models (see Paket 5).</summary>
     public enum Icon
     {
-        Credits, Gem, Drill, Laser, Glove, Trunk, Plasma, Rotor, Radius, Speed, Backpack, Bike, Hauler, Machine, Teleport, Lock, Star, Dynamite
+        Credits, Gem, Drill, Laser, Glove, Trunk, Plasma, Rotor, Radius, Speed, Backpack, Bike, Hauler, Machine, Teleport, Lock, Star, Dynamite,
+        // Alien tools and vehicles
+        Fork, Lash, Grapple, Splitter, Swarm, Singularity, Collector, Crawler, Leviathan
     }
 
     /// <summary>
@@ -77,6 +79,11 @@ namespace PlanetHarvest.UI
             Icon.Hauler => new Color32(200, 160, 255, 255), Icon.Machine => new Color32(255, 180, 80, 255),
             Icon.Teleport => new Color32(180, 120, 255, 255), Icon.Lock => new Color32(170, 176, 210, 255),
             Icon.Dynamite => new Color32(235, 64, 52, 255),
+            Icon.Fork => new Color32(64, 232, 220, 255), Icon.Lash => new Color32(255, 70, 200, 255),
+            Icon.Grapple => new Color32(160, 110, 255, 255), Icon.Splitter => new Color32(120, 255, 190, 255),
+            Icon.Swarm => new Color32(200, 255, 80, 255), Icon.Singularity => new Color32(124, 104, 196, 255),
+            Icon.Collector => new Color32(90, 220, 255, 255), Icon.Crawler => new Color32(250, 120, 230, 255),
+            Icon.Leviathan => new Color32(255, 130, 60, 255),
             _ => new Color32(255, 230, 120, 255)
         };
 
@@ -192,6 +199,58 @@ namespace PlanetHarvest.UI
                     float fuse = Box(q, new Vector2(.2f, .58f), new Vector2(.04f, .16f), .03f);
                     return Union(Union(sticks, fuse), Circle(q, new Vector2(.24f, .8f), .12f));
                 }
+                case Icon.Fork:
+                {
+                    // Two floating tines over a stem, a sound ring between them.
+                    float tines = Union(Box(p, new Vector2(-.3f, .3f), new Vector2(.1f, .45f), .1f), Box(p, new Vector2(.3f, .3f), new Vector2(.1f, .45f), .1f));
+                    float stem = Box(p, new Vector2(0, -.55f), new Vector2(.12f, .3f), .1f);
+                    return Union(Union(tines, stem), Cut(Circle(p, new Vector2(0, -.12f), .3f), Circle(p, new Vector2(0, -.12f), .17f)));
+                }
+                case Icon.Lash:
+                {
+                    // Two crystal nodes joined by a curved thread.
+                    float a = Polygon(p, new Vector2(-.62f, -.82f), new Vector2(-.4f, -.5f), new Vector2(-.62f, -.18f), new Vector2(-.84f, -.5f));
+                    float b = Polygon(p, new Vector2(.62f, .18f), new Vector2(.84f, .5f), new Vector2(.62f, .82f), new Vector2(.4f, .5f));
+                    float arc = Mathf.Abs(Circle(p, new Vector2(.35f, -.55f), .95f)) - .07f;
+                    return Union(Union(a, b), Mathf.Max(arc, Box(p, Vector2.zero, new Vector2(.62f, .62f))));
+                }
+                case Icon.Grapple:
+                    // Lens ring with a plug rising out of it.
+                    return Union(Cut(Box(p, new Vector2(0, -.45f), new Vector2(.75f, .22f), .2f), Box(p, new Vector2(0, -.45f), new Vector2(.42f, .08f), .06f)),
+                        Box(p, new Vector2(0, .32f), new Vector2(.26f, .4f), .12f));
+                case Icon.Splitter:
+                {
+                    // Opened shells around a hollow tube.
+                    float shells = Union(Polygon(p, new Vector2(-.85f, 0), new Vector2(-.3f, .75f), new Vector2(-.3f, -.75f)),
+                        Polygon(p, new Vector2(.85f, 0), new Vector2(.3f, -.75f), new Vector2(.3f, .75f)));
+                    return Union(shells, Cut(Circle(p, Vector2.zero, .26f), Circle(p, Vector2.zero, .12f)));
+                }
+                case Icon.Swarm:
+                {
+                    float d = Circle(p, new Vector2(-.4f, .35f), .2f);
+                    d = Union(d, Circle(p, new Vector2(.35f, .45f), .16f));
+                    d = Union(d, Circle(p, new Vector2(0, -.05f), .26f));
+                    d = Union(d, Circle(p, new Vector2(-.45f, -.45f), .14f));
+                    return Union(d, Circle(p, new Vector2(.45f, -.35f), .2f));
+                }
+                case Icon.Singularity:
+                    // Dark core with a wide accretion rim.
+                    return Union(Circle(p, Vector2.zero, .34f), Cut(Box(Rotate(p, 20), Vector2.zero, new Vector2(.88f, .14f), .14f), Circle(p, Vector2.zero, .44f)));
+                case Icon.Collector:
+                    // Ray-shaped glider with a collecting lens.
+                    return Cut(Polygon(p, new Vector2(-.9f, -.1f), new Vector2(0, .55f), new Vector2(.9f, -.1f), new Vector2(0, -.4f)),
+                        Circle(p, new Vector2(0, .02f), .16f));
+                case Icon.Crawler:
+                {
+                    float shell = Polygon(p, new Vector2(-.6f, -.1f), new Vector2(-.25f, .5f), new Vector2(.25f, .5f), new Vector2(.6f, -.1f), new Vector2(0, -.25f));
+                    float legs = Union(Box(Rotate(p - new Vector2(-.55f, -.45f), -30), Vector2.zero, new Vector2(.06f, .25f), .05f),
+                        Box(Rotate(p - new Vector2(.55f, -.45f), 30), Vector2.zero, new Vector2(.06f, .25f), .05f));
+                    return Union(Union(shell, legs), Box(p, new Vector2(0, -.55f), new Vector2(.06f, .25f), .05f));
+                }
+                case Icon.Leviathan:
+                    // Long body with a ringed maw.
+                    return Union(Cut(Circle(p, new Vector2(.42f, 0), .45f), Circle(p, new Vector2(.42f, 0), .24f)),
+                        Box(p, new Vector2(-.3f, 0), new Vector2(.5f, .26f), .24f));
                 case Icon.Lock:
                     return Union(Box(p, new Vector2(0, -.25f), new Vector2(.55f, .42f), .14f), Cut(Circle(p, new Vector2(0, .3f), .4f), Circle(p, new Vector2(0, .3f), .22f)));
                 default:

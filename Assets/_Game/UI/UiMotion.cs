@@ -115,6 +115,8 @@ namespace PlanetHarvest.UI
     {
         private float amount;
         public void Play(float strength = 1) => amount = strength;
+        /// <summary>Remaining strength of the running punch, 0 when at rest.</summary>
+        public float Amount => amount;
 
         private void Update()
         {

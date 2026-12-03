@@ -147,6 +147,105 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(mining.Finale.AftermathShown);
         }
 
+        /// <summary>
+        /// Finale feeling (ENTSCHEIDUNGEN.md #126): a crossed quota threshold brings the elevator's toast with the missing
+        /// planetary mass, from 95 % on with a view shake; a visible jump makes the planet gauge pulse; a loaded world only
+        /// reseeds. The quota is fed in directly: mining half a planet in a test would take hours.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ElevatorCommentsQuotaThresholdsWithToastShakeAndPulse()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return new WaitForSeconds(.4f);
+            var mining = Object.FindFirstObjectByType<EarthMining>();
+            var hud = mining.GetComponent<EarthHud>();
+            var view = Camera.main.transform;
+            try
+            {
+                Assert.Less(mining.MinedFraction, .25, "Fresh planet.");
+                // Within one frame: the HUD's own refresh (LateUpdate) cannot step in between.
+                hud.ObserveQuota(mining.MinedFraction);
+                hud.ObserveQuota(.5001);
+                Assert.IsTrue(hud.Toasts.Holds(Comment(1, .5001)), "One comment, the highest threshold crossed (50 %).");
+                Assert.IsFalse(hud.Toasts.Holds(Comment(0, .5001)));
+                Assert.IsFalse(ViewShake.Active, "No shake before the final stretch.");
+                Assert.Greater(hud.QuotaPulse, 0, "The quota jumped visibly.");
+
+                var rest = view.localPosition;
+                hud.ObserveQuota(.5001);
+                hud.ObserveQuota(.9501);
+                Assert.IsTrue(hud.Toasts.Holds(Comment(4, .9501)));
+                Assert.IsTrue(ViewShake.Active, "From 95 % on the view shakes.");
+                bool moved = false;
+                for (int i = 0; i < 10; i++)
+                {
+                    yield return null;
+                    moved |= view.localPosition != rest;
+                }
+                Assert.IsTrue(moved, "The camera actually shook.");
+                float settle = Time.realtimeSinceStartup + 3;
+                while (ViewShake.Active && Time.realtimeSinceStartup < settle) yield return null;
+                yield return null;
+                Assert.AreEqual(rest, view.localPosition, "The view is back at rest after the shake.");
+
+                // A loaded or joined world: the quota may jump (here from the fresh planet to 99 %), the elevator stays quiet.
+                mining.RestoreFinale(false);
+                hud.ObserveQuota(.99);
+                Assert.IsFalse(hud.Toasts.Holds(Comment(6, .99)), "A loaded world only reseeds the quota watch.");
+                Assert.IsFalse(ViewShake.Active);
+                // Afterwards the watch runs normally again from the reseeded value.
+                hud.ObserveQuota(.9949);
+                Assert.IsTrue(hud.Toasts.Holds(Comment(8, .9949)));
+            }
+            finally { ViewShake.Restore(); }
+        }
+
+        /// <summary>
+        /// A rig that places the camera itself every frame (the vehicle seat's third-person boom) keeps it: the shake sits
+        /// on top of the rig's pose, and when the rig puts the camera home (dismount) it stays there after the shake.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ViewShakeLeavesARigPlacedCameraWhereTheRigPutIt()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var holder = new GameObject("Testrig");
+            var camera = new GameObject("Testkamera").AddComponent<Camera>();
+            camera.enabled = false;
+            camera.transform.SetParent(holder.transform, false);
+            var view = camera.transform;
+            try
+            {
+                var home = new Vector3(0, .7f, 0);
+                view.localPosition = home;
+                ViewShake.Start(camera, view.position, 10, .3f, .4f);
+                float maxOffset = 0;
+                for (int i = 0; i < 12; i++)
+                {
+                    var boom = new Vector3(0, 2, -10 - i * .1f);
+                    view.localPosition = boom; // the rig, in this frame's Update/LateUpdate before the late shake tick
+                    yield return null;
+                    maxOffset = Mathf.Max(maxOffset, (view.localPosition - boom).magnitude);
+                    Assert.Less((view.localPosition - boom).magnitude, .61f, "The shake sits on the rig's pose of this frame.");
+                }
+                Assert.Greater(maxOffset, 0, "The shake is visible on top of the rig.");
+                view.localPosition = home; // dismount: the rig puts the camera home and stops writing
+                float settle = Time.realtimeSinceStartup + 3;
+                while (ViewShake.Active && Time.realtimeSinceStartup < settle) yield return null;
+                yield return null;
+                yield return null;
+                Assert.AreEqual(home, view.localPosition, "The end of the shake does not pull the camera back onto the boom.");
+            }
+            finally
+            {
+                ViewShake.Restore();
+                Object.Destroy(holder);
+            }
+        }
+
+        private static string Comment(int index, double mined) => Localization.Format("finale.commentLine",
+            Localization.Text(Progression.FinaleCommentary.Key(index)), Progression.FinaleCommentary.MissingPercent(mined));
+
         private static IEnumerator Press(Keyboard keyboard, Key key)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));

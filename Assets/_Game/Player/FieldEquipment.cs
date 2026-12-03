@@ -41,6 +41,13 @@ namespace PlanetHarvest.Player
             (GameModel.SuctionTrunk, .95f, new[] { "Duese" }),
             (GameModel.PlasmaDrill, .85f, new[] { "Spindel" }),
             (GameModel.TwinRotorDrill, .85f, new[] { "Spindel_L", "Spindel_R" }),
+            // Alien tools: floating rings and lenses turn instead of spindles (Art Bible „Alien-Tech“).
+            (GameModel.AlienResonanceFork, 1f, new[] { "Ring" }),
+            (GameModel.AlienPlasmaLash, 1f, new[] { "Ring" }),
+            (GameModel.AlienGravityGrapple, 1f, new[] { "Ring" }),
+            (GameModel.AlienPhaseSplitter, 1f, new[] { "Ring" }),
+            (GameModel.AlienNaniteHive, 1f, new[] { "Ring" }),
+            (GameModel.AlienSingularityLauncher, 1f, new[] { "Ring" }),
         };
         private GameObject scanner, dynamite;
         private float scannerUntil;

@@ -24,6 +24,14 @@ namespace PlanetHarvest.UI
         public string Current => panel && panel.gameObject.activeSelf ? current : null;
         public int Pending => queue.Count;
 
+        /// <summary>True if <paramref name="text"/> is on screen or waiting in the queue.</summary>
+        public bool Holds(string text)
+        {
+            if (Current == text) return true;
+            foreach (var (queued, _) in queue) if (queued == text) return true;
+            return false;
+        }
+
         public static Toaster Create(RectTransform root, TMP_FontAsset font)
         {
             var host = new GameObject("Meldungen", typeof(RectTransform)).AddComponent<Toaster>();

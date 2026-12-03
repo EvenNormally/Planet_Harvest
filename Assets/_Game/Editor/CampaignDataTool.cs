@@ -7,9 +7,9 @@ using UnityEngine;
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Creates the data of the Raumstation-Hub round once and idempotently: material definitions for gold, titanium,
-    /// alien alloy and core material (ids 10-13) and the first contracts of act 4 (Industrielle Expansion).
-    /// Existing entries are never changed; only missing ones are appended.
+    /// Creates the campaign data once and idempotently: material definitions for gold, titanium, alien alloy and core
+    /// material (ids 10-13), the contracts of act 4 (Industrielle Expansion) and acts 5 and 6 (alien tech and endgame,
+    /// ENTSCHEIDUNGEN.md #124). Existing entries are never changed; only missing ones are appended in this order.
     /// </summary>
     public static class CampaignDataTool
     {
@@ -31,7 +31,22 @@ namespace PlanetHarvest.Editor
             ("industriehalle", "Industriehalle", 180, new[] { (MaterialId.Titanium, 12), (MaterialId.IronOre, 10), (MaterialId.CopperOre, 6) }),
         };
 
-        [MenuItem("Planet Harvest/Daten/Rohstoffe 10-13 und Akt 4 anlegen")]
+        // Volumes fit the logistics tiers (LogisticsTiers): act 5 ships 100× and act 6 250× the base container per trip.
+        private static readonly (string id, string title, int bonus, (MaterialId material, int volume)[] needs)[] Act5 =
+        {
+            ("goldkontakte", "Goldkontakte", 400, new[] { (MaterialId.Gold, 300), (MaterialId.CopperOre, 1500) }),
+            ("alienlegierung", "Alien-Legierung", 600, new[] { (MaterialId.AlienAlloy, 500), (MaterialId.Titanium, 1500) }),
+            ("orbitalring", "Orbitalring", 900, new[] { (MaterialId.Stone, 60000), (MaterialId.IronOre, 8000), (MaterialId.Titanium, 3000) }),
+        };
+
+        private static readonly (string id, string title, int bonus, (MaterialId material, int volume)[] needs)[] Act6 =
+        {
+            ("kernbohrung", "Kernbohrung", 1500, new[] { (MaterialId.CoreMaterial, 200), (MaterialId.AlienAlloy, 600) }),
+            ("planetenschale", "Planetenschale", 2500, new[] { (MaterialId.Stone, 400000), (MaterialId.Soil, 150000) }),
+            ("letzte_lieferung", "Letzte Lieferung", 5000, new[] { (MaterialId.CoreMaterial, 3000), (MaterialId.Gold, 2000), (MaterialId.Crystal, 1200) }),
+        };
+
+        [MenuItem("Planet Harvest/Daten/Rohstoffe 10-13 und Akte 4 bis 6 anlegen")]
         public static void Run()
         {
             var set = AssetDatabase.LoadAssetAtPath<ElevatorContractSet>(ContractPath);
@@ -61,7 +76,17 @@ namespace PlanetHarvest.Editor
                 list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = definition;
             }
             var contracts = so.FindProperty("contracts");
-            foreach (var c in Act4)
+            Append(contracts, Act4, "Akt 4");
+            Append(contracts, Act5, "Akt 5");
+            Append(contracts, Act6, "Akt 6");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void Append(SerializedProperty contracts, (string id, string title, int bonus, (MaterialId material, int volume)[] needs)[] act, string actName)
+        {
+            foreach (var c in act)
             {
                 bool exists = Enumerable.Range(0, contracts.arraySize)
                     .Any(i => contracts.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == c.id);
@@ -70,7 +95,7 @@ namespace PlanetHarvest.Editor
                 var entry = contracts.GetArrayElementAtIndex(contracts.arraySize - 1);
                 entry.FindPropertyRelative("id").stringValue = c.id;
                 entry.FindPropertyRelative("title").stringValue = c.title;
-                entry.FindPropertyRelative("act").stringValue = "Akt 4";
+                entry.FindPropertyRelative("act").stringValue = actName;
                 entry.FindPropertyRelative("bonusCredits").intValue = c.bonus;
                 var needs = entry.FindPropertyRelative("requirements");
                 needs.arraySize = c.needs.Length;
@@ -80,9 +105,6 @@ namespace PlanetHarvest.Editor
                     needs.GetArrayElementAtIndex(i).FindPropertyRelative("cubicMetres").intValue = c.needs[i].volume;
                 }
             }
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(set);
-            AssetDatabase.SaveAssets();
         }
     }
 }

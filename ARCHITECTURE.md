@@ -25,6 +25,14 @@ verloren noch werden sie doppelt gezählt. Der Bonus eines Auftrags wird genau e
 speichert dafür die Zahl bereits vergüteter Aufträge. Volumen-Credits werden kumulativ und ganzzahlig
 (Tausendstel-Credits) abgerundet, sodass Teillieferungen denselben Betrag wie volle Container ergeben.
 
+**Logistikstufen** (`Progression/LogisticsTiers`, ENTSCHEIDUNGEN.md #124): Mit jedem abgeschlossenen Akt wachsen alle
+Lift-Container und damit die Kabinenladung je Fahrt (Faktor 1 / 4 / 10 / 25 / 100 / 250 nach 0 / 4 / 6 / 9 / 12 / 15
+Aufträgen). Die Stufe folgt allein aus den Lieferungen, Spielstand und Gast brauchen kein eigenes Feld; die
+Spielstandprüfung misst Container und Kabine gegen die Stufe ihrer Lieferungen. Werkzeuge, die direkt in den Orbit
+liefern (Dynamit-Überlauf, Singularität, `ExcavationScheduler.DeliverAll`), zählen für Aufträge, Bonus und Quote, zahlen
+aber keine Volumen-Credits (`DeliverDirect(…, volumeCredits: false)`); der Ankerpfeiler beim Absenken zahlt weiter wie
+eine Kabine.
+
 `PlanetProgress` misst die globale Quote als Orbitvolumen relativ zum ursprünglichen festen Planetenvolumen
 und weist Kabine (im Flug), Lift-Container und Rucksäcke getrennt aus. Das HUD zeigt Auftrag, Teilmengen,
 Orbitquote und die getrennten Mengen.
@@ -199,6 +207,13 @@ eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu` (Terminal), `Ban
 - **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) → `EarthMining.StartFinale` → Paket
   `finale` an den Gast, `UI/FinaleCutscene` nach `Progression/FinaleSequence`, danach `EndingScreen`. Flag `finaleDone`
   im Spielstand verhindert eine Wiederholung beim Laden.
+- **Weg zum Finale (#126):** `Progression/FinaleCommentary` (rein) legt Quotenschwellen (25 … 99,49 %), die fehlende
+  Planetenmasse bis 99,5 % und den sichtbaren Quotensprung (≥ 0,005 Prozentpunkte je HUD-Takt) fest. `EarthHud.ObserveQuota`
+  zeigt den Elevator-Kommentar als Toast, ab 95 % mit `ViewShake`, und lässt die Planetenanzeige pulsieren. Jede Maschine
+  rechnet aus ihrem eigenen Terrain, kein Netzpaket. `EarthMining.WorldLoads` (je voller Zustand: Laden, Beitritt,
+  zurück zu Solo) setzt die Beobachtung neu, statt den Sprung zu kommentieren. Der Leviathan-Schlund rumpelt
+  (`HeavyVehicleDriver`). `ViewShake` wird nur von `AlienToolFx` (Ausführungsreihenfolge 1000, nach den Kamera-Rigs)
+  getickt. Schreibt ein Rig die Kamera selbst, wird dessen Position die neue Ruhelage.
 
 ## Großmaschinen: Abbaufahrzeuge und Großroboter
 
@@ -239,7 +254,7 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   hinter dem Spieler werden freigegeben.
 - **Vergleich:** `Editor/VisualCompareRunner` rendert Presets aus `Docs/Art/Vergleich/ansichten.json` (Ortsrahmen oder
   Schaugrube `Core/ShowcaseScenario`, Entwicklersitzung) als `vorher`/`nachher` und setzt Streifen
-  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`.
+  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße.
 
 ## Weitere Entwicklungsrichtung
 

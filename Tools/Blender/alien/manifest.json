@@ -1,0 +1,152 @@
+{
+  "AlienTool_GravityGrapple": {
+    "notes": "Pfropfen r 2,2 m, Linsenring hebt Gestein heraus",
+    "parts": [
+      "Griff",
+      "Koerper",
+      "Ring"
+    ],
+    "size_m": [
+      0.235,
+      0.296,
+      0.372
+    ],
+    "triangles": 1420
+  },
+  "AlienTool_NaniteHive": {
+    "notes": "Ader, setzt einen Leuchtschwarm aus",
+    "parts": [
+      "Griff",
+      "Koerper",
+      "Ring"
+    ],
+    "size_m": [
+      0.254,
+      0.316,
+      0.388
+    ],
+    "triangles": 968
+  },
+  "AlienTool_PhaseSplitter": {
+    "notes": "Röhre r 3 m, Schalen klappen auf, Voxel zerfallen zu Partikeln",
+    "parts": [
+      "Griff",
+      "Koerper",
+      "Ring"
+    ],
+    "size_m": [
+      0.217,
+      0.304,
+      0.5
+    ],
+    "triangles": 1104
+  },
+  "AlienTool_PlasmaLash": {
+    "notes": "Graben 16 m, Plasmafaden zwischen zwei Kristallknoten",
+    "parts": [
+      "Griff",
+      "Knoten",
+      "Koerper",
+      "Ring"
+    ],
+    "size_m": [
+      0.203,
+      0.284,
+      0.425
+    ],
+    "triangles": 968
+  },
+  "AlienTool_ResonanceFork": {
+    "notes": "Kegel 9 m, Schallringe laufen entlang +Z",
+    "parts": [
+      "Griff",
+      "Koerper",
+      "Ring",
+      "Zinken"
+    ],
+    "size_m": [
+      0.146,
+      0.23,
+      0.673
+    ],
+    "triangles": 1236
+  },
+  "AlienTool_SingularityLauncher": {
+    "notes": "Krater 16 m, Mikro-Singularität wird geworfen",
+    "parts": [
+      "Griff",
+      "Koerper",
+      "Ring"
+    ],
+    "size_m": [
+      0.182,
+      0.299,
+      0.44
+    ],
+    "triangles": 1584
+  },
+  "AlienVehicle_CrystalCrawler": {
+    "notes": "Kristall-Krabbler: 6 Beine Bein0..5, Zersetzungsfeld vorn (Ring)",
+    "parts": [
+      "Bein0",
+      "Bein1",
+      "Bein2",
+      "Bein3",
+      "Bein4",
+      "Bein5",
+      "Panzer",
+      "Ring",
+      "Sitzpunkt"
+    ],
+    "size_m": [
+      8.986,
+      5.029,
+      8.862
+    ],
+    "triangles": 1260
+  },
+  "AlienVehicle_DriftCollector": {
+    "notes": "Schwebe-Sammler: Sammellinse unten (Ring), Laderaum 400 m³",
+    "parts": [
+      "Ring",
+      "Rumpf",
+      "Sitzpunkt"
+    ],
+    "size_m": [
+      4.6,
+      0.955,
+      4.9
+    ],
+    "triangles": 724
+  },
+  "AlienVehicle_Leviathan": {
+    "notes": "Leviathan Kernbrecher: Schlund Ring/Ring2/Ring3 vorn (+Z), Orbitalsog",
+    "parts": [
+      "Ring",
+      "Ring2",
+      "Ring3",
+      "Rumpf",
+      "Schlundkern",
+      "Sitzpunkt"
+    ],
+    "size_m": [
+      31.568,
+      26.8,
+      63.0
+    ],
+    "triangles": 2648
+  },
+  "GravLift_Anchor": {
+    "notes": "Grav-Lift-Anker am Grubenrand, Strahlkern bei 2,75 m",
+    "parts": [
+      "Ring",
+      "Sockel"
+    ],
+    "size_m": [
+      1.6,
+      2.975,
+      1.6
+    ],
+    "triangles": 508
+  }
+}

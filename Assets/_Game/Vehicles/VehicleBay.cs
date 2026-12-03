@@ -16,11 +16,17 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Giant tunnel borer (model DrillTank): bores an 8-m tube along its pitched heading.</summary>
         GiantDrill = 2,
         /// <summary>Bucket-wheel strip excavator: levels the ground ahead in wide benches.</summary>
-        BucketWheel = 3
+        BucketWheel = 3,
+        /// <summary>Alien drift collector: fast glider with a cargo hold that gathers full backpacks nearby.</summary>
+        DriftCollector = 4,
+        /// <summary>Alien crystal crawler: six-legged walker that dissolves a wide swath ahead.</summary>
+        CrystalCrawler = 5,
+        /// <summary>Endgame leviathan: swims freely through rock, its maw sends everything it swallows straight to orbit.</summary>
+        Leviathan = 6
     }
 
     /// <summary>How a vehicle digs; hover vehicles do not (they only speed up the rider).</summary>
-    public enum VehicleDig { None, Tunnel, Strip }
+    public enum VehicleDig { None, Tunnel, Strip, Field, Maw }
 
     public readonly struct VehicleSpec
     {
@@ -37,23 +43,43 @@ namespace PlanetHarvest.Vehicles
         public readonly int CargoCubicMetres;
         public readonly Vector3 Size;
         public readonly float DriveSpeed, DigSpeed, CutRadius;
+        /// <summary>Alien vehicles: delivery threshold before the bank sells it (a threshold, nothing is used up).</summary>
+        public readonly MaterialId DeliveredMaterial;
+        public readonly int DeliveredCubicMetres;
+        /// <summary>Drift collector: full backpacks within this distance empty into the hold (m), 0 for other vehicles.</summary>
+        public readonly float CollectRange;
 
         public VehicleSpec(string name, string description, int price, int requiredContracts, float speedFactor, GameModel model)
             : this(name, description, price, requiredContracts, speedFactor, model, VehicleDig.None, 0, new Vector3(1.6f, 1.2f, 2.6f), 0, 0, 0) { }
 
         public VehicleSpec(string name, string description, int price, int requiredContracts, float speedFactor, GameModel model,
-            VehicleDig dig, int cargoCubicMetres, Vector3 size, float driveSpeed, float digSpeed, float cutRadius)
+            VehicleDig dig, int cargoCubicMetres, Vector3 size, float driveSpeed, float digSpeed, float cutRadius,
+            MaterialId deliveredMaterial = MaterialId.None, int deliveredCubicMetres = 0, float collectRange = 0)
         {
             this.name = name; this.description = description; Price = price; RequiredContracts = requiredContracts;
             SpeedFactor = speedFactor; Model = model; Dig = dig; CargoCubicMetres = cargoCubicMetres; Size = size;
             DriveSpeed = driveSpeed; DigSpeed = digSpeed; CutRadius = cutRadius;
+            DeliveredMaterial = deliveredMaterial; DeliveredCubicMetres = deliveredCubicMetres; CollectRange = collectRange;
         }
 
         /// <summary>Mining vehicle: driven kinematically, digs into its cargo hold, unloads at beam hoppers.</summary>
         public bool Heavy => Dig != VehicleDig.None;
+        /// <summary>Hover vehicle with a hold that gathers full backpacks (drift collector).</summary>
+        public bool Collector => CollectRange > 0;
+        public bool HasCargo => CargoCubicMetres > 0;
         public long CargoCapacity => CargoCubicMetres * HarvestInventory.CubicMetre;
+        /// <summary>Hold at an upgrade level: doubled per level (alien vehicles).</summary>
+        public long CargoCapacityAt(int level) => CargoCapacity << Mathf.Clamp(level, 0, VehicleBay.MaxLevel);
+        /// <summary>Only the alien vehicles take upgrades (bigger hold).</summary>
+        public bool Upgradable => Collector || Dig == VehicleDig.Field || Dig == VehicleDig.Maw;
+        /// <summary>Leviathan: the maw sends its mass straight to orbit, there is no hold.</summary>
+        public bool OrbitSuction => Dig == VehicleDig.Maw;
+        /// <summary>Cut radius at an upgrade level: the leviathan's maw grows by a quarter per level (16 / 20 / 24 m).</summary>
+        public float CutRadiusAt(int level) => OrbitSuction ? CutRadius * (1 + .25f * Mathf.Clamp(level, 0, VehicleBay.MaxLevel)) : CutRadius;
+        /// <summary>Credits for the next level (×3, then ×8 the price), 0 when maxed or not upgradable.</summary>
+        public int UpgradePrice(int level) => !Upgradable || level >= VehicleBay.MaxLevel ? 0 : Price * (level == 0 ? 3 : 8);
         /// <summary>Distance from the parked pose within which a rider can board.</summary>
-        public float MountReach => Heavy ? Mathf.Max(Size.x, Size.z) * .5f + 3 : VehicleBay.MountReach;
+        public float MountReach => Heavy || Collector ? Mathf.Max(Size.x, Size.z) * .5f + 3 : VehicleBay.MountReach;
         /// <summary>Beam hoppers within this distance take the cargo (heavy vehicles).</summary>
         public float UnloadRange => Mathf.Max(Size.x, Size.z) * .5f + 8;
     }
@@ -71,6 +97,8 @@ namespace PlanetHarvest.Vehicles
         /// hover vehicles) = empty hold. Part of the material balance.
         /// </summary>
         public long[] cargo;
+        /// <summary>Version 16: upgrade level (0–<see cref="VehicleBay.MaxLevel"/>); 0 in older saves.</summary>
+        public int level;
     }
 
     /// <summary>
@@ -83,6 +111,8 @@ namespace PlanetHarvest.Vehicles
     public sealed class VehicleBay : MonoBehaviour
     {
         public const float MountReach = 3.6f;
+        /// <summary>Highest vehicle level (save v16; the alien vehicles use it for their cargo hold).</summary>
+        public const int MaxLevel = 2;
         private static readonly VehicleSpec[] Catalog =
         {
             new VehicleSpec("HoverBike", "Schwebe-Bike · 2,6× Tempo", 150, 2, 2.6f, GameModel.HoverBike),
@@ -91,13 +121,32 @@ namespace PlanetHarvest.Vehicles
                 900, 5, 1, GameModel.DrillTank, VehicleDig.Tunnel, 1500, new Vector3(5.5f, 4.5f, 10f), 6, 2.5f, 4),
             new VehicleSpec("Schaufelradbagger", "Tagebau-Bagger · 4000 m³",
                 1600, 8, 1, GameModel.BucketWheelDrill, VehicleDig.Strip, 4000, new Vector3(8f, 7f, 14f), 4.5f, 2.2f, 7),
+            new VehicleSpec("Schwebe-Sammler", "Sammelt Rucksäcke · 2,4× Tempo",
+                350, 4, 2.4f, GameModel.AlienDriftCollector, VehicleDig.None, 400, new Vector3(4.4f, .9f, 3.6f), 0, 0, 0,
+                collectRange: CollectRange),
+            new VehicleSpec("Kristall-Krabbler", "Läufer · Schneise 14 m · 6000 m³",
+                2400, 10, 1, GameModel.AlienCrystalCrawler, VehicleDig.Field, 6000, new Vector3(9f, 4.5f, 10f), 5, 3, 2.5f,
+                MaterialId.Crystal, 200),
+            new VehicleSpec("Leviathan", "Schwimmt durch Fels · Schlund",
+                60000, 16, 1, GameModel.AlienLeviathan, VehicleDig.Maw, 0, new Vector3(26f, 18f, 60f), 12, 8, 16,
+                MaterialId.CoreMaterial, 200),
         };
+        /// <summary>Drift collector: reach of the gathering beam (m), backpack share that counts as full, seconds per check.</summary>
+        public const float CollectRange = 30, CollectShare = .75f, CollectInterval = .5f, CallSeconds = 2.2f;
+        private float nextCollect;
+        private int calling = -1;
+        private float callStart;
+        private Vector3 callFrom;
         public static int Count => Catalog.Length;
         public static VehicleSpec Spec(VehicleKind kind) => Catalog[(int)kind];
 
         private readonly VehicleSnapshot[] state = new VehicleSnapshot[Catalog.Length];
         private readonly Transform[] bodies = new Transform[Catalog.Length];
         private readonly Transform[][] spinners = new Transform[Catalog.Length][];
+        /// <summary>Legs of walking vehicles (crawler "Bein0".."Bein5"), swung while it moves.</summary>
+        private readonly Transform[][] walkers = new Transform[Catalog.Length][];
+        private readonly Vector3[] lastBodyPosition = new Vector3[Catalog.Length];
+        private readonly float[] stride = new float[Catalog.Length];
         /// <summary>Cargo holds of heavy vehicles (null for hover vehicles).</summary>
         private readonly HarvestInventory[] holds = new HarvestInventory[Catalog.Length];
         private readonly HeavyVehicleDriver[] drivers = new HeavyVehicleDriver[Catalog.Length];
@@ -124,7 +173,8 @@ namespace PlanetHarvest.Vehicles
             for (int i = 0; i < state.Length; i++)
             {
                 state[i] = new VehicleSnapshot();
-                if (Catalog[i].Heavy) holds[i] = new HarvestInventory(Catalog[i].CargoCapacity);
+                if (Catalog[i].HasCargo) holds[i] = new HarvestInventory(Catalog[i].CargoCapacity);
+                lastBodyPosition[i] = Vector3.zero;
             }
         }
 
@@ -159,6 +209,21 @@ namespace PlanetHarvest.Vehicles
             s.rotation = rotation;
         }
 
+        /// <summary>
+        /// B-09: parked vehicles standing on the sinking platform move with it (host; guests get the poses with the next
+        /// vehicle update). <paramref name="carried"/> says whether a parked position lies on the deck.
+        /// </summary>
+        public void ShiftParked(Func<Vector3, bool> carried, Vector3 delta)
+        {
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (s == null || !s.owned || s.rider != -1 || !carried(s.position)) continue;
+                s.position += delta;
+                if (bodies[i]) bodies[i].position += delta;
+            }
+        }
+
         /// <summary>Vehicle ridden by a rider, or null.</summary>
         public VehicleKind? RiddenBy(int rider)
         {
@@ -166,8 +231,28 @@ namespace PlanetHarvest.Vehicles
             return null;
         }
 
-        public static bool Unlocked(VehicleKind kind, EarthFreight wallet) =>
-            wallet != null && wallet.CompletedContracts >= Spec(kind).RequiredContracts;
+        public int Level(VehicleKind kind) => state[(int)kind].level;
+
+        public static bool Unlocked(VehicleKind kind, EarthFreight wallet)
+        {
+            var spec = Spec(kind);
+            if (wallet == null || wallet.CompletedContracts < spec.RequiredContracts) return false;
+            return spec.DeliveredMaterial == MaterialId.None ||
+                wallet.Delivered(spec.DeliveredMaterial) >= spec.DeliveredCubicMetres * HarvestInventory.CubicMetre;
+        }
+
+        /// <summary>Bank: next level of an owned alien vehicle (bigger hold), host decides.</summary>
+        public bool TryUpgrade(VehicleKind kind, EarthFreight wallet, bool atBank)
+        {
+            if ((uint)kind >= (uint)Catalog.Length || !atBank || !Owned(kind) || wallet == null) return false;
+            var s = state[(int)kind];
+            int price = Catalog[(int)kind].UpgradePrice(s.level);
+            if (price <= 0 || !wallet.Spend(price)) return false;
+            s.level++;
+            holds[(int)kind]?.Expand(Catalog[(int)kind].CargoCapacityAt(s.level));
+            Revision++;
+            return true;
+        }
 
         /// <summary>Bank purchase (host decides). The vehicle appears parked beside the base pad.</summary>
         public bool TryBuy(VehicleKind kind, EarthFreight wallet, bool atBank)
@@ -279,8 +364,136 @@ namespace PlanetHarvest.Vehicles
             var driver = drivers[(int)kind.Value];
             if (driver && driver.TryStartUnload(out long moved))
                 return UI.Localization.Format("heavy.unloading", moved / HarvestInventory.CubicMetre);
+            // B-05: at the elevator the intake sorts every material of the hold into the containers.
+            if (NearIntake(bodies[(int)kind.Value] ? bodies[(int)kind.Value].position : state[(int)kind.Value].position, Catalog[(int)kind.Value]) &&
+                holds[(int)kind.Value].Amount > 0)
+                return miner.UnloadAt(holds[(int)kind.Value]);
             Dismount(rider, Vector3.zero, Quaternion.identity);
             return UI.Localization.Text("heavy.parked");
+        }
+
+        /// <summary>
+        /// E while riding (host decides for both riders): heavy vehicles see <see cref="UseHeavy"/>; the drift collector
+        /// unloads its hold at the elevator intake or a beam hopper, otherwise the rider gets off. Null when the rider got off
+        /// without a message.
+        /// </summary>
+        public string Use(int rider, Vector3 position, Quaternion rotation)
+        {
+            var kind = RiddenBy(rider);
+            if (kind == null) return null;
+            var spec = Catalog[(int)kind.Value];
+            if (spec.Heavy) return UseHeavy(rider);
+            var hold = holds[(int)kind.Value];
+            if (spec.Collector && hold != null && hold.Amount > 0 && miner != null)
+            {
+                if (NearIntake(position, spec)) return miner.UnloadAt(hold);
+                long fed = miner.Beams != null ? miner.Beams.Feed(hold, position, spec.UnloadRange) : 0;
+                if (fed > 0) return UI.Localization.Format("heavy.unloading", fed / HarvestInventory.CubicMetre);
+            }
+            Dismount(rider, position, rotation);
+            return null;
+        }
+
+        /// <summary>Within the elevator platform plus a margin that grows with the vehicle (the intake sorts there).</summary>
+        private bool NearIntake(Vector3 world, VehicleSpec spec) => miner != null && miner.Elevator &&
+            Vector3.Distance(world, miner.Elevator.transform.position) < miner.Elevator.PlatformRadius + Mathf.Max(spec.Size.x, spec.Size.z) * .5f + 6;
+
+        /// <summary>
+        /// V: a parked drift collector flies to the rider (host decides). It lands beside the given world position through
+        /// the shared placement rules; the body flies there in <see cref="CallSeconds"/>.
+        /// </summary>
+        public bool TryCall(int rider, Vector3 position, Quaternion rotation)
+        {
+            if ((uint)rider > 1 || RiddenBy(rider) != null) return false;
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (!Catalog[i].Collector || !s.owned || s.rider >= 0) continue;
+                Vector3 up = (position - planet.transform.position).normalized;
+                Vector3 side = Vector3.Cross(up, rotation * Vector3.forward).normalized;
+                var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle,
+                    planet.transform.InverseTransformDirection(position + side * 4 - planet.transform.position), rotation * Vector3.forward, 0, 4,
+                    null, RiderTransform?.Invoke(rider));
+                if (site.Contacts == 0) return false;
+                callFrom = bodies[i] ? bodies[i].position : s.position;
+                s.position = site.Pose.position;
+                s.rotation = site.Pose.rotation;
+                calling = i;
+                callStart = Time.time;
+                Revision++;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Host: the drift collector gathers backpacks that are at least <see cref="CollectShare"/> full within its
+        /// reach (its own rider, the partner, anyone near it parked). Returns the moved volume of the local player's pack.
+        /// </summary>
+        private void Collect()
+        {
+            if (miner == null || (miner.Crew != null && miner.Crew.IsGuest) || Time.time < nextCollect) return;
+            nextCollect = Time.time + CollectInterval;
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (!Catalog[i].Collector || !s.owned || holds[i] == null) continue;
+                var riderBody = s.rider >= 0 ? RiderTransform?.Invoke(s.rider) : null;
+                Vector3 at = riderBody ? riderBody.position : s.position;
+                if (miner.Location == Station.CrewLocation.Planet)
+                {
+                    long moved = Gather(miner.Inventory, miner.transform.position, at, holds[i]);
+                    if (moved > 0) miner.Notify(UI.Localization.Format("collector.took", moved / HarvestInventory.CubicMetre));
+                }
+                Vector3 partnerAt = Vector3.zero;
+                var partner = miner.Crew != null ? miner.Crew.PartnerPackOnPlanet(out partnerAt) : null;
+                if (partner != null)
+                {
+                    long moved = Gather(partner, partnerAt, at, holds[i]);
+                    if (moved > 0) miner.Crew.NoticeGuest("collector.took", (moved / HarvestInventory.CubicMetre).ToString());
+                }
+            }
+        }
+
+        /// <summary>Moves a nearly full pack into the collector hold, material by material. Pure rule, also for tests.</summary>
+        public static long Gather(HarvestInventory pack, Vector3 packAt, Vector3 collectorAt, HarvestInventory hold)
+        {
+            if (pack == null || hold == null || pack.Capacity <= 0 || pack.Amount < pack.Capacity * CollectShare) return 0;
+            if ((packAt - collectorAt).sqrMagnitude > CollectRange * CollectRange) return 0;
+            long moved = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++) moved += pack.TransferTo(hold, (MaterialId)m);
+            return moved;
+        }
+
+        private void Update()
+        {
+            Collect();
+            SettleParked();
+        }
+
+        private float nextSettle;
+
+        /// <summary>
+        /// B-17: a parked hover vehicle whose ground was dug away sinks onto the new ground (voxel ray, sees fresh cells at
+        /// once). Host only; guests get the pose with the next vehicle update.
+        /// </summary>
+        private void SettleParked()
+        {
+            if (miner == null || planet == null || (miner.Crew != null && miner.Crew.IsGuest) || Time.time < nextSettle) return;
+            nextSettle = Time.time + 1;
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                if (!s.owned || s.rider >= 0 || Catalog[i].Heavy || calling == i) continue;
+                Vector3 up = (s.position - planet.transform.position).normalized;
+                Vector3 origin = planet.transform.InverseTransformPoint(s.position + up * .5f);
+                Vector3 down = planet.transform.InverseTransformDirection(-up);
+                if (!planet.TryVoxelRay(origin, down, 80, out var point, out _, out _)) continue;
+                float drop = Vector3.Dot(point - origin, down) - .5f;
+                if (drop < .8f) continue;
+                s.position = planet.transform.TransformPoint(point);
+                Revision++;
+            }
         }
 
         /// <summary>Host: drive input of a guest riding a heavy vehicle (steer, throttle, pitch/floor axes and the dig flag).</summary>
@@ -325,9 +538,14 @@ namespace PlanetHarvest.Vehicles
                             new Color(.13f, .6f, .62f), finish).transform.localRotation = Quaternion.Euler(90, 0, 0);
                     }
                     var parts = new System.Collections.Generic.List<Transform>();
+                    var legs = new System.Collections.Generic.List<Transform>();
                     foreach (Transform part in root.GetComponentsInChildren<Transform>())
-                        if (part.name.StartsWith("Schweber") || part.name.StartsWith("Schwebekissen")) parts.Add(part);
+                    {
+                        if (part.name.StartsWith("Schweber") || part.name.StartsWith("Schwebekissen") || part.name.StartsWith("Ring")) parts.Add(part);
+                        if (part.name.StartsWith("Bein")) legs.Add(part);
+                    }
                     spinners[i] = parts.ToArray();
+                    walkers[i] = legs.ToArray();
                     bodies[i] = root;
                     if (spec.Heavy) root.SetPositionAndRotation(state[i].position, state[i].rotation);
                 }
@@ -364,9 +582,20 @@ namespace PlanetHarvest.Vehicles
             for (int i = 0; i < state.Length; i++)
             {
                 var body = bodies[i];
+                if (body && state[i].owned && Catalog[i].Heavy) { AnimateHeavy(i, body); continue; }
                 // Heavy vehicles are placed by their driver.
                 if (!body || !state[i].owned || Catalog[i].Heavy) continue;
                 var s = state[i];
+                if (calling == i && s.rider < 0)
+                {
+                    // Called: an arc from where it was to the landing spot beside the rider.
+                    float t = Mathf.Clamp01((Time.time - callStart) / CallSeconds);
+                    Vector3 up = (s.position - planet.transform.position).normalized;
+                    Vector3 at = Vector3.Lerp(callFrom, s.position, t * t * (3 - 2 * t)) + up * (Mathf.Sin(t * Mathf.PI) * 12);
+                    body.SetPositionAndRotation(at, s.rotation);
+                    if (t >= 1) calling = -1;
+                    continue;
+                }
                 float hover = Mathf.Sin(Time.time * 2.2f + i) * .05f;
                 var rider = s.rider >= 0 ? RiderTransform?.Invoke(s.rider) : null;
                 if (rider)
@@ -380,18 +609,37 @@ namespace PlanetHarvest.Vehicles
             }
         }
 
+        /// <summary>Heavy bodies: rings turn while digging, legs swing while the body moves.</summary>
+        private void AnimateHeavy(int i, Transform body)
+        {
+            float dt = Time.deltaTime;
+            bool digging = drivers[i] && drivers[i].Digging;
+            if (spinners[i] != null && digging)
+                for (int k = 0; k < spinners[i].Length; k++) spinners[i][k].Rotate(0, 0, (k % 2 == 0 ? 180 : -140) * dt, Space.Self);
+            float moved = (body.position - lastBodyPosition[i]).magnitude;
+            lastBodyPosition[i] = body.position;
+            if (walkers[i] == null || walkers[i].Length == 0 || moved > 5) return;
+            stride[i] += moved * 2.2f;
+            for (int k = 0; k < walkers[i].Length; k++)
+            {
+                float phase = stride[i] + (k % 2 == 0 ? 0 : Mathf.PI) + k * .5f;
+                walkers[i][k].localRotation = Quaternion.Euler(Mathf.Sin(phase) * (moved > 1e-4f ? 18 : 0), 0, 0);
+            }
+        }
+
         public VehicleSnapshot[] Capture(bool parkRiders)
         {
             var copy = new VehicleSnapshot[state.Length];
             for (int i = 0; i < state.Length; i++)
             {
                 var s = state[i];
-                var c = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider };
+                var c = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider, level = s.level };
                 if (parkRiders && s.rider >= 0 && bodies[i] && !Catalog[i].Heavy)
                 {
                     c.position = bodies[i].position;
                     c.rotation = bodies[i].rotation;
                 }
+                if (calling == i) calling = -1;
                 if (holds[i] != null && holds[i].Amount > 0)
                 {
                     c.cargo = new long[HarvestInventory.MaterialSlots];
@@ -411,11 +659,12 @@ namespace PlanetHarvest.Vehicles
             for (int i = 0; i < state.Length; i++)
             {
                 var s = saved != null && i < saved.Length && saved[i] != null ? saved[i] : new VehicleSnapshot();
-                state[i] = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = s.owned ? s.rider : -1 };
+                state[i] = new VehicleSnapshot { owned = s.owned, position = s.position, rotation = s.rotation, rider = s.owned ? s.rider : -1, level = s.owned ? s.level : 0 };
                 var hold = holds[i];
                 if (hold == null) continue;
                 if (full && drivers[i]) drivers[i].ResetAfterLoad();
                 hold.Empty();
+                hold.Resize(Catalog[i].CargoCapacityAt(state[i].level));
                 if (s.owned && s.cargo != null)
                     for (int m = 1; m < s.cargo.Length && m < HarvestInventory.MaterialSlots; m++)
                         if (s.cargo[m] > 0) hold.TryAdd((MaterialId)m, s.cargo[m]);
@@ -436,6 +685,7 @@ namespace PlanetHarvest.Vehicles
             {
                 var s = saved[i];
                 if (s == null) continue;
+                if (s.level < 0 || s.level > MaxLevel || (s.level > 0 && (!s.owned || !Catalog[i].Upgradable))) throw new InvalidDataException("Ungültige Fahrzeugstufe.");
                 ValidateCargo(s, Catalog[i]);
                 if (!s.owned) { if (s.rider >= 0) throw new InvalidDataException("Ungültiges Fahrzeug."); continue; }
                 if (s.rider < -1 || s.rider > 1 || (!s.owned && s.rider >= 0) || s.position.sqrMagnitude > Core.MinerSnapshot.MaxPoseDistance * Core.MinerSnapshot.MaxPoseDistance ||
@@ -451,13 +701,13 @@ namespace PlanetHarvest.Vehicles
         {
             if (s.cargo == null || s.cargo.Length == 0) return;
             if (s.cargo.Length != HarvestInventory.MaterialSlots || s.cargo[0] != 0) throw new InvalidDataException("Ungültige Fahrzeugladung.");
-            long total = 0;
+            long total = 0, capacity = spec.CargoCapacityAt(s.level);
             foreach (long amount in s.cargo)
             {
-                if (amount < 0 || amount > spec.CargoCapacity - total) throw new InvalidDataException("Ungültige Fahrzeugladung.");
+                if (amount < 0 || amount > capacity - total) throw new InvalidDataException("Ungültige Fahrzeugladung.");
                 total += amount;
             }
-            if (total > 0 && (!s.owned || !spec.Heavy)) throw new InvalidDataException("Fahrzeugladung ohne Fahrzeug.");
+            if (total > 0 && (!s.owned || !spec.HasCargo)) throw new InvalidDataException("Fahrzeugladung ohne Fahrzeug.");
         }
 
         /// <summary>Material in the cargo holds of all vehicles (material balance).</summary>

@@ -122,9 +122,15 @@ namespace PlanetHarvest.Planets
             return false;
         }
 
+        /// <summary>B-25: a headless host (<c>-nographics</c>) has no instancing; drawing there threw every frame.</summary>
+        /// Read lazily on the main thread (Unity APIs are not allowed in MonoBehaviour field initialisers).
+        private static int canDraw = -1;
+        private static bool CanDraw => canDraw >= 0 ? canDraw == 1 : (canDraw = SystemInfo.supportsInstancing &&
+            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null ? 1 : 0) == 1;
+
         private void LateUpdate()
         {
-            if (!planet || !view || !material) return;
+            if (!CanDraw || !planet || !view || !material) return;
             Vector3 eye = view.transform.position;
             Shader.SetGlobalVector(PushId, new Vector4(eye.x, eye.y, eye.z, 1.1f));
             Generate(eye);
@@ -134,7 +140,7 @@ namespace PlanetHarvest.Planets
         /// <summary>Draws for a specific position right now (comparison shots with their own camera).</summary>
         public void DrawFor(Vector3 eye)
         {
-            if (!planet || !material) return;
+            if (!CanDraw || !planet || !material) return;
             Physics.SyncTransforms();
             foreach (var chunk in chunks.Values)
             {
