@@ -180,6 +180,49 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
+        public IEnumerator Dev09_EndlessBackpackStaysOpenAndSaves()
+        {
+            yield return Load();
+            var (miner, developer) = Find();
+            var pack = miner.Inventory;
+            Assert.IsFalse(DeveloperMode.EndlessPack, "off in a fresh scene");
+            Assert.IsTrue(Cheat(developer, "SetEndlessPack", true));
+            Assert.AreEqual(DeveloperMode.EndlessCapacity, pack.Capacity);
+            Assert.AreEqual("∞", UI.UiText.PackCapacity(pack));
+            Assert.IsTrue(DeveloperMode.Tainted);
+            // An upgrade reset shrinks the pack; the endless pack reopens on the next frame.
+            Assert.IsTrue(Cheat(developer, "SetUpgradeLevel", UpgradeAxis.Capacity, 0));
+            yield return null;
+            Assert.AreEqual(DeveloperMode.EndlessCapacity, pack.Capacity);
+            // More than the former developer limit of 100 000 m³.
+            Assert.IsTrue(Cheat(developer, "GiveMaterial", MaterialId.Stone, 150000 * Unit));
+            Assert.AreEqual(DeveloperMode.EndlessCapacity, pack.Capacity, "giving never shrinks the endless pack");
+            string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
+            try
+            {
+                miner.Crew.Save(path);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
+                yield return Load();
+                (miner, developer) = Find();
+                Assert.IsFalse(DeveloperMode.EndlessPack, "the switch is not part of the save");
+                miner.Crew.Load(path);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
+                pack = miner.Inventory;
+                Assert.AreEqual(150000 * Unit, pack.AmountOf(MaterialId.Stone));
+                Assert.IsTrue(Cheat(developer, "SetEndlessPack", true));
+                Assert.IsTrue(Cheat(developer, "SetEndlessPack", false));
+                Assert.IsFalse(DeveloperMode.EndlessPack);
+                Assert.AreEqual(pack.Amount, pack.Capacity, "switched off, the pack keeps what it holds");
+                Assert.AreEqual(150000 * Unit, pack.AmountOf(MaterialId.Stone));
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Dev08_RegularSaveStaysClean()
         {
             yield return Load();

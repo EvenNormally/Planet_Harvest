@@ -22,6 +22,11 @@ namespace PlanetHarvest.Core
         public static float CutBoost { get; private set; } = 1;
         /// <summary>True once a cheat changed the economy or the world without mining (saves skip the balance check).</summary>
         public static bool Tainted { get; internal set; }
+        /// <summary>Endless backpack of the local player: its capacity stays at <see cref="EndlessCapacity"/>.</summary>
+        public static bool EndlessPack { get; private set; }
+        /// <summary>Capacity of the endless backpack: the save limit of developer sessions, more than the whole planet.</summary>
+        public const long EndlessCapacity = MinerSnapshot.DeveloperPackLimit;
+        private const long BigDrillPack = 5000 * HarvestInventory.CubicMetre;
 
         private EarthMining miner;
         private RadialPlayer player;
@@ -43,12 +48,16 @@ namespace PlanetHarvest.Core
             player = owner.GetComponent<RadialPlayer>();
             CutBoost = 1;
             Tainted = false;
+            EndlessPack = false;
         }
 
         private void Update()
         {
+            if (!Allowed || miner == null) return;
+            // Upgrades, presets and loading resize the pack to the upgrade capacity; the endless pack reopens at once.
+            if (EndlessPack && miner.Inventory.Capacity < EndlessCapacity) miner.Inventory.Resize(EndlessCapacity);
             var keys = Keyboard.current;
-            if (keys == null || !Allowed || miner == null) return;
+            if (keys == null) return;
             if (keys.f12Key.wasPressedThisFrame)
             {
                 open = !open;
@@ -154,13 +163,11 @@ namespace PlanetHarvest.Core
             if (boost != CutBoost > 1)
             {
                 CutBoost = boost ? 3 : 1;
-                if (boost)
-                {
-                    miner.Inventory.Resize(5000 * HarvestInventory.CubicMetre);
-                    Tainted = true;
-                }
-                else miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, miner.Equipment.Upgrades.Capacity));
+                if (boost) Tainted = true;
+                FitPack();
             }
+            bool endless = GUILayout.Toggle(EndlessPack, Localization.Text("dev.endlessPack"));
+            if (endless != EndlessPack) SetEndlessPack(endless);
             GUILayout.BeginHorizontal();
             GUILayout.Label(Localization.Format("dev.time", Time.timeScale), GUILayout.Width(110));
             foreach (float scale in new[] { 1f, 2f, 4f, 8f })
@@ -259,6 +266,26 @@ namespace PlanetHarvest.Core
             if (volume > pack.Free) pack.Resize(pack.Amount + volume);
             if (!pack.TryAdd(material, volume)) return false;
             return Cheated(Localization.Format("dev.gave", volume / HarvestInventory.CubicMetre, material.Name()));
+        }
+
+        /// <summary>
+        /// Switches the endless backpack of the local player. Off, the pack returns to the giant drill's or the upgrade
+        /// capacity, but never below what it holds (collected material is never dropped).
+        /// </summary>
+        public bool SetEndlessPack(bool endless)
+        {
+            if (!CanCheat) return false;
+            if (endless == EndlessPack) return true;
+            EndlessPack = endless;
+            FitPack();
+            return Cheated(Localization.Text(endless ? "dev.endlessOn" : "dev.endlessOff"));
+        }
+
+        /// <summary>Pack size of the active developer switches: endless, giant drill or the upgrades.</summary>
+        private void FitPack()
+        {
+            long wanted = EndlessPack ? EndlessCapacity : CutBoost > 1 ? BigDrillPack : miner.Equipment.Upgrades.Capacity;
+            miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, wanted));
         }
 
         /// <summary>Adds or removes one hand tool. The starter drill can never be removed.</summary>
@@ -491,6 +518,7 @@ namespace PlanetHarvest.Core
         {
             if (backdrop) Destroy(backdrop);
             CutBoost = 1;
+            EndlessPack = false;
             if (player) player.Flying = false;
         }
     }

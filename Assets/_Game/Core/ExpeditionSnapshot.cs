@@ -45,8 +45,11 @@ namespace PlanetHarvest.Core
             return state;
         }
 
-        /// <summary>Largest backpack of a developer session (developer mode may overfill the pack, ENTSCHEIDUNGEN.md #87).</summary>
-        public const long DeveloperPackLimit = 100000 * HarvestInventory.CubicMetre;
+        /// <summary>
+        /// Largest backpack of a developer session (developer mode may overfill the pack, ENTSCHEIDUNGEN.md #87).
+        /// 10⁹ m³ is more than the whole planet (r 340 m ≈ 1,6·10⁸ m³), so the endless pack always saves (#140).
+        /// </summary>
+        public const long DeveloperPackLimit = 1000000000L * HarvestInventory.CubicMetre;
 
         public void Validate(UpgradeCatalog catalog, bool developer = false)
         {

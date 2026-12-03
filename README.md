@@ -10,7 +10,7 @@ Starte `Builds/Prototyp/PlanetHarvest.exe` oder öffne `Assets/_Game/Scenes/Plan
 | --- | --- |
 | WASD, Maus, Leertaste | Laufen, schauen, springen |
 | Shift (Gamepad: linker Stick drücken) | Sprinten (×1,75) |
-| F12 / F6 | Entwicklermodus: Panel / Fliegen (Editor, Development-Build oder Start mit `-ph-dev`). Im Panel: Teleport auch zu den Orten des Küstenplaneten (Kai, unterer Kai, dritte Schleuse, Werkstatt, Hochstadt, Sternwarte, Seen, erste Höhle). Nur Host/Solo: Teststände Anfang/Mitte/Endgame, Materialien in 1/10/100/1000 m³, Werkzeuge und Upgradestufen einzeln, Credits, Kampagnenstufe, Fahrzeuge, Baupläne |
+| F12 / F6 | Entwicklermodus: Panel / Fliegen (Editor, Development-Build oder Start mit `-ph-dev`). Im Panel: Teleport auch zu den Orten des Küstenplaneten (Kai, unterer Kai, dritte Schleuse, Werkstatt, Hochstadt, Sternwarte, Seen, erste Höhle). Nur Host/Solo: Teststände Anfang/Mitte/Endgame, Materialien in 1/10/100/1000 m³, Werkzeuge und Upgradestufen einzeln, Credits, Kampagnenstufe, Fahrzeuge, Baupläne, unendlicher Rucksack |
 | Hotbar-Kachel „Bauen“ | Bauwerkzeug (von Beginn an): startet die Bauvorschau; Taste **B** (Trichter/Mast) bzw. **J** (Roboter) wählt den Bau, Q/R oder Mausrad drehen, Rechtsklick/Esc bricht ab, Zifferntasten wechseln zurück zum Bohrer. Taste **0** ist der zehnte Hotbar-Platz |
 | Im Wasser: WASD, Leertaste, C / Strg (Gamepad B) | Schwimmen, auftauchen, abtauchen; unter Wasser folgt die Bewegung dem Blick |
 | K | Fähigkeitenbaum: jede Stufe mit Credits kaufen (je Spieler) |

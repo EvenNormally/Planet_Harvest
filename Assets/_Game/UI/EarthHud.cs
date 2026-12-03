@@ -322,7 +322,7 @@ namespace PlanetHarvest.UI
             var planet = mining.MeasureProgress(carried);
             var text = new System.Text.StringBuilder(256);
             text.Append("<b>").Append(UiText.Keys(Localization.Text("hud.keysLine"))).Append("</b>\n<color=#DAE0F8>")
-                .Append(Localization.Format("hud.pack", pack.Amount / unit, pack.Capacity / unit, Localization.Text("shape." + (int)mining.Profile))).Append('\n')
+                .Append(Localization.Format("hud.pack", pack.Amount / unit, UiText.PackCapacity(pack),Localization.Text("shape." + (int)mining.Profile))).Append('\n')
                 .Append(Localization.Format("hud.flight", planet.InFlight / unit, planet.AtElevator / unit)).Append('\n')
                 .Append(UiText.Keys(BeamStatus())).Append('\n').Append(mining.Crew.Status);
             HeavyMachineLines(text);
@@ -342,7 +342,7 @@ namespace PlanetHarvest.UI
             hotbar.Refresh(mining);
             float fill = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
             packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
-            packLabel.text = $"{pack.Amount / unit} / {pack.Capacity / unit} m³";
+            packLabel.text = $"{pack.Amount / unit} / {UiText.PackCapacity(pack)} m³";
             HeavyCargoGauge();
             planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.MinedFraction)));

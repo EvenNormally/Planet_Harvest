@@ -385,7 +385,7 @@ namespace PlanetHarvest.UI
             }
             gridContent.sizeDelta = new Vector2(gridContent.sizeDelta.x, Mathf.CeilToInt(count / (float)Columns) * (TileH + TileGap) + 8);
             float share = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
-            packLabel.text = Localization.Format("inv.pack", pack.Amount / unit, pack.Capacity / unit);
+            packLabel.text = Localization.Format("inv.pack", pack.Amount / unit, UiText.PackCapacity(pack));
             ScreenKit.SetBar(packFill, share, 290);
             packPercent.text = $"{share * 100:F0} %";
             var tools = mining.Equipment.Tools;
