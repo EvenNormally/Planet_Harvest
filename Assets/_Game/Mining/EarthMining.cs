@@ -664,9 +664,14 @@ namespace PlanetHarvest.Mining
             Finale.Play(true);
         }
 
+        /// <summary>Number of full world states applied (load, join, back to solo); the quota jumps then are no mining.</summary>
+        public int WorldLoads { get; private set; }
+
         /// <summary>Loading or joining: a finished expedition shows the empty heart chamber, the cutscene does not replay.</summary>
         public void RestoreFinale(bool done)
         {
+            // Called for every full state (load, join, back to solo): quota watchers reseed instead of commenting the jump.
+            WorldLoads++;
             FinaleDone = done;
             EndingShown = done;
             if (Finale != null) Finale.SetAftermath(done);

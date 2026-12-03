@@ -66,6 +66,46 @@ namespace PlanetHarvest.UI
         private int seenContracts = -1;
         private Toaster toaster;
         private float seenMessage = -10;
+        // Quota watch (FinaleCommentary): last seen mined share and the world it belongs to (-1 = not seeded yet).
+        private double seenMined = -1;
+        private int seenWorld = -1;
+        private Punch planetPunch, planetLabelPunch;
+
+        /// <summary>Toast area below the compass (tests read what is shown or queued).</summary>
+        public Toaster Toasts => toaster;
+
+        /// <summary>How strongly the planet gauge still pulses after a visible quota jump, 0 when at rest.</summary>
+        public float QuotaPulse => planetPunch ? planetPunch.Amount : 0;
+
+        /// <summary>
+        /// Called with every HUD refresh (public for tests): a visible quota jump makes the planet gauge pulse, a crossed
+        /// threshold brings the elevator's comment with the missing planetary mass, from 95 % on with a view shake
+        /// (ENTSCHEIDUNGEN.md #126). A loaded or joined world only reseeds; after the finale the elevator is silent.
+        /// </summary>
+        public void ObserveQuota(double mined)
+        {
+            if (double.IsNaN(mined)) return;
+            if (seenMined < 0 || seenWorld != mining.WorldLoads)
+            {
+                seenWorld = mining.WorldLoads;
+                seenMined = mined;
+                return;
+            }
+            double before = seenMined;
+            seenMined = mined;
+            if (FinaleCommentary.IsJump(before, mined))
+            {
+                planetPunch.Play();
+                planetLabelPunch.Play();
+            }
+            if (mining.FinaleDone) return;
+            int index = FinaleCommentary.Crossed(before, mined);
+            if (index < 0) return;
+            toaster.Show(Localization.Format("finale.commentLine", Localization.Text(FinaleCommentary.Key(index)),
+                FinaleCommentary.MissingPercent(mined)), index >= FinaleCommentary.FinalStretch);
+            float peak = FinaleCommentary.ShakePeak(index);
+            if (peak > 0 && mining.View) ViewShake.Start(mining.View, mining.View.transform.position, 1, peak, 1.4f);
+        }
 
         private void Update()
         {
@@ -215,6 +255,8 @@ namespace PlanetHarvest.UI
             gaugeColumn = gauges;
             packBar = Gauge(gauges, 0, new Color32(255,158,36,255), out packLabel);
             planetBar = Gauge(gauges, 40, new Color32(51,219,224,255), out planetLabel);
+            planetPunch = planetBar.gameObject.AddComponent<Punch>();
+            planetLabelPunch = planetLabel.gameObject.AddComponent<Punch>();
             // Info box: keys as chips, then backpack, cabin, beam and crew status. Grows downwards.
             var pocket = Panel(root, "Inventartaste", new Vector2(0,1), new Vector2(22,-286), new Vector2(420,96), UiKit.Navy);
             pocket.pivot = new Vector2(0,1);
@@ -305,6 +347,7 @@ namespace PlanetHarvest.UI
             planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.MinedFraction)));
             planetLabel.text = Localization.Format("hud.planet", planet.MinedFraction * 100);
+            ObserveQuota(planet.MinedFraction);
             var planner = mining.Planner;
             if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
             {

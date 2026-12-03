@@ -100,3 +100,4 @@ umgesetzt wurde; Änderungen bitte hier vermerken.
 | 2026-12-02 | Fahrzeuge | Schwebe-Sammler (Sammelstrahl, Rufen) und Kristall-Krabbler (Zersetzungsfeld), Laderaum-Stufen, sortiertes Entladen am Elevator. | ENTSCHEIDUNGEN #123 |
 | 2026-12-02 | Balancing | Logistikstufen je Akt, Akte 5 und 6, Werkzeug-Direktlieferungen ohne Volumen-Credits, Balancing-Modell der Küstenwelt (solo 22,9 h). | ENTSCHEIDUNGEN #124 |
 | 2026-12-02 | Fahrzeuge | Leviathan: frei schwimmendes Endgame-Fahrzeug, Schlund liefert direkt in den Orbit, Stufen über den Schlundradius. | ENTSCHEIDUNGEN #125 |
+| 2026-12-03 | Finale | Elevator-Kommentare an Quotenschwellen (25 … 99,49 %) mit der fehlenden Planetenmasse bis 99,5 %, ab 95 % Kamerawackeln, pulsierende Planetenanzeige bei großen Sprüngen, Rumpeln des Leviathan-Schlunds; kein neues Netzpaket. | ENTSCHEIDUNGEN #126 |

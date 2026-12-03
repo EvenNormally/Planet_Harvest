@@ -33,6 +33,9 @@ namespace PlanetHarvest.Vehicles
         /// distance from the centre, and the visual nose pitch while rising or sinking.
         /// </summary>
         public const float SwimRise = 6, SwimCeiling = 30, SwimFloor = 25, SwimPitch = 14;
+        /// <summary>Leviathan maw rumble (finale feeling, ENTSCHEIDUNGEN.md #126): interval, reach from the body (m), peak (m).</summary>
+        public const float RumbleInterval = .3f, RumbleReach = 90, RumblePeak = .1f;
+        private float nextRumble;
         private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, TurnRate = 45, LiftRate = 8;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
 
@@ -156,6 +159,12 @@ namespace PlanetHarvest.Vehicles
             bool local = rider >= 0 && rider == miner.RiderId && miner.Location == Station.CrewLocation.Planet;
             ReadInput(local, guestMachine, rider);
             SetFocus(rider >= 0);
+            // The leviathan's maw shakes the local view while it eats (its own rider on either machine, the host near it).
+            if (spec.OrbitSuction && dig && rider >= 0 && Time.time >= nextRumble && miner.View)
+            {
+                nextRumble = Time.time + RumbleInterval;
+                ViewShake.Start(miner.View, transform.position, RumbleReach, RumblePeak, RumbleInterval * 1.6f);
+            }
             if (guestMachine)
             {
                 if (local) SendDrive();

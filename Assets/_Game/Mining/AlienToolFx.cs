@@ -9,6 +9,7 @@ namespace PlanetHarvest.Mining
     /// stream into the pack, the swarm's cloud) and the singularity's implosion flash. One particle system per miner,
     /// emission only, nothing allocated per frame. Purely local; it also ticks the shared <see cref="ViewShake"/>.
     /// </summary>
+    [DefaultExecutionOrder(1000)]
     internal sealed class AlienToolFx : MonoBehaviour
     {
         private ParticleSystem motes;
@@ -159,6 +160,7 @@ namespace PlanetHarvest.Mining
             }, 1);
         }
 
+        // Runs after the camera rigs (DefaultExecutionOrder on the class), so a shake sits on top of this frame's pose.
         private void LateUpdate() => ViewShake.Tick();
 
         private static Mesh Octahedron()

@@ -207,6 +207,13 @@ eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu` (Terminal), `Ban
 - **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) → `EarthMining.StartFinale` → Paket
   `finale` an den Gast, `UI/FinaleCutscene` nach `Progression/FinaleSequence`, danach `EndingScreen`. Flag `finaleDone`
   im Spielstand verhindert eine Wiederholung beim Laden.
+- **Weg zum Finale (#126):** `Progression/FinaleCommentary` (rein) legt Quotenschwellen (25 … 99,49 %), die fehlende
+  Planetenmasse bis 99,5 % und den sichtbaren Quotensprung (≥ 0,005 Prozentpunkte je HUD-Takt) fest. `EarthHud.ObserveQuota`
+  zeigt den Elevator-Kommentar als Toast, ab 95 % mit `ViewShake`, und lässt die Planetenanzeige pulsieren. Jede Maschine
+  rechnet aus ihrem eigenen Terrain, kein Netzpaket. `EarthMining.WorldLoads` (je voller Zustand: Laden, Beitritt,
+  zurück zu Solo) setzt die Beobachtung neu, statt den Sprung zu kommentieren. Der Leviathan-Schlund rumpelt
+  (`HeavyVehicleDriver`). `ViewShake` wird nur von `AlienToolFx` (Ausführungsreihenfolge 1000, nach den Kamera-Rigs)
+  getickt. Schreibt ein Rig die Kamera selbst, wird dessen Position die neue Ruhelage.
 
 ## Großmaschinen: Abbaufahrzeuge und Großroboter
 

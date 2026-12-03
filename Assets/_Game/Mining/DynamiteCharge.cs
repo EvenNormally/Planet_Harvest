@@ -145,7 +145,7 @@ namespace PlanetHarvest.Mining
             if (sinceBlast >= BlastSeconds) Finish();
         }
 
-        private void LateUpdate() => ViewShake.Tick();
+        // The shared shake is ticked by AlienToolFx (always present, late in the frame, after the camera rigs).
 
         private void Fly(float dt)
         {
