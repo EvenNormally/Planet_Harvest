@@ -152,9 +152,14 @@ namespace PlanetHarvest.Progression
         {
             var contract = Contracts.Current;
             if (contract == null) return 0;
-            foreach (var requirement in contract.Requirements)
+            // Index loop: called every uplink tick, an enumerator over IReadOnlyList would allocate.
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
+            {
+                var requirement = requirements[i];
                 if (requirement.Material == material)
                     return Math.Max(0, requirement.Volume - Contracts.Progress(material) - (Flying == material ? InFlight : 0));
+            }
             return 0;
         }
 
@@ -311,8 +316,10 @@ namespace PlanetHarvest.Progression
             var contract = Contracts.Current;
             if (contract == null) return 0;
             int sent = 0;
-            foreach (var requirement in contract.Requirements)
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
             {
+                var requirement = requirements[i];
                 long need = NeededForContract(requirement.Material);
                 var bin = Container(requirement.Material);
                 if (need <= 0 || queue.Contains(requirement.Material) || bin.Amount == 0) continue;

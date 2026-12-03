@@ -13,7 +13,7 @@ namespace PlanetHarvest.Tests
     {
         private const long Unit = HarvestInventory.CubicMetre;
 
-        /// <summary>Wallet with 60 credits from the landing contract.</summary>
+        /// <summary>Wallet with 60 credits from the landing contract (one contract: dynamite is not sold yet).</summary>
         private static EarthFreight Wallet()
         {
             var freight = new EarthFreight(TestFreight.Act1());
@@ -23,19 +23,24 @@ namespace PlanetHarvest.Tests
             return freight;
         }
 
+        /// <summary>Wallet past the dynamite gate (Plan 3.3: contract 3) holding exactly <paramref name="credits"/>.</summary>
+        private static EarthFreight OpenWallet(long credits) => HandToolTests.Wallet(Consumables.DynamiteContracts, credits);
+
         private static UpgradeCatalog Catalog() => new UpgradeCatalog(
             new[] { new UpgradeStep(0, 1), new UpgradeStep(25, 1.2f) },
             new[] { new UpgradeStep(0, 1), new UpgradeStep(20, 2) },
             new[] { new UpgradeStep(0, 24), new UpgradeStep(20, 32) });
 
         [Test]
-        public void EveryExpeditionStartsWithFiveSticksAndThrowsUseThemUp()
+        public void ExpeditionsStartWithoutSticksAndThrowsUseUpTheStock()
         {
             var stock = new Consumables();
-            Assert.AreEqual(Consumables.StarterDynamite, stock.Count(ConsumableKind.Dynamite));
+            Assert.AreEqual(0, Consumables.StarterDynamite, "Plan 3.3: dynamite is bought from contract 3 on");
+            Assert.AreEqual(0, stock.Count(ConsumableKind.Dynamite));
             Assert.AreEqual(3.5f, stock.BlastRadius);
+            stock.Restore(new[] { 5, 0 });
             int revision = stock.Revision;
-            for (int i = 0; i < Consumables.StarterDynamite; i++) Assert.IsTrue(stock.TryUse(ConsumableKind.Dynamite));
+            for (int i = 0; i < 5; i++) Assert.IsTrue(stock.TryUse(ConsumableKind.Dynamite));
             Assert.IsFalse(stock.TryUse(ConsumableKind.Dynamite), "No stick left.");
             Assert.AreEqual(0, stock.Count(ConsumableKind.Dynamite));
             Assert.AreNotEqual(revision, stock.Revision);
@@ -47,15 +52,16 @@ namespace PlanetHarvest.Tests
         [Test]
         public void BundlesAreBoughtAtTheBankWithSharedCreditsUpToTheStackLimit()
         {
-            var wallet = Wallet();
+            var wallet = OpenWallet(200);
             var stock = new Consumables();
             Assert.IsFalse(stock.TryBuy(ConsumableKind.Dynamite, wallet, false), "Only at the bank.");
-            Assert.AreEqual(60, wallet.Credits);
+            Assert.AreEqual(200, wallet.Credits);
             int bundle = Consumables.BundleSize * Consumables.DynamitePrice;
+            Assert.AreEqual(60, bundle, "Plan 3.3: 12 credits per stick");
             Assert.AreEqual(bundle, stock.NextBundlePrice(ConsumableKind.Dynamite));
             Assert.IsTrue(stock.TryBuy(ConsumableKind.Dynamite, wallet, true));
             Assert.AreEqual(Consumables.StarterDynamite + Consumables.BundleSize, stock.Count(ConsumableKind.Dynamite));
-            Assert.AreEqual(60 - bundle, wallet.Credits);
+            Assert.AreEqual(200 - bundle, wallet.Credits);
             while (stock.NextBundle(ConsumableKind.Dynamite) > 0 && wallet.Credits >= stock.NextBundlePrice(ConsumableKind.Dynamite))
                 Assert.IsTrue(stock.TryBuy(ConsumableKind.Dynamite, wallet, true));
             Assert.LessOrEqual(stock.Count(ConsumableKind.Dynamite), Consumables.MaxStack);
@@ -63,7 +69,7 @@ namespace PlanetHarvest.Tests
             var full = new Consumables();
             full.Restore(new[] { Consumables.MaxStack - 2, 0 });
             Assert.AreEqual(2, full.NextBundle(ConsumableKind.Dynamite));
-            var rich = Wallet();
+            var rich = OpenWallet(60);
             Assert.IsTrue(full.TryBuy(ConsumableKind.Dynamite, rich, true));
             Assert.AreEqual(Consumables.MaxStack, full.Count(ConsumableKind.Dynamite));
             Assert.AreEqual(60 - 2 * Consumables.DynamitePrice, rich.Credits);
@@ -74,7 +80,10 @@ namespace PlanetHarvest.Tests
         [Test]
         public void BlastChargeWidensTheCraterAndCostsCredits()
         {
-            var wallet = Wallet();
+            var early = Wallet();
+            Assert.IsFalse(new Consumables().TryBuyBlast(early, true), "Plan 3.3: no blast charge before dynamite is sold");
+            Assert.AreEqual(60, early.Credits);
+            var wallet = OpenWallet(60);
             var stock = new Consumables();
             Assert.IsFalse(stock.TryBuyBlast(wallet, false));
             Assert.IsTrue(stock.TryBuyBlast(wallet, true));
@@ -90,6 +99,7 @@ namespace PlanetHarvest.Tests
         public void StockSurvivesSaveRoundtripAndOldSavesGetTheStarterStock()
         {
             var stock = new Consumables();
+            stock.Restore(new[] { 5, 0 });
             stock.TryUse(ConsumableKind.Dynamite);
             stock.TryUse(ConsumableKind.Dynamite);
             var saved = stock.Capture();
@@ -152,11 +162,14 @@ namespace PlanetHarvest.Tests
             var stock = new Consumables();
             var entries = new List<HotbarEntry>();
             Hotbar.Compose(tools, stock, false, false, false, entries);
+            Assert.AreEqual(2, entries.Count, "Plan 3.3: no starter sticks, no tile");
+            stock.Restore(new[] { 5, 0 });
+            Hotbar.Compose(tools, stock, false, false, false, entries);
             Assert.AreEqual(3, entries.Count);
             Assert.AreEqual(HotbarKind.BuildTool, entries[1].Kind);
             Assert.AreEqual(HotbarKind.Consumable, entries[2].Kind);
             Assert.AreEqual(ConsumableKind.Dynamite, entries[2].Consumable);
-            Assert.AreEqual(Consumables.StarterDynamite, entries[2].Count);
+            Assert.AreEqual(5, entries[2].Count);
             var before = entries[2];
             stock.TryUse(ConsumableKind.Dynamite);
             Hotbar.Compose(tools, stock, false, false, false, entries);
@@ -167,7 +180,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, entries.Count, "No tile without stock.");
 
             // A full bar keeps the dynamite and drops the last building shortcut (still reachable through the build tool).
-            stock.Restore(null);
+            stock.Restore(new[] { 5, 0 });
             tools.Restore(MiningTools.AllOwned, MiningTool.Drill);
             Hotbar.Compose(tools, stock, true, true, true, entries);
             Assert.AreEqual(Hotbar.MaxSlots, entries.Count);

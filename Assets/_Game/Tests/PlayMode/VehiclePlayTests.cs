@@ -54,7 +54,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(500 - VehicleBay.Spec(VehicleKind.HoverBike).Price, mining.Elevator.Freight.Credits);
             // Tool tier bought at the same bank: the laser pick is unlocked from the start.
             Assert.IsTrue(mining.ChooseTool(MiningTool.ProspectingPick));
-            Assert.IsFalse(mining.ChooseTool(MiningTool.TwinRotorDrill), "Twin rotor needs nine contracts");
+            Assert.IsFalse(mining.ChooseTool(MiningTool.TwinRotorDrill), "Twin rotor needs seven contracts (Plan 3.3)");
             mining.CloseMenu();
             mining.ArriveAt(CrewLocation.Planet);
             yield return new WaitForSeconds(.5f);

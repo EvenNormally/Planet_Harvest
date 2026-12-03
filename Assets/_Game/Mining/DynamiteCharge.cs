@@ -203,13 +203,24 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Host side: queues the blast as an excavation into the thrower's pack with an overflow to orbit.</summary>
+        /// <summary>Gate of a blast: topsoil and sediment (H2), never the heart or protected cells.</summary>
+        public static CellGate BlastGate(StrataMap strata, System.Predicate<Vector3Int> protect) =>
+            new CellGate(strata, HandToolCatalog.Dynamite, protect);
+
         private static void Excavate(EarthMining miner, Vector3 world, float radius, HarvestInventory pack)
         {
             var planet = miner.Planet;
             var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(world), radius);
-            var job = new ExcavationJob(shape, pack, miner.IsFoundation, new HarvestInventory(OverflowCapacity(radius)));
-            var freight = miner.Elevator ? miner.Elevator.Freight : null;
+            var job = new ExcavationJob(shape, pack, BlastGate(planet.Strata, miner.IsFoundation),
+                new HarvestInventory(OverflowCapacity(radius)));
             var notify = pack == miner.Inventory ? miner : null;
+            // Too hard all around (Plan 3.4: dynamite breaks H2): the stick only flashes.
+            if (job.FullyRefused)
+            {
+                if (notify) notify.Notify(UI.Localization.Text("tool.tooHardAll"));
+                return;
+            }
+            var freight = miner.Elevator ? miner.Elevator.Freight : null;
             job.Ended += ended => Settle(ended, freight, notify);
             if (!miner.Excavations.Enqueue(job)) RunNow(planet, job);
         }

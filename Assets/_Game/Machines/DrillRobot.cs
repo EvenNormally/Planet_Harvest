@@ -132,6 +132,9 @@ namespace PlanetHarvest.Machines
         /// <summary>Cuts at a contact cell along an axis and returns the number of removed cells.</summary>
         public delegate int Cutter(Vector3Int contact, Vector3 axis, HarvestInventory hopper, Predicate<Vector3Int> blocked);
 
+        /// <summary>Highest hardness class the robot cuts (<see cref="Planets.StrataMap.Hardness"/>); harder contacts are skipped.</summary>
+        public const int Hardness = 2;
+
         private readonly Predicate<Vector3Int> protectedCell;
         public RobotWorkArea Area { get; private set; }
         public HarvestInventory Hopper { get; }

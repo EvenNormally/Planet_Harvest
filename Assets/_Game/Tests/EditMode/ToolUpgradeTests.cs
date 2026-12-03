@@ -121,8 +121,22 @@ namespace PlanetHarvest.Tests
             Assert.NotNull(set);
             var catalog = set.CreateCatalog();
             Assert.AreEqual(EarthMining.PackCapacity, catalog.CapacityAt(0));
-            for (int axis = 0; axis < UpgradeCatalog.AxisCount; axis++)
-                Assert.GreaterOrEqual(catalog.MaxLevel((UpgradeAxis)axis), 1);
+            // Radius and speed are retired as shared axes (per-tool stages replace them): only level 0 with factor 1.
+            Assert.AreEqual(0, catalog.MaxLevel(UpgradeAxis.Radius));
+            Assert.AreEqual(0, catalog.MaxLevel(UpgradeAxis.Speed));
+            Assert.AreEqual(1f, catalog.Step(UpgradeAxis.Radius, 0).Value);
+            Assert.AreEqual(1f, catalog.Step(UpgradeAxis.Speed, 0).Value);
+            // Backpack: twelve levels from 24 m³ to 2 000 m³, prices, sizes and contract thresholds never fall.
+            Assert.AreEqual(11, catalog.MaxLevel(UpgradeAxis.Capacity));
+            Assert.AreEqual(2000 * Unit, catalog.LargestCapacity);
+            for (int level = 1; level <= 11; level++)
+            {
+                var step = catalog.Step(UpgradeAxis.Capacity, level);
+                var before = catalog.Step(UpgradeAxis.Capacity, level - 1);
+                Assert.Greater(step.Value, before.Value);
+                Assert.Greater(step.Price, before.Price);
+                Assert.GreaterOrEqual(step.RequiredContracts, before.RequiredContracts);
+            }
         }
     }
 }

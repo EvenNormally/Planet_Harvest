@@ -69,9 +69,14 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1600 * Unit, collector.CargoCapacityAt(2));
             Assert.AreEqual(collector.Price * 3, collector.UpgradePrice(0));
             Assert.AreEqual(collector.Price * 8, collector.UpgradePrice(1));
-            Assert.AreEqual(0, collector.UpgradePrice(2));
-            Assert.AreEqual(0, VehicleBay.Spec(VehicleKind.HoverBike).UpgradePrice(0));
-            Assert.AreEqual(0, VehicleBay.Spec(VehicleKind.GiantDrill).UpgradePrice(0));
+            // Plan 3.4: every type has its own stages; stages 1–2 of the collector keep their prices, 3–4 follow.
+            Assert.AreEqual(4000, collector.UpgradePrice(2));
+            Assert.AreEqual(9000, collector.UpgradePrice(3));
+            Assert.AreEqual(0, collector.UpgradePrice(4), "top stage");
+            Assert.AreEqual(200, VehicleBay.Spec(VehicleKind.HoverBike).UpgradePrice(0));
+            Assert.AreEqual(1800, VehicleBay.Spec(VehicleKind.GiantDrill).UpgradePrice(0));
+            Assert.AreEqual(0, VehicleBay.Spec(VehicleKind.HoverBike).CargoCapacityAt(1), "saddlebags from stage 2");
+            Assert.AreEqual(120 * Unit, VehicleBay.Spec(VehicleKind.HoverBike).CargoCapacityAt(2));
         }
 
         [Test]
@@ -125,8 +130,12 @@ namespace PlanetHarvest.Tests
                 new VehicleSnapshot { owned = true, level = 0, cargo = Cargo(401) })), "more than the hold at its level");
             Assert.Throws<InvalidDataException>(() => VehicleBay.Validate(With(VehicleKind.HoverBike,
                 new VehicleSnapshot { owned = true, cargo = Cargo(1) })), "the hover bike has no hold");
+            // Plan 3.4: classic vehicles have stages too, each type up to its own top stage (hover bike: 3).
+            Assert.DoesNotThrow(() => VehicleBay.Validate(With(VehicleKind.HoverBike, new VehicleSnapshot { owned = true, level = 1 })));
             Assert.Throws<InvalidDataException>(() => VehicleBay.Validate(With(VehicleKind.HoverBike,
-                new VehicleSnapshot { owned = true, level = 1 })), "classic vehicles have no levels");
+                new VehicleSnapshot { owned = true, level = 4 })), "above the hover bike's top stage");
+            Assert.DoesNotThrow(() => VehicleBay.Validate(With(VehicleKind.HoverBike,
+                new VehicleSnapshot { owned = true, level = 2, cargo = Cargo(120) })), "saddlebags from stage 2");
         }
     }
 }

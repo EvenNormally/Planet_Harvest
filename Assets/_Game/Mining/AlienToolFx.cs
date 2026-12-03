@@ -61,12 +61,11 @@ namespace PlanetHarvest.Mining
         public void Cut(MiningTool tool, int level, Vector3 contact, Vector3 axis, Vector3 eye)
         {
             if (!motes) return;
-            var spec = MiningTools.Spec(tool);
-            float scale = MiningTools.SizeFactor(level);
+            var spec = HandToolCatalog.Stage(tool, level);
             axis = axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.forward;
             Vector3 side = Vector3.Cross(axis, Mathf.Abs(Vector3.Dot(axis, Vector3.up)) > .9f ? Vector3.right : Vector3.up).normalized;
             Vector3 other = Vector3.Cross(axis, side);
-            float length = spec.Length * scale, near = spec.RadiusNear * scale, far = spec.RadiusFar * scale;
+            float length = spec.Length, near = spec.RadiusNear, far = spec.RadiusFar;
             Color colour = Accent(tool);
             switch (tool)
             {

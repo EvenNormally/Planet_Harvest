@@ -34,13 +34,16 @@ namespace PlanetHarvest.Core
         public int location;
         /// <summary>Version 16: level per MiningTool (alien tools 0–2, see <see cref="MiningTools.RestoreLevels"/>); null = all 0.</summary>
         public int[] toolLevels;
+        /// <summary>Version 17: bought residue scanner stage (0–3, <see cref="MiningTools.ScannerLevel"/>); 0 in older saves.</summary>
+        public int scannerLevel;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)
         {
             var state = new MinerSnapshot { position = position, rotation = rotation, profile = profile,
                 owned = tools.Ownership, active = tools.Active, upgrades = upgrades.Capture(),
-                skills = upgrades.Skills.Capture(), toolLevels = tools.CaptureLevels() };
+                skills = upgrades.Skills.Capture(), toolLevels = tools.CaptureLevels(),
+                scannerLevel = tools.CaptureScanner() };
             for (int i = 1; i < state.amounts.Length; i++) state.amounts[i] = pack.AmountOf((MaterialId)i);
             return state;
         }
@@ -62,13 +65,22 @@ namespace PlanetHarvest.Core
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
                 amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > MiningTools.AllOwned || (owned & 1) == 0 ||
                 (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 || (uint)location > 1 ||
-                !ValidPose(position, rotation) || !MiningTools.ValidLevels(toolLevels, owned))
+                !ValidPose(position, rotation) || !MiningTools.ValidLevels(toolLevels, owned) || !MiningTools.ValidScanner(scannerLevel))
                 throw new InvalidDataException("Ungültiger Crewzustand.");
-            long total = 0;
-            foreach (long amount in amounts)
+            // Ore compartment (skill "carry.ore"): bulk within the base capacity, everything within base plus reserve.
+            int oreLevel = skills != null && SkillCatalog.CarryOre < skills.Length ? skills[SkillCatalog.CarryOre] : 0;
+            long reserve = developer ? 0 : HarvestInventory.ReserveFor(capacity, SkillSet.OreCompartmentShareAt(oreLevel));
+            long total = 0, bulk = 0;
+            for (int i = 0; i < amounts.Length; i++)
             {
-                if (amount < 0 || amount > capacity - total) throw new InvalidDataException("Ungültige Ladung.");
+                long amount = amounts[i];
+                if (amount < 0 || amount > capacity + reserve - total) throw new InvalidDataException("Ungültige Ladung.");
                 total += amount;
+                if (HarvestInventory.IsBulk((MaterialId)i))
+                {
+                    if (amount > capacity - bulk) throw new InvalidDataException("Ungültige Ladung.");
+                    bulk += amount;
+                }
             }
         }
 
@@ -92,6 +104,7 @@ namespace PlanetHarvest.Core
             for (int i = 1; i < amounts.Length; i++) pack.TryAdd((MaterialId)i, amounts[i]);
             tools.Restore(owned, active);
             tools.RestoreLevels(toolLevels);
+            tools.RestoreScanner(scannerLevel);
         }
     }
 
@@ -133,7 +146,69 @@ namespace PlanetHarvest.Core
         /// <summary>Version 16: total play time of the expedition in seconds (ending screen, B-16); 0 before.</summary>
         public double playSeconds;
 
-        public const int CurrentVersion = 16;
+        public const int CurrentVersion = 17;
+
+        /// <summary>
+        /// Credits the version 16 → 17 migration paid back during this load (shared mining boni and old tool levels at
+        /// 100 % of their price). Not saved: the loader shows it once.
+        /// </summary>
+        [NonSerialized] public long migrationRefund;
+
+        // Prices as they were sold up to version 16 (ScriptableObjects/ToolUpgrades.asset before the per-tool stages).
+        private static readonly int[] LegacyRadiusPrices = { 25, 60, 120 };
+        private static readonly int[] LegacySpeedPrices = { 20, 50, 100 };
+        /// <summary>Backpack sizes of the bank levels 0–3 up to version 16, in m³.</summary>
+        private static readonly int[] LegacyPackCubicMetres = { 24, 32, 44, 60 };
+        /// <summary>Backpack sizes of version 17, in m³ (fallback when a load has no catalog at hand, e.g. pure tests).</summary>
+        private static readonly int[] PackCubicMetresV17 = { 24, 32, 44, 60, 85, 120, 170, 250, 400, 650, 1100, 2000 };
+
+        private static long PaidFor(int level, int[] prices)
+        {
+            long sum = 0;
+            for (int i = 0; i < level && i < prices.Length; i++) sum += prices[i];
+            return sum;
+        }
+
+        /// <summary>
+        /// Version 16 → 17 for one crew member: the shared radius and speed levels, the retired tool skills and the old
+        /// tool levels are refunded in full and reset; the backpack keeps at least its old size (bank level plus the
+        /// retired carry.pack skill); the old remote unload becomes uplink U1 with the price difference refunded.
+        /// Ownership, cargo and every other skill stay. Returns the credits to refund.
+        /// </summary>
+        public static long MigrateMinerFromV16(MinerSnapshot miner, UpgradeCatalog catalog)
+        {
+            if (miner == null) return 0;
+            long refund = 0;
+            var levels = miner.upgrades;
+            if (levels == null || levels.Length < UpgradeCatalog.AxisCount)
+            {
+                var padded = new int[UpgradeCatalog.AxisCount];
+                if (levels != null) Array.Copy(levels, padded, levels.Length);
+                miner.upgrades = levels = padded;
+            }
+            refund += PaidFor(Math.Max(0, levels[(int)UpgradeAxis.Radius]), LegacyRadiusPrices);
+            refund += PaidFor(Math.Max(0, levels[(int)UpgradeAxis.Speed]), LegacySpeedPrices);
+            levels[(int)UpgradeAxis.Radius] = 0;
+            levels[(int)UpgradeAxis.Speed] = 0;
+
+            refund += SkillSet.RefundFor(miner.skills);
+            if (miner.skills != null && miner.skills.Length > SkillCatalog.CarryRemote && miner.skills[SkillCatalog.CarryRemote] > 0)
+                refund += SkillSet.RemoteUplinkRefund;
+            int oldLevel = Math.Max(0, Math.Min(levels[(int)UpgradeAxis.Capacity], LegacyPackCubicMetres.Length - 1));
+            long oldPack = (LegacyPackCubicMetres[oldLevel] + SkillSet.LegacyPackBonusCubicMetres(miner.skills)) * HarvestInventory.CubicMetre;
+            SkillSet.MigrateFromV16(miner.skills);
+            // Smallest new level that is at least as large as the old pack (84 m³ → level 4 with 85 m³). Developer saves
+            // may carry more than any level; they keep their cargo through the developer limit, not through a free level.
+            int level = oldLevel;
+            if (catalog != null) level = Math.Max(level, catalog.CapacityLevelFor(oldPack));
+            else
+                while (level < PackCubicMetresV17.Length - 1 && PackCubicMetresV17[level] * HarvestInventory.CubicMetre < oldPack) level++;
+            levels[(int)UpgradeAxis.Capacity] = level;
+
+            refund += MiningTools.MigrateFromV16(miner.owned, miner.toolLevels);
+            miner.scannerLevel = 0;
+            return refund;
+        }
 
         /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
         public const string PrototypeWorldPrefix = "earth-starter/4/";
@@ -141,7 +216,13 @@ namespace PlanetHarvest.Core
         public static bool IsPrototypeWorld(string key) => key != null && key.StartsWith(PrototypeWorldPrefix, StringComparison.Ordinal);
 
         /// <summary>Migrates older save layouts in place to <see cref="CurrentVersion"/>.</summary>
-        public void Upgrade(FreightProgram program)
+        public void Upgrade(FreightProgram program) => Upgrade(program, null);
+
+        /// <summary>
+        /// Migrates older save layouts in place to <see cref="CurrentVersion"/>. <paramref name="upgrades"/> is the bank
+        /// catalog of the running game (backpack sizes for the version 17 step); null uses the shipped version 17 table.
+        /// </summary>
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades)
         {
             if (version == 1)
             {
@@ -307,6 +388,16 @@ namespace PlanetHarvest.Core
                 if (vehicles != null) foreach (var vehicle in vehicles) if (vehicle != null) vehicle.level = 0;
                 playSeconds = 0;
                 version = 16;
+            }
+            if (version == 16)
+            {
+                // Per-tool and per-vehicle stages replace the shared mining boni (Gameplay-Progression): what was paid
+                // for them comes back once, ownership stays, vehicles keep their levels and get the new fields.
+                long refund = MigrateMinerFromV16(host, upgrades) + MigrateMinerFromV16(guest, upgrades);
+                Vehicles.VehicleBay.MigrateFromV16(vehicles);
+                if (freight != null && refund > 0) freight.credits += refund;
+                migrationRefund = refund;
+                version = 17;
             }
         }
 

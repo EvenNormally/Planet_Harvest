@@ -40,40 +40,71 @@ namespace PlanetHarvest.Tests
         {
             using var game = new GameDriver();
             yield return game.Load();
-            yield return Open(game);
-            var nodes = Nodes();
-            Assert.GreaterOrEqual(nodes.Count, 12, "branched paths for character and tools");
             var freight = game.Miner.Elevator.Freight;
+            // Later levels wait for contracts (purchase rule): advance the campaign far enough for every level.
+            int needed = 0;
+            foreach (var skill in Progression.SkillCatalog.Nodes) needed = Mathf.Max(needed, skill.ContractsFor(skill.MaxLevel));
+            Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().SetCampaignStage(Mathf.Min(needed, freight.Program.Contracts.Count)));
+            yield return Open(game);
+            var all = new List<string>();
             var seen = new HashSet<string>();
             int purchases = 0;
-            // Repeatedly buy whatever is open until the whole tree is owned.
-            for (int round = 0; round < 200; round++)
+            // The character screen shows one tab at a time; every tab is bought out in turn.
+            foreach (var tab in UI.SkillMenu.Tabs)
             {
-                bool bought = false;
-                foreach (var name in nodes)
+                GameDriver.Click("SkillTab:" + tab);
+                yield return null;
+                var nodes = Nodes();
+                Assert.IsNotEmpty(nodes, tab);
+                all.AddRange(nodes);
+                // Repeatedly buy whatever is open until the whole tab is owned.
+                for (int round = 0; round < 200; round++)
                 {
-                    var node = GameDriver.Require(name);
-                    SetCredits(game, 1000000);
-                    yield return null;
-                    if (!CanBuy(name)) continue;
-                    foreach (var child in new[] { "Wirkung", "Voraussetzung", "Stufe" }) GameDriver.TextOf(node, child);
-                    long price = GameDriver.NumberIn(GameDriver.TextOf(node, "Preis"));
-                    Assert.Greater(price, 0, name);
-                    SetCredits(game, price);
-                    yield return null;
-                    Assert.IsTrue(CanBuy(name), $"{name}: exact credits suffice");
-                    GameDriver.Click(name);
-                    yield return null;
-                    Assert.AreEqual(0, freight.Credits, $"{name}: exactly the shown price");
-                    yield return new WaitForSecondsRealtime(.35f); // the next level is not a double click
-                    seen.Add(name);
-                    purchases++;
-                    bought = true;
+                    bool bought = false;
+                    foreach (var name in nodes)
+                    {
+                        var node = GameDriver.Require(name);
+                        SetCredits(game, 1000000);
+                        yield return null;
+                        if (!CanBuy(name)) continue;
+                        foreach (var child in new[] { "Wirkung", "Voraussetzung", "Stufe" }) GameDriver.TextOf(node, child);
+                        long price = GameDriver.NumberIn(GameDriver.TextOf(node, "Preis"));
+                        Assert.Greater(price, 0, name);
+                        SetCredits(game, price);
+                        yield return null;
+                        Assert.IsTrue(CanBuy(name), $"{name}: exact credits suffice");
+                        GameDriver.Click(name);
+                        yield return null;
+                        Assert.AreEqual(0, freight.Credits, $"{name}: exactly the shown price");
+                        yield return new WaitForSecondsRealtime(.35f); // the next level is not a double click
+                        seen.Add(name);
+                        purchases++;
+                        bought = true;
+                    }
+                    if (!bought) break;
                 }
-                if (!bought) break;
             }
-            CollectionAssert.AreEquivalent(nodes, seen, "every node is reachable in one campaign");
-            Assert.Greater(purchases, nodes.Count, "some nodes have several levels");
+            Assert.GreaterOrEqual(all.Count, 12, "branched paths for movement, carrying and sensing");
+            Assert.IsFalse(all.Contains(Prefix + "carry.pack") || all.Contains(Prefix + "tool.speed"), "retired nodes are hidden");
+            CollectionAssert.AreEquivalent(all, seen, "every node is reachable in one campaign");
+            Assert.Greater(purchases, all.Count, "some nodes have several levels");
+        }
+
+        [UnityTest]
+        public IEnumerator Skl07_LevelsWaitingForContractsShowTheThresholdAndCannotBeBought()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Open(game);
+            SetCredits(game, 1000000);
+            GameDriver.Click("SkillTab:carry");
+            yield return null;
+            var uplink = Prefix + "carry.remote";
+            Assert.IsFalse(CanBuy(uplink), "uplink U1 waits for contract 3");
+            StringAssert.Contains("3", GameDriver.TextOf(GameDriver.Require(uplink), "Voraussetzung"));
+            GameDriver.Click(uplink);
+            yield return null;
+            Assert.AreEqual(1000000, game.Miner.Elevator.Freight.Credits, "nothing charged");
         }
 
         [UnityTest]

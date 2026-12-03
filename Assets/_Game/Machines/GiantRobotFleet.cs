@@ -218,7 +218,7 @@ namespace PlanetHarvest.Machines
 
         private Unit Add()
         {
-            var unit = new Unit { Robot = new GiantRobot(GiantRobotSpec.HopperCubicMetres, foundation) };
+            var unit = new Unit { Robot = new GiantRobot(GiantRobotSpec.HopperCubicMetres, foundation, planet ? planet.Strata : null) };
             unit.Body = new GameObject("Großroboter").transform;
             unit.Body.SetParent(transform, false);
             var model = MachineModels.SpawnFitted(models, GameModel.MiningMech, unit.Body, finish, BodySize, out var bounds);

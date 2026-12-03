@@ -24,6 +24,8 @@ namespace PlanetHarvest.Core
         public static bool Tainted { get; internal set; }
         /// <summary>Endless backpack of the local player: its capacity stays at <see cref="EndlessCapacity"/>.</summary>
         public static bool EndlessPack { get; private set; }
+        /// <summary>The local player's hand tools cut every layer regardless of hardness (heart and protection stay).</summary>
+        public static bool IgnoreHardness { get; private set; }
         /// <summary>Capacity of the endless backpack: the save limit of developer sessions, more than the whole planet.</summary>
         public const long EndlessCapacity = MinerSnapshot.DeveloperPackLimit;
         private const long BigDrillPack = 5000 * HarvestInventory.CubicMetre;
@@ -49,6 +51,7 @@ namespace PlanetHarvest.Core
             CutBoost = 1;
             Tainted = false;
             EndlessPack = false;
+            IgnoreHardness = false;
         }
 
         private void Update()
@@ -168,6 +171,8 @@ namespace PlanetHarvest.Core
             }
             bool endless = GUILayout.Toggle(EndlessPack, Localization.Text("dev.endlessPack"));
             if (endless != EndlessPack) SetEndlessPack(endless);
+            bool soft = GUILayout.Toggle(IgnoreHardness, Localization.Text("dev.ignoreHardness"));
+            if (soft != IgnoreHardness) SetIgnoreHardness(soft);
             GUILayout.BeginHorizontal();
             GUILayout.Label(Localization.Format("dev.time", Time.timeScale), GUILayout.Width(110));
             foreach (float scale in new[] { 1f, 2f, 4f, 8f })
@@ -281,11 +286,24 @@ namespace PlanetHarvest.Core
             return Cheated(Localization.Text(endless ? "dev.endlessOn" : "dev.endlessOff"));
         }
 
+        /// <summary>
+        /// Switches "ignore hardness" for the local player's hand tools (layers only; heart, foundations and the elevator
+        /// keep-out stay protected). Marks the session like every other cheat.
+        /// </summary>
+        public bool SetIgnoreHardness(bool on)
+        {
+            if (!CanCheat) return false;
+            if (on == IgnoreHardness) return true;
+            IgnoreHardness = on;
+            return Cheated(Localization.Text(on ? "dev.ignoreHardnessOn" : "dev.ignoreHardnessOff"));
+        }
+
         /// <summary>Pack size of the active developer switches: endless, giant drill or the upgrades.</summary>
         private void FitPack()
         {
             long wanted = EndlessPack ? EndlessCapacity : CutBoost > 1 ? BigDrillPack : miner.Equipment.Upgrades.Capacity;
-            miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, wanted));
+            // Never below the contents; ore in the compartment does not inflate the base capacity.
+            miner.Inventory.Fit(wanted, miner.Inventory.OreShare);
         }
 
         /// <summary>Adds or removes one hand tool. The starter drill can never be removed.</summary>
@@ -307,7 +325,7 @@ namespace PlanetHarvest.Core
             levels[(int)axis] = level;
             upgrades.Restore(levels, null);
             // Never drop collected material: an overfull pack keeps its size until it is emptied.
-            miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, upgrades.Capacity));
+            miner.Inventory.Fit(upgrades.Capacity, miner.Inventory.OreShare);
             return Cheated(Localization.Format("dev.level", miner.Equipment.UpgradeCatalog.Name(axis), level));
         }
 
@@ -519,6 +537,7 @@ namespace PlanetHarvest.Core
             if (backdrop) Destroy(backdrop);
             CutBoost = 1;
             EndlessPack = false;
+            IgnoreHardness = false;
             if (player) player.Flying = false;
         }
     }

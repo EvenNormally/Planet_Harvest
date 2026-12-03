@@ -578,6 +578,24 @@ namespace PlanetHarvest.Planets
         private float Lowest => baked != null ? radius + baked.GlobalMin : radius - amplitude - MaxLakeDepth - .5f;
 
         /// <summary>
+        /// Lowest and highest surface radius any direction through the box (planet-local metres) can have: the baked
+        /// tile bounds, or the field-wide extremes of the procedural generator. Read-only helper for the strata map;
+        /// conservative like <see cref="Classify"/> (trusted for boxes up to one 16-m chunk, callers split larger ones).
+        /// </summary>
+        public void SurfaceRange(Vector3 min, Vector3 max, out float lowest, out float highest)
+        {
+            if (baked != null)
+            {
+                baked.HeightRange(min, max, out float low, out float high);
+                lowest = radius + low;
+                highest = radius + high;
+                return;
+            }
+            lowest = Lowest;
+            highest = Highest;
+        }
+
+        /// <summary>
         /// Conservative content of an axis-aligned box (planet-local metres): air when every point lies above the
         /// highest possible surface, solid when every point lies below the lowest one and no carved cave can reach it,
         /// otherwise mixed.

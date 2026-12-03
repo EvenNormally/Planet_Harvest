@@ -17,6 +17,33 @@ namespace PlanetHarvest.Tests
     {
         private const long Unit = HarvestInventory.CubicMetre;
 
+        /// <summary>
+        /// Fulfils the first <paramref name="contracts"/> contracts through the real mining ledger (real terrain, so the
+        /// save balance holds), in pack-sized portions. The drill robot is sold from the third contract on.
+        /// </summary>
+        internal static void FulfilContracts(EarthMining miner, int contracts)
+        {
+            var freight = miner.Elevator.Freight;
+            var program = freight.Program;
+            for (int c = 0; c < contracts && c < program.Contracts.Count; c++)
+                foreach (var need in program.Contracts[c].Requirements)
+                    for (int guard = 0; guard < 64; guard++)
+                    {
+                        long missing = need.Volume - freight.Contracts.Progress(need.Material);
+                        if (missing <= 0 || freight.CompletedContracts > c) break;
+                        long portion = Math.Min((missing + Unit - 1) / Unit, miner.Inventory.Free / Unit);
+                        Assert.Greater(portion, 0, "The pack has room for the contract material.");
+                        EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, need.Material, portion);
+                        while (miner.Inventory.AmountOf(need.Material) > 0)
+                        {
+                            freight.Load(miner.Inventory, need.Material);
+                            freight.Ship(need.Material);
+                            freight.Advance(EarthFreight.LegSeconds * 2);
+                        }
+                    }
+            Assert.GreaterOrEqual(freight.CompletedContracts, contracts);
+        }
+
         [UnityTest]
         public IEnumerator RobotDigsOnlyItsAreaRespectsTheBaseAndSurvivesSaveLoad()
         {
@@ -26,12 +53,9 @@ namespace PlanetHarvest.Tests
             var freight = miner.Elevator.Freight;
             var unit = miner.Robot;
             var moon = miner.Planet;
-            foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
-            {
-                EarthEquipmentTests.Harvest(moon, miner.Inventory, type, volume);
-                freight.Load(miner.Inventory, type);
-                freight.Advance(EarthFreight.LegSeconds * 2);
-            }
+            // The robot is sold from the third contract on (Plan 3.4).
+            FulfilContracts(miner, unit.Settings.UnlockAfterContracts);
+            Assert.IsTrue(unit.Unlocked);
             Assert.IsFalse(unit.TryPlace(miner.Elevator.transform.position + miner.Elevator.transform.forward * 3, out var reason));
             CollectionAssert.Contains(new[] { UI.Localization.Text("place.protected"), UI.Localization.Text("place.robotBase"),
                 UI.Localization.Text("place.blocked") }, reason, "Base zone refuses the robot");

@@ -13,9 +13,16 @@ namespace PlanetHarvest.Core
     /// </summary>
     public static class ShowcaseScenario
     {
-        /// <summary>Bench radii (outermost first) and the height of every bench step, metres.</summary>
-        public static readonly float[] BenchRadii = { 46, 36, 26, 16 };
-        public const float BenchHeight = 7;
+        /// <summary>
+        /// Bench radii (outermost first) and the height of every bench step, metres. Sized for the 1:1 bucket-wheel
+        /// excavator (tracks 9 × 12 m, boom 16 m, wheel Ø 10 m): it stands on the first bench in front of a 9-m wall.
+        /// </summary>
+        public static readonly float[] BenchRadii = { 90, 62, 34 };
+        public const float BenchHeight = 9;
+        /// <summary>Distance of the excavator from the outer wall on the first bench (m): track front 6 m + clear berm.</summary>
+        public const float ExcavatorSetback = 14;
+        /// <summary>Pit centre distance from the elevator (m): the whole pit stays clear of the base.</summary>
+        public const float PitDistance = 140, PitDistanceStep = 12;
 
         /// <summary>Planet-local frame of the pit: origin at the original surface on the axis, up radial.</summary>
         public static bool TryPitFrame(EarthMining miner, out Vector3 origin, out Quaternion rotation)
@@ -38,7 +45,7 @@ namespace PlanetHarvest.Core
         private static Vector3 cachedDirection;
         private static int cachedFor;
 
-        /// <summary>Flattest dry meadow-like spot 70–110 m from the elevator, away from water, towns and the base.</summary>
+        /// <summary>Flattest dry meadow-like spot 140–188 m from the elevator, away from water, towns and the base.</summary>
         public static Vector3 PitDirection(EarthMining miner)
         {
             if (cachedFor == miner.GetInstanceID() && cachedDirection != Vector3.zero) return cachedDirection;
@@ -52,7 +59,7 @@ namespace PlanetHarvest.Core
             for (int ring = 0; ring < 5; ring++)
             for (int step = 0; step < 48; step++)
             {
-                float distance = 70 + ring * 10;
+                float distance = PitDistance + ring * PitDistanceStep;
                 float angle = step * Mathf.PI * 2 / 48;
                 Vector3 dir = (baseDir * field.Radius + (side * Mathf.Cos(angle) + other * Mathf.Sin(angle)) * distance).normalized;
                 float score = Score(miner, dir, baseDir);
@@ -75,7 +82,7 @@ namespace PlanetHarvest.Core
             for (int k = 0; k < 12; k++)
             {
                 float a = k * Mathf.PI / 6;
-                Vector3 sample = (dir * field.Radius + (side * Mathf.Cos(a) + other * Mathf.Sin(a)) * ring * 18).normalized;
+                Vector3 sample = (dir * field.Radius + (side * Mathf.Cos(a) + other * Mathf.Sin(a)) * ring * (BenchRadii[0] / 3)).normalized;
                 if (field.WaterBodyAt(sample) >= 0 || field.SurfaceRadius(sample) < field.WaterLevel + 2) return float.MaxValue;
                 var biome = field.BiomeAt(sample);
                 if (biome == Planets.SurfaceBiome.Shore) return float.MaxValue;
@@ -84,7 +91,7 @@ namespace PlanetHarvest.Core
             var baked = field.Baked;
             if (baked != null)
                 foreach (var site in baked.Sites)
-                    if (Vector3.Angle(site.Position, dir) * Mathf.Deg2Rad * field.Radius < 75) return float.MaxValue;
+                    if (Vector3.Angle(site.Position, dir) * Mathf.Deg2Rad * field.Radius < BenchRadii[0] + 30) return float.MaxValue;
             return spread;
         }
 
@@ -97,9 +104,12 @@ namespace PlanetHarvest.Core
             var planet = miner.Planet;
             var field = planet.Earth;
             Vector3 axis = frame * Vector3.up;
-            planet.EnsureLoadedAround(planet.transform.TransformPoint(origin), 80);
+            planet.EnsureLoadedAround(planet.transform.TransformPoint(origin), BenchRadii[0] + 30);
             float outer = BenchRadii[0] + 1;
             float deepest = BenchRadii.Length * BenchHeight;
+            // Bench floors lie at constant distances from the centre (gravity is radial): depth is measured from the
+            // surface radius on the pit axis, so every floor is an even sphere the excavator can hold its level on.
+            float reference = origin.magnitude;
             Vector3 low = origin - Vector3.one * (outer + deepest + 2), high = origin + Vector3.one * (outer + deepest + 2);
             var pack = new HarvestInventory(1000000L * HarvestInventory.CubicMetre);
             int mined = 0;
@@ -113,8 +123,8 @@ namespace PlanetHarvest.Core
                     Vector3 offAxis = p - Vector3.Dot(p, axis) * axis;
                     float rho = offAxis.magnitude;
                     if (rho > outer) continue;
-                    float depth = field.SurfaceRadius(p.normalized) - p.magnitude;
-                    if (depth < -1 || depth > deepest) continue;
+                    float depth = reference - p.magnitude;
+                    if (depth > deepest) continue;
                     int bench = Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0, depth) / BenchHeight), 0, BenchRadii.Length - 1);
                     if (rho > BenchRadii[bench]) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
@@ -128,17 +138,17 @@ namespace PlanetHarvest.Core
                 if (pack.AmountOf(material) > 0 && freight.Program.Contains(material)) freight.DeliverDirect(material, pack.AmountOf(material));
             }
 
-            // Excavator on the second bench floor (14 m deep), wheel towards the stepped outer wall.
+            // Excavator on the first bench floor (9 m deep), 14 m in front of the 9-m outer wall, wheel towards it.
             string vehicle = "Bagger fehlt";
             var bay = miner.Vehicles;
             if (bay != null)
             {
                 bay.SetOwned(VehicleKind.BucketWheel, true);
-                float rho = (BenchRadii[1] + BenchRadii[2]) * .5f;
+                float rho = BenchRadii[0] - ExcavatorSetback;
                 Vector3 outward = frame * Vector3.right;
                 Vector3 local = origin + outward * rho;
                 Vector3 dir = local.normalized;
-                local = dir * (field.SurfaceRadius(dir) - 2 * BenchHeight + 1);
+                local = dir * (reference - BenchHeight + 1);
                 // The bench floor is where the dig stopped: find the first solid cell below.
                 for (int k = 0; k < 12 && !planet.Data.IsSolid(Vector3Int.FloorToInt(local - dir * .5f)); k++) local -= dir;
                 Vector3 world = planet.transform.TransformPoint(local);
@@ -148,7 +158,7 @@ namespace PlanetHarvest.Core
                 bay.SetPose(VehicleKind.BucketWheel, world, rotation);
                 var body = bay.Body(VehicleKind.BucketWheel);
                 if (body) body.SetPositionAndRotation(world, rotation);
-                vehicle = "Bagger auf Bank 2";
+                vehicle = "Bagger auf Bank 1";
             }
             return $"Grube: {mined} Zellen, {vehicle}";
         }

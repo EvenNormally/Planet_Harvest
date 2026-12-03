@@ -352,9 +352,25 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.5f);
             yield return game.Press(Key.E);
             Assert.AreEqual(0, game.Miner.Vehicles.Rider(kind), "boarded with E");
-            int removed = game.Miner.Planet.Data.Removed.Count();
+            var before = game.Miner.Planet.Data.Removed.ToHashSet();
+            long cargo = game.Miner.Vehicles.Cargo(kind).Amount;
             yield return game.HoldFor(6, Key.F, Key.W);
-            Assert.Greater(game.Miner.Planet.Data.Removed.Count() - removed, 200, "large excavation");
+            var dug = game.Miner.Planet.Data.Removed.Where(c => !before.Contains(c)).ToArray();
+            if (kind != VehicleKind.BucketWheel)
+            {
+                Assert.Greater(dug.Length, 200, "large excavation");
+                yield break;
+            }
+            // Plan 3.4 (bench rule): the excavator sets its working level on the even parking site and never cuts a
+            // cell whose centre lies below it. On a level meadow there is little above the level, so the amount is
+            // not the measure here; the level and the ledger are.
+            float level = game.Miner.Vehicles.WorkLevel(kind);
+            Assert.Greater(level, 0, "working level set on the even stand");
+            int cellSize = game.Miner.Planet.CellSize;
+            foreach (var cell in dug)
+                Assert.IsTrue(StripBench.MayRemove(cell, level, cellSize), $"{cell} lies below the working level {level:0.00}");
+            Assert.AreEqual(cargo + dug.Length * HarvestInventory.CubicMetre, game.Miner.Vehicles.Cargo(kind).Amount,
+                "every removed cell is booked once into the hold");
         }
     }
 }

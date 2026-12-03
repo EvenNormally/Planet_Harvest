@@ -82,14 +82,15 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(1, freight.CompletedContracts);
                 // On the planet nothing opens a shop: there is no workbench any more.
                 mining.OpenMenu(FieldMenu.Inventory);
-                Assert.IsFalse(mining.ChooseUpgrade(UpgradeAxis.Speed), "No purchases outside the bank");
+                // Plan 3.3: the shared tempo boni are gone; the bank sells per-tool stages (hand drill stage 1 first).
+                Assert.IsFalse(mining.ChooseToolLevel(MiningTool.Pick), "No purchases outside the bank");
                 mining.CloseMenu();
                 yield return EarthEquipmentTests.TeleportToBank(mining);
                 Assert.IsTrue(mining.AtWorkshop, "Looking at the upgrade bank");
                 mining.OpenMenu(FieldMenu.Workshop);
                 long credits = freight.Credits;
-                Assert.IsTrue(mining.ChooseUpgrade(UpgradeAxis.Speed));
-                Assert.AreEqual(1, mining.Equipment.Upgrades.Level(UpgradeAxis.Speed));
+                Assert.IsTrue(mining.ChooseToolLevel(MiningTool.Pick));
+                Assert.AreEqual(1, mining.Equipment.Tools.Level(MiningTool.Pick));
                 Assert.Less(freight.Credits, credits);
                 mining.CloseMenu();
 
@@ -105,7 +106,7 @@ namespace PlanetHarvest.Tests
                 yield return new WaitForSeconds(1);
                 Vector3 local = mining.Hub.ToLocal(mining.transform.position);
                 Assert.AreEqual(1.1f, local.y, .25f, "Still standing on the deck after loading");
-                Assert.AreEqual(1, mining.Equipment.Upgrades.Level(UpgradeAxis.Speed));
+                Assert.AreEqual(1, mining.Equipment.Tools.Level(MiningTool.Pick));
             }
             finally { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
         }

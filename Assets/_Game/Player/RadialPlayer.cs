@@ -15,7 +15,7 @@ namespace PlanetHarvest.Player
         private InputActionAsset actions;
         /// <summary>The player's own copy of the input actions (for rebinding).</summary>
         public InputActionAsset Actions => actions;
-        private InputAction move, look, jump, attack, interact, sprint;
+        private InputAction move, look, jump, attack, interact, sprint, dash;
         private Rigidbody body;
         private CapsuleCollider capsule;
         private PhysicsMaterial contactMaterial;
@@ -23,6 +23,9 @@ namespace PlanetHarvest.Player
         private Vector2 movement;
         private float pitch, pendingYaw;
         private bool jumpQueued, menuOpen;
+        private bool dashQueued, jumpHeld, wasDashing;
+        private DashState dashState;
+        private ThrustState thrustState;
         private int menuChangedFrame = -1;
         private IGravityProvider gravity;
         private Vector3 lastFrameVelocity;
@@ -55,6 +58,26 @@ namespace PlanetHarvest.Player
         public float JumpFactor { get; set; } = 1;
         public int AirJumps { get; set; }
         private int airJumpsUsed;
+        /// <summary>Side dash stage 0 … 3 (skill "move.dash", key Q / right stick press); 0 = no dash.</summary>
+        public int DashLevel { get; set; }
+        /// <summary>Thruster stage 0 … 3 (skill "move.thrust", hold jump in the air); 0 = no thrust.</summary>
+        public int ThrustLevel { get; set; }
+        /// <summary>
+        /// Blocks new dashes and the thrusters (build mode, menus). A running dash ends normally; the tank still refills
+        /// on the ground.
+        /// </summary>
+        public bool BoostsLocked { get; set; }
+        /// <summary>Dash charges ready now and the maximum of the stage (HUD dots at the crosshair).</summary>
+        public int DashCharges => dashState.Charges(DashLevel);
+        public int DashMaxCharges => MovementBoost.DashCharges(DashLevel);
+        /// <summary>Refill progress of the next dash charge, 1 when all are ready.</summary>
+        public float DashRecharge => dashState.RechargeShare(DashLevel);
+        /// <summary>True while a dash runs (screen edge streaks).</summary>
+        public bool Dashing => wasDashing;
+        /// <summary>Thruster fuel share 0 … 1 (HUD arc).</summary>
+        public float ThrustFuel => thrustState.FuelShare(ThrustLevel);
+        /// <summary>True while the thrusters fire (nozzle flames).</summary>
+        public bool Thrusting => thrustState.Firing;
         /// <summary>Sprint factor on the walking speed while Sprint is held and the player moves forward.</summary>
         public const float SprintFactor = 1.75f;
         /// <summary>Sprint held (Shift / left stick press) while moving forward.</summary>
@@ -96,6 +119,9 @@ namespace PlanetHarvest.Player
                 }
                 if (capsule) capsule.enabled = !value && !flying;
                 jumpQueued = false;
+                dashQueued = false;
+                dashState.Cancel();
+                wasDashing = false;
             }
         }
         private bool seated;
@@ -147,6 +173,7 @@ namespace PlanetHarvest.Player
             attack = actions.FindAction("Player/Attack", true);
             interact = actions.FindAction("Player/Interact", true);
             sprint = actions.FindAction("Player/Sprint", false);
+            dash = actions.FindAction("Player/Dash", false);
         }
 
         /// <summary>Enabled players (terrain streaming focus points).</summary>
@@ -158,6 +185,7 @@ namespace PlanetHarvest.Player
             Active.Remove(this);
             actions.Disable(); SetCapture(false);
             movement = Vector2.zero; jumpQueued = false; pendingYaw = 0;
+            dashQueued = false; jumpHeld = false;
             if (body != null) body.linearVelocity = Vector3.zero;
         }
         private void OnDestroy()
@@ -181,6 +209,9 @@ namespace PlanetHarvest.Player
             transform.SetPositionAndRotation(position, rotation);
             body.linearVelocity = Gravity.FrameVelocity(position);
             lastFrameVelocity = body.linearVelocity;
+            dashState.Cancel();
+            wasDashing = false;
+            dashQueued = false;
             pitch = 0;
             if (eyes) eyes.localRotation = Quaternion.identity;
             Physics.SyncTransforms();
@@ -203,6 +234,8 @@ namespace PlanetHarvest.Player
             movement = Vector2.zero;
             pendingYaw = 0;
             jumpQueued = false;
+            dashQueued = false;
+            jumpHeld = false;
             SetCapture(!open);
         }
 
@@ -220,6 +253,8 @@ namespace PlanetHarvest.Player
             }
             movement = Captured ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
             if (Captured && jump.WasPressedThisFrame()) jumpQueued = true;
+            jumpHeld = Captured && jump.IsPressed();
+            if (Captured && dash != null && dash.WasPressedThisFrame()) dashQueued = true;
             bool sprintHeld = Captured && sprint != null && sprint.IsPressed();
             Sprinting = sprintHeld && (flying || movement.y > .2f);
             // Flight and swimming: Space up, C / left Ctrl / gamepad B down.
@@ -236,6 +271,7 @@ namespace PlanetHarvest.Player
                 IsGrounded = true;
                 IsSwimming = false;
                 jumpQueued = false;
+                dashQueued = false;
                 return;
             }
             var source = Gravity;
@@ -257,6 +293,9 @@ namespace PlanetHarvest.Player
                 body.linearVelocity = frameVelocity + Vector3.ClampMagnitude(direction, 1) * FlySpeed * (Sprinting ? 3 : 1);
                 IsGrounded = false;
                 jumpQueued = false;
+                dashQueued = false;
+                dashState.Cancel();
+                wasDashing = false;
                 return;
             }
 
@@ -284,6 +323,12 @@ namespace PlanetHarvest.Player
                 : waterDepth > (IsGrounded ? .75f : .1f));
             if (IsSwimming)
             {
+                // No dash or thrust in water; the dash cooldown keeps running.
+                dashState.Cancel();
+                dashState.Step(Time.fixedDeltaTime, false, false, DashLevel, Vector3.zero);
+                thrustState.Step(Time.fixedDeltaTime, false, false, true, ThrustLevel, 0, settings.Gravity);
+                dashQueued = false;
+                wasDashing = false;
                 Swim(up, rotation, frameVelocity, waterDepth);
                 return;
             }
@@ -293,7 +338,33 @@ namespace PlanetHarvest.Player
                 tangent = Vector3.ProjectOnPlane(tangent, groundNormal).normalized * movement.magnitude;
             Vector3 target = tangent * settings.MoveSpeed * SpeedFactor * WalkFactor * (Sprinting ? SprintFactor * SprintBonus : 1);
             Vector3 current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
-            body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
+            // Side dash: its own time window replaces the tangential velocity (no walking clamp); direction in the tangent
+            // plane of the radial up (movement input, else view).
+            Vector3 dashDirection = dashQueued
+                ? MovementBoost.DashDirection(up, tangent, eyes ? eyes.forward : transform.forward, rotation * Vector3.forward)
+                : Vector3.zero;
+            Vector3 dashVelocity = dashState.Step(Time.fixedDeltaTime, dashQueued && !BoostsLocked, IsGrounded, DashLevel, dashDirection);
+            dashQueued = false;
+            bool dashing = dashVelocity.sqrMagnitude > 0;
+            if (dashing)
+            {
+                Vector3 relative = body.linearVelocity - frameVelocity;
+                body.linearVelocity = frameVelocity + Vector3.Project(relative, up) + dashVelocity;
+            }
+            else
+            {
+                if (wasDashing)
+                {
+                    // Dash over: keep at most walking speed along it, the walking clamp takes over from there.
+                    Vector3 relative = body.linearVelocity - frameVelocity;
+                    Vector3 radial = Vector3.Project(relative, up);
+                    float limit = Mathf.Max(target.magnitude, settings.MoveSpeed * SpeedFactor * WalkFactor);
+                    body.linearVelocity = frameVelocity + radial + Vector3.ClampMagnitude(relative - radial, limit);
+                    current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
+                }
+                body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
+            }
+            wasDashing = dashing;
             // Keep the capsule on the actual mesh at contacts between chunk colliders.
             // A mined-away floor produces no hit, so gravity takes over immediately.
             if (IsGrounded && !jumpQueued && nearest < probeLift + probeInset)
@@ -310,6 +381,10 @@ namespace PlanetHarvest.Player
                 IsGrounded = false;
             }
             jumpQueued = false;
+            // Thrusters: hold jump in the air; they hold the stage's climb rate along the radial up (gravity included).
+            float radialSpeed = Vector3.Dot(body.linearVelocity - frameVelocity, up);
+            float thrust = thrustState.Step(Time.fixedDeltaTime, jumpHeld, IsGrounded, BoostsLocked, ThrustLevel, radialSpeed, settings.Gravity);
+            if (thrust > 0) body.AddForce(up * thrust, ForceMode.Acceleration);
             // Constant magnitude on every hemisphere; Unity's global gravity is disabled above.
             body.AddForce(source.Acceleration(body.position, settings.Gravity), ForceMode.Acceleration);
         }

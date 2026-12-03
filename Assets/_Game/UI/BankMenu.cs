@@ -156,7 +156,8 @@ namespace PlanetHarvest.UI
             int signature = (int)tab * 7919 ^ freight.Revision * 31 ^ mining.Equipment.Upgrades.Revision * 131 ^
                 mining.Equipment.Tools.Ownership * 17 ^ (int)mining.Equipment.Tools.Active * 3 ^ mining.Vehicles.Revision * 701 ^
                 mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^ page * 104729 ^
-                LevelSignature(mining.Equipment.Tools) * 7;
+                LevelSignature(mining.Equipment.Tools) * 7 ^ mining.Equipment.Tools.Revision * 389 ^
+                mining.Equipment.Tools.ScannerLevel * 50021;
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
@@ -175,7 +176,7 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < cards.Length; i++) cards[i].Root.gameObject.SetActive(i < used);
             pageButton.gameObject.SetActive(Pages > 1);
             pageLabel.text = Localization.Format("bank.page", page + 1, Pages) + "  ▶";
-            footer.text = UiText.Keys(Localization.Text("bank.footer"));
+            footer.text = UiText.Keys(Localization.Text("bank.footerStages"));
             closeLabel.text = Localization.Text("bank.close");
             if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
         }
@@ -193,7 +194,7 @@ namespace PlanetHarvest.UI
         private static int LevelSignature(MiningTools tools)
         {
             int hash = 0;
-            for (int i = 0; i < MiningTools.Count; i++) hash = hash * 3 + tools.Level((MiningTool)i);
+            for (int i = 0; i < MiningTools.Count; i++) hash = hash * 5 + tools.Level((MiningTool)i);
             return hash;
         }
 
@@ -209,51 +210,90 @@ namespace PlanetHarvest.UI
                 bool owned = tools.Owns(tool), unlocked = MiningTools.Unlocked(tool, freight);
                 card.Icon.sprite = unlocked || owned ? GameIcons.Tool(tool) : IconKit.Get(Icon.Lock);
                 card.Name.text = spec.Name;
-                int level = tools.Level(tool), upgrade = tools.UpgradePrice(tool);
-                card.Level.text = owned ? (spec.Alien ? Localization.Format("alien.level", level) + "  " + Stars(level, MiningTools.MaxLevel)
-                        : Localization.Text("bank.owned"))
+                int level = tools.Level(tool);
+                card.Level.text = owned ? Localization.Format("bank.level", level, MiningTools.MaxStage) + "  " + Stars(level, MiningTools.MaxStage)
                     : unlocked ? Localization.Format("bank.price", spec.Price)
                     : freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
                     : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name());
-                var current = MiningTools.Spec(tools.Active);
-                card.Effect.text = $"{spec.Description}\n<color=#DAE0F8>{current.Reach:0} m → <b>{spec.Reach:0} m</b>  ·  " +
-                    $"{1 / current.RepeatSeconds:0.#}/s → <b>{1 / spec.RepeatSeconds:0.#}/s</b></color>";
-                // The equipped alien tool offers its next level; the old shortcut keys stay for the first tools.
-                bool upgrading = tool == tools.Active && upgrade > 0;
+                // Absolute values of the stage the crew member owns (stage 0 before buying).
+                card.Effect.text = $"{spec.Description}\n<color=#DAE0F8>{BankToolCards.Summary(tool, level)}</color>";
+                // Shortcut keys: 1–3 and 7–9 for the first six tools; stages are bought on the upgrade tab (4).
                 string key = i < 3 ? $"{i + 1}  " : i < 6 ? $"{i + 4}  " : string.Empty;
-                card.Action.text = upgrading ? Localization.Format("bank.toolLevel", level, level + 1, upgrade)
-                    : tool == tools.Active ? (spec.Alien && level >= MiningTools.MaxLevel ? Localization.Text("bank.toolMax") : Localization.Text("bank.equipped"))
+                card.Action.text = tool == tools.Active ? Localization.Text("bank.equipped")
                     : owned ? $"{key}{Localization.Text("bank.equip")}" : !unlocked ? Localization.Text("bank.locked")
                     : $"{key}{Localization.Text("bank.buy")} · {spec.Price}";
-                card.Buy.interactable = upgrading ? freight.Credits >= upgrade
-                    : tool != tools.Active && (owned || (unlocked && freight.Credits >= spec.Price));
-                if (upgrading) actions.Add(() => mining.ChooseToolLevel(tool));
-                else actions.Add(() => mining.ChooseTool(tool));
+                card.Buy.interactable = tool != tools.Active && (owned || (unlocked && freight.Credits >= spec.Price));
+                actions.Add(() => mining.ChooseTool(tool));
             }
         }
 
+        /// <summary>
+        /// Upgrade tab (Plan 3.3): one stage card per owned tool (the tool in hand first), the backpack with its twelve
+        /// contract-gated sizes, the residue scanner, dynamite and the blast charge. The old radius and tempo cards are gone.
+        /// </summary>
         private void FillUpgrades(Progression.EarthFreight freight)
         {
-            var upgrades = mining.Equipment.Upgrades;
-            Icon[] icons = { Icon.Radius, Icon.Speed, Icon.Backpack };
-            for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
-            {
-                var card = NextCard();
-                if (card == null) continue;
-                var axis = (UpgradeAxis)i;
-                int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
-                card.Icon.sprite = IconKit.Get(icons[i]);
-                card.Name.text = upgrades.Catalog.Name(axis);
-                card.Level.text = Localization.Format("bank.level", level, max) + "  " + Stars(level, max);
-                string now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
-                card.Effect.text = upgrades.IsMaxed(axis) ? $"{now}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
-                    : $"{now} → <b>{Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)}</b>";
-                card.Action.text = upgrades.IsMaxed(axis) ? Localization.Text("bank.maxed")
-                    : $"{i + 4}  {Localization.Text("bank.buy")} · {upgrades.NextPrice(axis)}";
-                card.Buy.interactable = !upgrades.IsMaxed(axis) && freight.Credits >= upgrades.NextPrice(axis);
-                actions.Add(() => mining.ChooseUpgrade(axis));
-            }
+            var tools = mining.Equipment.Tools;
+            FillToolStage(freight, tools, tools.Active);
+            for (int i = 0; i < MiningTools.Count; i++)
+                if ((MiningTool)i != tools.Active && tools.Owns((MiningTool)i)) FillToolStage(freight, tools, (MiningTool)i);
+            FillCapacity(freight);
+            FillScanner(freight, tools);
             FillConsumables(freight);
+        }
+
+        private void FillToolStage(Progression.EarthFreight freight, MiningTools tools, MiningTool tool)
+        {
+            var card = NextCard();
+            if (card == null) return;
+            var spec = MiningTools.Spec(tool);
+            int level = tools.Level(tool);
+            card.Icon.sprite = GameIcons.Tool(tool);
+            card.Name.text = spec.Name;
+            card.Level.text = Localization.Format("bank.level", level, MiningTools.MaxStage) + "  " + Stars(level, MiningTools.MaxStage);
+            card.Effect.text = BankToolCards.Effect(tool, level);
+            card.Action.text = BankToolCards.Action(tools, tool, freight, tool == tools.Active);
+            card.Buy.interactable = tools.NextUnlocked(tool, freight) && freight.Credits >= tools.UpgradePrice(tool);
+            actions.Add(() => mining.ChooseToolLevel(tool));
+        }
+
+        private void FillCapacity(Progression.EarthFreight freight)
+        {
+            var card = NextCard();
+            if (card == null) return;
+            var upgrades = mining.Equipment.Upgrades;
+            var axis = UpgradeAxis.Capacity;
+            int level = upgrades.Level(axis), max = upgrades.Catalog.MaxLevel(axis);
+            card.Icon.sprite = IconKit.Get(Icon.Backpack);
+            card.Name.text = upgrades.Catalog.Name(axis);
+            card.Level.text = Localization.Format("bank.level", level, max);
+            string now = Describe(axis, upgrades.Catalog.Step(axis, level).Value);
+            card.Effect.text = upgrades.IsMaxed(axis) ? $"{now}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
+                : $"{now} → <b>{Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value)}</b>";
+            bool open = !upgrades.IsMaxed(axis) && upgrades.NextUnlocked(axis, freight);
+            card.Action.text = upgrades.IsMaxed(axis) ? Localization.Text("bank.maxed")
+                : !open ? Localization.Format("bank.lockedAfter", upgrades.NextRequiredContracts(axis))
+                : $"6  {Localization.Text("bank.buy")} · {upgrades.NextPrice(axis)}";
+            card.Buy.interactable = open && freight.Credits >= upgrades.NextPrice(axis);
+            actions.Add(() => mining.ChooseUpgrade(axis));
+        }
+
+        private void FillScanner(Progression.EarthFreight freight, MiningTools tools)
+        {
+            var card = NextCard();
+            if (card == null) return;
+            bool open = MiningTools.ScannerUnlocked(freight);
+            int level = tools.ScannerLevel, price = tools.ScannerUpgradePrice;
+            card.Icon.sprite = IconKit.Get(open ? Icon.Radius : Icon.Lock);
+            card.Name.text = Localization.Text("bank.scanner");
+            card.Level.text = open ? Localization.Format("bank.level", level, HandToolCatalog.ScannerMaxLevel) + "  " +
+                    Stars(level, HandToolCatalog.ScannerMaxLevel)
+                : Localization.Format("bank.lockedAfter", HandToolCatalog.ScannerUnlockContracts);
+            card.Effect.text = BankToolCards.ScannerEffect(level);
+            card.Action.text = !open ? Localization.Text("bank.locked") : price <= 0 ? Localization.Text("bank.maxed")
+                : $"{Localization.Text("bank.buy")} · {price}";
+            card.Buy.interactable = open && price > 0 && freight.Credits >= price;
+            actions.Add(() => mining.ChooseScannerLevel());
         }
 
         /// <summary>Dynamite bundle and the Sprengladung (blast charge) upgrade, after the tool upgrades.</summary>
@@ -270,13 +310,15 @@ namespace PlanetHarvest.UI
         private void FillDynamite(Card card, Progression.EarthFreight freight, Consumables stock, ConsumableKind kind)
         {
             int bundle = stock.NextBundle(kind), price = stock.NextBundlePrice(kind);
-            card.Icon.sprite = IconKit.Get(Icon.Dynamite);
+            bool open = Consumables.Unlocked(kind, freight);
+            card.Icon.sprite = IconKit.Get(open ? Icon.Dynamite : Icon.Lock);
             card.Name.text = Localization.Text("bank.dynamite");
-            card.Level.text = Localization.Format("bank.dynamiteStock", stock.Count(kind), Consumables.MaxStack);
+            card.Level.text = open ? Localization.Format("bank.dynamiteStock", stock.Count(kind), Consumables.MaxStack)
+                : Localization.Format("bank.lockedAfter", Consumables.RequiredContracts(kind));
             card.Effect.text = UiText.Keys(Localization.Format("bank.dynamiteHint", stock.BlastRadius.ToString("0.#")));
-            card.Action.text = bundle == 0 ? Localization.Text("bank.dynamiteFull")
-                : $"{Localization.Format("bank.dynamiteBuy", bundle)} · {price}";
-            card.Buy.interactable = bundle > 0 && freight.Credits >= price;
+            card.Action.text = !open ? Localization.Text("bank.locked") : bundle == 0 ? Localization.Text("bank.dynamiteFull")
+                : $"5  {Localization.Format("bank.dynamiteBuy", bundle)} · {price}";
+            card.Buy.interactable = open && bundle > 0 && freight.Credits >= price;
             actions.Add(() => mining.ChooseConsumable(kind));
         }
 
@@ -289,9 +331,10 @@ namespace PlanetHarvest.UI
             string now = $"{stock.BlastRadius:0.#} m";
             blast.Effect.text = stock.BlastMaxed ? $"{now}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
                 : $"{now} → <b>{Consumables.BlastRadiusAt(level + 1):0.#} m</b>";
-            blast.Action.text = stock.BlastMaxed ? Localization.Text("bank.maxed")
+            bool open = Consumables.Unlocked(ConsumableKind.Dynamite, freight);
+            blast.Action.text = stock.BlastMaxed ? Localization.Text("bank.maxed") : !open ? Localization.Text("bank.locked")
                 : $"{Localization.Text("bank.buy")} · {stock.NextBlastPrice}";
-            blast.Buy.interactable = !stock.BlastMaxed && freight.Credits >= stock.NextBlastPrice;
+            blast.Buy.interactable = open && !stock.BlastMaxed && freight.Credits >= stock.NextBlastPrice;
             actions.Add(() => mining.ChooseBlastUpgrade());
         }
 
@@ -309,19 +352,20 @@ namespace PlanetHarvest.UI
                     : spec.Heavy ? Icon.Machine : Icon.Hauler);
                 if (owned && spec.Upgradable)
                 {
-                    // Alien vehicles: the card sells the next level (bigger hold).
-                    int level = mining.Vehicles.Level(kind), max = VehicleBay.MaxLevel, price = spec.UpgradePrice(level);
+                    // Plan 3.4: the card sells the next stage of this one vehicle type (price, contract gate, effect).
+                    int level = mining.Vehicles.Level(kind), max = spec.MaxLevel, price = spec.UpgradePrice(level);
+                    var block = mining.Vehicles.UpgradeState(kind, freight, true);
                     card.Name.text = spec.Name;
-                    card.Level.text = Localization.Format("bank.level", level, max) + "  " + Stars(level, max);
-                    // The leviathan has no hold: its level widens the maw.
-                    string Value(int l) => spec.OrbitSuction ? Localization.Format("vehicle.maw", spec.CutRadiusAt(l).ToString("0"))
-                        : $"{spec.CargoCapacityAt(l) / Mining.HarvestInventory.CubicMetre} m³";
-                    string hold = Value(level);
-                    card.Effect.text = price <= 0 ? $"{hold}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
-                        : $"{hold} → <b>{Value(level + 1)}</b>";
-                    card.Action.text = price <= 0 ? Localization.Text("bank.maxed") : $"{Localization.Text("bank.buy")} · {price}";
-                    card.Buy.interactable = price > 0 && freight.Credits >= price;
-                    actions.Add(() => mining.ChooseVehicle(kind));
+                    card.Level.text = Localization.Format("bank.vehicleStage", level, max, spec.Name) + "  " + Stars(level, max);
+                    bool maxed = block == UpgradeBlock.MaxLevel || level >= max;
+                    string stage = StageText(kind, maxed ? level : level + 1);
+                    card.Effect.text = maxed ? $"{stage}\n<color=#80ECC4>{Localization.Text("vehicle.upgradeMax")}</color>"
+                        : $"<b>{stage}</b>";
+                    card.Action.text = maxed ? Localization.Text("vehicle.upgradeMax")
+                        : block == UpgradeBlock.Contracts ? Localization.Format("vehicle.upgradeLocked", level + 1, spec.UpgradeContracts(level))
+                        : $"{Localization.Text("bank.buy")} · {price}";
+                    card.Buy.interactable = block == UpgradeBlock.Ok;
+                    actions.Add(() => mining.UpgradeVehicle(kind));
                     continue;
                 }
                 card.Name.text = spec.Name;
@@ -354,6 +398,13 @@ namespace PlanetHarvest.UI
                 card.Buy.interactable = false;
                 actions.Add(null);
             }
+        }
+
+        /// <summary>Bank text of a vehicle stage ("vehicle.stage.&lt;Kind&gt;.&lt;n&gt;"); empty for unknown stages.</summary>
+        private static string StageText(VehicleKind kind, int level)
+        {
+            string key = VehicleUpgrades.StageKey(kind, level);
+            return key != null ? Localization.Text(key) : string.Empty;
         }
 
         private void FillRobot(Card robot)

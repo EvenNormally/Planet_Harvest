@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: DrillRobot
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Machines.RobotSettings
   price: 80
-  unlockAfterContracts: 1
+  unlockAfterContracts: 3
   width: 8
   length: 8
   depth: 4

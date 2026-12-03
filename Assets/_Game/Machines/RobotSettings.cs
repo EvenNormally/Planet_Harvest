@@ -7,7 +7,7 @@ namespace PlanetHarvest.Machines
     public sealed class RobotSettings : ScriptableObject
     {
         [SerializeField, Min(0)] private int price = 80;
-        [SerializeField, Min(0)] private int unlockAfterContracts = 1;
+        [SerializeField, Min(0)] private int unlockAfterContracts = 3;
         [SerializeField, Range(2, 32)] private int width = 8;
         [SerializeField, Range(2, 32)] private int length = 8;
         [SerializeField, Range(1, 16)] private int depth = 4;

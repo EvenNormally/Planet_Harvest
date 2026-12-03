@@ -175,7 +175,8 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.5f);
             yield return game.Press(Key.E);
             Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
-            string hello = "{\"kind\":\"hello\",\"world\":\"" + planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}";
+            string hello = "{\"kind\":\"hello\",\"world\":\"" + planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") +
+                "\",\"version\":" + ExpeditionSnapshot.CurrentVersion + "}";
             CrewConnection guest = null;
             long received = 0;
             IEnumerator Join()

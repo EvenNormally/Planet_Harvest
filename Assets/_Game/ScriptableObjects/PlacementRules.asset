@@ -120,3 +120,51 @@ MonoBehaviour:
     align: 0
     underground: 2
     bodyHeight: 8
+  tunnelBorer:
+    id: Riesenbohrer
+    shape: 0
+    size: {x: 5, y: 9}
+    clearance: 4
+    maxSlope: 25
+    sink: 0.1
+    foundation: 0
+    maxFoundation: 1.2
+    align: 0
+    underground: 0
+    bodyHeight: 4.5
+  excavator:
+    id: Schaufelradbagger
+    shape: 0
+    size: {x: 9, y: 12}
+    clearance: 4
+    maxSlope: 15
+    sink: 0.1
+    foundation: 0
+    maxFoundation: 1.2
+    align: 0
+    underground: 0
+    bodyHeight: 8
+  crawler:
+    id: Kristall-Krabbler
+    shape: 0
+    size: {x: 9, y: 10}
+    clearance: 4
+    maxSlope: 30
+    sink: 0.1
+    foundation: 0
+    maxFoundation: 3
+    align: 0
+    underground: 0
+    bodyHeight: 4.5
+  leviathan:
+    id: Leviathan
+    shape: 0
+    size: {x: 12, y: 24}
+    clearance: 4
+    maxSlope: 35
+    sink: 0.1
+    foundation: 0
+    maxFoundation: 4
+    align: 0
+    underground: 0
+    bodyHeight: 8

@@ -30,6 +30,7 @@ namespace PlanetHarvest.Mining
 
         private EarthMining miner;
         private HarvestInventory pack;
+        private Clearance clearance = Clearance.Unrestricted;
         private float radius, age, phase;
         private Vector3 velocity;
         private Transform core, ring;
@@ -44,14 +45,48 @@ namespace PlanetHarvest.Mining
 
         public static Vector3 ThrowVelocity(Vector3 forward, Vector3 up) => forward.normalized * ThrowSpeed + up.normalized * ThrowLift;
 
-        public static SingularityCharge Launch(EarthMining miner, Vector3 origin, Vector3 velocity, float radius, HarvestInventory pack)
+        public static SingularityCharge Launch(EarthMining miner, Vector3 origin, Vector3 velocity, float radius, HarvestInventory pack) =>
+            Launch(miner, origin, velocity, radius, pack, Clearance.Unrestricted);
+
+        /// <summary>
+        /// Throws a charge whose crater only takes layers up to <paramref name="hardness"/> (Plan 3.3: H4, from stage 1
+        /// H5; the heart never). A null <paramref name="pack"/> makes a visual replica without a crater.
+        /// </summary>
+        public static SingularityCharge Launch(EarthMining miner, Vector3 origin, Vector3 velocity, float radius, HarvestInventory pack,
+            Clearance hardness)
         {
             if (!miner || !miner.Planet || !(radius > 0)) return null;
             SingularityCharge charge = null;
             while (Pool.Count > 0 && !charge) charge = Pool.Pop();
             if (!charge) charge = Create();
             charge.Begin(miner, origin, velocity, radius, pack);
+            charge.clearance = hardness;
             return charge;
+        }
+
+        /// <summary>The thrower's charge that has not imploded yet (detonator), or null.</summary>
+        public static SingularityCharge LiveOf(HarvestInventory thrower)
+        {
+            if (thrower == null) return null;
+            for (int i = 0; i < Live.Count; i++)
+            {
+                var charge = Live[i];
+                if (charge && charge.pack == thrower && !charge.Imploded) return charge;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Detonator (stage 2): the charge stops where it is and implodes at once, in flight or while it pulls. Returns
+        /// false if it had already imploded.
+        /// </summary>
+        public bool Detonate()
+        {
+            if (Imploded || !miner || !miner.Planet) return false;
+            if (!Stuck) Stop();
+            phase = ImplodeSeconds;
+            Implode();
+            return true;
         }
 
         private static SingularityCharge Create()
@@ -181,11 +216,11 @@ namespace PlanetHarvest.Mining
             Imploded = true;
             core.gameObject.SetActive(false);
             miner.ShowImplosion(transform.position, radius);
-            if (pack != null && miner.Excavations) Swallow(miner, transform.position, radius, pack);
+            if (pack != null && miner.Excavations) Swallow(miner, transform.position, radius, pack, clearance);
         }
 
         /// <summary>Host side: the crater as an excavation into an orbit pack, delivered when it ends.</summary>
-        private static void Swallow(EarthMining miner, Vector3 world, float radius, HarvestInventory pack)
+        private static void Swallow(EarthMining miner, Vector3 world, float radius, HarvestInventory pack, Clearance clearance)
         {
             var planet = miner.Planet;
             Vector3 local = planet.transform.InverseTransformPoint(world);
@@ -197,8 +232,16 @@ namespace PlanetHarvest.Mining
                 return;
             }
             var orbit = new HarvestInventory(AlienToolRules.CraterCapacity(radius));
-            var job = new ExcavationJob(ExcavationShape.Sphere(local, radius), orbit, Keeps(miner, freightOf(miner)));
             var freight = freightOf(miner);
+            var gate = new CellGate(planet.Strata, clearance, Keeps(miner, freight));
+            var job = new ExcavationJob(ExcavationShape.Sphere(local, radius), orbit, gate);
+            if (job.FullyRefused)
+            {
+                // Nothing in the sphere is soft enough: no crater, the charge just fizzles.
+                if (pack == miner.Inventory) miner.Notify(UI.Localization.Text("tool.tooHardAll"));
+                else miner.Crew.NoticeGuest("tool.tooHardAll");
+                return;
+            }
             bool own = pack == miner.Inventory;
             job.Ended += ended => Settle(ended, pack, freight, own ? miner : null);
             if (!miner.Excavations.Enqueue(job)) miner.Excavations.RunNow(job);

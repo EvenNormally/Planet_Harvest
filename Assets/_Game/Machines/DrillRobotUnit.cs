@@ -155,9 +155,18 @@ namespace PlanetHarvest.Machines
             if (hadArea != Robot.Placed || (Robot.Placed && centre != Robot.Area.Centre)) areaRevision++;
         }
 
+        /// <summary>Cells the last stroke left standing as too hard, and their hardest class (status, HUD).</summary>
+        public int RefusedCells { get; private set; }
+        public int HardestRefused { get; private set; }
+        private DrillRobot.Cutter cutter;
+
+        /// <summary>One stroke through the cell gate: the robot cuts up to <see cref="DrillRobot.Hardness"/>; harder cells stay.</summary>
         private int Cut(Vector3Int contact, Vector3 axis, HarvestInventory hopper, Predicate<Vector3Int> blocked)
         {
-            DrillStroke.Cut(planet, hopper, contact, axis, DrillProfile.Disc, Settings.CutScale, blocked, cut);
+            var gate = new CellGate(planet.Strata, new Clearance(DrillRobot.Hardness), blocked);
+            var result = DrillStroke.Cut(planet, hopper, contact, axis, DrillProfile.Disc, Settings.CutScale, in gate, cut);
+            RefusedCells = result.Refused;
+            HardestRefused = result.HardestRefused;
             return cut.Count;
         }
 
@@ -166,7 +175,8 @@ namespace PlanetHarvest.Machines
             if (Robot == null) return;
             if (!Replica)
             {
-                Robot.Advance(Time.deltaTime, Cut);
+                if (cutter == null) cutter = Cut;
+                Robot.Advance(Time.deltaTime, cutter);
                 Unload();
             }
             Animate();

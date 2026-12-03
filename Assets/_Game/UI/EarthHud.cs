@@ -36,6 +36,7 @@ namespace PlanetHarvest.UI
         private TextMeshProUGUI tip, tipHeading;
         private readonly TextMeshProUGUI[] compassMarks = new TextMeshProUGUI[8];
         private EarthMining mining;
+        private RadialPlayer runner;
         private TMP_FontAsset font;
         private TextMeshProUGUI level, title, instruction, progress, orbit, balance, flight, hint;
         private Image bar;
@@ -54,7 +55,11 @@ namespace PlanetHarvest.UI
         private EventSystem events;
         private float nextRefresh;
         private (int slot, MaterialId target, MaterialId bin, bool shop, int inventory, int freight,
-            MiningTool active, FieldMenu menu, int upgrades, int machine, int language, int place) last;
+            MiningTool active, FieldMenu menu, int upgrades, int machine, int language, int place, int tool) last;
+        /// <summary>Crosshair parts: tinted red while the aimed rock is too hard for the tool in hand.</summary>
+        private readonly System.Collections.Generic.List<Image> crosshair = new System.Collections.Generic.List<Image>(5);
+        private bool crosshairLocked;
+        private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
         public bool EditingAddress => menus && menus.EditingAddress;
         private bool initialized, showPerformance;
         private int measuredFrames, staticLanguage = -1;
@@ -171,6 +176,7 @@ namespace PlanetHarvest.UI
         private void Start()
         {
             mining = GetComponent<EarthMining>();
+            runner = GetComponent<RadialPlayer>();
             font = UiKit.Font;
             var canvas = new GameObject("Feldanzeige", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvas.transform.SetParent(transform, false);
@@ -322,9 +328,13 @@ namespace PlanetHarvest.UI
             var planet = mining.MeasureProgress(carried);
             var text = new System.Text.StringBuilder(256);
             text.Append("<b>").Append(UiText.Keys(Localization.Text("hud.keysLine"))).Append("</b>\n<color=#DAE0F8>")
-                .Append(Localization.Format("hud.pack", pack.Amount / unit, UiText.PackCapacity(pack),Localization.Text("shape." + (int)mining.Profile))).Append('\n')
+                .Append(Localization.Format("hud.pack", pack.Amount / unit, UiText.PackCapacity(pack), ToolStatus())).Append('\n')
                 .Append(Localization.Format("hud.flight", planet.InFlight / unit, planet.AtElevator / unit)).Append('\n')
                 .Append(UiText.Keys(BeamStatus())).Append('\n').Append(mining.Crew.Status);
+            string uplink = UplinkLine();
+            if (uplink != null) text.Append('\n').Append(uplink);
+            string boosts = MoveLine();
+            if (boosts != null) text.Append('\n').Append(boosts);
             HeavyMachineLines(text);
             if (showPerformance) text.Append("   ·   ").Append(Localization.Format("hud.fps", fps));
             info.text = text.Append("</color>").ToString();
@@ -340,14 +350,20 @@ namespace PlanetHarvest.UI
             gaugeColumn.anchoredPosition = new Vector2(22, -below);
             infoColumn.anchoredPosition = new Vector2(22, -(below + 80));
             hotbar.Refresh(mining);
-            float fill = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
+            // The bar shows the base part; the ore compartment (skill "carry.ore") is the add-on text behind the label.
+            float fill = pack.Capacity > 0 ? Mathf.Clamp01((float)System.Math.Min(pack.Amount, pack.Capacity) / pack.Capacity) : 0;
             packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
-            packLabel.text = $"{pack.Amount / unit} / {UiText.PackCapacity(pack)} m³";
+            long baseLoad = pack.Amount - pack.OreInReserve;
+            packLabel.text = pack.OreReserve > 0
+                ? $"{baseLoad / unit} / {UiText.PackCapacity(pack)} m³  ·  " +
+                  Localization.Format("hud.oreCompartment", pack.OreInReserve / unit, pack.OreReserve / unit)
+                : $"{pack.Amount / unit} / {UiText.PackCapacity(pack)} m³";
             HeavyCargoGauge();
             planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.MinedFraction)));
             planetLabel.text = Localization.Format("hud.planet", planet.MinedFraction * 100);
             ObserveQuota(planet.MinedFraction);
+            TintCrosshair(mining.TargetLocked && mining.Equipment.HoldsTool && mining.Menu == FieldMenu.Closed);
             var planner = mining.Planner;
             if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
             {
@@ -363,7 +379,8 @@ namespace PlanetHarvest.UI
                 mining.Equipment.Upgrades.Revision,
                 mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) != null ? -300000 - mining.AimedGiant * 50000 - mining.Fleet.Robot(mining.AimedGiant).Revision % 50000
                     : mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
-                    : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1, Localization.Revision, place);
+                    : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1, Localization.Revision, place,
+                ToolSignature());
             if (initialized && last.Equals(state)) return;
             last = state;
             initialized = true;
@@ -448,25 +465,129 @@ namespace PlanetHarvest.UI
                 return Localization.Text("hint.goIntake");
             if (last.target == MaterialId.PlanetHeart) return Localization.Text("hint.planetHeart");
             if (last.target != MaterialId.None)
-                return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) : Localization.Text("hint.equipTool");
+                return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) + "\n" + TargetLine()
+                    : Localization.Text("hint.equipTool");
             if (mining.Location == Station.CrewLocation.Station) return Localization.Text("teleport.aboard");
             return Localization.Text("hint.default");
         }
 
+        /// <summary>
+        /// First purchase of the guidance: the cheapest tool stage (hand drill stage 1 at the start, Plan 3.3); only when
+        /// no tool stage can be bought the cheapest remaining upgrade axis.
+        /// </summary>
         private long CheapestUpgrade()
         {
+            long cheapest = Onboarding.CheapestToolStage(mining.Equipment.Tools, mining.Elevator.Freight);
+            if (cheapest != long.MaxValue) return cheapest;
             var upgrades = mining.Equipment.Upgrades;
-            long cheapest = long.MaxValue;
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
                 if (!upgrades.IsMaxed((UpgradeAxis)i)) cheapest = System.Math.Min(cheapest, upgrades.NextPrice((UpgradeAxis)i));
             return cheapest;
         }
 
+        /// <summary>Bought tool stages plus upgrade levels (any first purchase ends the upgrade tip).</summary>
         private int UpgradesBought()
         {
-            int bought = 0;
+            int bought = Onboarding.ToolStagesBought(mining.Equipment.Tools);
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++) bought += mining.Equipment.Upgrades.Level((UpgradeAxis)i);
             return bought;
+        }
+
+        // ------------------------------------------------------------------ uplink, dash and thrusters (cached lines)
+
+        private string uplinkLine, moveLine, heavyExtra;
+        private (UplinkStatus status, int level, MaterialId blocked, int language) uplinkSeen = (UplinkStatus.Off, -1, MaterialId.None, -1);
+        private (int charges, int max, int fuel, int thrust, int language) moveSeen = (-1, -1, -1, -1, -1);
+        private (int bench, int confirm, int hard, int ramp, int language) heavySeen = (-1, -1, -1, -1, -1);
+
+        /// <summary>Backpack uplink line (rate, backlog, nothing deliverable, paused); null while off. Rebuilt on change only.</summary>
+        private string UplinkLine()
+        {
+            var status = mining.UplinkStatus;
+            if (status == UplinkStatus.Off) return null;
+            var seen = (status, mining.UplinkLevel, mining.UplinkBlocked, Localization.Revision);
+            if (uplinkLine != null && seen == uplinkSeen) return uplinkLine;
+            uplinkSeen = seen;
+            string rate = Localization.Format("hud.uplink.rate", mining.UplinkRate);
+            switch (status)
+            {
+                case UplinkStatus.Backlog:
+                    uplinkLine = mining.UplinkBlocked != MaterialId.None
+                        ? rate + "  ·  " + Localization.Format("hud.uplink.backlog", mining.UplinkBlocked.Name()) : rate;
+                    break;
+                case UplinkStatus.NothingDeliverable:
+                    uplinkLine = Localization.Text("hud.uplink.nothing");
+                    break;
+                case UplinkStatus.Paused:
+                    uplinkLine = Localization.Text("hud.uplink.paused");
+                    break;
+                default:
+                    uplinkLine = rate;
+                    break;
+            }
+            return uplinkLine;
+        }
+
+        /// <summary>Dash charges and thruster fuel, only for bought stages; null without both. Rebuilt on change only.</summary>
+        private string MoveLine()
+        {
+            if (runner == null || (runner.DashLevel <= 0 && runner.ThrustLevel <= 0)) return null;
+            int charges = runner.DashLevel > 0 ? runner.DashCharges : -1;
+            int max = runner.DashLevel > 0 ? runner.DashMaxCharges : -1;
+            int fuel = runner.ThrustLevel > 0 ? Mathf.RoundToInt(runner.ThrustFuel * 100) : -1;
+            var seen = (charges, max, fuel, runner.ThrustLevel, Localization.Revision);
+            if (moveLine != null && seen == moveSeen) return moveLine;
+            moveSeen = seen;
+            string dash = charges >= 0 ? Localization.Format("move.dashCharges", charges, max) : null;
+            string thrust = fuel >= 0 ? Localization.Format("move.thrustFuel", fuel / 100f) : null;
+            moveLine = dash != null && thrust != null ? dash + "  ·  " + thrust : dash ?? thrust;
+            return moveLine;
+        }
+
+        /// <summary>
+        /// Host-side states of the driven heavy vehicle (Plan 3.4): bench verdict or the running confirmation of the
+        /// bucket wheel, "too hard for this stage", the ramp profile of the tunnel borer. Null when there is nothing to say.
+        /// A guest's replica does not know these states; its one-off messages arrive as toasts.
+        /// </summary>
+        private string HeavyExtra(global::PlanetHarvest.Vehicles.HeavyVehicleDriver driver)
+        {
+            if (mining.Crew != null && mining.Crew.IsGuest) return null;
+            var spec = driver.Spec;
+            int bench = -1, confirm = -1, ramp = -1;
+            if (spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Strip)
+            {
+                float progress = driver.ConfirmProgress;
+                if (progress > 0) confirm = Mathf.RoundToInt(progress * 100);
+                else if (driver.WorkLevel > 0 || driver.BenchState != global::PlanetHarvest.Vehicles.BenchDecision.Keep)
+                    bench = (int)driver.BenchState;
+            }
+            if (spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel && driver.Stage.RampProfile) ramp = driver.RampMode ? 1 : 0;
+            int hard = driver.TooHard ? driver.HardestRefused : -1;
+            if (bench < 0 && confirm < 0 && ramp < 0 && hard < 0) return null;
+            var seen = (bench, confirm, hard, ramp, Localization.Revision);
+            if (heavyExtra != null && seen == heavySeen) return heavyExtra;
+            heavySeen = seen;
+            var text = new System.Text.StringBuilder(96);
+            if (confirm >= 0) text.Append(Localization.Format("bwe.confirming", confirm / 100f));
+            else if (bench >= 0) text.Append(Localization.Text(BenchKey((global::PlanetHarvest.Vehicles.BenchDecision)bench)));
+            if (ramp >= 0) Join(text).Append(Localization.Text(ramp == 1 ? "heavy.rampOn" : "heavy.rampOff"));
+            if (hard >= 0) Join(text).Append(Localization.Format("heavy.tooHard", hard));
+            heavyExtra = text.ToString();
+            return heavyExtra;
+        }
+
+        private static System.Text.StringBuilder Join(System.Text.StringBuilder text) => text.Length > 0 ? text.Append("  ·  ") : text;
+
+        private static string BenchKey(global::PlanetHarvest.Vehicles.BenchDecision decision)
+        {
+            switch (decision)
+            {
+                case global::PlanetHarvest.Vehicles.BenchDecision.SetFirst: return "bwe.levelSet";
+                case global::PlanetHarvest.Vehicles.BenchDecision.Relevel: return "bwe.levelChanged";
+                case global::PlanetHarvest.Vehicles.BenchDecision.RefuseNeedsConfirm: return "bwe.needsConfirm";
+                case global::PlanetHarvest.Vehicles.BenchDecision.RefuseUneven: return "bwe.uneven";
+                default: return "bwe.levelKept";
+            }
         }
 
         /// <summary>Bar with icon and value; returns the fill image.</summary>
@@ -528,14 +649,78 @@ namespace PlanetHarvest.UI
         private void BuildCrosshair(RectTransform root)
         {
             var centre = new Vector2(.5f, .5f);
-            Panel(root, "Visier", centre, Vector2.zero, new Vector2(4, 4), Paper);
+            var dot = Panel(root, "Visier", centre, Vector2.zero, new Vector2(4, 4), Paper);
+            crosshair.Add(dot.GetComponent<Image>());
             for (int i = 0; i < 4; i++)
             {
                 var dash = Panel(root, "Visierbogen", centre, Vector2.zero, new Vector2(9, 3), Paper);
                 dash.localRotation = Quaternion.Euler(0, 0, 45 + i * 90);
                 dash.anchoredPosition = (Vector2)(dash.localRotation * Vector3.right) * 13;
                 dash.localRotation *= Quaternion.Euler(0, 0, 90);
+                crosshair.Add(dash.GetComponent<Image>());
             }
+        }
+
+        // --- Hand tools (Plan 3.3): aimed layer and hardness, locked crosshair, tool status ---
+
+        /// <summary>True while the crosshair shows the "too hard" red (tests).</summary>
+        public bool CrosshairLocked => crosshairLocked;
+
+        private void TintCrosshair(bool locked)
+        {
+            if (locked == crosshairLocked) return;
+            crosshairLocked = locked;
+            foreach (var part in crosshair) if (part) part.color = locked ? LockedRed : Paper;
+        }
+
+        /// <summary>
+        /// "Basalt · Härte 3 · Eisen", and when the tool in hand cannot cut it "… · benötigt: Laserpickel (Stufe 3)" in red.
+        /// </summary>
+        public string TargetLine()
+        {
+            if (mining == null || mining.Target == MaterialId.None) return string.Empty;
+            string line = Localization.Format("hud.toolTarget", Localization.Text("stratum." + (int)mining.TargetStratum),
+                mining.TargetHardness, mining.Target.Name());
+            if (!mining.TargetLocked) return line;
+            string needs = !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
+                : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage);
+            return $"{line}  ·  <color=#FF8A80>{needs}</color>";
+        }
+
+        /// <summary>Tool in hand, its stage, the R choice and what it is doing (heat, continuous cut, armed plan).</summary>
+        public string ToolStatus()
+        {
+            var tools = mining.Equipment.Tools;
+            var tool = tools.Active;
+            string status = MiningTools.Spec(tool).Name + " " + Localization.Format("tool.stageShort", tools.Level(tool));
+            string option = mining.ToolOptionKey;
+            if (option != null) status += " · " + Localization.Text(option);
+            switch (HandToolCatalog.Input(tool))
+            {
+                case ToolInput.Continuous:
+                    if (mining.ContinuousState != ContinuousState.Idle && mining.ContinuousState != ContinuousState.Released)
+                        status += " · " + Localization.Text("tool.state." + (int)mining.ContinuousState);
+                    break;
+                case ToolInput.Charge:
+                    status += mining.ToolOverheated ? " · " + Localization.Text("tool.overheated")
+                        : mining.ToolHeat > 0 ? " · " + Localization.Format("tool.heat", Mathf.RoundToInt(mining.ToolHeat * 100)) : string.Empty;
+                    break;
+                case ToolInput.Plan:
+                    if (mining.PlanArmed) status += " · " + Localization.Text("tool.planArmedShort");
+                    break;
+            }
+            float wait = mining.ToolReadyIn;
+            if (wait > .5f) status += " · " + Localization.Format("tool.recharge", wait.ToString("0"));
+            return status;
+        }
+
+        /// <summary>Changes whenever the target line or the tool part of the hint must be rebuilt.</summary>
+        private int ToolSignature()
+        {
+            var tools = mining.Equipment.Tools;
+            return (((int)mining.TargetStratum * 2 + (mining.TargetLocked ? 1 : 0)) * 8 + tools.Level(tools.Active)) * 16 +
+                (int)mining.ContinuousState + (int)mining.Profile * 4096 + (mining.PlanArmed ? 1 << 16 : 0) +
+                (mining.TargetNeedsKnown ? ((int)mining.TargetNeeds + 1) << 18 : 0);
         }
 
         // --- Großmaschinen: cargo gauge while driving a heavy vehicle, status lines, aimed giant robot ---
@@ -574,6 +759,8 @@ namespace PlanetHarvest.UI
                     : driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
                     ? Localization.Format("heavy.statusDrill", mode, driver.ShownPitch)
                     : Localization.Format("heavy.statusStrip", mode, driver.FloorDepth));
+                string extra = HeavyExtra(driver);
+                if (extra != null) text.Append('\n').Append(extra);
             }
             var fleet = mining.Fleet;
             if (fleet == null || fleet.Count == 0) return;

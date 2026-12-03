@@ -51,6 +51,16 @@ der Werkbank (Tasten 4–6 im Werkstattmenü). Im Koop sendet der Gast eine `upg
 Nähe zur Werkbank und Guthaben, wendet Radius und Takt auf die Gast-Schnitte an und überträgt die Stufen im
 `MinerSnapshot`. Die Stufen liegen im Spielstand je Crewplatz; ältere Stände ohne Feld laden als Stufe 0.
 
+**Stand Plan 3.3 (Spielstand v17):** Radius und Takt sind Altachsen; die Werkzeuge haben eigene Stufen 0–4
+(`Player/HandToolCatalog`: Muster, Reichweite, Härteklasse, Merkmale, Preis, Auftragsschwelle; `MiningTools` hält Besitz
+und Stufe je Spieler). Ein Klick ist ein Einstich (`DrillStroke`), Halten baut nur mit Dauerwerkzeugen (`ContinuousCut`).
+Härte: `Planets/Strata` (`StrataMap`, Schicht je Zelle, unabhängig vom Abbau) gibt jeder Zelle eine Härteklasse;
+`Mining/MiningAccess.CellGate` prüft in fester Reihenfolge Planetenkern, Schutz (Fundamente, Elevatorabstand) und Härte
+gegen die Freigabe des Werkzeugs bzw. Fahrzeugs (keine Allokation je Prüfung). Systempfade (Plattformsenkung,
+Replikation) laufen ohne Gate. Der Entwicklerschalter „Härte ignorieren“ (`DeveloperMode.IgnoreHardness`) hebt nur die
+Härte der lokalen Handwerkzeuge auf und markiert den Spielstand (`Tainted`). Die Einstiegsführung (`Onboarding`)
+zeigt als ersten Kauf die günstigste Werkzeugstufe (`CheapestToolStage`, Handbohrer Stufe 1).
+
 ## Platzierung (Planets/Placement)
 
 Ein Regelwerk für alles, was auf dem Planeten steht. `PlacementService` ist reine Berechnung über eine
@@ -178,7 +188,24 @@ Plattform) und Freischaltung mit denselben Funktionen und synchronisiert den Fra
 `RadialPlayer.Water` nutzt sie für den Schwimmzustand. `Progression/SkillTree` (rein): `SkillCatalog` (Index ist Save-
 und Netzformat, nur anhängen) und `SkillSet` je Spieler in `ToolUpgrades.Skills`; Effekte wirken über `ToolUpgrades`
 (Kapazität, Tempo, Radius), `RadialPlayer` (Bewegung) und `EarthMining` (Reichweite, Aktionen). Spielstand v14,
-Koop-Absichten `skill`, `skill_unload`. `Station/Minigames` (rein) mit `UI/MinigameView`; ohne Spielstand und Netz.
+Koop-Absicht `skill`. `Station/Minigames` (rein) mit `UI/MinigameView`; ohne Spielstand und Netz.
+
+**Stand Plan 3.2 (Spielstand v17):** Der Charakterbildschirm (`UI/SkillMenu`, Reiter Bewegung / Tragen & Liefern /
+Sensorik) verkauft gestufte Fähigkeiten mit Auftragsschwelle.
+- **Rucksack-Uplink** (`carry.remote`, ersetzt Fernentladen; Taste U und die Absicht `skill_unload` sind entfernt):
+  `Progression/PackUplink` (rein, Rate je Stufe, Takt über `UplinkClock`) und `Player/PackUplinkDriver` (ein Treiber je
+  Rucksack). `EarthMining` tickt auf Host/Solo jeden Frame den eigenen und den Gast-Rucksack
+  (`ExpeditionCrew.PartnerPackOnPlanet`, Stufe aus den Gast-Fähigkeiten); bewegt wird ausschließlich über
+  `EarthFreight.Load`, die Materialbilanz bleibt erhalten. Läuft auch im Fahrzeug und mit offenem Menü, ruht auf der
+  Station und in der Pause (dt 0). Reset bei Laden, Teleport, Beitritt und Trennen. Ein vollständig im Container liegender
+  Auftragsrest wird automatisch verschickt (Toast `uplink.remainderSent`). Der Gast berechnet seine HUD-Anzeige
+  lesend aus dem replizierten Rucksack und den Containern (`PackUplink.Status`), ohne neues Paketfeld.
+- **Seitenschub / Schubdüsen** (`Player/MovementBoost`, `RadialPlayer.DashLevel/ThrustLevel`): Q bzw. Leertaste in der
+  Luft; `RadialPlayer.BoostsLocked` sperrt beides im Baumodus, in Menüs, auf Fahrzeugen und am Grav-Lift. Rein lokal.
+- **Erzpeilung** (`Progression/OreBearing`, X): Richtung, Entfernung und radiale Tiefe (nie Welt-Y) zum nächsten Erz,
+  Stufe 2 bevorzugt Auftragsmaterial (`ContractPreference`), eine wiederverwendete Weltmarkierung für 8 s. Das alte
+  Erzsonar nutzt dieselbe Suche. Jede Maschine liest ihr repliziertes Gelände, keine Absicht nötig.
+- **Erzfach** (`carry.ore`): Zusatzplatz nur für Erze.
 
 ## Hotbar (Player)
 
@@ -258,6 +285,23 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   `giant_robot_place`, `giant_robot_toggle`.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
+- **Fahrzeugstufen (Plan 3.4, Spielstand v17):** `Vehicles/VehicleUpgrades` (rein) hält je Typ eine Stufentabelle
+  (Preis, Auftragsschwelle, Laderaum, Tempo, Sprint, Härte, Rampenprofil …) und die Kartentexte
+  `vehicle.stage.<Typ>.<n>`. `VehicleBay.TryUpgrade(kind, wallet, atShop, expectedLevel)` kauft genau die nächste Stufe
+  eines Typs (veraltete oder doppelte Anfragen kaufen nichts); `UpgradeState` liefert den Sperrgrund für die Bankkarte.
+  `EarthMining.ChooseVehicle` kauft nur noch, `UpgradeVehicle` baut aus; Tempo über `VehicleBay.SpeedFactor`, der
+  Nachbrenner des Schwebebikes über `SprintFactor` → `RadialPlayer.SprintBonus`. Abbaufahrzeuge schneiden nur bis zur
+  Härte ihrer Stufe (`HeavyVehicleDriver.TooHard`, HUD `heavy.tooHard`). Riesenbohrer ab Stufe 1: R schaltet das
+  Rampenprofil (nicht gespeichert).
+- **Arbeitsebene des Schaufelradbaggers** (`Vehicles/StripBench`, rein): feste Ebene als Abstand zum Planetenzentrum;
+  der erste ebene Stand setzt sie, eine andere Höhe braucht C 1 s im Stand (`ConfirmSeconds`), unebener Stand gräbt
+  nicht. Entscheidungen und Bestätigung liegen beim Host; der HUD zeigt sie in der Statuszeile, Einmal-Meldungen als Toast.
+- **Koop-Absichten:** `vehicle_buy` (nur Kauf), `vehicle_upgrade` (choice = Typ, `contact.x` = erwartete Stufe; Ablehnung
+  als Hinweis `vehicle.upgradeLocked` bzw. `vehicle.upgradeMax`), `vehicle_ramp` (choice = gefahrener Typ, nur für den
+  Fahrer, Antwort `heavy.rampOn/rampOff`). Host-Hinweise mit mehreren Argumenten reisen mit `|` getrennt im Feld `text`.
+- **Handshake:** `hello` trägt `version` = `ExpeditionSnapshot.CurrentVersion`; `ExpeditionCrew.CheckHello` (rein)
+  prüft zuerst die Version, dann die Weltkennung. Bei anderer Version sendet der Host `reject` (mit seiner Version),
+  zeigt `crew.versionMismatch` und trennt nach `RejectSeconds`.
 
 ## Grafik-Überarbeitung (Dezember 2026)
 
@@ -270,14 +314,14 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   (Tiefentextur für Wasser, Normalen für SSAO). Post-Processing (`Art/PostEffects`) zur Laufzeit.
 - **Modelle:** `Field Finish` liest Vertex-Alpha (AO) und UV1 (Materialklasse + 1, Kantenmaske); beides backt
   `BlenderExports/Scripts/ph_kit2.py` vor jedem Export. Kopien der Overhaul-Skripte in `Tools/Blender/overhaul/`.
-- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen.
+- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein).
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
   Streuung als reine Logik in `Planets/GrassField` (`GrassFieldTests`). Ausschluss unter statischen Kollidern, Daten weit
   hinter dem Spieler werden freigegeben.
 - **Vergleich:** `Editor/VisualCompareRunner` rendert Presets aus `Docs/Art/Vergleich/ansichten.json` (Ortsrahmen oder
   Schaugrube `Core/ShowcaseScenario`, Entwicklersitzung) als `vorher`/`nachher` und setzt Streifen
-  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße.
+  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße. Für den Tagebau (QA-009) `-ph-benchmark-bagger` (Schaufelradbagger per Autopilot in der Schaugrube, 90 s, prüft jede entfernte Zelle gegen die Arbeitsebene), mit `-ph-bagger-stage N` für eine Ausbaustufe.
 
 ## Weitere Entwicklungsrichtung
 
@@ -329,6 +373,9 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
+Aktuell Spielstand v17 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): Werkzeugstufen,
+gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene;
+ältere Stände werden migriert.
 
 ## Szenen und Zusammenarbeit
 

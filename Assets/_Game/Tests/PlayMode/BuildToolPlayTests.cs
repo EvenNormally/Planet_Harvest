@@ -33,17 +33,12 @@ namespace PlanetHarvest.Tests
             return -1;
         }
 
-        /// <summary>Fulfils the landing contract through the real mining ledger (unlocks hopper and robot).</summary>
-        private static void FinishLandingContract(EarthMining miner)
-        {
-            var freight = miner.Elevator.Freight;
-            foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
-            {
-                EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, type, volume);
-                freight.Load(miner.Inventory, type);
-                freight.Advance(EarthFreight.LegSeconds * 2);
-            }
-        }
+        /// <summary>
+        /// Fulfils the contracts up to the robot's unlock (the third contract since Plan 3.4; the hopper unlocks with
+        /// the first) through the real mining ledger.
+        /// </summary>
+        private static void FinishLandingContract(EarthMining miner) =>
+            DrillRobotPlayTests.FulfilContracts(miner, Math.Max(1, miner.Robot.Settings.UnlockAfterContracts));
 
         [UnityTest]
         public IEnumerator Bld01_NewCampaignOwnsTheBuildToolBeforeTheFirstBuildingIsNeeded()

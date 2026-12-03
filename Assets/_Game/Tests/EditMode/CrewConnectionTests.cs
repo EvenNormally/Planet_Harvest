@@ -44,5 +44,32 @@ namespace PlanetHarvest.Tests
             for (int i = 0; i < Packets; i++) StringAssert.StartsWith("{\"n\":" + i + ",", received[i], "in order");
             Assert.IsTrue(guest.Connected, "the guest is still connected");
         }
+
+        [Test]
+        public void HelloAcceptsOnlyTheSameVersionAndWorld()
+        {
+            int v = ExpeditionSnapshot.CurrentVersion;
+            Assert.AreEqual(HelloVerdict.Accepted, ExpeditionCrew.CheckHello("hello", "welt", v, "welt", v));
+            Assert.AreEqual(HelloVerdict.OtherVersion, ExpeditionCrew.CheckHello("hello", "welt", v - 1, "welt", v), "older build");
+            Assert.AreEqual(HelloVerdict.OtherVersion, ExpeditionCrew.CheckHello("hello", "welt", 0, "welt", v), "build without version field");
+            Assert.AreEqual(HelloVerdict.OtherVersion, ExpeditionCrew.CheckHello("hello", "andere", v + 1, "welt", v),
+                "the version is checked before the world, so the guest gets the clear message");
+            Assert.AreEqual(HelloVerdict.OtherWorld, ExpeditionCrew.CheckHello("hello", "andere", v, "welt", v));
+            Assert.AreEqual(HelloVerdict.NotHello, ExpeditionCrew.CheckHello("pose", "welt", v, "welt", v));
+        }
+
+        [Test]
+        public void VersionMismatchTextNamesBothVersions()
+        {
+            var previous = UI.Localization.Language;
+            try
+            {
+                UI.Localization.Language = GameLanguage.German;
+                StringAssert.Contains("Host v17, Gast v16", UI.Localization.Format("crew.versionMismatch", 17, 16));
+                UI.Localization.Language = GameLanguage.English;
+                StringAssert.Contains("host v17, guest v16", UI.Localization.Format("crew.versionMismatch", 17, 16));
+            }
+            finally { UI.Localization.Language = previous; }
+        }
     }
 }

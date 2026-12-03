@@ -38,6 +38,11 @@ namespace PlanetHarvest.Voxel
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
         private readonly Dictionary<Collider, List<Vector3Int>> triangleCells = new Dictionary<Collider, List<Vector3Int>>();
         public VoxelData Data { get; private set; }
+        /// <summary>
+        /// Geological layers (hardness) of this planet, created with <see cref="Data"/>: from the untouched field on earth
+        /// planets, radial on the test sphere. Read-only; mining never changes it.
+        /// </summary>
+        public StrataMap Strata { get; private set; }
         /// <summary>Diagnostics: chunk meshes rebuilt since start, and chunks still waiting for a rebuild.</summary>
         public int MeshRebuilds { get; private set; }
         public int PendingRebuilds => dirty.Count;
@@ -65,6 +70,7 @@ namespace PlanetHarvest.Voxel
                 OreFinish("Planetenherz", new Color(.95f,.36f,.10f), new Color(1f,.92f,.55f,.2f)) }
                 : new[] { material, stoneMaterial != null ? stoneMaterial : material };
             Data = Earth != null ? new VoxelData(Earth, earthSettings.ChunkCells) : new VoxelData(settings.MoonRadius / CellSize);
+            Strata = Earth != null ? new StrataMap(Earth) : new StrataMap(Data.Radius, CellSize);
             if (Data.Streaming)
             {
                 // Baked world: only the near range around the landing site is meshed now; the rest streams in

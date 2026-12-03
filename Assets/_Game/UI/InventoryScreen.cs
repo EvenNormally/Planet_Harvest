@@ -477,7 +477,9 @@ namespace PlanetHarvest.UI
                 view.Icon.color = owned ? Color.white : new Color(1, 1, 1, .45f);
                 view.Name.text = spec.Name;
                 view.Line1.text = spec.Description;
-                view.Line2.text = owned ? (spec.Alien ? Localization.Format("alien.level", tools.Level(tool)) : string.Empty)
+                // Every tool has its own stage (Plan 3.3): stage, then its values (size, reach, hardness).
+                view.Line2.text = owned ? Localization.Format("tool.stageShort", tools.Level(tool)) + "  ·  " +
+                        BankToolCards.Summary(tool, tools.Level(tool))
                     : Localization.Format("bank.price", spec.Price);
                 foreach (var pip in view.Pips) pip.gameObject.SetActive(false);
                 view.Status.text = active ? Localization.Text("bank.equipped") : owned ? Localization.Text("bank.owned")

@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using System.Text;
 using NUnit.Framework;
+using PlanetHarvest.Progression;
 using PlanetHarvest.Progression.Balancing;
+using UnityEditor;
 
 namespace PlanetHarvest.Tests
 {
@@ -11,6 +13,9 @@ namespace PlanetHarvest.Tests
         /// <summary>Radii the model compares when the world size is chosen (ENTSCHEIDUNGEN.md #67).</summary>
         private static readonly int[] Candidates = { 48, 64, 80, 96, 120, 144, 150, 160 };
         public const int ChosenRadius = 150;
+
+        private static FreightProgram ShippedProgram() => AssetDatabase
+            .LoadAssetAtPath<ElevatorContractSet>("Assets/_Game/ScriptableObjects/ElevatorContracts_Akt1.asset").CreateProgram();
 
         [Test]
         public void SoloCampaignOnTheChosenRadiusLastsFifteenToThirtyHours()
@@ -39,8 +44,11 @@ namespace PlanetHarvest.Tests
         [Test]
         public void MilestonesMatchTheDesignDocument()
         {
-            var solo = CampaignModel.Default().Estimate(ChosenRadius, 1);
-            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(10.0, 15.0), "First upgrade after 10-15 minutes.");
+            var solo = CampaignModel.Default(ShippedProgram()).Estimate(ChosenRadius, 1);
+            // Plan "Gameplay, Abbau und Progression" section 4: the first purchase (hand drill stage 1, 15 Cr) follows the
+            // first soil container (20 Cr) after 1.5-3 active minutes. Before the overhaul: 10-15 minutes, read from
+            // constants (landing contract 50 m³ / 90 Cr) that no longer matched the contract asset.
+            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), "First purchase after 1.5-3 active minutes.");
             Assert.That(solo.FirstMachineMinutes, Is.InRange(45.0, 90.0), "First larger machine after 45-90 minutes.");
         }
 
@@ -68,16 +76,37 @@ namespace PlanetHarvest.Tests
         [Test]
         public void CarryRateFollowsBackpackAndDistance()
         {
-            Assert.AreEqual(24 / (2 * 20 / 4.0 + CampaignModel.HandlingSeconds) * 60, CampaignModel.CarryRate(24, 20, 4), 1e-9);
-            Assert.Greater(CampaignModel.CarryRate(60, 20, 4), CampaignModel.CarryRate(24, 20, 4));
-            Assert.Less(CampaignModel.CarryRate(24, 75, 4), CampaignModel.CarryRate(24, 20, 4));
+            // Round trip = fill time C / R + way there and back + unloading (plan section 4); R = 50 m³/min (hand drill).
+            Assert.AreEqual(24 / (24 / (50 / 60.0) + 2 * 20 / 4.0 + CampaignModel.UnloadSeconds) * 60,
+                CampaignModel.CarryRate(24, 20, 4, 50), 1e-9);
+            Assert.Greater(CampaignModel.CarryRate(60, 20, 4, 50), CampaignModel.CarryRate(24, 20, 4, 50));
+            Assert.Less(CampaignModel.CarryRate(24, 75, 4, 50), CampaignModel.CarryRate(24, 20, 4, 50));
+            Assert.Greater(CampaignModel.CarryRate(24, 20, 4, 350), CampaignModel.CarryRate(24, 20, 4, 50), "a faster tool ships more");
+            Assert.Less(CampaignModel.CarryRate(24, 20, 4, 50), 50, "never more than the tool cuts");
+        }
+
+        [Test]
+        public void UplinkDeliversTheBetterOfStandingAndCommuting()
+        {
+            // Plan section 4, middle example: R 9 m³/s, C 250 m³, U 5 m³/s, way T = 2·170/10.4 + 1.55 s.
+            double way = CampaignModel.WaySeconds(170, 10.4);
+            double commuting = 9.0 * 250 / (250 + (9 - 5) * way) * 60;
+            Assert.AreEqual(commuting, CampaignModel.DeliveryRate(250, 540, 170, 10.4, 5, out var limit), 1e-9);
+            Assert.AreEqual(Bottleneck.Uplink, limit);
+            // A small backpack does not pay the way back: standing at the uplink rate is better (C < U·T).
+            Assert.AreEqual(5 * 60, CampaignModel.DeliveryRate(20, 540, 170, 10.4, 5, out _), 1e-9);
+            // An uplink faster than the tool: the tool's raw rate, the backpack is only a buffer.
+            Assert.AreEqual(1320, CampaignModel.DeliveryRate(1100, 1320, 227, 10.4, 40, out limit), 1e-9);
+            Assert.AreEqual(Bottleneck.Mining, limit);
+            Assert.AreEqual(250 / 4.0, CampaignModel.FillSeconds(250, 540, 5), 1e-9);
+            Assert.IsTrue(double.IsPositiveInfinity(CampaignModel.FillSeconds(1100, 1320, 40)));
         }
 
         /// <summary>Writes Docs/Balancing/KAMPAGNE.md and .csv when PLANET_HARVEST_BALANCING_REPORT names the folder.</summary>
         [Test]
         public void WritesTheBalancingTableOnRequest()
         {
-            var model = CampaignModel.Default();
+            var model = CampaignModel.Default(ShippedProgram());
             var text = new StringBuilder();
             foreach (int radius in Candidates)
                 text.AppendLine($"{radius};{model.Estimate(radius, 1).TotalHours:0.0};{model.Estimate(radius, 4).TotalHours:0.0}");

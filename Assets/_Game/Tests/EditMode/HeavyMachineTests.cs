@@ -186,18 +186,23 @@ namespace PlanetHarvest.Tests
             var hauler = VehicleBay.Spec(VehicleKind.HoverHauler);
             Assert.IsFalse(VehicleBay.Spec(VehicleKind.HoverBike).Heavy);
             Assert.IsFalse(hauler.Heavy);
-            Assert.AreEqual(0, hauler.CargoCapacity);
+            // Plan 3.4: the hauler carries 1500 m³ from stage 0 (it had no hold before v17).
+            Assert.AreEqual(1500 * Unit, hauler.CargoCapacity);
             Assert.IsTrue(drill.Heavy);
             Assert.IsTrue(wheel.Heavy);
             Assert.AreEqual(VehicleDig.Tunnel, drill.Dig);
             Assert.AreEqual(VehicleDig.Strip, wheel.Dig);
             Assert.AreEqual(1500 * Unit, drill.CargoCapacity);
-            Assert.AreEqual(4000 * Unit, wheel.CargoCapacity);
+            // Plan 3.4: the 1:1 excavator holds 6000 m³ at stage 0 (v16: 4000 m³).
+            Assert.AreEqual(6000 * Unit, wheel.CargoCapacity);
             Assert.Greater(drill.Price, hauler.Price, "Mid/late game: expensive.");
             Assert.Greater(wheel.Price, drill.Price);
             Assert.Greater(drill.RequiredContracts, VehicleBay.Spec(VehicleKind.HoverBike).RequiredContracts);
             Assert.GreaterOrEqual(drill.CutRadius, 3.5f, "Tunnel of about 8 m.");
-            Assert.GreaterOrEqual(wheel.CutRadius, 6.5f, "Wide strip cut.");
+            // Plan 3.4: wheel Ø 10 m at stage 0, Ø 13 m from stage 3; the width of the cut comes from the slew.
+            Assert.AreEqual(5f, wheel.CutRadius, 1e-4f, "Wheel of 10 m.");
+            Assert.AreEqual(6.5f, wheel.CutRadiusAt(3), 1e-4f, "Wheel of 13 m from stage 3.");
+            Assert.AreEqual(new Vector2(9, 12), wheel.Footprint, "Tracks 9 x 12 m.");
             Assert.Greater(drill.MountReach, VehicleBay.MountReach, "Big bodies are boarded from further away.");
             Assert.Less(drill.DigSpeed, drill.DriveSpeed);
         }

@@ -19,13 +19,17 @@ namespace PlanetHarvest.Player
         public readonly int Price;
         /// <summary>Radius and speed: multiplier. Capacity: backpack volume in m³.</summary>
         public readonly float Value;
+        /// <summary>Fulfilled contracts before the bank sells this step (0 = from the start). Checked on purchase only, never on load.</summary>
+        public readonly int RequiredContracts;
 
-        public UpgradeStep(int price, float value)
+        public UpgradeStep(int price, float value, int requiredContracts = 0)
         {
             if (price < 0) throw new ArgumentOutOfRangeException(nameof(price));
             if (!(value > 0) || float.IsInfinity(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (requiredContracts < 0) throw new ArgumentOutOfRangeException(nameof(requiredContracts));
             Price = price;
             Value = value;
+            RequiredContracts = requiredContracts;
         }
     }
 
@@ -69,6 +73,18 @@ namespace PlanetHarvest.Player
         public long CapacityAt(int level) => (long)Step(UpgradeAxis.Capacity, level).Value * HarvestInventory.CubicMetre;
         public long LargestCapacity => CapacityAt(MaxLevel(UpgradeAxis.Capacity));
 
+        /// <summary>
+        /// Smallest capacity level that holds <paramref name="amount"/> (save migration: an older pack never shrinks
+        /// below what it carried or could carry). The top level if nothing is large enough.
+        /// </summary>
+        public int CapacityLevelFor(long amount)
+        {
+            int top = MaxLevel(UpgradeAxis.Capacity);
+            for (int level = 0; level < top; level++)
+                if (CapacityAt(level) >= amount) return level;
+            return top;
+        }
+
         public bool IsValid(int[] levels)
         {
             if (levels == null || levels.Length != AxisCount) return false;
@@ -98,6 +114,11 @@ namespace PlanetHarvest.Player
         public int Level(UpgradeAxis axis) => levels[(int)axis];
         public bool IsMaxed(UpgradeAxis axis) => Level(axis) >= Catalog.MaxLevel(axis);
         public int NextPrice(UpgradeAxis axis) => IsMaxed(axis) ? 0 : Catalog.Step(axis, Level(axis) + 1).Price;
+        /// <summary>Contracts the next step of an axis asks for (0 when maxed or ungated).</summary>
+        public int NextRequiredContracts(UpgradeAxis axis) => IsMaxed(axis) ? 0 : Catalog.Step(axis, Level(axis) + 1).RequiredContracts;
+        /// <summary>True if the bank sells the next step already (enough contracts fulfilled).</summary>
+        public bool NextUnlocked(UpgradeAxis axis, EarthFreight wallet) =>
+            !IsMaxed(axis) && wallet != null && wallet.CompletedContracts >= NextRequiredContracts(axis);
         public float RadiusMultiplier => Catalog.Step(UpgradeAxis.Radius, Level(UpgradeAxis.Radius)).Value * Skills.RadiusFactor;
         public float SpeedMultiplier => Catalog.Step(UpgradeAxis.Speed, Level(UpgradeAxis.Speed)).Value * Skills.ToolSpeed;
         public long Capacity => Catalog.CapacityAt(Level(UpgradeAxis.Capacity)) + Skills.CapacityBonus;
@@ -109,7 +130,7 @@ namespace PlanetHarvest.Player
         public bool TryBuy(UpgradeAxis axis, EarthFreight wallet, bool atShop, HarvestInventory pack)
         {
             if ((uint)axis >= UpgradeCatalog.AxisCount || !atShop || wallet == null || IsMaxed(axis)) return false;
-            if (!wallet.Spend(NextPrice(axis))) return false;
+            if (!NextUnlocked(axis, wallet) || !wallet.Spend(NextPrice(axis))) return false;
             levels[(int)axis]++;
             Revision++;
             if (axis == UpgradeAxis.Capacity) pack?.Expand(Capacity);

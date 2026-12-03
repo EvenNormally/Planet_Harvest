@@ -31,8 +31,22 @@ namespace PlanetHarvest.Core
         public const string LeviathanSwitch = "-ph-benchmark-leviathan";
         /// <summary>Endgame (QA-008): a singularity of radius 16 m every 8 s, thrown from a meadow 60 m from the base.</summary>
         public const string SingularitySwitch = "-ph-benchmark-singularity";
-        private const float ThrowInterval = 8, SinkSeconds = 2.5f;
-        private static bool aboard, inventory, tunnel, onBase, harbour, pit, leviathan, singularity;
+        /// <summary>
+        /// Open-pit mining (Plan 3.4): the bucket-wheel excavator digs the showcase pit's first bench on autopilot for
+        /// <see cref="BaggerDuration"/> s (real simulation: bench rule, slew, jobs) and reports the bench check.
+        /// </summary>
+        public const string BaggerSwitch = "-ph-benchmark-bagger";
+        public const float BaggerDuration = 90;
+        /// <summary>With <see cref="BaggerSwitch"/>: <c>-ph-bagger-stage N</c> measures upgrade stage N of the excavator (default 0).</summary>
+        public const string BaggerStageSwitch = "-ph-bagger-stage";
+        private static int baggerStage;
+        private const float ThrowInterval = 8, SinkSeconds = 2.5f, BaggerCycle = 8, BaggerAdvance = 1.5f;
+        private static bool aboard, inventory, tunnel, onBase, harbour, pit, leviathan, singularity, bagger;
+        // Bucket-wheel benchmark: removed cells before the measurement, lowest working level seen, cargo at the start.
+        private HashSet<Vector3Int> baggerBefore;
+        private float baggerLowestLevel = float.MaxValue;
+        private long baggerStartCargo, baggerStartDelivered;
+        private int baggerStartChanges;
         private float nextThrow, schedulerTotalMs, schedulerWorstMs;
         private long startMined, startDelivered;
         private int throws;
@@ -58,7 +72,10 @@ namespace PlanetHarvest.Core
             pit = System.Array.Exists(args, a => a == PitSwitch);
             leviathan = System.Array.Exists(args, a => a == LeviathanSwitch);
             singularity = System.Array.Exists(args, a => a == SingularitySwitch);
-            if (!aboard && !inventory && !tunnel && !onBase && !harbour && !pit && !leviathan && !singularity &&
+            bagger = System.Array.Exists(args, a => a == BaggerSwitch);
+            int stageArg = System.Array.IndexOf(args, BaggerStageSwitch);
+            if (stageArg >= 0 && stageArg + 1 < args.Length) int.TryParse(args[stageArg + 1], out baggerStage);
+            if (!aboard && !inventory && !tunnel && !onBase && !harbour && !pit && !leviathan && !singularity && !bagger &&
                 !System.Array.Exists(args, a => a == Switch)) return;
             DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
         }
@@ -101,26 +118,30 @@ namespace PlanetHarvest.Core
                 if (pit && ShowcaseScenario.TryPitFrame(mining, out var origin, out var frame))
                 {
                     Debug.Log("[Benchmark] " + ShowcaseScenario.Prepare(mining));
-                    Vector3 local = origin + frame * new Vector3(25, 0, -43);
+                    // Outside the 90-m rim (the original surface height is only valid there), looking across the pit.
+                    Vector3 local = origin + frame * new Vector3(40, 0, -100);
                     Vector3 up = local.normalized;
                     local = up * (earth.SurfaceRadius(up) + .2f);
                     mining.Place(Station.CrewLocation.Planet, mining.Planet.transform.TransformPoint(local),
                         Quaternion.LookRotation(mining.Planet.transform.TransformDirection(frame * Vector3.forward), mining.Planet.transform.TransformDirection(up)));
                 }
                 if (leviathan || singularity) PrepareEndgame();
+                if (bagger) PrepareBagger();
                 sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
             }
             if (inventory) { if (mining.Menu != FieldMenu.Inventory) mining.OpenMenu(FieldMenu.Inventory); }
             else if (mining.Menu != FieldMenu.Closed) mining.CloseMenu();
             float elapsed = Time.unscaledTime - started;
             var view = Camera.main;
-            if (view) view.transform.Rotate(0, 18 * Time.unscaledDeltaTime, 0, Space.Self);
+            // The excavator's rider camera follows the machine; the other scenes pan.
+            if (view && !bagger) view.transform.Rotate(0, 18 * Time.unscaledDeltaTime, 0, Space.Self);
             if (elapsed >= WarmUp && frames.Count == 0)
             {
                 startRebuilds = mining.Planet.MeshRebuilds;
                 startRebuildMs = mining.Planet.RebuildMilliseconds;
                 startMined = mining.Excavations.TotalMined;
                 startDelivered = mining.Elevator.Freight.TotalDelivered;
+                if (bagger && baggerBefore == null) StartBaggerMeasurement();
             }
             if (elapsed >= WarmUp && warmFrames > 30)
             {
@@ -129,6 +150,7 @@ namespace PlanetHarvest.Core
                 schedulerWorstMs = Mathf.Max(schedulerWorstMs, (float)ms);
             }
             if (leviathan) DriveLeviathan(elapsed);
+            if (bagger) DriveBagger(elapsed);
             if (singularity && elapsed >= 1 && Time.unscaledTime >= nextThrow) Throw();
             // The first frames after loading (shader and mesh upload) are startup, not frame time: reported separately.
             warmFrames++;
@@ -136,8 +158,73 @@ namespace PlanetHarvest.Core
             if (warmFrames <= 30) started = Time.unscaledTime;
             if (elapsed >= WarmUp && warmFrames > 30) frames.Add(Time.unscaledDeltaTime * 1000);
             // The overhaul scenes measure the look, not digging next to the spawn.
-            if (!harbour && !pit && !leviathan && !singularity && Time.unscaledTime >= nextDig) Dig();
-            if (elapsed >= WarmUp + Duration) Finish();
+            if (!harbour && !pit && !leviathan && !singularity && !bagger && Time.unscaledTime >= nextDig) Dig();
+            if (elapsed >= WarmUp + (bagger ? BaggerDuration : Duration)) Finish();
+        }
+
+        /// <summary>Showcase pit, the excavator on the first bench in front of the 9-m wall, the player mounted.</summary>
+        private void PrepareBagger()
+        {
+            Debug.Log("[Benchmark] " + ShowcaseScenario.Prepare(mining));
+            var kind = Vehicles.VehicleKind.BucketWheel;
+            var body = mining.Vehicles.Body(kind);
+            if (!mining.Vehicles.Owned(kind) || !body) { Debug.LogWarning("[Benchmark] excavator missing"); return; }
+            if (baggerStage > 0) mining.Vehicles.SetLevel(kind, baggerStage);
+            Vector3 up = (body.position - mining.Planet.transform.position).normalized;
+            mining.Place(Station.CrewLocation.Planet, body.position + up * 1.2f, body.rotation);
+            if (!mining.Vehicles.TryMount(kind, mining.RiderId, body.position)) Debug.LogWarning("[Benchmark] excavator mount failed");
+        }
+
+        /// <summary>Digs all the time; advances <see cref="BaggerAdvance"/> s in every <see cref="BaggerCycle"/> s, slewing in between.</summary>
+        private void DriveBagger(float elapsed)
+        {
+            var kind = Vehicles.VehicleKind.BucketWheel;
+            var driver = mining.Vehicles.Driver(kind);
+            if (!driver) return;
+            bool advance = elapsed % BaggerCycle < BaggerAdvance;
+            driver.Autopilot(new Vector3(0, advance ? 1 : 0, 0), true);
+            float level = mining.Vehicles.WorkLevel(kind);
+            if (level > 0 && level < baggerLowestLevel) baggerLowestLevel = level;
+        }
+
+        private void StartBaggerMeasurement()
+        {
+            var kind = Vehicles.VehicleKind.BucketWheel;
+            baggerBefore = new HashSet<Vector3Int>(mining.Planet.Data.Removed);
+            var hold = mining.Vehicles.Cargo(kind);
+            baggerStartCargo = hold != null ? hold.Amount : 0;
+            baggerStartDelivered = mining.Elevator.Freight.TotalDelivered;
+            var driver = mining.Vehicles.Driver(kind);
+            baggerStartChanges = driver ? driver.LevelChanges : 0;
+        }
+
+        /// <summary>Bench check after the run: removed volume, cells below the level (target 0), smallest centre − level.</summary>
+        private string BaggerReport(System.Globalization.CultureInfo c)
+        {
+            if (!bagger) return "";
+            var kind = Vehicles.VehicleKind.BucketWheel;
+            var driver = mining.Vehicles.Driver(kind);
+            float level = mining.Vehicles.WorkLevel(kind);
+            float lowest = baggerLowestLevel < float.MaxValue ? baggerLowestLevel : level;
+            int removed = 0, below = 0;
+            float closest = float.MaxValue;
+            if (baggerBefore != null && lowest > 0)
+                foreach (var cell in mining.Planet.Data.Removed)
+                {
+                    if (baggerBefore.Contains(cell)) continue;
+                    removed++;
+                    float margin = (((Vector3)cell + Vector3.one * .5f) * mining.Planet.CellSize).magnitude - lowest;
+                    if (margin < 0) below++;
+                    if (margin < closest) closest = margin;
+                }
+            var hold = mining.Vehicles.Cargo(kind);
+            long cargo = (hold != null ? hold.Amount : 0) - baggerStartCargo;
+            int changes = driver ? driver.LevelChanges - baggerStartChanges : 0;
+            var stage = mining.Vehicles.Stage(kind);
+            return $"Bagger: Stufe {mining.Vehicles.Level(kind)} (Rad r {stage.CutRadius.ToString(c)} m, Schwenk ±{stage.SlewLimit.ToString(c)}°) · Arbeitsebene {level.ToString("F2", c)} m (tiefste {lowest.ToString("F2", c)} m) · entfernt {removed} Zellen = {removed} m³ · " +
+                $"Laderaum +{cargo / HarvestInventory.CubicMetre} m³ · Zellen mit Mitte unter der Ebene {below} (Soll 0) · " +
+                $"kleinster Abstand Mitte − Ebene {(closest < float.MaxValue ? closest.ToString("F3", c) : "–")} m · " +
+                $"Ebenenwechsel in der Messung {changes} · Härte abgewiesen {(driver ? driver.LastRefused : 0)} Zellen (H{(driver ? driver.HardestRefused : 0)})";
         }
 
         /// <summary>Meadow 60 m from the base (10° on the r 340 m world), looking away from it.</summary>
@@ -217,10 +304,12 @@ namespace PlanetHarvest.Core
             text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
-            text.AppendLine($"Ort: {(leviathan ? "Leviathan, schwimmt mit offenem Schlund (r 16 m) im Kreis" : singularity ? "Wiese 60 m vor der Basis, Singularität r 16 m alle 8 s" : aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : harbour ? "Hafen (Kai, Türme, Wasser, 3D-Gras)" : pit ? "Schaugrube mit Schaufelradbagger" : "Planetenoberfläche")}");
+            text.AppendLine($"Ort: {(bagger ? "Schaugrube, Schaufelradbagger auf Bank 1 vor der 9-m-Wand (Autopilot)" : leviathan ? "Leviathan, schwimmt mit offenem Schlund (r 16 m) im Kreis" : singularity ? "Wiese 60 m vor der Basis, Singularität r 16 m alle 8 s" : aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : harbour ? "Hafen (Kai, Türme, Wasser, 3D-Gras)" : pit ? "Schaugrube mit Schaufelradbagger" : "Planetenoberfläche")}");
             text.AppendLine($"Laden bis Szene: {loadSeconds.ToString("F1", c)} s · längster der ersten Frames {firstFrames.ToString("F1", c)} s · Speicher (Unity) {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB · " +
                 $"Chunks mit Daten {mining.Planet.Data.SampledChunks} · Planet {mining.Planet.Data.InitialCount} Zellen");
-            text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {Duration:0} s Messung, Kamera schwenkt, " + (leviathan
+            text.AppendLine($"Szenario: {WarmUp:0} s Aufwärmen, {(bagger ? BaggerDuration : Duration):0} s Messung, " + (bagger
+                ? $"Bagger gräbt durchgehend und fährt je {BaggerCycle.ToString(c)} s {BaggerAdvance.ToString(c)} s vor (Autopilot, echte Simulation)."
+                : "Kamera schwenkt, ") + (bagger ? "" : leviathan
                 ? $"Leviathan sinkt {SinkSeconds.ToString(c)} s und frisst dann im Kreis (Autopilot, echte Simulation)."
                 : singularity ? $"alle {ThrowInterval:0} s eine Singularität (r 16 m) nach vorn und 20° abwärts."
                 : $"alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m)."));
@@ -231,8 +320,9 @@ namespace PlanetHarvest.Core
             text.AppendLine($"Scheduler: {(mining.Excavations.TotalMined - startMined)} Zellen in der Messung · Mittel {(schedulerTotalMs / measured).ToString("F2", c)} ms · " +
                 $"Max {schedulerWorstMs.ToString("F2", c)} ms je Frame · in den Orbit {(mining.Elevator.Freight.TotalDelivered - startDelivered) / HarvestInventory.CubicMetre} m³ · Würfe {throws}");
             text.AppendLine(SaveSize());
+            if (bagger) text.AppendLine(BaggerReport(c));
             text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
-            string path = Path.Combine(Application.persistentDataPath, leviathan ? "benchmark-leviathan.txt" : singularity ? "benchmark-singularity.txt" : aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
+            string path = Path.Combine(Application.persistentDataPath, bagger ? "benchmark-bagger.txt" : leviathan ? "benchmark-leviathan.txt" : singularity ? "benchmark-singularity.txt" : aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
                 : tunnel ? "benchmark-tunnel.txt" : onBase ? "benchmark-base.txt" : harbour ? "benchmark-harbor.txt" : pit ? "benchmark-pit.txt" : "benchmark.txt");
             File.WriteAllText(path, text.ToString());
             Debug.Log("[Benchmark] " + text);

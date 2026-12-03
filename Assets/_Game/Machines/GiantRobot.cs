@@ -28,6 +28,8 @@ namespace PlanetHarvest.Machines
         public const float StrokePause = 1.2f;
         /// <summary>Height the body model is scaled to (m).</summary>
         public const float BodyHeight = 9;
+        /// <summary>Highest hardness class the giant robot cuts; harder cells stay, fully hard strokes are skipped.</summary>
+        public const int Hardness = 3;
 
         public static long HopperCapacity => HopperCubicMetres * HarvestInventory.CubicMetre;
     }
@@ -58,14 +60,24 @@ namespace PlanetHarvest.Machines
         public int Strokes { get; private set; }
         /// <summary>The scheduled job of the current stroke, or null while idle.</summary>
         public ExcavationJob Job { get; private set; }
+        /// <summary>Strokes skipped because every cell was too hard, cells left standing, and the hardest class met.</summary>
+        public int SkippedStrokes { get; private set; }
+        public int RefusedCells { get; private set; }
+        public int HardestRefused { get; private set; }
 
-        public GiantRobot(int hopperCubicMetres, Predicate<Vector3Int> protectedCell)
+        private readonly CellGate gate;
+        /// <summary>Most fully refused strokes skipped in one tick (each costs one job object).</summary>
+        private const int SkipPerTick = 8;
+
+        /// <param name="strata">Layers of the planet; null cuts every layer (tests, planets without strata).</param>
+        public GiantRobot(int hopperCubicMetres, Predicate<Vector3Int> protectedCell, Planets.StrataMap strata = null)
         {
             if (hopperCubicMetres < 1) throw new ArgumentOutOfRangeException(nameof(hopperCubicMetres));
             Hopper = new HarvestInventory(hopperCubicMetres * HarvestInventory.CubicMetre);
             this.protectedCell = protectedCell ?? (_ => false);
             blocked = Blocked;
             ended = OnEnded;
+            gate = new CellGate(strata, new Clearance(GiantRobotSpec.Hardness), blocked);
         }
 
         public bool Placed => Area != null;
@@ -130,7 +142,18 @@ namespace PlanetHarvest.Machines
             if (pause < GiantRobotSpec.StrokePause) return;
             if (Cursor >= strokes.Count) { State = RobotState.Finished; Revision++; return; }
             if (Hopper.Free < HarvestInventory.CubicMetre) { State = RobotState.Full; Revision++; return; }
-            var job = new ExcavationJob(strokes[Cursor], Hopper, blocked);
+            var job = new ExcavationJob(strokes[Cursor], Hopper, in gate);
+            // A stroke whose every cell is too hard is not queued: skip it without waiting for the pause.
+            for (int skipped = 0; job.FullyRefused; )
+            {
+                SkippedStrokes++;
+                HardestRefused = Math.Max(HardestRefused, GiantRobotSpec.Hardness + 1);
+                Cursor++;
+                Revision++;
+                if (Cursor >= strokes.Count) { State = RobotState.Finished; return; }
+                if (++skipped >= SkipPerTick) return;
+                job = new ExcavationJob(strokes[Cursor], Hopper, in gate);
+            }
             job.Ended += ended;
             Job = job;
             pause = 0;
@@ -147,6 +170,8 @@ namespace PlanetHarvest.Machines
             if (job != Job) return;
             Job = null;
             if (job.Mined > 0) Strokes++;
+            RefusedCells += job.Refused;
+            HardestRefused = Math.Max(HardestRefused, job.HardestRefused);
             if (job.State == ExcavationState.Finished) Cursor++;
             else if (job.State == ExcavationState.Full && State == RobotState.Working) State = RobotState.Full;
             // Cancelled: the same stroke starts again; removed cells are skipped then.
