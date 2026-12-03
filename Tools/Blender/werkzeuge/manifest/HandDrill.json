@@ -1,0 +1,137 @@
+{
+ "name": "HandDrill",
+ "description": "Handbohrer (T0) v3: Pistolenbohrer mit Schneckenbohrer, Pivot = Griffmitte, +Z. Spindel dreht um Z, Gehaeuse brummt, Motoranzeige pulsiert, Abzug wird gezogen.",
+ "fbx": "Assets/_Game/Art/Models/HandDrill.fbx",
+ "blend": "../blend/HandDrill.blend",
+ "parts": [
+  "Griff",
+  "Gehaeuse",
+  "Motoranzeige",
+  "Spindel",
+  "Abzug"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 48,
+   "loop": true
+  },
+  {
+   "name": "Anlauf",
+   "first": 48,
+   "last": 58,
+   "loop": false
+  },
+  {
+   "name": "Betrieb",
+   "first": 58,
+   "last": 82,
+   "loop": true
+  },
+  {
+   "name": "Auslauf",
+   "first": 82,
+   "last": 106,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.159,
+  0.434,
+  0.485
+ ],
+ "triangles": 30166,
+ "game_model": "HandDrill",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  134.0,
+  90.0,
+  22.0
+ ],
+ "view_pitch": [
+  24.0,
+  2.0,
+  27.0
+ ],
+ "profile": {
+  "spin_up": 0.4166666666666667,
+  "spin_down": 1.0,
+  "hold": 0.85,
+  "shot_rise": 0.05,
+  "shot_fall": 0.4
+ },
+ "hand": {
+  "scale": 0.84
+ },
+ "rig": [
+  {
+   "part": "Spindel",
+   "kind": "spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": -1440.0
+  },
+  {
+   "part": "Gehaeuse",
+   "kind": "slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 0.0004,
+   "pulse_work": 0.0009,
+   "hz_idle": 8.0,
+   "hz_work": 8.0
+  },
+  {
+   "part": "Gehaeuse",
+   "kind": "slide",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 0.00028,
+   "pulse_work": 0.00063,
+   "hz_idle": 8.0,
+   "hz_work": 8.0,
+   "phase": 0.25
+  },
+  {
+   "part": "Motoranzeige",
+   "kind": "glow",
+   "idle": 1.6,
+   "work": 3.0,
+   "pulse_idle": 0.35,
+   "pulse_work": 0.15,
+   "hz_idle": 0.6,
+   "hz_work": 2.0
+  },
+  {
+   "part": "Abzug",
+   "kind": "slide",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "idle": 0.0,
+   "work": 0.005
+  }
+ ]
+}

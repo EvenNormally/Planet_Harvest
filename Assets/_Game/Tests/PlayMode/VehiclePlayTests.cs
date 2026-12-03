@@ -61,7 +61,7 @@ namespace PlanetHarvest.Tests
 
             var bike = mining.Vehicles.Body(VehicleKind.HoverBike);
             Assert.NotNull(bike);
-            Assert.Less(Vector3.Distance(bike.position, mining.BasePad.transform.position), 10, "Parked beside the base pad");
+            Assert.Less(Vector3.Distance(bike.position, mining.ParkingAnchor.position), 10, "Parked at the base parking area");
             var body = mining.GetComponent<Rigidbody>();
             Vector3 up = (bike.position - mining.Planet.transform.position).normalized;
             mining.Place(CrewLocation.Planet, bike.position + up * 1.3f + bike.forward * .5f, Quaternion.LookRotation(bike.forward, up));

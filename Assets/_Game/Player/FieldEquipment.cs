@@ -32,7 +32,19 @@ namespace PlanetHarvest.Player
         public UpgradeCatalog UpgradeCatalog => Upgrades.Catalog;
         private readonly GameObject[] models = new GameObject[MiningTools.Count];
         private readonly Transform[][] spindles = new Transform[MiningTools.Count][];
-        /// <summary>Hand model per tool tier (v2 Blender set) and the parts that spin while cutting.</summary>
+        /// <summary>Inner motion per tool (v3 models, <see cref="ToolRigs"/>); null keeps the older spin-while-striking.</summary>
+        private readonly ToolRig[] rigs = new ToolRig[MiningTools.Count];
+        private readonly ToolRigBinding[] bindings = new ToolRigBinding[MiningTools.Count];
+        /// <summary>When a tool was last put away (its recharge keeps running meanwhile).</summary>
+        private readonly float[] hiddenSince = new float[MiningTools.Count];
+        private ToolRig scannerRig;
+        private ToolRigBinding scannerBinding;
+        private int shownTool = -1;
+        private bool scannerShown;
+        /// <summary>
+        /// Hand model per tool tier and, for models without a rig, the parts that spin while cutting. Models with a rig
+        /// (Tools/Blender/werkzeuge → <see cref="ToolRigs"/>) take their scale, hand pose and motion from it.
+        /// </summary>
         private static readonly (GameModel model, float scale, string[] spinning)[] ToolModels =
         {
             (GameModel.HandDrill, .82f, new[] { "Spindel" }),
@@ -40,7 +52,7 @@ namespace PlanetHarvest.Player
             (GameModel.DrillGlove, 1.2f, new[] { "Spindel" }),
             (GameModel.SuctionTrunk, .95f, new[] { "Duese" }),
             (GameModel.PlasmaDrill, .85f, new[] { "Spindel" }),
-            (GameModel.TwinRotorDrill, .85f, new[] { "Spindel_L", "Spindel_R" }),
+            (GameModel.TwinRotorDrill, .74f, new[] { "Spindel_L", "Spindel_R" }),
             // Alien tools: floating rings and lenses turn instead of spindles (Art Bible „Alien-Tech“).
             (GameModel.AlienResonanceFork, 1f, new[] { "Ring" }),
             (GameModel.AlienPlasmaLash, 1f, new[] { "Ring" }),
@@ -49,6 +61,7 @@ namespace PlanetHarvest.Player
             (GameModel.AlienNaniteHive, 1f, new[] { "Ring" }),
             (GameModel.AlienSingularityLauncher, 1f, new[] { "Ring" }),
         };
+
         private GameObject scanner, dynamite;
         private float scannerUntil;
         private Material finish;
@@ -114,7 +127,9 @@ namespace PlanetHarvest.Player
                 holder.transform.SetParent(transform, false);
                 var instance = modelLibrary ? modelLibrary.Spawn(model, holder.transform, finish) : null;
                 if (!instance) Instantiate(drill, holder.transform).SetActive(true);
-                holder.transform.localScale = Vector3.one * scale;
+                var rig = instance ? ToolRigs.For(model) : null;
+                holder.transform.localScale = Vector3.one * (rig != null ? rig.HandScale : scale);
+                if (rig != null) holder.transform.SetLocalPositionAndRotation(rig.HandPosition, Quaternion.Euler(rig.HandEuler));
                 models[i] = holder;
                 var parts = new System.Collections.Generic.List<Transform>();
                 foreach (var name in spinning)
@@ -124,14 +139,31 @@ namespace PlanetHarvest.Player
                 }
                 if (parts.Count == 0) parts.Add(ModelLibrary.Find(holder.transform, "Spindel"));
                 spindles[i] = parts.ToArray();
+                if (rig != null)
+                {
+                    rigs[i] = new ToolRig(rig) { Recharge = MiningTools.Spec((MiningTool)i).RepeatSeconds };
+                    bindings[i] = new ToolRigBinding(rig, instance.transform);
+                }
                 holder.SetActive(i == 0);
             }
             var scan = modelLibrary ? modelLibrary.Spawn(GameModel.ResidueScanner, transform, finish) : null;
             if (scan)
             {
                 scanner = scan.gameObject;
-                scan.localRotation = Quaternion.Euler(0, 180, 0);
-                scan.localScale = Vector3.one * 1.1f;
+                var rig = ToolRigs.For(GameModel.ResidueScanner);
+                if (rig != null)
+                {
+                    // v3 scanner: dish along +Z, display towards the player
+                    scan.SetLocalPositionAndRotation(rig.HandPosition, Quaternion.Euler(rig.HandEuler));
+                    scan.localScale = Vector3.one * rig.HandScale;
+                    scannerRig = new ToolRig(rig);
+                    scannerBinding = new ToolRigBinding(rig, scan);
+                }
+                else
+                {
+                    scan.localRotation = Quaternion.Euler(0, 180, 0);
+                    scan.localScale = Vector3.one * 1.1f;
+                }
                 scanner.SetActive(false);
             }
             dynamite = DynamiteStick(transform, finish);
@@ -155,13 +187,32 @@ namespace PlanetHarvest.Player
             return stick;
         }
 
-        /// <summary>Shows the residue scanner in the hand for a moment (Z).</summary>
-        public void ShowScanner()
+        /// <summary>Steps a rig and puts its parts where it says.</summary>
+        private static void Animate(ToolRig rig, ToolRigBinding binding, float dt)
+        {
+            rig.Step(dt);
+            binding.Apply(rig);
+        }
+
+        /// <summary>Shows the residue scanner in the hand for a moment (Z). A scan that actually ran turns the dish and
+        /// sends the search pulse over the display; a find brings up the target mark.</summary>
+        public void ShowScanner(bool scanned = false, bool found = false)
         {
             if (!scanner) return;
             scannerUntil = Time.time + 1.6f;
             draw = .16f;
+            if (!scanned || scannerRig == null) return;
+            if (!scannerShown)
+            {
+                scannerRig.Reset();
+                scannerShown = true;
+            }
+            scannerRig.Strike();
+            if (found) scannerRig.Mark();
         }
+
+        /// <summary>Inner motion of the residue scanner (tests, previews); null without a v3 model.</summary>
+        public ToolRig ScannerRig => scannerRig;
 
         private void OnDestroy() => Destroy(finish);
 
@@ -233,7 +284,18 @@ namespace PlanetHarvest.Player
             return next != Slot ? next : (keyboard != null && next < Keys.Length && keyboard[Keys[next]].wasPressedThisFrame ? next : -1);
         }
 
-        public void Strike() => swing = 0.28f;
+        /// <summary>A cut actually happened: hand swing plus the tool's work motion. Rejected uses never call this.</summary>
+        public void Strike()
+        {
+            Swing();
+            rigs[(int)Tools.Active]?.Strike();
+        }
+
+        /// <summary>Hand swing only (throwing dynamite): the held tool's work motion stays at rest.</summary>
+        public void Swing() => swing = 0.28f;
+
+        /// <summary>Inner motion of the active tool (tests, previews); null for tools without a v3 model.</summary>
+        public ToolRig ActiveRig => rigs[(int)Tools.Active];
 
         private void LateUpdate()
         {
@@ -244,11 +306,30 @@ namespace PlanetHarvest.Player
             float lift = Mathf.Sin(Mathf.PI * draw / .16f);
             bool drill = HoldsTool;
             if (scanner && scanner.activeSelf != ((drill && Time.time < scannerUntil) || Current.Kind == HotbarKind.Scanner)) RefreshHands();
-            if (drill && swing > 0)
-                foreach (var spindle in spindles[(int)Tools.Active])
+            int active = (int)Tools.Active;
+            int shown = drill && models[active] && models[active].activeSelf ? active : -1;
+            if (shown != shownTool)
+            {
+                // equip or switch (also mid-animation): the newly shown tool starts in its idle state
+                if (shownTool >= 0) hiddenSince[shownTool] = Time.time;
+                if (shown >= 0) rigs[shown]?.Reset(Time.time - hiddenSince[shown]);
+                shownTool = shown;
+            }
+            bool scanning = scanner && scanner.activeSelf;
+            if (scanning != scannerShown)
+            {
+                if (scanning) scannerRig?.Reset();
+                scannerShown = scanning;
+            }
+            if (scanning && scannerRig != null) Animate(scannerRig, scannerBinding, Time.deltaTime);
+            var rig = shown >= 0 ? rigs[shown] : null;
+            if (rig != null) Animate(rig, bindings[shown], Time.deltaTime);
+            else if (drill && swing > 0)
+                foreach (var spindle in spindles[active])
                     if (spindle) spindle.Rotate(0,0,Time.deltaTime * (spindle.name.EndsWith("_L") ? -1050 : 1050));
             transform.localPosition = restPosition + new Vector3(0, -.075f*lift - .025f*arc, (drill ? .06f : .032f)*arc);
             transform.localRotation = rest * Quaternion.Euler((drill ? 4 : 38)*arc + 12*lift,-14*arc,7*arc);
         }
+
     }
 }

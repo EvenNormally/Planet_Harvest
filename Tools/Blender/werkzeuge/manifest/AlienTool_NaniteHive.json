@@ -1,0 +1,300 @@
+{
+ "name": "AlienTool_NaniteHive",
+ "description": "Nanit-Schwarm v3: Schwarmkern mit Sechseckzellen, fuenf Schalensegmente (oeffnen beim Freisetzen), Nanitenbahnen, Pivot = Griffmitte, +Z.",
+ "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_NaniteHive.fbx",
+ "blend": "../blend/AlienTool_NaniteHive.blend",
+ "parts": [
+  "Gehaeuse",
+  "Lade_1",
+  "Lade_2",
+  "Lade_3",
+  "Kern_Glow",
+  "Kristall_Front",
+  "Segment_Oben",
+  "Segment_LinksOben",
+  "Segment_LinksUnten",
+  "Segment_RechtsUnten",
+  "Segment_RechtsOben",
+  "Bahn_Gross",
+  "Bahn_Klein_1",
+  "Bahn_Klein_2",
+  "Schwarm"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 192,
+   "loop": true
+  },
+  {
+   "name": "Einsatz",
+   "first": 192,
+   "last": 228,
+   "loop": false
+  },
+  {
+   "name": "Laden",
+   "first": 228,
+   "last": 324,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.231,
+  0.343,
+  0.404
+ ],
+ "triangles": 46008,
+ "game_model": "AlienNaniteHive",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  120.0,
+  90.0,
+  12.0
+ ],
+ "view_pitch": [
+  25.0,
+  2.0,
+  44.0
+ ],
+ "profile": {
+  "spin_up": 0.2,
+  "spin_down": 0.5,
+  "hold": 0.3,
+  "shot_rise": 0.25,
+  "shot_fall": 1.2
+ },
+ "hand": {
+  "scale": 0.96
+ },
+ "rig": [
+  {
+   "part": "Segment_Oben",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 38.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25
+  },
+  {
+   "part": "Segment_LinksOben",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.30902,
+    -0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 38.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.375,
+   "hz_work": 0.375
+  },
+  {
+   "part": "Segment_LinksUnten",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.80902,
+    -0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 38.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  },
+  {
+   "part": "Segment_RechtsUnten",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.80902,
+    0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 38.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.625,
+   "hz_work": 0.625
+  },
+  {
+   "part": "Segment_RechtsOben",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.30902,
+    0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 38.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.75,
+   "hz_work": 0.75
+  },
+  {
+   "part": "Bahn_Gross",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    -0.4510158896446228,
+    0.7316480278968811,
+    0.5111513733863831
+   ],
+   "idle": 45.0,
+   "work": 300.0
+  },
+  {
+   "part": "Bahn_Gross",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.9,
+   "work": 2.4
+  },
+  {
+   "part": "Bahn_Klein_1",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0.6003303527832031,
+    0.5503028035163879,
+    0.5803192853927612
+   ],
+   "idle": -90.0,
+   "work": -540.0
+  },
+  {
+   "part": "Bahn_Klein_1",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.0,
+   "work": 1.0
+  },
+  {
+   "part": "Bahn_Klein_2",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    -0.6003303527832031,
+    0.5503028035163879,
+    0.5803192853927612
+   ],
+   "idle": 135.0,
+   "work": 600.0
+  },
+  {
+   "part": "Bahn_Klein_2",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.0,
+   "work": 1.0
+  },
+  {
+   "part": "Schwarm",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 300.0
+  },
+  {
+   "part": "Schwarm",
+   "kind": "slide",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 0.32
+  },
+  {
+   "part": "Schwarm",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -1.5,
+   "work": 1.6
+  },
+  {
+   "part": "Kern_Glow",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.5,
+   "work": 2.4,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.35,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  },
+  {
+   "part": "Kristall_Front",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 2.2,
+   "work": 4.5
+  },
+  {
+   "part": "Lade_1",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 1.1,
+   "work": 2.6
+  },
+  {
+   "part": "Lade_2",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.5,
+   "work": 2.6
+  },
+  {
+   "part": "Lade_3",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.0,
+   "work": 2.6
+  }
+ ]
+}

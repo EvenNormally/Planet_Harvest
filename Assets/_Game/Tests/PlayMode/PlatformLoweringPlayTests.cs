@@ -17,15 +17,20 @@ namespace PlanetHarvest.Tests
     {
         private const long Unit = HarvestInventory.CubicMetre;
 
-        /// <summary>Mines every unprotected cell under the platform (and a ring around it) down to a depth below the origin.</summary>
+        /// <summary>
+        /// Mines every unprotected cell under the platform (and a ring around it) and under the teleporter balcony
+        /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) down to a depth below the origin.
+        /// </summary>
         private static int DigUnder(EarthMining miner, float depth)
         {
             var elevator = miner.Elevator;
             var planet = miner.Planet;
             var root = elevator.transform;
             float radius = elevator.PlatformRadius + 1.5f;
-            Vector3 low = planet.transform.InverseTransformPoint(root.position) - Vector3.one * (radius + depth + 2);
-            Vector3 high = low + Vector3.one * 2 * (radius + depth + 2);
+            var rig = elevator.Rig;
+            float reach = Mathf.Max(radius, new Vector2(rig.BalconyCentre.x, rig.BalconyCentre.z).magnitude + rig.BalconyRadius + 1.5f);
+            Vector3 low = planet.transform.InverseTransformPoint(root.position) - Vector3.one * (reach + depth + 2);
+            Vector3 high = low + Vector3.one * 2 * (reach + depth + 2);
             var pack = new HarvestInventory(400000 * Unit);
             int mined = 0;
             using (planet.Batch())
@@ -36,8 +41,10 @@ namespace PlanetHarvest.Tests
                 {
                     var cell = new Vector3Int(x, y, z);
                     Vector3 local = root.InverseTransformPoint(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
-                    if (local.y > elevator.Rig.SlabBottom || local.y < -depth) continue;
-                    if (new Vector2(local.x, local.z).magnitude > radius) continue;
+                    if (local.y < -depth) continue;
+                    bool underSlab = new Vector2(local.x, local.z).magnitude <= radius && local.y <= rig.SlabBottom;
+                    bool underBalcony = rig.OnBalcony(local, 1.5f) && local.y <= rig.BalconyBottom;
+                    if (!underSlab && !underBalcony) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
                 }

@@ -6,7 +6,9 @@ Shader "Planet Harvest/Field Finish"
     //   uv1.x              material class + 1 (0 = legacy model without classes)
     //   uv1.y              edge / curvature mask (0..1)
     // Classes: 1 matte stone, 2 layered rock, 3 painted metal, 4 joint/rubber, 5 brass/gold, 6 glass (opaque fallback),
-    // 7 crystal, 8 wood, 9 foliage, 10 wet stone, 11 alien shell (iridescent thin film, Art Bible "Alien-Tech").
+    // 7 crystal, 8 wood, 9 foliage, 10 wet stone, 11 alien shell (iridescent thin film, Art Bible "Alien-Tech"),
+    // 12 worn satin paint (chips to bare metal where the edge / wear mask beats a procedural grunge),
+    // 13 anti-slip walking surface (rough tread; uv1.y = walkway wear: lighter and smoother on the paths).
     // Lighting from Assets/_Game/Art/Shaders/PlanetToon.hlsl.
     // _Glow lifts colours for crystals and status lights (bloom).
     Properties
@@ -105,6 +107,25 @@ Shader "Planet Harvest/Field Finish"
                 else if (cls == 6) { m.specular = 0.85h; m.smoothness = 0.8h; }
                 else if (cls == 7) { m.albedo *= 0.88h + 0.24h * Noise(i.positionOS * float3(1.5, 14, 1.5)); }
                 else if (cls == 8) { m.specular = 0.08h; m.smoothness = 0.4h; }
+                else if (cls == 11)
+                {
+                    // Worn satin paint (space elevator v5): chips only where the mask beats the grunge.
+                    half grunge = Noise(i.positionOS * 5.5) * 0.65h + Noise(i.positionOS * 17.0) * 0.35h;
+                    half chip = saturate((edge * 0.45h - grunge) / 0.06h);
+                    m.albedo = lerp(m.albedo * (0.96h + 0.08h * grain), half3(0.34h, 0.36h, 0.39h), chip);
+                    m.specular = lerp(0.5h, 1.0h, chip);
+                    m.smoothness = lerp(0.6h, 0.68h, chip);
+                    m.metallic = chip;
+                }
+                else if (cls == 12)
+                {
+                    // Anti-slip deck: diamond tread breaks up the highlight, worn paths turn lighter and smoother.
+                    float2 t = frac(i.positionOS.xz * 2.2);
+                    half tread = step(abs(t.x - 0.5) + abs(t.y - 0.5) * 3.5, 0.45);
+                    m.albedo *= (0.9h + 0.12h * grain + 0.06h * tread) * (1 + edge * 0.35h);
+                    m.specular = 0.18h + 0.1h * tread;
+                    m.smoothness = lerp(0.16h, 0.45h, edge);
+                }
                 half3 lit = PlanetToonLightFull(m, i.positionWS, normalWS, i.pos);
                 if (cls == 8)
                 {

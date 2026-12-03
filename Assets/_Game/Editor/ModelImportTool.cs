@@ -20,7 +20,7 @@ namespace PlanetHarvest.Editor
         public const string AnimationRoot = "Assets/_Game/Art/Animations";
         public const string FinishPath = "Assets/_Game/Art/Materials/FieldFinish.mat";
         public const string GlowPath = "Assets/_Game/Art/Materials/FieldGlow.mat";
-        private static readonly string[] LoopingClips = { "Work", "Rig|Idle", "Rig|Walk", "Rig|Dig", "Idle", "Walk", "Dig" };
+        private static readonly string[] LoopingClips = { "Work", "Rig|Idle", "Rig|Walk", "Rig|Dig", "Idle", "Walk", "Dig", "Betrieb" };
         /// <summary>Scenery whose submeshes are merged at runtime (needs CPU-readable meshes).</summary>
         private static readonly string[] ReadableFolders = { "/Props/", "/Vegetation/", "/Landscape/", "/Station/", "/Alien/" };
 
@@ -33,6 +33,24 @@ namespace PlanetHarvest.Editor
         }
 
         public struct Report { public int models, reimported, prefabsCreated, prefabsUpdated, controllers, glowSlots; }
+
+        /// <summary>Import rules and prefab update for the given FBX files only (used by <see cref="ToolModelImport"/>).</summary>
+        public static Report Refresh(IReadOnlyList<string> fbxPaths)
+        {
+            var report = new Report();
+            var glow = GlowMaterial();
+            var finish = AssetDatabase.LoadAssetAtPath<Material>(FinishPath);
+            if (!finish) throw new FileNotFoundException(FinishPath);
+            foreach (var path in fbxPaths)
+                if (ConfigureImporter(path)) report.reimported++;
+            foreach (var path in fbxPaths)
+            {
+                report.models++;
+                UpdatePrefab(path, finish, glow, ref report);
+            }
+            AssetDatabase.SaveAssets();
+            return report;
+        }
 
         public static Report Run()
         {
@@ -198,7 +216,7 @@ namespace PlanetHarvest.Editor
             }
             Set(importer.globalScale, 1f, v => importer.globalScale = v);
             Set(importer.useFileScale, true, v => importer.useFileScale = v);
-            Set(importer.bakeAxisConversion, false, v => importer.bakeAxisConversion = v);
+            Set(importer.bakeAxisConversion, ToolModelImport.IsKitModel(path), v => importer.bakeAxisConversion = v);
             Set(importer.addCollider, false, v => importer.addCollider = v);
             Set(importer.importNormals, ModelImporterNormals.Import, v => importer.importNormals = v);
             // Materials are imported only to learn the slot names (PH_glow_*); the game replaces every slot anyway.

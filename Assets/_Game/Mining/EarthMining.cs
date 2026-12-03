@@ -32,6 +32,10 @@ namespace PlanetHarvest.Mining
         public EarthElevator Elevator { get; private set; }
         /// <summary>Teleporter pad at the landing base (replaces the former workbench, see DECISIONS.md).</summary>
         public Station.TeleportPad BasePad { get; private set; }
+        /// <summary>Ground site where vehicles park (the old pad site beside the base; the pad itself is on the deck).</summary>
+        public Transform ParkingAnchor { get; private set; }
+        /// <summary>True when the base pad is the teleporter built into the elevator deck (model v5).</summary>
+        public bool PadOnDeck { get; private set; }
         /// <summary>The orbital hub with the second pad and the upgrade bank.</summary>
         public Station.SpaceStationHub Hub { get; private set; }
         public Station.CrewLocation Location { get; private set; } = Station.CrewLocation.Planet;
@@ -241,7 +245,7 @@ namespace PlanetHarvest.Mining
         public bool IsProtected(Vector3 world)
         {
             if (Elevator && Elevator.InFootprint(Elevator.transform.InverseTransformPoint(world))) return true;
-            if (!BasePad) return false;
+            if (!BasePad || PadOnDeck) return false;
             Vector3 pad = BasePad.transform.InverseTransformPoint(world);
             return Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f);
         }
@@ -266,20 +270,38 @@ namespace PlanetHarvest.Mining
             System.Func<Vector3, bool> onDeck = Elevator.OnDeck;
             Elevator.PlatformMoved += delta => { if (Vehicles && (Crew == null || !Crew.IsGuest)) Vehicles.ShiftParked(onDeck, delta); };
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
-            BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
             padFinish = Art.FieldProps.Finish();
             var padSite = Placement.Site(Planets.Placement.PlaceableKind.TeleportPad, direction, planet.transform.forward, 0, 6);
-            var padBase = Grounding.Apply(BasePad.transform, padSite, Placement.Catalog.Footprint(Planets.Placement.PlaceableKind.TeleportPad),
-                Elevator.Models, padFinish);
-            padFoundation = padBase ? padBase.localScale.y : 0;
-            BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish);
+            var deckPad = Elevator.Rig != null ? Elevator.Rig.Teleporter : null;
+            PadOnDeck = deckPad;
+            if (PadOnDeck)
+            {
+                // Model v5: the teleporter is part of the elevator deck (balcony at the outer ring) and sinks with it.
+                // Stand surface, interaction centre and return point are the model's SE_Teleporter pivot. The old
+                // ground site beside the base stays the vehicle parking area, so vehicles keep the deck access free.
+                BasePad.transform.SetParent(deckPad, false);
+                BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish, deckPad,
+                    Station.TeleportPad.DeckRing, Station.TeleportPad.DeckLamp);
+                ParkingAnchor = new GameObject("Fahrzeugstellplatz (Basis)").transform;
+                ParkingAnchor.SetParent(planet.transform.parent, false);
+                ParkingAnchor.SetPositionAndRotation(padSite.Pose.position, padSite.Pose.rotation);
+            }
+            else
+            {
+                BasePad.transform.SetParent(planet.transform.parent, false);
+                var padBase = Grounding.Apply(BasePad.transform, padSite, Placement.Catalog.Footprint(Planets.Placement.PlaceableKind.TeleportPad),
+                    Elevator.Models, padFinish);
+                padFoundation = padBase ? padBase.localScale.y : 0;
+                BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish);
+                ParkingAnchor = BasePad.transform;
+            }
             Hub = new GameObject("Raumstation").AddComponent<Station.SpaceStationHub>();
             Hub.transform.SetParent(planet.transform.parent, false);
             Hub.Initialize(planet, Elevator.transform.up, Elevator.Models, Elevator.Freight);
             Vehicles = new GameObject("Fahrzeuge").AddComponent<global::PlanetHarvest.Vehicles.VehicleBay>();
             Vehicles.transform.SetParent(planet.transform.parent, false);
-            Vehicles.Initialize(planet, BasePad.transform, Elevator.Models, Placement);
+            Vehicles.Initialize(planet, ParkingAnchor, Elevator.Models, Placement);
             Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.PartnerAvatar : null;
             Excavations = planet.gameObject.AddComponent<ExcavationScheduler>();
             Excavations.Initialize(planet);
@@ -321,6 +343,7 @@ namespace PlanetHarvest.Mining
         {
             Time.timeScale = 1;
             if (BasePad) Destroy(BasePad.gameObject);
+            if (ParkingAnchor && PadOnDeck) Destroy(ParkingAnchor.gameObject);
             if (Hub) Destroy(Hub.gameObject);
             if (Vehicles) Destroy(Vehicles.gameObject);
             if (padFinish) Destroy(padFinish);
@@ -402,7 +425,7 @@ namespace PlanetHarvest.Mining
                 top = (rig != null ? rig.KeepoutTop : 2) + 1;
             GetCellBox(Elevator.transform, new Vector3(-radius, bottom, -radius), new Vector3(radius, top, radius), out var lowA, out var highA);
             int count = CountProtectedIn(lowA, highA, lowA, lowA - Vector3Int.one);
-            if (BasePad)
+            if (BasePad && !PadOnDeck)
             {
                 GetCellBox(BasePad.transform, new Vector3(-2.6f, -(padFoundation + 2.5f), -2.6f), new Vector3(2.6f, 2.5f, 2.6f), out var lowB, out var highB);
                 count += CountProtectedIn(lowB, highB, lowA, highA);
@@ -685,8 +708,14 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Residue scanner (Z): points at the nearest remaining solid cell once every contract is done or late in the mining.</summary>
+        /// <summary>The last <see cref="Scan"/> actually searched (scanner unlocked) / found a residue.</summary>
+        public bool ScanRan { get; private set; }
+        public bool ScanFound { get; private set; }
+
         public string Scan()
         {
+            ScanRan = ScannerUnlocked;
+            ScanFound = false;
             if (!ScannerUnlocked)
                 return Say(UI.Localization.Text("finale.scannerLocked"));
             Vector3Int origin = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(view.transform.position));
@@ -702,6 +731,7 @@ namespace PlanetHarvest.Mining
             }
             scanPing.position = world;
             scanPingUntil = Time.time + 6;
+            ScanFound = true;
             return Say(UI.Localization.Format("scanner.found", material.Name(), Vector3.Distance(world, view.transform.position)));
         }
 
@@ -865,7 +895,7 @@ namespace PlanetHarvest.Mining
             if (Time.time < nextThrow || Location != Station.CrewLocation.Planet || Riding != null) return;
             if (!Equipment.Consumables.Has(kind)) { Notify(UI.Localization.Text("dynamite.empty")); return; }
             nextThrow = Time.time + ThrowInterval;
-            Equipment.Strike();
+            Equipment.Swing();
             if (Crew.IsGuest) { Crew.Request("throw", (int)kind); return; }
             if (!Equipment.Consumables.TryUse(kind)) return;
             LaunchDynamite(view.transform.position, view.transform.forward, Inventory, Equipment.Consumables.BlastRadius);
@@ -1079,7 +1109,7 @@ namespace PlanetHarvest.Mining
                     : UI.Localization.Text("msg.vehicleTaken"));
                 return;
             }
-            if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
+            if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(ScanRan, ScanFound); }
             if (keys?.vKey.wasPressedThisFrame == true && Location == Station.CrewLocation.Planet)
             {
                 // V: the drift collector flies to the player (host decides).
@@ -1099,7 +1129,7 @@ namespace PlanetHarvest.Mining
             if (Planner.Active != BuildChoice.None) return;
             var tool = MiningTools.Spec(Equipment.Tools.Active);
             bool holdsTool = Equipment.HoldsTool;
-            if (Equipment.Current.Kind == Player.HotbarKind.Scanner && player.MinePressed) { Scan(); Equipment.ShowScanner(); }
+            if (Equipment.Current.Kind == Player.HotbarKind.Scanner && player.MinePressed) { Scan(); Equipment.ShowScanner(ScanRan, ScanFound); }
             // Dynamite: left click with its tile selected, or G from any tile (quick throw).
             if (Equipment.HoldsConsumable && player.MinePressed) ThrowConsumable(Equipment.Current.Consumable);
             else if (keys?.gKey.wasPressedThisFrame == true) ThrowConsumable(ConsumableKind.Dynamite);

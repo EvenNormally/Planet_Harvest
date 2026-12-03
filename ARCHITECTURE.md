@@ -150,6 +150,18 @@ Container. `PlatformLowering` (rein) entscheidet Auslöser und Zieltiefe, `Earth
 Warnung, Ankerfreigabe (`EarthFreight.DeliverDirect`) und Absenken aus; Kabinenfahrten warten (`EarthFreight.Hold`).
 Spielstand v10 (Kettenliste mit Ports), v11 (`platformDrop`). Koop: Host entscheidet, Gast folgt dem Zustand.
 
+## Space Elevator v5: Neumodell und Deck-Teleporter
+
+Modell `Tools/Blender/elevator/` (`se5_kit`, `se5_layout`, `se5_tower`, `se5_deck`, `se5_teleporter`, `se5_build`,
+`se5_render`, `se5_compare`), Ausgabe `BlenderExports/SpaceElevator/v5`, kopiert über `SpaceElevator_v4*.fbx` (Assetname,
+GUIDs, Prefab bleiben). Alle Schnittstellenmaße kommen aus `se5_layout` (= v4, gemessen mit `measure_v4.py`); Namen,
+Pivots, `ph_*`-Eigenschaften und `COL_*` wie v4, dazu `SE_Teleporter(_Balcony/_Ring/_Lamp)`, `COL_Teleporter_*` und
+Portal-Laibungen `COL_Tower_Base_3..5`. `SpaceElevatorRig.Teleporter` ist Standfläche, Interaktionszentrum und Rückkehrpunkt;
+`BalconyCentre/Radius/Bottom` stammen aus `COL_Teleporter_Deck`. `EarthMining` hängt das `TeleportPad` an den Marker
+(`PadOnDeck`), der alte Bodenplatz wird `ParkingAnchor` für `VehicleBay`. `EarthElevator` zählt den Balkon zu
+`Occupies`, `OnDeck` und zur Absenkprüfung. Export-Slots `SE_Finish/SE_Glow/SE_Field/SE_PortTint`; `SE_Field` →
+`FieldVeil.mat` (`ModelLibrary.Spawn` behält Veil-Materialien, `IsVeil`). Lack ohne Abplatzer (Klasse 2, #139). Entscheidungen #133–#139.
+
 ## Versand und Freischaltung (Progression)
 
 `EarthFreight` (rein, ohne Unity-Objekte): `Unload(pack)` sortiert einen Rucksack in die Container (Annahme-Trichter,
@@ -173,6 +185,17 @@ Koop-Absichten `skill`, `skill_unload`. `Station/Minigames` (rein) mit `UI/Minig
 `Player/Hotbar` (rein) setzt die Kacheln aus Besitz und Freischaltung zusammen: Werkzeuge, Bauwerkzeug (immer),
 Restscanner, Gebäude-Abkürzungen (nie Materialien); höchstens 10 Kacheln (Tasten 1–9, 0). `FieldEquipment` hält Auswahl und Handmodelle, `EarthMining.UseHotbar` führt aus (ausrüsten, scannen,
 Baumodus über `BuildPlanner`).
+
+**Werkzeugbewegung in der Hand (ENTSCHEIDUNGEN.md #127–#130).** Die Handmodelle kommen aus
+`Tools/Blender/werkzeuge/tNN_*.py` (Kit `werkzeug_kit.py`, Aufruf über `build_tool.py`, Manifest je Werkzeug in
+`manifest/`). `gen_tool_rigs.py` erzeugt daraus `Player/ToolRigs.cs` (Kanäle, Hüllkurven, Handpose je `GameModel`).
+`ToolRig` ist reine Logik: Kanäle Spin/Swing/Slide/Scale/Glow, Quellen drive (Anlauf/Halten/Auslauf), shot
+(Einzelschlag), charge (echte Abklingzeit, läuft auch weggesteckt) und mark (Scanner-Fund). `ToolRigBinding` setzt
+die Teile eines Modells jedes Frame von ihrer Ruhepose aus (Glow per `MaterialPropertyBlock` `_Glow`). Auslöser sind
+nur `FieldEquipment.Strike()` (erfolgreicher Einsatz) und `ShowScanner(scanned, found)`; Wechsel setzt auf Ruhe
+zurück. Editor: `ToolModelImport` (Menü „Planet Harvest/Modelle/Werkzeuge aus Manifest übernehmen“) übernimmt
+Clips, Prefab und Animator, `ToolReviewRender` rendert die drei Referenzansichten. Kit-FBX werden im Blender-Raum
+exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
 ## UI
 

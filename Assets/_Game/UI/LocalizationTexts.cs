@@ -202,7 +202,7 @@ namespace PlanetHarvest.UI
             ["msg.teleportAsked"] = ("Teleport angefragt ...", "Teleport requested ..."),
             ["msg.welcomeStation"] = ("Willkommen auf der Raumstation", "Welcome aboard the space station"),
             ["msg.backOnPlanet"] = ("Zurück auf dem Planeten", "Back on the planet"),
-            ["msg.vehicleParked"] = ("{0} parkt am Teleporter der Basis", "{0} is parked at the base teleporter"),
+            ["msg.vehicleParked"] = ("{0} parkt am Stellplatz der Basis", "{0} is parked at the base parking area"),
             ["msg.vehicleRide"] = ("{0} · [E] zum Absteigen", "{0} · [E] to get off"),
             ["msg.vehicleTaken"] = ("Fahrzeug besetzt", "Vehicle in use"),
             ["msg.confetti"] = ("Konfetti-Pilz! ({0}× gefunden)", "Confetti mushroom! (found {0}×)"),

@@ -118,9 +118,12 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(robot.Valid, "Robot on top of the hopper");
             Assert.AreEqual("place.blocked", robot.Reason);
             Object.Destroy(block);
-            // The elevator and the pad are protected.
+            // The elevator and the pad are protected (v5: the pad is on the deck balcony, which is kept free).
             Vector3 pad = miner.BasePad.transform.position;
-            Assert.IsTrue(placement.IsProtected(pad - miner.BasePad.transform.up * .5f), "Ground below the pad is protected");
+            Assert.IsTrue(miner.PadOnDeck, "The base pad is the deck teleporter");
+            Assert.IsTrue(miner.Elevator.Occupies(pad), "The teleporter balcony is part of the elevator zone");
+            var atPad = placement.Evaluate(placement.Request(PlaceableKind.TractorMast, pad, 0));
+            Assert.IsFalse(atPad.Valid, "No mast on the teleporter balcony");
             Vector3 lift = miner.Elevator.transform.position;
             var atLift = placement.Evaluate(placement.Request(PlaceableKind.TractorMast, lift, 0));
             Assert.IsFalse(atLift.Valid, "No mast inside the elevator");

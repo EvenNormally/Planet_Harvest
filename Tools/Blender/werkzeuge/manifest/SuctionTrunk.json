@@ -1,0 +1,285 @@
+{
+ "name": "SuctionTrunk",
+ "description": "Saugruessel (T2) v3: Schaufelduese am Faltenschlauch, Zyklon-Abscheider mit Fenster, Pivot = Griff, +Z. Schlauch_1-4 (Kette) schwingen, Duese am Kettenende, Zyklon dreht um Y, Glow_* / Anzeige leuchten.",
+ "fbx": "Assets/_Game/Art/Models/Tools/SuctionTrunk.fbx",
+ "blend": "../blend/SuctionTrunk.blend",
+ "parts": [
+  "Gehaeuse",
+  "Schlauch_1",
+  "Schlauch_2",
+  "Schlauch_3",
+  "Schlauch_4",
+  "Duese",
+  "Glow_Duese",
+  "Glow_Einlass",
+  "Glow_Kopf",
+  "Zyklon",
+  "Glow_Heck",
+  "Anzeige"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 96,
+   "loop": true
+  },
+  {
+   "name": "Anlauf",
+   "first": 96,
+   "last": 104,
+   "loop": false
+  },
+  {
+   "name": "Betrieb",
+   "first": 104,
+   "last": 128,
+   "loop": true
+  },
+  {
+   "name": "Auslauf",
+   "first": 128,
+   "last": 152,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.2,
+  0.369,
+  0.676
+ ],
+ "triangles": 58888,
+ "game_model": "SuctionTrunk",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  138.0,
+  90.0,
+  25.0
+ ],
+ "view_pitch": [
+  28.0,
+  3.0,
+  30.0
+ ],
+ "profile": {
+  "spin_up": 0.3333333333333333,
+  "spin_down": 1.0,
+  "hold": 0.45,
+  "shot_rise": 0.05,
+  "shot_fall": 0.3
+ },
+ "hand": {
+  "scale": 0.78
+ },
+ "rig": [
+  {
+   "part": "Schlauch_1",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -1.2,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Schlauch_1",
+   "kind": "swing",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 1.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.0
+  },
+  {
+   "part": "Schlauch_2",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -1.2,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.5
+  },
+  {
+   "part": "Schlauch_2",
+   "kind": "swing",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 1.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.5
+  },
+  {
+   "part": "Schlauch_3",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -1.2,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.5
+  },
+  {
+   "part": "Schlauch_3",
+   "kind": "swing",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 1.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.5
+  },
+  {
+   "part": "Schlauch_4",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": -1.2,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Schlauch_4",
+   "kind": "swing",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0.0,
+   "work": 0.0,
+   "pulse_idle": 1.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.0
+  },
+  {
+   "part": "Duese",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 4.8
+  },
+  {
+   "part": "Zyklon",
+   "kind": "spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 90.0,
+   "work": 1080.0
+  },
+  {
+   "part": "Glow_Duese",
+   "kind": "glow",
+   "idle": 1.5,
+   "work": 3.0,
+   "pulse_idle": 0.25,
+   "pulse_work": 0.9,
+   "hz_idle": 0.5,
+   "hz_work": 3.0,
+   "phase": 0.0
+  },
+  {
+   "part": "Glow_Einlass",
+   "kind": "glow",
+   "idle": 1.5,
+   "work": 3.0,
+   "pulse_idle": 0.25,
+   "pulse_work": 0.9,
+   "hz_idle": 0.5,
+   "hz_work": 3.0,
+   "phase": -0.15
+  },
+  {
+   "part": "Glow_Kopf",
+   "kind": "glow",
+   "idle": 1.5,
+   "work": 3.0,
+   "pulse_idle": 0.25,
+   "pulse_work": 0.9,
+   "hz_idle": 0.5,
+   "hz_work": 3.0,
+   "phase": -0.3
+  },
+  {
+   "part": "Glow_Heck",
+   "kind": "glow",
+   "idle": 1.5,
+   "work": 3.0,
+   "pulse_idle": 0.25,
+   "pulse_work": 0.9,
+   "hz_idle": 0.5,
+   "hz_work": 3.0,
+   "phase": -0.45
+  },
+  {
+   "part": "Anzeige",
+   "kind": "glow",
+   "idle": 1.5,
+   "work": 3.0,
+   "pulse_idle": 0.4,
+   "pulse_work": 0.3,
+   "hz_idle": 0.5,
+   "hz_work": 2.0
+  }
+ ]
+}

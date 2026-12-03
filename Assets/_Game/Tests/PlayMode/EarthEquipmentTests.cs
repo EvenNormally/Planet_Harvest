@@ -154,6 +154,10 @@ namespace PlanetHarvest.Tests
                 yield return PressKey(keyboard, Key.Escape);
                 mining.ArriveAt(Station.CrewLocation.Planet);
                 yield return new WaitForSeconds(.3f);
+                // v5: the return point is on the elevator deck; the drill test needs terrain underfoot (parking site).
+                var ground = mining.ParkingAnchor;
+                mining.Place(Station.CrewLocation.Planet, ground.position + ground.up * 1.2f, Quaternion.LookRotation(ground.forward, ground.up));
+                yield return new WaitForSeconds(.3f);
                 InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down });
                 yield return new WaitForSeconds(.8f);
                 InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.West));

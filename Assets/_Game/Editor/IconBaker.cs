@@ -81,6 +81,10 @@ namespace PlanetHarvest.Editor
                         for (int i = 0; i < slots.Length; i++) slots[i] = i < source.Length && ModelLibrary.IsGlow(source[i]) ? ModelLibrary.Glow : finish;
                         renderer.sharedMaterials = slots;
                     }
+                    // v3 tools show the pose the player sees while holding them (hidden effect parts stay hidden)
+                    foreach (GameModel model in System.Enum.GetValues(typeof(GameModel)))
+                        if (models.Prefab(model) == prefab && Player.ToolRigs.For(model) is { } rig)
+                            Player.ToolRigBinding.ApplyIdle(rig, instance.transform);
                     instance.transform.rotation = Quaternion.Euler(0, yaw, 0);
                     Frame(camera, instance);
                     camera.Render();

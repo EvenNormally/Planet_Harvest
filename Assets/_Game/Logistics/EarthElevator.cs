@@ -136,6 +136,7 @@ namespace PlanetHarvest.Logistics
                 Vector2.Distance(new Vector2(local.x, local.z), new Vector2(dock.x, dock.z)) < 2.6f + margin)
                 return true;
             if (Rig == null) return false;
+            if (Rig.OnBalcony(local, margin)) return true;
             foreach (var ramp in Rig.Ramps)
             {
                 Vector3 start = transform.InverseTransformPoint(ramp.Straight.position);
@@ -422,6 +423,18 @@ namespace PlanetHarvest.Logistics
                 if (r > radius || r < pillar) continue;
                 footprintGround.Add(GroundHeight(transform.TransformPoint(new Vector3(x, slab, z))));
             }
+            if (Rig == null || Rig.BalconyRadius <= 0) return;
+            // v5 teleporter balcony: it sinks with the platform, so its underside must stay above the ground as well.
+            // Its samples are shifted by the height difference and then compare against the same slab bottom.
+            float lift = Rig.BalconyBottom - slab, reach = Rig.BalconyRadius - .3f;
+            Vector3 c = Rig.BalconyCentre;
+            for (float x = -reach; x <= reach; x += spacing)
+            for (float z = -reach; z <= reach; z += spacing)
+            {
+                if (x * x + z * z > reach * reach) continue;
+                float? ground = GroundHeight(transform.TransformPoint(new Vector3(c.x + x, Rig.BalconyBottom, c.z + z)));
+                footprintGround.Add(ground - lift);
+            }
         }
 
         /// <summary>Deepest the origin may go: keeps it the core margin above the core-material ball.</summary>
@@ -527,7 +540,8 @@ namespace PlanetHarvest.Logistics
         {
             if (Rig == null) return false;
             Vector3 local = transform.InverseTransformPoint(world);
-            return new Vector2(local.x, local.z).magnitude < PlatformRadius && local.y > Rig.DeckHeight - .5f && local.y < Rig.DeckHeight + 4;
+            return (new Vector2(local.x, local.z).magnitude < PlatformRadius || Rig.OnBalcony(local)) &&
+                local.y > Rig.DeckHeight - .5f && local.y < Rig.DeckHeight + 4;
         }
 
         /// <summary>

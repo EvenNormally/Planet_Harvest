@@ -198,7 +198,7 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>Drives the player capsule through local waypoints with the normal physics; fails when it gets stuck.</summary>
-        private static IEnumerator Walk(EarthMining mining, List<Vector3> localPoints, string label, bool anySurface = false)
+        internal static IEnumerator Walk(EarthMining mining, List<Vector3> localPoints, string label, bool anySurface = false)
         {
             var root = mining.Elevator.transform;
             var body = mining.GetComponent<Rigidbody>();

@@ -115,6 +115,9 @@ namespace PlanetHarvest.Art
             material && (material.name.StartsWith("PH_glow") || material.name.StartsWith("FieldGlow") ||
             material.name.StartsWith("SE_Glow"));
 
+        /// <summary>See-through energy field (shader "Planet Harvest/Field Veil", e.g. the elevator teleporter rings): kept as authored.</summary>
+        public static bool IsVeil(Material material) => material && material.shader && material.shader.name == "Planet Harvest/Field Veil";
+
         /// <summary>
         /// Mesh of a single-mesh prop with its submeshes merged: submesh 0 = every colour slot, submesh 1 = glow slots
         /// (only if the prop has any). Colour lives in the vertex colours, so at most two draws are needed.
@@ -184,12 +187,13 @@ namespace PlanetHarvest.Art
             if (!keepColliders)
                 foreach (var collider in instance.GetComponentsInChildren<Collider>()) Destroy(collider);
             // Final exports have one submesh per colour material: every slot gets the vertex-colour finish,
-            // glow slots keep their light through the emissive variant.
+            // glow slots keep their light through the emissive variant, see-through field slots keep their veil.
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
             {
                 var source = renderer.sharedMaterials;
                 var slots = new Material[Mathf.Max(1, source.Length)];
-                for (int i = 0; i < slots.Length; i++) slots[i] = i < source.Length && IsGlow(source[i]) ? Glow : finish;
+                for (int i = 0; i < slots.Length; i++)
+                    slots[i] = i >= source.Length ? finish : IsVeil(source[i]) ? source[i] : IsGlow(source[i]) ? Glow : finish;
                 renderer.sharedMaterials = slots;
             }
             return instance.transform;
