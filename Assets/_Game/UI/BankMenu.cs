@@ -17,12 +17,16 @@ namespace PlanetHarvest.UI
     public sealed class BankMenu : MonoBehaviour
     {
         private const float Width = 900, Height = 616, CardW = 272, CardH = 184, CardsTop = 142, CardGap = 14;
+        /// <summary>Width of the buy button while the cancel button sits beside it (open build order).</summary>
+        private const float HalfButton = (CardW - 32 - 8) / 2;
         private sealed class Card
         {
             public RectTransform Root;
             public Image Icon, Frame;
-            public TextMeshProUGUI Name, Level, Effect, Action;
-            public Button Buy;
+            public TextMeshProUGUI Name, Level, Effect, Action, CancelLabel;
+            public Button Buy, Cancel;
+            /// <summary>What the cancel button does (open vehicle order), null while it is hidden.</summary>
+            public System.Action OnCancel;
         }
 
         private enum Tab { Tools, Upgrades, Garage }
@@ -96,8 +100,40 @@ namespace PlanetHarvest.UI
             var (buy, action) = UiKit.Button(card.Root, UiKit.Font, 16, CardH - 56, CardW - 32, 42, () => Choose(index));
             card.Buy = buy;
             card.Action = action;
+            // Cancel button of an open vehicle order, right of the (then narrower) buy button; hidden otherwise.
+            var (cancel, cancelLabel) = UiKit.Button(card.Root, UiKit.Font, 16 + HalfButton + 8, CardH - 56, HalfButton, 42, () => CancelAt(index));
+            card.Cancel = cancel;
+            card.CancelLabel = cancelLabel;
+            cancel.gameObject.SetActive(false);
             card.Root.gameObject.AddComponent<Punch>();
             return card;
+        }
+
+        private void CancelAt(int index)
+        {
+            cards[index].OnCancel?.Invoke();
+            lastSignature = int.MinValue;
+        }
+
+        /// <summary>Shows or hides the cancel button of a card; the buy button takes the full width without it.</summary>
+        private static void ShowCancel(Card card, bool shown)
+        {
+            if (card.Cancel.gameObject.activeSelf != shown) card.Cancel.gameObject.SetActive(shown);
+            float width = shown ? HalfButton : CardW - 32;
+            var rect = (RectTransform)card.Buy.transform;
+            if (Mathf.Approximately(rect.rect.width, width)) return;
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            card.Action.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width - 16);
+        }
+
+        /// <summary>
+        /// Cancels the open build order of a vehicle type with a full refund (host and solo: <see cref="VehicleBay.Cancel"/>).
+        /// </summary>
+        private void CancelOrder(VehicleKind kind)
+        {
+            if (mining.Menu != FieldMenu.Workshop) return;
+            // Host and solo cancel at once; a guest sends the intent "workshop_cancel" (the host checks the bank reach).
+            mining.CancelVehicleOrder(kind);
         }
 
         private void Choose(int index)
@@ -157,7 +193,7 @@ namespace PlanetHarvest.UI
                 mining.Equipment.Tools.Ownership * 17 ^ (int)mining.Equipment.Tools.Active * 3 ^ mining.Vehicles.Revision * 701 ^
                 mining.Equipment.Consumables.Revision * 1009 ^ (int)Localization.Language ^ page * 104729 ^
                 LevelSignature(mining.Equipment.Tools) * 7 ^ mining.Equipment.Tools.Revision * 389 ^
-                mining.Equipment.Tools.ScannerLevel * 50021;
+                mining.Equipment.Tools.ScannerLevel * 50021 ^ OrderSignature() * 92821;
             wallet.Set(freight.Credits, "{0}");
             if (signature == lastSignature) return;
             lastSignature = signature;
@@ -181,9 +217,30 @@ namespace PlanetHarvest.UI
             if (select && EventSystem.current) EventSystem.current.SetSelectedGameObject(cards[0].Buy.gameObject);
         }
 
+        /// <summary>Open vehicle orders (state and build time in tenths of a second), so the garage cards count down.</summary>
+        private int OrderSignature()
+        {
+            if (tab != Tab.Garage) return 0;
+            int hash = 0;
+            unchecked
+            {
+                for (int i = 0; i < VehicleBay.Count; i++)
+                {
+                    var kind = (VehicleKind)i;
+                    hash = hash * 31 + (int)mining.Vehicles.OrderState(kind) * 1000 + Mathf.CeilToInt(mining.Vehicles.OrderRemaining(kind) * 10);
+                }
+            }
+            return hash;
+        }
+
         private void Fill(Progression.EarthFreight freight)
         {
             actions.Clear();
+            foreach (var card in cards)
+            {
+                card.OnCancel = null;
+                ShowCancel(card, false);
+            }
             offers = 0;
             pageStart = page * cards.Length;
             if (tab == Tab.Tools) FillTools(freight);
@@ -369,6 +426,12 @@ namespace PlanetHarvest.UI
                     continue;
                 }
                 card.Name.text = spec.Name;
+                if (!owned && mining.Vehicles.OrderOpen(kind))
+                {
+                    // Plan 4.1: an open build order (workshop or this garage) locks the buy button; cancelling refunds 100 %.
+                    FillOrder(card, kind, spec);
+                    continue;
+                }
                 card.Level.text = owned ? Localization.Text("bank.parked") : unlocked ? Localization.Format("bank.price", spec.Price)
                     : freight.CompletedContracts < spec.RequiredContracts ? Localization.Format("bank.lockedAfter", spec.RequiredContracts)
                     : Localization.Format("alien.delivered", spec.DeliveredCubicMetres, spec.DeliveredMaterial.Name());
@@ -398,6 +461,25 @@ namespace PlanetHarvest.UI
                 card.Buy.interactable = false;
                 actions.Add(null);
             }
+        }
+
+        /// <summary>
+        /// Card of a vehicle with an open build order: "In Fertigung · n s" or "Ausfahrt blockiert · … wartet", the buy
+        /// button locked ("Auftrag läuft"), the cancel button beside it.
+        /// </summary>
+        private void FillOrder(Card card, VehicleKind kind, VehicleSpec spec)
+        {
+            var bay = mining.Vehicles;
+            card.Level.text = bay.OrderWaiting(kind) ? Localization.Format("vehicle.exitBlocked", spec.Name)
+                : Localization.Format("vehicle.building", bay.OrderRemaining(kind).ToString("0.0"));
+            card.Effect.text = spec.Description;
+            card.Action.text = Localization.Text("vehicle.orderPending");
+            card.Buy.interactable = false;
+            actions.Add(null);
+            card.OnCancel = () => CancelOrder(kind);
+            card.CancelLabel.text = Localization.Text("bank.cancelOrder");
+            card.Cancel.interactable = true;
+            ShowCancel(card, true);
         }
 
         /// <summary>Bank text of a vehicle stage ("vehicle.stage.&lt;Kind&gt;.&lt;n&gt;"); empty for unknown stages.</summary>

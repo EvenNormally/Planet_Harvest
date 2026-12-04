@@ -96,7 +96,13 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>Digs the pit, parks the excavator on the first bench and builds a hopper. Host or solo only.</summary>
-        public static string Prepare(EarthMining miner)
+        public static string Prepare(EarthMining miner) => Prepare(miner, null);
+
+        /// <summary>
+        /// Same pit; cells for which <paramref name="keep"/> returns true are left standing (the industry benchmark keeps
+        /// small cubes inside the dug volume, which then float as islands). Null keeps nothing (the showcase as before).
+        /// </summary>
+        public static string Prepare(EarthMining miner, System.Predicate<Vector3Int> keep)
         {
             if (!miner || (miner.Crew != null && miner.Crew.IsGuest)) return "kein Host";
             if (!TryPitFrame(miner, out var origin, out var frame)) return "kein Grubenort";
@@ -128,6 +134,7 @@ namespace PlanetHarvest.Core
                     int bench = Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0, depth) / BenchHeight), 0, BenchRadii.Length - 1);
                     if (rho > BenchRadii[bench]) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
+                    if (keep != null && keep(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
                 }
             planet.FlushAllNow();

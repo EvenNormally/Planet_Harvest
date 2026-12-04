@@ -260,7 +260,7 @@ namespace PlanetHarvest.Tests
                 vehicles = new[] { new Vehicles.VehicleSnapshot { owned = true } }, playSeconds = 99
             };
             old.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(17, old.version, "15 → 16 → 17 (per-tool stages)");
+            Assert.AreEqual(18, old.version, "15 → 16 → 17 (per-tool stages) → 18 (build mode)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
             Assert.IsNull(old.host.toolLevels);
             Assert.AreEqual(0, old.vehicles[0].level);

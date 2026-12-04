@@ -1,0 +1,215 @@
+using PlanetHarvest.Art;
+using PlanetHarvest.Planets.Placement;
+using UnityEngine;
+
+namespace PlanetHarvest.Buildings
+{
+    /// <summary>Colour of a building's status lamp (plan §8).</summary>
+    public enum BuildingLamp
+    {
+        /// <summary>Green: carries and works.</summary>
+        Works = 0,
+        /// <summary>Amber: support endangered, or a sorter without a coupled reserve port.</summary>
+        AtRisk = 1,
+        /// <summary>Red: no support, switched off or being moved (paused).</summary>
+        Stopped = 2
+    }
+
+    /// <summary>Named points of a building model (world positions are read from these transforms).</summary>
+    public struct BuildingPoints
+    {
+        /// <summary>Workshop: middle of the exit at foot height, forward out of the exit. Null for other kinds.</summary>
+        public Transform Exit;
+        /// <summary>Buffer and sorter: beam inlet. Null for other kinds.</summary>
+        public Transform PortIn;
+        /// <summary>Buffer: outlet that feeds nearby chain hoppers. Null for other kinds.</summary>
+        public Transform PortOut;
+        /// <summary>Status lamp renderer.</summary>
+        public Renderer Lamp;
+    }
+
+    /// <summary>
+    /// Placeholder models of the grid buildings (no Blender exports yet; the sorter uses <see cref="GameModel.MaterialSorter"/>
+    /// when the library has it), built from primitives in the style of the other field props. Origin = footprint centre at
+    /// the foot, +z = front (operating side, console and lamp), +y = up. No colliders: the registry adds one box per
+    /// building. The same call builds the ghost template of the build preview.
+    /// </summary>
+    public static class BuildingModels
+    {
+        /// <summary>Prefix of the scene objects (test contract: <c>Gebäude:&lt;id&gt;</c>).</summary>
+        public const string Prefix = "Gebäude:";
+        public const string ExitName = "Ausgabe", PortInName = "Port_In", PortOutName = "Port_Out", LampName = "Statuslampe";
+        /// <summary>Lowest collider height of a building, so the E ray at eye height always hits it.</summary>
+        public const float MinColliderHeight = 3.5f;
+
+        private static readonly int TintId = Shader.PropertyToID("_Tint");
+        private static readonly Color Console = new Color(.12f, .14f, .19f), Glow = new Color(.55f, .95f, .85f),
+            Steel = new Color(.42f, .46f, .52f), Stripe = new Color(.98f, .78f, .18f);
+
+        /// <summary>Lamp colours: green, amber, red.</summary>
+        public static Color LampColor(BuildingLamp lamp) => lamp == BuildingLamp.Works ? new Color(.3f, .95f, .45f)
+            : lamp == BuildingLamp.AtRisk ? new Color(1f, .72f, .2f) : new Color(.95f, .22f, .2f);
+
+        /// <summary>Scene object name of a building of an entry (several of a type share it).</summary>
+        public static string ObjectName(BuildingEntry entry) => Prefix + (entry != null ? entry.Id : "?");
+
+        /// <summary>Main body height (metres) of a kind (the collider is at least <see cref="MinColliderHeight"/>).</summary>
+        public static float BodyHeight(BuildingKind kind)
+        {
+            switch (kind)
+            {
+                case BuildingKind.Workshop: return 5f;
+                case BuildingKind.Survey: return 2.4f;
+                case BuildingKind.Buffer: return 4f;
+                case BuildingKind.Teleporter: return 3.5f;
+                case BuildingKind.Depot: return 4f;
+                case BuildingKind.PumpHub: return 3.6f;
+                case BuildingKind.Sorter: return 3.8f;
+                case BuildingKind.Hangar: return 3f;
+                default: return 3f;
+            }
+        }
+
+        /// <summary>Height of the box collider of a kind.</summary>
+        public static float ColliderHeight(BuildingKind kind) => Mathf.Max(MinColliderHeight, BodyHeight(kind));
+
+        /// <summary>Size in metres (x width, y depth) of a kind's footprint.</summary>
+        public static Vector2 Size(BuildingKind kind)
+        {
+            var entry = BuildingCatalog.Get(kind);
+            return entry != null ? new Vector2(entry.Cells.x * SurfaceGrid.CellSize, entry.Cells.y * SurfaceGrid.CellSize) : Vector2.one * 4;
+        }
+
+        private static Color BodyColor(BuildingKind kind)
+        {
+            switch (kind)
+            {
+                case BuildingKind.Workshop: return new Color(.33f, .42f, .56f);
+                case BuildingKind.Survey: return new Color(.22f, .62f, .62f);
+                case BuildingKind.Buffer: return new Color(.52f, .36f, .8f);
+                case BuildingKind.Teleporter: return new Color(.2f, .55f, .78f);
+                case BuildingKind.Depot: return new Color(.88f, .56f, .2f);
+                case BuildingKind.PumpHub: return new Color(.25f, .5f, .88f);
+                case BuildingKind.Sorter: return new Color(.38f, .8f, .64f);
+                case BuildingKind.Hangar: return new Color(.5f, .55f, .66f);
+                default: return Steel;
+            }
+        }
+
+        /// <summary>
+        /// Builds the model of <paramref name="kind"/> at <paramref name="level"/> under <paramref name="parent"/> and
+        /// returns its root (origin footprint centre at the foot, +z front). Named points get
+        /// <paramref name="pointPrefix"/> before their names (scene: <c>Gebäude:&lt;id&gt;.</c>; ghost: empty).
+        /// </summary>
+        public static Transform Build(BuildingKind kind, int level, Transform parent, Material finish, ModelLibrary models,
+            string pointPrefix, out BuildingPoints points)
+        {
+            points = default;
+            var root = new GameObject("Modell").transform;
+            root.SetParent(parent, false);
+            Vector2 size = Size(kind);
+            float w = size.x, d = size.y, h = BodyHeight(kind);
+            Color body = BodyColor(kind);
+            switch (kind)
+            {
+                case BuildingKind.Workshop:
+                    FieldProps.Part(root, "Halle", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w - .3f, h, d - .3f), body, finish);
+                    FieldProps.Part(root, "Dach", PrimitiveType.Cube, new Vector3(0, h + .15f, 0), new Vector3(w, .3f, d), Steel, finish);
+                    // The exit gate on the left side (−x), where vehicles leave.
+                    FieldProps.Part(root, "Tor", PrimitiveType.Cube, new Vector3(-w * .5f + .1f, 1.9f, 0), new Vector3(.12f, 3.8f, 5.6f), Console, finish);
+                    FieldProps.Part(root, "Torbalken", PrimitiveType.Cube, new Vector3(-w * .5f + .08f, 3.95f, 0), new Vector3(.16f, .3f, 5.8f), Stripe, finish);
+                    break;
+                case BuildingKind.Survey:
+                    FieldProps.Part(root, "Sockel", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w * .8f, h, d * .8f), body, finish);
+                    FieldProps.Part(root, "Mast", PrimitiveType.Cylinder, new Vector3(0, h + 1.5f, -.4f), new Vector3(.25f, 1.5f, .25f), Steel, finish);
+                    FieldProps.Part(root, "Schüssel", PrimitiveType.Sphere, new Vector3(0, h + 3.1f, -.4f), new Vector3(1.7f, .45f, 1.7f), new Color(.85f, .88f, .9f), finish);
+                    break;
+                case BuildingKind.Buffer:
+                    FieldProps.Part(root, "Silo", PrimitiveType.Cylinder, new Vector3(0, h * .5f, 0), new Vector3(w * .85f, h * .5f, d * .85f), body, finish);
+                    FieldProps.Part(root, "Kuppel", PrimitiveType.Sphere, new Vector3(0, h, 0), new Vector3(w * .85f, 1.2f, d * .85f), body * .85f, finish);
+                    FieldProps.Part(root, "Trichter", PrimitiveType.Cylinder, new Vector3(0, h + .7f, -d * .2f), new Vector3(.9f, .35f, .9f), Steel, finish);
+                    FieldProps.Part(root, "Auslass", PrimitiveType.Cube, new Vector3(w * .45f, 1f, 0), new Vector3(.5f, .6f, .9f), Steel, finish);
+                    break;
+                case BuildingKind.Teleporter:
+                    FieldProps.Part(root, "Plattform", PrimitiveType.Cylinder, new Vector3(0, .15f, 0), new Vector3(w * .9f, .15f, d * .9f), Console, finish);
+                    FieldProps.Part(root, "Feld", PrimitiveType.Cylinder, new Vector3(0, .32f, 0), new Vector3(w * .6f, .02f, d * .6f), Glow, finish);
+                    for (int side = -1; side <= 1; side += 2)
+                        FieldProps.Part(root, "Säule", PrimitiveType.Cube, new Vector3(side * w * .4f, h * .5f, -d * .3f), new Vector3(.35f, h, .35f), body, finish);
+                    FieldProps.Part(root, "Bogen", PrimitiveType.Cube, new Vector3(0, h, -d * .3f), new Vector3(w * .85f, .35f, .4f), body, finish);
+                    break;
+                case BuildingKind.Depot:
+                    FieldProps.Part(root, "Garage", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w * .95f, h, d * .95f), body, finish);
+                    FieldProps.Part(root, "Rolltor", PrimitiveType.Cube, new Vector3(w * .15f, h * .4f, d * .475f + .03f), new Vector3(w * .5f, h * .75f, .08f), Steel, finish);
+                    FieldProps.Part(root, "Warnstreifen", PrimitiveType.Cube, new Vector3(0, h - .3f, d * .475f + .05f), new Vector3(w * .9f, .25f, .06f), Stripe, finish);
+                    break;
+                case BuildingKind.PumpHub:
+                    FieldProps.Part(root, "Kessel", PrimitiveType.Cylinder, new Vector3(0, h * .5f, -d * .1f), new Vector3(w * .7f, h * .5f, d * .7f), body, finish);
+                    var pipe = FieldProps.Part(root, "Rohr", PrimitiveType.Cylinder, new Vector3(0, 1.1f, 0), new Vector3(.35f, w * .5f, .35f), Steel, finish);
+                    pipe.transform.localRotation = Quaternion.Euler(0, 0, 90);
+                    FieldProps.Part(root, "Ventil", PrimitiveType.Sphere, new Vector3(0, h + .2f, -d * .1f), new Vector3(.8f, .5f, .8f), Steel, finish);
+                    break;
+                case BuildingKind.Sorter:
+                    var shell = new GameObject("Sortierer").transform;
+                    shell.SetParent(root, false);
+                    if (!Machines.MachineModels.SpawnFitted(models, GameModel.MaterialSorter, shell, finish, new Vector3(w * .9f, h, d * .9f), out _))
+                    {
+                        FieldProps.Part(shell, "Gehäuse", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w * .85f, h, d * .85f), body, finish);
+                        for (int chute = -1; chute <= 1; chute++)
+                            FieldProps.Part(shell, "Rutsche", PrimitiveType.Cube, new Vector3(chute * w * .28f, .7f, d * .44f),
+                                new Vector3(w * .22f, .5f, .4f), chute < 0 ? new Color(.7f, .5f, .3f) : chute == 0 ? new Color(.6f, .6f, .65f) : new Color(.85f, .7f, .25f), finish);
+                    }
+                    FieldProps.Part(root, "Einlass", PrimitiveType.Cylinder, new Vector3(0, h + .3f, -d * .2f), new Vector3(1f, .3f, 1f), Steel, finish);
+                    break;
+                case BuildingKind.Hangar:
+                    FieldProps.Part(root, "Sockel", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w * .95f, h, d * .95f), body, finish);
+                    FieldProps.Part(root, "Kuppel", PrimitiveType.Sphere, new Vector3(0, h, 0), new Vector3(w * .9f, 3.2f, d * .9f), body * 1.1f, finish);
+                    FieldProps.Part(root, "Landelicht", PrimitiveType.Sphere, new Vector3(0, h + 1.65f, 0), Vector3.one * .4f, Glow, finish);
+                    break;
+                default:
+                    FieldProps.Part(root, "Körper", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w * .9f, h, d * .9f), body, finish);
+                    break;
+            }
+
+            // Operating side: a console in the middle of the front edge, level marks above it, the status lamp on top.
+            float front = d * .5f;
+            FieldProps.Part(root, "Bedienpult", PrimitiveType.Cube, new Vector3(0, 1.1f, front - .1f), new Vector3(Mathf.Min(1.6f, w * .4f), 1f, .3f), Console, finish);
+            FieldProps.Part(root, "Anzeige", PrimitiveType.Cube, new Vector3(0, 1.3f, front + .06f), new Vector3(Mathf.Min(1.2f, w * .3f), .35f, .04f), Glow, finish);
+            for (int i = 0; i <= level && i < 3; i++)
+                FieldProps.Part(root, "Stufe", PrimitiveType.Cube, new Vector3((i - 1) * .35f, 1.85f, front - .05f), new Vector3(.25f, .12f, .12f), Stripe, finish);
+            var lamp = FieldProps.Part(root, LampName, PrimitiveType.Sphere, new Vector3(w * .5f - .45f, Mathf.Max(h, 2.2f) + .35f, front - .45f),
+                Vector3.one * .5f, LampColor(BuildingLamp.Works), finish);
+            points.Lamp = lamp.GetComponent<Renderer>();
+
+            if (kind == BuildingKind.Workshop)
+            {
+                // Middle of the exit (WorkshopLayout: ExitDepth cells outward from the left side, centred on the depth).
+                float outward = WorkshopLayout.ExitDepth * SurfaceGrid.CellSize * .5f;
+                points.Exit = Point(root, pointPrefix + ExitName, new Vector3(-(w * .5f + outward), 0, 0),
+                    Quaternion.LookRotation(Vector3.left, Vector3.up));
+            }
+            if (kind == BuildingKind.Buffer || kind == BuildingKind.Sorter)
+                points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(0, h + .8f, -d * .2f), Quaternion.identity);
+            if (kind == BuildingKind.Buffer)
+                points.PortOut = Point(root, pointPrefix + PortOutName, new Vector3(w * .5f + .3f, 1f, 0), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            return root;
+        }
+
+        /// <summary>Sets the lamp colour (property block, no material instance).</summary>
+        public static void SetLamp(Renderer lamp, BuildingLamp state, MaterialPropertyBlock block)
+        {
+            if (!lamp || block == null) return;
+            lamp.GetPropertyBlock(block);
+            block.SetColor(TintId, LampColor(state));
+            lamp.SetPropertyBlock(block);
+        }
+
+        private static Transform Point(Transform parent, string name, Vector3 position, Quaternion rotation)
+        {
+            var point = new GameObject(name).transform;
+            point.SetParent(parent, false);
+            point.localPosition = position;
+            point.localRotation = rotation;
+            return point;
+        }
+    }
+}

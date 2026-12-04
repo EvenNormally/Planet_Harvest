@@ -111,6 +111,40 @@ Shader "Planet Harvest/Earth Terrain"
                 return 1 + 0.16 * smoothstep(0.86, 0.95, band) - 0.13 * (1 - smoothstep(0.0, 0.22, band));
             }
 
+            // Build grid of the build mode (Planets/Placement/GridOverlay.cs). Global values, not material properties:
+            // xyz = site origin / tangent / bitangent / up / focus point (world); origin.w = cell size, tangent.w = site
+            // radius, focus.w = sight radius. Strength 0 (default) skips the grid entirely.
+            float4 _PHGridOrigin, _PHGridTangent, _PHGridBitangent, _PHGridUp, _PHGridFocus;
+            float _PHGridStrength;
+
+            half3 BuildGrid(half3 lit, float3 positionWS, half3 normalWS)
+            {
+                // Cell coordinates: orthographic projection onto the tangent plane of the site origin, so the cell under
+                // a point does not depend on its height (pit floor and rim share one grid).
+                float3 offset = positionWS - _PHGridOrigin.xyz;
+                float2 plane = float2(dot(offset, _PHGridBitangent.xyz), dot(offset, _PHGridTangent.xyz));
+                float2 cells = plane / max(_PHGridOrigin.w, 0.01);
+                // Thin lines of about one pixel at every distance: distance to the nearest line measured in pixels.
+                float2 perPixel = max(fwidth(cells), 1e-5);
+                float2 toLine = abs(frac(cells + 0.5) - 0.5) / perPixel;
+                float gridLine = 1 - saturate(min(toLine.x, toLine.y) - 0.25);
+                // Cells smaller than a few pixels fade out instead of shimmering.
+                gridLine *= 1 - smoothstep(0.15, 0.35, max(perPixel.x, perPixel.y));
+                // Only inside the site; its rim is a somewhat stronger line.
+                float fromCentre = length(plane);
+                float rimPerPixel = max(fwidth(fromCentre), 1e-5);
+                float inside = 1 - saturate((fromCentre - _PHGridTangent.w) / rimPerPixel);
+                float rim = 1 - saturate(abs(fromCentre - _PHGridTangent.w) / rimPerPixel - 0.75);
+                // Soft fade towards the sight radius around the focus point.
+                float sight = max(_PHGridFocus.w, 0.01);
+                float fade = 1 - smoothstep(sight * 0.7, sight, distance(positionWS, _PHGridFocus.xyz));
+                // Greyed out where the surface tilts more than about 30 degrees from the site's up (cos 30 = 0.866).
+                float steep = 1 - smoothstep(0.83, 0.89, dot((float3)normalWS, _PHGridUp.xyz));
+                float alpha = max(gridLine * inside * lerp(0.55, 0.3, steep), rim * 0.9) * fade * saturate(_PHGridStrength);
+                half3 tint = SRGBToLinear(lerp(half3(0.45, 1.0, 0.85), half3(0.55, 0.56, 0.6), (half)steep));
+                return lerp(lit, tint, (half)alpha);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 p = i.p;
@@ -169,6 +203,10 @@ Shader "Planet Harvest/Earth Terrain"
                 if (_Layer < 0.5 && biome == 6)
                     lit += SRGBToLinear(half3(0.25, 0.95, 0.85)) * 0.35 * saturate(i.tint.x) * smoothstep(0.78, 0.86, Noise(p * 2.3));
                 lit = PlanetRim(lit, normalWS, i.positionWS, 0.08);
+                // Build grid (build mode only). The strength is a global uniform, so the branch is uniform (derivatives
+                // inside stay valid) and at strength 0 the image is exactly as before.
+                UNITY_BRANCH
+                if (_PHGridStrength > 0) lit = BuildGrid(lit, i.positionWS, normalWS);
                 return half4(MixFog(lit, i.fog), 1);
             }
             ENDHLSL

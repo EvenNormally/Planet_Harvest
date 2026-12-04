@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Progression;
 
 namespace PlanetHarvest.Logistics
 {
-    /// <summary>Receiver at the head of a beam chain. Returns the volume it actually took.</summary>
+    /// <summary>Receiver at the head of a beam chain. Returns the volume it actually took (at most <c>volume</c>).</summary>
     public interface IBeamSink
     {
         long Accept(HarvestInventory source, MaterialId material, long volume);
@@ -20,30 +21,62 @@ namespace PlanetHarvest.Logistics
         public long[] hopper;
         public float timer;
         public bool blocked;
+        /// <summary>
+        /// Volume per slot in cm³ (parallel to <see cref="slots"/>). Null or empty in older saves: every occupied slot
+        /// then holds exactly 1 m³.
+        /// </summary>
+        public long[] volumes;
+        /// <summary>
+        /// Tier per node (0 = Mk I), index 0 = hopper, k = mast k; length segments + 1. Null or empty in older saves:
+        /// every node is Mk I.
+        /// </summary>
+        public int[] tiers;
     }
 
     /// <summary>
-    /// Tractor-beam transport as pure logic. Material travels as lumps of exactly 1 m³ through a row of slots;
-    /// each segment between two masts has the same number of slots. The volume of every lump is held by a real
-    /// inventory (<see cref="Lane"/>), so material can only move, never appear or vanish. A lump advances only
-    /// into a free slot; when the sink refuses, the head stays and everything behind it backs up.
+    /// Tractor-beam transport as pure logic. Material travels as packets through a row of slots; each segment between
+    /// two nodes has the same number of slots. Every node (0 = hopper, k = mast k) has a tier (<see cref="BeamTiers"/>)
+    /// that applies to what it sends: node k feeds segment k, the last mast hands over to the target. Per step a node
+    /// passes at most its tier amount (1 / 4 / 16 m³): the hopper loads slot 0 (a standing packet there is topped up
+    /// with the same material), a packet enters the next segment with at most that segment's amount (a 16 m³ packet runs
+    /// into a Mk I segment at 1 m³ per step), and the head offers at most the last mast's amount to the sink. The volume
+    /// of every packet is held by a real inventory (<see cref="Lane"/>), so material can only move, never appear or
+    /// vanish; a slot is free only when its volume is 0. With Mk I everywhere and whole cubic metres this is exactly the
+    /// former lump chain. A closed link (out of range) freezes its segment: nothing enters, moves in or leaves it.
     /// </summary>
     public sealed class BeamChain
     {
         public const long Lump = HarvestInventory.CubicMetre;
+        /// <summary>Seconds the throughput (<see cref="CubicMetresPerMinute"/>) is averaged over.</summary>
+        public const float FlowSeconds = 10;
+        /// <summary>Steps a node still counts as running at its full amount after it last did.</summary>
+        private const int LimitMemory = 3;
+        private const long NeverLimited = long.MinValue / 4;
+
         private readonly List<MaterialId> slots = new List<MaterialId>();
+        private readonly List<long> volumes = new List<long>();
         private readonly List<bool> moved = new List<bool>();
+        // Per node (index 0 = hopper): tier, link open (what the node sends), step it last sent its full amount.
+        private readonly List<int> tiers = new List<int>();
+        private readonly List<bool> links = new List<bool>();
+        private readonly List<long> limited = new List<long>();
+        private readonly long[] flow;
+        private readonly long baseHopper;
+        private int flowIndex, flowFilled;
+        private long flowSum, steps;
         private float timer;
 
         public HarvestInventory Hopper { get; }
-        /// <summary>Holds the volume of all lumps currently in the beam.</summary>
+        /// <summary>Holds the volume of all packets currently in the beam.</summary>
         public HarvestInventory Lane { get; }
         public int SlotsPerSegment { get; }
         public float StepSeconds { get; }
         public int Segments => slots.Count / SlotsPerSegment;
         public int SlotCount => slots.Count;
+        /// <summary>Hopper plus one per mast; always at least 1.</summary>
+        public int NodeCount => tiers.Count;
         public float StepProgress => timer / StepSeconds;
-        /// <summary>True when the head lump could not be delivered on the last step.</summary>
+        /// <summary>True when the head packet could not be (fully) delivered on the last step.</summary>
         public bool Blocked { get; private set; }
         public int Revision { get; private set; }
         public long Delivered { get; private set; }
@@ -55,39 +88,160 @@ namespace PlanetHarvest.Logistics
             if (!(stepSeconds > 0)) throw new ArgumentOutOfRangeException(nameof(stepSeconds));
             SlotsPerSegment = slotsPerSegment;
             StepSeconds = stepSeconds;
-            Hopper = new HarvestInventory(hopperCubicMetres * Lump);
+            baseHopper = hopperCubicMetres * Lump;
+            Hopper = new HarvestInventory(baseHopper);
             Lane = new HarvestInventory(Lump);
+            flow = new long[Math.Max(1, (int)Math.Round(FlowSeconds / stepSeconds))];
+            InsertNodeEntry(0, BeamTiers.MkI);
         }
 
         public MaterialId Slot(int index) => slots[index];
-        /// <summary>True if the lump in this slot arrived during the current step (for interpolation).</summary>
+        /// <summary>Volume of the packet in a slot (cm³), 0 when free.</summary>
+        public long SlotVolume(int index) => volumes[index];
+        /// <summary>Largest packet the slot's segment takes in per step (cm³).</summary>
+        public long SlotCapacity(int index) => BeamTiers.StepVolume(tiers[index / SlotsPerSegment]);
+        /// <summary>True if the packet in this slot arrived during the current step (for interpolation).</summary>
         public bool MovedIn(int index) => moved[index];
-
-        public void AddSegment()
-        {
-            for (int i = 0; i < SlotsPerSegment; i++) { slots.Add(MaterialId.None); moved.Add(false); }
-            Lane.Resize(Math.Max(Lump, slots.Count * Lump));
-            Revision++;
-        }
-
-        /// <summary>Removes the last segment if it carries no lump.</summary>
-        public bool TryRemoveSegment()
-        {
-            if (Segments == 0) return false;
-            int start = slots.Count - SlotsPerSegment;
-            for (int i = start; i < slots.Count; i++) if (slots[i] != MaterialId.None) return false;
-            slots.RemoveRange(start, SlotsPerSegment);
-            moved.RemoveRange(start, SlotsPerSegment);
-            Lane.Resize(Math.Max(Lump, slots.Count * Lump));
-            Revision++;
-            return true;
-        }
+        public int NodeTier(int node) => tiers[node];
+        /// <summary>Volume node <paramref name="node"/> sends per step (cm³).</summary>
+        public long StepVolumeOf(int node) => BeamTiers.StepVolume(tiers[node]);
+        /// <summary>Hopper capacity at a tier (cm³); Mk I is the size this chain was built with.</summary>
+        public long HopperCapacityFor(int tier) => BeamTiers.HopperVolume(tier, baseHopper);
+        /// <summary>Volume of all packets in the beam (cm³).</summary>
+        public long Volume => Lane.Amount;
 
         public int LumpCount
         {
             get { int count = 0; foreach (var slot in slots) if (slot != MaterialId.None) count++; return count; }
         }
 
+        // ------------------------------------------------------------------ layout
+        public void AddSegment() => AddSegment(BeamTiers.MkI);
+
+        /// <summary>Appends a mast of <paramref name="tier"/>; the former last node now sends the new segment.</summary>
+        public void AddSegment(int tier)
+        {
+            if (!BeamTiers.IsValid(tier)) throw new ArgumentOutOfRangeException(nameof(tier));
+            InsertSlots(slots.Count);
+            // The former last node handed over to the target; its link now describes the fresh segment.
+            links[links.Count - 1] = true;
+            InsertNodeEntry(tiers.Count, tier);
+            ResizeLane();
+            Revision++;
+        }
+
+        /// <summary>
+        /// Inserts a mast of <paramref name="tier"/> as node <paramref name="node"/> (1 … masts + 1) between node − 1 and
+        /// the former node <paramref name="node"/>. The packets of segment node − 1 stay; the new mast sends a new, empty
+        /// segment.
+        /// </summary>
+        public void InsertNode(int node, int tier)
+        {
+            if (node < 1 || node > Segments + 1) throw new ArgumentOutOfRangeException(nameof(node));
+            if (!BeamTiers.IsValid(tier)) throw new ArgumentOutOfRangeException(nameof(tier));
+            if (node == Segments + 1) { AddSegment(tier); return; }
+            InsertSlots(node * SlotsPerSegment);
+            InsertNodeEntry(node, tier);
+            ResizeLane();
+            Revision++;
+        }
+
+        /// <summary>Removes the last segment if it carries no packet.</summary>
+        public bool TryRemoveSegment()
+        {
+            if (Segments == 0) return false;
+            int start = slots.Count - SlotsPerSegment;
+            for (int i = start; i < slots.Count; i++) if (volumes[i] != 0) return false;
+            RemoveSlots(start);
+            RemoveNodeEntry(tiers.Count - 1);
+            ResizeLane();
+            Revision++;
+            return true;
+        }
+
+        /// <summary>
+        /// Removes mast <paramref name="node"/> (1 … masts) anywhere in the chain. The segment it sends (for the last
+        /// mast: the segment it receives) disappears; its packets first move into <paramref name="spill"/> (the caller's
+        /// catch container). Fails without any change when the packets do not fit (or <paramref name="spill"/> is null
+        /// and the segment is not empty). The neighbours are joined; the caller re-judges the joined link's range.
+        /// </summary>
+        public bool TryRemoveNode(int node, HarvestInventory spill)
+        {
+            int masts = Segments;
+            if (node < 1 || node > masts) return false;
+            int segment = node < masts ? node : masts - 1;
+            int start = segment * SlotsPerSegment;
+            if (!Spill(start, SlotsPerSegment, spill)) return false;
+            RemoveSlots(start);
+            RemoveNodeEntry(node);
+            ResizeLane();
+            Revision++;
+            return true;
+        }
+
+        /// <summary>Moves the whole hopper content into <paramref name="spill"/>; all or nothing.</summary>
+        public bool TrySpillHopper(HarvestInventory spill)
+        {
+            long total = Hopper.Amount;
+            if (total == 0) return true;
+            if (spill == null || total > spill.Free) return false;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                if (Hopper.AmountOf((MaterialId)m) > 0 && spill.FreeFor((MaterialId)m) <= 0) return false;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                long amount = Hopper.AmountOf((MaterialId)m);
+                if (amount > 0) Hopper.TransferTo(spill, (MaterialId)m, amount);
+            }
+            Revision++;
+            return Hopper.Amount == 0;
+        }
+
+        /// <summary>
+        /// Sets a node's tier (upgrade). Packets stay in their slots; the slots take in more from then on. The hopper
+        /// grows with its tier; a lower tier is refused when the hopper content would no longer fit.
+        /// </summary>
+        public bool TrySetTier(int node, int tier)
+        {
+            if (node < 0 || node >= tiers.Count || !BeamTiers.IsValid(tier)) return false;
+            if (tiers[node] == tier) return true;
+            if (node == 0)
+            {
+                long capacity = HopperCapacityFor(tier);
+                if (capacity < Hopper.Amount) return false;
+                if (capacity != Hopper.Capacity) Hopper.Resize(capacity);
+            }
+            tiers[node] = tier;
+            Revision++;
+            return true;
+        }
+
+        /// <summary>Whether what node <paramref name="link"/> sends (segment, or the hand-over for the last mast) is in range.</summary>
+        public bool IsLinkOpen(int link) => links[link];
+
+        /// <summary>
+        /// Opens or closes what node <paramref name="link"/> sends: segment <paramref name="link"/>, or for the last mast
+        /// (<paramref name="link"/> = <see cref="Segments"/>) the hand-over to the target. Over a closed link nothing
+        /// passes; packets in that segment freeze, the part before it backs up, the part behind it runs empty.
+        /// </summary>
+        public void SetLinkOpen(int link, bool open)
+        {
+            if (links[link] == open) return;
+            links[link] = open;
+            Revision++;
+        }
+
+        /// <summary>First closed link from the hopper on, -1 when every link is open.</summary>
+        public int FirstClosedLink
+        {
+            get
+            {
+                if (Segments == 0) return -1;
+                for (int k = 0; k < links.Count; k++) if (!links[k]) return k;
+                return -1;
+            }
+        }
+
+        // ------------------------------------------------------------------ simulation
         public void Advance(float seconds, IBeamSink sink)
         {
             if (!(seconds > 0) || float.IsInfinity(seconds)) return;
@@ -101,47 +255,263 @@ namespace PlanetHarvest.Logistics
 
         private void Step(IBeamSink sink)
         {
+            steps++;
             for (int i = 0; i < moved.Count; i++) moved[i] = false;
             int last = slots.Count - 1;
-            if (last < 0) return;
-            Blocked = false;
-            if (slots[last] != MaterialId.None)
+            if (last < 0)
             {
-                if (sink != null && sink.Accept(Lane, slots[last], Lump) == Lump)
-                {
-                    slots[last] = MaterialId.None;
-                    Delivered += Lump;
-                }
-                else Blocked = true;
+                RecordFlow(0);
+                return;
             }
+            Blocked = false;
+            int head = tiers.Count - 1;
+            long delivered = 0;
+            if (volumes[last] > 0)
+            {
+                long cap = BeamTiers.StepVolume(tiers[head]);
+                long offer = Math.Min(volumes[last], cap);
+                long taken = 0;
+                if (sink != null && links[head] && links[head - 1]) taken = sink.Accept(Lane, slots[last], offer);
+                if (taken < 0) taken = 0;
+                volumes[last] -= taken;
+                Delivered += taken;
+                delivered = taken;
+                if (volumes[last] == 0) slots[last] = MaterialId.None;
+                if (taken < offer) Blocked = true;
+                else if (taken == cap) MarkLimited(head);
+            }
+            int perSegment = SlotsPerSegment;
             for (int i = last - 1; i >= 0; i--)
             {
-                if (slots[i] == MaterialId.None || slots[i + 1] != MaterialId.None) continue;
-                slots[i + 1] = slots[i];
-                slots[i] = MaterialId.None;
-                moved[i + 1] = true;
-            }
-            if (slots[0] == MaterialId.None)
-            {
-                for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                if (volumes[i] == 0 || volumes[i + 1] != 0) continue;
+                int segment = i / perSegment;
+                if (!links[segment]) continue;
+                int next = (i + 1) / perSegment;
+                if (next == segment)
                 {
-                    var material = (MaterialId)m;
-                    if (Hopper.AmountOf(material) < Lump) continue;
-                    if (Hopper.TransferTo(Lane, material, Lump) != Lump) break;
-                    slots[0] = material;
-                    moved[0] = true;
-                    break;
+                    slots[i + 1] = slots[i];
+                    volumes[i + 1] = volumes[i];
+                    slots[i] = MaterialId.None;
+                    volumes[i] = 0;
+                    moved[i + 1] = true;
+                    continue;
                 }
+                // Into the next segment: at most what its sending node passes per step; the rest waits.
+                if (!links[next]) continue;
+                long cap = BeamTiers.StepVolume(tiers[next]);
+                long amount = Math.Min(volumes[i], cap);
+                slots[i + 1] = slots[i];
+                volumes[i + 1] = amount;
+                volumes[i] -= amount;
+                if (volumes[i] == 0) slots[i] = MaterialId.None;
+                moved[i + 1] = true;
+                if (amount == cap) MarkLimited(next);
             }
+            if (links[0])
+            {
+                long cap = BeamTiers.StepVolume(tiers[0]);
+                if (volumes[0] == 0)
+                {
+                    for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                    {
+                        var material = (MaterialId)m;
+                        long available = Hopper.AmountOf(material);
+                        if (available <= 0) continue;
+                        long loaded = Hopper.TransferTo(Lane, material, Math.Min(available, cap));
+                        if (loaded <= 0) break;
+                        slots[0] = material;
+                        volumes[0] = loaded;
+                        moved[0] = true;
+                        if (loaded == cap) MarkLimited(0);
+                        break;
+                    }
+                }
+                else if (volumes[0] < cap) volumes[0] += Hopper.TransferTo(Lane, slots[0], cap - volumes[0]);
+            }
+            RecordFlow(delivered);
             Revision++;
         }
 
+        private void MarkLimited(int node) => limited[node] = steps;
+
+        private void RecordFlow(long delivered)
+        {
+            flowSum -= flow[flowIndex];
+            flow[flowIndex] = delivered;
+            flowSum += delivered;
+            flowIndex = (flowIndex + 1) % flow.Length;
+            if (flowFilled < flow.Length) flowFilled++;
+        }
+
+        private void ResetFlow()
+        {
+            Array.Clear(flow, 0, flow.Length);
+            flowIndex = flowFilled = 0;
+            flowSum = 0;
+        }
+
+        // ------------------------------------------------------------------ evaluation (HUD)
+        /// <summary>Delivered volume per minute (m³/min), averaged over the last <see cref="FlowSeconds"/> of steps.</summary>
+        public float CubicMetresPerMinute =>
+            flowFilled == 0 ? 0 : (float)((double)flowSum / Lump / (flowFilled * (double)StepSeconds) * 60);
+
+        /// <summary>
+        /// What limits the chain: a closed link (<see cref="BeamBottleneck.Interrupted"/>, node = sender of the broken
+        /// piece), a refusing target (<see cref="BeamBottleneck.Target"/>, node = last mast), the node with the smallest
+        /// amount among those that sent their full amount in the last steps (<see cref="BeamBottleneck.Section"/>), or no
+        /// limit inside the chain (<see cref="BeamBottleneck.NoInflow"/>). Pure, no allocation.
+        /// </summary>
+        public BeamBottleneck FindBottleneck(out int node)
+        {
+            node = -1;
+            int masts = Segments;
+            if (masts == 0) return BeamBottleneck.None;
+            for (int k = 0; k <= masts; k++)
+                if (!links[k]) { node = k; return BeamBottleneck.Interrupted; }
+            if (Blocked) { node = masts; return BeamBottleneck.Target; }
+            long smallest = long.MaxValue;
+            for (int k = 0; k <= masts; k++)
+            {
+                if (steps - limited[k] >= LimitMemory) continue;
+                long cap = BeamTiers.StepVolume(tiers[k]);
+                if (cap < smallest) { smallest = cap; node = k; }
+            }
+            if (node >= 0) return BeamBottleneck.Section;
+            node = 0;
+            return BeamBottleneck.NoInflow;
+        }
+
+        /// <summary>Volume waiting before the bottleneck, hopper included (cm³); 0 when the chain is not limited inside.</summary>
+        public long Backlog
+        {
+            get
+            {
+                var kind = FindBottleneck(out int node);
+                int end;
+                switch (kind)
+                {
+                    case BeamBottleneck.Section: end = node * SlotsPerSegment; break;
+                    case BeamBottleneck.Target: end = slots.Count; break;
+                    case BeamBottleneck.Interrupted: end = (node + 1) * SlotsPerSegment; break;
+                    default: return 0;
+                }
+                if (end > slots.Count) end = slots.Count;
+                long volume = Hopper.Amount;
+                for (int i = 0; i < end; i++) volume += volumes[i];
+                return volume;
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+        private void InsertSlots(int at)
+        {
+            for (int i = 0; i < SlotsPerSegment; i++)
+            {
+                slots.Insert(at, MaterialId.None);
+                volumes.Insert(at, 0);
+                moved.Insert(at, false);
+            }
+        }
+
+        private void RemoveSlots(int start)
+        {
+            slots.RemoveRange(start, SlotsPerSegment);
+            volumes.RemoveRange(start, SlotsPerSegment);
+            moved.RemoveRange(start, SlotsPerSegment);
+        }
+
+        private void InsertNodeEntry(int node, int tier)
+        {
+            tiers.Insert(node, tier);
+            links.Insert(node, true);
+            limited.Insert(node, NeverLimited);
+        }
+
+        private void RemoveNodeEntry(int node)
+        {
+            tiers.RemoveAt(node);
+            links.RemoveAt(node);
+            limited.RemoveAt(node);
+        }
+
+        private static long LaneCapacity(int slotCount) => Math.Max(Lump, slotCount * BeamTiers.MaxStepVolume);
+
+        private void ResizeLane() => Lane.Resize(LaneCapacity(slots.Count));
+
+        /// <summary>Moves the packets of <paramref name="count"/> slots from <paramref name="start"/> into a container.</summary>
+        private bool Spill(int start, int count, HarvestInventory spill)
+        {
+            long total = 0;
+            for (int i = start; i < start + count; i++) total += volumes[i];
+            if (total == 0) return true;
+            if (spill == null || total > spill.Free) return false;
+            for (int i = start; i < start + count; i++)
+                if (volumes[i] > 0 && spill.FreeFor(slots[i]) <= 0) return false;
+            for (int i = start; i < start + count; i++)
+            {
+                if (volumes[i] == 0) continue;
+                volumes[i] -= Lane.TransferTo(spill, slots[i], volumes[i]);
+                if (volumes[i] == 0) slots[i] = MaterialId.None;
+                else
+                {
+                    // Cannot happen after the checks above; the rest stays in its slot (nothing is lost).
+                    Revision++;
+                    return false;
+                }
+            }
+            Revision++;
+            return true;
+        }
+
+        private static bool HasValues<T>(T[] values) => values != null && values.Length > 0;
+
+        // ------------------------------------------------------------------ finale settlement
+        /// <summary>
+        /// Finale settlement (Plan §8 F1): moves every packet in the beam and the hopper content whose material is in
+        /// <paramref name="program"/> (null: every resource) into <paramref name="into"/>; packets and hopper content of
+        /// other materials stay where they are. A packet that does not fit completely keeps its rest in its slot, so
+        /// nothing is lost. Returns the moved volume (cm³).
+        /// </summary>
+        public long DrainTo(HarvestInventory into, FreightProgram program)
+        {
+            if (into == null) return 0;
+            long moved = 0;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                long volume = volumes[i];
+                if (volume <= 0) continue;
+                var material = slots[i];
+                if (!Settles(program, material)) continue;
+                long taken = Lane.TransferTo(into, material, volume);
+                volumes[i] -= taken;
+                moved += taken;
+                if (volumes[i] == 0) slots[i] = MaterialId.None;
+            }
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                long amount = Hopper.AmountOf(material);
+                if (amount <= 0 || !Settles(program, material)) continue;
+                moved += Hopper.TransferTo(into, material, amount);
+            }
+            if (moved > 0)
+            {
+                Blocked = false;
+                Revision++;
+            }
+            return moved;
+        }
+
+        private static bool Settles(FreightProgram program, MaterialId material) =>
+            program != null ? program.Contains(material) : HarvestInventory.IsResource(material);
+
+        // ------------------------------------------------------------------ save
         public BeamChainSnapshot Capture()
         {
             var state = new BeamChainSnapshot
             {
                 segments = Segments, slots = slots.ToArray(), hopper = new long[HarvestInventory.MaterialSlots],
-                timer = timer, blocked = Blocked
+                timer = timer, blocked = Blocked, volumes = volumes.ToArray(), tiers = tiers.ToArray()
             };
             for (int m = 0; m < state.hopper.Length; m++) state.hopper[m] = Hopper.AmountOf((MaterialId)m);
             return state;
@@ -149,48 +519,89 @@ namespace PlanetHarvest.Logistics
 
         public void Restore(BeamChainSnapshot state)
         {
-            Validate(state, Hopper.Capacity, SlotsPerSegment, StepSeconds);
+            Validate(state, baseHopper, SlotsPerSegment, StepSeconds);
+            bool hasVolumes = HasValues(state.volumes), hasTiers = HasValues(state.tiers);
             slots.Clear();
+            volumes.Clear();
             moved.Clear();
+            tiers.Clear();
+            links.Clear();
+            limited.Clear();
+            for (int node = 0; node <= state.segments; node++) InsertNodeEntry(node, hasTiers ? state.tiers[node] : BeamTiers.MkI);
             Hopper.Empty();
+            Hopper.Resize(HopperCapacityFor(tiers[0]));
             Lane.Empty();
-            Lane.Resize(Math.Max(Lump, state.slots.Length * Lump));
-            foreach (var slot in state.slots)
+            Lane.Resize(LaneCapacity(state.slots.Length));
+            for (int i = 0; i < state.slots.Length; i++)
             {
+                var slot = state.slots[i];
+                long volume = slot == MaterialId.None ? 0 : hasVolumes ? state.volumes[i] : Lump;
                 slots.Add(slot);
+                volumes.Add(volume);
                 moved.Add(false);
-                if (slot != MaterialId.None) Lane.TryAdd(slot, Lump);
+                if (volume > 0) Lane.TryAdd(slot, volume);
             }
             for (int m = 1; m < state.hopper.Length; m++)
                 if (state.hopper[m] > 0) Hopper.TryAdd((MaterialId)m, state.hopper[m]);
             timer = state.timer;
             Blocked = state.blocked;
+            ResetFlow();
             Revision++;
         }
 
+        /// <summary>
+        /// Checks a snapshot against the Mk I hopper capacity (<paramref name="hopperCapacity"/>, cm³); the hopper may hold
+        /// as much as its tier allows. Volumes and tiers are optional (older saves).
+        /// </summary>
         public static void Validate(BeamChainSnapshot state, long hopperCapacity, int slotsPerSegment, float stepSeconds)
         {
             if (state?.slots == null || state.hopper == null || state.hopper.Length != HarvestInventory.MaterialSlots ||
                 state.segments < 0 || state.slots.Length != state.segments * slotsPerSegment ||
                 !(state.timer >= 0 && state.timer < stepSeconds) || state.hopper[0] != 0)
                 throw new System.IO.InvalidDataException("Ungültiger Traktorstrahl.");
+            bool hasTiers = HasValues(state.tiers);
+            if (hasTiers)
+            {
+                if (state.tiers.Length != state.segments + 1) throw new System.IO.InvalidDataException("Ungültige Strahlstufen.");
+                foreach (int tier in state.tiers)
+                    if (!BeamTiers.IsValid(tier)) throw new System.IO.InvalidDataException("Ungültige Strahlstufe.");
+            }
+            long capacity = BeamTiers.HopperVolume(hasTiers ? state.tiers[0] : BeamTiers.MkI, hopperCapacity);
             long total = 0;
             foreach (long amount in state.hopper)
             {
-                if (amount < 0 || amount > hopperCapacity - total) throw new System.IO.InvalidDataException("Ungültiger Trichterinhalt.");
+                if (amount < 0 || amount > capacity - total) throw new System.IO.InvalidDataException("Ungültiger Trichterinhalt.");
                 total += amount;
             }
-            foreach (var slot in state.slots)
+            bool hasVolumes = HasValues(state.volumes);
+            if (hasVolumes && state.volumes.Length != state.slots.Length) throw new System.IO.InvalidDataException("Ungültige Paketvolumen.");
+            for (int i = 0; i < state.slots.Length; i++)
+            {
+                var slot = state.slots[i];
                 if (slot != MaterialId.None && !HarvestInventory.IsResource(slot))
                     throw new System.IO.InvalidDataException("Ungültiger Materialklumpen.");
+                if (!hasVolumes) continue;
+                long volume = state.volumes[i];
+                if (slot == MaterialId.None ? volume != 0 : volume <= 0 || volume > BeamTiers.MaxStepVolume)
+                    throw new System.IO.InvalidDataException("Ungültiges Paketvolumen.");
+            }
+        }
+
+        /// <summary>Volume of a slot in a snapshot: its stored volume, or 1 m³ per occupied slot in older saves.</summary>
+        public static long SlotVolume(BeamChainSnapshot state, int index)
+        {
+            if (state?.slots == null || state.slots[index] == MaterialId.None) return 0;
+            return HasValues(state.volumes) && state.volumes.Length == state.slots.Length ? state.volumes[index] : Lump;
         }
 
         /// <summary>Volume of one material held by hopper and beam, for the material balance.</summary>
         public static long Holding(BeamChainSnapshot state, MaterialId material)
         {
-            if (state == null) return 0;
+            // JsonUtility turns an absent chain into an empty object (no hopper, no slots): it holds nothing.
+            if (state?.hopper == null || state.slots == null || (int)material >= state.hopper.Length) return 0;
             long volume = state.hopper[(int)material];
-            foreach (var slot in state.slots) if (slot == material) volume += Lump;
+            for (int i = 0; i < state.slots.Length; i++)
+                if (state.slots[i] == material) volume += SlotVolume(state, i);
             return volume;
         }
     }

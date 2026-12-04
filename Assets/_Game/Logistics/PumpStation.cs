@@ -129,6 +129,17 @@ namespace PlanetHarvest.Logistics
             box.size = new Vector3(2.2f, 2, 2.2f);
         }
 
+        /// <summary>
+        /// Applies the pump hub (plan §4): the interval for the highest working hub level (-1 = none → the settings'
+        /// interval). Call after building, upgrading, moving or removing a hub, on support changes and after loading.
+        /// Without a hub the pump behaves exactly as before.
+        /// </summary>
+        public void ApplyPumpHub(int hubLevel)
+        {
+            if (Pump == null) return;
+            Pump.SetInterval(PlanetHarvest.Buildings.PumpHubRules.Interval(hubLevel, Pump.BaseIntervalSeconds));
+        }
+
         /// <summary>E at the pump: build it, hand over the tank, or start/stop.</summary>
         public string Use(HarvestInventory pack)
         {

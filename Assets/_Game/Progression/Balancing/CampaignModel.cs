@@ -117,6 +117,11 @@ namespace PlanetHarvest.Progression.Balancing
         public double DirectCubicMetresPerMinute;
         /// <summary>Equipment that sets the pace of the act (for the table).</summary>
         public string Equipment = string.Empty;
+        /// <summary>
+        /// Beam tier of the act's chains when <see cref="CampaignModel.MachinesThroughChains"/> is set: -1 (default) takes
+        /// the best licence the contracts completed before the act allow (Mk II from 4, Mk III from 9).
+        /// </summary>
+        public int ChainTier = -1;
 
         /// <summary>Uplink rate of one player in m³/s (0 without uplink).</summary>
         public double UplinkCubicMetresPerSecond => UplinkLevel > 0 ? PackUplink.RateCubicMetresPerSecond(UplinkLevel) : 0;
@@ -131,10 +136,23 @@ namespace PlanetHarvest.Progression.Balancing
         public readonly double PlayerRate;
         /// <summary>What limits the act's throughput.</summary>
         public readonly Bottleneck Limit;
+        /// <summary>Chains and machines together before the cabin (m³/min).</summary>
+        public readonly double Automated;
+        /// <summary>
+        /// What the act's chains can carry at their tier (m³/min); NaN in the old rule (machines beside the chains), see
+        /// <see cref="CampaignModel.MachinesThroughChains"/>.
+        /// </summary>
+        public readonly double ChainCapacity;
+        /// <summary>Beam tier the act's chains were computed with (-1 in the old rule).</summary>
+        public readonly int ChainTier;
 
         public ActEstimate(string name, double cubicMetres, double throughput, double haulMinutes, double manualMinutes,
-            double otherMinutes, double credits, double playerRate = 0, Bottleneck limit = Bottleneck.Mining)
+            double otherMinutes, double credits, double playerRate = 0, Bottleneck limit = Bottleneck.Mining,
+            double automated = 0, double chainCapacity = double.NaN, int chainTier = -1)
         {
+            Automated = automated;
+            ChainCapacity = chainCapacity;
+            ChainTier = chainTier;
             Name = name;
             CubicMetres = cubicMetres;
             Throughput = throughput;
@@ -285,8 +303,27 @@ namespace PlanetHarvest.Progression.Balancing
         /// out. Tests pass the shipped ElevatorContracts_Akt1 asset.
         /// </summary>
         public FreightProgram Program;
+        /// <summary>
+        /// Plan section 9.2: machines unload through the act's beam chains instead of beside them. Off (default) keeps the
+        /// rule the corridor tests were written for (chains × 120 + machines); on, the automated rate of an act is
+        /// <see cref="LogisticsBalance.ChainedAutomation"/> with the act's chain tier (<see cref="ActPlan.ChainTier"/>).
+        /// </summary>
+        public bool MachinesThroughChains;
 
         public readonly List<ActPlan> Acts = new List<ActPlan>();
+
+        /// <summary>Completed contracts at the start of act <paramref name="index"/> (sum of the earlier acts).</summary>
+        public int ContractsBefore(int index)
+        {
+            int contracts = 0;
+            for (int i = 0; i < index && i < Acts.Count; i++) contracts += Acts[i].Contracts;
+            return contracts;
+        }
+
+        /// <summary>Beam tier of an act's chains: its own <see cref="ActPlan.ChainTier"/> or the best licence by then.</summary>
+        public int ChainTierOf(int index) => Acts[index].ChainTier >= 0
+            ? PlanetHarvest.Logistics.BeamTiers.Clamp(Acts[index].ChainTier)
+            : LogisticsBalance.LicensedTier(ContractsBefore(index));
 
         /// <summary>Volume of the solid planet for a radius (hills average out).</summary>
         public static double PlanetVolume(double radius) => 4.0 / 3.0 * Math.PI * radius * radius * radius;
@@ -393,7 +430,12 @@ namespace PlanetHarvest.Progression.Balancing
                 if (i == Acts.Count - 1) cubicMetres = Math.Max(cubicMetres, FinaleShare * volume - shipped);
                 double player = PlayerRate(act, scale, out var playerLimit);
                 double manual = players * player;
-                double automated = act.Chains * ChainCubicMetresPerMinute + act.MachineCubicMetresPerMinute * machineFactor;
+                double machines = act.MachineCubicMetresPerMinute * machineFactor;
+                int chainTier = MachinesThroughChains ? ChainTierOf(i) : -1;
+                double chainCapacity = MachinesThroughChains ? act.Chains * LogisticsBalance.ChainRate(chainTier) : double.NaN;
+                double automated = MachinesThroughChains
+                    ? LogisticsBalance.ChainedAutomation(act.Chains, chainTier, machines)
+                    : act.Chains * ChainCubicMetresPerMinute + machines;
                 double handsAndMachines = manual + automated;
                 double viaCabin = Math.Min(handsAndMachines, act.CabinCubicMetresPerMinute);
                 double total = viaCabin + act.DirectCubicMetresPerMinute;
@@ -407,7 +449,7 @@ namespace PlanetHarvest.Progression.Balancing
                 double manualMinutes = handsAndMachines > 0 ? haul * Math.Min(1, manual / handsAndMachines) : 0;
                 double other = (act.ExploreMinutes * scale + act.BuildMinutes) / searchSplit + (i == 0 ? OnboardingMinutes : 0);
                 var result = new ActEstimate(act.Name, cubicMetres, throughput, haul, manualMinutes, other,
-                    cubicMetres * act.CreditsPerCubicMetre, player, limit);
+                    cubicMetres * act.CreditsPerCubicMetre, player, limit, automated, chainCapacity, chainTier);
                 estimate.Acts.Add(result);
                 shipped += cubicMetres;
             }

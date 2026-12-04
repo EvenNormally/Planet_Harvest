@@ -1,0 +1,96 @@
+using PlanetHarvest.Buildings;
+
+namespace PlanetHarvest.Mining
+{
+    /// <summary>
+    /// Mapping between the build panel catalogue (<see cref="BuildingCatalog"/>), the build mode choices
+    /// (<see cref="BuildChoice"/>) and the grid building types. Pure, testable in EditMode.
+    /// </summary>
+    public static class BuildChoices
+    {
+        /// <summary>
+        /// Build mode choice of a catalogue entry: hopper and mast share the beam choice (the network decides which one comes
+        /// next), grid buildings their own value, the elevator none (display only).
+        /// </summary>
+        public static BuildChoice ForEntry(BuildingEntry entry)
+        {
+            if (entry == null || !entry.Selectable) return BuildChoice.None;
+            if (entry.IsGrid) return ForKind(entry.Kind);
+            switch (entry.Id)
+            {
+                case "hopper":
+                case "mast": return BuildChoice.Beam;
+                case "robot": return BuildChoice.Robot;
+                case "giant": return BuildChoice.GiantRobot;
+                case "sweeper": return BuildChoice.Sweeper;
+                case "pump": return BuildChoice.Pump;
+                default: return BuildChoice.None;
+            }
+        }
+
+        /// <summary>Choice of a grid building type (None for <see cref="BuildingKind.None"/> and unknown values).</summary>
+        public static BuildChoice ForKind(BuildingKind kind)
+        {
+            switch (kind)
+            {
+                case BuildingKind.Workshop: return BuildChoice.Workshop;
+                case BuildingKind.Survey: return BuildChoice.Survey;
+                case BuildingKind.Buffer: return BuildChoice.Buffer;
+                case BuildingKind.Teleporter: return BuildChoice.TeleportPad;
+                case BuildingKind.Depot: return BuildChoice.Depot;
+                case BuildingKind.PumpHub: return BuildChoice.PumpHub;
+                case BuildingKind.Sorter: return BuildChoice.Sorter;
+                case BuildingKind.Hangar: return BuildChoice.Hangar;
+                default: return BuildChoice.None;
+            }
+        }
+
+        /// <summary>Grid building type a choice places; None for devices, the pump, delivery fields and the elevator.</summary>
+        public static BuildingKind KindOf(BuildChoice choice)
+        {
+            switch (choice)
+            {
+                case BuildChoice.Workshop: return BuildingKind.Workshop;
+                case BuildChoice.Survey: return BuildingKind.Survey;
+                case BuildChoice.Buffer: return BuildingKind.Buffer;
+                case BuildChoice.TeleportPad: return BuildingKind.Teleporter;
+                case BuildChoice.Depot: return BuildingKind.Depot;
+                case BuildChoice.PumpHub: return BuildingKind.PumpHub;
+                case BuildChoice.Sorter: return BuildingKind.Sorter;
+                case BuildChoice.Hangar: return BuildingKind.Hangar;
+                default: return BuildingKind.None;
+            }
+        }
+
+        /// <summary>True for choices that snap to a build site (2 m cells, quarter turns).</summary>
+        public static bool IsGrid(BuildChoice choice) => KindOf(choice) != BuildingKind.None;
+
+        /// <summary>Catalogue entry a choice stands for (beam: the hopper), or null (delivery field, none).</summary>
+        public static BuildingEntry EntryOf(BuildChoice choice)
+        {
+            var kind = KindOf(choice);
+            if (kind != BuildingKind.None) return BuildingCatalog.Get(kind);
+            string id = choice switch
+            {
+                BuildChoice.Beam => "hopper",
+                BuildChoice.Robot => "robot",
+                BuildChoice.GiantRobot => "giant",
+                BuildChoice.Sweeper => "sweeper",
+                BuildChoice.Pump => "pump",
+                BuildChoice.ElevatorBase => "elevatorBase",
+                _ => null
+            };
+            return id != null && BuildingCatalog.TryGet(id, out var entry) ? entry : null;
+        }
+
+        /// <summary>Rotation step of a choice in degrees: quarter turns on the grid, 15° for free devices.</summary>
+        public static float YawStep(BuildChoice choice) => IsGrid(choice) ? 90 : BuildPlanner.YawStep;
+
+        /// <summary>Quarter turns (0–3) of a yaw in degrees.</summary>
+        public static int Turns(float yaw)
+        {
+            int turns = UnityEngine.Mathf.RoundToInt(yaw / 90f) % 4;
+            return turns < 0 ? turns + 4 : turns;
+        }
+    }
+}

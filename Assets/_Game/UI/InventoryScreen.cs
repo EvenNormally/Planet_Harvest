@@ -263,6 +263,11 @@ namespace PlanetHarvest.UI
             cardsHeading = ScreenKit.Heading(panel, IconKit.Get(Icon.Star, UiKit.Cyan), 18, 12, 300);
             // Card pages (B-07): the tool tab holds more tools than cards.
             (cardsPage, cardsPageLabel) = ScreenKit.Pill(panel, 330, 10, 220, 34, 14, NextCardPage);
+            // Blueprint tab: the way into the build panel (grid buildings, robots, beam tiers). Same spot as the page pill,
+            // which only the tool tab shows; ends before the hint at x 600.
+            (buildPanel, buildPanelLabel) = ScreenKit.Pill(panel, 330, 10, 250, 34, 14, () => OpenBuildPanel());
+            buildPanel.name = "OpenBuildPanel";
+            buildPanel.gameObject.SetActive(false);
             cardsHint = UiKit.Label(panel, UiKit.Font, 600, 14, Width - 40 - 620, 28, 13, UiKit.Mint, TextRole.Hint, false, TextAlignmentOptions.MidlineRight);
             const float w = 368, h = 200, gap = 14;
             for (int i = 0; i < CardCount; i++)
@@ -432,6 +437,7 @@ namespace PlanetHarvest.UI
         private void RefreshCards(EarthFreight freight)
         {
             for (int i = 0; i < CardCount; i++) cardViews[i].OnAction = null;
+            buildPanel.gameObject.SetActive(Tab == InventoryTab.Blueprints);
             if (Tab == InventoryTab.Tools) ToolCards(freight);
             else if (Tab == InventoryTab.Upgrades) UpgradeCards();
             else BlueprintCards(freight);
@@ -442,8 +448,8 @@ namespace PlanetHarvest.UI
             view.Rect.gameObject.SetActive(shown);
         }
 
-        private Button cardsPage;
-        private TextMeshProUGUI cardsPageLabel;
+        private Button cardsPage, buildPanel;
+        private TextMeshProUGUI cardsPageLabel, buildPanelLabel;
         /// <summary>Page of the tool cards (six per page).</summary>
         public int CardPage { get; private set; }
         public static int ToolPages => (MiningTools.Count + CardCount - 1) / CardCount;
@@ -533,6 +539,8 @@ namespace PlanetHarvest.UI
             var beams = mining.Beams;
             var robot = mining.Robot;
             bool onPlanet = mining.Location == Station.CrewLocation.Planet;
+            buildPanelLabel.text = Localization.Text("inv.openBuildPanel");
+            buildPanel.interactable = CanOpenBuildPanel;
             // Hopper, mast, robot (placeable with the build mode), pump (fixed site at the lake).
             for (int i = 0; i < CardCount; i++)
             {
@@ -551,7 +559,8 @@ namespace PlanetHarvest.UI
                         view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, false);
                         view.Name.text = Localization.Text("build.hopper");
                         view.Line1.text = Localization.Text("inv.bpHopper");
-                        view.Line2.text = Localization.Format("bank.price", beams.Settings.HopperPrice);
+                        // Price of the selected build tier; the tier is named once a higher one is licensed.
+                        view.Line2.text = TierPrice(beams, beams.HopperPriceOf(beams.BuildTier));
                         unlocked = beams.Unlocked;
                         buildable = unlocked && !beams.HasHopper;
                         view.Status.text = beams.HasHopper ? Localization.Text("inv.bpBuilt") : unlocked ? Localization.Text("inv.bpReady")
@@ -561,8 +570,9 @@ namespace PlanetHarvest.UI
                     case 1:
                         view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, true);
                         view.Name.text = Localization.Text("hotbar.mast");
-                        view.Line1.text = Localization.Format("inv.bpMast", beams.Settings.Range);
-                        view.Line2.text = Localization.Format("bank.price", beams.Settings.MastPrice);
+                        // Reach and price of the selected build tier (Mk I: the TractorBeam asset values).
+                        view.Line1.text = Localization.Format("inv.bpMast", beams.RangeOf(beams.BuildTier));
+                        view.Line2.text = TierPrice(beams, beams.MastPriceOf(beams.BuildTier));
                         unlocked = beams.Unlocked && beams.HasHopper;
                         buildable = unlocked;
                         view.Status.text = unlocked ? Localization.Format("inv.bpMasts", beams.MastCount)
@@ -601,12 +611,31 @@ namespace PlanetHarvest.UI
             }
         }
 
+        /// <summary>"120 Credits", or with a licence beyond Mk I "Mk II · 120 Credits" (the selected build tier).</summary>
+        private static string TierPrice(Logistics.BeamNetwork beams, int price) =>
+            beams.License > 0 ? Localization.Format("inv.bpTier", Logistics.BeamTiers.Numeral(beams.BuildTier), price)
+                : Localization.Format("bank.price", price);
+
         /// <summary>Blueprint "Build": closes the inventory and opens the build mode with the ghost (same as the hotbar tile).</summary>
         private void StartBuilding(BuildChoice choice)
         {
             int index = mining.Equipment.IndexOf(HotbarEntry.ForBuilding(choice));
             mining.CloseMenu();
             if (index >= 0) mining.UseHotbar(index);
+        }
+
+        /// <summary>Same conditions as <see cref="EarthMining.OpenBuildPanel"/>: on the planet and not riding a vehicle.</summary>
+        private bool CanOpenBuildPanel => mining && mining.Location == Station.CrewLocation.Planet && mining.Riding == null;
+
+        /// <summary>
+        /// Blueprint tab button "Open build panel": closes the inventory, then opens the build panel. Checks the panel's
+        /// conditions first, so a refused request leaves the inventory open. False if the panel did not open.
+        /// </summary>
+        public bool OpenBuildPanel()
+        {
+            if (!CanOpenBuildPanel || mining.Menu != FieldMenu.Inventory) return false;
+            mining.CloseMenu();
+            return mining.OpenBuildPanel();
         }
 
         private static string Describe(UpgradeAxis axis, float value) => axis == UpgradeAxis.Capacity ? $"{value:0} m³" : $"×{value:0.##}";

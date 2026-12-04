@@ -20,5 +20,5 @@ MonoBehaviour:
   slotsPerSegment: 4
   stepSeconds: 0.5
   hopperCubicMetres: 6
-  maximumMasts: 40
+  maximumMasts: 64
   portRange: 10

@@ -303,6 +303,74 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   prüft zuerst die Version, dann die Weltkennung. Bei anderer Version sendet der Host `reject` (mit seiner Version),
   zeigt `crew.versionMismatch` und trennt nach `RejectSeconds`.
 
+## Baumodus, Gebäude und Logistik (Stand 04.12.2026, Spielstand v18)
+
+Entscheidungen #156–#172, Zahlen in `Docs/Balancing/LOGISTIK.md`. Leitregel: Material steckt immer in genau einem
+Behälter (Rucksack, Puffer, Strahl-Slot, Laderaum, Container, Kabine, Frachtkapsel); verliert ein Behälter seinen
+Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
+
+- **Raster (`Planets/Placement`, rein):** `SurfaceGrid` rechnet Zelle ↔ Pose für ein `BuildSite` (Ursprung, Tangente,
+  Radius; Zellmaß 2 m, orthografische Projektion auf die Tangentialebene). `BuildSites` verwaltet die Baufelder (Feld 0
+  am Elevatorfuß, Gründen, Überlappungsverbot, Aufräumen) und ihren Spielstand. `GridAddress` (Feld, Zelle,
+  Vierteldrehung) ist Save- und Netzformat; die Pose wird daraus immer neu berechnet. `GridOverlay` setzt nur
+  Shader-Globals (`_PHGrid*`), die Linien zeichnet `EarthTerrain.shader` (keine Raycasts, keine Allokationen).
+- **Halt:** `SupportCheck` (rein) bewertet eine Stellfläche gegen `IPlacementGround`; `VoxelGround` liefert den Boden
+  direkt aus den Voxeldaten (eigene DDA-Traversierung, auch fern vom Spieler). `Buildings/SupportWatch` merkt sich je
+  Gebäude die betroffenen Chunks und prüft nur nach `VoxelPlanet.CellMined` dort (höchstens wenige Stellflächen je Frame).
+- **Gebäude (`Buildings/`):** `BuildingCatalog` (Tabelle im Code: Zellen, Preise und Freischaltung je Stufe, Limits,
+  `BuildingKind` = Save-Format) → `BuildingLedger` (reiner Zustand: Adresse, Stufe, Inhalt, Flags, Kopplung;
+  `Capture/Restore/Validate/Holding`, `Revision`/`ContentRevision`) → `BuildRules` (reine Regeln `Check`, `Place`,
+  `Move`, `Remove`, `Upgrade`, `Lower`; dieselbe Funktion für Vorschau, Bestätigung und Host) → `BuildingRegistry`
+  (MonoBehaviour, `EarthMining.Buildings`: Szeneobjekte `Gebäude:<id>` mit Punkten `Ausgabe`/`Port_In`/`Port_Out`,
+  Statuslampe, Bedienung per E, Panel-API `Preview/TryPlace/TryMove/TryRemove/TryUpgrade/TryLower/Use`,
+  `TryUpgradeLine`, Werkstatt- und Depot-Ereignisse). Verhalten je Typ in kleinen reinen Klassen: `BufferRules`,
+  `SorterRules`, `SurveyFinds`, `PumpHubRules` (stellt `WaterPump.SetInterval`), `DepotRules` (Roboterlimits, Härtebonus),
+  `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `RobotTakers` macht Pufferlager zu Abnehmern der Roboter
+  (`IRobotTaker`), `BuildingEndpoint`/`BufferSource` zu Kettenendpunkt und -quelle.
+- **Baumodus (`Mining/`):** `BuildChoices` ordnet Katalogeintrag ↔ `BuildChoice` ↔ `BuildingKind` zu; `BuildPlanner`
+  ist der eine Modus für alles (Rastergebäude über `Buildings.Preview/TryPlace`, freie Geräte über die bestehenden
+  Systeme, Umsetzen von Gebäude, Mast und Roboter, Lieferfeld). `BuildInput` liest die Action-Map „Build“
+  (`Assets/InputSystem_Actions.inputactions`; fehlt sie, entsteht dieselbe Belegung im Code) und ist nur im Baumodus
+  aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildEntry:<id>`, `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen`
+  (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`, `VehicleSite:<Kind>`), `UI/DepotScreen` (`Roboterdepot`);
+  Menüzustände `FieldMenu.Build/Garage/Depot`.
+- **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–III, Lizenz), `BeamChain` (Slots mit Material und
+  Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
+  `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
+  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
+- **Roboter (`Machines/`):** `RobotCatalog` (`RobotSpec` für Präzision, Flächenräumer, Großroboter; Flächenoptionen,
+  Limits je Depotstufe, `MaterialFilter`), `WorkAreaLedger` (Reservierung, gemeinsam für alle vier Systeme über
+  `EarthMining.RobotAreas`), `PrecisionCutter`. `DrillRobotUnit` bleibt der erste Präzisionsroboter; weitere laufen als
+  `GiantRobotFleet`-Instanzen (`EarthMining.Precision`, `Sweepers`, `Fleet`; Wähler `EarthMining.RobotFleet`).
+  `RobotStatus` ist abgeleitet (gestoppt, arbeitet, Rückstau, kein Abnehmer, fertig, fertig mit Rest).
+- **Fahrzeugaufträge:** `Vehicles/VehicleOrders` (rein: Dauer, Wartezustand, Storno) im `VehicleSnapshot`;
+  `VehicleBay.TryOrder/Cancel/CompleteOrders`, Lieferplatz über `VehicleBay.DeliverySite` (Werkstatt-Ausfahrt bzw.
+  Lieferfeld der Registry, sonst Basisstellplatz).
+- **Frachtkapseln:** `Logistics/SalvageCapsules` (rein) + `SalvageCapsuleView`; `EarthMining.RemoveWithLoad` ist der
+  gemeinsame Rückbauweg (Rucksack zuerst, Rest als Kapsel, Erstattung).
+- **Inseln und Drohnen:** `Voxel/IslandIndex` (rein, Zeitscheiben, über `IIslandGrid`/`IIslandAnchors` testbar) erkennt
+  abgetrennte Stücke; `Drones/DroneFleetState` (rein: Hangars, Reservierungen, Sperren), `DroneBrain` (Zustandsautomat),
+  `DroneFlight` (Großkreis, radial), `DroneCutJob` (`IExcavation`, bucht über `CellGate` und den gemeinsamen
+  `ExcavationScheduler`). `Drones/DroneFleet` (MonoBehaviour, `EarthMining.Drones`) verdrahtet Index, Hangars aus dem
+  Gebäudebuch, Darstellung (`Drohne:<hangar>:<platz>`) und `HangarStatus` fürs HUD; nur Host/Solo simuliert.
+- **Finale:** `Mining/FinaleSettlement.Run` stoppt Flotte und Roboter, schließt Abbau- und Fertigungsaufträge ab und
+  rechnet alle Zwischenbehälter einmal über `EarthFreight.DeliverDirect` ab (reiner Kern `Settle`/`SettleAll`).
+- **Koop:** Der Host entscheidet über Bauplatz, Ziel und Buchung. Gast-Absichten: `building_place/move/remove/upgrade/
+  lower/use/switch`, `delivery_site`, `robot_place/move/toggle/remove/recall/config` (Flottenwähler in `contact.y`),
+  `beam_license/upgrade/remove/select/move/insert`, `workshop_order/cancel`, `capsule_take`. Gebäude reisen nur bei
+  geänderter Revision mit (bei gleichem Layout nur der Inhalt), Drohnen als kompakte `DroneView`-Liste.
+- **Spielstand v18:** `sites`, `nextSite`, `buildings`, `capsules`, `precision`, `sweepers`, `drones`, `workshopGrant`,
+  je Kette `chain.tiers`/Volumen/Endpunkt, Netz-Lizenz. `ExpeditionSnapshot.Booked` und `ValidateBalance` zählen alle
+  neuen Behälter; `ValidateBuildState` prüft Baufelder, Gebäude, Kapseln und Drohnen.
+- **Benchmark:** `-ph-benchmark-industrie` (Industriehof, Bericht `Docs/Reports/QA-010-Industriehof.md`).
+  `Core/FrameMeter` misst je System (`BuildingRegistry`, `DroneFleet`, `BeamNetwork`, Roboterflotten) die Frame-Zeit
+  und im Development-Build die Zahl der Allokationen (`LastFrameMs`, `LastFrameAllocations`); `-ph-benchmark-pit`
+  nutzt dieselbe Sonde als Vergleichslauf.
+- **Lastverteilung (aus QA-010):** Ruhende Ketten prüfen ihren Boden reihum, eine je Physikschritt (fallende und neue
+  in jedem Schritt). Die Vermessungsstation frischt ihre Fundliste nach dem ersten Durchlauf mit 400 Zellen je Frame
+  auf. Die Leerlauf-Animation der Strahlen läuft nur bis 140 m um die Kamera.
+
 ## Grafik-Überarbeitung (Dezember 2026)
 
 Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert (Entscheidungen #109–#113).
@@ -373,9 +441,10 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v17 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): Werkzeugstufen,
-gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene;
-ältere Stände werden migriert.
+Aktuell Spielstand v18 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
+gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
+ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
+(Abschnitt „Baumodus, Gebäude und Logistik“). Ältere Stände werden migriert.
 
 ## Szenen und Zusammenarbeit
 

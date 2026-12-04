@@ -370,21 +370,42 @@ namespace PlanetHarvest.Core
             return Cheated(Localization.Format("dev.vehicle", VehicleBay.Spec(kind).Name));
         }
 
-        /// <summary>Blueprints unlock with contracts, so the campaign advances as far as the last building needs.</summary>
+        /// <summary>
+        /// Blueprints unlock with contracts, so the campaign advances as far as the last building needs: every level of
+        /// every catalogue entry (<see cref="Buildings.BuildingCatalog"/>), the beam licences (<see cref="Logistics.BeamTiers"/>)
+        /// and the systems' own settings, capped at the campaign's contract count.
+        /// </summary>
         public bool UnlockBuildings()
         {
             if (!CanCheat) return false;
             int needed = Mathf.Max(miner.Beams.Settings.UnlockAfterContracts,
                 Mathf.Max(miner.Robot.Settings.UnlockAfterContracts, miner.Pump.Settings.UnlockAfterContracts));
+            needed = Mathf.Max(needed, HighestBuildingUnlock());
+            needed = Mathf.Min(needed, miner.Elevator.Freight.Program.Contracts.Count);
             return SetCampaignStage(Mathf.Max(needed, miner.Elevator.Freight.CompletedContracts));
         }
 
-        /// <summary>Test states "start", "mid" and "end". Terrain and placed buildings stay as they are.</summary>
+        /// <summary>Most completed contracts any building level or beam licence asks for.</summary>
+        public static int HighestBuildingUnlock()
+        {
+            int needed = 0;
+            foreach (var entry in Buildings.BuildingCatalog.Entries)
+                for (int level = 0; level < entry.Tiers; level++) needed = Mathf.Max(needed, entry.UnlockContracts(level));
+            for (int tier = 0; tier <= Logistics.BeamTiers.Highest; tier++) needed = Mathf.Max(needed, Logistics.BeamTiers.LicenseContracts(tier));
+            return needed;
+        }
+
+        /// <summary>
+        /// Test states "start", "mid" and "end". The terrain stays; grid buildings, build sites (back to site 0 at the
+        /// elevator), further precision robots, area sweepers and salvage capsules are cleared (developer sessions are
+        /// tainted, so the material balance is not checked).
+        /// </summary>
         public bool ApplyPreset(string id)
         {
             if (!CanCheat || (id != "start" && id != "mid" && id != "end")) return false;
             int stage = id == "start" ? 0 : id == "mid" ? miner.Elevator.Freight.Program.Contracts.Count / 2
                 : miner.Elevator.Freight.Program.Contracts.Count - 1;
+            ClearPlacedObjects();
             miner.Elevator.Freight.ResetCampaign();
             miner.Elevator.SnapContainers();
             miner.Inventory.Empty();
@@ -403,6 +424,23 @@ namespace PlanetHarvest.Core
             SetCampaignStage(stage);
             SetCredits(id == "start" ? 0 : id == "mid" ? 1000 : 20000);
             return Cheated(Localization.Format("dev.preset", Localization.Text("dev.preset." + id)));
+        }
+
+        /// <summary>
+        /// Presets start from an empty build state: no grid buildings, site 0 only, no further precision robots or area
+        /// sweepers, no salvage capsules (capsule ids keep counting up). The drill robot, giant robots and beam chains
+        /// stay as before (their own cheats and removals).
+        /// </summary>
+        private void ClearPlacedObjects()
+        {
+            if (miner.Planner) miner.Planner.Cancel();
+            if (miner.Buildings) miner.Buildings.Restore(null);
+            miner.ResetSites();
+            if (miner.Precision) miner.Precision.Restore(null);
+            if (miner.Sweepers) miner.Sweepers.Restore(null);
+            var capsules = miner.Capsules.Capture();
+            capsules.capsules = null;
+            miner.Capsules.Restore(capsules);
         }
 
         private void DrawCatalog()

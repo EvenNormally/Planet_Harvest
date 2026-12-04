@@ -231,5 +231,40 @@ namespace PlanetHarvest.Tests
             }
             finally { Object.DestroyImmediate(settings); }
         }
+
+        [Test]
+        public void PortTakingAFractionShrinksTheLumpInsteadOfCountingItTwice()
+        {
+            var freight = new EarthFreight(TestFreight.Act1());
+            var pack = new HarvestInventory(10 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.IronOre, 7 * Unit / 2));
+            freight.Load(pack, MaterialId.IronOre);
+            var sink = new PortSink(freight) { Material = MaterialId.IronOre };
+            var chain = Chain(1);
+            chain.Hopper.TryAdd(MaterialId.IronOre, 2 * Unit);
+            long total = 11 * Unit / 2;
+            chain.Advance(.5f * 5, sink);
+            // The container had room for 0.5 m³, ran full and shipped; the other half stays in the head slot.
+            Assert.AreEqual(Unit / 2, chain.SlotVolume(3));
+            Assert.IsTrue(chain.Blocked);
+            Assert.AreEqual(total, freight.Container(MaterialId.IronOre).Amount + freight.InFlight + chain.Lane.Amount + chain.Hopper.Amount);
+            Assert.AreEqual(chain.Lane.Amount + chain.Hopper.Amount, BeamChain.Holding(chain.Capture(), MaterialId.IronOre));
+            chain.Advance(10, sink);
+            Assert.AreEqual(0, chain.Lane.Amount);
+            Assert.AreEqual(0, chain.LumpCount);
+            Assert.AreEqual(total, freight.Container(MaterialId.IronOre).Amount + freight.InFlight);
+        }
+
+        [Test]
+        public void RestBelowOneCubicMetreLeavesTheHopper()
+        {
+            var chain = Chain(1);
+            var sink = new CountingSink();
+            Assert.IsTrue(chain.Hopper.TryAdd(MaterialId.Stone, 2 * Unit + Unit * 4 / 10));
+            chain.Advance(10, sink);
+            Assert.AreEqual(0, chain.Hopper.Amount, "The 0.4 m³ rest is carried off as a small lump");
+            Assert.AreEqual(2 * Unit + Unit * 4 / 10, sink.Store.Amount);
+            Assert.AreEqual(0, chain.Lane.Amount);
+        }
     }
 }

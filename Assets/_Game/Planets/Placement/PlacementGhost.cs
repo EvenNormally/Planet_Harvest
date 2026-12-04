@@ -4,9 +4,10 @@ using UnityEngine;
 namespace PlanetHarvest.Planets.Placement
 {
     /// <summary>
-    /// Build preview: a see-through copy of the model (green = valid, red = invalid), the foundation it would get,
-    /// and optional guide lines (beam range circle, link to the previous node, robot work area). Lines use
-    /// preallocated buffers, so following the cursor allocates nothing per frame.
+    /// Build preview: a see-through copy of the model (green = valid, red = invalid; the model stays visible for a
+    /// rejected site too), the foundation it would get, and optional guide lines (beam range or robot unload circle,
+    /// link to the previous node, robot work area). Lines use preallocated buffers, so following the cursor allocates
+    /// nothing per frame.
     /// </summary>
     public sealed class PlacementGhost : MonoBehaviour
     {
@@ -19,6 +20,7 @@ namespace PlanetHarvest.Planets.Placement
         private readonly Vector3[] circlePoints = new Vector3[CircleSegments];
         private readonly Vector3[] areaPoints = new Vector3[16];
         private GameModel? shown;
+        private int shownTemplate = int.MinValue;
         private Color lastColor;
 
         public static PlacementGhost Create(Transform parent)
@@ -54,23 +56,53 @@ namespace PlanetHarvest.Planets.Placement
         {
             gameObject.SetActive(true);
             if (shown == kind && model) return;
-            if (model) Destroy(model.gameObject);
-            if (foundation) Destroy(foundation.gameObject);
+            Clear();
             shown = kind;
             model = models ? models.Spawn(kind, transform, material) : null;
             foundation = models ? models.Spawn(GameModel.FoundationBlock, transform, material) : null;
-            foreach (var t in new[] { model, foundation })
+            Prepare(model);
+            Prepare(foundation);
+        }
+
+        /// <summary>
+        /// Shows a model built by <paramref name="build"/> (parent, ghost material → root), once per
+        /// <paramref name="key"/>: grid buildings use the registry's ghost template (origin at the footprint centre).
+        /// Colliders of the template are removed so the build ray never hits the ghost.
+        /// </summary>
+        public void ShowTemplate(int key, System.Func<Transform, Material, Transform> build, ModelLibrary models)
+        {
+            gameObject.SetActive(true);
+            if (shown == null && shownTemplate == key && model) return;
+            Clear();
+            shownTemplate = key;
+            model = build != null ? build(transform, material) : null;
+            foundation = models ? models.Spawn(GameModel.FoundationBlock, transform, material) : null;
+            if (model)
+                foreach (var collider in model.GetComponentsInChildren<Collider>(true)) Destroy(collider);
+            Prepare(model);
+            Prepare(foundation);
+        }
+
+        private void Clear()
+        {
+            if (model) Destroy(model.gameObject);
+            if (foundation) Destroy(foundation.gameObject);
+            model = foundation = null;
+            shown = null;
+            shownTemplate = int.MinValue;
+        }
+
+        private void Prepare(Transform t)
+        {
+            if (!t) return;
+            foreach (var renderer in t.GetComponentsInChildren<Renderer>(true))
             {
-                if (!t) continue;
-                foreach (var renderer in t.GetComponentsInChildren<Renderer>())
-                {
-                    var slots = renderer.sharedMaterials;
-                    for (int i = 0; i < slots.Length; i++) slots[i] = material;
-                    renderer.sharedMaterials = slots;
-                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-                foreach (var animator in t.GetComponentsInChildren<Animator>()) animator.enabled = false;
+                var slots = renderer.sharedMaterials;
+                for (int i = 0; i < slots.Length; i++) slots[i] = material;
+                renderer.sharedMaterials = slots;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+            foreach (var animator in t.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
         }
 
         public void Hide()
@@ -79,11 +111,27 @@ namespace PlanetHarvest.Planets.Placement
             circle.enabled = link.enabled = area.enabled = false;
         }
 
-        /// <summary>Moves the ghost to the evaluated pose and tints it.</summary>
+        /// <summary>
+        /// True when a result carries a usable pose (finite position, unit rotation). Rejections before the ground probe
+        /// (wall, ceiling, reach, no ground) have none; the caller then poses the ghost at the aimed point itself.
+        /// </summary>
+        public static bool HasPose(in PlacementResult result)
+        {
+            Quaternion r = result.Pose.rotation;
+            float norm = r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w;
+            Vector3 p = result.Pose.position;
+            return norm > .5f && norm < 1.5f && !float.IsNaN(p.x) && !float.IsNaN(p.y) && !float.IsNaN(p.z) &&
+                !float.IsInfinity(p.x) && !float.IsInfinity(p.y) && !float.IsInfinity(p.z);
+        }
+
+        /// <summary>
+        /// Moves the ghost to the evaluated pose and tints it. The model stays visible for rejected sites too (red), so the
+        /// player always sees what and where; the foundation only shows where the probe found ground.
+        /// </summary>
         public void Pose(in PlacementResult result, PlacementFootprint footprint, bool inAir = false)
         {
             bool grounded = result.Contacts > 0;
-            if (model) model.gameObject.SetActive(grounded || inAir);
+            if (model && !model.gameObject.activeSelf) model.gameObject.SetActive(true);
             transform.SetPositionAndRotation(result.Pose.position, result.Pose.rotation);
             Color color = result.Valid ? ValidColor : InvalidColor;
             if (color != lastColor)

@@ -66,7 +66,9 @@ namespace PlanetHarvest.UI
         {
             var equipment = mining.Equipment;
             var entries = equipment.Entries;
-            int masts = mining.Beams ? mining.Beams.MastCount + (mining.Beams.HasHopper ? 100 : 0) : 0;
+            // Beam tiles follow the next part, its build tier and the licence (name, price).
+            int masts = mining.Beams ? mining.Beams.MastCount + (mining.Beams.HasHopper ? 100 : 0) + mining.Beams.BuildTier * 1000 +
+                mining.Beams.License * 10000 : 0;
             if (shownRevision != equipment.EntriesRevision || language != Localization.Revision || tiles.Count != entries.Count ||
                 shownMasts != masts || NeedsTool(mining))
             {
@@ -118,16 +120,27 @@ namespace PlanetHarvest.UI
             HotbarKind.Scanner => Localization.Text("hotbar.scanner"),
             HotbarKind.BuildTool => Localization.Text("hotbar.buildTool"),
             HotbarKind.Consumable => Localization.Text("hotbar.consumable" + (int)entry.Consumable),
-            _ => entry.Building == BuildChoice.Robot ? Localization.Text("build.robot")
-                : mining.Beams && mining.Beams.HasHopper ? Localization.Text("hotbar.mast") : Localization.Text("hotbar.hopper")
+            _ => entry.Building == BuildChoice.Robot ? Localization.Text("hotbar.robot") : BeamCaption(mining)
         };
 
+        /// <summary>
+        /// Hopper or mast; with a licence beyond Mk I the short name with the selected build tier ("Mast Mk II",
+        /// "Trichter II"), short enough for the tile caption.
+        /// </summary>
+        private static string BeamCaption(EarthMining mining)
+        {
+            var beams = mining.Beams;
+            bool mast = beams && beams.HasHopper;
+            if (!beams || beams.License <= 0) return Localization.Text(mast ? "hotbar.mast" : "hotbar.hopper");
+            return Localization.Format(mast ? "hotbar.mastTier" : "hotbar.hopperTier", Logistics.BeamTiers.Numeral(beams.BuildTier));
+        }
+
+        /// <summary>Price of the next part at the selected build tier (beam), or of the robot.</summary>
         private static string Price(EarthMining mining, HotbarEntry entry)
         {
             if (entry.Kind == HotbarKind.Consumable) return Localization.Format("hotbar.count", entry.Count);
             if (entry.Kind != HotbarKind.Building || !mining.Beams) return string.Empty;
-            int price = entry.Building == BuildChoice.Robot ? mining.Robot.Settings.Price
-                : mining.Beams.HasHopper ? mining.Beams.Settings.MastPrice : mining.Beams.Settings.HopperPrice;
+            int price = entry.Building == BuildChoice.Robot ? mining.Robot.Settings.Price : mining.Beams.NextPrice;
             return Localization.Format("hotbar.price", price);
         }
     }

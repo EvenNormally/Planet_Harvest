@@ -7,7 +7,9 @@ namespace PlanetHarvest.Planets.Placement
     {
         ElevatorBase, TeleportPad, Pump, BeamHopper, TractorMast, DrillRobot, Vehicle, Landmark, Container, GiantRobot,
         /// <summary>Heavy vehicles: parking sites with their track or body footprint.</summary>
-        TunnelBorer, Excavator, Crawler, Leviathan
+        TunnelBorer, Excavator, Crawler, Leviathan,
+        /// <summary>Area sweeper (robot fleet of plan §5.1, 3 × 3 m body). Appended: values are never renumbered.</summary>
+        Sweeper
     }
 
     /// <summary>
@@ -55,6 +57,13 @@ namespace PlanetHarvest.Planets.Placement
         [SerializeField] private PlacementFootprint crawler = CrawlerDefault();
         [SerializeField] private PlacementFootprint leviathan = LeviathanDefault();
 
+        // Area sweeper: 3 × 3 m body like a small giant robot (no foundation, floats on ground loss, decision #14).
+        [SerializeField] private PlacementFootprint sweeper = SweeperDefault();
+
+        private static PlacementFootprint SweeperDefault() => new PlacementFootprint("Flächenräumer", FootprintShape.Rectangle,
+            new Vector2(3f, 3f), maxSlope: 30, maxFoundation: 2f, foundation: false, clearance: 30, sink: .15f,
+            bodyHeight: 3.5f, underground: UndergroundRule.Remove);
+
         private static PlacementFootprint TunnelBorerDefault() => new PlacementFootprint("Riesenbohrer", FootprintShape.Rectangle,
             new Vector2(5f, 9f), maxSlope: 25, maxFoundation: 1.2f, foundation: false, clearance: 4, sink: .1f,
             bodyHeight: 4.5f, underground: UndergroundRule.Hover);
@@ -87,6 +96,7 @@ namespace PlanetHarvest.Planets.Placement
             PlaceableKind.Excavator => excavator ?? ExcavatorDefault(),
             PlaceableKind.Crawler => crawler ?? CrawlerDefault(),
             PlaceableKind.Leviathan => leviathan ?? LeviathanDefault(),
+            PlaceableKind.Sweeper => sweeper ?? SweeperDefault(),
             _ => landmark
         };
 

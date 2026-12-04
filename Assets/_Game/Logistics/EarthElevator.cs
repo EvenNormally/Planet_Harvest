@@ -172,6 +172,9 @@ namespace PlanetHarvest.Logistics
             // The base stays meshed while players are elsewhere (legs and ramps check their ground continuously).
             VoxelPlanet.AddFocus(transform);
             transform.SetPositionAndRotation(site.Pose.position, site.Pose.rotation);
+            // Build site 0 is anchored at the landing foot and stays there when the platform sinks (Plan 3.2).
+            FootLocal = planet.transform.InverseTransformPoint(site.Pose.position);
+            ForwardLocal = planet.transform.InverseTransformDirection(site.Pose.rotation * Vector3.forward);
             if (Rig != null)
             {
                 // The model hangs its slab below the deck; lift it so the slab clears the highest contact.
@@ -201,6 +204,14 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>Elevator centre relative to the spawn point on the surface (planet-local metres).</summary>
         public static readonly Vector3 BaseOffset = new Vector3(32, 0, 32);
+
+        /// <summary>
+        /// Planet-local ground point of the elevator site at landing (the foot; fixed, it does not follow the sinking
+        /// platform). Origin of build site 0 (Plan 3.2).
+        /// </summary>
+        public Vector3 FootLocal { get; private set; }
+        /// <summary>Planet-local forward of the elevator at landing: tangent of build site 0.</summary>
+        public Vector3 ForwardLocal { get; private set; }
 
         /// <summary>Intake hopper and conveyor take backpacks (hold E); the tower foot with its status displays is the shipping terminal.</summary>
         private void MarkInteraction()
@@ -500,6 +511,9 @@ namespace PlanetHarvest.Logistics
                     Platform = PlatformState.Warning;
                     warningUntil = Time.time + settings.WarningSeconds;
                     PlatformNotice?.Invoke("platform.warning", drop);
+                    // Plan 8, E1: listeners predict which beam chains the sink takes out of port range (the ports move by
+                    // PlannedShift; EarthMining asks BeamNetwork.LinesOutOfRangeAfter and warns the crew).
+                    PlatformWarned?.Invoke(PlannedShift);
                     return;
                 case PlatformState.Warning:
                     if (Time.time < warningUntil) return;
@@ -531,6 +545,21 @@ namespace PlanetHarvest.Logistics
         /// loaded game detects the lost ground again and warns anew).
         /// </summary>
         public float PlatformSavedDrop => Platform == PlatformState.Warning ? PlatformDrop : PlatformTarget;
+
+        /// <summary>
+        /// World displacement the base (deck, ports, containers) will make from its current depth to the target depth
+        /// (zero while standing at the target). Used by the warning to predict beam chains out of reach.
+        /// </summary>
+        public Vector3 PlannedShift => -(landingPose.rotation * Vector3.up) * (PlatformTarget - PlatformDrop);
+
+        /// <summary>Raised when the sinking warning starts, with <see cref="PlannedShift"/> (Plan 8, E1).</summary>
+        public event System.Action<Vector3> PlatformWarned;
+
+        /// <summary>
+        /// Raised after the platform settled at a new depth (after sinking, on load, on replicas): beam chains judge their
+        /// port links again (<see cref="BeamNetwork.Reevaluate"/>).
+        /// </summary>
+        public event System.Action PlatformSettled;
 
         /// <summary>Moves of the platform (world delta): parked vehicles on the deck follow (B-09).</summary>
         public event System.Action<Vector3> PlatformMoved;
@@ -628,6 +657,8 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < legTops.Count && i < legRest.Length; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
             landingDropAtRest = PlatformDrop;
             Physics.SyncTransforms();
+            // The ports moved with the deck: every chain's hand-over is judged again (Plan 8, E1).
+            PlatformSettled?.Invoke();
         }
 
         /// <summary>Saved or replicated depth: a load mid-sink lands on the target depth (host), replicas glide there.</summary>

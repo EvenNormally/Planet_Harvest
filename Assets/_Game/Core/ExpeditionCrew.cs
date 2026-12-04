@@ -36,6 +36,13 @@ namespace PlanetHarvest.Core
         /// every other packet; the host checks each point and applies the same rules as for its own use.
         /// </summary>
         public Vector3[] points;
+        /// <summary>
+        /// Host → guest ("world", "update"): compact display state of every drone (Plan §7), sent only when it changed
+        /// (<see cref="droneFrame"/> &gt; 0); otherwise empty and the guest keeps its last list.
+        /// </summary>
+        public global::PlanetHarvest.Drones.DroneView[] drones;
+        /// <summary>Running number of the drone list; 0 = no drone list in this packet (unchanged).</summary>
+        public int droneFrame;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -90,6 +97,18 @@ namespace PlanetHarvest.Core
         public const int ChunksPerTerrainPacket = 256;
         /// <summary>Diagnostics: bytes of the last join snapshot (terrain packets plus world packet).</summary>
         public long LastWorldBytes { get; private set; }
+        /// <summary>Host: revisions of build sites and salvage capsules the guest has; updates carry them only when changed.</summary>
+        private int sentSites = -1, sentCapsules = -1;
+        /// <summary>Host: layout and content revisions of the buildings the guest has (updates carry them only when changed).</summary>
+        private int sentBuildings = -1, sentContent = -1;
+        /// <summary>Host: drone views of this tick and the list the guest has (updates carry drones only after a change).</summary>
+        private readonly List<global::PlanetHarvest.Drones.DroneView> droneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
+        private readonly List<global::PlanetHarvest.Drones.DroneView> sentDroneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
+        /// <summary>Host: running drone list number; next time a moving drone may be resent (state changes go at once).</summary>
+        private int droneFrame;
+        private float nextDroneMove;
+        /// <summary>Seconds between two drone lists that only carry movement (the guest interpolates in between).</summary>
+        public const float DroneMoveSeconds = .2f;
         private Transform avatar;
         private Material suit;
         private Rigidbody body;
@@ -196,7 +215,11 @@ namespace PlanetHarvest.Core
                 miner.Beams.Replica = true;
                 miner.Robot.Replica = true;
                 miner.Fleet.Replica = true;
+                miner.Precision.Replica = true;
+                miner.Sweepers.Replica = true;
                 miner.Pump.Replica = true;
+                // The bay already counts a guest session as replica (Crew.IsGuest); the flag makes it explicit.
+                miner.Vehicles.Replica = true;
                 Status = "crew.connecting";
             }
             catch (Exception e) { StopSession(); SetStatus("crew.joinFailed", e.Message); }
@@ -218,8 +241,11 @@ namespace PlanetHarvest.Core
             miner.Beams.Replica = false;
             miner.Robot.Replica = false;
             miner.Fleet.Replica = false;
+            miner.Precision.Replica = false;
+            miner.Sweepers.Replica = false;
             miner.Pump.Replica = false;
             miner.Hub.Replica = false;
+            miner.Vehicles.Replica = false;
             Apply(saved, true, false);
         }
 
@@ -227,6 +253,10 @@ namespace PlanetHarvest.Core
         {
             ready = false;
             rejectDropAt = -1;
+            sentSites = sentCapsules = -1;
+            sentBuildings = sentContent = -1;
+            sentDroneViews.Clear();
+            nextDroneMove = 0;
             handshakeDeadline = Time.unscaledTime + 15;
             if (link.Joined)
                 Send(new CrewPacket { kind = "hello", world = miner.Planet.WorldKey, version = ExpeditionSnapshot.CurrentVersion });
@@ -264,7 +294,13 @@ namespace PlanetHarvest.Core
             }
             state.terrain = null;
             state.terrainParts = parts.Count;
+            // The world carries every site and capsule; updates send them again only after a change.
+            sentSites = miner.Sites != null ? miner.Sites.Revision : -1;
+            sentCapsules = miner.Capsules.Revision;
+            sentBuildings = miner.Buildings.Ledger.Revision;
+            sentContent = miner.Buildings.Ledger.ContentRevision;
             var world = new CrewPacket { kind = "world", epoch = next, state = state };
+            AttachDrones(world, true);
             bytes += JsonUtility.ToJson(world).Length;
             LastWorldBytes = bytes;
             Send(world);
@@ -275,8 +311,32 @@ namespace PlanetHarvest.Core
             // Running excavations hold blasted material in their overflow until they end; full snapshots (save, join)
             // finish them first so the material balance closes.
             if (full && miner.Excavations) miner.Excavations.CompleteAll();
+            // Version 18: build sites and salvage capsules travel in every full state, in updates only after a change
+            // (an update without them leaves the guest's copy as it is).
+            bool sitesChanged = full || miner.Sites == null || miner.Sites.Revision != sentSites;
+            bool capsulesChanged = full || miner.Capsules.Revision != sentCapsules;
+            // Buildings travel after a layout or content change (buffer stores fill continuously); the guest checks them
+            // against the sites it has when the update leaves the unchanged sites out.
+            var ledger = miner.Buildings.Ledger;
+            bool buildingsChanged = full || ledger.Revision != sentBuildings || ledger.ContentRevision != sentContent;
+            if (!full)
+            {
+                if (miner.Sites != null) sentSites = miner.Sites.Revision;
+                sentCapsules = miner.Capsules.Revision;
+                sentBuildings = ledger.Revision;
+                sentContent = ledger.ContentRevision;
+            }
             return new ExpeditionSnapshot
             {
+                sites = sitesChanged && miner.Sites != null ? miner.Sites.Capture() : Array.Empty<Planets.Placement.BuildSiteSnapshot>(),
+                nextSite = miner.Sites != null ? miner.Sites.NextId : 0,
+                capsules = capsulesChanged ? miner.Capsules.Capture() : null,
+                buildings = buildingsChanged ? ledger.Capture() : null,
+                precision = miner.Precision.Capture(),
+                sweepers = miner.Sweepers.Capture(),
+                // Drones (with their buffers, a balance line) travel in full states only; updates carry the views.
+                drones = full && miner.Drones ? miner.Drones.Capture() : null,
+                workshopGrant = miner.WorkshopGrant,
                 version = ExpeditionSnapshot.CurrentVersion, world = miner.Planet.WorldKey,
                 // Large excavations (dynamite, giant machines) travel as a compact chunk delta instead of a cell list
                 // (~43 bytes per cell as JSON, QA-001); the guest applies both forms additively.
@@ -305,6 +365,35 @@ namespace PlanetHarvest.Core
             };
         }
 
+        /// <summary>
+        /// Host: puts the drone views into a packet when they changed since the last list the guest got (a state, target,
+        /// count or hangar change goes at once; pure movement at most every <see cref="DroneMoveSeconds"/>). A world
+        /// packet always carries them.
+        /// </summary>
+        private void AttachDrones(CrewPacket packet, bool always)
+        {
+            if (!miner.Drones) return;
+            miner.Drones.CaptureViews(droneViews);
+            bool changed = always || droneViews.Count != sentDroneViews.Count;
+            bool moved = false;
+            for (int i = 0; !changed && i < droneViews.Count; i++)
+            {
+                var now = droneViews[i];
+                var sent = sentDroneViews[i];
+                if (now.hangar != sent.hangar || now.slot != sent.slot || now.state != sent.state || now.target != sent.target ||
+                    (now.aim - sent.aim).sqrMagnitude > .25f)
+                    changed = true;
+                else if ((now.position - sent.position).sqrMagnitude > .0025f) moved = true;
+            }
+            if (!changed && !(moved && Time.unscaledTime >= nextDroneMove)) return;
+            nextDroneMove = Time.unscaledTime + DroneMoveSeconds;
+            sentDroneViews.Clear();
+            sentDroneViews.AddRange(droneViews);
+            packet.drones = droneViews.ToArray();
+            if (++droneFrame <= 0) droneFrame = 1;
+            packet.droneFrame = droneFrame;
+        }
+
         private static MinerSnapshot WithLocation(MinerSnapshot state, Station.CrewLocation location, Consumables consumables = null)
         {
             state.location = (int)location;
@@ -316,6 +405,10 @@ namespace PlanetHarvest.Core
         {
             var program = miner.Elevator.Freight.Program;
             state.Upgrade(program, miner.Rules.Upgrades);
+            // Buildings of an update that leaves the unchanged sites out are checked against the sites this side has.
+            if (!full && miner.Sites != null && state.buildings != null && state.buildings.nextId > 0 &&
+                (state.sites == null || state.sites.Length == 0))
+                state.knownSites = miner.Sites.Capture();
             state.Validate(miner.Planet, miner.Rules, full);
             var cells = state.Cells(miner.Planet);
             if (full || cells.Length > 0) miner.Planet.ApplyCells(cells, full);
@@ -345,8 +438,23 @@ namespace PlanetHarvest.Core
             miner.Beams.Restore(state.logistics);
             miner.Robot.Restore(state.robot);
             miner.Fleet.Restore(state.fleet);
+            miner.Precision.Restore(state.precision);
+            miner.Sweepers.Restore(state.sweepers);
             miner.Pump.Pump.Restore(state.water);
             miner.Vehicles.Restore(state.vehicles, full);
+            // Version 18: sites (none = site 0 at the elevator), capsules and the grant. Updates without sites or capsules
+            // (unchanged on the host) keep the current copy; a capsule state always has nextId ≥ 1 when it was sent.
+            if (full || (state.sites != null && state.sites.Length > 0)) miner.RestoreSites(state.sites, state.nextSite);
+            if (full) miner.Capsules.Restore(state.capsules);
+            else if (state.capsules != null && state.capsules.nextId > 0) miner.Capsules.Restore(state.capsules);
+            // Grid buildings after their sites. A save without them (older version 18) has none; an update without them
+            // (nextId 0 after JSON) is unchanged; an update with the same layout only replaces the stored material.
+            if (full) miner.Buildings.Restore(state.buildings != null && state.buildings.nextId > 0 ? state.buildings : null);
+            else if (state.buildings != null && state.buildings.nextId > 0) miner.Buildings.Restore(state.buildings, guest);
+            // Drones after the buildings: the host registers the hangars of the ledger first, then the saved drones (a
+            // save without drones has none); a guest only shows them. Updates carry the views in the packet instead.
+            if (full && miner.Drones) miner.Drones.Restore(state.drones, guest);
+            miner.RestoreWorkshopGrant(state.workshopGrant);
             if (full || state.plants.Length != miner.Landscape.HarvestedCount) miner.Landscape.ApplyHarvested(state.plants);
             if (full)
             {
@@ -366,9 +474,14 @@ namespace PlanetHarvest.Core
                 guestHeatStart = 0;
                 miner.ResetUplinks();
             }
-            // Save version 16 → 17 (host and solo): the refund of the old tool levels and boni is shown once.
-            if (full && !guest && state.migrationRefund > 0)
-                miner.Notify(UI.Localization.Format("save.migratedRefund", state.migrationRefund));
+            // Save version 16 → 17 (host and solo): the refund of the old tool levels and boni is shown once; 17 → 18 adds
+            // the workshop grant of saves with two contracts (one toast for both).
+            if (full && !guest && (state.migrationRefund > 0 || state.migrationGrant > 0))
+            {
+                string refund = state.migrationRefund > 0 ? UI.Localization.Format("save.migratedRefund", state.migrationRefund) : null;
+                string grant = state.migrationGrant > 0 ? UI.Localization.Format("save.migratedGrant", state.migrationGrant) : null;
+                miner.Notify(refund != null && grant != null ? refund + "  ·  " + grant : refund ?? grant);
+            }
             if (ready) ShowPartner();
         }
 
@@ -449,6 +562,132 @@ namespace PlanetHarvest.Core
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
+            // Hopper and mast: the guest's chosen beam tier (contact.x); the host builds with it and keeps its own.
+            if (kind == "build" || kind == "build_air") command.contact = new Vector3Int(miner.Beams.BuildTier, 0, 0);
+            Send(command);
+        }
+
+        /// <summary>Index of a chain in the (replicated) network, -1 if unknown. Guest and host keep the same order.</summary>
+        private int LineIndex(BeamLine line)
+        {
+            if (line == null) return -1;
+            var lines = miner.Beams.Lines;
+            for (int i = 0; i < lines.Count; i++) if (lines[i] == line) return i;
+            return -1;
+        }
+
+        /// <summary>Host: the chain a guest named (index plus the node count it saw), or null when stale.</summary>
+        private BeamLine LineFor(int index, int nodesSeen)
+        {
+            var lines = miner.Beams.Lines;
+            if ((uint)index >= (uint)lines.Count) return null;
+            var line = lines[index];
+            return line.NodeCount == nodesSeen ? line : null;
+        }
+
+        /// <summary>
+        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select"). choice = chain index,
+        /// contact = (node, node count seen, tier); the host refuses stale requests (the chain changed meanwhile).
+        /// </summary>
+        public void RequestBeamNode(string kind, BeamLine line, int node, int tier = -1)
+        {
+            if (!link.Joined || !ready || line == null) return;
+            var command = Pose(kind, LineIndex(line));
+            command.contact = new Vector3Int(node, line.NodeCount, tier);
+            Send(command);
+        }
+
+        /// <summary>
+        /// Guest: moving a node ("beam_move") or inserting a mast before it ("beam_insert") with the previewed pose
+        /// (planet-local target and normal, yaw). contact = (node, node count seen, the guest's build tier).
+        /// </summary>
+        public void RequestBeamPlacement(string kind, BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (!link.Joined || !ready || line == null) return;
+            var command = Pose(kind, LineIndex(line));
+            command.contact = new Vector3Int(node, line.NodeCount, miner.Beams.BuildTier);
+            command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
+            command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
+            command.yaw = yaw;
+            Send(command);
+        }
+
+        /// <summary>Guest: next beam licence; contact.x = the licence the guest saw (a repeated click buys nothing).</summary>
+        public void RequestBeamLicense(int seen)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose("beam_license");
+            command.contact = new Vector3Int(seen, 0, 0);
+            Send(command);
+        }
+
+        /// <summary>Guest: take from salvage capsule <paramref name="id"/> (choice); the host checks the reach.</summary>
+        public void RequestCapsuleTake(int id) => Request("capsule_take", id);
+
+        /// <summary>
+        /// Guest: build ("building_place", choice = BuildingKind) or move ("building_move", choice = building id) a grid
+        /// building with the query of its preview. target = aim, normal = view direction (both planet-local), yaw = quarter
+        /// turns, contact = (expected cell x, expected cell y, expected site), points = [site direction (planet-local),
+        /// (has expected 0/1, expected turns, 0)]. The host checks with the same rules and refuses a different address with
+        /// "place.gridChanged" without booking anything.
+        /// </summary>
+        public void RequestBuilding(string kind, int choice, in Buildings.BuildQuery query)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose(kind, choice);
+            command.target = query.Aim;
+            command.normal = query.View;
+            command.yaw = query.Turns;
+            command.contact = new Vector3Int(query.Expected.Cell.x, query.Expected.Cell.y, query.Expected.Site);
+            // One small array per request (not per frame), like the JSON text of the packet itself.
+            command.points = new[] { query.Direction, new Vector3(query.HasExpected ? 1 : 0, query.Expected.Turns, 0) };
+            Send(command);
+        }
+
+        /// <summary>
+        /// Guest: an action on one grid building ("building_remove", "building_upgrade", "building_lower", "building_use",
+        /// "building_switch"); choice = building id, contact.x = <paramref name="value"/> (upgrade: the level seen; switch: 1 off, 0 on).
+        /// </summary>
+        public void RequestBuildingAction(string kind, int id, int value = 0) => Request(kind, id, new Vector3Int(value, 0, 0));
+
+        /// <summary>Guest: delivery field of a heavy vehicle type ("delivery_site"); target and normal = planet-local position and forward.</summary>
+        public void RequestDeliverySite(Vehicles.VehicleKind kind, Vector3 worldPosition, Vector3 worldForward)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose("delivery_site", (int)kind);
+            command.target = miner.Planet.transform.InverseTransformPoint(worldPosition);
+            command.normal = miner.Planet.transform.InverseTransformDirection(worldForward);
+            Send(command);
+        }
+
+        /// <summary>
+        /// Guest: an action on one robot ("robot_toggle", "robot_remove", "robot_recall"); choice = robot index in its fleet,
+        /// contact.y = <see cref="RobotFleet"/> (0 = the drill robot, the former meaning of these intents).
+        /// </summary>
+        public void RequestRobot(string kind, RobotFleet fleet, int index) => Request(kind, index, new Vector3Int(0, (int)fleet, 0));
+
+        /// <summary>
+        /// Guest: place ("robot_place") or move ("robot_move") a robot of a type with the previewed pose; choice = robot index
+        /// (move), contact.y = <see cref="RobotFleet"/>, target/normal planet-local, yaw in degrees.
+        /// </summary>
+        public void RequestRobotPlacement(string kind, RobotFleet fleet, int index, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose(kind, index);
+            command.contact = new Vector3Int(0, (int)fleet, 0);
+            command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
+            command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
+            command.yaw = yaw;
+            Send(command);
+        }
+
+        /// <summary>Guest: new work area and filter ("robot_config"); choice = index, contact = (filter, fleet, 0), target = (w, l, d).</summary>
+        public void RequestRobotConfig(RobotFleet fleet, int index, int width, int length, int depth, int filter)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose("robot_config", index);
+            command.contact = new Vector3Int(filter, (int)fleet, 0);
+            command.target = new Vector3(width, length, depth);
             Send(command);
         }
 
@@ -549,7 +788,9 @@ namespace PlanetHarvest.Core
                 {
                     // Discovery unlock for the guest's backpack too (host decides, replicas follow).
                     miner.Elevator.Freight.Unlocks.Discover(otherPack);
-                    Send(new CrewPacket { kind = "update", state = Capture(false) });
+                    var update = new CrewPacket { kind = "update", state = Capture(false) };
+                    AttachDrones(update, false);
+                    Send(update);
                     pendingCells.Clear();
                 }
                 else Send(Pose("pose"));
@@ -674,6 +915,13 @@ namespace PlanetHarvest.Core
                     throw new InvalidDataException("Weltstand fehlt.");
                 if (full) epoch = packet.epoch;
                 Apply(packet.state, full, true);
+                // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
+                if (packet.droneFrame > 0 && miner.Drones)
+                {
+                    droneViews.Clear();
+                    if (packet.drones != null) droneViews.AddRange(packet.drones);
+                    miner.Drones.ApplyViews(droneViews);
+                }
                 if (!ready) { ready = true; Status = "crew.guestLinked"; ShowPartner(); }
             }
         }
@@ -699,7 +947,28 @@ namespace PlanetHarvest.Core
                 // Buys only; stages come with "vehicle_upgrade".
                 if ((uint)p.choice < Vehicles.VehicleBay.Count &&
                     miner.Vehicles.TryBuy((Vehicles.VehicleKind)p.choice, miner.Elevator.Freight, atBank))
+                {
                     miner.Hub.Bank.Celebrate();
+                    var bought = (Vehicles.VehicleKind)p.choice;
+                    NoticeGuest(miner.Vehicles.Owned(bought) ? "msg.vehicleParked" : "msg.vehicleWaiting", Vehicles.VehicleBay.Spec(bought).Name);
+                }
+                return;
+            }
+            if (p.kind == "workshop_order" || p.kind == "workshop_cancel")
+            {
+                // choice = vehicle type. Where the guest stands is checked by the same hook as the host's own order
+                // (EarthMining.StandsAtWorkshop: a workshop on the planet, until then the station bank).
+                if ((uint)p.choice >= Vehicles.VehicleBay.Count) return;
+                var kind = (Vehicles.VehicleKind)p.choice;
+                if (p.kind == "workshop_order") miner.OrderVehicle(kind, otherLocation, p.position, 1);
+                else miner.CancelVehicleOrder(kind, otherLocation, p.position, 1);
+                return;
+            }
+            if (p.kind == "beam_license")
+            {
+                // contact.x = the licence the guest saw: a repeated or stale click buys nothing.
+                if (p.contact.x != miner.Beams.License) return;
+                miner.BuyBeamLicense(1);
                 return;
             }
             if (p.kind == "vehicle_upgrade")
@@ -707,14 +976,16 @@ namespace PlanetHarvest.Core
                 // choice = vehicle type, contact.x = the level the guest saw (a stale or repeated request buys nothing).
                 if ((uint)p.choice >= Vehicles.VehicleBay.Count) return;
                 var kind = (Vehicles.VehicleKind)p.choice;
-                if (miner.Vehicles.TryUpgrade(kind, miner.Elevator.Freight, atBank, p.contact.x))
+                // Stages are sold at the station bank and at a field workshop (same check as the order).
+                bool atShop = atBank || miner.StandsAtWorkshop(otherLocation, p.position);
+                if (miner.Vehicles.TryUpgrade(kind, miner.Elevator.Freight, atShop, p.contact.x))
                 {
-                    miner.Hub.Bank.Celebrate();
+                    if (atBank) miner.Hub.Bank.Celebrate();
                     int level = miner.Vehicles.Level(kind);
                     NoticeGuest("tool.stageBought", Vehicles.VehicleBay.Spec(kind).Name + "|" + level);
                     return;
                 }
-                if (!atBank) return;
+                if (!atShop) return;
                 int current = miner.Vehicles.Level(kind);
                 var block = miner.Vehicles.UpgradeState(kind, miner.Elevator.Freight, true);
                 if (block == Vehicles.UpgradeBlock.Contracts)
@@ -791,14 +1062,16 @@ namespace PlanetHarvest.Core
                 if ((uint)p.choice < MiningTools.Count) otherTools.Select((MiningTool)p.choice, miner.Elevator.Freight, atBank);
                 return;
             }
-            if (p.kind == "robot_remove")
+            if (p.kind == "robot_remove" && p.contact.y == (int)RobotFleet.Drill)
             {
-                Notice(miner.Robot.TryRemove() ? "build.robotRemoved" : "build.robotNotEmpty");
+                // Plan 3.4: also with load; the hopper goes into the guest's backpack (only while it is on the planet),
+                // the rest into a capsule.
+                miner.RemoveDrillRobot(otherLocation == Station.CrewLocation.Planet ? otherPack : null, 1);
                 return;
             }
             if (p.kind == "unbuild")
             {
-                miner.Beams.TryRemoveLast(miner.Elevator.Freight);
+                miner.RemoveLastBeamPart(otherLocation == Station.CrewLocation.Planet ? otherPack : null, 1);
                 return;
             }
             if (p.kind == "skill")
@@ -866,6 +1139,36 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (!((p.eye - p.position).sqrMagnitude < 4 && p.forward.sqrMagnitude > .98f && p.forward.sqrMagnitude < 1.02f)) return;
+            if (p.kind == "capsule_take")
+            {
+                // choice = capsule id; same reach as the host's own E (small link slack).
+                if (miner.InCapsuleReach(p.choice, p.position, GuestReachSlack)) miner.TakeCapsule(p.choice, otherPack, 1);
+                return;
+            }
+            if (p.kind == "giant_robot_remove")
+            {
+                // Same reach as the toggle intent (the body is up to 9 m wide).
+                if ((uint)p.choice < (uint)miner.Fleet.Count && Vector3.Distance(p.position, miner.Fleet.Body(p.choice).position) < 16)
+                    miner.RemoveGiantRobot(p.choice, otherPack, 1);
+                return;
+            }
+            if ((p.kind != null && p.kind.StartsWith("building_", StringComparison.Ordinal)) || p.kind == "delivery_site")
+            {
+                HandleBuildingIntent(p);
+                return;
+            }
+            if (p.kind == "robot_toggle" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
+                p.kind == "robot_move" || (p.kind == "robot_place" && p.contact.y != (int)RobotFleet.Drill))
+            {
+                HandleRobotIntent(p);
+                return;
+            }
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" ||
+                p.kind == "beam_move" || p.kind == "beam_insert")
+            {
+                HandleBeamIntent(p);
+                return;
+            }
             if (p.kind == "throw")
             {
                 // Same rules as the host's own throw: on foot, from the guest's eye, one stick from its own stock.
@@ -1016,6 +1319,154 @@ namespace PlanetHarvest.Core
             miner.UseTool(otherPack, otherTools, p.profile, p.contact, miner.Planet.transform.TransformDirection(p.normal), 1, shot);
         }
 
+        /// <summary>Slack (m) on reach checks of guest intents (pose packets lag a little behind).</summary>
+        public const float GuestReachSlack = 1.5f;
+        /// <summary>A guest may upgrade or remove a chain node whose foot lies this close to its eye (m).</summary>
+        public const float NodeReach = EarthMining.BuildReach + 4;
+
+        /// <summary>
+        /// Host side of the guest's chain intents with the same calls as the host's own (EarthMining → BeamNetwork):
+        /// choice = chain index, contact = (node, node count the guest saw, tier). A chain that changed meanwhile is
+        /// refused ("place.gridChanged": aim again) instead of acting on the wrong node.
+        /// </summary>
+        private void HandleBeamIntent(CrewPacket p)
+        {
+            var line = LineFor(p.choice, p.contact.y);
+            int node = p.contact.x;
+            if (line == null || node < 0 || node >= line.NodeCount) { Notice("place.gridChanged"); return; }
+            if (p.kind == "beam_select")
+            {
+                miner.SelectBeamLine(line, 1);
+                return;
+            }
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove")
+            {
+                float distance = Vector3.Distance(miner.Planet.transform.TransformPoint(line.NodeLocal(node)), p.eye);
+                if (distance > NodeReach) { Notice("place.reach"); return; }
+                if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, 1);
+                else miner.RemoveBeamNode(line, node, otherPack, 1);
+                return;
+            }
+            // beam_move / beam_insert: the previewed pose through the same placement call (the guest's eye for the reach).
+            if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
+            var planet = miner.Planet.transform;
+            Vector3 world = planet.TransformPoint(p.target);
+            Vector3 normal = planet.TransformDirection(p.normal);
+            if (p.kind == "beam_move")
+            {
+                miner.MoveBeamNode(line, node, world, p.yaw, normal, p.eye, 1);
+                return;
+            }
+            // The inserted mast gets the guest's build tier; the host's own choice is restored afterwards.
+            int own = miner.Beams.BuildTier;
+            miner.Beams.BuildTier = p.contact.z;
+            try { miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, 1); }
+            finally { miner.Beams.BuildTier = own; }
+        }
+
+        /// <summary>
+        /// Host side of the guest's grid building intents with the same calls as the host's own (BuildingRegistry →
+        /// BuildRules). Place and move rebuild the guest's query; a different address than the guest's preview is refused
+        /// with "place.gridChanged" by the rules themselves (nothing is booked). Actions on a building need the guest's
+        /// eye within build reach of it; "building_use" needs the guest's E ray on it.
+        /// </summary>
+        private void HandleBuildingIntent(CrewPacket p)
+        {
+            var registry = miner.Buildings;
+            if (!registry) return;
+            if (p.kind == "building_place" || p.kind == "building_move")
+            {
+                if (!(p.target.sqrMagnitude < 1e8f) || !(p.normal.sqrMagnitude <= 1.01f) || !(Mathf.Abs(p.yaw) <= 16)) return;
+                var query = new Buildings.BuildQuery { Aim = p.target, View = p.normal, Turns = Mathf.RoundToInt(p.yaw) };
+                if (p.points != null && p.points.Length >= 2)
+                {
+                    if (p.points[0].sqrMagnitude <= 1.01f) query.Direction = p.points[0];
+                    query.HasExpected = p.points[1].x > .5f;
+                    query.Expected = new Planets.Placement.GridAddress(p.contact.z, new Vector2Int(p.contact.x, p.contact.y),
+                        Mathf.RoundToInt(p.points[1].y));
+                }
+                if (p.kind == "building_place")
+                {
+                    if (!Buildings.BuildingCatalog.IsGridKind((Buildings.BuildingKind)p.choice)) return;
+                    query.Kind = (Buildings.BuildingKind)p.choice;
+                    registry.PlaceFor(query, p.eye, EarthMining.BuildReach, 1, out _);
+                }
+                else
+                {
+                    var moving = registry.Ledger.Find(p.choice);
+                    if (moving == null) { Notice("place.gridChanged"); return; }
+                    query.Kind = moving.Kind;
+                    query.MovingId = p.choice;
+                    registry.MoveFor(p.choice, query, p.eye, EarthMining.BuildReach, 1, out _);
+                }
+                return;
+            }
+            if (p.kind == "delivery_site")
+            {
+                if ((uint)p.choice >= Vehicles.VehicleBay.Count || !(p.target.sqrMagnitude < 1e8f) ||
+                    !(p.normal.sqrMagnitude > .5f && p.normal.sqrMagnitude < 1.5f)) return;
+                var planetTransform = miner.Planet.transform;
+                Vector3 world = planetTransform.TransformPoint(p.target);
+                if (Vector3.Distance(world, p.eye) > Buildings.WorkshopLayout.HeavyDeliveryRadius + EarthMining.BuildReach) return;
+                registry.SetDeliverySiteFor((Vehicles.VehicleKind)p.choice, world, planetTransform.TransformDirection(p.normal), 1);
+                return;
+            }
+            if (registry.Ledger.Find(p.choice) == null) { Notice("place.gridChanged"); return; }
+            if (p.kind == "building_use")
+            {
+                // The guest's E ray must rest on that building (same reach as the host's own E, small link slack).
+                if (!Physics.Raycast(p.eye, p.forward, out var hit, EarthMining.InteractReach + GuestReachSlack, ~0,
+                        QueryTriggerInteraction.Ignore) ||
+                    !hit.collider.TryGetComponent(out Buildings.BuildingMarker marker) || marker.Id != p.choice) return;
+                registry.UseFor(p.choice, otherPack, 1);
+                return;
+            }
+            if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice("place.reach"); return; }
+            switch (p.kind)
+            {
+                case "building_remove": registry.RemoveFor(p.choice, otherPack, 1); break;
+                case "building_upgrade": registry.UpgradeFor(p.choice, p.contact.x, 1); break;
+                case "building_lower": registry.LowerFor(p.choice, 1); break;
+                case "building_switch": registry.SwitchFor(p.choice, p.contact.x != 0, 1); break;
+            }
+        }
+
+        /// <summary>
+        /// Host side of the guest's robot intents for every robot type (contact.y = <see cref="RobotFleet"/>), with the same
+        /// calls as the host's own. Actions on a standing robot need the guest within 16 m of its stand (the bodies are up
+        /// to 9 m wide), like the giant robot intents.
+        /// </summary>
+        private void HandleRobotIntent(CrewPacket p)
+        {
+            if ((uint)p.contact.y > (uint)RobotFleet.Giant) return;
+            var fleet = (RobotFleet)p.contact.y;
+            var planetTransform = miner.Planet.transform;
+            if (p.kind == "robot_place" || p.kind == "robot_move")
+            {
+                if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
+                Vector3 world = planetTransform.TransformPoint(p.target);
+                Vector3 normal = planetTransform.TransformDirection(p.normal);
+                if (p.kind == "robot_place") miner.PlaceRobot(fleet, world, p.yaw, normal, p.eye, 1);
+                else if (InRobotReach(fleet, p.choice, p.position)) miner.MoveRobot(fleet, p.choice, world, p.yaw, normal, p.eye, 1);
+                return;
+            }
+            if (!InRobotReach(fleet, p.choice, p.position)) return;
+            switch (p.kind)
+            {
+                case "robot_toggle": miner.ToggleRobot(fleet, p.choice, otherPack, 1); break;
+                case "robot_remove": miner.RemoveRobot(fleet, p.choice, otherPack, 1); break;
+                case "robot_recall": miner.RecallRobot(fleet, p.choice, 1); break;
+                case "robot_config":
+                    if (!(Mathf.Abs(p.target.x) < 1000 && Mathf.Abs(p.target.y) < 1000 && Mathf.Abs(p.target.z) < 1000)) return;
+                    miner.ConfigureRobot(fleet, p.choice, Mathf.RoundToInt(p.target.x), Mathf.RoundToInt(p.target.y),
+                        Mathf.RoundToInt(p.target.z), p.contact.x, 1);
+                    break;
+            }
+        }
+
+        private bool InRobotReach(RobotFleet fleet, int index, Vector3 position) =>
+            miner.TryRobotStand(fleet, index, out Vector3 stand) && Vector3.Distance(position, stand) < 16;
+
         /// <summary>Host side of a guest build: same placement call, the guest's eye for the reach test.</summary>
         private void HandlePlacement(CrewPacket p)
         {
@@ -1024,20 +1475,31 @@ namespace PlanetHarvest.Core
             Vector3 world = planet.TransformPoint(p.target);
             Vector3 normal = planet.TransformDirection(p.normal);
             bool robot = p.kind == "robot_place";
-            var plan = robot ? miner.Robot.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                : miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
-            if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
-            int mast = miner.Beams.MastCount + 1;
-            bool hopper = !miner.Beams.HasHopper;
-            var line = miner.Beams.Active;
-            // choice = port the guest aimed at (0 = none): the host connects to it when the mast reaches it.
-            bool built = robot ? miner.Robot.TryPlace(world, out _, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                : miner.Beams.TryBuild(world, miner.Elevator.Freight, out _, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air", p.choice);
-            if (!built) Notice("place.credits", robot ? miner.Robot.Settings.Price : miner.Beams.NextPrice);
-            else if (robot) Notice("build.robotPlaced");
-            else if (line != null && line.Port > 0 && miner.Beams.IsConnected(line))
-                Notice("build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
-            else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
+            // Hopper and mast are built with the guest's tier (contact.x, clamped to the licence); the host's own build
+            // tier is restored afterwards, whatever happens.
+            int ownTier = miner.Beams.BuildTier;
+            if (!robot) miner.Beams.BuildTier = p.contact.x;
+            try
+            {
+                var plan = robot ? miner.Robot.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach)
+                    : miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
+                if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
+                int mast = miner.Beams.MastCount + 1;
+                bool hopper = !miner.Beams.HasHopper;
+                var line = miner.Beams.Active;
+                // choice = port the guest aimed at (0 = none): the host connects to it when the mast reaches it.
+                string refused;
+                bool built = robot ? miner.Robot.TryPlace(world, out refused, p.yaw, normal, p.eye, EarthMining.BuildReach)
+                    : miner.Beams.TryBuild(world, miner.Elevator.Freight, out refused, p.yaw, normal, p.eye, EarthMining.BuildReach,
+                        p.kind == "build_air", p.choice);
+                // The real reason of a refusal (credits, a rule that changed since the plan …), already localized.
+                if (!built) SendText(string.IsNullOrEmpty(refused) ? UI.Localization.Text("place.blocked") : refused);
+                else if (robot) Notice("build.robotPlaced");
+                else if (line != null && line.Port > 0 && miner.Beams.IsConnected(line))
+                    Notice("build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
+                else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
+            }
+            finally { if (!robot) miner.Beams.BuildTier = ownTier; }
         }
 
         /// <summary>The partner's avatar (rides vehicles on this machine), or null before pairing.</summary>

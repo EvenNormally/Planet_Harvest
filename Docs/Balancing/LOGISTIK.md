@@ -1,0 +1,244 @@
+# Logistik · Strahlstufen, Roboter, Gebäude, Drohnen
+
+Stand 04.12.2026, Branch `feature/baumodus-logistik`. Grundlage ist der freigegebene Plan „Bauen und Automatisieren
+auf einem schrumpfenden Planeten“ (Abschnitte 4–7 und 9.2). Dieses Dokument sammelt die Logistikwerte, wie sie im
+Code stehen, und rechnet die Beispiele des Plans mit diesen Werten nach. Stufentabellen der Ausrüstung und der
+Kampagne stehen weiter in `PROGRESSION.md`.
+
+Code: `Assets/_Game/Logistics/BeamTiers.cs`, `Logistics/BeamSettings.cs` mit `ScriptableObjects/TractorBeam.asset`,
+`Machines/RobotCatalog.cs`, `Machines/GiantRobot.cs` (`GiantRobotSpec`), `ScriptableObjects/DrillRobot.asset`,
+`Buildings/BuildingCatalog.cs`, `Buildings/HangarTiers.cs`, `Buildings/DepotRules.cs`, `Buildings/BufferRules.cs`,
+`Buildings/SorterRules.cs`, `Buildings/PumpHubRules.cs`, `Buildings/SurveyFinds.cs`, `Drones/DroneSettings.cs`,
+`Vehicles/VehicleOrders.cs`, `Progression/LogisticsTiers.cs`, `Progression/EarthFreight.cs`,
+`Progression/Balancing/CampaignModel.cs`, `Progression/Balancing/LogisticsBalance.cs`.
+Tests: `Tests/EditMode/LogisticsBalanceTests.cs` (neu), `BeamTierTests.cs`, `CampaignModelTests.cs`,
+`ProgressionBalanceTests.cs`.
+
+**Kennzeichnung jeder Zahl:**
+**[Code]** steht so im Repo (Konstante oder Asset, Fundstelle genannt) · **[Sim]** Sollwert einer EditMode-Simulation
+(Testkonstante, Fundstelle genannt) · **[Rechnung]** von Hand aus [Code]-Werten gerechnet, mit denselben Formeln wie
+`LogisticsBalance`. Nichts in diesem Dokument ist im Spiel gemessen.
+
+**Hinweis:** Die [Rechnung]-Werte zu Feld B und zur gemischten Kette sind in `LogisticsBalanceTests.cs` als Tests
+mit ± 2 % festgeschrieben. Der Test lief am 04.12.2026 im vollen EditMode-Lauf grün (649 / 649).
+
+## 1. Rechenweg (Roboter über Ketten)
+
+- **Kettenleistung** = Menge je Takt × 60 / Taktzeit; bei gemischten Stufen das kleinste Stück (Sender-Stufe jedes
+  Knotens). `LogisticsBalance.ChainRate`, `BeamTiers.CubicMetresPerMinute`. [Code]
+- **Durchsatz** eines Roboters an einer Kette = min(Roboter-Rohleistung, Kette, Kabine für das Material).
+  `LogisticsBalance.Throughput`, Grenze als `LogisticsLimit` (Robot / Chain / Cabin). [Code]
+- **Räumzeit** = Volumen / Durchsatz + Umsetzen × 20 s. „Roboter frei“ = max(Volumen / Rohleistung,
+  (Volumen − Puffer − Roboterpuffer) / Durchsatz) + Umsetzen. `LogisticsBalance.Clear`. Die Laufzeit eines Pakets
+  durch die Kette (Plan: 8,5 s) ist **nicht** enthalten. [Code]
+- **Kabine** = Containergröße × Logistikfaktor × 10 Fahrten/min (Umlauf 2 × `EarthFreight.LegSeconds` = 6 s).
+  `CampaignModel.CabinTripsPerMinute`, `LogisticsBalance.CabinRate`. [Code]
+- **Kampagnenmodell, neue Regel (Plan 9.2):** Mit `CampaignModel.MachinesThroughChains = true` liefern Maschinen nur
+  durch die Ketten des Akts: Automatik = min(Ketten × Stufenleistung, max(Ketten × 120, Maschinen)).
+  Die Stufe je Akt folgt der Lizenz (Aufträge vor dem Akt, `CampaignModel.ChainTierOf`). Standard ist **aus**, weil
+  die Korridortests (`CampaignModelTests`, `ProgressionBalanceTests`) die alte Regel „Ketten × 120 + Maschinen
+  daneben“ festschreiben. `LogisticsBalance.ActComparisonTable` stellt beide Regeln gegenüber. [Code]
+
+## 2. Strahlstufen Mk I–III
+
+Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II/III aus den Tabellen in `BeamTiers.cs`.
+
+| | Mk I | Mk II | Mk III | Fundstelle |
+|---|---|---|---|---|
+| Menge je Takt | 1 m³ | 4 m³ | 16 m³ | `BeamTiers.StepFactors` × `BeamChain.Lump` [Code] |
+| Taktzeit | 0,5 s | 0,5 s | 0,5 s | `TractorBeam.asset stepSeconds` [Code] |
+| Förderleistung | 120 m³/min | 480 m³/min | 1 920 m³/min | `BeamTiers.CubicMetresPerMinute` [Rechnung] |
+| Reichweite Knoten → Knoten | 8 m | 12 m | 16 m | `range` / `NodeRanges` [Code] |
+| Reichweite letzter Mast → Port/Sortierer/Puffer | 10 m | 13 m | 16 m | `portRange` / `PortRanges` [Code] |
+| Slots je Abschnitt | 4 | 4 | 4 | `slotsPerSegment` [Code] |
+| Inhalt je Abschnitt | 4 m³ | 16 m³ | 64 m³ | [Rechnung] |
+| Trichter dieser Stufe | 6 m³ | 24 m³ | 96 m³ | `hopperCubicMetres` / `HopperSizes` [Code] |
+| Preis Mast / Trichter | 40 / 30 Cr | 160 / 120 Cr | 640 / 480 Cr | `mastPrice`, `hopperPrice` / `MastPrices`, `HopperPrices` [Code] |
+| Aufrüsten am Objekt (Differenz) | – | + 120 / + 90 Cr | + 480 / + 360 Cr (von Mk II) | `BeamTiers.UpgradePrice` [Code] |
+| Lizenz (einmalig) | – (Strahl ab Auftrag 1) | 600 Cr, ab Auftrag 4 | 6 000 Cr, ab Auftrag 9 | `LicensePrices`, `LicenseContractCounts`, `unlockAfterContracts` [Code] |
+| Masten insgesamt | 64 | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code] |
+
+- Ketten: eine je Port bzw. Endpunkt (Sortierer, Pufferlager). Ein Trichter nimmt nur das Material seines Ports;
+  Endpunkt-Ketten nehmen jedes Programm-Material. [Code `BeamNetwork`]
+- Ein Mk-I-Mast direkt auf Mk III kostet am Objekt + 600 Cr (640 − 40), nicht + 480. [Code `UpgradePrice`]
+
+## 3. Trichtergrößen
+
+| Stufe | Inhalt | Fundstelle |
+|---|---|---|
+| Mk I | 6 m³ | `TractorBeam.asset hopperCubicMetres` [Code] |
+| Mk II | 24 m³ | `BeamTiers.HopperSizes[1]` [Code] |
+| Mk III | 96 m³ | `BeamTiers.HopperSizes[2]` [Code] |
+
+Mk II/III fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
+
+## 4. Robotertypen
+
+`RobotCatalog.Precision`, `RobotCatalog.Sweeper`, `RobotCatalog.Giant`; die stehenden Präzisionsroboter nutzen
+`RobotCatalog.From(DrillRobot.asset)` mit denselben Werten. Limits je Depotstufe auch in `DepotRules`.
+
+| | Präzisionsroboter | Flächenräumer | Großroboter |
+|---|---|---|---|
+| Fläche Standard (B × L × T) | 8 × 8 × 4 m [Code] | 24 × 24 × 2 m [Code] | 64 × 64 × 32 m [Code `GiantRobotSpec`] |
+| Seiten wählbar | 4 / 6 / 8 m [Code] | 16 / 24 / 32 m [Code] | 32 / 48 / 64 m [Code] |
+| Tiefen wählbar | 2 / 4 / 8 m [Code] | 1 / 2 / 3 m [Code] | 16 / 24 / 32 m [Code] |
+| Schlag / Takt | 12 m³ je 3 s (`DrillRobot.asset strokeCubicMetres`, `strokeSeconds`) [Code] | Wartezeit 60/900 s je m³, keine Schlagpause [Code] | Kapseln r 3 m, Abstand 4 m, Segment 8 m, Pause 1,2 s je Schlag (`GiantRobotSpec`) [Code] |
+| Rohleistung (gleiche Härte) | 240 m³/min (`PrecisionRate`) [Code] | 900 m³/min (`SweeperRate`) [Code] | 6 100 m³/min (`GiantRate`, Rechenwert, im Spiel nicht gemessen) [Code] |
+| Puffer | 12 m³ [Code] | 80 m³ [Code] | 600 m³ [Code] |
+| Weiterarbeiten ab freiem Platz | 3 m³ [Code] | 20 m³ [Code] | 16 m³ [Code] |
+| Entladereichweite (ab Standplatz = Flächenmitte) | 7 m [Code] | 12 m [Code] | 16 m [Code] |
+| Härte ohne / mit Depot St. 2 | H2 / H3 [Code] | H2 / H2 [Code] | H3 / H4 (Untergrenzen #143 bleiben) [Code] |
+| Materialfilter | ja [Code] | nein [Code] | nein [Code] |
+| Preis | 80 Cr [Code] | 600 Cr [Code] | 1 200 Cr [Code] |
+| Freischaltung | Auftrag 3 [Code] | Auftrag 5, braucht Depot [Code] | Auftrag 6 [Code] |
+| Limit ohne / Depot St. 1 / St. 2 | 1 / 3 / 5 (erster Präzisionsroboter mitgezählt) [Code] | 0 / 2 / 4 [Code] | 6 / 6 / 6 [Code] |
+
+- Abnehmer: Trichter der Kette (nur Port-Material), Pufferlager (jedes Programm-Material, Reichweite
+  max(Roboterreichweite, 12 m), `BufferRules.IntakeRadius`), Sortierer. [Code]
+- Abweichung vom Plan 5.1: Der Plan nennt für den Präzisionsroboter „Takt 0,8 → 3,25 s“ (13 m³). Umgesetzt sind
+  12 m³ alle 3 s; die Rohleistung ist dieselbe (240 m³/min). [Code `DrillRobot.asset`]
+
+## 5. Gebäudekatalog
+
+`BuildingCatalog.cs`. Rasterzelle 2 m (`SurfaceGrid.CellSize`). Preise und „ab Auftrag“ je Stufe in Klammern
+getrennt durch „/“. Alle Werte [Code].
+
+| Gebäude | Zellen (m) | Hang / Fundament / Freiraum | Preis je Stufe | ab Auftrag | Limit | Speicher / Wirkung |
+|---|---|---|---|---|---|---|
+| Werkstatt | 4 × 5 (8 × 10) + Ausfahrt 4 × 3 | 15° / 2,5 m / 6 m | 120 | 2 | 2 | Fertigungsaufträge (Abschnitt 6) |
+| Vermessung | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 350 / 2 500 | 3 / 9 | 2 | Suchradius 40 / 64 m (`SurveyFinds`) |
+| Pufferlager | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 250 / 1 500 / 9 000 | 3 / 6 / 10 | 8 | 400 / 1 600 / 6 400 m³, Annahme 12 m |
+| Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
+| Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
+| Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
+| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 5 | 5 | koppelt an Reserveport in max(10 m, Port-Reichweite) |
+| Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 10 / 13 / 15 | 2 | Abschnitt 7 |
+
+Geräte (kein Raster): Trichter 1,8 × 1,8 m (30 / 120 / 480 Cr, ab 1 / 4 / 9), Mast 1 × 1 m (40 / 160 / 640 Cr,
+ab 1 / 4 / 9), Präzisionsroboter 1,4 × 1,6 m (80 Cr, ab 3), Flächenräumer 3 × 3 m (600 Cr, ab 5), Großroboter
+7 × 7 m (1 200 Cr, ab 6), Pumpe 2,2 × 2,2 m (60 Cr, ab 1). [Code]
+
+- Pumptakt-Basis 1,5 s aus `WaterAndPump.asset pumpSeconds`; Pumpwerk-Stufen aus `PumpHubRules.Seconds`. [Code]
+- Höchstens 256 Gebäude im Spielstand (`BuildingLedger.MaxBuildings`). [Code]
+- Grenzwerte, die der Plan nicht festlegt (Werkstatt 2, Vermessung 2, Puffer 8, Depot 1, Pumpwerk 1), sind im Code
+  als Annahme markiert (`BuildingCatalog`, Kommentar). [Code]
+
+## 6. Fertigungsaufträge (Werkstatt)
+
+`VehicleOrders.Duration`: Bauzeit = 0,75 s + 0,25 s je 1 000 Cr Preis, höchstens 8 s (`BaseSeconds`,
+`SecondsPerThousandCredits`, `MaxSeconds`). [Code] Bei blockiertem Ausgabeplatz wird alle 0,5 s neu geprüft
+(`RetrySeconds`). [Code] Am Stationsbank-Schalter ist die Bauzeit 0. [Code]
+
+Beispiele [Rechnung]: Schwebe-Bike 150 Cr → 0,79 s · 6 000 Cr → 2,25 s · ab 29 000 Cr → 8 s (Obergrenze).
+
+## 7. Hangar und Drohnen
+
+`HangarTiers.cs`, `DroneSettings.cs`.
+
+| Hangarstufe | Drohnen | Suchradius | Flug | Abbau je Drohne | Puffer | Härte | Preis | ab Auftrag |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2 | 200 m | 14 m/s | 90 m³/min | 30 m³ | H3 | 6 000 Cr | 10 |
+| 2 | 4 | 400 m | 20 m/s | 240 m³/min | 80 m³ | H4 | 40 000 Cr | 13 |
+| 3 | 6 | planetweit | 28 m/s | 600 m³/min | 200 m³ | H5 | 150 000 Cr | 15 |
+
+Alle Werte [Code]. Flottenlimit 2 Hangars (`HangarTiers.MaxHangars`) → höchstens 12 Drohnen, 12 × 600 =
+7 200 m³/min [Rechnung]. Regeln [Code]: Reiseflughöhe 10 m über dem höchsten Gelände der Route, Schwebehöhe 3 m,
+eine Drohne je angefangene 500 m³ eines Ziels, neues Ziel spätestens alle 2 s, Übergabe in die Annahme mit dem
+2-Fachen der Abbaurate, „unerreichbar“ 60 s, verdoppelt bis 600 s, sechs Anflugrichtungen.
+
+## 8. Kabinenleistung je Akt (Bestand)
+
+Logistikfaktor nach Aufträgen 0 / 4 / 6 / 9 / 12 / 15: 1 / 4 / 10 / 25 / 100 / 250 (`LogisticsTiers.Steps`) [Code].
+Kabine 10 Fahrten/min [Code `EarthFreight.LegSeconds` = 3 s]. Containergrößen aus
+`ScriptableObjects/Materials/*.asset containerCubicMetres` [Code]: Erde 20, Stein 12, Eisen 4, Kupfer 5 m³.
+
+| m³/min | Akt 1 | Akt 2 | Akt 3 | Akt 4 | Akt 5 | Akt 6 |
+|---|---|---|---|---|---|---|
+| Erde (20 m³) | 200 | 800 | 2 000 | 5 000 | 20 000 | 50 000 |
+| Stein (12 m³) | 120 | 480 | 1 200 | 3 000 | 12 000 | 30 000 |
+| Eisen (4 m³) | 40 | 160 | 400 | 1 000 | 4 000 | 10 000 |
+| Kupfer (5 m³) | 50 | 200 | 500 | 1 250 | 5 000 | 12 500 |
+
+Alle Tabellenwerte [Rechnung]. Die Kabine wird von allen Materialien geteilt.
+
+## 9. Rechenbeispiele des Plans, nachgerechnet
+
+### 9.1 Plan 5.2, Feld A · Erztasche 8 × 8 × 4 m (96 m³ Eisen, 160 m³ Stein)
+
+Ohne Paketlaufzeit (Modell), in Klammern mit den 8,5 s Laufzeit des Plans.
+
+| Lösung | begrenzt durch | Räumzeit Modell | Plan | Bewertung |
+|---|---|---|---|---|
+| Präzision, Filter Eisen, Mk I, Akt 1 | Kabine Eisen 40 | 96 / 40 = 2,40 min (2,54) | ≈ 2,5 min | stimmt [Rechnung] |
+| Präzision ohne Filter, 2 Ketten Mk I | Kabine (geteilt) | 24 + 13,3 Fahrten = 3,73 min (3,88) | ≈ 3,9 min | stimmt [Rechnung] |
+| Dasselbe Akt 3, Filter, Mk II (Kabine Eisen 400) | Roboter 240 | 0,40 min = 24 s (32,5 s) | ≈ 33 s | stimmt [Rechnung] |
+
+Kosten der dritten Zeile [Code]: Roboter 80 Cr, Trichter Mk II 120 Cr, 3 Masten Mk II 480 Cr, Lizenz Mk II 600 Cr.
+
+### 9.2 Plan 5.2, Feld B · Abraumfeld 32 × 32 × 2 m = 2 048 m³ Erde (Akt 2, Kabine Erde 800 m³/min)
+
+| Lösung | begrenzt durch | Räumzeit | Plan | Bewertung |
+|---|---|---|---|---|
+| Präzision 8 × 8 × 2, 16-mal umsetzen (20 s), Mk I | Kette 120 | 17,07 + 5,33 = **22,4 min** | 22,4 min | stimmt [Rechnung, Test] |
+| Präzision, 16-mal umsetzen, Mk II | Roboter 240 | 8,53 + 5,33 = **13,87 min** | 13,8 min | stimmt im Rahmen ± 2 % [Rechnung, Test] |
+| Flächenräumer, Mk I | Kette 120 | **17,07 min** | 17,1 min | stimmt [Rechnung, Test] |
+| Flächenräumer, Mk I + Pufferlager 400 m³ | Kette 120 | geliefert 17,07 min, Roboter frei nach (2 048 − 400 − 80) / 120 = **13,07 min** | 17,1 / 13,1 min | stimmt [Rechnung, Test] |
+| Flächenräumer, Mk II | Kette 480 | **4,27 min** | 4,3 min | stimmt [Rechnung, Test] |
+| Flächenräumer, Mk III, ohne Kabine | Roboter 900 | **2,28 min** | 2,3 min | stimmt [Rechnung, Test] |
+| Flächenräumer, Mk III, mit Kabine Akt 2 | **Kabine Erde 800** | 2 048 / 800 = **2,56 min** | 2,3 min | **Abweichung** [Rechnung, Test] |
+
+- **Abweichung Mk III auf Feld B:** Der Plan rechnet ohne Kabine. Feld B liegt in Akt 2; dort fährt die Kabine
+  800 m³/min Erde, also begrenzt sie und nicht der Roboter. Zudem gibt es Mk III erst ab Auftrag 9 (Akt 4), Feld B
+  mit Mk III ist in Akt 2 gar nicht baubar. [Code `LicenseContractCounts`]
+- Der Flächenräumer braucht ein Depot (ab Auftrag 4) und ist ab Auftrag 5 frei; in Akt 2 (Aufträge 4–5) also
+  frühestens nach dem fünften Auftrag. [Code]
+
+### 9.3 Plan 6.3 · gemischte Kette Mk III → Mk I → Mk II (Port Stein, Akt 4, Kabine 3 000 m³/min)
+
+Quelle: Flächenräumer 900 m³/min, Puffer 80 m³.
+
+| Stück | Sender-Stufe | kann | läuft | Auslastung |
+|---|---|---|---|---|
+| Abschnitt 1: Trichter → Mast 1 | Mk III | 1 920 | 120 | Rückstau |
+| Abschnitt 2: Mast 1 → Mast 2 | **Mk I** | **120** | 120 | **100 %, Engpass Knoten 1** |
+| Abgabe: Mast 2 → Port | Mk II | 480 | 120 | 25 % |
+
+- Kettenleistung 120 m³/min, Engpass Knoten 1 (Mk I) [Rechnung; `BeamTierTests`, `LogisticsBalanceTests`].
+- Roboter arbeitet mit 120 / 900 = **13,3 %** [Rechnung].
+- Trichter (96 m³) voll nach **11,5 s**, Roboterpuffer (80 m³) voll („voll (Rückstau)“) nach **17,5 s**
+  [Sim `BeamTierTests.HopperFullSeconds`, `SourceFullSeconds`, Takt für Takt nachgezählt]. **Abweichung:** Der Plan
+  schätzt ≈ 16 s.
+- Rückstau im Endzustand: Trichter 96 m³ + Mk-III-Abschnitt 48–64 m³ = 144–160 m³ [Sim `BeamTierTests`]. Das
+  Anzeigebeispiel des Plans („Rückstau 136 m³“) ist nur ein Textbeispiel.
+- Abhilfe 1: Mast 1 auf Mk II (+ 120 Cr) → 480 m³/min, Roboter bei **53,3 %** [Rechnung, Test].
+- Abhilfe 2: alle Knoten Mk III → 1 920 ≥ 900, begrenzt durch den Roboter (900 m³/min) [Rechnung, Test]. **Abweichung
+  bei den Kosten:** Mast 1 (Mk I) → Mk III kostet + 600 Cr, Mast 2 (Mk II) → Mk III + 480 Cr; der Plan nennt
+  + 480 je Mast. [Code `UpgradePrice`]
+
+## 10. Kampagnenmodell: Roboter über Ketten (Küstenwelt, solo)
+
+Automatik je Akt in m³/min, Stufe nach Lizenz (Aufträge vor dem Akt: 0 / 4 / 6 / 9 / 12 / 15). Alle Werte [Rechnung]
+aus den Aktdaten von `CampaignModel.CoastWorld` (Ketten, Maschinen) und den Formeln aus Abschnitt 1.
+
+| Akt | Ketten | Stufe | Kettenkapazität | Maschinen | alte Regel (daneben) | neue Regel (durch) |
+|---|---|---|---|---|---|---|
+| 1 | 0 | Mk I | 0 | 0 | 0 | 0 |
+| 2 | 1 | Mk II | 480 | 0 | 120 | 120 |
+| 3 | 3 | Mk II | 1 440 | 600 | 960 | **600** |
+| 4 | 5 | Mk III | 9 600 | 2 400 | 3 000 | **2 400** |
+| 5 | 8 | Mk III | 15 360 | 6 000 | 6 960 | **6 000** |
+| 6 | 8 | Mk III | 15 360 | 9 000 | 9 960 | **9 000** |
+
+- Die neue Regel ist **opt-in** (`MachinesThroughChains`), weil die bestehenden Korridortests die alte Summe
+  festschreiben. Mit der neuen Regel sinkt die Automatik in Akt 3–6 um 360–960 m³/min. Ob das die Aktdauern und
+  damit die Korridore in `PROGRESSION.md` verschiebt, ist nicht nachgerechnet; die Kabine (Abschnitt 8) und das
+  Orbit-direkt der Akte 5–6 bleiben unverändert.
+- Ein Akt kann seine Stufe festlegen (`ActPlan.ChainTier`, Standard −1 = nach Lizenz). [Code]
+
+## 11. Offene Punkte
+
+- Paketlaufzeit in der Kette fehlt im Modell (Feld A: + 8,5 s laut Plan).
+- Die Großroboter-Rohleistung 6 100 m³/min ist ein Rechenwert; der Industrie-Benchmark
+  (`-ph-benchmark-industrie`, `Core/IndustryScenario.cs`) gibt den Status der Roboter aus, misst aber keine Rohleistung.
+- Die Tabellen dieses Dokuments sind von Hand gerechnet; die zugehörigen EditMode-Tests (`LogisticsBalanceTests`,
+  `BeamTierTests`, `AcceptanceEditTests.T05`) liefen am 04.12.2026 grün.

@@ -62,7 +62,13 @@ namespace PlanetHarvest.Logistics
         public WaterReservoir Reservoir { get; }
         public HarvestInventory Tank { get; }
         public PumpState State { get; private set; }
-        public float IntervalSeconds { get; }
+        /// <summary>Seconds per pumped cubic metre now (the base, or faster with a pump hub, <see cref="SetInterval"/>).</summary>
+        public float IntervalSeconds { get; private set; }
+        /// <summary>
+        /// Interval the pump was built with (settings). The longest interval it can have, so <see cref="Validate"/> with
+        /// this value accepts saves made at any faster interval (the timer always stays below the interval in use).
+        /// </summary>
+        public float BaseIntervalSeconds { get; }
         public int Revision { get; private set; }
         private float timer;
 
@@ -72,6 +78,22 @@ namespace PlanetHarvest.Logistics
             if (!(intervalSeconds > 0)) throw new ArgumentOutOfRangeException(nameof(intervalSeconds));
             Tank = new HarvestInventory(tankCubicMetres * HarvestInventory.CubicMetre, MaterialId.Water);
             IntervalSeconds = intervalSeconds;
+            BaseIntervalSeconds = intervalSeconds;
+        }
+
+        /// <summary>
+        /// Sets the pump interval (pump hub; at most <see cref="BaseIntervalSeconds"/>, so saves stay valid against the
+        /// base). The running timer is kept, capped at the new interval: a stroke already due pumps once on the next
+        /// <see cref="Advance"/> (no catch-up of several strokes).
+        /// </summary>
+        public void SetInterval(float seconds)
+        {
+            if (!(seconds > 0) || float.IsInfinity(seconds) || seconds > BaseIntervalSeconds)
+                throw new ArgumentOutOfRangeException(nameof(seconds));
+            if (seconds == IntervalSeconds) return;
+            IntervalSeconds = seconds;
+            if (timer > seconds) timer = seconds;
+            Revision++;
         }
 
         public bool Built => State != PumpState.NotBuilt;
@@ -134,6 +156,10 @@ namespace PlanetHarvest.Logistics
             Revision++;
         }
 
+        /// <summary>
+        /// Checks a saved pump. <paramref name="interval"/> is the base interval (settings): the timer of a save made with
+        /// a pump hub is below its faster interval and thus below the base as well, so every valid interval is accepted.
+        /// </summary>
         public static void Validate(WaterSnapshot state, long reservoirCapacity, long tankCapacity, float interval)
         {
             if (state == null || state.reservoirRemaining < 0) return;

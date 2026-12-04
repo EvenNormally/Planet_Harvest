@@ -120,6 +120,60 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void ALoadedGiantRobotIsRemovedWithItsWholeHopper()
+        {
+            var terrain = new VoxelData(40);
+            var robot = new GiantRobot(20, null);
+            robot.Place(SmallGiantArea());
+            robot.Toggle();
+            RunUntilIdle(robot, terrain);
+            Assert.AreEqual(RobotState.Full, robot.State);
+            long load = robot.Hopper.Amount;
+            Assert.IsFalse(robot.TryRemove(), "the old rule stays: no removal with load");
+            Assert.IsFalse(robot.TryRemove(new HarvestInventory(Unit)), "all or nothing");
+            Assert.IsTrue(robot.Placed);
+            Assert.AreEqual(load, robot.Hopper.Amount);
+
+            var catcher = new HarvestInventory(100 * Unit);
+            Assert.IsTrue(robot.TryRemove(catcher));
+            Assert.IsFalse(robot.Placed);
+            Assert.IsNull(robot.Job, "no stroke keeps booking into a removed robot");
+            Assert.AreEqual(0, robot.Hopper.Amount);
+            Assert.AreEqual(terrain.RemovedCount * Unit, catcher.Amount, "every removed cell sits in the catcher once");
+        }
+
+        [Test]
+        public void GiantRobotsTellNoTakerFromBacklogAndKeepTheirRest()
+        {
+            var terrain = new VoxelData(40);
+            var robot = new GiantRobot(20, null);
+            robot.Place(SmallGiantArea());
+            robot.Toggle();
+            RunUntilIdle(robot, terrain);
+            Assert.AreEqual(RobotState.Full, robot.State);
+            robot.NoteTakers(MaterialId.Stone);
+            Assert.AreEqual(RobotStatus.NoTaker, robot.Status);
+            robot.NoteTakers(MaterialId.None);
+            Assert.AreEqual(RobotStatus.Backlog, robot.Status);
+            Assert.AreEqual(robot.Area.Stand, RobotWorkArea.StandOf(robot.Area.Centre), "unloading is measured from the stand");
+
+            var state = robot.Capture();
+            state.state = RobotState.Finished;
+            state.refused = 0;
+            state.skipped = 2;
+            state.hardest = GiantRobotSpec.Hardness + 1;
+            Assert.DoesNotThrow(() => GiantRobot.ValidateFleet(new[] { state }, GiantRobotSpec.HopperCapacity));
+            var copy = new GiantRobot(GiantRobotSpec.HopperCubicMetres, null);
+            copy.Restore(JsonUtility.FromJson<RobotSnapshot>(JsonUtility.ToJson(state)),
+                centre => new RobotWorkArea(centre, 12, 10, 4, RobotClass.Giant));
+            Assert.AreEqual(2, copy.SkippedStrokes);
+            Assert.IsTrue(copy.FinishedWithRest, "fully refused strokes count as rest");
+            Assert.AreEqual(RobotStatus.FinishedWithRest, copy.Status);
+            state.skipped = -1;
+            Assert.Throws<InvalidDataException>(() => GiantRobot.ValidateFleet(new[] { state }, GiantRobotSpec.HopperCapacity));
+        }
+
+        [Test]
         public void StoppingCancelsTheRunningStrokeWithoutLosingMaterial()
         {
             var terrain = new VoxelData(40);
