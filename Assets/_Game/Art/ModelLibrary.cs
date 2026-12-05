@@ -20,7 +20,9 @@ namespace PlanetHarvest.Art
         AlienResonanceFork, AlienPlasmaLash, AlienGravityGrapple, AlienPhaseSplitter, AlienNaniteHive, AlienSingularityLauncher,
         AlienDriftCollector, AlienCrystalCrawler, AlienLeviathan, GravLiftAnchor,
         // Buildings wave (Tools/Blender/buildings, 04.12.2026): the area sweeper with its own silhouette.
-        AreaSweeper
+        AreaSweeper,
+        // Hover node Mk IV (Tools/Blender/logistics, 05.12.2026): hovering mast and hopper with three shell LODs.
+        HoverNode, HoverHopper
     }
 
     /// <summary>

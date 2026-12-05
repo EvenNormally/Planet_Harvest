@@ -142,7 +142,7 @@ namespace PlanetHarvest.Buildings
             LabelDepth = "fact.depth", LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
             LabelCoupling = "fact.coupling", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
-            LabelRise = "fact.rise";
+            LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
 
         /// <summary>Upgrade line of the beam licence (<see cref="BuildingCatalog.UpgradeLines"/>).</summary>
         public const string BeamLine = "beam";
@@ -232,6 +232,12 @@ namespace PlanetHarvest.Buildings
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
                     Put(into, ref n, FactKind.Rate, BeamRate(c, tier), 0, UnitRate, LabelRate);
                     Put(into, ref n, FactKind.Range, BeamPortRange(c, tier), 0, UnitMetre, LabelPortRange);
+                    break;
+                case "hovernode":
+                    // Always Mk IV (#197): its reach, pace and the 12 m it may float above the ground.
+                    Put(into, ref n, FactKind.Range, BeamRange(c, BeamTiers.MkIV), 0, UnitMetre, LabelRange);
+                    Put(into, ref n, FactKind.Rate, BeamRate(c, BeamTiers.MkIV), 0, UnitRate, LabelRate);
+                    Put(into, ref n, FactKind.Range, BeamTiers.HoverMaxHeight, 0, UnitMetre, LabelHoverHeight);
                     break;
                 case "workshop":
                     PutSize(into, ref n, entry);

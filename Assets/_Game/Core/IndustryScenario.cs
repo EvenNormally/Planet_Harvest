@@ -164,7 +164,8 @@ namespace PlanetHarvest.Core
         private void Licences()
         {
             var beams = miner.Beams;
-            for (int i = 0; i < BeamTiers.Highest && beams.License < BeamTiers.Highest; i++)
+            // Up to Mk III: the measured scenario stays comparable to QA-010 (Mk IV has its own case, QA-012).
+            for (int i = 0; i < BeamTiers.MkIII && beams.License < BeamTiers.MkIII; i++)
                 if (!beams.TryBuyLicense(Freight, out string reason)) Notes.Add("Strahllizenz: " + reason);
         }
 
@@ -581,7 +582,7 @@ namespace PlanetHarvest.Core
             outward.Normalize();
             // Mixed tiers along every chain (Plan §11): node i of chain k has tier (k + i) mod 3.
             var tiers = new int[masts + 1];
-            for (int i = 0; i <= masts; i++) tiers[i] = (index + i) % BeamTiers.Count;
+            for (int i = 0; i <= masts; i++) tiers[i] = (index + i) % (BeamTiers.MkIII + 1);
             float distance = .5f * beams.PortRangeOf(tiers[masts]);
             for (int i = 0; i < masts; i++) distance += .85f * beams.RangeOf(tiers[i]);
             Vector3 side = Vector3.Cross(Up(portPoint), outward).normalized;

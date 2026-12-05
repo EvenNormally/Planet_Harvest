@@ -59,6 +59,12 @@ namespace PlanetHarvest.Mining
         private RadialPlayer player;
         private PlacementGhost ghost;
         private bool airTarget;
+        /// <summary>
+        /// Hover node (Mk IV, #197): anchor height above the aimed ground, 0–<see cref="BeamTiers.HoverMaxHeight"/> m,
+        /// set with PageUp/PageDown (4 m) and Shift + wheel (1 m) like the working level of the construction kit.
+        /// </summary>
+        public float HoverHeight { get; private set; }
+        public const float HoverStorey = 4;
         // Mast preview: port it would link to, why the nearest port in range is unusable, distance to the nearest port.
         private int statusPort;
         private string statusProblem;
@@ -507,6 +513,7 @@ namespace PlanetHarvest.Mining
             }
             float scroll = mouse?.scroll.ReadValue().y ?? 0;
             if (Active == BuildChoice.Module) ReadModuleInput(scroll);
+            else if (HoverPreview && ReadHoverInput(scroll)) { }
             else
             {
                 float step = BuildChoices.YawStep(Active);
@@ -543,7 +550,8 @@ namespace PlanetHarvest.Mining
 
         /// <summary>
         /// Next beam build tier within the licence (Mk I → … → licensed tier → Mk I). Without a licence beyond Mk I it
-        /// names the licence that is missing. Price, reach circle and port range of the preview follow the tier.
+        /// names the licence that is missing. Price, reach circle and port range of the preview follow the tier. The
+        /// cycle stays with the standing tiers (Mk I–III): the hover node Mk IV has its own card (#197).
         /// </summary>
         public void CycleTier()
         {
@@ -554,7 +562,8 @@ namespace PlanetHarvest.Mining
                 miner.Notify(Localization.Format("beam.licenseNeeded", BeamTiers.Numeral(BeamTiers.MkII)));
                 return;
             }
-            int next = beams.BuildTier >= beams.License ? BeamTiers.MkI : beams.BuildTier + 1;
+            int top = Mathf.Min(beams.License, BeamTiers.MkIII);
+            int next = beams.BuildTier >= top ? BeamTiers.MkI : beams.BuildTier + 1;
             chosenTier = next;
             chosenLicense = beams.License;
             beams.BuildTier = next;
@@ -603,6 +612,58 @@ namespace PlanetHarvest.Mining
         private bool OnPlanet(in RaycastHit hit) => hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet;
 
         private bool OnModule(in RaycastHit hit) => miner.Modules && miner.Modules.ModuleOf(hit.collider) > 0;
+
+        /// <summary>True while the beam preview builds or moves a hover node (Mk IV): the height controls apply.</summary>
+        public bool HoverPreview => Active == BuildChoice.Beam && miner && miner.Beams &&
+            (moving == BuildMove.Node ? movingLine != null && BeamTiers.Hovers(movingLine.Tier(movingNode))
+                : moving == BuildMove.None && BeamTiers.Hovers(miner.Beams.BuildTier));
+
+        /// <summary>
+        /// Hover height input (#197): Shift + wheel 1 m, PageUp/PageDown (pad d-pad) <see cref="HoverStorey"/> m, clamped to
+        /// 0–<see cref="BeamTiers.HoverMaxHeight"/>. Returns true when the wheel was used for the height (no turn then).
+        /// </summary>
+        private bool ReadHoverInput(float scroll)
+        {
+            var keys = Keyboard.current;
+            bool shift = keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed);
+            float height = HoverHeight;
+            if (shift && scroll > 0) height += 1;
+            else if (shift && scroll < 0) height -= 1;
+            if (Input.LevelUp) height += HoverStorey;
+            if (Input.LevelDown) height -= HoverStorey;
+            SetHoverHeight(height);
+            return shift && scroll != 0;
+        }
+
+        /// <summary>Sets the hover height (clamped); names the new height in the HUD when it changed.</summary>
+        public void SetHoverHeight(float height)
+        {
+            height = Mathf.Clamp(Mathf.Round(height), 0, BeamTiers.HoverMaxHeight);
+            if (Mathf.Approximately(height, HoverHeight)) return;
+            HoverHeight = height;
+            if (miner) miner.Notify(Localization.Format("build.hoverHeight", height));
+        }
+
+        /// <summary>
+        /// The hover node card (#197) picks Mk IV as the build tier; the hopper and mast cards leave Mk IV for the best
+        /// standing tier below it, so a normal mast never hovers by accident.
+        /// </summary>
+        public void ChooseHover(bool hover)
+        {
+            var beams = miner ? miner.Beams : null;
+            if (beams == null) return;
+            if (hover)
+            {
+                chosenTier = BeamTiers.MkIV;
+                chosenLicense = beams.License;
+                beams.BuildTier = BeamTiers.MkIV;
+                return;
+            }
+            if (!BeamTiers.Hovers(beams.BuildTier)) return;
+            chosenTier = Mathf.Min(BeamTiers.MkIII, beams.License);
+            chosenLicense = beams.License;
+            beams.BuildTier = chosenTier;
+        }
 
         // ------------------------------------------------------------------ construction parts (plan §6)
 
@@ -778,6 +839,9 @@ namespace PlanetHarvest.Mining
             Vector3 target = airTarget ? view.position + view.forward * (EarthMining.BuildReach * .65f) : hit.point;
             Vector3 normal = airTarget ? Vector3.zero : hit.normal;
             if (mast && Snap && !airTarget) SnapToRange(ref target, ref normal);
+            // Hover node: the anchor floats the chosen height above the aimed ground (the network checks the hover rule).
+            if (HoverPreview && !airTarget && HoverHeight > 0)
+                target += Planets.RadialGravity.Up(target, miner.Planet.transform.position) * HoverHeight;
             Target = target;
             TargetNormal = normal;
             HasTarget = true;
@@ -989,8 +1053,10 @@ namespace PlanetHarvest.Mining
             if (Active == BuildChoice.Beam)
             {
                 bool hopper = moving == BuildMove.Node ? movingNode == 0 : !miner.Beams.HasHopper;
-                ghost.Show(hopper ? Art.GameModel.BeamHopper : Art.GameModel.TractorMast, models);
-                ghost.Pose(shown, catalog.Footprint(hopper ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast), airTarget);
+                bool hovers = HoverPreview;
+                ghost.Show(hopper ? (hovers ? Art.GameModel.HoverHopper : Art.GameModel.BeamHopper)
+                    : hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, models);
+                ghost.Pose(shown, catalog.Footprint(hopper ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast), airTarget || hovers);
                 ghost.HideArea();
                 var beams = miner.Beams;
                 if (moving == BuildMove.None && beams.HasHopper)

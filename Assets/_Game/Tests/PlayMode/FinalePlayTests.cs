@@ -27,6 +27,10 @@ namespace PlanetHarvest.Tests
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var previousLanguage = Localization.Language;
             UI.SettingsPanel touched = null;
+            // The panel writes settings.json; in the interactive editor that is the player's real file. Its exact bytes
+            // come back afterwards (a rewrite would also add fields that are new since the file was written).
+            string settingsPath = null;
+            byte[] settingsFile = null;
             var storedLanguage = previousLanguage;
             float storedVolume = .8f;
             try
@@ -38,6 +42,8 @@ namespace PlanetHarvest.Tests
                 yield return Press(keyboard, Key.F10);
                 Assert.AreEqual(FieldMenu.Settings, mining.Menu);
                 var settings = hud.Settings;
+                settingsPath = settings.SettingsPath;
+                settingsFile = System.IO.File.Exists(settingsPath) ? System.IO.File.ReadAllBytes(settingsPath) : null;
                 var before = settings.Settings.language;
                 touched = settings;
                 storedLanguage = before;
@@ -76,6 +82,11 @@ namespace PlanetHarvest.Tests
                     touched.Settings.language = storedLanguage;
                     touched.Settings.masterVolume = storedVolume;
                     touched.Apply(true);
+                }
+                if (settingsPath != null)
+                {
+                    if (settingsFile != null) System.IO.File.WriteAllBytes(settingsPath, settingsFile);
+                    else System.IO.File.Delete(settingsPath);
                 }
                 Localization.Language = previousLanguage;
                 AudioListener.volume = 1;

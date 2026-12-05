@@ -201,9 +201,12 @@ namespace PlanetHarvest.Buildings
             entries = new[]
             {
                 Device("hopper", BuildingCategory.Logistics, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
-                    new[] { 30, 120, 480 }, new[] { 1, 4, 9 }),
+                    new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
                 Device("mast", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
-                    new[] { 40, 160, 640 }, new[] { 1, 4, 9 }),
+                    new[] { 40, 160, 640, 2560 }, new[] { 1, 4, 9, 12 }),
+                // Mk IV hover node (#197): a mast (or the first hopper) that floats in place; licence Mk IV after contract 12.
+                Device("hovernode", BuildingCategory.Logistics, new Vector2(1.2f, 1.2f), PlaceableKind.TractorMast, GroundLoss.Floats,
+                    new[] { 2560 }, new[] { 12 }),
                 // The hall is walked and driven into: its thin floor lies above the highest ground point instead of
                 // sinking into it like the solid buildings (grass and bumps would come through the floor otherwise).
                 Grid("workshop", BuildingKind.Workshop, BuildingCategory.Vehicles, new Vector2Int(7, 6), new Vector2Int(3, 6),
@@ -302,7 +305,8 @@ namespace PlanetHarvest.Buildings
             switch (entry.Id)
             {
                 case "hopper": return Unlimited;
-                case "mast": return MastLimit;
+                case "mast":
+                case "hovernode": return MastLimit;
                 case "workshop": return WorkshopLimit;
                 case "robot": return DepotRules.Limit(DepotRobot.Precision, depotLevel);
                 case "survey": return SurveyLimit;

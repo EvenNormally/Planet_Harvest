@@ -202,6 +202,18 @@ namespace PlanetHarvest.Logistics
                 return count;
             }
         }
+        /// <summary>Hovering nodes (Mk IV hoppers and masts) over all chains (build panel count of the hover node card).</summary>
+        public int HoveringNodes
+        {
+            get
+            {
+                int count = 0;
+                foreach (var line in lines)
+                    for (int i = 0; i < line.Nodes.Count; i++)
+                        if (BeamTiers.Hovers(line.Tier(i))) count++;
+                return count;
+            }
+        }
         public bool HasHopper => Active != null;
         public int LayoutRevision { get; private set; }
         /// <summary>Port a build preview would connect to (glows on the platform), 0 = none.</summary>
@@ -272,7 +284,8 @@ namespace PlanetHarvest.Logistics
                 return false;
             }
             License = owned;
-            buildTier = License;
+            // Hopper and mast build the best standing tier; Mk IV hovers and is built with its own card (#197).
+            buildTier = Math.Min(License, BeamTiers.MkIII);
             LayoutRevision++;
             reason = null;
             return true;
@@ -734,6 +747,13 @@ namespace PlanetHarvest.Logistics
             Vector3 viewer = default, float reach = 0, bool inAir = false)
         {
             var request = placement.Request(NextKind, worldTarget, yaw, normal, viewer, reach);
+            if (BeamTiers.Hovers(BuildTier))
+            {
+                // A hover node stands where it is aimed (anchor in the air or on the ground), checked by the hover rule.
+                string problem = HoverPlacement(worldTarget, viewer, reach, ref request, out float height);
+                if (problem != null) return PlacementResult.Invalid(problem, height);
+                return placement.Evaluate(request, chainRule, null, true, true);
+            }
             if (inAir)
             {
                 if (!HasHopper) return PlacementResult.Invalid("place.noGround");
@@ -745,6 +765,39 @@ namespace PlanetHarvest.Logistics
                 request.InAir = true;
             }
             return placement.Evaluate(request, chainRule, null, true, true);
+        }
+
+        /// <summary>
+        /// Hover rule of a Mk IV node (#197) at <paramref name="worldTarget"/> (its anchor): not in rock, the emitter
+        /// above it free, in sight, and at most <see cref="BeamTiers.HoverMaxHeight"/> above the ground below (terrain or
+        /// a construction deck). Sets the request to "in the air"; the reach counts from the ground point below, so a
+        /// node 12 m up is in reach where its ground is. Returns the problem key or null; <paramref name="height"/> is
+        /// the anchor's height above the ground (−1 without ground in range). No allocation.
+        /// </summary>
+        private string HoverPlacement(Vector3 worldTarget, Vector3 viewer, float reach, ref PlacementRequest request, out float height)
+        {
+            height = HoverHeight(worldTarget);
+            Vector3 up = Up(worldTarget);
+            var local = placement.ToLocal(worldTarget + up * .3f);
+            if (local.magnitude >= planet.Data.Radius * 2 || planet.Data.IsSolid(Vector3Int.FloorToInt(local)) ||
+                planet.Data.IsSolid(Vector3Int.FloorToInt(placement.ToLocal(worldTarget + up * OrbHeight))))
+                return "place.blocked";
+            if (reach > 0 && Physics.Linecast(viewer, worldTarget, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore))
+                return "place.blocked";
+            string problem = BeamTiers.HoverProblem(height);
+            if (problem != null) return problem;
+            request.InAir = true;
+            if (reach > 0) request.MaxReach = reach + height;
+            return null;
+        }
+
+        /// <summary>Height of a point above the ground below it (terrain or decks), −1 if none within the hover range.</summary>
+        public float HoverHeight(Vector3 world)
+        {
+            Vector3 up = Up(world);
+            const float lift = .25f;
+            return placement.BuildGround.Cast(world + up * lift, -up, BeamTiers.HoverMaxHeight + 2, out float distance, out _)
+                ? Mathf.Max(0, distance - lift) : -1;
         }
 
         /// <summary>
@@ -928,6 +981,12 @@ namespace PlanetHarvest.Logistics
         {
             if (line == null || node < 0 || node >= line.Nodes.Count || !lines.Contains(line)) return PlacementResult.Invalid("place.blocked");
             var request = placement.Request(node == 0 ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast, worldTarget, yaw, normal, viewer, reach);
+            // A hover node moves through the air like it was built (the host derives the mode from the tier).
+            if (BeamTiers.Hovers(line.Tier(node)))
+            {
+                string problem = HoverPlacement(worldTarget, viewer, reach, ref request, out float height);
+                if (problem != null) return PlacementResult.Invalid(problem, height);
+            }
             return EvaluateNode(request, line, node, false, node < line.NodeRoots.Count ? line.NodeRoots[node] : null);
         }
 
@@ -960,6 +1019,11 @@ namespace PlanetHarvest.Logistics
         {
             if (line == null || node < 1 || node > line.MastCount || !lines.Contains(line)) return PlacementResult.Invalid("place.blocked");
             var request = placement.Request(PlaceableKind.TractorMast, worldTarget, yaw, normal, viewer, reach);
+            if (BeamTiers.Hovers(BuildTier))
+            {
+                string problem = HoverPlacement(worldTarget, viewer, reach, ref request, out float height);
+                if (problem != null) return PlacementResult.Invalid(problem, height);
+            }
             return EvaluateNode(request, line, node, true, null);
         }
 
@@ -1275,12 +1339,12 @@ namespace PlanetHarvest.Logistics
         {
             state ??= new BeamNetworkSnapshot { lines = Array.Empty<BeamLineSnapshot>() };
             // The chosen build tier survives every update (a guest receives the licence ten times a second); only a
-            // changed licence resets it to the highest licensed tier.
+            // changed licence resets it to the highest licensed standing tier (Mk IV hovers: own card, #197).
             int license = BeamTiers.Clamp(state.license);
             if (license != License)
             {
                 License = license;
-                buildTier = License;
+                buildTier = Math.Min(License, BeamTiers.MkIII);
             }
             var incoming = state.lines;
             if (incoming == null)
@@ -1307,8 +1371,11 @@ namespace PlanetHarvest.Logistics
                 for (int i = 0; i < incoming.Length; i++)
                 {
                     var line = lines[i];
+                    int hovering = HoveringMask(line);
                     line.Chain.Restore(ChainOf(incoming[i]));
                     line.LinksDirty = true;
+                    // A node upgraded to or from Mk IV changes its model (hover node), also on the guest.
+                    if (HoveringMask(line) != hovering) line.LayoutRevision++;
                     for (int k = 0; k < line.Nodes.Count; k++)
                     {
                         if (line.Nodes[k] == incoming[i].nodes[k]) continue;
@@ -1418,6 +1485,8 @@ namespace PlanetHarvest.Logistics
                 // Hopper and masts hover down to the next ground when theirs is mined away (UndergroundRule.Hover).
                 for (int i = 0; i < line.Nodes.Count; i++)
                 {
+                    // Mk IV nodes hover (#197): no ground support, nothing to fall to.
+                    if (BeamTiers.Hovers(line.Tier(i))) { line.FallSpeeds[i] = 0; continue; }
                     var footprint = i == 0 ? hopperFootprint : mastFootprint;
                     var points = i == 0 ? hopperPoints : supportPoints;
                     Vector3 foot = placement.ToWorld(line.Nodes[i]);
@@ -1487,6 +1556,15 @@ namespace PlanetHarvest.Logistics
             UpdatePorts();
         }
 
+        /// <summary>Bit i set for every hovering node (Mk IV) among the first 31 nodes of a chain (model swaps).</summary>
+        private static int HoveringMask(BeamLine line)
+        {
+            int mask = 0;
+            for (int i = 0; i < line.Nodes.Count && i < 31; i++)
+                if (BeamTiers.Hovers(line.Tier(i))) mask |= 1 << i;
+            return mask;
+        }
+
         // ------------------------------------------------------------------ visuals
         private void DestroyLine(BeamLine line)
         {
@@ -1520,9 +1598,12 @@ namespace PlanetHarvest.Logistics
                 line.NodeRoots.Add(root);
                 // A node sheds its original foundation when it starts to fall.
                 float half = i == 0 ? .9f : .5f;
-                if (line.Foundations[i] > 0)
+                // A hover node (Mk IV) shows no foundation: it floats above its anchor.
+                if (line.Foundations[i] > 0 && !BeamTiers.Hovers(line.Tier(i)))
                     Planets.Grounding.Foundation(root, new Vector2(-half, -half), new Vector2(half, half), line.Foundations[i], models, finish);
-                var model = models ? models.Spawn(i == 0 ? GameModel.BeamHopper : GameModel.TractorMast, root, finish) : null;
+                bool hovers = BeamTiers.Hovers(line.Tier(i));
+                var model = models ? models.Spawn(i == 0 ? (hovers ? GameModel.HoverHopper : GameModel.BeamHopper)
+                    : hovers ? GameModel.HoverNode : GameModel.TractorMast, root, finish) : null;
                 if (model)
                 {
                     AddIfFound(line.Cores, ModelLibrary.Find(model, "Strahlkern"));

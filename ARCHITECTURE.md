@@ -345,7 +345,7 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen` (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`),
   `UI/DepotScreen` (`Roboterdepot`), `UI/TeleportScreen` (`Teleporterziele`); Menüzustände
   `FieldMenu.Build/Garage/Depot/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
-- **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–III, Lizenz), `BeamChain` (Slots mit Material und
+- **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
@@ -516,12 +516,30 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v19 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
+Aktuell Spielstand v20 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
 (Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
-und den Platz laufender Werkstattaufträge (Abschnitt „Baupanel, Werkstatt und Konstruktion“). Ältere Stände werden
+und den Platz laufender Werkstattaufträge (Abschnitt „Baupanel, Werkstatt und Konstruktion“); v20 macht Strahlstufe und
+Lizenz 3 (Mk IV, Schwebeknoten) gültig, ohne Daten zu ändern (Abschnitt „Schwebeknoten Mk IV“). Ältere Stände werden
 migriert.
+
+## Schwebeknoten Mk IV (Stand 05.12.2026, Spielstand v20)
+
+- **Stufe:** `BeamTiers.MkIV = 3` (angehängt, Save- und Netzformat), 40 m³ je Takt, Reichweite und Port-Reichweite 20 m,
+  Trichter 384 m³, Mast 2 560 / Trichter 1 920 Cr, Lizenz 40 000 Cr ab Auftrag 12 (#197). `BeamTiers.Hovers(tier)`
+  kennzeichnet schwebende Stufen.
+- **Schweben:** `BeamNetwork.FixedTick` überspringt schwebende Knoten (kein Absinken, kein Fundament). Gespeichert wird wie
+  bei jedem Knoten der Ankerpunkt (`nodes`), die Drehung und die Stufe (`chain.tiers`); kein neues Feld.
+- **Bauen:** `Plan`, `PlanMove` und `PlanInsert` prüfen Mk-IV-Knoten mit `HoverPlacement` (kein Fels am Anker und am
+  Strahlkern, Sichtlinie, `BeamTiers.HoverProblem`: höchstens 12 m über `BuildGround`) und werten sie im Luftmodus mit
+  derselben Kettenregel (`ChainRule`/`NodeRule`, Turmkrone, Mastlimit). Der Host leitet den Luftmodus aus der Stufe ab;
+  der Gast sendet die Stufe wie bisher in `contact.x`. Die Lizenz setzt die Baustufe höchstens auf Mk III; Mk IV wählt
+  die Karte `hovernode` (`BuildPlanner.ChooseHover`). Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
+  Shift + Mausrad 1 m).
+- **Modelle:** `GameModel.HoverNode`/`HoverHopper` (`Tools/Blender/logistics/models_hover_node.py`, LOD0–2 über
+  `Schale_LOD0..2`, Teile `Ring`, `Strahlkern`, `Feld`). Ein Stufenwechsel auf oder von Mk IV baut die Knotenmodelle neu,
+  auch beim Gast (`HoveringMask` im Replikvergleich).
 
 ## Szenen und Zusammenarbeit
 

@@ -104,3 +104,5 @@ umgesetzt wurde; Änderungen bitte hier vermerken.
 | 2026-12-05 | Elevator | B-14 ist Design: Ketten werden nach dem Absenken nicht nachgeführt; Vorwarnung, Bruchstelle und eine Meldung mit den Auswegen (Mast näher, Zwischenmast, höhere Stufe, Schwebeknoten). | ENTSCHEIDUNGEN #188 |
 | 2026-12-05 | Physik | Layer 9 Player und 10 Machine, zentrale Strahlmasken statt `~0` (B-18, B-26). | ENTSCHEIDUNGEN #189 |
 | 2026-12-05 | Spielstand | Autosave alle 5 min Spielzeit und nach jedem Auftrag (solo/Host), Einstellung Aus/5/10/15; Testläufe schreiben ihn nie. Lokalisierte Ladefehler. | ENTSCHEIDUNGEN #191, #194 |
+| 2026-12-05 | Logistik | Strahlstufe Mk IV „Schwebeknoten“: 4 800 m³/min, 20 m, schwebt 0–12 m über dem Boden und sinkt nie; Lizenz 40 000 Cr ab Auftrag 12; eigene Baukarte. | ENTSCHEIDUNGEN #197, #198 |
+| 2026-12-05 | Spielstand | Version 20 (Strahlstufe/Lizenz 3 gültig, keine Datenänderung). | ENTSCHEIDUNGEN #199 |
