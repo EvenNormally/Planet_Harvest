@@ -68,6 +68,9 @@ namespace PlanetHarvest.Tests
                 ExpeditionSnapshot.Write(path, invalid);
                 miner.Crew.Load(path);
                 StringAssert.StartsWith(UI.Localization.Text("crew.loadFailed").Split('{')[0], miner.Crew.Status);
+                // B-19: the reason is localized (a newer version), the German exception text stays in the log.
+                Assert.AreEqual("save.newer", miner.Crew.FailureReason);
+                StringAssert.EndsWith(UI.Localization.Text("save.newer"), miner.Crew.Status);
                 Assert.AreEqual(paid, cargo.Credits);
                 CollectionAssert.AreEquivalent(saved, moon.Data.Removed);
             }

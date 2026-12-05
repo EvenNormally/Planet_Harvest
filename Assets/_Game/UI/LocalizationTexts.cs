@@ -553,6 +553,16 @@ namespace PlanetHarvest.UI
                 "Save of a different planet base – cannot be loaded on the coast planet. The file is kept."),
             ["save.prototypeWorld"] = ("Spielstand der Prototyp-Welt (48-m-Planet) – mit der großen Welt nicht ladbar. Die Datei bleibt erhalten.",
                 "Save from the prototype world (48 m planet) – cannot be loaded into the large world. The file is kept."),
+            // B-19: reasons of a failed save, load or crew link (the exception text goes to the log only)
+            ["save.invalid"] = ("Spielstand beschädigt oder ungültig. Die Datei bleibt erhalten.", "Save is damaged or invalid. The file is kept."),
+            ["save.missing"] = ("Kein Spielstand gefunden.", "No save found."),
+            ["save.unreadable"] = ("Spielstand konnte nicht gelesen werden.", "The save could not be read."),
+            ["save.writeFailed"] = ("Datei konnte nicht geschrieben werden (Speicherplatz, Rechte).", "The file could not be written (disk space, permissions)."),
+            ["save.unknown"] = ("Unbekannter Fehler, Details im Log.", "Unknown error, details in the log."),
+            ["save.newer"] = ("Spielstand aus einer neueren Spielversion. Die Datei bleibt erhalten.", "Save from a newer game version. The file is kept."),
+            ["save.mismatch"] = ("Spielstand passt nicht zu dieser Planetenversion. Die Datei bleibt erhalten.", "Save does not match this planet version. The file is kept."),
+            ["net.invalid"] = ("Ungültige Daten vom Partner.", "Invalid data from the partner."),
+            ["net.failed"] = ("Keine Verbindung möglich.", "No connection possible."),
             // Title and pause
             ["title.tagline"] = ("Baue den ganzen Planeten ab. Wirklich den ganzen.", "Mine the whole planet. Really the whole thing."),
             ["title.start"] = ("Expedition starten", "Start expedition"),
