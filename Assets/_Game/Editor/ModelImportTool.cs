@@ -96,7 +96,9 @@ namespace PlanetHarvest.Editor
             // Alien tech (Tools/Blender/alien/models_alien_tech.py)
             "AlienTool_ResonanceFork", "AlienTool_PlasmaLash", "AlienTool_GravityGrapple", "AlienTool_PhaseSplitter",
             "AlienTool_NaniteHive", "AlienTool_SingularityLauncher",
-            "AlienVehicle_DriftCollector", "AlienVehicle_CrystalCrawler", "AlienVehicle_Leviathan", "GravLift_Anchor"
+            "AlienVehicle_DriftCollector", "AlienVehicle_CrystalCrawler", "AlienVehicle_Leviathan", "GravLift_Anchor",
+            // Buildings wave (Tools/Blender/buildings/models_buildings.py)
+            "Machine_AreaSweeper"
         };
         private static readonly string[] MoreContainers = { "Container_GoldVault", "Container_HeavyDuty", "Container_StasisRing", "Container_CoreField" };
         private static readonly string[] Props =

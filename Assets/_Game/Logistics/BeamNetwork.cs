@@ -656,13 +656,32 @@ namespace PlanetHarvest.Logistics
             if (!HasHopper)
             {
                 if (lines.Count >= Math.Max(1, PortCount) + endpoints.Count) return result.Reject("place.maxChains");
-                return result;
+                return HeightRule(result, PlaceableKind.BeamHopper);
             }
             if (TotalMasts >= Settings.MaximumMasts) return result.Reject("place.maxMasts");
             float distance = Vector3.Distance(LastFoot, result.Pose.position);
             if (distance > NextRange) return result.Reject("place.tooFar", distance);
             if (distance < Settings.MinimumSpacing) return result.Reject("place.tooClose");
-            return result;
+            return HeightRule(result, PlaceableKind.TractorMast);
+        }
+
+        /// <summary>
+        /// Height limit (rule 7) of a new or moved hopper or mast: no corner of its footprint box up to its body height above
+        /// the built tower's top (<see cref="EarthElevator.TopRadius"/>; 0 = unknown, no limit). Standing nodes are never
+        /// re-checked (grandfathered).
+        /// </summary>
+        private PlacementResult HeightRule(PlacementResult result, PlaceableKind kind)
+        {
+            float top = elevator ? elevator.TopRadius : 0;
+            if (!result.Valid || !(top > 0)) return result;
+            var footprint = placement.Catalog.Footprint(kind);
+            var frame = planet.transform;
+            Vector3 centre = frame.InverseTransformPoint(result.Pose.position);
+            Quaternion rotation = Quaternion.Inverse(frame.rotation) * result.Pose.rotation;
+            Vector2 half = footprint.Size * .5f;
+            string reason = Construction.ModuleRules.TooHigh(centre, rotation, new Vector3(-half.x, 0, -half.y),
+                new Vector3(half.x, footprint.BodyHeight, half.y), top, out object over);
+            return reason != null ? result.Reject(reason, over) : result;
         }
 
         /// <summary>
@@ -694,7 +713,7 @@ namespace PlanetHarvest.Logistics
                 if (distance > RangeOf(ownTier)) return result.Reject("place.tooFar", distance);
                 if (distance < Settings.MinimumSpacing) return result.Reject("place.tooClose");
             }
-            return result;
+            return HeightRule(result, !ruleInsert && ruleIndex == 0 ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast);
         }
 
         private PlacementResult EvaluateNode(in PlacementRequest request, BeamLine line, int index, bool insert, Transform ignored)
@@ -702,7 +721,8 @@ namespace PlanetHarvest.Logistics
             ruleLine = line;
             ruleIndex = index;
             ruleInsert = insert;
-            try { return placement.Evaluate(request, nodeRule, ignored); }
+            // Decks of the construction kit count as ground for hoppers and masts (Placement.BuildGround).
+            try { return placement.Evaluate(request, nodeRule, ignored, true, true); }
             finally { ruleLine = null; }
         }
 
@@ -724,7 +744,7 @@ namespace PlanetHarvest.Logistics
                     return PlacementResult.Invalid("place.blocked");
                 request.InAir = true;
             }
-            return placement.Evaluate(request, chainRule);
+            return placement.Evaluate(request, chainRule, null, true, true);
         }
 
         /// <summary>
@@ -1401,7 +1421,8 @@ namespace PlanetHarvest.Logistics
                     foreach (Vector2 sample in points)
                     {
                         Vector3 origin = foot + rotation * new Vector3(sample.x, lift, sample.y);
-                        if (placement.Ground.Cast(origin, -up, lift + step, out float distance, out _))
+                        // Decks of the construction kit carry like terrain (BuildGround): a node on a deck never sinks.
+                        if (placement.BuildGround.Cast(origin, -up, lift + step, out float distance, out _))
                             step = Mathf.Min(step, Mathf.Max(0, distance - lift + footprint.Sink));
                     }
                     if (step < .0001f) { line.FallSpeeds[i] = 0; continue; }

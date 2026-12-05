@@ -107,6 +107,8 @@ namespace PlanetHarvest.UI
             rebinding = null;
             action.Enable();
             Settings.bindings = player.Actions.SaveBindingOverridesAsJson();
+            // Key hints ("V · Bauplan öffnen") show the bound control: rebuild them after a rebind.
+            InputHints.Invalidate();
             Apply(true);
         }
 
@@ -114,6 +116,7 @@ namespace PlanetHarvest.UI
         {
             player.Actions?.RemoveAllBindingOverrides();
             Settings.bindings = string.Empty;
+            InputHints.Invalidate();
             Apply(true);
         }
 
@@ -129,7 +132,10 @@ namespace PlanetHarvest.UI
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
                 scaler.referenceResolution = ReferenceResolution / Settings.uiScale;
             if (player.Actions != null && !string.IsNullOrEmpty(Settings.bindings) && !save)
+            {
                 player.Actions.LoadBindingOverridesFromJson(Settings.bindings);
+                InputHints.Invalidate();
+            }
             Refresh();
             if (!save) return;
             try { Settings.Save(SettingsPath); }

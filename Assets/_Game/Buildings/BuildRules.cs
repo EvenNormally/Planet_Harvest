@@ -1,4 +1,5 @@
 using System;
+using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
@@ -42,6 +43,19 @@ namespace PlanetHarvest.Buildings
         /// <summary>Eye of the builder for the reach test (world); ignored when <see cref="MaxReach"/> is 0.</summary>
         public Vector3 Viewer;
         public float MaxReach;
+        /// <summary>
+        /// Standing construction modules (null = none): a building whose volume cuts into one is refused with
+        /// <c>place.blocked</c>, and sites that still hold modules are not released when their last building leaves.
+        /// Their decks are standing ground (<see cref="BuildRules.AllowedOnDeck"/>).
+        /// </summary>
+        public ModuleLedger Modules;
+        /// <summary>Highest allowed radius of a new or moved building (<see cref="HeightLimit"/>); 0 = no limit.</summary>
+        public float TopRadius;
+        /// <summary>
+        /// Scene check of a building standing on a deck (protected zones, players, vehicles, decoration; the modules
+        /// themselves are decided by the ledger): a localization key or null. Null = no such check (tests).
+        /// </summary>
+        public Func<Pose, BuildingEntry, string> DeckCheck;
     }
 
     /// <summary>Outcome of <see cref="BuildRules.Check"/>; the geometry is filled also when the check fails (ghost).</summary>
@@ -68,8 +82,12 @@ namespace PlanetHarvest.Buildings
         public float FoundationDepth;
         /// <summary>Price that would be booked (0 when moving).</summary>
         public int Price;
-        /// <summary>The ground evaluation (slope, contacts …).</summary>
+        /// <summary>The ground evaluation (slope, contacts …); empty for a building on a deck.</summary>
         public PlacementResult Placement;
+        /// <summary>The building stands on a construction deck (upright in the site frame, never loses support).</summary>
+        public bool OnDeck;
+        /// <summary>Level of that deck's top (<see cref="Foot"/> = level × <see cref="ConstructionCatalog.LevelStep"/>).</summary>
+        public int DeckLevel;
     }
 
     /// <summary>
@@ -79,7 +97,17 @@ namespace PlanetHarvest.Buildings
     /// evaluator (scene: <c>PlanetPlacement.Evaluate</c> with zones and overlap; tests: <see cref="PlacementService.Evaluate"/>).
     /// <para>Reason order: unlock (<c>place.lockedAfter</c>, argument = contracts), depot (<c>place.needsDepot</c>), limit
     /// (<c>place.limit</c>), credits (<c>place.credits</c>), site (<c>place.siteEdge</c>, <c>place.gridChanged</c>),
-    /// cells (<c>place.blocked</c>), own exit (<c>place.exitBlocked</c>), then the ground evaluator's reason.</para>
+    /// cells (<c>place.blocked</c>), own exit (<c>place.exitBlocked</c>), construction modules (<c>place.blocked</c>), then
+    /// the ground evaluator's reason (on a deck: <c>place.deckOnly</c>, <c>place.deckPartial</c>, the scene's deck check),
+    /// last the height limit (<c>place.tooHigh</c>, argument = metres over). Cells are volumes (<see cref="BuildVolumes"/>):
+    /// another building on the same cells blocks only when their height intervals overlap, so they are decided after the
+    /// foot height is known; kept-free areas block at any height.</para>
+    /// <para>Decks (plan §6): an aimed point on the top of a floor or platform of the same site (within
+    /// <see cref="DeckAimTolerance"/> of a deck level, the aimed cell or a footprint cell covered at that level) puts the
+    /// building on that deck: its whole footprint needs a floor at that one level, the foot is the level, the pose is upright
+    /// in the site frame (<c>GridPose</c> with <c>upright</c>), and there
+    /// is no ground probe, foundation or support baseline. Only <see cref="AllowedOnDeck"/> kinds may stand there. Every
+    /// other aim keeps the ground line unchanged (natural sites behave as before).</para>
     /// <para>Founding: an aimed point outside every site founds one with its origin there. Is it too close to a site for
     /// that (circles would overlap), the origin is pushed outward along the great circle from the nearest site until the
     /// circles just touch, provided the aimed point then lies in the new circle; otherwise <c>place.siteEdge</c>.</para>
@@ -96,6 +124,30 @@ namespace PlanetHarvest.Buildings
         public const int LowerAttempts = 8;
         /// <summary>A lowered foot must be at least this much lower (metres).</summary>
         public const float LowerMinimum = .05f;
+        /// <summary>An aimed point at most this far (metres) from a deck level of its site counts as aimed at that deck.</summary>
+        public const float DeckAimTolerance = .15f;
+
+        /// <summary>
+        /// Kinds that may stand on a construction deck (plan §6, rule 5): buffer store, sorter, survey station, field
+        /// teleporter, robot depot, pump hub and hangar. The workshop (vehicle exit, heavy deliveries) stays on natural
+        /// ground; robots, the water pump and heavy vehicles are devices with their own ground rules.
+        /// </summary>
+        public static bool AllowedOnDeck(BuildingKind kind)
+        {
+            switch (kind)
+            {
+                case BuildingKind.Buffer:
+                case BuildingKind.Sorter:
+                case BuildingKind.Survey:
+                case BuildingKind.Teleporter:
+                case BuildingKind.Depot:
+                case BuildingKind.PumpHub:
+                case BuildingKind.Hangar:
+                    return true;
+                default:
+                    return false;
+            }
+        }
 
         // ------------------------------------------------------------------ catalogue rules (also devices)
 
@@ -180,28 +232,122 @@ namespace PlanetHarvest.Buildings
                 siteReason = "place.siteEdge";
             if (siteReason == null && query.HasExpected && address != query.Expected) siteReason = "place.gridChanged";
 
-            // Cells: other buildings and their kept-free areas; then the own exit.
+            // Ground: an aimed deck of the construction kit (foot = its level, upright pose), else the ground line through
+            // the footprint centre (unchanged for natural ground).
+            float aimHeight = SurfaceGrid.HeightAbovePlane(site, query.Aim);
+            string groundReason;
+            object groundArgument = null;
+            if (!check.FoundsSite && AimedDeck(world.Modules, site, address, entry.Cells, query.Aim, aimHeight, out int deckLevel))
+                groundReason = EvaluateDeck(entry, site, address, deckLevel, world, ref check);
+            else
+                groundReason = EvaluateGround(entry, site, address, aimHeight, world, evaluate, ref check, out groundArgument);
+
+            // Cells, now that the foot is known: other buildings by volume and their kept-free areas (a full column); then
+            // the own exit (other buildings in it at any height); then the construction modules (a deck the building stands
+            // on only touches its volume).
             string cellReason = null;
             if (siteReason == null && !check.FoundsSite)
             {
                 RectInt cells = SurfaceGrid.Cells(address, entry.Cells);
-                if (ledger.Overlapping(address.Site, cells, query.MovingId, true) != null) cellReason = "place.blocked";
+                BuildVolumes.Interval(entry.Kind, check.Foot, out float bottom, out float top);
+                if (ledger.Overlapping(address.Site, cells, bottom, top, query.MovingId, true) != null) cellReason = "place.blocked";
                 else if (entry.HasReserved &&
                          ledger.Overlapping(address.Site, BuildingCatalog.ReservedCells(entry.Kind, address), query.MovingId, false) != null)
                     cellReason = "place.exitBlocked";
+                else if (world.Modules != null && world.Modules.OverlapsBox(address.Site, cells, bottom, top, 0))
+                    cellReason = "place.blocked";
             }
-
-            // Ground along the ground line through the footprint centre.
-            string groundReason = EvaluateGround(entry, site, address, SurfaceGrid.HeightAbovePlane(site, query.Aim), world, evaluate,
-                ref check, out object groundArgument);
 
             if (reason == null && siteReason != null) { reason = siteReason; argument = null; }
             if (reason == null && cellReason != null) { reason = cellReason; argument = null; }
             if (reason == null && groundReason != null) { reason = groundReason; argument = groundArgument; }
+            // Height limit (rule 7): no corner of the new or moved building above the limit; standing ones are grandfathered.
+            if (reason == null && check.HasPose && world.TopRadius > 0)
+            {
+                string high = TooHigh(entry, check.Pose, world, out object over);
+                if (high != null) { reason = high; argument = over; }
+            }
             check.Valid = reason == null;
             check.Reason = reason;
             check.Argument = argument;
             return check;
+        }
+
+        /// <summary>
+        /// <c>place.tooHigh</c> (argument = metres over, one decimal) when a corner of the building's box at a world pose
+        /// (footprint centre at the foot) lies above <see cref="BuildWorld.TopRadius"/>; null otherwise.
+        /// </summary>
+        public static string TooHigh(BuildingEntry entry, Pose pose, in BuildWorld world, out object argument)
+        {
+            argument = null;
+            if (entry == null || !(world.TopRadius > 0)) return null;
+            Matrix4x4 toLocal = world.PlanetToWorld.inverse;
+            Vector3 centre = toLocal.MultiplyPoint3x4(pose.position);
+            Vector3 forward = toLocal.MultiplyVector(pose.rotation * Vector3.forward);
+            Vector3 up = toLocal.MultiplyVector(pose.rotation * Vector3.up);
+            if (forward.sqrMagnitude < 1e-12f || up.sqrMagnitude < 1e-12f) return null;
+            Quaternion rotation = Quaternion.LookRotation(forward, up);
+            float halfX = entry.Cells.x * SurfaceGrid.CellSize * .5f, halfZ = entry.Cells.y * SurfaceGrid.CellSize * .5f;
+            return ModuleRules.TooHigh(centre, rotation, new Vector3(-halfX, 0, -halfZ),
+                new Vector3(halfX, BuildingModels.BodyHeight(entry.Kind), halfZ), world.TopRadius, out argument);
+        }
+
+        /// <summary>
+        /// The deck level an aimed point rests on: a floor or platform level of the site within <see cref="DeckAimTolerance"/>
+        /// of the aimed height whose floor covers the aimed cell or a cell of the footprint (nearest level wins).
+        /// </summary>
+        private static bool AimedDeck(ModuleLedger modules, in BuildSite site, GridAddress address, Vector2Int size, Vector3 aim,
+            float aimHeight, out int level)
+        {
+            level = 0;
+            if (modules == null || modules.Count == 0) return false;
+            int levels = modules.DeckLevelCount(site.Id);
+            if (levels == 0) return false;
+            RectInt cells = SurfaceGrid.Cells(address, size);
+            Vector2Int aimCell = SurfaceGrid.CellOf(site, aim);
+            float best = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < levels; i++)
+            {
+                int candidate = modules.DeckLevel(site.Id, i);
+                float gap = Mathf.Abs(aimHeight - candidate * ConstructionCatalog.LevelStep);
+                if (gap > DeckAimTolerance || gap >= best) continue;
+                if (modules.FloorAt(site.Id, aimCell, candidate) == 0 && !AnyFloor(modules, site.Id, cells, candidate)) continue;
+                best = gap;
+                level = candidate;
+                found = true;
+            }
+            return found;
+        }
+
+        private static bool AnyFloor(ModuleLedger modules, int site, RectInt cells, int level)
+        {
+            for (int y = cells.yMin; y < cells.yMax; y++)
+            for (int x = cells.xMin; x < cells.xMax; x++)
+                if (modules.FloorAt(site, new Vector2Int(x, y), level) != 0) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A building on deck <paramref name="level"/>: foot at the level, upright pose, no foundation. Returns
+        /// <c>place.deckOnly</c> for kinds that need natural ground, <c>place.deckPartial</c> when a footprint cell lacks a
+        /// floor at that level, <c>place.reach</c> beyond the builder's reach, else the scene's deck check (or null).
+        /// </summary>
+        private static string EvaluateDeck(BuildingEntry entry, in BuildSite site, GridAddress address, int level, in BuildWorld world,
+            ref BuildCheck check)
+        {
+            float foot = level * ConstructionCatalog.LevelStep;
+            check.Foot = foot;
+            check.Pose = GridPose(site, address, entry.Cells, foot, world.PlanetToWorld, true);
+            check.HasPose = true;
+            check.FoundationDepth = 0;
+            check.OnDeck = true;
+            check.DeckLevel = level;
+            if (!AllowedOnDeck(entry.Kind)) return "place.deckOnly";
+            if (!world.Modules.FloorCovers(site.Id, SurfaceGrid.Cells(address, entry.Cells), level)) return "place.deckPartial";
+            if (world.MaxReach > 0 && Vector3.Distance(world.Viewer, check.Pose.position) > world.MaxReach + entry.Footprint.Reach * .5f)
+                return "place.reach";
+            return world.DeckCheck?.Invoke(check.Pose, entry);
         }
 
         private static BuildCheck Fail(BuildCheck check, string reason, object argument = null)
@@ -278,12 +424,27 @@ namespace PlanetHarvest.Buildings
             return new Pose(world, PlacementService.Frame(world, centre, forward, 0));
         }
 
-        /// <summary>Pose of a standing building (world); false when its site is missing.</summary>
+        /// <summary>
+        /// Canonical pose with a switch for buildings on a deck: <paramref name="upright"/> stands the building upright to the
+        /// site plane (up = site up, the deck it stands on is flat in that frame); otherwise the radial pose of the overload
+        /// without the switch (natural ground, old saves).
+        /// </summary>
+        public static Pose GridPose(in BuildSite site, GridAddress address, Vector2Int cells, float foot, Matrix4x4 planetToWorld,
+            bool upright)
+        {
+            if (!upright) return GridPose(site, address, cells, foot, planetToWorld);
+            Vector3 world = planetToWorld.MultiplyPoint3x4(SurfaceGrid.Centre(site, address, cells, foot));
+            Vector3 forward = planetToWorld.MultiplyVector(SurfaceGrid.Forward(site, address.Turns));
+            Vector3 up = planetToWorld.MultiplyVector(site.Up);
+            return new Pose(world, Quaternion.LookRotation(forward, up));
+        }
+
+        /// <summary>Pose of a standing building (world; upright when on a deck); false when its site is missing.</summary>
         public static bool TryPose(Building building, BuildSites sites, Matrix4x4 planetToWorld, out Pose pose)
         {
             pose = default;
             if (building == null || sites == null || !sites.TryGet(building.Address.Site, out var site)) return false;
-            pose = GridPose(site, building.Address, building.Cells, building.Foot, planetToWorld);
+            pose = GridPose(site, building.Address, building.Cells, building.Foot, planetToWorld, building.OnDeck);
             return true;
         }
 
@@ -312,19 +473,36 @@ namespace PlanetHarvest.Buildings
                 hasSite = true;
                 return null;
             }
-            var result = sites.Plan(aim, siteDirection, out site);
+            var result = PlanSite(sites, aim, siteDirection, out site, out hasSite);
             if (result == SiteFounding.Founded)
             {
-                founds = hasSite = true;
+                founds = true;
                 return null;
             }
-            if (result == SiteFounding.Overlaps && TryShift(sites, aim, siteDirection, out site))
-            {
-                founds = hasSite = true;
-                return null;
-            }
-            hasSite = SurfaceGrid.TryCreateSite(-1, aim, siteDirection, out site);
             return result == SiteFounding.Invalid ? "place.noGround" : "place.siteEdge";
+        }
+
+        /// <summary>
+        /// Plans a new site for an aimed point outside every site (shared with <see cref="ModuleRules"/>): origin at the
+        /// point, or pushed outward until the circles touch (<see cref="TryShift"/>). Returns
+        /// <see cref="SiteFounding.Founded"/> with the planned site, otherwise the reason of <see cref="BuildSites.Plan"/>
+        /// and a display-only site at the point (id -1; <paramref name="hasSite"/> false if not even that can be formed).
+        /// </summary>
+        internal static SiteFounding PlanSite(BuildSites sites, Vector3 aim, Vector3 direction, out BuildSite site, out bool hasSite)
+        {
+            var result = sites.Plan(aim, direction, out site);
+            if (result == SiteFounding.Founded)
+            {
+                hasSite = true;
+                return result;
+            }
+            if (result == SiteFounding.Overlaps && TryShift(sites, aim, direction, out site))
+            {
+                hasSite = true;
+                return SiteFounding.Founded;
+            }
+            hasSite = SurfaceGrid.TryCreateSite(-1, aim, direction, out site);
+            return result;
         }
 
         private static Vector3 SiteDirection(Vector3 aim, Vector3 direction)
@@ -339,7 +517,7 @@ namespace PlanetHarvest.Buildings
         /// distance from the centre) to the smallest shift at which the circles no longer overlap; true if the aimed point
         /// lies in the planned circle. Deterministic (fixed doubling and 40 bisection steps).
         /// </summary>
-        private static bool TryShift(BuildSites sites, Vector3 aim, Vector3 direction, out BuildSite planned)
+        internal static bool TryShift(BuildSites sites, Vector3 aim, Vector3 direction, out BuildSite planned)
         {
             planned = default;
             if (!SurfaceGrid.TryCreateSite(sites.NextId, aim, direction, out var atAim)) return false;
@@ -401,28 +579,41 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>Founds the planned site of a check; false (nothing changed) if the result would differ.</summary>
-        private static bool FoundPlanned(BuildSites sites, in BuildCheck check)
+        private static bool FoundPlanned(BuildSites sites, in BuildCheck check) => FoundPlanned(sites, check.Site, check.SiteDirection);
+
+        /// <summary>
+        /// Founds a planned site (shared with <see cref="ModuleRules"/>); false (nothing changed) if the founded site would
+        /// differ from <paramref name="planned"/> (id, origin or tangent).
+        /// </summary>
+        internal static bool FoundPlanned(BuildSites sites, in BuildSite planned, Vector3 direction)
         {
-            if (sites.Found(check.Site.Origin, check.SiteDirection, out var founded) != SiteFounding.Founded) return false;
-            if (founded.Id == check.Site.Id && founded.Origin == check.Site.Origin && founded.Tangent == check.Site.Tangent) return true;
+            if (sites.Found(planned.Origin, direction, out var founded) != SiteFounding.Founded) return false;
+            if (founded.Id == planned.Id && founded.Origin == planned.Origin && founded.Tangent == planned.Tangent) return true;
             sites.Remove(founded.Id);
             return false;
         }
 
-        /// <summary>Removes a site (never site 0) once no building stands on it.</summary>
-        private static void ReleaseSite(BuildingLedger ledger, BuildSites sites, int site)
+        /// <summary>True while a site holds a building or a construction module (<paramref name="modules"/> null = none).</summary>
+        public static bool SiteUsed(int site, BuildingLedger ledger, ModuleLedger modules) =>
+            (ledger != null && ledger.CountInSite(site) > 0) || ModuleRules.SiteInUse(site, modules);
+
+        /// <summary>Removes a site (never site 0) once neither a building nor a construction module stands on it.</summary>
+        internal static void ReleaseSite(BuildingLedger ledger, BuildSites sites, int site, ModuleLedger modules)
         {
-            if (site != 0 && ledger.CountInSite(site) == 0) sites.Remove(site);
+            if (sites != null && site != 0 && !SiteUsed(site, ledger, modules)) sites.Remove(site);
         }
 
-        /// <summary>Removes every site other than 0 without buildings (after loading older or foreign data).</summary>
-        public static int PruneSites(BuildingLedger ledger, BuildSites sites)
+        /// <summary>
+        /// Removes every site other than 0 without buildings and without construction modules (after loading older or
+        /// foreign data). <paramref name="modules"/> null = no modules.
+        /// </summary>
+        public static int PruneSites(BuildingLedger ledger, BuildSites sites, ModuleLedger modules = null)
         {
             int removed = 0;
             for (int i = sites.Count - 1; i >= 0; i--)
             {
                 int id = sites[i].Id;
-                if (id != 0 && ledger.CountInSite(id) == 0 && sites.Remove(id)) removed++;
+                if (id != 0 && !SiteUsed(id, ledger, modules) && sites.Remove(id)) removed++;
             }
             return removed;
         }
@@ -457,13 +648,31 @@ namespace PlanetHarvest.Buildings
                 return 0;
             }
             var entry = BuildingCatalog.Get(query.Kind);
-            ulong baseline = support != null ? SupportCheck.Baseline(entry.Footprint, check.Pose, support) : 0;
-            return ledger.Add(query.Kind, check.Address, check.Foot, check.FoundationDepth, baseline).Id;
+            // A deck carries for good (no support baseline); natural ground keeps its baseline as before.
+            ulong baseline = support != null && !check.OnDeck ? SupportCheck.Baseline(entry.Footprint, check.Pose, support) : 0;
+            return ledger.Add(query.Kind, check.Address, check.Foot, check.FoundationDepth, baseline, check.OnDeck, check.DeckLevel).Id;
+        }
+
+        /// <summary>
+        /// Query that places a standing building again at its own address with the catalogue footprint (absolute turns,
+        /// the address is expected back): <see cref="Move"/> with it rebuilds a legacy workshop in place or refuses.
+        /// </summary>
+        public static BuildQuery InPlace(Building building, in BuildSite site)
+        {
+            if (building == null) throw new ArgumentNullException(nameof(building));
+            var entry = BuildingCatalog.Get(building.Kind);
+            return new BuildQuery
+            {
+                Kind = building.Kind, Aim = SurfaceGrid.FrontCentre(site, building.Address, entry.Cells, building.Foot),
+                Turns = building.Address.Turns, MovingId = building.Id, HasExpected = true, Expected = building.Address
+            };
         }
 
         /// <summary>
         /// Moves a standing building (free): content, level and flags stay, its old cells do not count as occupied. Founds
-        /// a site if needed and releases the old one when it becomes empty. Clears the moving mark on success.
+        /// a site if needed and releases the old one when neither a building nor a module of <see cref="BuildWorld.Modules"/>
+        /// remains there. Clears the moving mark on success. A legacy workshop (<see cref="BuildingFlags.LegacyWorkshop"/>)
+        /// is placed with the catalogue footprint and loses the flag; the building stands on the ground afterwards.
         /// </summary>
         public static bool Move(int id, in BuildQuery query, BuildingLedger ledger, BuildSites sites, in BuildWorld world,
             Func<PlacementRequest, PlacementResult> evaluate, IPlacementGround support, out BuildCheck check)
@@ -485,19 +694,22 @@ namespace PlanetHarvest.Buildings
                 return false;
             }
             int oldSite = building.Address.Site;
-            ulong baseline = support != null ? SupportCheck.Baseline(building.Entry.Footprint, check.Pose, support) : 0;
-            ledger.Relocate(building, check.Address, check.Foot, check.FoundationDepth, baseline);
+            ulong baseline = support != null && !check.OnDeck ? SupportCheck.Baseline(building.Entry.Footprint, check.Pose, support) : 0;
+            // Check placed the catalogue footprint on the ground or a deck: the legacy flag and the old deck state go with
+            // the old place, the new deck state comes from the check.
+            ledger.Relocate(building, check.Address, check.Foot, check.FoundationDepth, baseline, check.OnDeck, check.DeckLevel, true);
             building.Moving = false;
-            if (oldSite != check.Address.Site) ReleaseSite(ledger, sites, oldSite);
+            if (oldSite != check.Address.Site) ReleaseSite(ledger, sites, oldSite, world.Modules);
             return true;
         }
 
         /// <summary>
         /// Dismantles a building: its whole content goes into <paramref name="catcher"/> (all or nothing), 100 % of the
-        /// invested credits are refunded, and its site disappears with its last building (never site 0).
+        /// invested credits are refunded, and its site disappears with its last building (never site 0, never while it
+        /// holds construction <paramref name="modules"/>).
         /// </summary>
         public static bool Remove(int id, BuildingLedger ledger, BuildSites sites, EarthFreight wallet, HarvestInventory catcher,
-            out int refund, out string reason)
+            out int refund, out string reason, ModuleLedger modules = null)
         {
             refund = 0;
             reason = null;
@@ -509,17 +721,17 @@ namespace PlanetHarvest.Buildings
                 reason = "building.catchFull";
                 return false;
             }
-            Finish(building, ledger, sites, wallet, out refund);
+            Finish(building, ledger, sites, wallet, modules, out refund);
             return true;
         }
 
         /// <summary>
         /// Dismantles a building like plan §3.4: the content goes into the backpack, what does not fit into a salvage
         /// capsule at <paramref name="capsulePosition"/> (planet-local). Refused (nothing changes) when a rest would remain
-        /// and no capsule can be dropped there.
+        /// and no capsule can be dropped there. The site stays while it holds construction <paramref name="modules"/>.
         /// </summary>
         public static bool Remove(int id, BuildingLedger ledger, BuildSites sites, EarthFreight wallet, HarvestInventory pack,
-            SalvageCapsules capsules, Vector3 capsulePosition, out int refund, out string reason)
+            SalvageCapsules capsules, Vector3 capsulePosition, out int refund, out string reason, ModuleLedger modules = null)
         {
             refund = 0;
             reason = null;
@@ -545,17 +757,18 @@ namespace PlanetHarvest.Buildings
                     return false;
                 }
             }
-            Finish(building, ledger, sites, wallet, out refund);
+            Finish(building, ledger, sites, wallet, modules, out refund);
             return true;
         }
 
-        private static void Finish(Building building, BuildingLedger ledger, BuildSites sites, EarthFreight wallet, out int refund)
+        private static void Finish(Building building, BuildingLedger ledger, BuildSites sites, EarthFreight wallet, ModuleLedger modules,
+            out int refund)
         {
             refund = building.Entry.Invested(building.Level);
             wallet?.Refund(refund);
             int site = building.Address.Site;
             ledger.Remove(building.Id);
-            ReleaseSite(ledger, sites, site);
+            ReleaseSite(ledger, sites, site, modules);
         }
 
         /// <summary>Why a building cannot be raised to its next level (key; argument fills it), or null.</summary>
@@ -617,14 +830,22 @@ namespace PlanetHarvest.Buildings
                 reason = "place.invalid";
                 return false;
             }
+            // A building on a deck never loses support, so there is nothing to lower it to.
+            if (building.OnDeck)
+            {
+                reason = "building.lowerNone";
+                return false;
+            }
             var entry = building.Entry;
+            // Its own footprint (a legacy workshop keeps its old cells until it is converted).
+            Vector2Int footprint = building.Cells;
             Matrix4x4 toWorld = world.PlanetToWorld, toLocal = toWorld.inverse;
             float start = building.Foot + .5f;
             for (int attempt = 0; attempt < LowerAttempts; attempt++)
             {
                 float depth = building.Foot - start + LowerDepth;
                 if (!(depth > 0)) break;
-                SurfaceGrid.GroundLine(site, building.Address, entry.Cells, start, toWorld, out Vector3 origin, out Vector3 direction);
+                SurfaceGrid.GroundLine(site, building.Address, footprint, start, toWorld, out Vector3 origin, out Vector3 direction);
                 if (!world.Ground.Cast(origin, direction, depth, out float hit, out _)) break;
                 Vector3 target = origin + direction * hit;
                 float targetHeight = SurfaceGrid.HeightAbovePlane(site, toLocal.MultiplyPoint3x4(target));
@@ -634,7 +855,7 @@ namespace PlanetHarvest.Buildings
                     float foot = SurfaceGrid.HeightAbovePlane(site, toLocal.MultiplyPoint3x4(result.Pose.position));
                     if (foot <= building.Foot - LowerMinimum)
                     {
-                        var pose = GridPose(site, building.Address, entry.Cells, foot, toWorld);
+                        var pose = GridPose(site, building.Address, footprint, foot, toWorld);
                         ulong baseline = support != null ? SupportCheck.Baseline(entry.Footprint, pose, support) : 0;
                         ledger.Relocate(building, building.Address, foot, result.FoundationDepth, baseline);
                         return true;
@@ -656,6 +877,12 @@ namespace PlanetHarvest.Buildings
         {
             share = 1;
             var building = ledger.Find(id);
+            // A deck carries what stands on it for good (rule 5): never paused for lost support, never sinking.
+            if (building != null && building.OnDeck)
+            {
+                ledger.SetSupport(building, SupportState.Carries, 1);
+                return SupportState.Carries;
+            }
             if (building == null || ground == null || !TryPose(building, sites, planetToWorld, out var pose)) return SupportState.Carries;
             var state = SupportCheck.Check(building.Entry.Footprint, pose, ground, building.Baseline, out share);
             ledger.SetSupport(building, state, share);

@@ -69,6 +69,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 88369f7e8c8d3034d9324443dbba40c7, type: 3}
   - {fileID: 919132149155446097, guid: 499a23dc05778864ebaa9e8d0ed6ea69, type: 3}
   - {fileID: 919132149155446097, guid: 27e65e3cb57934a4cb6cf5f21986113c, type: 3}
+  - {fileID: 919132149155446097, guid: 828cd1bb44c612949ac092eca026de8b, type: 3}
   moreContainers:
   - {fileID: 919132149155446097, guid: b008dab186037c844ab06e6a3b31c7dc, type: 3}
   - {fileID: 919132149155446097, guid: 6beaf10559fb567429a1fad568bf6818, type: 3}
@@ -157,3 +158,4 @@ MonoBehaviour:
   crewController: {fileID: 9100000, guid: 93e125f8969a4d64cb2141bb71904eb2, type: 2}
   icons: {fileID: 11400000, guid: c133865e3505540429d3221354494f10, type: 2}
   coast: {fileID: 11400000, guid: 4db6dba96086aee4d9de5368d0415b58, type: 2}
+  buildings: {fileID: 11400000, guid: 86860b3ab0ecede4b9dd8500aea1f360, type: 2}

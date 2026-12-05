@@ -236,7 +236,7 @@ namespace PlanetHarvest.Machines
         public static readonly RobotSpec Sweeper = new RobotSpec(RobotClass.Sweeper,
             new[] { "sweeper.name", "sweeper.started", "sweeper.halted", "sweeper.finished", "sweeper.removed", "place.lockedAfter", "place.limit" },
             24, 24, 2, new[] { 16, 24, 32 }, new[] { 1, 2, 3 }, SweeperRate, 80, 12, 2, 2, false, 600, 5, true, new[] { 0, 2, 4 },
-            0, 60f / SweeperRate, 20, GameModel.MiningMech, PlaceableKind.Sweeper, new Vector3(3, 3.5f, 3), 2, 3, 3,
+            0, 60f / SweeperRate, 20, GameModel.AreaSweeper, PlaceableKind.Sweeper, new Vector3(3, 3.5f, 3), 2, 3, 3,
             new Color(.62f, .38f, .95f), .08f);
 
         public static readonly RobotSpec Giant = new RobotSpec(RobotClass.Giant,

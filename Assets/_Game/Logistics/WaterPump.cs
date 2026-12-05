@@ -105,6 +105,19 @@ namespace PlanetHarvest.Logistics
             Revision++;
         }
 
+        /// <summary>
+        /// Dismantles the pump (demolish mode). Only with an empty tank — the caller moves the water out first, so no
+        /// cubic metre is lost; the reservoir keeps what was drawn.
+        /// </summary>
+        public bool Unbuild()
+        {
+            if (!Built || Tank.Amount > 0) return false;
+            State = PumpState.NotBuilt;
+            timer = 0;
+            Revision++;
+            return true;
+        }
+
         public void Toggle()
         {
             if (!Built) return;

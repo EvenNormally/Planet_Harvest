@@ -30,7 +30,9 @@ namespace PlanetHarvest.Buildings
         Vehicles = 1,
         Robots = 2,
         Resources = 3,
-        Base = 4
+        Base = 4,
+        /// <summary>Construction kit (plates, stairs, walls …). No catalogue entry uses it: the modules live in Construction.ConstructionCatalog.</summary>
+        Construction = 5
     }
 
     /// <summary>How an entry is placed.</summary>
@@ -163,9 +165,13 @@ namespace PlanetHarvest.Buildings
     /// <para>Footprint limits of the grid buildings, reasoned from the existing types (<see cref="PlacementCatalog"/>):
     /// 2×2 buildings (4 m) use the generic building values (22°, 1.6 m foundation) like the teleporter pad (20°, 1.8 m);
     /// 3×3 buildings (6 m) allow 20° and 2 m, because the same slope gives a larger height difference over a wider base;
-    /// the workshop (8×10 m) allows only 15° and 2.5 m (pump value) so vehicles leave it on a level floor. Clearance is
-    /// the free space above the aimed point: 4 m for ordinary buildings, 6 m for the workshop hall, 30 m (free sky) for
-    /// the hangar and the field teleporter. All grid buildings keep their place on ground loss (pause).</para>
+    /// the walk-in workshop hall (7 × 6 cells = 14 × 12 m, <see cref="WorkshopLayout.HallCells"/>) allows only 15° and
+    /// 2 m so vehicles leave it on a level floor; it keeps a 3 × 6-cell apron (6 × 12 m) free in front of its gate on the
+    /// left (−right) side. Clearance is the free space above the aimed point: 4 m for ordinary buildings, 6 m for the
+    /// workshop hall, 30 m (free sky) for the hangar and the field teleporter. All grid buildings keep their place on
+    /// ground loss (pause).</para>
+    /// <para>Workshops saved before version 19 keep the old footprint (<see cref="LegacyWorkshopCells"/>,
+    /// <see cref="LegacyWorkshopReserved"/>) while they carry <see cref="BuildingFlags.LegacyWorkshop"/>.</para>
     /// </summary>
     public static class BuildingCatalog
     {
@@ -177,8 +183,14 @@ namespace PlanetHarvest.Buildings
         public const int GiantLimit = 6;
         /// <summary>Assumptions (not fixed by the plan): see the report of the building logic wave.</summary>
         public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 8, DepotLimit = 1, PumpHubLimit = 1;
+        /// <summary>Negative sink of the workshop: its foot lies this far above the highest ground point (metres).</summary>
+        public const float WorkshopFloorLift = -.1f;
         /// <summary>Contracts from which a second field teleporter is allowed.</summary>
         public const int SecondTeleporterContracts = 10;
+        /// <summary>Footprint of a workshop saved before version 19 (<see cref="BuildingFlags.LegacyWorkshop"/>): 4 × 5 cells.</summary>
+        public static readonly Vector2Int LegacyWorkshopCells = new Vector2Int(4, 5);
+        /// <summary>Exit of a workshop saved before version 19: 4 cells outward, 3 along its left side.</summary>
+        public static readonly Vector2Int LegacyWorkshopReserved = new Vector2Int(4, 3);
 
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
@@ -192,8 +204,10 @@ namespace PlanetHarvest.Buildings
                     new[] { 30, 120, 480 }, new[] { 1, 4, 9 }),
                 Device("mast", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
                     new[] { 40, 160, 640 }, new[] { 1, 4, 9 }),
-                Grid("workshop", BuildingKind.Workshop, BuildingCategory.Vehicles, new Vector2Int(4, 5), new Vector2Int(4, 3),
-                    15, 2.5f, 6, new[] { 120 }, new[] { 2 }),
+                // The hall is walked and driven into: its thin floor lies above the highest ground point instead of
+                // sinking into it like the solid buildings (grass and bumps would come through the floor otherwise).
+                Grid("workshop", BuildingKind.Workshop, BuildingCategory.Vehicles, new Vector2Int(7, 6), new Vector2Int(3, 6),
+                    15, 2f, 6, new[] { 120 }, new[] { 2 }, sink: WorkshopFloorLift),
                 Device("robot", BuildingCategory.Robots, new Vector2(1.4f, 1.6f), PlaceableKind.DrillRobot, GroundLoss.Floats,
                     new[] { 80 }, new[] { 3 }),
                 Grid("survey", BuildingKind.Survey, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
@@ -241,12 +255,12 @@ namespace PlanetHarvest.Buildings
 
         private static BuildingEntry Grid(string id, BuildingKind kind, BuildingCategory category, Vector2Int cells,
             Vector2Int reserved, float maxSlope, float maxFoundation, float clearance, int[] prices, int[] unlocks,
-            int[] storage = null)
+            int[] storage = null, float sink = .12f)
         {
             var size = new Vector2(cells.x * SurfaceGrid.CellSize, cells.y * SurfaceGrid.CellSize);
             var footprint = new PlacementFootprint(id, FootprintShape.Rectangle, size, maxSlope: maxSlope,
                 maxFoundation: maxFoundation, foundation: true, align: PlacementAlign.PlanetUp, clearance: clearance,
-                sink: .12f, bodyHeight: 2.5f, underground: UndergroundRule.KeepWithSupports);
+                sink: sink, bodyHeight: 2.5f, underground: UndergroundRule.KeepWithSupports);
             return new BuildingEntry(id, kind, category, BuildingPlacement.Grid, cells, size, reserved, footprint, null,
                 GroundLoss.Pauses, false, prices, unlocks, storage);
         }
@@ -321,6 +335,41 @@ namespace PlanetHarvest.Buildings
             if (entry == null || !entry.HasReserved) return new RectInt(address.Cell, Vector2Int.zero);
             return ReservedCells(address, entry.Cells, entry.Reserved);
         }
+
+        /// <summary>
+        /// Footprint of a standing building of <paramref name="kind"/> with saved <paramref name="flags"/>: the catalogue
+        /// cells, or <see cref="LegacyWorkshopCells"/> for a workshop with <see cref="BuildingFlags.LegacyWorkshop"/>.
+        /// Zero for unknown kinds.
+        /// </summary>
+        public static Vector2Int CellsOf(BuildingKind kind, BuildingFlags flags)
+        {
+            var entry = Get(kind);
+            if (entry == null) return Vector2Int.zero;
+            return IsLegacyWorkshop(kind, flags) ? LegacyWorkshopCells : entry.Cells;
+        }
+
+        /// <summary>Kept-free size (outward, along) of a standing building: the catalogue value or the legacy workshop exit.</summary>
+        public static Vector2Int ReservedOf(BuildingKind kind, BuildingFlags flags)
+        {
+            var entry = Get(kind);
+            if (entry == null) return Vector2Int.zero;
+            return IsLegacyWorkshop(kind, flags) ? LegacyWorkshopReserved : entry.Reserved;
+        }
+
+        /// <summary>
+        /// Kept-free cells of a standing building with saved <paramref name="flags"/> (legacy workshops keep their old exit);
+        /// width 0 for buildings without such an area.
+        /// </summary>
+        public static RectInt ReservedCells(BuildingKind kind, GridAddress address, BuildingFlags flags)
+        {
+            var entry = Get(kind);
+            if (entry == null || !entry.HasReserved) return new RectInt(address.Cell, Vector2Int.zero);
+            return ReservedCells(address, CellsOf(kind, flags), ReservedOf(kind, flags));
+        }
+
+        /// <summary>True for a workshop that still has the footprint of a save before version 19.</summary>
+        public static bool IsLegacyWorkshop(BuildingKind kind, BuildingFlags flags) =>
+            kind == BuildingKind.Workshop && (flags & BuildingFlags.LegacyWorkshop) != 0;
 
         /// <summary>Left-side area of <paramref name="reserved"/> (outward, along) next to a building of <paramref name="cells"/>.</summary>
         public static RectInt ReservedCells(GridAddress address, Vector2Int cells, Vector2Int reserved)

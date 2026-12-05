@@ -55,18 +55,21 @@ namespace PlanetHarvest.UI
         public BuildPanel Builds { get; private set; }
         public WorkshopScreen Garage { get; private set; }
         public DepotScreen RobotDepot { get; private set; }
+        /// <summary>Destination list of the base teleporter and the marker of the survey find (plan §5).</summary>
+        public TeleportScreen Teleports { get; private set; }
+        public SurveyMarkerView SurveyMarker { get; private set; }
         private FieldMenu displayedMenu;
         private EventSystem events;
         private float nextRefresh;
         private (int slot, MaterialId target, MaterialId bin, bool shop, int inventory, int freight,
-            MiningTool active, FieldMenu menu, int upgrades, int machine, int language, int place, int tool) last;
+            MiningTool active, FieldMenu menu, int upgrades, int machine, int language, int place, int tool, int hints) last;
         /// <summary>Crosshair parts: tinted red while the aimed rock is too hard for the tool in hand.</summary>
         private readonly System.Collections.Generic.List<Image> crosshair = new System.Collections.Generic.List<Image>(5);
         private bool crosshairLocked;
         private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
         public bool EditingAddress => menus && menus.EditingAddress;
         private bool initialized, showPerformance;
-        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue;
+        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue;
         private float sampleTime, fps;
 
         private Punch orderPunch;
@@ -291,13 +294,17 @@ namespace PlanetHarvest.UI
             Minigame = gameObject.AddComponent<MinigameView>();
             Minigame.Initialize(mining, screen);
             gameObject.AddComponent<BankMenu>().Initialize(mining, screen);
-            // Build panel (V/R3 with the build tool), workshop building screen and robot depot list (plan §3, §4.1, §5.3).
+            // Build panel (V / d-pad up on foot, key 7), workshop building screen and robot depot list (plan §3, §4.1, §5.3).
             Builds = gameObject.AddComponent<BuildPanel>();
             Builds.Initialize(mining, screen);
             Garage = gameObject.AddComponent<WorkshopScreen>();
             Garage.Initialize(mining, screen);
             RobotDepot = gameObject.AddComponent<DepotScreen>();
             RobotDepot.Initialize(mining, screen);
+            Teleports = gameObject.AddComponent<TeleportScreen>();
+            Teleports.Initialize(mining, screen);
+            SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
+            SurveyMarker.Initialize(mining, root, compass, CompassHalfWidth);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Ending = gameObject.AddComponent<EndingScreen>();
@@ -396,6 +403,19 @@ namespace PlanetHarvest.UI
                 return;
             }
             buildSeen = int.MinValue;
+            if (mining.Demolishing && displayedMenu == FieldMenu.Closed && !menuChanged)
+            {
+                // Demolish mode: the marked object, its refund or lock, and the two controls.
+                int signature = unchecked((mining.DemolishRevision * 31 + Localization.Revision) * 31 + InputHints.Revision);
+                if (signature != demolishSeen)
+                {
+                    demolishSeen = signature;
+                    hint.text = DemolishHud.Compose(mining.DemolishAim);
+                }
+                initialized = false;
+                return;
+            }
+            demolishSeen = int.MinValue;
             int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
@@ -403,7 +423,7 @@ namespace PlanetHarvest.UI
                 AimSignature(mining.Fleet && mining.Fleet.RobotOrNull(mining.AimedGiant) != null ? -300000 - mining.AimedGiant * 50000 - mining.Fleet.Robot(mining.AimedGiant).Revision % 50000
                     : mining.AimedRobot ? mining.AimedRobot.Robot.Revision : mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
                     : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1), Localization.Revision, place,
-                ToolSignature());
+                ToolSignature(), InputHints.Revision);
             if (initialized && last.Equals(state)) return;
             last = state;
             initialized = true;
@@ -473,7 +493,9 @@ namespace PlanetHarvest.UI
             if (mining.AtHopper)
             {
                 var line = mining.AimedHopper;
-                if (line == null || line.Port <= 0) return Localization.Text("hint.hopperNoPort");
+                if (line == null || !line.HasTarget) return Localization.Text("hint.hopperNoPort");
+                // A chain into a buffer store or sorter takes whatever that building takes.
+                if (line.Port <= 0) return Localization.Text(line.Chain.Hopper.Free < unit ? "hint.hopperFull" : "hint.hopperLoad");
                 var material = mining.Beams.PortMaterial(line.Port);
                 return line.Chain.Hopper.Free < unit ? Localization.Text("hint.hopperFull")
                     : Localization.Format("hint.hopperLoadMaterial", material.Name(), pack.AmountOf(material) / unit);
@@ -499,8 +521,13 @@ namespace PlanetHarvest.UI
                 return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) + "\n" + TargetLine()
                     : Localization.Text("hint.equipTool");
             if (mining.Location == Station.CrewLocation.Station) return Localization.Text("teleport.aboard");
-            return Localization.Text("hint.default");
+            // "V · Bauplan öffnen" with the control really bound (d-pad up on a gamepad, a rebound key); the line is
+            // rebuilt only when the language or InputHints.Revision changes (state tuple above).
+            return Localization.Format("hint.default", InputHints.Chip(BuildPlanAction));
         }
+
+        /// <summary>The field action that opens the build plan (Player/OpenBuildPanel, V / d-pad up).</summary>
+        public const string BuildPlanAction = "Player/OpenBuildPanel";
 
         /// <summary>
         /// First purchase of the guidance: the cheapest tool stage (hand drill stage 1 at the start, Plan 3.3); only when
@@ -899,8 +926,11 @@ namespace PlanetHarvest.UI
                     var kind = (global::PlanetHarvest.Vehicles.VehicleKind)i;
                     if (!bay.OrderOpen(kind)) continue;
                     string vehicle = global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name;
-                    text.Append('\n').Append(bay.OrderWaiting(kind) ? Localization.Format("vehicle.exitBlocked", vehicle)
-                        : Localization.Format("vehicle.building", bay.OrderRemaining(kind).ToString("0.0")));
+                    // The order's own state: waiting for its place, in the bay, drones assembling, place blocked.
+                    string state = bay.OrderStatusKey(kind);
+                    text.Append('\n').Append(vehicle).Append(" · ").Append(state != null ? Localization.Text(state) : string.Empty);
+                    if (!bay.OrderWaiting(kind) && !bay.OrderQueued(kind))
+                        text.Append(" · ").Append(Mathf.CeilToInt(bay.OrderRemaining(kind))).Append(" s");
                 }
             }
             if (!string.IsNullOrEmpty(aimed.UseKey)) text.Append('\n').Append(Localization.Format(aimed.UseKey, name));

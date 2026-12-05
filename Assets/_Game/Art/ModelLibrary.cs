@@ -18,7 +18,9 @@ namespace PlanetHarvest.Art
         SpaceStation, TeleportPad, FoundationBlock,
         // Alien tech (Tools/Blender/alien, 02.12.2026): hand tools 6–11, vehicles 4–6, grav lift anchor.
         AlienResonanceFork, AlienPlasmaLash, AlienGravityGrapple, AlienPhaseSplitter, AlienNaniteHive, AlienSingularityLauncher,
-        AlienDriftCollector, AlienCrystalCrawler, AlienLeviathan, GravLiftAnchor
+        AlienDriftCollector, AlienCrystalCrawler, AlienLeviathan, GravLiftAnchor,
+        // Buildings wave (Tools/Blender/buildings, 04.12.2026): the area sweeper with its own silhouette.
+        AreaSweeper
     }
 
     /// <summary>
@@ -75,6 +77,11 @@ namespace PlanetHarvest.Art
         [Tooltip("Küstenstädte (Hafen, Schleusen, Hochstadt) nach Modellname.")]
         [SerializeField] private CoastModelSet coast;
         public CoastModelSet Coast => coast;
+
+        [Tooltip("Gebäude und Konstruktionsbausatz nach Modellname (Editor/BuildingModelImport).")]
+        [SerializeField] private BuildingModelSet buildings;
+        /// <summary>Building and construction kit models; null until imported (every user has a primitive fallback).</summary>
+        public BuildingModelSet Buildings => buildings;
 
         public RuntimeAnimatorController CrewController => crewController;
         public UI.IconLibrary Icons => icons;
@@ -185,7 +192,12 @@ namespace PlanetHarvest.Art
             var instance = Instantiate(prefab, parent, false);
             instance.name = prefab.name;
             if (!keepColliders)
-                foreach (var collider in instance.GetComponentsInChildren<Collider>()) Destroy(collider);
+                foreach (var collider in instance.GetComponentsInChildren<Collider>())
+                {
+                    // Edit mode (icon baker, tests) has no deferred Destroy.
+                    if (Application.isPlaying) Destroy(collider);
+                    else DestroyImmediate(collider);
+                }
             // Final exports have one submesh per colour material: every slot gets the vertex-colour finish,
             // glow slots keep their light through the emissive variant, see-through field slots keep their veil.
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())

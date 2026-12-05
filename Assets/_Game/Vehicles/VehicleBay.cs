@@ -152,6 +152,22 @@ namespace PlanetHarvest.Vehicles
         public int orderPaid;
         /// <summary>Optional: the order came from the station bank and delivers at the base parking site.</summary>
         public bool orderAtBase;
+        /// <summary>Version 19 (optional): building id of the workshop that builds the order; 0 = base (bank) or none.</summary>
+        public int orderWorkshop;
+        /// <summary>
+        /// Version 19 (optional): total seconds of the order (progress = 1 − <see cref="orderSeconds"/> / total), at most
+        /// <see cref="VehicleOrders.MaxTotalSeconds"/>; 0 = not known (older orders, which keep the short build times).
+        /// </summary>
+        public float orderTotal;
+        /// <summary>Version 19 (optional): the assembly place of the order is fixed (<see cref="orderPosition"/>, <see cref="orderRotation"/>).</summary>
+        public bool orderPlaced;
+        /// <summary>Version 19 (optional): position of the assembly place while <see cref="orderPlaced"/> (same frame as <see cref="position"/>).</summary>
+        public Vector3 orderPosition;
+        /// <summary>
+        /// Version 19 (optional): rotation of the assembly place while <see cref="orderPlaced"/>. A missing value arrives as
+        /// (0, 0, 0, 0), which is never a valid pose: such an order counts as not placed.
+        /// </summary>
+        public Quaternion orderRotation;
         /// <summary>Set by <see cref="VehicleBay.MigrateFromV16"/>: the host checks the new track footprint after loading.</summary>
         [NonSerialized] public bool migrated;
     }
@@ -174,7 +190,7 @@ namespace PlanetHarvest.Vehicles
         {
             new VehicleSpec("HoverBike", "Schwebe-Bike · 2,6× Tempo", 150, 2, 2.6f, GameModel.HoverBike).With(VehicleKind.HoverBike),
             new VehicleSpec("HoverHauler", "Schwerer Schwebe-Transporter · 2× Tempo", 420, 10, 2f, GameModel.HoverHauler,
-                VehicleDig.None, 1500, new Vector3(1.6f, 1.2f, 2.6f), 0, 0, 0).With(VehicleKind.HoverHauler),
+                VehicleDig.None, 1500, new Vector3(3.3f, 1.9f, 6.3f), 0, 0, 0).With(VehicleKind.HoverHauler),
             new VehicleSpec("Riesenbohrer", "Tunnelbohrer · 1500 m³",
                 900, 5, 1, GameModel.DrillTank, VehicleDig.Tunnel, 1500, new Vector3(5.5f, 4.5f, 10f), 6, 2.5f, 4).With(VehicleKind.GiantDrill),
             new VehicleSpec("Schaufelradbagger", "Tagebau-Bagger · 6000 m³",
@@ -246,6 +262,26 @@ namespace PlanetHarvest.Vehicles
         /// </summary>
         public Func<VehicleKind, Planets.Placement.PlacementResult> DeliverySite { get; set; }
 
+        /// <summary>
+        /// Host: place of a workshop order at workshop building <c>id</c> — the bay pose inside the hall for small
+        /// vehicles, the first free assembly zone in front of it for heavy ones. Only a valid result starts the build;
+        /// its reason names why the order still waits. Set by the building registry.
+        /// </summary>
+        public Func<VehicleKind, int, Planets.Placement.PlacementResult> AssemblySite { get; set; }
+        /// <summary>Host: the place of a finished workshop order can be released (no player stands inside, nothing parks there).</summary>
+        public Func<VehicleKind, int, Pose, bool> AssemblyClear { get; set; }
+        /// <summary>Host: workshop building <c>id</c> still stands and works (not removed, not being moved).</summary>
+        public Func<int, bool> WorkshopExists { get; set; }
+        /// <summary>
+        /// A collider that carries parked hover vehicles (hall floor of a workshop, a construction deck): a vehicle
+        /// standing on one is not settled onto the terrain below.
+        /// </summary>
+        public Func<Collider, bool> Structure { get; set; }
+        /// <summary>Picture of the workshop orders being built (bay, drone assembly); same on host and guest.</summary>
+        public AssemblyView Assembly { get; private set; }
+        private readonly float[] placeRetry = new float[Catalog.Length];
+        private Func<VehicleKind, bool> placeClear;
+
         public void Initialize(VoxelPlanet moon, Transform pad, ModelLibrary library, Planets.Placement.PlanetPlacement placement)
         {
             this.placement = placement ?? throw new ArgumentNullException(nameof(placement));
@@ -255,6 +291,8 @@ namespace PlanetHarvest.Vehicles
             finish = FieldProps.Finish();
             heavyParking = HeavyParking;
             orderSite = OrderSite;
+            placeClear = PlaceClear;
+            Assembly = new AssemblyView(this, transform, models, finish);
             for (int i = 0; i < state.Length; i++)
             {
                 state[i] = new VehicleSnapshot();
@@ -271,6 +309,13 @@ namespace PlanetHarvest.Vehicles
         }
 
         public bool Owned(VehicleKind kind) => state[(int)kind].owned;
+        /// <summary>World position of an owned vehicle nobody rides (parked); false otherwise.</summary>
+        public bool ParkedPosition(VehicleKind kind, out Vector3 position)
+        {
+            var s = (uint)kind < (uint)state.Length ? state[(int)kind] : null;
+            position = s != null ? s.position : default;
+            return s != null && s.owned && s.rider == -1;
+        }
         public int Rider(VehicleKind kind) => state[(int)kind].rider;
         public Transform Body(VehicleKind kind) => bodies[(int)kind];
         /// <summary>Cargo hold of a vehicle, null without one (bike below stage 2, leviathan).</summary>
@@ -443,6 +488,66 @@ namespace PlanetHarvest.Vehicles
             return true;
         }
 
+        /// <summary>
+        /// Order at workshop building <paramref name="workshop"/> (host decides; a replica never orders): charged once
+        /// now, built in the bay or by drones in front of the hall (<see cref="VehicleOrders.TryOrderAt"/>). The place
+        /// is looked for at once, so a free bay or zone starts the build in the same frame.
+        /// </summary>
+        public bool TryOrderAt(VehicleKind kind, EarthFreight wallet, bool atShop, int workshop)
+        {
+            if ((uint)kind >= (uint)Catalog.Length || Guest) return false;
+            if (!VehicleOrders.TryOrderAt(kind, state[(int)kind], wallet, atShop, workshop)) return false;
+            placeRetry[(int)kind] = 0;
+            Revision++;
+            TickOrder((int)kind, 0);
+            return true;
+        }
+
+        /// <summary>Workshop building of an open order, 0 for none or a base order.</summary>
+        public int OrderWorkshop(VehicleKind kind) =>
+            (uint)kind < (uint)Catalog.Length && VehicleOrders.AtWorkshop(state[(int)kind]) ? state[(int)kind].orderWorkshop : 0;
+
+        /// <summary>Paid at a workshop and waiting for a free bay or assembly zone.</summary>
+        public bool OrderQueued(VehicleKind kind) => (uint)kind < (uint)Catalog.Length && VehicleOrders.Queued(state[(int)kind]);
+
+        /// <summary>Progress 0..1 of a workshop order (<see cref="VehicleOrders.Progress"/>).</summary>
+        public float OrderProgress(VehicleKind kind) => (uint)kind < (uint)Catalog.Length ? VehicleOrders.Progress(state[(int)kind]) : 0;
+
+        /// <summary>Total build seconds of an open order (0 = unknown, older orders).</summary>
+        public float OrderTotal(VehicleKind kind) => (uint)kind < (uint)Catalog.Length ? state[(int)kind].orderTotal : 0;
+
+        /// <summary>Fixed place of a workshop order (bay or assembly zone) while it has one.</summary>
+        public bool OrderPlace(VehicleKind kind, out Vector3 position, out Quaternion rotation)
+        {
+            position = default;
+            rotation = Quaternion.identity;
+            if ((uint)kind >= (uint)Catalog.Length) return false;
+            var s = state[(int)kind];
+            if (!VehicleOrders.AtWorkshop(s) || !s.orderPlaced) return false;
+            position = s.orderPosition;
+            rotation = s.orderRotation;
+            return true;
+        }
+
+        /// <summary>
+        /// Text key of the visible state of an open order: queued for its place, being built, or finished and waiting
+        /// for a free place. A pure function of the replicated state, so host and guest read the same.
+        /// </summary>
+        public string OrderStatusKey(VehicleKind kind)
+        {
+            if ((uint)kind >= (uint)Catalog.Length) return null;
+            var s = state[(int)kind];
+            if (!VehicleOrders.Open(s)) return null;
+            bool bay = VehicleOrders.BuiltInBay(kind);
+            if (VehicleOrders.AtWorkshop(s))
+            {
+                if (s.order == (int)VehicleOrderState.Queued) return bay ? "order.queuedBay" : "order.queuedZone";
+                if (s.order == (int)VehicleOrderState.Waiting) return bay ? "order.blockedBay" : "order.blockedZone";
+                return bay ? "order.buildingBay" : "order.assembling";
+            }
+            return s.order == (int)VehicleOrderState.Waiting ? "order.blockedBase" : "order.buildingBase";
+        }
+
         /// <summary>Cancels an open order before delivery and refunds 100 % (host decides).</summary>
         public bool Cancel(VehicleKind kind, EarthFreight wallet)
         {
@@ -455,20 +560,62 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Host: advances every open order (build time, site checks every 0.5 s while waiting).</summary>
         private void TickOrders(float seconds)
         {
-            if (Guest || placement == null) return;
+            if (Guest)
+            {
+                // A replica never decides; it only lets the build time of placed workshop orders run for the picture
+                // until the host's next vehicle update corrects it.
+                for (int i = 0; i < state.Length; i++)
+                {
+                    var s = state[i];
+                    if (s.order == (int)VehicleOrderState.Building && s.orderPlaced && VehicleOrders.AtWorkshop(s))
+                        s.orderSeconds = Mathf.Max(.01f, s.orderSeconds - seconds);
+                }
+                return;
+            }
+            if (placement == null) return;
             for (int i = 0; i < state.Length; i++)
                 if (VehicleOrders.Open(state[i])) TickOrder(i, seconds);
         }
 
         private void TickOrder(int index, float seconds)
         {
-            var step = VehicleOrders.Advance((VehicleKind)index, state[index], seconds, orderSite);
+            var step = VehicleOrders.AtWorkshop(state[index]) && !state[index].owned
+                ? TickWorkshopOrder(index, seconds)
+                : VehicleOrders.Advance((VehicleKind)index, state[index], seconds, orderSite);
             if (step == OrderStep.None) return;
             Revision++;
             if (step != OrderStep.Delivered) return;
             Show();
             // A body that already exists (developer removal and new order) jumps to the delivery site.
             if (bodies[index] && Catalog[index].Heavy) bodies[index].SetPositionAndRotation(state[index].position, state[index].rotation);
+        }
+
+        /// <summary>
+        /// Workshop order (version 19): without a workshop it moves to the base; without a place it asks for one every
+        /// <see cref="VehicleOrders.RetrySeconds"/>; with a place the build time runs and the release is checked.
+        /// </summary>
+        private OrderStep TickWorkshopOrder(int index, float seconds)
+        {
+            var kind = (VehicleKind)index;
+            var s = state[index];
+            if (WorkshopExists != null && !WorkshopExists(s.orderWorkshop))
+                return VehicleOrders.ToBase(s) ? OrderStep.MovedToBase : OrderStep.None;
+            if (!s.orderPlaced)
+            {
+                placeRetry[index] -= seconds;
+                if (placeRetry[index] > 0) return OrderStep.None;
+                placeRetry[index] = VehicleOrders.RetrySeconds;
+                if (AssemblySite == null) return OrderStep.None;
+                var site = AssemblySite(kind, s.orderWorkshop);
+                return site.Valid && VehicleOrders.Assign(s, site.Pose) ? OrderStep.Placed : OrderStep.None;
+            }
+            return VehicleOrders.AdvancePlaced(kind, s, seconds, placeClear);
+        }
+
+        private bool PlaceClear(VehicleKind kind)
+        {
+            var s = state[(int)kind];
+            return AssemblyClear == null || AssemblyClear(kind, s.orderWorkshop, new Pose(s.orderPosition, s.orderRotation));
         }
 
         /// <summary>
@@ -483,8 +630,15 @@ namespace PlanetHarvest.Vehicles
             {
                 if (!VehicleOrders.Open(state[i])) continue;
                 var kind = (VehicleKind)i;
-                var site = OrderSite(kind);
-                if (!site.Valid) site = ParkingSite(kind);
+                Planets.Placement.PlacementResult site;
+                if (VehicleOrders.AtWorkshop(state[i]) && state[i].orderPlaced)
+                    site = new Planets.Placement.PlacementResult
+                        { Valid = true, Pose = new Pose(state[i].orderPosition, state[i].orderRotation) };
+                else
+                {
+                    site = VehicleOrders.AtWorkshop(state[i]) ? ParkingSite(kind) : OrderSite(kind);
+                    if (!site.Valid) site = ParkingSite(kind);
+                }
                 if (!VehicleOrders.Complete(state[i], site.Pose)) continue;
                 delivered++;
                 mask |= 1 << i;
@@ -824,6 +978,7 @@ namespace PlanetHarvest.Vehicles
         private void Update()
         {
             TickOrders(Time.deltaTime);
+            Assembly?.Sync();
             Collect();
             Transfer();
             SettleParked();
@@ -849,6 +1004,9 @@ namespace PlanetHarvest.Vehicles
                 if (!planet.TryVoxelRay(origin, down, 80, out var point, out _, out _)) continue;
                 float drop = Vector3.Dot(point - origin, down) - .5f;
                 if (drop < .8f) continue;
+                // Parked on a hall floor or a construction deck: that carries the vehicle, whatever was dug below.
+                if (Structure != null && Physics.Raycast(s.position + up * .5f, -up, out var floor, 1.3f, ~0, QueryTriggerInteraction.Ignore) &&
+                    Structure(floor.collider)) continue;
                 s.position = planet.transform.TransformPoint(point);
                 Revision++;
             }
@@ -909,6 +1067,38 @@ namespace PlanetHarvest.Vehicles
                 }
                 if (bodies[i]) bodies[i].gameObject.SetActive(state[i].owned);
             }
+        }
+
+        /// <summary>
+        /// The bare model of a type under <paramref name="root"/> as the parked vehicle shows it (heavy: fitted to the
+        /// spec size, the excavator shifted onto its undercarriage), without hit boxes or driver: the assembly picture.
+        /// </summary>
+        internal Transform SpawnModel(VehicleKind kind, Transform root)
+        {
+            var spec = Catalog[(int)kind];
+            if (!spec.Heavy)
+            {
+                var hover = models ? models.Spawn(spec.Model, root, finish) : null;
+                if (!hover)
+                    hover = FieldProps.Part(root, "Rumpf", PrimitiveType.Capsule, Vector3.up * .8f, new Vector3(.8f, .5f, 2f),
+                        new Color(.13f, .6f, .62f), finish).transform;
+                return hover;
+            }
+            var model = Machines.MachineModels.SpawnFitted(models, spec.Model, root, finish, spec.Size, out _);
+            if (!model)
+                return FieldProps.Part(root, "Rumpf", PrimitiveType.Cube, Vector3.up * spec.Size.y * .45f,
+                    new Vector3(spec.Size.x, spec.Size.y * .6f, spec.Size.z * .8f), new Color(.98f, .6f, .16f), finish).transform;
+            if (spec.Dig == VehicleDig.Strip)
+            {
+                var under = ModelLibrary.Find(model, "Unterwagen");
+                if (under)
+                {
+                    Vector3 offset = root.InverseTransformPoint(under.position);
+                    offset.y = 0;
+                    model.localPosition -= offset;
+                }
+            }
+            return model;
         }
 
         /// <summary>
@@ -1029,7 +1219,9 @@ namespace PlanetHarvest.Vehicles
                 {
                     owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider, level = s.level,
                     workLevel = s.workLevel, slew = parkRiders ? 0 : s.slew,
-                    order = s.order, orderSeconds = s.orderSeconds, orderPaid = s.orderPaid, orderAtBase = s.orderAtBase
+                    order = s.order, orderSeconds = s.orderSeconds, orderPaid = s.orderPaid, orderAtBase = s.orderAtBase,
+                    orderWorkshop = s.orderWorkshop, orderTotal = s.orderTotal, orderPlaced = s.orderPlaced,
+                    orderPosition = s.orderPosition, orderRotation = s.orderRotation
                 };
                 if (parkRiders && s.rider >= 0 && bodies[i] && !Catalog[i].Heavy)
                 {
@@ -1072,6 +1264,11 @@ namespace PlanetHarvest.Vehicles
                     state[i].orderSeconds = s.orderSeconds;
                     state[i].orderPaid = s.orderPaid;
                     state[i].orderAtBase = s.orderAtBase;
+                    state[i].orderWorkshop = s.orderWorkshop;
+                    state[i].orderTotal = s.orderTotal;
+                    state[i].orderPlaced = s.orderPlaced;
+                    state[i].orderPosition = s.orderPosition;
+                    state[i].orderRotation = s.orderRotation;
                 }
                 if (full && drivers[i]) drivers[i].ResetAfterLoad();
                 long capacity = Catalog[i].CargoCapacityAt(state[i].level);

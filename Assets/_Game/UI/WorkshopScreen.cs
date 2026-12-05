@@ -15,7 +15,7 @@ namespace PlanetHarvest.UI
     /// <see cref="EarthMining.OrderVehicle(VehicleKind)"/> (charged at once, delivered after the build time, a guest sends
     /// <c>workshop_order</c>), stages through <see cref="EarthMining.UpgradeVehicleAtWorkshop"/>. Esc/B close it.
     /// Names follow Docs/QA/Testvertrag.md: veil "Werkstatt", buttons "Vehicle:&lt;VehicleKind&gt;" (buy or upgrade),
-    /// "VehicleCancel:&lt;VehicleKind&gt;" and "VehicleSite:&lt;VehicleKind&gt;". The station bank keeps its own garage tab.
+    /// and "VehicleCancel:&lt;VehicleKind&gt;". The station bank keeps its own garage tab.
     /// </summary>
     public sealed class WorkshopScreen : MonoBehaviour
     {
@@ -27,8 +27,8 @@ namespace PlanetHarvest.UI
         private sealed class Card
         {
             public VehicleKind Kind;
-            public Button Action, Cancel, Site;
-            public TextMeshProUGUI Name, Owned, Effect, Stage, Order, ActionLabel, CancelLabel, SiteLabel;
+            public Button Action, Cancel;
+            public TextMeshProUGUI Name, Owned, Effect, Stage, Order, ActionLabel, CancelLabel;
             public float LastClick = -10;
         }
 
@@ -81,8 +81,6 @@ namespace PlanetHarvest.UI
             result.Action.name = "Vehicle:" + kind;
             (result.Cancel, result.CancelLabel) = ScreenKit.Pill(box, 180, 172, 84, 44, 12, () => CancelOrder(result));
             result.Cancel.name = "VehicleCancel:" + kind;
-            (result.Site, result.SiteLabel) = ScreenKit.Pill(box, 180, 172, 84, 44, 12, () => ChooseSite(result));
-            result.Site.name = "VehicleSite:" + kind;
             return result;
         }
 
@@ -136,14 +134,6 @@ namespace PlanetHarvest.UI
             if (!mining || mining.Menu != FieldMenu.Garage || !mining.Vehicles.OrderOpen(card.Kind)) return;
             mining.CancelVehicleOrder(card.Kind);
             shownSignature = int.MinValue;
-        }
-
-        /// <summary>Heavy vehicles: the screen closes and the build mode places the delivery field next to the workshop.</summary>
-        private void ChooseSite(Card card)
-        {
-            if (!mining || mining.Menu != FieldMenu.Garage) return;
-            mining.CloseMenu();
-            mining.Planner.SelectDelivery(card.Kind);
         }
 
         // ------------------------------------------------------------------ frame
@@ -208,6 +198,19 @@ namespace PlanetHarvest.UI
             foreach (var entry in cards) Fill(entry, freight);
         }
 
+        /// <summary>
+        /// Visible state of an open order (<see cref="VehicleBay.OrderStatusKey"/>): waiting for its place, being built in
+        /// the bay or by the drones with the remaining seconds, or finished and waiting until the place is clear.
+        /// </summary>
+        private static string OrderText(VehicleBay bay, VehicleKind kind)
+        {
+            string key = bay.OrderStatusKey(kind);
+            if (key == null) return string.Empty;
+            bool running = key == "order.buildingBay" || key == "order.assembling" || key == "order.buildingBase";
+            return running ? Localization.Format("order.running", Localization.Text(key), Mathf.CeilToInt(bay.OrderRemaining(kind)))
+                : Localization.Text(key);
+        }
+
         private void Fill(Card card, Progression.EarthFreight freight)
         {
             var bay = mining.Vehicles;
@@ -219,13 +222,9 @@ namespace PlanetHarvest.UI
             card.Owned.text = !owned ? Localization.Text("garage.notOwned")
                 : spec.Upgradable ? Localization.Format("garage.owned", level, max) : Localization.Text("garage.ownedPlain");
             card.Effect.text = spec.Description;
-            card.Order.text = !ordered ? string.Empty
-                : bay.OrderWaiting(kind) ? Localization.Format("vehicle.exitBlocked", spec.Name)
-                : Localization.Format("vehicle.building", bay.OrderRemaining(kind).ToString("0.0"));
+            card.Order.text = ordered ? OrderText(bay, kind) : string.Empty;
             card.Cancel.gameObject.SetActive(ordered);
             card.CancelLabel.text = Localization.Text("bank.cancelOrder");
-            card.Site.gameObject.SetActive(!ordered && spec.Heavy);
-            card.SiteLabel.text = Localization.Text("garage.delivery");
             if (owned)
             {
                 if (!spec.Upgradable)

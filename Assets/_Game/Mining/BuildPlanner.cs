@@ -1,4 +1,5 @@
 using PlanetHarvest.Buildings;
+using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Player;
@@ -20,24 +21,28 @@ namespace PlanetHarvest.Mining
         Pump,
         /// <summary>Field teleporter (grid building <see cref="BuildingKind.Teleporter"/>).</summary>
         TeleportPad,
-        /// <summary>Delivery field of a heavy vehicle type near a workshop (<see cref="BuildingRegistry.SetDeliverySite"/>).</summary>
+        /// <summary>Unused since the drone assembly (formerly the delivery field of heavy vehicles); kept so the numbers of the later choices stay.</summary>
         Vehicle,
         /// <summary>The space elevator: listed in the panel, never placed.</summary>
         ElevatorBase,
         Workshop, Survey, Buffer, Depot, PumpHub, Sorter, Hangar,
         /// <summary>Area sweeper (robot fleet, needs a depot).</summary>
-        Sweeper
+        Sweeper,
+        /// <summary>A part of the construction kit (<see cref="BuildPlanner.ModulePart"/> names which; plan §6).</summary>
+        Module
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>
     public enum BuildMove { None, Building, Node, Robot }
 
     /// <summary>
-    /// The build mode with preview for every catalogue entry (plan §3). Grid buildings snap to a build site through the
+    /// The build mode with preview for every catalogue entry (plan §3) and every construction part (plan §6:
+    /// <see cref="SelectModule"/>, working level with PageUp/PageDown, Shift + wheel or the d-pad, the preview stays after
+    /// each part). Grid buildings snap to a build site through the
     /// same pure rule the host runs (<see cref="BuildRules.Check"/> via <see cref="BuildingRegistry.Preview"/>), turn in
     /// quarter turns and grow away from the aimed point (front-edge middle = operating side). Free devices (hopper and
     /// masts, robots, sweeper, giant robot) keep the 15° turn steps and their own systems. The pump is built at its fixed
-    /// site, a delivery field is set for a heavy vehicle, the elevator is display only. A see-through ghost of the real
+    /// site, the elevator is display only. A see-through ghost of the real
     /// model follows the aim: green = valid, red = invalid with exactly one reason in the HUD. Controls come from
     /// <see cref="BuildInput"/> (action map "Build"): LMB/E/RT/A confirm, RMB/Esc/B cancel, wheel, R/Q or the shoulder
     /// buttons turn, G snapping, U the beam tier. Credits are spent only on confirm; a guest sends its request to the
@@ -75,7 +80,28 @@ namespace PlanetHarvest.Mining
         private BeamLine movingLine;
         private RobotFleet movingFleet;
         private Transform movingRoot;
-        private VehicleKind delivery = VehicleKind.GiantDrill;
+        // Construction parts (plan §6): the part, its query and check of the last evaluation, the working level (level of the
+        // last aimed surface + the player's level steps) and the quarter turns added with R/Q or the wheel.
+        private ModuleKind modulePart = ModuleKind.Floor;
+        private ModuleQuery moduleQuery;
+        private ModuleCheck moduleCheck;
+        private bool hasModuleCheck;
+        private int baseLevel, levelOffset, moduleTurns;
+        /// <summary>Site <see cref="baseLevel"/> is counted in (-1: none yet, a new one would be founded).</summary>
+        private int baseSite = -1;
+        private System.Func<Transform, Material, Transform> moduleBuilder;
+
+        /// <summary>Distance (metres) of the ghost from the eye when the aim ray hits nothing: building on into the air.</summary>
+        public const float AirDistance = 6;
+        /// <summary>
+        /// A site founded by a part lies this far above the terrain at the aimed point (metres): its first plate rests on
+        /// the ground with its top just above it instead of in the plane of the terrain.
+        /// </summary>
+        public const float FoundingLift = .15f;
+        /// <summary>The player's root sits this far above the feet (capsule centre, RadialPlayer).</summary>
+        private const float FeetBelowRoot = 1.1f;
+        /// <summary>Ghost template keys of the parts (negative: never a building kind).</summary>
+        private const int ModuleTemplateKey = -100;
 
         public BuildChoice Active { get; private set; }
         public PlacementResult Preview { get; private set; }
@@ -93,14 +119,24 @@ namespace PlanetHarvest.Mining
         public BuildMove Moving => moving;
         /// <summary>Id of the grid building being moved (0 = none).</summary>
         public int MovingBuilding => moving == BuildMove.Building ? movingBuilding : 0;
-        /// <summary>Heavy vehicle type whose delivery field <see cref="BuildChoice.Vehicle"/> sets.</summary>
-        public VehicleKind DeliveryKind => delivery;
         /// <summary>The active choice snaps to a build site (quarter turns, 2 m cells).</summary>
         public bool IsGrid => BuildChoices.IsGrid(Active);
         /// <summary>Check of the last grid evaluation (valid only while <see cref="IsGrid"/> and a target is aimed).</summary>
         public BuildCheck GridCheck => gridCheck;
         /// <summary>The preview ghost (object probes of the build mode skip it); null before the first preview.</summary>
         internal Transform GhostRoot => ghost ? ghost.transform : null;
+        /// <summary>Construction part the <see cref="BuildChoice.Module"/> preview places (kept while the panel is open).</summary>
+        public ModuleKind ModulePart => modulePart;
+        /// <summary>
+        /// Working level of the part preview (1 m steps above the site plane): the level of the last aimed surface (deck top,
+        /// side face, terrain; on selecting: the deck the player stands on) plus the steps chosen with PageUp/PageDown (one
+        /// storey), Shift + wheel (1 m) or the d-pad.
+        /// </summary>
+        public int WorkingLevel => Mathf.Clamp(baseLevel + levelOffset, ConstructionCatalog.MinLevel, ConstructionCatalog.MaxLevel);
+        /// <summary>Check of the last part evaluation (valid while <see cref="BuildChoice.Module"/> is active and a target is aimed).</summary>
+        public ModuleCheck ModuleCheck => moduleCheck;
+        /// <summary>The query the last part evaluation used (confirm sends the same).</summary>
+        public ModuleQuery ModuleQuery => moduleQuery;
 
         /// <summary>Robot type the current robot choice places or moves (drill first, then further precision robots).</summary>
         public RobotFleet RobotTarget
@@ -123,6 +159,80 @@ namespace PlanetHarvest.Mining
             player = GetComponent<RadialPlayer>();
             Input = new BuildInput(player ? player.Actions : null);
             templateBuilder = (parent, material) => miner.Buildings ? miner.Buildings.GhostTemplate(templateKind, parent, material) : null;
+            moduleBuilder = (parent, material) =>
+                ModuleModels.Build(modulePart, parent, material, miner.Elevator ? miner.Elevator.Models : null, false);
+        }
+
+        /// <summary>
+        /// Starts the preview of a construction part (<see cref="EarthMining.ChooseModule"/>). A new preview starts at the
+        /// level of the deck the player stands on (else the ground level of the site) without extra steps or turns; another
+        /// part while one is shown keeps level and turns. Returns true when the preview runs.
+        /// </summary>
+        public bool SelectModule(ModuleKind kind)
+        {
+            if (ConstructionCatalog.Get(kind) == null) return false;
+            bool running = Active == BuildChoice.Module && moving == BuildMove.None;
+            modulePart = kind;
+            hasModuleCheck = false;
+            if (!running)
+            {
+                levelOffset = 0;
+                moduleTurns = 0;
+                baseLevel = StartLevel();
+            }
+            return Select(BuildChoice.Module);
+        }
+
+        /// <summary>
+        /// Level of the deck under the player's feet (remembered with its site in <see cref="baseSite"/>). Without a deck
+        /// there is no working level yet (0, <see cref="baseSite"/> -1): the preview takes it from the aimed ground or,
+        /// looking into the air, from the feet and the ground ahead.
+        /// </summary>
+        private int StartLevel()
+        {
+            baseSite = -1;
+            if (!miner || miner.Sites == null) return 0;
+            Vector3 feet = miner.transform.position - miner.transform.up * FeetBelowRoot;
+            if (miner.Modules && miner.Modules.DeckUnder(feet + miner.transform.up * .3f, 1.5f, out int deckSite, out int deck))
+            {
+                baseSite = deckSite;
+                return deck;
+            }
+            return 0;
+        }
+
+        /// <summary>The player's feet, planet-local.</summary>
+        private Vector3 FeetLocal() =>
+            miner.Planet.transform.InverseTransformPoint(miner.transform.position - miner.transform.up * FeetBelowRoot);
+
+        /// <summary>
+        /// The site a part aimed at a planet-local point goes to: the existing one, else the one it would found
+        /// (neighbours can push that site's origin away; its plane then lies metres off the terrain at the aimed point).
+        /// </summary>
+        private BuildSite SiteFor(Vector3 aim)
+        {
+            var sites = miner.Sites;
+            int id = sites.Find(aim);
+            if (id >= 0 && sites.TryGet(id, out var site)) return site;
+            return miner.Modules.Check(new ModuleQuery { Kind = modulePart, Aim = aim }).SiteGrid;
+        }
+
+        /// <summary>
+        /// Lowest level whose plate top is not below a ground point <paramref name="height"/> above the site plane and not
+        /// below the generated terrain two metres ahead of it (the middle of a plate lying in front of the point; the
+        /// site plane is tilted against the terrain towards the rim of a site). A plate set without the level keys is
+        /// therefore not buried. The terrain ahead is ignored when it is far off the point (pit, cliff).
+        /// </summary>
+        private int GroundLevel(in BuildSite site, Vector3 point, float height, Vector3 viewLocal)
+        {
+            Vector3 ahead = Vector3.ProjectOnPlane(viewLocal, site.Up);
+            if (ahead.sqrMagnitude > 1e-6f)
+            {
+                Vector3 n = (point + ahead.normalized * 2).normalized;
+                float middle = SurfaceGrid.HeightAbovePlane(site, n * miner.Planet.Earth.SurfaceRadius(n));
+                if (Mathf.Abs(middle - height) < 1.5f) height = Mathf.Max(height, middle);
+            }
+            return Mathf.CeilToInt(height / ConstructionCatalog.LevelStep - .02f);
         }
 
         /// <summary>Starts (or switches) the build mode; the same choice again cancels it.</summary>
@@ -158,14 +268,6 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>Starts placing the delivery field of a heavy vehicle type (workshop screen).</summary>
-        public bool SelectDelivery(VehicleKind kind)
-        {
-            delivery = kind;
-            if (Active == BuildChoice.Vehicle && moving == BuildMove.None) { armedFrame = Time.frameCount; return true; }
-            return Select(BuildChoice.Vehicle);
-        }
-
         public void Cancel()
         {
             if (moving == BuildMove.Building && movingBuilding != 0 && miner && miner.Buildings) miner.Buildings.CancelMove(movingBuilding);
@@ -177,6 +279,8 @@ namespace PlanetHarvest.Mining
             HasTarget = false;
             AimedPort = 0;
             hasGridCheck = false;
+            // The part stays chosen: the build panel cancels the preview and brings the same part back when it closes.
+            hasModuleCheck = false;
             if (miner && miner.Beams) miner.Beams.PreviewPort = 0;
             if (ghost) ghost.Hide();
             HideGrid();
@@ -254,6 +358,13 @@ namespace PlanetHarvest.Mining
                 if (moving == BuildMove.Building) return Localization.Format("panel.moveTitle", Localization.Text(miner.Buildings.Hint(movingBuilding).NameKey));
                 if (moving == BuildMove.Node) return Localization.Format("panel.moveTitle", NodeName(movingNode));
                 if (moving == BuildMove.Robot) return Localization.Format("panel.moveTitle", RobotName(movingFleet));
+                if (Active == BuildChoice.Module)
+                {
+                    var part = ConstructionCatalog.Get(modulePart);
+                    if (part == null) return string.Empty;
+                    return Localization.Format("build.price", Localization.Text(part.NameKey), part.Price) + "  ·  " +
+                        Localization.Format("construct.level", WorkingLevel * ConstructionCatalog.LevelStep);
+                }
                 if (IsGrid)
                 {
                     var entry = BuildingCatalog.Get(BuildChoices.KindOf(Active));
@@ -270,8 +381,6 @@ namespace PlanetHarvest.Mining
                             RobotTarget == RobotFleet.Precision && miner.Precision ? miner.Precision.Spec.Price : miner.Robot.Settings.Price);
                     case BuildChoice.Pump:
                         return Localization.Format("build.price", Localization.Text("building.pump"), miner.Pump ? miner.Pump.Settings.PumpPrice : 0);
-                    case BuildChoice.Vehicle:
-                        return Localization.Format("panel.deliveryTitle", VehicleBay.Spec(delivery).Name);
                     case BuildChoice.ElevatorBase:
                         return Localization.Text("building.elevatorBase");
                 }
@@ -305,8 +414,9 @@ namespace PlanetHarvest.Mining
             get
             {
                 if (moving != BuildMove.None) return Localization.Text("panel.hintMove");
+                if (Active == BuildChoice.Module) return Localization.Text("panel.hintModule");
                 if (IsGrid) return Localization.Text("panel.hintGrid");
-                if (Active == BuildChoice.Pump || Active == BuildChoice.Vehicle) return Localization.Text("panel.hintSite");
+                if (Active == BuildChoice.Pump) return Localization.Text("panel.hintSite");
                 bool beam = Active == BuildChoice.Beam;
                 string hint = Localization.Format(beam && miner.Beams.HasHopper ? "build.hintMast" : "build.hint",
                     Localization.Text(Snap ? "settings.on" : "settings.off"));
@@ -337,7 +447,11 @@ namespace PlanetHarvest.Mining
                     hash = hash * 31 + (statusProblem != null ? statusProblem.GetHashCode() : 0);
                     hash = hash * 31 + (statusDistance < 1e6f ? Mathf.RoundToInt(statusDistance * 10) : -1);
                     hash = hash * 31 + (Snap ? 1 : 0);
-                    hash = hash * 31 + (int)delivery;
+                    if (Active == BuildChoice.Module)
+                    {
+                        hash = hash * 31 + (int)modulePart;
+                        hash = hash * 31 + WorkingLevel;
+                    }
                     hash = hash * 31 + Localization.Revision;
                     var beams = miner ? miner.Beams : null;
                     if (beams != null)
@@ -391,11 +505,15 @@ namespace PlanetHarvest.Mining
                 miner.Notify(Localization.Text(wasMoving ? "panel.moveCancelled" : "build.cancelled"));
                 return true;
             }
-            float step = BuildChoices.YawStep(Active);
             float scroll = mouse?.scroll.ReadValue().y ?? 0;
-            if (scroll > 0 || Input.RotateRight) Yaw += step;
-            if (scroll < 0 || Input.RotateLeft) Yaw -= step;
-            Yaw = Mathf.Repeat(Yaw, 360);
+            if (Active == BuildChoice.Module) ReadModuleInput(scroll);
+            else
+            {
+                float step = BuildChoices.YawStep(Active);
+                if (scroll > 0 || Input.RotateRight) Yaw += step;
+                if (scroll < 0 || Input.RotateLeft) Yaw -= step;
+                Yaw = Mathf.Repeat(Yaw, 360);
+            }
             if (Input.Snap) Snap = !Snap;
             // U (pad: d-pad right, the build tool's option button) cycles the beam build tier within the licence.
             if (Active == BuildChoice.Beam && moving == BuildMove.None && Input.Tier) CycleTier();
@@ -404,6 +522,16 @@ namespace PlanetHarvest.Mining
             Show();
             // A choice made in this frame (panel click or pad A) does not build at once.
             bool confirm = Input.Confirm && Time.frameCount > armedFrame;
+            if (Active == BuildChoice.Module)
+            {
+                if (confirm && HasTarget)
+                {
+                    // The preview stays for the next part (like masts); the host re-checks a guest's request.
+                    if (!Preview.Valid) miner.Notify(Status);
+                    else if (hasModuleCheck && miner.Modules) miner.Modules.TryPlace(moduleQuery, out _);
+                }
+                return true;
+            }
             if (confirm && HasTarget)
             {
                 if (!Preview.Valid) miner.Notify(Status);
@@ -474,6 +602,133 @@ namespace PlanetHarvest.Mining
 
         private bool OnPlanet(in RaycastHit hit) => hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet;
 
+        private bool OnModule(in RaycastHit hit) => miner.Modules && miner.Modules.ModuleOf(hit.collider) > 0;
+
+        // ------------------------------------------------------------------ construction parts (plan §6)
+
+        /// <summary>
+        /// Turns and working level of the part preview: R/Q (pad RB/LB) and the wheel turn by quarter turns, Shift + wheel
+        /// steps the level by 1 m, PageUp/PageDown (pad d-pad up/down in the build map) by one storey.
+        /// </summary>
+        private void ReadModuleInput(float scroll)
+        {
+            var keys = Keyboard.current;
+            bool shift = keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed);
+            int level = levelOffset;
+            if (shift && scroll > 0) level += 1;
+            else if (shift && scroll < 0) level -= 1;
+            if (Input.LevelUp) level += ConstructionCatalog.Storey;
+            if (Input.LevelDown) level -= ConstructionCatalog.Storey;
+            // Keep the working level inside the allowed range (the offset never runs away beyond it).
+            int lowest = ConstructionCatalog.MinLevel - baseLevel, highest = ConstructionCatalog.MaxLevel - baseLevel;
+            levelOffset = Mathf.Clamp(level, lowest, highest);
+            if ((!shift && scroll > 0) || Input.RotateRight) moduleTurns++;
+            if ((!shift && scroll < 0) || Input.RotateLeft) moduleTurns--;
+            moduleTurns &= 3;
+            Yaw = moduleTurns * 90f;
+        }
+
+        /// <summary>
+        /// Part preview: the aimed surface sets the working level and the aimed point. The top of a part → its height (a wall
+        /// top is the next storey, a deck top its own level); a side face → the neighbour cell at that part's level, a
+        /// plate there grows away from it; terrain or anything else → the first level at or above the hit
+        /// (<see cref="GroundLevel"/>; a new site is founded <see cref="FoundingLift"/> above it); nothing within reach →
+        /// <see cref="AirDistance"/> ahead on the working level, so one builds on into the air from a deck. Without a
+        /// working level of that site (no deck under the feet, no surface aimed) it is the higher of the player's feet
+        /// and the ground below that point, and a new site is founded on that ground.
+        /// The registry checks with the host's pure rule (<see cref="ModuleRules.Check"/>). No allocation.
+        /// </summary>
+        private void EvaluateModule()
+        {
+            var registry = miner.Modules;
+            var sites = miner.Sites;
+            var entry = ConstructionCatalog.Get(modulePart);
+            if (!registry || sites == null || entry == null)
+            {
+                Preview = PlacementResult.Invalid("place.invalid");
+                return;
+            }
+            var view = miner.View.transform;
+            var planet = miner.Planet.transform;
+            Vector3 viewLocal = planet.InverseTransformDirection(view.forward);
+            Vector3 aim;
+            // Direction the floor-slot footprint is turned away from (default: it faces the viewer and grows away from him).
+            Vector3 facing = viewLocal;
+            if (Cast(view, EarthMining.BuildReach, out var hit))
+            {
+                Vector3 local = planet.InverseTransformPoint(hit.point);
+                Vector3 normal = planet.InverseTransformDirection(hit.normal);
+                int aimed = registry.ModuleOf(hit.collider);
+                aim = local;
+                if (aimed > 0 && registry.Ledger.TryGet(aimed, out var module) && sites.TryGet(module.Address.Site, out var site))
+                {
+                    float up = Vector3.Dot(normal, site.Up);
+                    float height = SurfaceGrid.HeightAbovePlane(site, local);
+                    if (up > .7f) baseLevel = Mathf.RoundToInt(height / ConstructionCatalog.LevelStep);
+                    else if (up < -.7f) baseLevel = Mathf.RoundToInt(height / ConstructionCatalog.LevelStep) - ConstructionCatalog.Storey;
+                    else
+                    {
+                        // Side face: just outside it, in the neighbour cell, at the level of the part that was hit.
+                        Vector3 side = Vector3.ProjectOnPlane(normal, site.Up);
+                        if (side.sqrMagnitude > 1e-6f)
+                        {
+                            side.Normalize();
+                            aim = local + side * .05f;
+                            facing = side;
+                        }
+                        baseLevel = module.Address.Level;
+                    }
+                    baseSite = module.Address.Site;
+                }
+                else
+                {
+                    baseSite = sites.Find(local);
+                    // A site founded here lies just above the aimed ground, so that its first plate rests on it.
+                    if (baseSite < 0) aim = local + local.normalized * FoundingLift;
+                    var ground = SiteFor(aim);
+                    baseLevel = GroundLevel(ground, local, SurfaceGrid.HeightAbovePlane(ground, local), viewLocal);
+                }
+                Target = hit.point;
+                TargetNormal = hit.normal;
+            }
+            else
+            {
+                Target = view.position + view.forward * AirDistance;
+                TargetNormal = Vector3.zero;
+                aim = planet.InverseTransformPoint(Target);
+                int id = sites.Find(aim);
+                Vector3 down = aim.normalized;
+                Vector3 below = down * miner.Planet.Earth.SurfaceRadius(down);
+                // No site in the air: the new one is founded on the terrain below the point.
+                if (id < 0) aim = below + down * FoundingLift;
+                if (id < 0 || id != baseSite)
+                {
+                    // No working level from a deck or an aimed surface of this site: the higher of the player's feet and
+                    // the ground below the point (followed every frame, so it goes along while he walks).
+                    var ground = SiteFor(aim);
+                    float feet = SurfaceGrid.HeightAbovePlane(ground, FeetLocal());
+                    float terrain = SurfaceGrid.HeightAbovePlane(ground, below);
+                    baseLevel = feet >= terrain ? Mathf.CeilToInt(feet / ConstructionCatalog.LevelStep - .02f)
+                        : GroundLevel(ground, below, terrain, viewLocal);
+                }
+            }
+            levelOffset = Mathf.Clamp(levelOffset, ConstructionCatalog.MinLevel - baseLevel, ConstructionCatalog.MaxLevel - baseLevel);
+            int level = WorkingLevel;
+            // Floor-slot turns: facing the viewer (or away from the aimed side face) plus R/Q; edge and corner parts derive theirs.
+            int turns = moduleTurns;
+            int siteId = sites.Find(aim);
+            if (entry.Slot == ModuleSlot.Floor && siteId >= 0 && sites.TryGet(siteId, out var frame))
+                turns = (SurfaceGrid.TurnsFacing(frame, facing) + moduleTurns) & 3;
+            moduleQuery = new ModuleQuery { Kind = modulePart, Aim = aim, Turns = turns, Level = level };
+            moduleCheck = registry.Check(moduleQuery);
+            hasModuleCheck = true;
+            HasTarget = true;
+            var result = new PlacementResult { Valid = moduleCheck.Valid, Reason = moduleCheck.Reason, Argument = moduleCheck.Argument };
+            if (moduleCheck.HasPose)
+                result.Pose = new Pose(planet.TransformPoint(moduleCheck.Position), planet.rotation * moduleCheck.Rotation);
+            Preview = result;
+        }
+
         private void Evaluate()
         {
             HasTarget = false;
@@ -486,8 +741,8 @@ namespace PlanetHarvest.Mining
             if (miner.Beams) miner.Beams.PreviewPort = 0;
             if (Active == BuildChoice.ElevatorBase) { Preview = PlacementResult.Invalid("panel.displayOnly"); return; }
             if (Active == BuildChoice.Pump) { EvaluatePump(); return; }
+            if (Active == BuildChoice.Module) { EvaluateModule(); return; }
             if (IsGrid) { EvaluateGrid(); return; }
-            if (Active == BuildChoice.Vehicle) { EvaluateDelivery(); return; }
             var view = miner.View.transform;
             bool mast = Active == BuildChoice.Beam && moving == BuildMove.None && miner.Beams.HasHopper;
             // Ports sit high on the platform rim: look further for them than for the ground.
@@ -509,7 +764,17 @@ namespace PlanetHarvest.Mining
                 EvaluatePortStatus();
                 return;
             }
-            if (hitSomething && !OnPlanet(hit)) return;
+            // Decks of the construction kit carry hoppers and masts (BuildGround); robots stay on natural ground.
+            bool onDeck = hitSomething && OnModule(hit);
+            if (hitSomething && !onDeck && !OnPlanet(hit)) return;
+            if (onDeck && Active != BuildChoice.Beam)
+            {
+                Target = hit.point;
+                TargetNormal = hit.normal;
+                HasTarget = true;
+                Preview = PlacementResult.Invalid("place.deckOnly");
+                return;
+            }
             Vector3 target = airTarget ? view.position + view.forward * (EarthMining.BuildReach * .65f) : hit.point;
             Vector3 normal = airTarget ? Vector3.zero : hit.normal;
             if (mast && Snap && !airTarget) SnapToRange(ref target, ref normal);
@@ -525,7 +790,8 @@ namespace PlanetHarvest.Mining
         private void EvaluateGrid()
         {
             var view = miner.View.transform;
-            if (!miner.Buildings || !Cast(view, EarthMining.BuildReach, out var hit) || !OnPlanet(hit))
+            // Terrain or the deck of a construction part (the rule decides whether the building may stand there).
+            if (!miner.Buildings || !Cast(view, EarthMining.BuildReach, out var hit) || !(OnPlanet(hit) || OnModule(hit)))
             {
                 Preview = PlacementResult.Invalid("place.noGround");
                 return;
@@ -578,22 +844,6 @@ namespace PlanetHarvest.Mining
             return result;
         }
 
-        /// <summary>Delivery field of a heavy vehicle: the vehicle's own placement rules at the aimed ground point.</summary>
-        private void EvaluateDelivery()
-        {
-            var view = miner.View.transform;
-            if (!Cast(view, EarthMining.BuildReach, out var hit) || !OnPlanet(hit))
-            {
-                Preview = PlacementResult.Invalid("place.noGround");
-                return;
-            }
-            Target = hit.point;
-            TargetNormal = hit.normal;
-            HasTarget = true;
-            var request = miner.Placement.Request(VehicleBay.PlaceableOf(delivery), hit.point, Yaw, hit.normal, view.position, EarthMining.BuildReach);
-            Preview = miner.Placement.Evaluate(request);
-        }
-
         /// <summary>For a valid mast preview: the port it would link to, or why not (status line); once per evaluation.</summary>
         private void EvaluatePortStatus()
         {
@@ -619,22 +869,36 @@ namespace PlanetHarvest.Mining
         /// <summary>Same evaluation the host runs for a guest request (free devices and moves).</summary>
         internal PlacementResult Plan(Vector3 target, float yaw, Vector3 normal, Vector3 viewer, float reach)
         {
+            // Hoppers and masts check the height limit in the network's own rules; robots here (rule 7).
             if (moving == BuildMove.Node) return miner.Beams.PlanMove(movingLine, movingNode, target, yaw, normal, viewer, reach);
             if (moving == BuildMove.Robot)
             {
-                if (movingFleet == RobotFleet.Drill) return miner.Robot.PlanMove(target, yaw, normal, viewer, reach);
+                if (movingFleet == RobotFleet.Drill) return WithinHeight(miner.Robot.PlanMove(target, yaw, normal, viewer, reach));
                 var fleet = miner.FleetOf(movingFleet);
-                return fleet ? fleet.PlanMove(movingRobot, target, yaw, normal, viewer, reach) : PlacementResult.Invalid("place.blocked");
+                return fleet ? WithinHeight(fleet.PlanMove(movingRobot, target, yaw, normal, viewer, reach)) : PlacementResult.Invalid("place.blocked");
             }
             switch (Active)
             {
-                case BuildChoice.GiantRobot: return miner.Fleet.Plan(target, yaw, normal, viewer, reach);
-                case BuildChoice.Sweeper: return miner.Sweepers.Plan(target, yaw, normal, viewer, reach);
+                case BuildChoice.GiantRobot: return WithinHeight(miner.Fleet.Plan(target, yaw, normal, viewer, reach));
+                case BuildChoice.Sweeper: return WithinHeight(miner.Sweepers.Plan(target, yaw, normal, viewer, reach));
                 case BuildChoice.Robot:
-                    return RobotTarget == RobotFleet.Precision ? miner.Precision.Plan(target, yaw, normal, viewer, reach)
-                        : miner.Robot.Plan(target, yaw, normal, viewer, reach);
+                    return WithinHeight(RobotTarget == RobotFleet.Precision ? miner.Precision.Plan(target, yaw, normal, viewer, reach)
+                        : miner.Robot.Plan(target, yaw, normal, viewer, reach));
                 default: return miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
             }
+        }
+
+        /// <summary>A valid robot placement refused with <c>place.tooHigh</c> when its box would reach above the height limit.</summary>
+        private PlacementResult WithinHeight(PlacementResult result)
+        {
+            if (!result.Valid) return result;
+            var robot = moving == BuildMove.Robot ? movingFleet
+                : Active == BuildChoice.GiantRobot ? RobotFleet.Giant
+                : Active == BuildChoice.Sweeper ? RobotFleet.Sweeper : RobotTarget;
+            var fleet = miner.FleetOf(robot);
+            var placeable = robot == RobotFleet.Giant ? PlaceableKind.GiantRobot : fleet ? fleet.Spec.Placeable : PlaceableKind.DrillRobot;
+            string reason = miner.HeightProblem(result, miner.Placement.Catalog.Footprint(placeable), out object argument);
+            return reason != null ? Reject(result, reason, argument) : result;
         }
 
         /// <summary>
@@ -654,7 +918,7 @@ namespace PlanetHarvest.Mining
             if (Mathf.Approximately(wanted, distance)) return;
             Vector3 guess = last + along / distance * wanted;
             Vector3 radial = (guess - centre).normalized;
-            if (miner.Placement.Ground.Cast(guess + radial * 6, -radial, 14, out float d, out var n))
+            if (miner.Placement.BuildGround.Cast(guess + radial * 6, -radial, 14, out float d, out var n))
             {
                 Vector3 snapped = guess + radial * 6 - radial * d;
                 // Snap only within the player's reach; otherwise the preview explains the range problem itself.
@@ -685,6 +949,18 @@ namespace PlanetHarvest.Mining
             var models = miner.Elevator.Models;
             var catalog = miner.Placement.Catalog;
             Vector3 centre = miner.Planet.transform.position;
+            if (Active == BuildChoice.Module)
+            {
+                // The real part model (no colliders), tinted green or red; the build grid of its site around it.
+                ghost.ShowTemplate(ModuleTemplateKey - (int)modulePart, moduleBuilder, models);
+                ghost.Pose(ShownResult(), null);
+                ghost.HideCircle();
+                ghost.HideLink();
+                ghost.HideArea();
+                if (hasModuleCheck && moduleCheck.HasPose) ShowGrid(moduleCheck.SiteGrid, miner.Planet.transform.localToWorldMatrix);
+                else HideGrid();
+                return;
+            }
             if (IsGrid)
             {
                 var kind = BuildChoices.KindOf(Active);
@@ -699,15 +975,13 @@ namespace PlanetHarvest.Mining
                 return;
             }
             HideGrid();
-            if (Active == BuildChoice.Pump || Active == BuildChoice.Vehicle)
+            if (Active == BuildChoice.Pump)
             {
-                bool pump = Active == BuildChoice.Pump;
-                ghost.Show(pump ? Art.GameModel.Pump : VehicleBay.Spec(delivery).Model, models);
-                ghost.Pose(ShownResult(), catalog.Footprint(pump ? PlaceableKind.Pump : VehicleBay.PlaceableOf(delivery)));
+                ghost.Show(Art.GameModel.Pump, models);
+                ghost.Pose(ShownResult(), catalog.Footprint(PlaceableKind.Pump));
                 ghost.HideLink();
                 ghost.HideArea();
-                if (pump) ghost.Circle(Target, miner.Pump.Settings.UnloadRange, centre);
-                else ghost.HideCircle();
+                ghost.Circle(Target, miner.Pump.Settings.UnloadRange, centre);
                 return;
             }
             var shown = ShownResult();
@@ -758,6 +1032,7 @@ namespace PlanetHarvest.Mining
         private void Confirm()
         {
             var view = miner.View.transform;
+            if (Active == BuildChoice.Module) return; // Tick places parts itself (the preview stays).
             if (IsGrid) { ConfirmGrid(); return; }
             switch (Active)
             {
@@ -769,9 +1044,6 @@ namespace PlanetHarvest.Mining
                     }
                     else miner.Notify(miner.Pump.Use(miner.Inventory));
                     Cancel();
-                    return;
-                case BuildChoice.Vehicle:
-                    if (miner.Buildings.SetDeliverySite(delivery, Preview.Pose)) Cancel();
                     return;
                 case BuildChoice.ElevatorBase:
                     return;

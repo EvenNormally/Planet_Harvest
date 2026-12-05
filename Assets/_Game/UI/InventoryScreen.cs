@@ -553,6 +553,8 @@ namespace PlanetHarvest.UI
                 bool unlocked;
                 bool buildable;
                 BuildChoice choice = BuildChoice.None;
+                // Catalogue entry the card's "Build" starts (EarthMining.ChooseBuilding), null for the pump.
+                string entryId = null;
                 switch (i)
                 {
                     case 0:
@@ -566,6 +568,7 @@ namespace PlanetHarvest.UI
                         view.Status.text = beams.HasHopper ? Localization.Text("inv.bpBuilt") : unlocked ? Localization.Text("inv.bpReady")
                             : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
                         choice = BuildChoice.Beam;
+                        entryId = "hopper";
                         break;
                     case 1:
                         view.Icon.sprite = GameIcons.Building(BuildChoice.Beam, true);
@@ -578,6 +581,7 @@ namespace PlanetHarvest.UI
                         view.Status.text = unlocked ? Localization.Format("inv.bpMasts", beams.MastCount)
                             : beams.Unlocked ? Localization.Text("inv.bpNeedsHopper") : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
                         choice = BuildChoice.Beam;
+                        entryId = "mast";
                         break;
                     case 2:
                         view.Icon.sprite = GameIcons.Building(BuildChoice.Robot, false);
@@ -589,6 +593,7 @@ namespace PlanetHarvest.UI
                         view.Status.text = robot.Robot.Placed ? Localization.Text("inv.bpPlaced") : unlocked ? Localization.Text("inv.bpReady")
                             : Localization.Format("bank.lockedAfter", robot.Settings.UnlockAfterContracts);
                         choice = BuildChoice.Robot;
+                        entryId = "robot";
                         break;
                     default:
                         view.Icon.sprite = GameIcons.Library && GameIcons.Library.Pump ? GameIcons.Library.Pump : IconKit.Get(Icon.Machine);
@@ -606,7 +611,7 @@ namespace PlanetHarvest.UI
                 view.Action.interactable = buildable && onPlanet && mining.Riding == null;
                 view.ActionLabel.text = Localization.Text("inv.bpBuild");
                 ScreenKit.SetActive(view.Action, view.ActionLabel, false);
-                var build = choice;
+                var build = entryId;
                 view.OnAction = () => StartBuilding(build);
             }
         }
@@ -616,12 +621,16 @@ namespace PlanetHarvest.UI
             beams.License > 0 ? Localization.Format("inv.bpTier", Logistics.BeamTiers.Numeral(beams.BuildTier), price)
                 : Localization.Format("bank.price", price);
 
-        /// <summary>Blueprint "Build": closes the inventory and opens the build mode with the ghost (same as the hotbar tile).</summary>
-        private void StartBuilding(BuildChoice choice)
+        /// <summary>
+        /// Blueprint "Build": starts the preview of the card's catalogue entry with the rules of the build panel
+        /// (<see cref="EarthMining.ChooseBuilding"/>: the inventory closes when the preview runs; a locked or unaffordable
+        /// entry names its reason and the inventory stays open). Works without any hotbar tile.
+        /// </summary>
+        public bool StartBuilding(string entryId)
         {
-            int index = mining.Equipment.IndexOf(HotbarEntry.ForBuilding(choice));
-            mining.CloseMenu();
-            if (index >= 0) mining.UseHotbar(index);
+            if (!mining || mining.Menu != FieldMenu.Inventory || string.IsNullOrEmpty(entryId) ||
+                !global::PlanetHarvest.Buildings.BuildingCatalog.TryGet(entryId, out var entry)) return false;
+            return mining.ChooseBuilding(entry);
         }
 
         /// <summary>Same conditions as <see cref="EarthMining.OpenBuildPanel"/>: on the planet and not riding a vehicle.</summary>

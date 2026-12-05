@@ -351,6 +351,20 @@ namespace PlanetHarvest.Logistics
             tether.localScale = new Vector3(scale.x, Mathf.Clamp(fraction, .05f, 1), scale.z);
         }
 
+        /// <summary>
+        /// Top edge of the built tower crown (local y of the model root). It rises with every tower segment
+        /// (<see cref="SetBuilt"/>) and is the build height limit of the planet (Buildings.HeightLimit).
+        /// </summary>
+        public float CrownTop
+        {
+            get
+            {
+                if (!crown) return 0;
+                var info = crown.GetComponent<ModelPart>();
+                return crown.localPosition.y + (info ? info.Bounds.max.y * crown.localScale.y : 12 * SpaceElevatorModel.Scale);
+            }
+        }
+
         /// <summary>Highest point of the tether (local).</summary>
         public float TetherTop => tether
             ? tether.localPosition.y + (tether.GetComponent<ModelPart>() ? tether.GetComponent<ModelPart>().Bounds.max.y : 22) * tether.localScale.y

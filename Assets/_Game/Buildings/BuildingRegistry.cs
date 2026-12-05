@@ -93,8 +93,10 @@ namespace PlanetHarvest.Buildings
         private readonly long[] load = new long[HarvestInventory.MaterialSlots];
         private readonly List<int> reservePorts = new List<int>(8);
         private readonly List<Vector3> reservePoints = new List<Vector3>(8);
-        private readonly Vector3[] heavySite = new Vector3[VehicleBay.Count], heavyForward = new Vector3[VehicleBay.Count];
-        private readonly bool[] hasHeavySite = new bool[VehicleBay.Count];
+        private readonly Vector3[] zonePositions = new Vector3[WorkshopLayout.MaxAssemblyCandidates],
+            zoneForwards = new Vector3[WorkshopLayout.MaxAssemblyCandidates];
+        private bool legacyPending;
+        private float nextLegacyTry;
         private BufferTakers bufferTakers;
         private MaterialPropertyBlock lampBlock;
         private EarthMining miner;
@@ -102,6 +104,7 @@ namespace PlanetHarvest.Buildings
         private Material finish;
         private VoxelGround voxelGround;
         private Func<PlacementRequest, PlacementResult> evaluate;
+        private Func<Pose, BuildingEntry, string> deckCheck;
         private Transform ignoredRoot;
         private Func<HarvestInventory, bool> remover;
         private int removingId, removedRefund;
@@ -139,6 +142,8 @@ namespace PlanetHarvest.Buildings
 
         private EarthFreight Wallet => miner.Elevator.Freight;
         private BuildSites Sites => miner.Sites;
+        /// <summary>Standing construction modules (decks, volumes, sites they keep), or null without the module registry.</summary>
+        private Construction.ModuleLedger Modules => miner && miner.Modules ? miner.Modules.Ledger : null;
         private bool Guest => miner.Crew != null && miner.Crew.IsGuest;
         private Matrix4x4 PlanetToWorld => planet.transform.localToWorldMatrix;
 
@@ -151,8 +156,12 @@ namespace PlanetHarvest.Buildings
             finish = Art.FieldProps.Finish();
             lampBlock = new MaterialPropertyBlock();
             voxelGround = new VoxelGround(planet);
-            evaluate = request => miner.Placement.Evaluate(request, null, ignoredRoot);
-            remover = catcher => BuildRules.Remove(removingId, Ledger, Sites, Wallet, catcher, out removedRefund, out removeReason);
+            // Construction modules are left out of the physics overlap: the module ledger decides building volumes
+            // (BuildWorld.Modules), so a plate above the roof or a wall along the outline does not block.
+            evaluate = request => miner.Placement.Evaluate(request, null, ignoredRoot, true, false, true);
+            deckCheck = (pose, entry) => miner.Placement.Obstruction(pose, entry.Footprint, ignoredRoot);
+            remover = catcher => BuildRules.Remove(removingId, Ledger, Sites, Wallet, catcher, out removedRefund, out removeReason,
+                Modules);
             bufferTakers = new BufferTakers(Ledger, Sites, Wallet.Program) { PlanetToWorld = PlanetToWorld };
             takers.Add(bufferTakers);
             planet.CellMined += OnCellMined;
@@ -189,6 +198,9 @@ namespace PlanetHarvest.Buildings
             Ledger.Restore(state, Sites != null ? Sites.Capture() : null, Wallet.Program);
             Sync();
             watch.MarkAll();
+            // Workshops of saves before version 19 are rebuilt or refunded by the host with the next frame.
+            legacyPending = true;
+            nextLegacyTry = 0;
         }
 
         // ------------------------------------------------------------------ frame
@@ -227,6 +239,7 @@ namespace PlanetHarvest.Buildings
                 nextCoupling = Time.time + CouplingInterval;
                 CoupleSorters();
             }
+            if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
             {
@@ -415,7 +428,7 @@ namespace PlanetHarvest.Buildings
             var models = miner.Elevator ? miner.Elevator.Models : null;
             Vector2 size = BuildingModels.Size(building.Kind);
             view.Model = BuildingModels.Build(building.Kind, building.Level, view.Root, finish, models, view.Root.name + ".",
-                out view.Points);
+                true, out view.Points);
             view.Model.localPosition = new Vector3(0, 0, -size.y * .5f);
             view.Model.localRotation = Quaternion.identity;
             if (building.Foundation > 0)
@@ -423,6 +436,9 @@ namespace PlanetHarvest.Buildings
             float height = BuildingModels.ColliderHeight(building.Kind);
             view.Box.size = new Vector3(Mathf.Max(.2f, size.x - .2f), height, Mathf.Max(.2f, size.y - .2f));
             view.Box.center = new Vector3(0, height * .5f + .05f, -size.y * .5f);
+            // A Blender model brings its own colliders (walk-in hall, pipes, arms): no solid box over it then. The parts
+            // are children of this root, so aiming, using and removing find the BuildingMarker through the parent.
+            view.Box.enabled = !view.Points.OwnColliders;
             view.Lamp = (BuildingLamp)(-1);
         }
 
@@ -437,13 +453,24 @@ namespace PlanetHarvest.Buildings
             view.Root.gameObject.SetActive(true);
             Vector2 size = BuildingModels.Size(building.Kind);
             view.Target = pose.position + pose.rotation * Vector3.forward * (size.y * .5f);
+            // The old and the new place: grass does not grow through a hall floor and returns where a building left.
+            RefreshGrass(view.Root.position, size);
             view.Root.SetPositionAndRotation(view.Target, pose.rotation);
+            RefreshGrass(view.Target, size);
             view.LowerStart = -1;
         }
 
         private void DestroyView(View view)
         {
-            if (view.Root) Destroy(view.Root.gameObject);
+            if (!view.Root) return;
+            RefreshGrass(view.Root.position, BuildingModels.Size(view.Kind));
+            Destroy(view.Root.gameObject);
+        }
+
+        private void RefreshGrass(Vector3 world, Vector2 size)
+        {
+            var landscape = miner ? miner.Landscape : null;
+            if (landscape && landscape.Grass) landscape.Grass.Invalidate(world, size.magnitude + 2);
         }
 
         private void SyncEndpoints()
@@ -543,6 +570,8 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < Ledger.Count; i++)
             {
                 var building = Ledger[i];
+                // A deck carries for good: nothing to watch (BuildRules.Support keeps it Carries).
+                if (building.OnDeck) continue;
                 if (!BuildRules.TryPose(building, Sites, matrix, out Pose pose)) continue;
                 Vector2 half = BuildingModels.Size(building.Kind) * .5f;
                 float above = SupportCheck.ProbeLift, below = SupportCheck.Reach(building.Entry.Footprint) - SupportCheck.ProbeLift;
@@ -584,7 +613,9 @@ namespace PlanetHarvest.Buildings
                 Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0, Link = building.Link,
                 UseKey = building.Support == SupportState.Lost && !building.Moving ? "building.use.lower"
                     : building.Kind == BuildingKind.Hangar && !building.Moving ? (building.SwitchedOff ? "building.use.hangarOn" : "building.use.hangarOff")
-                    : building.Paused ? "building.paused" : UseKeyOf(building.Kind)
+                    : building.Paused ? "building.paused"
+                    : building.Kind == BuildingKind.Workshop && WorkshopAt(miner.CrewPosition) != building.Id ? "building.use.workshopConsole"
+                    : UseKeyOf(building.Kind)
             };
         }
 
@@ -897,6 +928,8 @@ namespace PlanetHarvest.Buildings
             switch (building.Kind)
             {
                 case BuildingKind.Workshop:
+                    // Plan §4: the hall is operated at its console inside, not through the wall.
+                    if (WorkshopAt(miner.CrewPosition) != id) return Refuse(miner.RiderId, "workshop.console", null);
                     OpenedWorkshop = id;
                     WorkshopOpened?.Invoke(id);
                     return Accept();
@@ -925,10 +958,35 @@ namespace PlanetHarvest.Buildings
 
         // ------------------------------------------------------------------ host decisions (solo, host, guest intents)
 
+        /// <summary>
+        /// Context of every check: the terrain-only ground line (natural sites unchanged), the module ledger whose decks
+        /// carry buildings (<see cref="BuildRules.AllowedOnDeck"/>) and whose volumes block, the scene check of a building
+        /// on a deck, and the height limit of the built tower (0 = unknown, no limit).
+        /// </summary>
         private BuildWorld World(Vector3 viewer, float reach) => new BuildWorld
         {
-            PlanetToWorld = PlanetToWorld, Ground = miner.Placement.Ground, Viewer = viewer, MaxReach = reach
+            PlanetToWorld = PlanetToWorld, Ground = miner.Placement.Ground, Viewer = viewer, MaxReach = reach, Modules = Modules,
+            TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0, DeckCheck = deckCheck
         };
+
+        /// <summary>
+        /// Buildings that reach above a height limit (radius from the planet centre): grandfathered ones stay and work, new
+        /// or moved ones would be refused. 0 when <paramref name="topRadius"/> is unknown (≤ 0).
+        /// </summary>
+        public int CountAbove(float topRadius)
+        {
+            if (!(topRadius > 0) || Sites == null) return 0;
+            var world = new BuildWorld { PlanetToWorld = Matrix4x4.identity, TopRadius = topRadius };
+            int count = 0;
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var building = Ledger[i];
+                if (BuildRules.TryPose(building, Sites, Matrix4x4.identity, out Pose pose) &&
+                    BuildRules.TooHigh(building.Entry, pose, world, out _) != null)
+                    count++;
+            }
+            return count;
+        }
 
         /// <summary>Host: builds for crew member <paramref name="owner"/> (eye <paramref name="viewer"/>, reach in metres). Returns the id or 0.</summary>
         internal int PlaceFor(in BuildQuery query, Vector3 viewer, float reach, int owner, out BuildCheck check)
@@ -1066,7 +1124,7 @@ namespace PlanetHarvest.Buildings
             Vector3 from = planet.transform.InverseTransformPoint(askerWorld);
             if (slot.Finds.TryNearest(source, from, out var find))
             {
-                miner.MarkFind(find.Cell);
+                miner.MarkFind(find.Cell, find.Material);
                 string rest = find.RestCapped ? find.RestCells + "+" : find.RestCells.ToString(CultureInfo.CurrentCulture);
                 miner.Notify(UI.Localization.Format("survey.found", find.Material.Name(), Mathf.RoundToInt(find.Distance), rest));
                 return Accept();
@@ -1077,61 +1135,196 @@ namespace PlanetHarvest.Buildings
                 if (i > 0) names.Append(", ");
                 names.Append(slot.Finds.Target(i).Name());
             }
+            // Nothing in range: a message, and no marker (an older one would point at something else).
+            miner.MarkFind(default, MaterialId.None);
             miner.Notify(UI.Localization.Format("survey.none", names.ToString()));
             return Accept();
         }
 
-        // ------------------------------------------------------------------ workshop delivery (plan §4.1)
+        // ------------------------------------------------------------------ field teleporter arrival (plan §5)
+
+        /// <summary>Arrival: capsule centre above the pad, clear radius and the ring of fallback spots around the pad (metres).</summary>
+        public const float ArrivalLift = 1.2f, ArrivalClear = .32f, ArrivalRing = 2.6f;
+        public const int ArrivalSpots = 8;
 
         /// <summary>
-        /// Hook <c>EarthMining.WorkshopAt</c>: a world point (save convention on the planet) stands at the operating side of a
-        /// working workshop.
+        /// Where a traveller arrives at field teleporter <paramref name="id"/>: above the model's point "Ankunft" if a
+        /// standing player fits there, else the first free of <see cref="ArrivalSpots"/> spots around the pad that has
+        /// ground below. False when everything is blocked. <paramref name="number"/> = its display number.
         /// </summary>
-        public bool StandsAtWorkshop(Vector3 world)
+        public bool TryArrival(int id, out Pose arrival, out int number)
         {
+            arrival = default;
+            number = 0;
+            var building = Ledger.Find(id);
+            var view = ViewOf(id);
+            if (building == null || building.Kind != BuildingKind.Teleporter || view == null || !view.Root) return false;
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var other = Ledger[i];
+                if (other.Kind == BuildingKind.Teleporter && other.Id <= id) number++;
+            }
+            Transform point = view.Points.Arrival ? view.Points.Arrival : view.Root;
+            Vector3 up = view.Root.up;
+            Vector3 centre = view.Points.Arrival ? point.position : view.Target;
+            Vector3 forward = Vector3.ProjectOnPlane(view.Root.forward, up).normalized;
+            var rotation = Quaternion.LookRotation(forward, up);
+            if (Fits(centre + up * ArrivalLift, up))
+            {
+                arrival = new Pose(centre + up * ArrivalLift, rotation);
+                return true;
+            }
+            for (int spot = 0; spot < ArrivalSpots; spot++)
+            {
+                Vector3 side = Quaternion.AngleAxis(spot * 360f / ArrivalSpots, up) * forward;
+                Vector3 from = centre + side * ArrivalRing + up * 2.5f;
+                // The spot needs something to stand on (terrain or deck) within reach below.
+                if (!Physics.Raycast(from, -up, out var hit, 6, ~0, QueryTriggerInteraction.Ignore)) continue;
+                Vector3 stand = hit.point + up * ArrivalLift;
+                if (!Fits(stand, up)) continue;
+                arrival = new Pose(stand, Quaternion.LookRotation(-side, up));
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A standing player (capsule 2.2 m, radius 0.3 m) fits with its centre at <paramref name="centre"/>.</summary>
+        private static bool Fits(Vector3 centre, Vector3 up) =>
+            !Physics.CheckCapsule(centre - up * .7f, centre + up * .75f, ArrivalClear, ~0, QueryTriggerInteraction.Ignore);
+
+        // ------------------------------------------------------------------ workshop: console, bay, drone assembly (plan §4)
+
+        /// <summary>Height of a standing player's body centre above the floor (the console point is lifted to it).</summary>
+        private const float ConsoleBody = 1.1f;
+
+        /// <summary>
+        /// Id of the working workshop a world point (save convention on the planet: a player's body centre) operates: within
+        /// <see cref="WorkshopLayout.ConsoleReach"/> of the hall's console point; a workshop without that model point
+        /// (primitive fallback) or with the old footprint within <see cref="WorkshopReach"/> of its foot. 0 = none.
+        /// </summary>
+        public int WorkshopAt(Vector3 world)
+        {
+            int best = 0;
+            float nearest = float.MaxValue;
             for (int i = 0; i < views.Count; i++)
             {
                 var view = views[i];
                 if (view.Kind != BuildingKind.Workshop || !view.Root) continue;
                 var building = Ledger.Find(view.Id);
                 if (building == null || building.Paused) continue;
-                if (Vector3.Distance(world, view.Target) <= WorkshopReach) return true;
+                bool console = view.Points.Console && !building.Legacy;
+                Vector3 point = console ? view.Points.Console.position + view.Root.up * ConsoleBody : view.Target;
+                float distance = Vector3.Distance(world, point);
+                if (distance > (console ? WorkshopLayout.ConsoleReach : WorkshopReach) || distance >= nearest) continue;
+                nearest = distance;
+                best = view.Id;
+            }
+            return best;
+        }
+
+        /// <summary>Hook <c>EarthMining.WorkshopAt</c>: a world point stands at the console of a working workshop.</summary>
+        public bool StandsAtWorkshop(Vector3 world) => WorkshopAt(world) != 0;
+
+        /// <summary>Hook <c>VehicleBay.WorkshopExists</c>: the workshop of an order still stands (not removed, not being moved).</summary>
+        public bool WorkshopExists(int id)
+        {
+            var building = Ledger.Find(id);
+            return building != null && building.Kind == BuildingKind.Workshop && !building.Moving;
+        }
+
+        /// <summary>
+        /// Hook <c>VehicleBay.AssemblySite</c> (host): the place where workshop <paramref name="id"/> builds a vehicle.
+        /// Hover vehicles: the bay inside the hall while nobody stands and nothing parks or is built there. Heavy vehicles:
+        /// the first free assembly zone on the gate axis beyond the apron (<see cref="WorkshopLayout.AssemblyCandidates"/>)
+        /// that no building, no kept-free area and no other assembly covers and where the vehicle's own placement rules
+        /// hold. Invalid = the order keeps waiting (paused or lowering workshop, bay or every zone blocked).
+        /// </summary>
+        public PlacementResult AssemblySite(VehicleKind kind, int id)
+        {
+            bool inBay = VehicleOrders.BuiltInBay(kind);
+            var waiting = PlacementResult.Invalid(inBay ? "order.queuedBay" : "order.queuedZone");
+            var building = Ledger.Find(id);
+            var view = ViewOf(id);
+            if (building == null || view == null || !view.Root || building.Kind != BuildingKind.Workshop || building.Paused ||
+                building.Moving || building.Legacy || view.LowerStart >= 0 || !Sites.TryGet(building.Address.Site, out var site))
+                return waiting;
+            var frame = planet.transform;
+            if (inBay)
+            {
+                if (BayOccupied(view, id, kind)) return waiting;
+                return new PlacementResult { Valid = true, Pose = BayPose(view, building, site) };
+            }
+            Vector2 footprint = VehicleBay.Spec(kind).Footprint;
+            int count = WorkshopLayout.AssemblyCandidates(site, building.Address, building.Foot, footprint, zonePositions, zoneForwards);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 world = frame.TransformPoint(zonePositions[i]);
+                if (ZoneTaken(kind, world, footprint)) continue;
+                RectInt cells = WorkshopLayout.ZoneCells(building.Address, footprint, i);
+                if (Ledger.Overlapping(site.Id, cells, 0, true) != null) continue;
+                var result = Evaluate(kind, world, frame.TransformDirection(zoneForwards[i]));
+                if (result.Valid) return result;
+            }
+            return waiting;
+        }
+
+        /// <summary>
+        /// Hook <c>VehicleBay.AssemblyClear</c> (host): the finished vehicle can be released on its place: the bay is
+        /// empty of players and parked vehicles, or the assembly zone still takes the heavy vehicle (nobody stands in it).
+        /// </summary>
+        public bool AssemblyClear(VehicleKind kind, int id, Pose place)
+        {
+            var view = ViewOf(id);
+            if (view == null || !view.Root) return false;
+            if (VehicleOrders.BuiltInBay(kind)) return !BayOccupied(view, id, kind);
+            return Evaluate(kind, place.position, place.rotation * Vector3.forward).Valid;
+        }
+
+        /// <summary>World pose of a vehicle built in the bay: the model's bay point, else the layout's socket; facing out of the gate.</summary>
+        private Pose BayPose(View view, Building building, in BuildSite site)
+        {
+            if (view.Points.Bay)
+                return new Pose(view.Points.Bay.position, Quaternion.LookRotation(view.Points.Bay.forward, view.Root.up));
+            WorkshopLayout.BayPose(site, building.Address, building.Foot, out Vector3 position, out Vector3 forward);
+            var frame = planet.transform;
+            Vector3 up = frame.TransformDirection(site.Up);
+            return new Pose(frame.TransformPoint(position),
+                Quaternion.LookRotation(Vector3.ProjectOnPlane(frame.TransformDirection(forward), up).normalized, up));
+        }
+
+        /// <summary>
+        /// A player (host or guest), a parked vehicle or another order being built stands in the bay of a workshop
+        /// (<see cref="WorkshopLayout.InBay"/> in the hall's own frame; hover vehicles have no collider, so positions decide).
+        /// </summary>
+        private bool BayOccupied(View view, int id, VehicleKind except)
+        {
+            // The hall frame is the model's (origin at the centre of the floor); the root stands at the front edge.
+            var hall = view.Model ? view.Model : view.Root;
+            if (miner.Location == Station.CrewLocation.Planet && WorkshopLayout.InBay(hall.InverseTransformPoint(miner.CrewPosition))) return true;
+            if (miner.Crew != null && miner.Crew.PartnerPackOnPlanet(out Vector3 partner) != null &&
+                WorkshopLayout.InBay(hall.InverseTransformPoint(partner))) return true;
+            var bay = miner.Vehicles;
+            for (int i = 0; i < VehicleBay.Count; i++)
+            {
+                var kind = (VehicleKind)i;
+                if (bay.ParkedPosition(kind, out Vector3 parked) && WorkshopLayout.InBay(hall.InverseTransformPoint(parked))) return true;
+                if (kind != except && VehicleOrders.BuiltInBay(kind) && bay.OrderWorkshop(kind) == id && bay.OrderPlace(kind, out _, out _)) return true;
             }
             return false;
         }
 
-        /// <summary>
-        /// Hook <c>VehicleBay.DeliverySite</c>. Hover vehicles: the exit of the first working workshop whose exit is free in
-        /// the ledger, checked only there (a blocked exit waits; no ring search); without any workshop the base parking site.
-        /// Heavy vehicles: the delivery field set with <see cref="SetDeliverySite"/> while a working workshop is within
-        /// <see cref="WorkshopLayout.HeavyDeliveryRadius"/>, else the base parking site.
-        /// </summary>
-        public PlacementResult DeliverySite(VehicleKind kind)
+        /// <summary>Another heavy order is being assembled so close that the two zones would touch (their pictures have no colliders).</summary>
+        private bool ZoneTaken(VehicleKind kind, Vector3 world, Vector2 footprint)
         {
             var bay = miner.Vehicles;
-            if (VehicleBay.Spec(kind).Heavy)
+            float radius = footprint.magnitude * .5f + AssemblyView.ZoneMargin;
+            for (int i = 0; i < VehicleBay.Count; i++)
             {
-                int index = (int)kind;
-                if ((uint)index < (uint)hasHeavySite.Length && hasHeavySite[index] && WorkshopNear(heavySite[index]))
-                    return Evaluate(kind, planet.transform.TransformPoint(heavySite[index]), planet.transform.TransformDirection(heavyForward[index]));
-                return bay.ParkingSite(kind);
+                var other = (VehicleKind)i;
+                if (other == kind || VehicleOrders.BuiltInBay(other) || !bay.OrderPlace(other, out Vector3 position, out _)) continue;
+                if (Vector3.Distance(position, world) < radius + VehicleBay.Spec(other).Footprint.magnitude * .5f + AssemblyView.ZoneMargin) return true;
             }
-            bool any = false;
-            PlacementResult waiting = PlacementResult.Invalid("place.blocked");
-            for (int i = 0; i < views.Count; i++)
-            {
-                var view = views[i];
-                if (view.Kind != BuildingKind.Workshop || !view.Points.Exit) continue;
-                var building = Ledger.Find(view.Id);
-                if (building == null) continue;
-                any = true;
-                if (building.Paused || view.LowerStart >= 0 || !WorkshopLayout.ExitFree(Ledger, building.Address, building.Id)) continue;
-                var exit = view.Points.Exit;
-                var result = Evaluate(kind, exit.position, exit.forward);
-                if (result.Valid) return result;
-                waiting = result;
-            }
-            return any ? waiting : bay.ParkingSite(kind);
+            return false;
         }
 
         /// <summary>Placement of a vehicle at a world point (ground found along the radial line) facing <paramref name="forward"/>.</summary>
@@ -1147,57 +1340,53 @@ namespace PlanetHarvest.Buildings
             return miner.Placement.Evaluate(request);
         }
 
-        private bool WorkshopNear(Vector3 local)
-        {
-            for (int i = 0; i < Ledger.Count; i++)
-            {
-                var building = Ledger[i];
-                if (building.Kind != BuildingKind.Workshop || building.Paused || !Sites.TryGet(building.Address.Site, out var site)) continue;
-                if (WorkshopLayout.InHeavyRange(WorkshopLayout.OperatorPoint(site, building.Address, building.Foot), local)) return true;
-            }
-            return false;
-        }
+        // ------------------------------------------------------------------ workshops of older saves (plan §4, decision: refund)
 
-        /// <summary>Delivery field of a heavy vehicle type (planet-local; runtime only, not saved), false when none is set.</summary>
-        public bool TryGetDeliverySite(VehicleKind kind, out Vector3 local, out Vector3 localForward)
-        {
-            int index = (int)kind;
-            bool has = (uint)index < (uint)hasHeavySite.Length && hasHeavySite[index];
-            local = has ? heavySite[index] : default;
-            localForward = has ? heavyForward[index] : default;
-            return has;
-        }
+        /// <summary>Seconds until the next try while a player stands in the new footprint of an old workshop.</summary>
+        private const float LegacyRetrySeconds = 2;
 
         /// <summary>
-        /// Sets the delivery field of a heavy vehicle type (world pose): within <see cref="WorkshopLayout.HeavyDeliveryRadius"/>
-        /// of a working workshop and a valid placement of the vehicle there. Guest: asks the host.
+        /// Host, after loading: every workshop that still has the footprint of a save before version 19 is checked at its
+        /// own address with the new hall (<see cref="BuildRules.InPlace"/>, the same rule as a move). It fits: rebuilt in
+        /// place. A player stands in the way: tried again. It does not fit (neighbour, terrain, obstacle): dismantled
+        /// with the full refund and a message; nothing is built over. Its open orders finish at the base.
         /// </summary>
-        public bool SetDeliverySite(VehicleKind kind, Pose pose)
+        private void ConvertLegacyWorkshops()
         {
-            Vector3 forward = pose.rotation * Vector3.forward;
-            if (Guest)
+            legacyPending = false;
+            if (Sites == null) return;
+            for (int i = Ledger.Count - 1; i >= 0; i--)
             {
-                miner.Crew.RequestDeliverySite(kind, pose.position, forward);
-                return Accept();
+                var building = Ledger[i];
+                if (!building.Legacy || !Sites.TryGet(building.Address.Site, out var site)) continue;
+                int id = building.Id;
+                var query = BuildRules.InPlace(building, site);
+                bool rebuilt;
+                BuildCheck check;
+                ignoredRoot = RootOf(id);
+                try { rebuilt = BuildRules.Move(id, query, Ledger, Sites, World(default, 0), evaluate, voxelGround, out check); }
+                finally { ignoredRoot = null; }
+                if (rebuilt)
+                {
+                    Sync();
+                    miner.Notify(UI.Localization.Text("workshop.rebuilt"));
+                    continue;
+                }
+                if (check.Reason == "place.player")
+                {
+                    legacyPending = true;
+                    nextLegacyTry = Time.time + LegacyRetrySeconds;
+                    continue;
+                }
+                long before = Wallet.Credits;
+                if (RemoveFor(id, miner.Inventory, miner.RiderId))
+                    miner.Notify(UI.Localization.Format("workshop.legacyRefunded", Wallet.Credits - before));
+                else
+                {
+                    legacyPending = true;
+                    nextLegacyTry = Time.time + LegacyRetrySeconds;
+                }
             }
-            return SetDeliverySiteFor(kind, pose.position, forward, miner.RiderId);
-        }
-
-        /// <summary>Host: checks and stores a heavy delivery field for crew member <paramref name="owner"/>.</summary>
-        internal bool SetDeliverySiteFor(VehicleKind kind, Vector3 world, Vector3 worldForward, int owner)
-        {
-            int index = (int)kind;
-            if ((uint)index >= (uint)VehicleBay.Count) return Refuse(owner, "place.invalid", null);
-            if (!VehicleBay.Spec(kind).Heavy) return Refuse(owner, "delivery.heavyOnly", null);
-            Vector3 local = planet.transform.InverseTransformPoint(world);
-            if (!WorkshopNear(local)) return Refuse(owner, "delivery.tooFar", (int)WorkshopLayout.HeavyDeliveryRadius);
-            var result = Evaluate(kind, world, worldForward);
-            if (!result.Valid) return Refuse(owner, result.Reason ?? "place.blocked", result.Argument);
-            heavySite[index] = local;
-            heavyForward[index] = planet.transform.InverseTransformDirection(worldForward);
-            hasHeavySite[index] = true;
-            Report(owner, "delivery.set", VehicleBay.Spec(kind).Name);
-            return Accept(owner);
         }
 
         // ------------------------------------------------------------------ guest reach (host side of intents)

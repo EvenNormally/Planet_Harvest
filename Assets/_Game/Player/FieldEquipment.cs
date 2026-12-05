@@ -14,13 +14,25 @@ namespace PlanetHarvest.Player
             { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
         private readonly System.Collections.Generic.List<HotbarEntry> entries = new System.Collections.Generic.List<HotbarEntry>(Hotbar.MaxSlots);
         public bool ShowingTool => HoldsTool && models[(int)Tools.Active].activeSelf;
-        /// <summary>Index of the selected hotbar tile (see <see cref="Hotbar"/>).</summary>
+        /// <summary>
+        /// Index of the selected hotbar tile (fixed slots, see <see cref="Hotbar.ComposeFixed"/>): key 1–9 and 0 are the
+        /// indices 0–9. Never an empty slot. The build plan and pin tiles are selected only while the wheel or a shoulder
+        /// button rests on them; using them returns to the tile held before (<see cref="ReturnToHeld"/>).
+        /// </summary>
         public int Slot { get; private set; }
-        /// <summary>Hotbar tiles: owned tools, scanner, unlocked buildings. Never materials.</summary>
+        /// <summary>Always <see cref="Hotbar.MaxSlots"/> tiles: tools, build plan, pins, consumables, scanner, empty slots. Never materials.</summary>
         public System.Collections.Generic.IReadOnlyList<HotbarEntry> Entries => entries;
         public HotbarEntry Current => Slot < entries.Count ? entries[Slot] : HotbarEntry.ForTool(Tools.Active);
         /// <summary>The selected tile is a hand tool (mining, harvesting).</summary>
         public bool HoldsTool => Current.Kind == HotbarKind.Tool;
+        /// <summary>This crew member's build shortcuts on the hotbar (saved per player, ENTSCHEIDUNGEN.md #174).</summary>
+        public HotbarPins Pins { get; } = new HotbarPins();
+        /// <summary>Last tile that was really in the hand (tool, scanner, consumable); the build plan never becomes it.</summary>
+        private HotbarEntry held = HotbarEntry.ForTool(MiningTool.Pick);
+
+        /// <summary>Tiles that go into the hand when selected (the build plan and pins are actions, empty slots nothing).</summary>
+        public static bool Holdable(HotbarKind kind) =>
+            kind == HotbarKind.Tool || kind == HotbarKind.Scanner || kind == HotbarKind.Consumable;
         /// <summary>Changes whenever the tiles change (HUD rebuild).</summary>
         public int EntriesRevision { get; private set; }
         public MiningTools Tools { get; } = new MiningTools();
@@ -73,7 +85,7 @@ namespace PlanetHarvest.Player
         {
             if (upgradeSet == null) throw new MissingReferenceException($"{name}: Werkzeug-Upgrades fehlen.");
             Upgrades = new ToolUpgrades(upgradeSet.CreateCatalog());
-            Hotbar.Compose(Tools, Consumables, false, false, false, entries);
+            Hotbar.ComposeFixed(Tools, Consumables, false, Pins, entries);
             rest = transform.localRotation;
             restPosition = transform.localPosition;
             finish = FieldProps.Finish();
@@ -216,26 +228,30 @@ namespace PlanetHarvest.Player
 
         private void OnDestroy() => Destroy(finish);
 
-        /// <summary>Rebuilds the tiles from what is owned and unlocked; the selection follows the active tool.</summary>
-        public void Compose(bool scanner, bool beam, bool robot)
+        /// <summary>
+        /// Rebuilds the fixed tiles from what is owned and pinned (<see cref="Hotbar.ComposeFixed"/>); the selection follows
+        /// the active tool. A selected tile that is gone (pin removed, last stick thrown) falls back to the held tile.
+        /// </summary>
+        public void Compose(bool scanner)
         {
             var previous = Current;
             int count = entries.Count;
             ComposeBuffer.Clear();
             ComposeBuffer.AddRange(entries);
-            Hotbar.Compose(Tools, Consumables, scanner, beam, robot, entries);
+            Hotbar.ComposeFixed(Tools, Consumables, scanner, Pins, entries);
             bool changed = count != entries.Count;
             for (int i = 0; !changed && i < count; i++) changed = !entries[i].SameCount(ComposeBuffer[i]);
             if (changed) EntriesRevision++;
             if (previous.Kind == HotbarKind.Tool) previous = HotbarEntry.ForTool(Tools.Active);
-            int index = IndexOf(previous);
-            if (index < 0) index = IndexOf(HotbarEntry.ForTool(Tools.Active));
-            if (index != Slot && index >= 0) { Slot = index; draw = .16f; RefreshHands(); }
+            int index = previous.Kind == HotbarKind.Empty ? -1 : IndexOf(previous);
+            if (index < 0) index = HeldIndex();
+            if (index != Slot && index >= 0) { Slot = index; draw = .16f; Remember(); RefreshHands(); }
             else if (changed) RefreshHands();
         }
 
         private static readonly System.Collections.Generic.List<HotbarEntry> ComposeBuffer = new System.Collections.Generic.List<HotbarEntry>(Hotbar.MaxSlots);
 
+        /// <summary>Index of a tile (empty slots are never looked up), or -1.</summary>
         public int IndexOf(HotbarEntry entry)
         {
             for (int i = 0; i < entries.Count; i++) if (entries[i].Same(entry)) return i;
@@ -246,7 +262,30 @@ namespace PlanetHarvest.Player
         {
             Slot = Mathf.Clamp(slot, 0, Mathf.Max(0, entries.Count - 1));
             draw = .16f;
+            Remember();
             Refresh(pack);
+        }
+
+        /// <summary>
+        /// Back to the tile that was in the hand before the build plan or a pin tile was selected with the wheel (the
+        /// build plan never stays the held tile). Nothing happens when that tile is selected already.
+        /// </summary>
+        public void ReturnToHeld(HarvestInventory pack)
+        {
+            int index = HeldIndex();
+            if (index >= 0 && index != Slot) Select(index, pack);
+        }
+
+        /// <summary>Index of the held tile; the active tool when it is gone.</summary>
+        private int HeldIndex()
+        {
+            int index = held.Kind == HotbarKind.Tool ? -1 : IndexOf(held);
+            return index >= 0 ? index : IndexOf(HotbarEntry.ForTool(Tools.Active));
+        }
+
+        private void Remember()
+        {
+            if (Slot < entries.Count && Holdable(entries[Slot].Kind)) held = entries[Slot];
         }
 
         private void RefreshHands()
@@ -254,7 +293,8 @@ namespace PlanetHarvest.Player
             bool scanning = Time.time < scannerUntil || Current.Kind == HotbarKind.Scanner;
             bool tool = HoldsTool && !scanning;
             for (int i = 0; i < models.Length; i++) if (models[i]) models[i].SetActive(tool && i == (int)Tools.Active);
-            if (scanner) scanner.SetActive(scanning && Current.Kind != HotbarKind.Building && Current.Kind != HotbarKind.BuildTool);
+            if (scanner) scanner.SetActive(scanning && Current.Kind != HotbarKind.Building && Current.Kind != HotbarKind.BuildTool &&
+                Current.Kind != HotbarKind.Pin);
             if (dynamite) dynamite.SetActive(HoldsConsumable && !scanning);
         }
 
@@ -267,21 +307,38 @@ namespace PlanetHarvest.Player
 
         /// <summary>
         /// Reads keys 1–9 and 0, the mouse wheel and the shoulder buttons. Returns the newly chosen tile index or -1.
-        /// The caller decides what a tile does (equip, scan, build mode).
+        /// The caller decides what a tile does (equip, scan, build plan, pin).
         /// </summary>
-        public int ReadSelection()
+        public int ReadSelection() => ReadSelection(out _);
+
+        /// <summary>
+        /// Same, and tells how the tile was chosen: a number key (fixed index, <paramref name="cycled"/> false) uses the
+        /// tile, also the one already selected; the wheel and LB/RB (<paramref name="cycled"/> true) only move the
+        /// selection and skip empty slots. A number key on an empty slot does nothing.
+        /// </summary>
+        public int ReadSelection(out bool cycled)
         {
-            if (entries.Count == 0) return -1;
-            int next = Slot;
+            cycled = false;
+            int count = entries.Count;
+            if (count == 0) return -1;
             var keyboard = Keyboard.current;
-            for (int i = 0; i < Keys.Length && i < entries.Count; i++)
-                if (keyboard != null && keyboard[Keys[i]].wasPressedThisFrame) next = i;
+            for (int i = 0; keyboard != null && i < Keys.Length && i < count; i++)
+                if (keyboard[Keys[i]].wasPressedThisFrame && entries[i].Kind != HotbarKind.Empty) return i;
             float scroll = Mouse.current?.scroll.ReadValue().y ?? 0;
             var pad = Gamepad.current;
-            if (scroll < 0 || (pad != null && pad.rightShoulder.wasPressedThisFrame)) next++;
-            if (scroll > 0 || (pad != null && pad.leftShoulder.wasPressedThisFrame)) next--;
-            next = (next + entries.Count) % entries.Count;
-            return next != Slot ? next : (keyboard != null && next < Keys.Length && keyboard[Keys[next]].wasPressedThisFrame ? next : -1);
+            int step = 0;
+            if (scroll < 0 || (pad != null && pad.rightShoulder.wasPressedThisFrame)) step++;
+            if (scroll > 0 || (pad != null && pad.leftShoulder.wasPressedThisFrame)) step--;
+            if (step == 0) return -1;
+            int next = Mathf.Clamp(Slot, 0, count - 1);
+            for (int n = 0; n < count; n++)
+            {
+                next = (next + step + count) % count;
+                if (entries[next].Kind != HotbarKind.Empty) break;
+            }
+            if (next == Slot || entries[next].Kind == HotbarKind.Empty) return -1;
+            cycled = true;
+            return next;
         }
 
         /// <summary>A cut actually happened: hand swing plus the tool's work motion. Rejected uses never call this.</summary>

@@ -109,6 +109,21 @@ namespace PlanetHarvest.Logistics
         public bool Replica { get; set; }
         public EarthFreight Freight { get; private set; }
         public SpaceElevatorRig Rig { get; private set; }
+        /// <summary>
+        /// Distance of the built tower crown's top edge from the planet centre (metres), with the platform's current
+        /// drop: the build height limit (Buildings.HeightLimit). It rises with every tower segment and falls when the
+        /// platform sinks. 0 while there is no planet or no elevator model (then nothing is limited).
+        /// </summary>
+        public float TopRadius => TopRadiusAfter(Vector3.zero);
+
+        /// <summary>
+        /// <see cref="TopRadius"/> after the platform moved by a world <paramref name="shift"/> (the sinking warning passes
+        /// <see cref="PlannedShift"/>): how high may be built once it has landed. 0 when unknown.
+        /// </summary>
+        public float TopRadiusAfter(Vector3 shift) => planetRef && Rig != null && Rig.CrownTop > 0
+            ? Vector3.Distance(Rig.Model.TransformPoint(new Vector3(0, Rig.CrownTop, 0)) + shift, planetRef.transform.position)
+            : 0;
+
         /// <summary>Platform radius from the model (metres).</summary>
         public float PlatformRadius => Rig != null ? Rig.PlatformRadius : 7.7f;
         /// <summary>World point where beams and the dock take material in (resource hopper).</summary>

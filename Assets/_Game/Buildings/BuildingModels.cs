@@ -26,19 +26,34 @@ namespace PlanetHarvest.Buildings
         public Transform PortOut;
         /// <summary>Status lamp renderer.</summary>
         public Renderer Lamp;
+        /// <summary>Console the player operates the building at (Blender models); null for the primitive fallback.</summary>
+        public Transform Console;
+        /// <summary>Workshop: vehicle spot in the bay at floor height, forward out of the gate. Null for other kinds.</summary>
+        public Transform Bay;
+        /// <summary>Field teleporter: arrival point on the platform. Null for other kinds.</summary>
+        public Transform Arrival;
+        /// <summary>Hangar: launch point of the drones above the flight opening. Null for other kinds.</summary>
+        public Transform Launch;
+        /// <summary>The model brought its own colliders (walk-in hall, pipes): the registry adds no solid box then.</summary>
+        public bool OwnColliders;
     }
 
     /// <summary>
-    /// Placeholder models of the grid buildings (no Blender exports yet; the sorter uses <see cref="GameModel.MaterialSorter"/>
-    /// when the library has it), built from primitives in the style of the other field props. Origin = footprint centre at
-    /// the foot, +z = front (operating side, console and lamp), +y = up. No colliders: the registry adds one box per
-    /// building. The same call builds the ghost template of the build preview.
+    /// Models of the grid buildings: the Blender models of <see cref="BuildingModelSet"/> (Tools/Blender/buildings) when
+    /// the library has them, otherwise placeholders from primitives in the style of the other field props (tests, old
+    /// libraries). Origin = footprint centre at the foot, +z = front (operating side, console and lamp), +y = up.
+    /// Blender models carry their own colliders (<see cref="BuildingPoints.OwnColliders"/>); for the fallback the
+    /// registry adds one box per building. The same call builds the ghost template of the build preview and the icons.
     /// </summary>
     public static class BuildingModels
     {
         /// <summary>Prefix of the scene objects (test contract: <c>Gebäude:&lt;id&gt;</c>).</summary>
         public const string Prefix = "Gebäude:";
         public const string ExitName = "Ausgabe", PortInName = "Port_In", PortOutName = "Port_Out", LampName = "Statuslampe";
+        public const string ConsoleName = "Bedienpult", BayName = "Bucht", ArrivalName = "Ankunft", LaunchName = "Start";
+        /// <summary>Prefix of the level marks of a model ("Stufe1" … "Stufe3", shown up to the building's level).</summary>
+        public const string LevelMarkPrefix = "Stufe";
+        public const int LevelMarks = 3;
         /// <summary>Lowest collider height of a building, so the E ray at eye height always hits it.</summary>
         public const float MinColliderHeight = 3.5f;
 
@@ -58,15 +73,34 @@ namespace PlanetHarvest.Buildings
         {
             switch (kind)
             {
-                case BuildingKind.Workshop: return 5f;
-                case BuildingKind.Survey: return 2.4f;
-                case BuildingKind.Buffer: return 4f;
-                case BuildingKind.Teleporter: return 3.5f;
-                case BuildingKind.Depot: return 4f;
+                // Top of the Blender models (Tools/Blender/buildings, BuildingModelTests): the rule volume and the
+                // height limit use the same height the player sees.
+                case BuildingKind.Workshop: return 5.4f;
+                case BuildingKind.Survey: return 5.7f;
+                case BuildingKind.Buffer: return 4.5f;
+                case BuildingKind.Teleporter: return 3.6f;
+                case BuildingKind.Depot: return 4.8f;
                 case BuildingKind.PumpHub: return 3.6f;
                 case BuildingKind.Sorter: return 3.8f;
-                case BuildingKind.Hangar: return 3f;
+                case BuildingKind.Hangar: return 3.1f;
                 default: return 3f;
+            }
+        }
+
+        /// <summary>Model name of a kind in <see cref="BuildingModelSet"/>; null for kinds without a model.</summary>
+        public static string ModelName(BuildingKind kind)
+        {
+            switch (kind)
+            {
+                case BuildingKind.Workshop: return "Building_Workshop";
+                case BuildingKind.Survey: return "Building_Survey";
+                case BuildingKind.Buffer: return "Building_Buffer";
+                case BuildingKind.Teleporter: return "Building_Teleporter";
+                case BuildingKind.Depot: return "Building_Depot";
+                case BuildingKind.PumpHub: return "Building_PumpHub";
+                case BuildingKind.Sorter: return "Building_Sorter";
+                case BuildingKind.Hangar: return "Building_Hangar";
+                default: return null;
             }
         }
 
@@ -102,11 +136,42 @@ namespace PlanetHarvest.Buildings
         /// <paramref name="pointPrefix"/> before their names (scene: <c>Gebäude:&lt;id&gt;.</c>; ghost: empty).
         /// </summary>
         public static Transform Build(BuildingKind kind, int level, Transform parent, Material finish, ModelLibrary models,
-            string pointPrefix, out BuildingPoints points)
+            string pointPrefix, out BuildingPoints points) =>
+            Build(kind, level, parent, finish, models, pointPrefix, false, out points);
+
+        /// <summary>
+        /// As above. With <paramref name="colliders"/> a Blender model keeps its collider proxies (scene objects);
+        /// without, they are removed (ghost, icon). The primitive fallback never has colliders.
+        /// </summary>
+        public static Transform Build(BuildingKind kind, int level, Transform parent, Material finish, ModelLibrary models,
+            string pointPrefix, bool colliders, out BuildingPoints points)
         {
             points = default;
             var root = new GameObject("Modell").transform;
             root.SetParent(parent, false);
+            var set = models ? models.Buildings : null;
+            var authored = set ? set.Spawn(ModelName(kind), root, finish, colliders) : null;
+            if (authored)
+            {
+                authored.localPosition = Vector3.zero;
+                authored.localRotation = Quaternion.identity;
+                var lampPart = ModelLibrary.Find(authored, LampName);
+                points.Lamp = lampPart ? lampPart.GetComponent<Renderer>() : null;
+                for (int i = 0; i < LevelMarks; i++)
+                {
+                    var mark = ModelLibrary.Find(authored, LevelMarkPrefix + (i + 1));
+                    if (mark) mark.gameObject.SetActive(i <= level);
+                }
+                points.Exit = Socket(authored, ExitName, pointPrefix, Quaternion.LookRotation(Vector3.left, Vector3.up));
+                points.Bay = Socket(authored, BayName, pointPrefix, Quaternion.LookRotation(Vector3.left, Vector3.up));
+                points.PortIn = Socket(authored, PortInName, pointPrefix, Quaternion.identity);
+                points.PortOut = Socket(authored, PortOutName, pointPrefix, Quaternion.LookRotation(Vector3.right, Vector3.up));
+                points.Console = Socket(authored, ConsoleName, pointPrefix, Quaternion.identity);
+                points.Arrival = Socket(authored, ArrivalName, pointPrefix, Quaternion.identity);
+                points.Launch = Socket(authored, LaunchName, pointPrefix, Quaternion.identity);
+                points.OwnColliders = colliders && authored.GetComponentInChildren<Collider>(true);
+                return root;
+            }
             Vector2 size = Size(kind);
             float w = size.x, d = size.y, h = BodyHeight(kind);
             Color body = BodyColor(kind);
@@ -201,6 +266,16 @@ namespace PlanetHarvest.Buildings
             lamp.GetPropertyBlock(block);
             block.SetColor(TintId, LampColor(state));
             lamp.SetPropertyBlock(block);
+        }
+
+        /// <summary>Named point of a Blender model: renamed with the scene prefix, rotation set in model space. Null if missing.</summary>
+        private static Transform Socket(Transform model, string name, string pointPrefix, Quaternion rotation)
+        {
+            var point = ModelLibrary.Find(model, name);
+            if (!point) return null;
+            point.name = pointPrefix + name;
+            point.rotation = model.rotation * rotation;
+            return point;
         }
 
         private static Transform Point(Transform parent, string name, Vector3 position, Quaternion rotation)

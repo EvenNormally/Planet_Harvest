@@ -13,7 +13,13 @@ namespace PlanetHarvest.Buildings
     {
         None = 0,
         /// <summary>Switched off by the player (e.g. hangar toggle).</summary>
-        SwitchedOff = 1
+        SwitchedOff = 1,
+        /// <summary>
+        /// Version 19: a workshop saved with the old 4 × 5 footprint (<see cref="BuildingCatalog.LegacyWorkshopCells"/>).
+        /// While set, its cells and kept-free exit use the old geometry; only allowed on workshops. A step after loading
+        /// converts it to the new hall (or removes it with a full refund) and clears the flag.
+        /// </summary>
+        LegacyWorkshop = 2
     }
 
     /// <summary>One grid building in a save or network packet.</summary>
@@ -39,6 +45,13 @@ namespace PlanetHarvest.Buildings
         public int flags;
         /// <summary>Kind-specific value: sorter = coupled reserve port (0 = none); 0 for every other kind.</summary>
         public int link;
+        /// <summary>
+        /// Version 19 (optional): stands on a construction deck (floor or platform) of its site instead of the terrain;
+        /// false in older saves.
+        /// </summary>
+        public bool onDeck;
+        /// <summary>Version 19 (optional): level of the deck top it stands on (<see cref="Construction.ConstructionCatalog"/> range); 0 when not on a deck.</summary>
+        public int deckLevel;
     }
 
     /// <summary>All grid buildings of a world.</summary>
@@ -80,6 +93,10 @@ namespace PlanetHarvest.Buildings
         public BuildingFlags Flags { get; internal set; }
         /// <summary>Kind-specific value (sorter: coupled reserve port, 0 = not coupled).</summary>
         public int Link { get; internal set; }
+        /// <summary>Stands on a construction deck of its site (saved, version 19).</summary>
+        public bool OnDeck { get; internal set; }
+        /// <summary>Level of the deck top it stands on; 0 when not on a deck (saved, version 19).</summary>
+        public int DeckLevel { get; internal set; }
 
         // ------------------------------------------------------------------ runtime only (recomputed after loading)
         /// <summary>Being moved: out of operation until placed again or cancelled.</summary>
@@ -88,14 +105,17 @@ namespace PlanetHarvest.Buildings
         /// <summary>Share of the baseline probe points that still have ground (0..1).</summary>
         public float SupportShare { get; internal set; } = 1;
 
-        public Vector2Int Cells => Entry.Cells;
+        /// <summary>Footprint in cells: the catalogue size, or the old size of a legacy workshop (<see cref="Legacy"/>).</summary>
+        public Vector2Int Cells => BuildingCatalog.CellsOf(Kind, Flags);
         public bool SwitchedOff => (Flags & BuildingFlags.SwitchedOff) != 0;
+        /// <summary>A workshop that still has the footprint of a save before version 19 (<see cref="BuildingFlags.LegacyWorkshop"/>).</summary>
+        public bool Legacy => BuildingCatalog.IsLegacyWorkshop(Kind, Flags);
         /// <summary>Out of operation: moving, switched off or without support.</summary>
         public bool Paused => Moving || SwitchedOff || Support == SupportState.Lost;
         /// <summary>Occupied cells of its site.</summary>
-        public RectInt Occupied => SurfaceGrid.Cells(Address, Entry.Cells);
+        public RectInt Occupied => SurfaceGrid.Cells(Address, Cells);
         /// <summary>Cells kept free next to it (workshop exit); width 0 for other kinds.</summary>
-        public RectInt Reserved => BuildingCatalog.ReservedCells(Kind, Address);
+        public RectInt Reserved => BuildingCatalog.ReservedCells(Kind, Address, Flags);
 
         public override string ToString() => $"{Entry.Id} #{Id} at {Address}";
     }
@@ -111,6 +131,8 @@ namespace PlanetHarvest.Buildings
         public const int MaxBuildings = 256;
         /// <summary>Largest absolute foot height (metres) a save may hold.</summary>
         public const float MaxFoot = 2000;
+        /// <summary>Every <see cref="BuildingFlags"/> bit a save may hold.</summary>
+        private const int KnownFlags = (int)(BuildingFlags.SwitchedOff | BuildingFlags.LegacyWorkshop);
 
         private readonly List<Building> buildings = new List<Building>(16);
 
@@ -206,6 +228,27 @@ namespace PlanetHarvest.Buildings
             return null;
         }
 
+        /// <summary>
+        /// Volumetric form of <see cref="Overlapping(int, RectInt, int, bool)"/>: the building whose volume (occupied cells ×
+        /// [foot, foot + body height], <c>BuildVolumes.Interval</c>) overlaps
+        /// <paramref name="cells"/> × [<paramref name="bottom"/>, <paramref name="top"/>] (open intervals), or, with
+        /// <paramref name="includeReserved"/>, whose kept-free cells overlap the rectangle at any height (a full column);
+        /// ignoring <paramref name="ignoreId"/>. Null if none. Buildings on the same cells in different storeys do not
+        /// overlap.
+        /// </summary>
+        public Building Overlapping(int site, RectInt cells, float bottom, float top, int ignoreId, bool includeReserved)
+        {
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var building = buildings[i];
+                if (building.Address.Site != site || building.Id == ignoreId) continue;
+                BuildVolumes.Interval(building, out float b0, out float b1);
+                if (BuildVolumes.Overlap(building.Occupied, b0, b1, cells, bottom, top)) return building;
+                if (includeReserved && building.Entry.HasReserved && Overlaps(building.Reserved, cells)) return building;
+            }
+            return null;
+        }
+
         /// <summary>Material held by all buildings (live counterpart of the balance line).</summary>
         public long Holding(MaterialId material)
         {
@@ -281,13 +324,19 @@ namespace PlanetHarvest.Buildings
 
         // ------------------------------------------------------------------ changes (BuildRules)
 
-        internal Building Add(BuildingKind kind, GridAddress address, float foot, float foundation, ulong baseline)
+        internal Building Add(BuildingKind kind, GridAddress address, float foot, float foundation, ulong baseline) =>
+            Add(kind, address, foot, foundation, baseline, false, 0);
+
+        /// <summary>New building, standing on a construction deck at <paramref name="deckLevel"/> when <paramref name="onDeck"/>.</summary>
+        internal Building Add(BuildingKind kind, GridAddress address, float foot, float foundation, ulong baseline, bool onDeck,
+            int deckLevel)
         {
             var entry = BuildingCatalog.Get(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind));
             var content = entry.HasStorage ? new HarvestInventory(entry.StorageVolume(0)) : null;
             var building = new Building(NextId++, kind, content)
             {
-                Address = address, Foot = foot, Foundation = foundation, Baseline = baseline
+                Address = address, Foot = foot, Foundation = foundation, Baseline = baseline, OnDeck = onDeck,
+                DeckLevel = onDeck ? deckLevel : 0
             };
             buildings.Add(building);
             Revision++;
@@ -303,15 +352,40 @@ namespace PlanetHarvest.Buildings
             return true;
         }
 
-        internal void Relocate(Building building, GridAddress address, float foot, float foundation, ulong baseline)
+        /// <summary>New place of a building; deck state and the legacy flag stay as they are.</summary>
+        internal void Relocate(Building building, GridAddress address, float foot, float foundation, ulong baseline) =>
+            Relocate(building, address, foot, foundation, baseline, building.OnDeck, building.DeckLevel, false);
+
+        /// <summary>
+        /// New place of a building including its deck state (<paramref name="onDeck"/>, <paramref name="deckLevel"/>; 0 when
+        /// not on a deck). <paramref name="clearLegacy"/> also drops <see cref="BuildingFlags.LegacyWorkshop"/>: the address
+        /// then counts with the catalogue footprint (the conversion of a version-18 workshop, or moving it). One revision.
+        /// </summary>
+        internal void Relocate(Building building, GridAddress address, float foot, float foundation, ulong baseline, bool onDeck,
+            int deckLevel, bool clearLegacy)
         {
             building.Address = address;
             building.Foot = foot;
             building.Foundation = foundation;
             building.Baseline = baseline;
+            building.OnDeck = onDeck;
+            building.DeckLevel = onDeck ? deckLevel : 0;
+            if (clearLegacy) building.Flags &= ~BuildingFlags.LegacyWorkshop;
             building.Support = SupportState.Carries;
             building.SupportShare = 1;
             Revision++;
+        }
+
+        /// <summary>
+        /// Drops <see cref="BuildingFlags.LegacyWorkshop"/> of a building in place (it then counts with the catalogue
+        /// footprint at the same address). False for unknown buildings and buildings without the flag.
+        /// </summary>
+        public bool ClearLegacy(Building building)
+        {
+            if (building == null || Find(building.Id) != building || (building.Flags & BuildingFlags.LegacyWorkshop) == 0) return false;
+            building.Flags &= ~BuildingFlags.LegacyWorkshop;
+            Revision++;
+            return true;
         }
 
         internal void SetLevel(Building building, int level)
@@ -346,7 +420,8 @@ namespace PlanetHarvest.Buildings
                 {
                     id = building.Id, kind = (int)building.Kind, address = building.Address, foot = building.Foot,
                     foundation = building.Foundation, level = building.Level, baseline = unchecked((long)building.Baseline),
-                    content = content, flags = (int)building.Flags, link = building.Link
+                    content = content, flags = (int)building.Flags, link = building.Link, onDeck = building.OnDeck,
+                    deckLevel = building.DeckLevel
                 };
             }
             return state;
@@ -378,7 +453,8 @@ namespace PlanetHarvest.Buildings
                     buildings.Add(new Building(saved.id, kind, content)
                     {
                         Address = saved.address, Foot = saved.foot, Foundation = saved.foundation, Level = saved.level,
-                        Baseline = unchecked((ulong)saved.baseline), Flags = (BuildingFlags)saved.flags, Link = saved.link
+                        Baseline = unchecked((ulong)saved.baseline), Flags = (BuildingFlags)saved.flags, Link = saved.link,
+                        OnDeck = saved.onDeck, DeckLevel = saved.deckLevel
                     });
                     highest = Math.Max(highest, saved.id);
                 }
@@ -389,7 +465,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>
         /// True when <paramref name="state"/> describes exactly the standing buildings (same ids in the same order, kinds,
-        /// addresses, foot heights, foundations, levels, baselines, flags and links); content is not compared. A network
+        /// addresses, foot heights, foundations, levels, baselines, flags, links and deck state); content is not compared. A network
         /// update with the same layout then only needs <see cref="RestoreContent"/>.
         /// </summary>
         public bool SameLayout(BuildingsSnapshot state)
@@ -403,7 +479,7 @@ namespace PlanetHarvest.Buildings
                 if (saved == null || saved.id != building.Id || saved.kind != (int)building.Kind || saved.address != building.Address ||
                     saved.foot != building.Foot || saved.foundation != building.Foundation || saved.level != building.Level ||
                     unchecked((ulong)saved.baseline) != building.Baseline || saved.flags != (int)building.Flags ||
-                    saved.link != building.Link)
+                    saved.link != building.Link || saved.onDeck != building.OnDeck || saved.deckLevel != building.DeckLevel)
                     return false;
             }
             return true;
@@ -438,10 +514,13 @@ namespace PlanetHarvest.Buildings
         /// <summary>
         /// Checks loaded or received buildings: at most <see cref="MaxBuildings"/>, no null entries, unique positive ids,
         /// known grid kinds, valid addresses on an existing site and fully inside its circle (kept-free cells too), finite
-        /// values, levels in range, known flags, a link only on sorters, no overlapping buildings or buildings in another's
-        /// kept-free cells, content only on storage kinds with the slot count, never negative, only materials of the freight
-        /// program (null: any resource) and within the level's capacity, and the type limits (their highest value). Null and
-        /// empty are valid.
+        /// values, levels in range, known flags (<see cref="BuildingFlags.LegacyWorkshop"/> only on workshops; their cells and
+        /// exit then use the old geometry), a link only on sorters, a deck level in the module range only on buildings on a
+        /// deck, no overlapping building volumes (the same cells in different storeys are fine, see
+        /// <see cref="BuildVolumes"/>) and no building in another's kept-free cells at any height, content only on storage
+        /// kinds with the slot count, never negative, only materials of the freight program (null: any resource) and within
+        /// the level's capacity, and the type limits (their highest value). Null and empty are valid. Whether a deck carries
+        /// a building is checked against the modules by <c>ExpeditionSnapshot.ValidateBuildState</c>.
         /// </summary>
         public static bool Validate(BuildingsSnapshot state, BuildSiteSnapshot[] sites, FreightProgram program, out string error)
         {
@@ -464,17 +543,23 @@ namespace PlanetHarvest.Buildings
                 var entry = BuildingCatalog.Get((BuildingKind)b.kind);
                 if (entry == null) { error = $"building {b.id} has the unknown kind {b.kind}"; return false; }
                 if (!SurfaceGrid.IsValid(b.address)) { error = $"building {b.id} has invalid turns"; return false; }
+                if ((b.flags & ~KnownFlags) != 0) { error = $"building {b.id} has unknown flags"; return false; }
+                if ((b.flags & (int)BuildingFlags.LegacyWorkshop) != 0 && entry.Kind != BuildingKind.Workshop)
+                { error = $"building {b.id} carries the legacy workshop flag but is no workshop"; return false; }
                 if (!TryFindSite(sites, b.address.Site, out var site)) { error = $"building {b.id} names the missing site {b.address.Site}"; return false; }
-                if (!SurfaceGrid.Fits(site, b.address, entry.Cells)) { error = $"building {b.id} lies outside its site"; return false; }
-                if (entry.HasReserved && !BuildRules.RectFits(site, BuildingCatalog.ReservedCells(entry.Kind, b.address)))
+                if (!SurfaceGrid.Fits(site, b.address, BuildingCatalog.CellsOf(entry.Kind, (BuildingFlags)b.flags)))
+                { error = $"building {b.id} lies outside its site"; return false; }
+                if (entry.HasReserved && !BuildRules.RectFits(site, ReservedCells(b)))
                 { error = $"building {b.id} keeps free cells outside its site"; return false; }
                 if (!SurfaceGrid.Finite(b.foot) || Math.Abs(b.foot) > MaxFoot || !SurfaceGrid.Finite(b.foundation) ||
                     b.foundation < 0 || b.foundation > MaxFoot)
                 { error = $"building {b.id} has invalid heights"; return false; }
                 if (b.level < 0 || b.level >= entry.Tiers) { error = $"building {b.id} has the invalid level {b.level}"; return false; }
-                if ((b.flags & ~(int)BuildingFlags.SwitchedOff) != 0) { error = $"building {b.id} has unknown flags"; return false; }
                 if (b.link < 0 || (b.link != 0 && entry.Kind != BuildingKind.Sorter))
                 { error = $"building {b.id} has an invalid link"; return false; }
+                if (b.onDeck ? b.deckLevel < Construction.ConstructionCatalog.MinLevel || b.deckLevel > Construction.ConstructionCatalog.MaxLevel
+                        : b.deckLevel != 0)
+                { error = $"building {b.id} has the invalid deck level {b.deckLevel}"; return false; }
                 if (!ValidContent(b, entry, program, out error)) return false;
             }
             for (int i = 0; i < list.Length; i++)
@@ -485,10 +570,13 @@ namespace PlanetHarvest.Buildings
                 if (a.address.Site != b.address.Site) continue;
                 var ea = BuildingCatalog.Get((BuildingKind)a.kind);
                 var eb = BuildingCatalog.Get((BuildingKind)b.kind);
-                RectInt ra = SurfaceGrid.Cells(a.address, ea.Cells), rb = SurfaceGrid.Cells(b.address, eb.Cells);
-                if (Overlaps(ra, rb)) { error = $"buildings {a.id} and {b.id} overlap"; return false; }
-                if (ea.HasReserved && Overlaps(BuildingCatalog.ReservedCells(ea.Kind, a.address), rb) ||
-                    eb.HasReserved && Overlaps(BuildingCatalog.ReservedCells(eb.Kind, b.address), ra))
+                RectInt ra = OccupiedCells(a), rb = OccupiedCells(b);
+                // Volumes: the same cells are fine in different storeys (a building on a deck above another one).
+                BuildVolumes.Interval(ea.Kind, a.foot, out float a0, out float a1);
+                BuildVolumes.Interval(eb.Kind, b.foot, out float b0, out float b1);
+                if (BuildVolumes.Overlap(ra, a0, a1, rb, b0, b1)) { error = $"buildings {a.id} and {b.id} overlap"; return false; }
+                // Kept-free areas are a full column: nothing stands in them at any height.
+                if (ea.HasReserved && Overlaps(ReservedCells(a), rb) || eb.HasReserved && Overlaps(ReservedCells(b), ra))
                 { error = $"buildings {a.id} and {b.id} block a kept-free area"; return false; }
             }
             foreach (var entry in BuildingCatalog.Entries)
@@ -525,6 +613,20 @@ namespace PlanetHarvest.Buildings
                 total += amount;
             }
             return true;
+        }
+
+        /// <summary>Occupied cells of a saved building of a known kind (legacy workshops with their old footprint).</summary>
+        public static RectInt OccupiedCells(BuildingSnapshot b)
+        {
+            if (b == null) return default;
+            return SurfaceGrid.Cells(b.address, BuildingCatalog.CellsOf((BuildingKind)b.kind, (BuildingFlags)b.flags));
+        }
+
+        /// <summary>Kept-free cells of a saved building (legacy workshops with their old exit); width 0 when it has none.</summary>
+        public static RectInt ReservedCells(BuildingSnapshot b)
+        {
+            if (b == null) return default;
+            return BuildingCatalog.ReservedCells((BuildingKind)b.kind, b.address, (BuildingFlags)b.flags);
         }
 
         private static bool TryFindSite(BuildSiteSnapshot[] sites, int id, out BuildSite site)

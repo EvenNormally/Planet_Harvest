@@ -36,6 +36,11 @@ namespace PlanetHarvest.Core
         public int[] toolLevels;
         /// <summary>Version 17: bought residue scanner stage (0–3, <see cref="MiningTools.ScannerLevel"/>); 0 in older saves.</summary>
         public int scannerLevel;
+        /// <summary>
+        /// Version 19: the player's build shortcuts on the hotbar (layout of <see cref="HotbarPins.Capture"/>: null/empty =
+        /// none, otherwise one entry id per slot, "" = free); null in older saves.
+        /// </summary>
+        public string[] hotbarPins;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)
@@ -60,6 +65,7 @@ namespace PlanetHarvest.Core
             if (!catalog.IsValid(upgrades)) throw new InvalidDataException("Ungültige Upgradestufen.");
             SkillSet.Validate(skills);
             Consumables.Validate(consumables);
+            if (!HotbarPins.Validate(hotbarPins, out string pinProblem)) throw new InvalidDataException(pinProblem);
             long capacity = developer ? DeveloperPackLimit
                 : catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]) + SkillSet.CapacityBonusOf(skills);
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
@@ -179,6 +185,16 @@ namespace PlanetHarvest.Core
         public global::PlanetHarvest.Drones.DroneFleetSnapshot drones;
         // Version 18: the beam tiers and licence (logistics), vehicle orders (vehicles[]) and robot fields of the first
         // wave are optional and load without a migration step.
+        /// <summary>
+        /// Version 19 (optional): construction modules, packed like <see cref="Construction.ModuleLedger.Capture"/>
+        /// (<see cref="Construction.ModuleLedger.PackedStride"/> ints each). Carried only with <see cref="nextModule"/> &gt; 0.
+        /// </summary>
+        public int[] modules;
+        /// <summary>
+        /// Version 19 (optional): id counter of the construction modules. 0 = not carried: none in a save, unchanged in a
+        /// network update (same convention as <c>buildings.nextId</c>).
+        /// </summary>
+        public int nextModule;
 
         /// <summary>
         /// Guest updates: the receiver's current build sites, used to check buildings of an update that leaves the
@@ -186,7 +202,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 18;
+        public const int CurrentVersion = 19;
 
         /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
         public const int WorkshopGrantContracts = 2;
@@ -474,6 +490,41 @@ namespace PlanetHarvest.Core
                 migrationGrant = grant;
                 version = 18;
             }
+            if (version == 18)
+            {
+                // Construction kit, hotbar pins and the walk-in workshop hall: nobody has pins or modules yet, and nothing
+                // stands on a deck. Every workshop keeps its old 4 × 5 footprint for now (BuildingFlags.LegacyWorkshop, so the
+                // validator still sees the old cells and exit) with an empty support baseline. A later step converts each
+                // flagged workshop after the load: in place when the new 14 × 12 m hall and its apron are valid there,
+                // otherwise it is removed with a full refund. Open vehicle orders deliver at the base parking site with the
+                // time they still had as their total. Credits, unlocks, built objects and stored content stay untouched.
+                if (host != null) host.hotbarPins = null;
+                if (guest != null) guest.hotbarPins = null;
+                modules = null;
+                nextModule = 0;
+                if (buildings?.buildings != null)
+                    foreach (var building in buildings.buildings)
+                    {
+                        if (building == null) continue;
+                        building.onDeck = false;
+                        building.deckLevel = 0;
+                        if (building.kind != (int)Buildings.BuildingKind.Workshop) continue;
+                        building.flags |= (int)Buildings.BuildingFlags.LegacyWorkshop;
+                        building.baseline = 0;
+                    }
+                if (vehicles != null)
+                    foreach (var vehicle in vehicles)
+                    {
+                        if (vehicle == null || !Vehicles.VehicleOrders.Open(vehicle)) continue;
+                        vehicle.orderAtBase = true;
+                        vehicle.orderWorkshop = 0;
+                        vehicle.orderTotal = Math.Max(vehicle.orderSeconds, .01f);
+                        vehicle.orderPlaced = false;
+                        vehicle.orderPosition = Vector3.zero;
+                        vehicle.orderRotation = default;
+                    }
+                version = 19;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -527,7 +578,7 @@ namespace PlanetHarvest.Core
             if (precision.Length + (robot != null && robot.placed ? 1 : 0) > Machines.RobotCatalog.From(robots).MaxLimit)
                 throw new InvalidDataException("Zu viele Präzisionsroboter.");
             WaterPump.Validate(water, lake, rules.Water.TankCubicMetres * HarvestInventory.CubicMetre, rules.Water.PumpSeconds);
-            ValidateBuildState(moon.Data.Radius, program);
+            ValidateBuildState(moon.Data.Radius, program, full);
             plants ??= Array.Empty<Vector3Int>();
             if (plants.Length > 0)
             {
@@ -592,27 +643,86 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Version 18 parts of a save or network state: build sites (<see cref="Planets.Placement.BuildSites.Validate"/>)
+        /// Version 18 and 19 parts of a save or network state: build sites (<see cref="Planets.Placement.BuildSites.Validate"/>)
         /// and salvage capsules (<see cref="SalvageCapsules.Validate"/>). Throws <see cref="InvalidDataException"/>.
-        /// Buildings (<see cref="Buildings.BuildingLedger.Validate"/>) are checked after the sites against them (an update
-        /// without sites against <see cref="knownSites"/>), then the drones (<see cref="global::PlanetHarvest.Drones.DroneFleetState.Validate"/>).
+        /// Buildings (<see cref="Buildings.BuildingLedger.Validate"/>) and construction modules
+        /// (<see cref="Construction.ModuleLedger.Validate"/>) are checked after the sites against them (an update without
+        /// sites against <see cref="knownSites"/>); when both are carried, no building volume may cut into a module and every
+        /// building on a deck needs a floor under all its cells at its deck level. A <paramref name="full"/> state (save,
+        /// join) without modules has no building on a deck. Then the drones
+        /// (<see cref="global::PlanetHarvest.Drones.DroneFleetState.Validate"/>).
         /// </summary>
-        public void ValidateBuildState(float planetRadius, FreightProgram program)
+        public void ValidateBuildState(float planetRadius, FreightProgram program, bool full = false)
         {
             if (!Planets.Placement.BuildSites.Validate(sites, planetRadius, out string error))
                 throw new InvalidDataException("Ungültige Baufelder: " + error);
             if (nextSite < 0) throw new InvalidDataException("Ungültige Baufelder: negative id counter");
-            if (buildings != null && buildings.nextId > 0)
+            var against = sites != null && sites.Length > 0 ? sites : knownSites;
+            bool buildingsCarried = buildings != null && buildings.nextId > 0;
+            if (buildingsCarried)
             {
-                var against = sites != null && sites.Length > 0 ? sites : knownSites;
                 if (!Buildings.BuildingLedger.Validate(buildings, against, program, out error))
                     throw new InvalidDataException("Ungültige Gebäude: " + error);
             }
             else if (buildings != null && buildings.buildings != null && buildings.buildings.Length > 0)
                 throw new InvalidDataException("Ungültige Gebäude: missing id counter");
+            // Version 19: construction modules on the same sites (nextModule 0 = not carried).
+            if (nextModule < 0) throw new InvalidDataException("Ungültige Bauteile: negative id counter");
+            bool modulesCarried = nextModule > 0;
+            if (modulesCarried)
+            {
+                if (!Construction.ModuleLedger.Validate(modules, nextModule, site => HasSite(against, site), out error))
+                    throw new InvalidDataException("Ungültige Bauteile: " + error);
+            }
+            else if (modules != null && modules.Length > 0)
+                throw new InvalidDataException("Ungültige Bauteile: missing id counter");
+            if (buildingsCarried) ValidateDecks(modulesCarried, full);
             SalvageCapsules.Validate(capsules, planetRadius, program);
             if (!global::PlanetHarvest.Drones.DroneFleetState.Validate(drones, planetRadius, program, out error))
                 throw new InvalidDataException("Ungültige Drohnen: " + error);
+        }
+
+        /// <summary>
+        /// Buildings (already validated and carried) against the construction modules: with modules carried, no building
+        /// volume (<c>BuildVolumes.Interval</c> from its foot) cuts
+        /// into a module and a building on a deck has a floor under every cell at its deck level; without modules a full
+        /// state has no building on a deck (an update leaves the unchanged modules out).
+        /// </summary>
+        private void ValidateDecks(bool modulesCarried, bool full)
+        {
+            if (buildings?.buildings == null || buildings.buildings.Length == 0) return;
+            Construction.ModuleLedger ledger = null;
+            if (modulesCarried && modules != null && modules.Length > 0)
+            {
+                ledger = new Construction.ModuleLedger();
+                ledger.Restore(modules, nextModule);
+            }
+            foreach (var building in buildings.buildings)
+            {
+                var kind = (Buildings.BuildingKind)building.kind;
+                RectInt cells = Buildings.BuildingLedger.OccupiedCells(building);
+                if (!modulesCarried)
+                {
+                    if (full && building.onDeck) throw new InvalidDataException($"Ungültige Gebäude: building {building.id} stands on a deck without modules");
+                    continue;
+                }
+                if (ledger != null)
+                {
+                    Buildings.BuildVolumes.Interval(kind, building.foot, out float bottom, out float top);
+                    if (ledger.OverlapsBox(building.address.Site, cells, bottom, top, 0))
+                        throw new InvalidDataException($"Ungültige Gebäude: building {building.id} cuts into a module");
+                }
+                if (building.onDeck && (ledger == null || !ledger.FloorCovers(building.address.Site, cells, building.deckLevel)))
+                    throw new InvalidDataException($"Ungültige Gebäude: building {building.id} stands on a deck without a floor");
+            }
+        }
+
+        private static bool HasSite(Planets.Placement.BuildSiteSnapshot[] list, int id)
+        {
+            if (list == null) return false;
+            foreach (var site in list)
+                if (site != null && site.id == id) return true;
+            return false;
         }
 
         /// <summary>
