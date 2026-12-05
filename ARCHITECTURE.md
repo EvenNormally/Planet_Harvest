@@ -209,9 +209,12 @@ Sensorik) verkauft gestufte Fähigkeiten mit Auftragsschwelle.
 
 ## Hotbar (Player)
 
-`Player/Hotbar` (rein) setzt die Kacheln aus Besitz und Freischaltung zusammen: Werkzeuge, Bauwerkzeug (immer),
-Restscanner, Gebäude-Abkürzungen (nie Materialien); höchstens 10 Kacheln (Tasten 1–9, 0). `FieldEquipment` hält Auswahl und Handmodelle, `EarthMining.UseHotbar` führt aus (ausrüsten, scannen,
-Baumodus über `BuildPlanner`).
+`Player/Hotbar` (rein) belegt zehn **feste** Plätze (Tasten 1–9, 0; ENTSCHEIDUNGEN.md #174): Werkzeuge von links auf
+1–6, Platz 7 ist ab Spielbeginn der Bauplan, Verbrauchsgüter und Restscanner nehmen freie Plätze ab 8, leere Plätze
+bleiben leere Kacheln. `Player/HotbarPins` (rein) hält die persönlichen Verknüpfungen auf Bauplan-Einträge
+(Gebäude, Geräte, Konstruktionsteile); sie haben Vorrang vor Verbrauchsgütern, nie vor Werkzeugen oder Platz 7, und
+stehen je Spieler im Spielstand (`MinerSnapshot.hotbarPins`). `FieldEquipment` hält Auswahl und Handmodelle,
+`EarthMining.UseHotbar` führt aus (ausrüsten, scannen, Bauplan öffnen, Vorschau einer Verknüpfung über `BuildPlanner`).
 
 **Werkzeugbewegung in der Hand (ENTSCHEIDUNGEN.md #127–#130).** Die Handmodelle kommen aus
 `Tools/Blender/werkzeuge/tNN_*.py` (Kit `werkzeug_kit.py`, Aufruf über `build_tool.py`, Manifest je Werkzeug in
@@ -329,11 +332,12 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   (`IRobotTaker`), `BuildingEndpoint`/`BufferSource` zu Kettenendpunkt und -quelle.
 - **Baumodus (`Mining/`):** `BuildChoices` ordnet Katalogeintrag ↔ `BuildChoice` ↔ `BuildingKind` zu; `BuildPlanner`
   ist der eine Modus für alles (Rastergebäude über `Buildings.Preview/TryPlace`, freie Geräte über die bestehenden
-  Systeme, Umsetzen von Gebäude, Mast und Roboter, Lieferfeld). `BuildInput` liest die Action-Map „Build“
+  Systeme, Umsetzen von Gebäude, Mast und Roboter, Konstruktionsteile mit Arbeitsebene). `BuildInput` liest die Action-Map „Build“
   (`Assets/InputSystem_Actions.inputactions`; fehlt sie, entsteht dieselbe Belegung im Code) und ist nur im Baumodus
-  aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildEntry:<id>`, `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen`
-  (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`, `VehicleSite:<Kind>`), `UI/DepotScreen` (`Roboterdepot`);
-  Menüzustände `FieldMenu.Build/Garage/Depot`.
+  aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildCategory:<id>`, `BuildEntry:<id>`, `Platzieren`, `Abbauen`,
+  `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen` (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`),
+  `UI/DepotScreen` (`Roboterdepot`), `UI/TeleportScreen` (`Teleporterziele`); Menüzustände
+  `FieldMenu.Build/Garage/Depot/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–III, Lizenz), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
@@ -345,8 +349,9 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `GiantRobotFleet`-Instanzen (`EarthMining.Precision`, `Sweepers`, `Fleet`; Wähler `EarthMining.RobotFleet`).
   `RobotStatus` ist abgeleitet (gestoppt, arbeitet, Rückstau, kein Abnehmer, fertig, fertig mit Rest).
 - **Fahrzeugaufträge:** `Vehicles/VehicleOrders` (rein: Dauer, Wartezustand, Storno) im `VehicleSnapshot`;
-  `VehicleBay.TryOrder/Cancel/CompleteOrders`, Lieferplatz über `VehicleBay.DeliverySite` (Werkstatt-Ausfahrt bzw.
-  Lieferfeld der Registry, sonst Basisstellplatz).
+  `VehicleBay.TryOrder/Cancel/CompleteOrders`. Seit v19 hat ein Werkstattauftrag einen gespeicherten Platz (Bucht in
+  der Halle bzw. Montagezone davor, `VehicleBay.OrderPlace`); Aufträge der Stationsbank und alter Stände enden am
+  Basisstellplatz. Das frühere Lieferfeld gibt es nicht mehr (#178).
 - **Frachtkapseln:** `Logistics/SalvageCapsules` (rein) + `SalvageCapsuleView`; `EarthMining.RemoveWithLoad` ist der
   gemeinsame Rückbauweg (Rucksack zuerst, Rest als Kapsel, Erstattung).
 - **Inseln und Drohnen:** `Voxel/IslandIndex` (rein, Zeitscheiben, über `IIslandGrid`/`IIslandAnchors` testbar) erkennt
@@ -370,6 +375,69 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
 - **Lastverteilung (aus QA-010):** Ruhende Ketten prüfen ihren Boden reihum, eine je Physikschritt (fallende und neue
   in jedem Schritt). Die Vermessungsstation frischt ihre Fundliste nach dem ersten Durchlauf mit 400 Zellen je Frame
   auf. Die Leerlauf-Animation der Strahlen läuft nur bis 140 m um die Kamera.
+
+## Baupanel, Werkstatt und Konstruktion (Stand 04.12.2026, Spielstand v19)
+
+Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Konstruktion.md`.
+
+- **Bedienung:** Aktion `Player/OpenBuildPanel` (V, Steuerkreuz hoch) und Hotbar-Platz 7 öffnen den Bauplan überall zu
+  Fuß; `Player/CallCollector` (L, Steuerkreuz runter) ruft den Sammler. `UI/InputHints` liefert für das zuletzt benutzte
+  Gerät den Anzeigenamen der tatsächlich gebundenen Taste (gecacht, `Revision` für abhängige Texte).
+- **Baupanel (`UI/BuildPanel`):** Kategorie-Reiter, Kartenraster, Detailansicht. `Buildings/BuildCardFacts` (rein) ist
+  die einzige Quelle der Kartenwerte und Sperrgründe und liest die Laufzeitkataloge (`BuildingCatalog`, `BeamTiers`,
+  `RobotCatalog`, `BufferRules`, `HangarTiers`, `DepotRules`, `PumpHubRules`, `ConstructionCatalog`). Bilder backt
+  `Editor/IconBaker` aus demselben Modellaufbau wie Vorschau und Szene (`BuildingModels.Build`, `ModuleModels.Build`)
+  in `IconLibrary`; zur Laufzeit rendert keine Kamera.
+- **Modelle:** `Tools/Blender/buildings/*.py` erzeugen die Gebäude und den Bausatz, `Editor/BuildingModelImport` übernimmt
+  sie (`COL_*` → Collider, benannte Punkte → `BuildingModels`-Punkte wie `Bedienpult`, `Bucht`, `Port_In`, `Port_Out`,
+  `Ankunft`). Szenenaufbau eines Gebäudes: Wurzel `Gebäude:<id>` an der Mitte der Vorderkante (trägt den
+  `BuildingMarker`), Kind `Modell` im Modellrahmen, Punkte als `Gebäude:<id>.<Punkt>`. Wer ein Gebäude aus einem
+  Treffer bestimmt, sucht den Marker mit `GetComponentInParent`.
+- **Werkstatt:** `Buildings/WorkshopLayout` (rein) hält Halle, Tor, Bucht, Pult, Vorfeld und die Kandidaten der
+  Montagezone. `Vehicles/VehicleOrders` + `Vehicles/AssemblyPhases` (rein) rechnen Dauer, Phase, sichtbare Baugruppen
+  und Drohnenbahnen aus dem gespeicherten Auftragsstand; `Vehicles/AssemblyView` zeigt nur (`Montage:<Kind>`,
+  `Baudrohne`, `Montagezone`), besessen wird erst mit der Freigabe. `BuildingRegistry` liefert `BayPose`,
+  `BayOccupied`, `AssemblySite`/`AssemblyClear` und baut alte Werkstätten nach dem Laden um oder mit Erstattung zurück
+  (`ConvertLegacyWorkshops`, #179).
+- **Vermessung und Teleporter:** `Buildings/SurveyTarget` (`SurveyTargets`, `CompassMath`) hält das eine markierte
+  Ziel (`EarthMining.SurveyMarks`); `UI/SurveyMarkerView` zeichnet daraus Lichtsäule, Beschriftung und Kompassmarke.
+  `Buildings/TeleportTargets` (rein) listet und prüft Ziele, `UI/TeleportScreen` zeigt sie,
+  `EarthMining.TeleportToField` prüft bei der Auswahl erneut.
+- **Konstruktion (`Construction/`):** `ConstructionCatalog` (`ModuleKind` ist Save- und Netzformat), `ModuleLedger`
+  (IDs werden nie wiederverwendet), `ModuleRules` (Check/Place/Remove, Rückbausperre), `DeckGround` (Boden = Gelände
+  oder Deckoberseite, rechnerisch), dazu `Buildings/BuildVolumes` (räumliche Überlappung) und `Buildings/HeightLimit`
+  (Turmkrone, #182). `Construction/ModuleRegistry` ist die Szenenseite (ein Objekt je Teil, geteilte Meshes),
+  `BuildPlanner` führt die Arbeitsebene. `PlanetPlacement.Ground` bleibt geländeblind (Elevator); Bauregel, Halt und
+  sinkende Masten fragen den Deckboden. Gebäude auf Decks speichern `onDeck`/`deckLevel` und verlieren nie den Halt.
+- **Abbaumodus:** `Mining/EarthMiningDemolish` (Teil von `EarthMining`) bestimmt je Frame das Ziel
+  (`BuildHit` → `ClassifyBuildHit`, für Masten ohne Collider `NodeNear`/`NodeOnRay`), `Buildings/DemolishRules` (rein)
+  bewertet es (Erstattung, Verbleib des Inhalts, Sperrgrund), die Tönung läuft über `_Tint` per
+  `MaterialPropertyBlock`, `UI/DemolishHud` baut die HUD-Zeile. Entfernt wird über dieselben Wege wie bisher
+  (`Buildings.TryRemove`, `Modules.TryRemove`, `RemoveBeamNode`, `RemoveRobot`, neu `RemovePump`), beim Gast als Absicht.
+- **Spielstand v19 und Koop:** siehe #184. Neue Absichten `module_place`, `module_remove`, `hotbar_pin`, `pump_remove`;
+  `robot_remove` mit erwarteter Roboterzahl.
+- **Gras und Hallenboden:** Wer Boden abdeckt oder freigibt, meldet das dem Gras: `BuildingRegistry` (Gebäude gesetzt,
+  versetzt, entfernt) und `ModuleRegistry` (Konstruktionsteile) rufen `GrassRenderer.Invalidate(Punkt, Radius)`; die
+  Chunks im Umkreis werden im Folgeframe mit der Abdeckprüfung neu gestreut, im Streaming-Budget (höchstens 256 offene
+  Anfragen, weitere werden verworfen). Die Werkstatt steht mit `BuildingCatalog.WorkshopFloorLift` (negative Einsenkung
+  −0,1 m) 10 cm über dem höchsten Bodenpunkt ihrer Stellfläche, damit kein Gelände durch den dünnen Hallenboden ragt
+  (#186).
+- **Arbeitsebene der Teilvorschau am Boden (#187):** `BuildPlanner.GroundLevel` nimmt die erste Ebene auf oder über
+  dem anvisierten Boden und dem Boden 2 m dahinter, gemessen im Baufeld, das das Teil tatsächlich bekommt
+  (`SiteFor`: vorhandenes oder geplantes Feld). Ein vom Teil gegründetes Feld liegt `FoundingLift` (0,15 m) über dem
+  Boden unter dem Zielpunkt. Ohne Deck unter den Füßen und ohne angezielte Fläche (`baseSite` -1) folgt die Ebene je
+  Frame dem höheren Wert aus Füßen und Boden; eine Ebene von einem Deck oder einer angezielten Fläche bleibt.
+- **Abnahmehilfen:** `GameDriver.Evidence`/`EvidenceFrom`/`EvidenceOfBuilding` (Testassembly) speichern Belegbilder nur,
+  solange `Temp/ph-evidence` existiert (erste Zeile = Zielordner); `EvidenceFrom` versetzt dafür nur die Kamera.
+  `Core/BuildPanelCheck` spielt mit `-ph-check-bauplan` (Development-Build oder `-ph-dev`) den Bauplan-Ablauf im Build
+  über eingereihte Eingabeereignisse auf eigenen Geräten und schreibt Bilder und `report.txt` nach
+  `<persistentDataPath>/bauplan-check`. `ModuleRegistry.LastFrameMs` misst die Frame-Arbeit der Teileverwaltung wie
+  `BuildingRegistry`/`BeamNetwork.LastFrameMs`; ausgewertet im Messfall `ConstructionPlayTests.Con90` (QA-011).
+- **Tests:** rein in EditMode je Typ (`HotbarPinTests`, `ConstructionTests`, `DeckGroundTests`, `HeightLimitTests`, `BuildCardFactsTests`,
+  `DemolishRulesTests`, `TeleportTargetsTests`, `CompassMathTests`, `WorkshopLayoutTests`, `SnapshotV19Tests` …); im
+  laufenden Spiel `BuildPanelPlayTests` (Pnl, Geb, Wrk, Dem), `HotbarPlayTests`, `ConstructionPlayTests` und
+  `BuildingFunctionPlayTests` (Fn01–Fn10: je Gebäude ein Funktionsnachweis über die normale Bedienung, mit eigener
+  Bilanzprüfung `BalanceProbe`).
 
 ## Grafik-Überarbeitung (Dezember 2026)
 
@@ -441,10 +509,12 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v18 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
+Aktuell Spielstand v19 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
-(Abschnitt „Baumodus, Gebäude und Logistik“). Ältere Stände werden migriert.
+(Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
+und den Platz laufender Werkstattaufträge (Abschnitt „Baupanel, Werkstatt und Konstruktion“). Ältere Stände werden
+migriert.
 
 ## Szenen und Zusammenarbeit
 

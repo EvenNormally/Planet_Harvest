@@ -1,0 +1,9 @@
+OK    1. Vorbereitung (Entwickler-Preset mid, 5000 Cr) — ok
+Bildschirm 1920×1080, Version 0.1.0, Development-Build True
+OK    2. V öffnet den Bauplan — Menü Build
+OK    3. Mausklick auf den Reiter Konstruktion — aktive Kategorie 5
+OK    4. Mausklick wählt die Karte Bodenplatte, das Panel bleibt offen — gewählt floor
+OK    5. Platzieren schließt das Panel und zeigt die Vorschau — Bodenplatte · 10 Credits  ·  Ebene -2 m · Bauplatz frei
+OK    6. Linksklick baut genau ein Teil und bucht einmal — 1 Teil(e), 10 Cr (Preis 10 Cr)
+OK    7. Rechtsklick beendet die Vorschau — aktiv None
+Ergebnis: alle Schritte bestanden
