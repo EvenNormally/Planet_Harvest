@@ -210,6 +210,63 @@ namespace PlanetHarvest.Tests
             return false;
         }
 
+        /// <summary>
+        /// Every next-step tip (tip.*) fits its card in both languages at 1280×720 and 1920×1080 without being cut
+        /// (tip.beam was cut at 1920×1080), and the grown card stays on the screen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EveryTipFitsTheNextStepCard()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return new WaitForSeconds(.3f);
+            var mining = Object.FindFirstObjectByType<EarthMining>();
+            var hud = mining.GetComponent<EarthHud>();
+            var root = hud.CanvasRoot;
+            var canvas = root.GetComponent<Canvas>();
+            var scaler = root.GetComponent<CanvasScaler>();
+            var previous = Localization.Language;
+            var failures = new List<string>();
+            int tips = 0;
+            try
+            {
+                scaler.enabled = false;
+                canvas.renderMode = RenderMode.WorldSpace;
+                root.position = new Vector3(0, -5000, 0);
+                hud.TipCard.gameObject.SetActive(true);
+                var label = hud.TipCard.GetComponentsInChildren<TextMeshProUGUI>(true)[1];
+                foreach (var language in new[] { GameLanguage.German, GameLanguage.English })
+                {
+                    Localization.Language = language;
+                    foreach (var resolution in new[] { new Vector2Int(1280, 720), new Vector2Int(1920, 1080) })
+                    {
+                        root.sizeDelta = new Vector2(resolution.x * 720f / resolution.y, 720);
+                        foreach (var entry in Localization.All)
+                        {
+                            if (!entry.Key.StartsWith("tip.")) continue;
+                            string text = UiText.Keys(string.Format(Localization.Text(entry.Key), 99, 99, 99));
+                            hud.ShowTip(text);
+                            Canvas.ForceUpdateCanvases();
+                            label.ForceMeshUpdate();
+                            tips++;
+                            if (label.text != text) failures.Add($"{language} {entry.Key}: wrong label");
+                            if (label.isTextOverflowing || label.isTextTruncated)
+                                failures.Add($"{language} {resolution.x}×{resolution.y} {entry.Key}: cut");
+                            var b = Bounds(root, hud.TipCard);
+                            if (b.yMin < root.rect.yMin) failures.Add($"{language} {resolution.x}×{resolution.y} {entry.Key}: leaves the screen");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Localization.Language = previous;
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                scaler.enabled = true;
+            }
+            Assert.Greater(tips, 8);
+            Assert.IsEmpty(failures, string.Join(" | ", failures));
+        }
+
         private static TextMeshProUGUI FindLabel(RectTransform root, string panel)
         {
             foreach (var rect in root.GetComponentsInChildren<RectTransform>(true))

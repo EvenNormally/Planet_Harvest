@@ -1087,11 +1087,20 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Judges every segment and hand-over by range again (call after the elevator platform settled or other moves
-        /// the network does not see). Out of range: interrupted, packets freeze; in range again: running.
+        /// the network does not see). Out of range: interrupted, packets freeze; in range again: running. Returns the number
+        /// of chains whose port hand-over was open and is cut now (B-14: the field names them and the ways out).
         /// </summary>
-        public void Reevaluate()
+        public int Reevaluate()
         {
-            foreach (var line in lines) EvaluateLinks(line);
+            int cut = 0;
+            foreach (var line in lines)
+            {
+                int masts = Math.Min(line.MastCount, line.Chain.NodeCount - 1);
+                bool wasOpen = line.Port > 0 && masts > 0 && line.Chain.IsLinkOpen(masts);
+                EvaluateLinks(line);
+                if (wasOpen && !line.Chain.IsLinkOpen(masts)) cut++;
+            }
+            return cut;
         }
 
         /// <summary>

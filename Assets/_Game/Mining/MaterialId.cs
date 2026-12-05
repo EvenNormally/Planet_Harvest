@@ -16,9 +16,9 @@ namespace PlanetHarvest.Mining
         Biomass = 8,
         /// <summary>Glowing crystals lining the crystal cave.</summary>
         Crystal = 9,
-        /// <summary>Gold veins in the deep rock zone (from 18 m depth).</summary>
+        /// <summary>Gold veins in the deep rock zone (from 42 m depth, <c>EarthPlanetField.GoldDepth</c>).</summary>
         Gold = 10,
-        /// <summary>Titanium seams in the rock zone (from 13 m depth).</summary>
+        /// <summary>Titanium seams in the rock zone (from 28 m depth, <c>EarthPlanetField.TitaniumDepth</c>).</summary>
         Titanium = 11,
         /// <summary>Rare alien-alloy anomalies deep inside the planet.</summary>
         AlienAlloy = 12,

@@ -290,6 +290,8 @@ namespace PlanetHarvest.UI
             ["robot.configured"] = ("Arbeitsfläche übernommen", "Work area set"),
             ["robot.recalled"] = ("Roboter zurückgerufen", "Robot recalled"),
             ["robot.recallNone"] = ("Nichts zurückzurufen", "Nothing to recall"),
+            ["platform.chainsCut"] = ("{0} Ketten ohne Port · letzten Mast näher setzen, Zwischenmast einfügen, höhere Strahlstufe oder Schwebeknoten",
+                "{0} chains without a port · move the last mast closer, insert a mast, a higher beam tier or a hover node"),
             ["platform.chainsAtRisk"] = ("{0} Ketten verlieren nach dem Absenken ihren Port", "{0} chains will lose their port after lowering"),
             // Building catalog (build panel): names, purposes, connections, categories
             ["place.invalid"] = ("Ungültiges Ziel", "Invalid target"),
