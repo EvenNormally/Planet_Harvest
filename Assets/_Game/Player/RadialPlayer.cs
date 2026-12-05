@@ -153,6 +153,8 @@ namespace PlanetHarvest.Player
             capsule.radius = 0.3f;
             capsule.direction = 1;
             capsule.center = Vector3.zero;
+            // Own layer: aiming, host checks and thrown charges look through player capsules (B-18, B-26).
+            gameObject.layer = Planets.Placement.PhysicsLayers.Player;
             contactMaterial = new PhysicsMaterial("Radial Player Contact")
             {
                 dynamicFriction = 0, staticFriction = 0, bounciness = 0,
@@ -306,7 +308,7 @@ namespace PlanetHarvest.Player
             const float probeLift = 0.35f;
             const float probeInset = 0.03f;
             int count = Physics.SphereCastNonAlloc(footSphere + up * probeLift, capsule.radius - probeInset,
-                -up, groundHits, probeLift + 0.15f, ~0, QueryTriggerInteraction.Ignore);
+                -up, groundHits, probeLift + 0.15f, Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue;
             IsGrounded = false;
             for (int i = 0; i < count; i++)
@@ -410,7 +412,7 @@ namespace PlanetHarvest.Player
             if (!under && movement.y > .3f && ahead.sqrMagnitude > .01f)
             {
                 Vector3 low = body.position - up * .75f;
-                if (Physics.SphereCast(low, capsule.radius * .8f, ahead.normalized, out var bank, .65f, ~0,
+                if (Physics.SphereCast(low, capsule.radius * .8f, ahead.normalized, out var bank, .65f, Planets.Placement.PhysicsLayers.BodyMask,
                         QueryTriggerInteraction.Ignore) && bank.collider.attachedRigidbody != body)
                     wanted = ahead * .8f + up * 3;
             }

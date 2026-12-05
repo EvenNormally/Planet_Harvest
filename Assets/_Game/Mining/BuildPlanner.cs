@@ -52,7 +52,7 @@ namespace PlanetHarvest.Mining
     public sealed class BuildPlanner : MonoBehaviour
     {
         public const float YawStep = 15;
-        private const int RayHits = 16;
+        private const int RayHits = 64;
         private readonly Vector3[] corners = new Vector3[8];
         private readonly RaycastHit[] hits = new RaycastHit[RayHits];
         private EarthMining miner;
@@ -580,10 +580,10 @@ namespace PlanetHarvest.Mining
         /// <summary>Nearest hit of the view ray, skipping the object being moved (no allocation).</summary>
         private bool Cast(Transform view, float reach, out RaycastHit best)
         {
-            if (!Physics.Raycast(view.position, view.forward, out best, reach, ~(1 << 2), QueryTriggerInteraction.Ignore)) return false;
+            if (!Physics.Raycast(view.position, view.forward, out best, reach, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore)) return false;
             if (!Skipped(best.collider)) return true;
             // Rare: the object being moved (or the ghost) is in front: take the nearest other hit.
-            int count = Physics.RaycastNonAlloc(view.position, view.forward, hits, reach, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(view.position, view.forward, hits, reach, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue;
             bool found = false;
             for (int i = 0; i < count; i++)

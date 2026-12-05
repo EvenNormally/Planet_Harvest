@@ -2858,7 +2858,7 @@ namespace PlanetHarvest.Mining
             float toolReach = holdsTool && input != ToolInput.Throw ? HandToolCatalog.Stage(activeTool, activeLevel).Reach : InteractReach;
             float reach = Mathf.Max(toolReach, InteractReach);
             bool hitSomething = Physics.Raycast(view.transform.position, view.transform.forward, out var hit,
-                reach, ~0, QueryTriggerInteraction.Ignore);
+                reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore);
             if (holdsTool && player.MinePressed &&
                 landscape.TryPopMushroom(view.transform.position, view.transform.forward, hitSomething ? hit.distance + .3f : toolReach))
             {
@@ -3023,7 +3023,7 @@ namespace PlanetHarvest.Mining
         public int AimedMastNode { get; private set; } = -1;
         /// <summary>Build choice that comes back when the build panel closes without a choice.</summary>
         private BuildChoice panelReturn;
-        private readonly RaycastHit[] buildHits = new RaycastHit[8];
+        private readonly RaycastHit[] buildHits = new RaycastHit[32];
         /// <summary>A node whose foot lies this close to the aimed point counts as aimed (masts are thin).</summary>
         private const float NodeAimRadius = 1.4f;
         /// <summary>How close the aim ray must pass a mast's pole to mean that mast (metres).</summary>
@@ -3172,7 +3172,7 @@ namespace PlanetHarvest.Mining
         private bool BuildHit(out RaycastHit hit)
         {
             var eye = view.transform;
-            int count = Physics.RaycastNonAlloc(eye.position, eye.forward, buildHits, BuildReach, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(eye.position, eye.forward, buildHits, BuildReach, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore);
             var ghost = Planner.GhostRoot;
             hit = default;
             float nearest = float.MaxValue;

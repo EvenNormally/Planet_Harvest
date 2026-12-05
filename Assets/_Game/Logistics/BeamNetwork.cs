@@ -740,7 +740,7 @@ namespace PlanetHarvest.Logistics
                 var local = placement.ToLocal(worldTarget);
                 if (local.magnitude >= planet.Data.Radius * 2 ||
                     planet.Data.IsSolid(Vector3Int.FloorToInt(local)) ||
-                    (reach > 0 && Physics.Linecast(viewer, worldTarget, ~(1 << 2), QueryTriggerInteraction.Ignore)))
+                    (reach > 0 && Physics.Linecast(viewer, worldTarget, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore)))
                     return PlacementResult.Invalid("place.blocked");
                 request.InAir = true;
             }

@@ -1005,7 +1005,7 @@ namespace PlanetHarvest.Vehicles
                 float drop = Vector3.Dot(point - origin, down) - .5f;
                 if (drop < .8f) continue;
                 // Parked on a hall floor or a construction deck: that carries the vehicle, whatever was dug below.
-                if (Structure != null && Physics.Raycast(s.position + up * .5f, -up, out var floor, 1.3f, ~0, QueryTriggerInteraction.Ignore) &&
+                if (Structure != null && Physics.Raycast(s.position + up * .5f, -up, out var floor, 1.3f, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore) &&
                     Structure(floor.collider)) continue;
                 s.position = planet.transform.TransformPoint(point);
                 Revision++;

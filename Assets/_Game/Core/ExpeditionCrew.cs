@@ -883,7 +883,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             var values = HandToolCatalog.Stage(tool, otherTools.Level(tool));
-            bool has = Physics.Raycast(guestEye, guestForward, out var hit, values.Reach, ~0, QueryTriggerInteraction.Ignore) &&
+            bool has = Physics.Raycast(guestEye, guestForward, out var hit, values.Reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore) &&
                 hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet;
             var cell = has ? miner.Planet.CellAt(hit) : default;
             Vector3 up = Planets.RadialGravity.Up(otherPosition, miner.Planet.transform.position);
@@ -1329,7 +1329,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             float reach = p.kind == "cut" ? stage.Reach : EarthMining.InteractReach;
-            if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, ~0, QueryTriggerInteraction.Ignore)) return;
+            if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore)) return;
             if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(otherPack, hopper.Line);
             if (p.kind == "robot" && hit.collider.TryGetComponent(out Machines.DrillRobotMarker marker)) marker.Unit.Use(otherPack);
             if (p.kind == "pump" && hit.collider.TryGetComponent(out PumpStation pump)) pump.Use(otherPack);
@@ -1496,7 +1496,7 @@ namespace PlanetHarvest.Core
             if (p.kind == "building_use")
             {
                 // The guest's E ray must rest on that building (same reach as the host's own E, small link slack).
-                if (!Physics.Raycast(p.eye, p.forward, out var hit, EarthMining.InteractReach + GuestReachSlack, ~0,
+                if (!Physics.Raycast(p.eye, p.forward, out var hit, EarthMining.InteractReach + GuestReachSlack, Planets.Placement.PhysicsLayers.InteractionMask,
                         QueryTriggerInteraction.Ignore)) return;
                 // Model colliders are children of the building root that carries the marker.
                 var marker = hit.collider.GetComponentInParent<Buildings.BuildingMarker>();

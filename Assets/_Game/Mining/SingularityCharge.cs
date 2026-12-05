@@ -179,7 +179,7 @@ namespace PlanetHarvest.Mining
             Vector3 step = velocity * dt;
             float distance = step.magnitude;
             if (distance > 1e-5f && Physics.Raycast(position, step / distance, out var hit, distance + .05f,
-                    Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore))
+                    Planets.Placement.PhysicsLayers.ProjectileMask, QueryTriggerInteraction.Ignore))
             {
                 transform.position = hit.point;
                 Stop();

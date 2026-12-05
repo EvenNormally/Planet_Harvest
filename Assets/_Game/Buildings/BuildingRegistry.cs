@@ -1179,7 +1179,7 @@ namespace PlanetHarvest.Buildings
                 Vector3 side = Quaternion.AngleAxis(spot * 360f / ArrivalSpots, up) * forward;
                 Vector3 from = centre + side * ArrivalRing + up * 2.5f;
                 // The spot needs something to stand on (terrain or deck) within reach below.
-                if (!Physics.Raycast(from, -up, out var hit, 6, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(from, -up, out var hit, 6, Planets.Placement.PhysicsLayers.BodyMask, QueryTriggerInteraction.Ignore)) continue;
                 Vector3 stand = hit.point + up * ArrivalLift;
                 if (!Fits(stand, up)) continue;
                 arrival = new Pose(stand, Quaternion.LookRotation(-side, up));
@@ -1190,7 +1190,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>A standing player (capsule 2.2 m, radius 0.3 m) fits with its centre at <paramref name="centre"/>.</summary>
         private static bool Fits(Vector3 centre, Vector3 up) =>
-            !Physics.CheckCapsule(centre - up * .7f, centre + up * .75f, ArrivalClear, ~0, QueryTriggerInteraction.Ignore);
+            !Physics.CheckCapsule(centre - up * .7f, centre + up * .75f, ArrivalClear, Physics.AllLayers, QueryTriggerInteraction.Ignore);
 
         // ------------------------------------------------------------------ workshop: console, bay, drone assembly (plan §4)
 
