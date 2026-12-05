@@ -96,6 +96,15 @@ namespace PlanetHarvest.Tests
             Assert.Less(Vector3.Distance(player.transform.position, miner.BasePad.transform.position), 6f, "Back on the base pad");
         }
 
+        /// <summary>B-11: inside play mode (after the domain reload) no test writes the real autosave.</summary>
+        [UnityTest]
+        public IEnumerator B11_TestRunsNeverWriteTheRealAutosave()
+        {
+            yield return LoadEarth();
+            Assert.IsTrue(Core.ExpeditionCrew.AutosaveSuspended, "AutosaveSuspension must hold in play mode");
+            Assert.IsTrue(string.IsNullOrEmpty(Core.ExpeditionCrew.AutosavePathOverride));
+        }
+
         /// <summary>B-11: completing a contract writes an autosave (solo) through the atomic save path; it loads again.</summary>
         [UnityTest]
         public IEnumerator B11_ACompletedContractAutosavesAndTheFileLoads()
