@@ -188,6 +188,9 @@ namespace PlanetHarvest.Core
         internal void Initialize(EarthMining mining)
         {
             miner = mining;
+            // A world started during a test run never writes the real autosave, also after the run lifts the switch while
+            // the scene still runs for a frame (only a test's own path override can write).
+            startedSuspended = AutosaveSuspended;
             otherUpgrades = new ToolUpgrades(miner.Equipment.UpgradeCatalog);
             otherPack.Resize(otherUpgrades.Capacity);
             body = GetComponent<Rigidbody>();
@@ -548,8 +551,25 @@ namespace PlanetHarvest.Core
         /// Tests set this so no PlayMode run writes the real autosave in the editor's save folder; a test that checks the
         /// autosave clears it and points <see cref="AutosavePathOverride"/> at a temporary file.
         /// </summary>
-        public static bool AutosaveSuspended;
-        public static string AutosavePathOverride;
+        public static bool AutosaveSuspended
+        {
+            // An environment variable of the process, not a static field: entering play mode reloads the scripting domain
+            // (static fields start over), the process environment stays. Test runs therefore stay suspended in play mode.
+            get => Environment.GetEnvironmentVariable(SuspendVariable) == "1";
+            set => Environment.SetEnvironmentVariable(SuspendVariable, value ? "1" : null);
+        }
+
+        private const string SuspendVariable = "PLANET_HARVEST_NO_AUTOSAVE";
+
+        private bool startedSuspended;
+
+        public static string AutosavePathOverride
+        {
+            get => Environment.GetEnvironmentVariable(OverrideVariable);
+            set => Environment.SetEnvironmentVariable(OverrideVariable, string.IsNullOrEmpty(value) ? null : value);
+        }
+
+        private const string OverrideVariable = "PLANET_HARVEST_AUTOSAVE_PATH";
         public AutosavePolicy Autosave { get; } = new AutosavePolicy();
         private int seenContracts = -1;
         private UI.EarthHud hud;
@@ -563,7 +583,7 @@ namespace PlanetHarvest.Core
             int contracts = miner.Elevator.Freight.CompletedContracts;
             if (seenContracts >= 0 && contracts > seenContracts) Autosave.ContractCompleted();
             seenContracts = contracts;
-            if (AutosaveSuspended) return;
+            if (AutosaveSuspended || (startedSuspended && string.IsNullOrEmpty(AutosavePathOverride))) return;
             bool blocked = AutosavePolicy.Blocked(IsGuest, miner.Elevator.PlatformAlarm,
                 miner.Finale && miner.Finale.Playing,
                 miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || (link.Connected && !ready),
