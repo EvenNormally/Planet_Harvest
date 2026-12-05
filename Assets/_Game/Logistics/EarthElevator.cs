@@ -639,26 +639,39 @@ namespace PlanetHarvest.Logistics
         private void LiftPlayersOutFromUnder(Vector3 delta)
         {
             if (Vector3.Dot(delta, -transform.up) <= 0) return;
-            float slab = Rig.SlabBottom, radius = PlatformRadius;
             foreach (var player in Player.RadialPlayer.Active)
             {
-                if (!player || player.Seated || player.Flying) continue;
-                Vector3 local = transform.InverseTransformPoint(player.transform.position);
-                float flat = new Vector2(local.x, local.z).magnitude;
-                // Body centre below the slab, head (1.1 m above it) within 0.3 m of its underside.
-                if (flat > radius - .2f || local.y > slab + .2f || local.y + 1.1f < slab - .3f) continue;
-                // Onto the deck at the same place (outside the tower foot), upright to the planet.
-                Vector3 onDeck = new Vector3(local.x, Rig.DeckHeight + GravLift.BodyHeight, local.z);
-                if (flat < Rig.TowerFoot + .8f)
-                    onDeck = (flat > .01f ? new Vector3(local.x, 0, local.z) / flat : Vector3.forward) * (Rig.TowerFoot + 1.2f)
-                        + Vector3.up * (Rig.DeckHeight + GravLift.BodyHeight);
-                Vector3 world = transform.TransformPoint(onDeck);
-                Vector3 up = (world - planetRef.transform.position).normalized;
-                Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, up);
-                if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(transform.forward, up);
-                player.Teleport(world, Quaternion.LookRotation(forward.normalized, up), player.Gravity);
+                // Seated players count when their seat moves with them (a light vehicle under the rider, B-09); heavy
+                // vehicles are moved by the bay with their driver on the roof.
+                if (!player || player.Flying || (player.Seated && !(RescueSeated?.Invoke(player) ?? false))) continue;
+                // Body centre 1.1 m above the feet; the head reaches 2.2 m.
+                Vector3 feet = player.transform.position - player.transform.up * 1.1f;
+                if (!DeckRescue(feet, 2.2f, 0, GravLift.BodyHeight, out var world, out var up)) continue;
+                Vector3 forward = Logistics.PlatformLowering.SafeHeading(up, player.transform.forward, transform.forward);
+                player.Teleport(world, Quaternion.LookRotation(forward, up), player.Gravity);
                 PlatformNotice?.Invoke("platform.rescued", null);
             }
+        }
+
+        /// <summary>B-09: true for a seated local player whose seat follows them (light vehicle); set by the field.</summary>
+        public System.Func<Player.RadialPlayer, bool> RescueSeated;
+
+        /// <summary>
+        /// B-09: if the slab reaches a body (base point <paramref name="world"/>, <paramref name="height"/>, half footprint),
+        /// the deck point above it (outside the tower foot, inside the rim) <paramref name="lift"/> above the deck and the
+        /// planet's up there. Pure rules in <see cref="PlatformLowering.UnderSlab"/> and <see cref="PlatformLowering.DeckSpot"/>.
+        /// </summary>
+        public bool DeckRescue(Vector3 world, float height, float halfWidth, float lift, out Vector3 target, out Vector3 up)
+        {
+            target = world;
+            up = transform.up;
+            if (Rig == null || planetRef == null) return false;
+            Vector3 local = transform.InverseTransformPoint(world);
+            if (!PlatformLowering.UnderSlab(local, height, halfWidth, Rig.SlabBottom, PlatformRadius)) return false;
+            target = transform.TransformPoint(PlatformLowering.DeckSpot(local, halfWidth, Rig.DeckHeight, Rig.TowerFoot,
+                PlatformRadius, lift));
+            up = (target - planetRef.transform.position).normalized;
+            return true;
         }
 
         /// <summary>After sinking (or loading a sunk platform): ramps to the new ground, legs reset their reference.</summary>

@@ -840,8 +840,8 @@ namespace PlanetHarvest.Vehicles
             if (eyes) eyes.localPosition = eyesHome;
             if (!climbDown || miner == null) return;
             Vector3 up = Up(transform.position);
-            Vector3 heading = Vector3.ProjectOnPlane(transform.forward, up);
-            heading = heading.sqrMagnitude > 1e-6f ? heading.normalized : Vector3.Cross(up, Vector3.right).normalized;
+            // B-20 b: never a zero heading (the old fallback crossed up with world x, zero where up is world x).
+            Vector3 heading = Logistics.PlatformLowering.SafeHeading(up, transform.forward, transform.up);
             // Behind the tracks is the driven or dug path; on top of the roof if that is buried.
             Vector3 exit = transform.position - heading * (spec.Footprint.y * .5f + 2.5f) + up * 1.3f;
             if (Solid(exit) || Solid(exit + up)) exit = transform.position + transform.up * (bodyHeight + 1.5f);

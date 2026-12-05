@@ -139,6 +139,7 @@ namespace PlanetHarvest.UI
             ["platform.anchor"] = ("Ankerpfeiler freigelegt · {0} m³ direkt in den Orbit", "Anchor pillar released · {0} m³ straight into orbit"),
             ["platform.lift"] = ("Brücke eingefahren · der Grav-Lift am Grubenrand bringt dich hinauf (E)", "Bridge retracted · the grav lift at the pit rim takes you up (E)"),
             ["platform.rescued"] = ("Du standest unter der Plattform · zurück aufs Deck gesetzt", "You stood under the platform · put back on the deck"),
+            ["platform.vehicleRescued"] = ("Fahrzeug unter der Plattform aufs Deck gehoben.", "Vehicle under the platform lifted onto the deck."),
             ["place.maxChains"] = ("Jeder Port hat schon eine Kette", "Every port already has a chain"),
             ["build.robotPlaced"] = ("Präzisionsroboter platziert · E startet", "Precision robot placed · E starts it"),
             ["build.robotRemoved"] = ("Präzisionsroboter abgebaut", "Precision robot removed"),

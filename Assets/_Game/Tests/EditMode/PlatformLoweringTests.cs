@@ -104,5 +104,36 @@ namespace PlanetHarvest.Tests
             freight.Hold = false;
             Assert.AreEqual(MaterialId.Stone, freight.Flying);
         }
+            [Test]
+        public void ABodyUnderTheSlabIsFoundAndGoesOntoTheDeckOutsideTheTowerFoot()
+        {
+            const float slab = -1, deck = 0, foot = 2.5f, radius = 12;
+            // Hauler (1.9 m high) in the pit 1.5 m under the slab: its roof is within reach.
+            Assert.IsTrue(PlatformLowering.UnderSlab(new Vector3(5, slab - 2, 0), 1.9f, 3, slab, radius));
+            Assert.IsFalse(PlatformLowering.UnderSlab(new Vector3(5, slab - 4, 0), 1.9f, 3, slab, radius), "far below: not yet");
+            Assert.IsFalse(PlatformLowering.UnderSlab(new Vector3(5, deck, 0), 1.9f, 3, slab, radius), "on the deck");
+            Assert.IsFalse(PlatformLowering.UnderSlab(new Vector3(radius + 4, slab - 1, 0), 1.9f, 3, slab, radius), "beside the rim");
+            Assert.IsTrue(PlatformLowering.UnderSlab(new Vector3(radius + 2, slab - 1, 0), 1.9f, 3, slab, radius),
+                "a wide body overlapping the rim counts");
+            var spot = PlatformLowering.DeckSpot(new Vector3(0, slab - 2, 0), 3, deck, foot, radius, .15f);
+            Assert.AreEqual(deck + .15f, spot.y, 1e-4f);
+            Assert.GreaterOrEqual(new Vector2(spot.x, spot.z).magnitude, foot + 3, "outside the tower foot by the half footprint");
+            spot = PlatformLowering.DeckSpot(new Vector3(radius + 2, slab - 1, 0), 3, deck, foot, radius, 0);
+            Assert.LessOrEqual(new Vector2(spot.x, spot.z).magnitude, radius - 3 + 1e-3f, "inside the rim");
+        }
+
+        [Test]
+        public void SafeHeadingIsNeverZeroAndLiesInTheGroundPlane()
+        {
+            // B-20 b: up = world x made the old fallback Cross(up, right) zero.
+            foreach (var up in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.forward, new Vector3(1, 1, 0).normalized })
+            {
+                var heading = PlatformLowering.SafeHeading(up, up * 3, Vector3.zero);
+                Assert.AreEqual(1, heading.magnitude, 1e-4f, $"up {up}");
+                Assert.AreEqual(0, Vector3.Dot(heading, up), 1e-4f, $"up {up}");
+            }
+            Assert.AreEqual(Vector3.forward, PlatformLowering.SafeHeading(Vector3.up, new Vector3(0, 5, 2), Vector3.right));
+            Assert.AreEqual(Vector3.right, PlatformLowering.SafeHeading(Vector3.up, Vector3.up, Vector3.right), "fallback");
+        }
     }
 }
