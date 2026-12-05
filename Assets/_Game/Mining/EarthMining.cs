@@ -444,6 +444,18 @@ namespace PlanetHarvest.Mining
             NoticeTo(owner, "alien.full");
         }
 
+        /// <summary>
+        /// B-12: ends all running work of the old world before a save is applied: queued excavations (blasts, alien cuts,
+        /// swarms) and charges in flight. Called on load, on returning to solo and on a guest's full world state.
+        /// </summary>
+        internal void CancelTransientWork()
+        {
+            if (Excavations) Excavations.CancelAll();
+            System.Array.Clear(swarms, 0, swarms.Length);
+            DynamiteCharge.ClearAll();
+            SingularityCharge.ClearAll();
+        }
+
         private bool StartSwarm(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, int owner)
         {
             if (!Excavations || (uint)owner > 1 || IsFoundation(cell)) return false;

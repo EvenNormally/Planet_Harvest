@@ -140,6 +140,57 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        /// <summary>
+        /// B-12: saving while a stick burns keeps it in the stock; loading ends every charge and excavation of the old
+        /// world, nothing explodes into the loaded one, and the next save passes the material balance.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator B12_LoadingStopsChargesAndBlastsAndKeepsTheBalance()
+        {
+            yield return LoadEarth();
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var stock = miner.Equipment.Consumables;
+            stock.Restore(new[] { 5, 0 });
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".json.gz");
+            string after = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".json.gz");
+            try
+            {
+                var view = miner.GetComponentInChildren<Camera>().transform;
+                view.rotation = Quaternion.LookRotation(
+                    Vector3.ProjectOnPlane(view.forward, miner.transform.up) - miner.transform.up * .3f, miner.transform.up);
+                miner.ThrowConsumable(Player.ConsumableKind.Dynamite);
+                Assert.AreEqual(1, DynamiteCharge.ActiveCount, "Thrown");
+                Assert.AreEqual(4, stock.Count(Player.ConsumableKind.Dynamite));
+                miner.Crew.Save(path);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
+
+                // Let the stick explode and the blast run, then load in the middle of it.
+                float waited = 0;
+                while (DynamiteCharge.ActiveCount > 0 && miner.Excavations.Active == 0 && waited < 6)
+                {
+                    waited += Time.deltaTime;
+                    yield return null;
+                }
+                miner.Crew.Load(path);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
+                Assert.AreEqual(0, DynamiteCharge.ActiveCount, "No charge of the old world survives the load");
+                Assert.AreEqual(0, miner.Excavations.Active, "No blast of the old world keeps digging");
+                Assert.AreEqual(5, stock.Count(Player.ConsumableKind.Dynamite), "The burning stick was saved in the stock");
+                yield return new WaitForSeconds(4);
+                Assert.AreEqual(0, DynamiteCharge.ActiveCount);
+                miner.Crew.Save(after);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status, "Material balance after the load");
+            }
+            finally
+            {
+                foreach (var file in new[] { path, after })
+                {
+                    System.IO.File.Delete(file);
+                    System.IO.File.Delete(file + ".bak");
+                }
+            }
+        }
+
         /// <summary>B-20 (a): a charge thrown onto the elevator deck sticks to the deck instead of falling through it.</summary>
         [UnityTest]
         public IEnumerator B20_DynamiteSticksToTheDeck()

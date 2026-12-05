@@ -276,6 +276,17 @@ namespace PlanetHarvest.Mining
             return delivered;
         }
 
+        /// <summary>B-12: removes every singularity (loading a save); nothing pulls in the loaded world.</summary>
+        public static void ClearAll()
+        {
+            for (int i = Live.Count - 1; i >= 0; i--)
+            {
+                var charge = Live[i];
+                if (charge) charge.Finish();
+                else Live.RemoveAt(i);
+            }
+        }
+
         private void Finish()
         {
             Live.Remove(this);
