@@ -15,6 +15,27 @@ namespace PlanetHarvest.Tests
             Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, hopper));
 
         [Test]
+        public void FirstStepSaysClickNotHold()
+        {
+            // Plan 3.3: a click is one cut; holding mines continuously only with the suction trunk.
+            StringAssert.Contains("LMB", Step());
+            StringAssert.DoesNotContain("Halte LMB", Step());
+            StringAssert.Contains("Saugrüssel", Step());
+        }
+
+        [Test]
+        public void FirstPurchasePointsAtTheCheapestToolStage()
+        {
+            var tools = new Player.MiningTools();
+            long cheapest = Onboarding.CheapestToolStage(tools, HandToolTests.Wallet(0, 0));
+            Assert.AreEqual(Player.MiningTools.StagePrice(Player.MiningTool.Pick, 1), cheapest, "hand drill stage 1 at the start");
+            Assert.Greater(cheapest, 0);
+            Assert.AreEqual(0, Onboarding.ToolStagesBought(tools));
+            Assert.IsTrue(tools.Upgrade(Player.MiningTool.Pick, HandToolTests.Wallet(0, cheapest), true));
+            Assert.AreEqual(1, Onboarding.ToolStagesBought(tools), "a bought tool stage counts as the first upgrade");
+        }
+
+        [Test]
         public void GuidesThroughTheCoreLoopInOrder()
         {
             StringAssert.Contains("LMB", Step());

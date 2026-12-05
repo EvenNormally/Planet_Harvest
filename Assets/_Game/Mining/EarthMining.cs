@@ -6,11 +6,44 @@ using PlanetHarvest.Player;
 using PlanetHarvest.Voxel;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BuildingMarker = PlanetHarvest.Buildings.BuildingMarker;
+using BuildingRegistry = PlanetHarvest.Buildings.BuildingRegistry;
+using OrderBlock = PlanetHarvest.Vehicles.OrderBlock;
+using VehicleBay = PlanetHarvest.Vehicles.VehicleBay;
+using VehicleKind = PlanetHarvest.Vehicles.VehicleKind;
+using VehicleOrders = PlanetHarvest.Vehicles.VehicleOrders;
 
 namespace PlanetHarvest.Mining
 {
+    /// <summary>Result of a removal with load (<see cref="EarthMining.RemoveWithLoad"/>).</summary>
+    public enum RemovalOutcome
+    {
+        /// <summary>Removed and refunded; the content went into the backpack and, if needed, a salvage capsule.</summary>
+        Removed,
+        /// <summary>The backpack cannot take everything and no capsule can be dropped ("capsule.full"); nothing changed.</summary>
+        NoRoom,
+        /// <summary>The object refused (not placed, replica, content does not fit its rule); nothing changed.</summary>
+        Refused
+    }
+
+    /// <summary>
+    /// Robot type of the robot calls and intents (<c>robot_*</c>, contact.y). The numbers are network format: 0 is the
+    /// single drill robot of the old intents, so older packets keep their meaning.
+    /// </summary>
+    public enum RobotFleet
+    {
+        /// <summary>The first precision robot (DrillRobotUnit, the former drill robot).</summary>
+        Drill = 0,
+        /// <summary>Further precision robots (fleet <see cref="EarthMining.Precision"/>).</summary>
+        Precision = 1,
+        /// <summary>Area sweepers (fleet <see cref="EarthMining.Sweepers"/>).</summary>
+        Sweeper = 2,
+        /// <summary>Giant mining robots (fleet <see cref="EarthMining.Fleet"/>).</summary>
+        Giant = 3
+    }
+
     [DefaultExecutionOrder(-10), RequireComponent(typeof(RadialPlayer))]
-    public sealed class EarthMining : MonoBehaviour
+    public sealed partial class EarthMining : MonoBehaviour
     {
         public const float InteractReach = 5f;
         public const float BuildReach = 7f;
@@ -26,12 +59,48 @@ namespace PlanetHarvest.Mining
         private Audio.ExpeditionAudio feedback;
         private EarthLandscape landscape;
         /// <summary>When each tool may strike again: a long cooldown (swarm, singularity) does not block the other tools.</summary>
-        private float[] toolReadyAt;
-        private ref float NextStrike => ref ReadyAt(Equipment.Tools.Active);
+        private readonly ToolCooldowns cooldowns = new ToolCooldowns();
+        /// <summary>Input rule of the hand tools (Plan 3.3): only continuous tools repeat while held.</summary>
+        private readonly ToolTrigger trigger = new ToolTrigger();
+        /// <summary>Heat of the charging tools (plasma drill, gravity grapple).</summary>
+        private readonly ChargeMeter charge = new ChargeMeter();
+        /// <summary>Continuous cut of the local player (suction trunk, twin rotor); host side for host and solo.</summary>
+        private readonly ContinuousCut continuous = new ContinuousCut();
+        private readonly List<Vector3Int> continuousCells = new List<Vector3Int>(64);
+        private int lastToolFrame = -10;
+        private bool sweepHasStart;
+        private Vector3Int sweepStart, planContact;
+        private Vector3 planAxis;
+        /// <summary>
+        /// Points of the running hold: bends of a plasma lash arc (stage 3) or cells marked by a multi grab (gravity
+        /// grapple stage 3). Reused; the count drops with every new hold.
+        /// </summary>
+        private readonly Vector3Int[] shotPoints = new Vector3Int[AlienToolRules.ShotPoints];
+        private int shotPointCount;
+        /// <summary>Shapes of one excavating use (arc segments, multi grab plugs) and the plug cells; host side, reused.</summary>
+        private readonly ExcavationShape[] cutShapes = new ExcavationShape[AlienToolRules.ArcMaxPoints - 1];
+        private readonly Vector3Int[] grabTargets = new Vector3Int[AlienToolRules.MaxGrabTargets];
+        /// <summary>Last "pack full" notice per crew member: several cuts of one use end full together, one notice is enough.</summary>
+        private readonly float[] fullNoticeAt = { -10, -10 };
+        private float nextSuck, nextContinuousFx;
+        private System.Predicate<Vector3Int> foundation;
+        /// <summary>
+        /// Backpack uplinks (Plan 3.2), host and solo only: one driver for this machine's pack, one for the guest's pack.
+        /// They move material only through <see cref="PackUplinkDriver"/> (EarthFreight.Load), never credit anything.
+        /// </summary>
+        private readonly PackUplinkDriver hostUplink = new PackUplinkDriver(), guestUplink = new PackUplinkDriver();
+        /// <summary>Contract preference of the ore bearing (stage 2), allocated once.</summary>
+        private readonly MaterialId[] bearingPreferred = new MaterialId[HarvestInventory.MaterialSlots];
+        private Transform bearingPing;
+        private float bearingPingUntil;
         public FieldEquipment Equipment { get; private set; }
         public EarthElevator Elevator { get; private set; }
         /// <summary>Teleporter pad at the landing base (replaces the former workbench, see DECISIONS.md).</summary>
         public Station.TeleportPad BasePad { get; private set; }
+        /// <summary>Ground site where vehicles park (the old pad site beside the base; the pad itself is on the deck).</summary>
+        public Transform ParkingAnchor { get; private set; }
+        /// <summary>True when the base pad is the teleporter built into the elevator deck (model v5).</summary>
+        public bool PadOnDeck { get; private set; }
         /// <summary>The orbital hub with the second pad and the upgrade bank.</summary>
         public Station.SpaceStationHub Hub { get; private set; }
         public Station.CrewLocation Location { get; private set; } = Station.CrewLocation.Planet;
@@ -75,12 +144,37 @@ namespace PlanetHarvest.Mining
         public UI.FinaleCutscene Finale { get; private set; }
         private int protectedCells, protectedCountedAt = -1;
         private float nextProtectedCount;
-        private Transform scanPing;
+        /// <summary>World marks of the last scan (one per find, at most three from scanner stage 3), reused.</summary>
+        private readonly Transform[] scanPings = new Transform[Progression.ResidueSearch.MaxMarkers];
+        private int scanPingCount;
         private float scanPingUntil;
+        /// <summary>Filtered or multi-mark scan running over several frames (scanner stages 1 and 3).</summary>
+        private readonly Progression.ResidueSearch residueSearch = new Progression.ResidueSearch();
+        /// <summary>Wall-clock time per frame and cells per step of a running residue search.</summary>
+        private const double ScanSliceMs = 1.5;
+        private const int ScanSliceCells = 2048;
+        /// <summary>Material filter of the residue scanner (stage 1, R with the scanner in hand); runtime only, not saved.</summary>
+        public MaterialId ScannerFilter { get; private set; }
         public Machines.DrillRobotUnit Robot { get; private set; }
         public Machines.DrillRobotUnit AimedRobot { get; private set; }
         /// <summary>Giant mining robots (fleet, placed with H in the build mode).</summary>
         public Machines.GiantRobotFleet Fleet { get; private set; }
+        /// <summary>Further precision robots beyond <see cref="Robot"/> (limits 1 / 3 / 5 with the depot, both counted).</summary>
+        public Machines.GiantRobotFleet Precision { get; private set; }
+        /// <summary>Area sweepers (need a robot depot).</summary>
+        public Machines.GiantRobotFleet Sweepers { get; private set; }
+        /// <summary>Shared reservation of every robot work area (drill robot and all fleets).</summary>
+        public Machines.WorkAreaLedger RobotAreas { get; private set; }
+        /// <summary>Index of the precision fleet robot under the crosshair, -1 when none.</summary>
+        public int AimedPrecision { get; private set; } = -1;
+        /// <summary>Index of the area sweeper under the crosshair, -1 when none.</summary>
+        public int AimedSweeper { get; private set; } = -1;
+        /// <summary>Grid buildings of this world (scene objects, build panel API, support watch; plan §3–§4).</summary>
+        public BuildingRegistry Buildings { get; private set; }
+        /// <summary>Construction modules of this world (plates, stairs, walls …; plan §6): scene objects, decks, build API.</summary>
+        public global::PlanetHarvest.Construction.ModuleRegistry Modules { get; private set; }
+        /// <summary>Island index, hangars and salvage drones of this world (plan §7). The host simulates, a guest shows.</summary>
+        public global::PlanetHarvest.Drones.DroneFleet Drones { get; private set; }
         /// <summary>Fleet index of the aimed giant robot, -1 when none.</summary>
         public int AimedGiant { get; private set; } = -1;
         public PumpStation Pump { get; private set; }
@@ -109,6 +203,46 @@ namespace PlanetHarvest.Mining
         public Planets.Placement.PlanetPlacement Placement { get; private set; }
         public BuildPlanner Planner { get; private set; }
 
+        // ------------------------------------------------------------------ build sites, salvage capsules, grant (v18)
+
+        /// <summary>Salvage capsules of this world (host state, replicated to guests; Plan 3.4).</summary>
+        public SalvageCapsules Capsules { get; } = new SalvageCapsules();
+        /// <summary>Build sites of this world (site 0 at the elevator foot; host state, replicated; Plan 3.2).</summary>
+        public Planets.Placement.BuildSites Sites { get; private set; }
+        /// <summary>The workshop grant was paid (saved and replicated, Plan 4.1).</summary>
+        public bool WorkshopGrant { get; private set; }
+        /// <summary>E reaches a salvage capsule within this distance of the player (m).</summary>
+        public const float CapsuleReach = 3f;
+        /// <summary>Id of the salvage capsule E would take now (HUD hint "capsule.name"), -1 when none.</summary>
+        public int AimedCapsule { get; private set; } = -1;
+        /// <summary>Volume in the aimed salvage capsule (cm³ units of <see cref="HarvestInventory"/>), 0 when none.</summary>
+        public long AimedCapsuleAmount
+        {
+            get
+            {
+                int index = AimedCapsule >= 0 ? Capsules.IndexOf(AimedCapsule) : -1;
+                return index >= 0 ? Capsules.Amount(index) : 0;
+            }
+        }
+        /// <summary>
+        /// Hook for the workshop buildings of the next wave: true for a world point at a workshop's operating side. Null
+        /// (today) = no workshop on the planet; <see cref="StandsAtWorkshop"/> then decides like the station bank.
+        /// </summary>
+        public System.Func<Vector3, bool> WorkshopAt { get; set; }
+        private SalvageCapsuleView capsuleView;
+        /// <summary>
+        /// Catch container of every removal with load: the object's whole content moves here first, then into the
+        /// backpack and the rest into a salvage capsule (<see cref="RemoveWithLoad"/>). Empty between two removals.
+        /// </summary>
+        private readonly HarvestInventory catcher = new HarvestInventory(MinerSnapshot.DeveloperPackLimit);
+        private readonly long[] load = new long[HarvestInventory.MaterialSlots];
+        private System.Func<HarvestInventory, bool> robotRemover, giantRemover, nodeRemover, fleetRemover;
+        private Machines.GiantRobotFleet removingFleet;
+        private readonly List<BeamLine> chainsAtRisk = new List<BeamLine>(8);
+        private int removingGiant, removingNode;
+        private BeamLine removingLine;
+        private string removeReason;
+
         /// <summary>Shows a short status message (build result, teleport, scanner).</summary>
         public void Notify(string message)
         {
@@ -125,73 +259,265 @@ namespace PlanetHarvest.Mining
         public VoxelPlanet Planet => planet;
         internal Camera View => view;
         private readonly List<Vector3Int> cut = new List<Vector3Int>(64);
-        internal List<Vector3Int> Cut(HarvestInventory pack, MiningTool tool, DrillProfile profile,
-            Vector3Int cell, Vector3 forward, float radiusMultiplier)
+
+        /// <summary>Seconds between two uses of a tool at stage 0 (kept for old callers; stages: <see cref="HandToolCatalog"/>).</summary>
+        public static float ToolInterval(ToolSpec spec, ToolUpgrades upgrades) => spec.RepeatSeconds;
+
+        /// <summary>
+        /// Developer mode cuts every layer with the local player's tools: the "ignore hardness" switch or the "big drill".
+        /// </summary>
+        private bool IgnoresHardness(HarvestInventory pack) =>
+            pack == Inventory && (Core.DeveloperMode.CutBoost > 1 || Core.DeveloperMode.IgnoreHardness);
+
+        /// <summary>The one gate of every hand path: layer hardness against the tool stage, heart, foundations.</summary>
+        internal CellGate ToolGate(HarvestInventory pack, Clearance clearance)
         {
-            // Developer mode "big drill" only enlarges the local player's own cuts.
-            float scale = MiningTools.Spec(tool).CutScale * radiusMultiplier * (pack == Inventory ? Core.DeveloperMode.CutBoost : 1);
-            DrillStroke.Cut(planet, pack, cell, planet.transform.InverseTransformDirection(forward),
-                profile, scale, IsFoundation, cut);
-            return cut;
+            if (foundation == null) foundation = IsFoundation;
+            return new CellGate(planet.Strata, IgnoresHardness(pack) ? Clearance.Unrestricted : clearance, foundation);
         }
 
-        /// <summary>Seconds between two uses of a tool: stroke tools follow the speed upgrade, alien tools their own pace.</summary>
-        public static float ToolInterval(ToolSpec spec, ToolUpgrades upgrades) =>
-            spec.Alien || upgrades == null ? spec.RepeatSeconds : upgrades.RepeatSeconds(spec.RepeatSeconds);
+        /// <summary>Running nanite swarms per crew member (two slots each for the twin swarm); host side only.</summary>
+        private readonly VeinJob[] swarms = new VeinJob[4];
+        /// <summary>A running swarm of a crew member (0 host or solo, 1 guest), or null.</summary>
+        public VeinJob Swarm(int owner)
+        {
+            if ((uint)owner > 1) return null;
+            for (int slot = 0; slot < 2; slot++)
+            {
+                var job = swarms[owner * 2 + slot];
+                if (job != null && job.Running) return job;
+            }
+            return swarms[owner * 2];
+        }
 
-        /// <summary>Running nanite swarm per crew member (0 host or solo, 1 guest); host side only.</summary>
-        private readonly VeinJob[] swarms = new VeinJob[2];
-        public VeinJob Swarm(int owner) => (uint)owner < (uint)swarms.Length ? swarms[owner] : null;
+        /// <summary>
+        /// Values of one use beyond the aimed cell: heat of a charge tool at the break (1 otherwise), the start cell of a
+        /// lash sweep and the planned length of a phase tunnel (below 0: the stage's length). <see cref="Points"/> carries
+        /// the bends of an arc strike or the cells marked for a multi grab (a buffer owned by the caller, only read),
+        /// <see cref="Eye"/> the user's eye in world space (axis of the extra plugs).
+        /// </summary>
+        internal struct ToolShot
+        {
+            public float Heat;
+            public bool HasStart;
+            public Vector3Int Start;
+            public float Length;
+            public Vector3Int[] Points;
+            public int PointCount;
+            public Vector3 Eye;
+            public bool HasEye;
+
+            public static ToolShot Plain => new ToolShot { Heat = 1, Length = -1 };
+        }
 
         /// <summary>
         /// Host side of a tool use for every crew member (solo, host, and the host's check of a guest's "cut"): a stroke
-        /// tool cuts at once, an alien tool queues its excavation or sends its swarm. True if something started or was cut.
+        /// tool cuts its stage's cell pattern at once, an alien tool queues its excavation or sends its swarm. All sizes and
+        /// the hardness gate come from the tool's bought stage. True if something started or was cut.
         /// </summary>
-        internal bool UseTool(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades, DrillProfile profile,
-            Vector3Int cell, Vector3 forward, int owner)
+        internal bool UseTool(HarvestInventory pack, MiningTools tools, DrillProfile profile, Vector3Int cell, Vector3 forward,
+            int owner, ToolShot shot)
         {
             var tool = tools.Active;
-            var spec = MiningTools.Spec(tool);
-            switch (spec.Action)
+            int level = tools.Level(tool);
+            switch (MiningTools.Spec(tool).Action)
             {
                 case ToolAction.Stroke:
-                    return Cut(pack, tool, profile, cell, forward, upgrades != null ? upgrades.RadiusMultiplier : 1).Count > 0;
+                    return Stroke(pack, tool, level, profile, cell, forward, shot.Heat, owner);
                 case ToolAction.Excavate:
-                    return StartExcavation(pack, tool, tools.Level(tool), cell, forward, owner);
+                    return StartExcavation(pack, tool, level, profile, cell, forward, owner, shot);
                 case ToolAction.Swarm:
-                    return StartSwarm(pack, tool, tools.Level(tool), cell, owner);
+                    return StartSwarm(pack, tool, level, cell, owner);
                 default:
                     return false;
             }
         }
 
-        private bool StartExcavation(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, Vector3 forward, int owner)
+        private bool Stroke(HarvestInventory pack, MiningTool tool, int level, DrillProfile profile, Vector3Int cell, Vector3 forward,
+            float heat, int owner)
         {
-            if (!Excavations || !planet.Data.IsSolid(cell) || IsFoundation(cell) || pack.Free < HarvestInventory.CubicMetre) return false;
-            var shape = AlienToolRules.Shape(tool, level, AlienToolRules.Centre(cell), planet.transform.InverseTransformDirection(forward));
-            var job = new ExcavationJob(shape, pack, IsFoundation, null, AlienToolRules.MaterialScale(tool));
-            job.Ended += ended => AlienCutEnded(ended, tool, owner);
-            if (!Excavations.Enqueue(job)) Excavations.RunNow(job);
+            Vector3 axis = planet.transform.InverseTransformDirection(forward);
+            if (pack == Inventory && Core.DeveloperMode.CutBoost > 1)
+            {
+                // Developer mode "big drill": the old bowl, enlarged, through every layer (local player only).
+                DrillStroke.Cut(planet, pack, cell, axis, DrillProfile.Bowl, Core.DeveloperMode.CutBoost, ToolGate(pack, Clearance.Unrestricted), cut);
+                return cut.Count > 0;
+            }
+            var values = HandToolCatalog.Stage(tool, level);
+            bool ore = Progression.OreBearing.IsOre(planet.Data.MaterialAt(cell));
+            var pattern = HandToolCatalog.PatternFor(tool, level, (int)profile, heat, ore, out int length);
+            var gate = ToolGate(pack, HandToolCatalog.ClearanceAt(tool, level, heat));
+            int through = values.Has(ToolFeature.ThroughShot) ? HandToolCatalog.ThroughShotDepth : 0;
+            var result = DrillStroke.CutPattern(planet, pack, cell, axis, pattern, length, gate, cut, through);
+            if (result.Contact == Access.TooHard) NoticeTo(owner, "tool.tooHard", result.HardestRefused.ToString());
+            return cut.Count > 0;
+        }
+
+        private bool StartExcavation(HarvestInventory pack, MiningTool tool, int level, DrillProfile profile, Vector3Int cell,
+            Vector3 forward, int owner, ToolShot shot)
+        {
+            if (!Excavations || !planet.Data.IsSolid(cell) || IsFoundation(cell) || pack.FreeForOre < HarvestInventory.CubicMetre) return false;
+            Vector3 axis = planet.transform.InverseTransformDirection(forward);
+            if (axis.sqrMagnitude < 1e-6f) return false;
+            var values = HandToolCatalog.Stage(tool, level);
+            int shapes = 1;
+            if (tool == MiningTool.PlasmaLash)
+            {
+                if (shot.HasStart && values.Has(ToolFeature.ArcStrike))
+                    // Arc strike: the trench follows the recorded bends, at most the stage's length in total.
+                    shapes = AlienToolRules.ArcShapes(level, shot.Start, shot.Points, shot.PointCount, cell, axis, cutShapes);
+                else cutShapes[0] = shot.HasStart
+                    ? AlienToolRules.SweepShape(level, AlienToolRules.Centre(shot.Start), AlienToolRules.Centre(cell), axis)
+                    : AlienToolRules.Shape(tool, level, AlienToolRules.Centre(cell), axis);
+            }
+            else if (tool == MiningTool.GravityGrapple && values.Has(ToolFeature.MultiGrab))
+                shapes = GrabShapes(level, cell, axis, shot);
+            else if (tool == MiningTool.PhaseSplitter && values.Has(ToolFeature.ProfileChoice))
+                cutShapes[0] = AlienToolRules.TunnelShape(level, AlienToolRules.Centre(cell), axis, shot.Length,
+                    (int)profile % HandToolCatalog.Options(tool, level));
+            else cutShapes[0] = AlienToolRules.Shape(tool, level, AlienToolRules.Centre(cell), axis, shot.Length);
+            if (shapes <= 0) return false;
+            var gate = ToolGate(pack, values.Clearance);
+            if (tool == MiningTool.ResonanceFork && values.Has(ToolFeature.TuningFork) &&
+                HandToolCatalog.Options(tool, level) > 1 && (int)profile % 2 == 1)
+            {
+                // Tuning fork: only the aimed material resonates; everything else stays like a protected cell.
+                var tuned = planet.Data.MaterialAt(cell);
+                var data = planet.Data;
+                if (foundation == null) foundation = IsFoundation;
+                var protect = foundation;
+                gate = new CellGate(planet.Strata, IgnoresHardness(pack) ? Clearance.Unrestricted : values.Clearance,
+                    c => protect(c) || data.MaterialAt(c) != tuned);
+            }
+            var scale = AlienToolRules.MaterialScale(tool);
+            bool started = false;
+            for (int i = 0; i < shapes; i++)
+            {
+                // Every shape of the use (arc segment, plug) runs through the same gate; cells shared by two shapes are
+                // removed by the first one and are air for the second, so each is booked once.
+                var job = new ExcavationJob(cutShapes[i], pack, gate, null, scale);
+                // Plan 3.1: a shape that cannot cut a single cell is not queued at all.
+                if (job.FullyRefused) continue;
+                job.Ended += ended => AlienCutEnded(ended, tool, owner);
+                if (!Excavations.Enqueue(job)) Excavations.RunNow(job);
+                started = true;
+            }
+            if (!started)
+            {
+                NoticeTo(owner, "tool.tooHardAll");
+                return false;
+            }
             return true;
+        }
+
+        /// <summary>
+        /// Multi grab (gravity grapple stage 3): one plug per target of <see cref="AlienToolRules.GrabTargets"/>. The
+        /// released aim keeps the view axis; a marked cell is lifted along the line from the user's eye to it. Marked
+        /// cells that are air by now or protected are skipped. Returns the number of shapes in <see cref="cutShapes"/>.
+        /// </summary>
+        private int GrabShapes(int level, Vector3Int cell, Vector3 axis, in ToolShot shot)
+        {
+            int targets = AlienToolRules.GrabTargets(level, cell, shot.Points, shot.PointCount, grabTargets);
+            Vector3 eye = shot.HasEye ? planet.transform.InverseTransformPoint(shot.Eye) : Vector3.zero;
+            int shapes = 0;
+            for (int i = 0; i < targets && shapes < cutShapes.Length; i++)
+            {
+                var target = grabTargets[i];
+                if (target != cell && (!planet.Data.IsSolid(target) || IsFoundation(target))) continue;
+                Vector3 centre = AlienToolRules.Centre(target);
+                Vector3 along = target == cell || !shot.HasEye ? axis : centre - eye;
+                if (along.sqrMagnitude < 1e-6f) along = axis;
+                cutShapes[shapes++] = AlienToolRules.Shape(MiningTool.GravityGrapple, level, centre, along, shot.Length);
+            }
+            return shapes;
         }
 
         private void AlienCutEnded(ExcavationJob job, MiningTool tool, int owner)
         {
-            if (job.State == ExcavationState.Full) NoticeTo(owner, "alien.full");
+            if (job.State != ExcavationState.Full) return;
+            // Several shapes of one use run into the full pack together: one notice per crew member and second.
+            if ((uint)owner < (uint)fullNoticeAt.Length)
+            {
+                if (Time.time - fullNoticeAt[owner] < 1) return;
+                fullNoticeAt[owner] = Time.time;
+            }
+            NoticeTo(owner, "alien.full");
+        }
+
+        /// <summary>
+        /// B-12: ends all running work of the old world before a save is applied: queued excavations (blasts, alien cuts,
+        /// swarms) and charges in flight. Called on load, on returning to solo and on a guest's full world state.
+        /// </summary>
+        internal void CancelTransientWork()
+        {
+            if (Excavations) Excavations.CancelAll();
+            System.Array.Clear(swarms, 0, swarms.Length);
+            DynamiteCharge.ClearAll();
+            SingularityCharge.ClearAll();
         }
 
         private bool StartSwarm(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, int owner)
         {
-            if (!Excavations || (uint)owner >= (uint)swarms.Length || IsFoundation(cell)) return false;
-            if (swarms[owner] != null && swarms[owner].Running) { NoticeTo(owner, "alien.swarmBusy"); return false; }
+            if (!Excavations || (uint)owner > 1 || IsFoundation(cell)) return false;
+            var values = HandToolCatalog.Stage(tool, level);
+            int slots = values.Has(ToolFeature.TwinSwarm) ? 2 : 1, free = -1;
+            for (int slot = 0; slot < slots && free < 0; slot++)
+            {
+                var running = swarms[owner * 2 + slot];
+                if (running == null || !running.Running) free = owner * 2 + slot;
+            }
+            if (free < 0) { NoticeTo(owner, "alien.swarmBusy"); return false; }
             var material = planet.Data.MaterialAt(cell);
-            if (material == MaterialId.None || !material.IsTerrain() || pack.Free < HarvestInventory.CubicMetre) return false;
-            var spec = MiningTools.Spec(tool);
-            var job = new VeinJob(cell, material, pack, MiningTools.SwarmCells(tool, level), spec.Pace, IsFoundation);
+            if (material == MaterialId.None || !material.IsTerrain() || pack.FreeFor(material) < HarvestInventory.CubicMetre) return false;
+            var gate = ToolGate(pack, values.Clearance);
+            if (gate.Check(planet.Data, cell) == Access.TooHard)
+            {
+                NoticeTo(owner, "tool.tooHardAll");
+                return false;
+            }
+            // Vein bridge (stage 2): the swarm jumps over one cell of other material; the gate still decides every cell.
+            var job = new VeinJob(cell, material, pack, values.Cells, values.Rate, gate, values.Has(ToolFeature.VeinBridge));
             job.Ended += ended => NoticeTo(owner, "alien.swarmDone", $"{ended.Mined}|{ended.Material.Name()}");
             if (!Excavations.Enqueue(job)) return false;
-            swarms[owner] = job;
+            swarms[free] = job;
             NoticeTo(owner, "alien.swarmOut", $"{material.Name()}|{job.Limit}");
+            return true;
+        }
+
+        /// <summary>
+        /// Host side of one frame of a continuous tool for every crew member: the stage's rate, cone, front and hardness,
+        /// the sorting flap (R: only the aimed material) and the side guide (R: nothing below the feet).
+        /// </summary>
+        internal ContinuousState StepContinuous(ContinuousCut state, HarvestInventory pack, MiningTools tools, DrillProfile profile,
+            Vector3 eyeWorld, Vector3 forwardWorld, Vector3 feetWorld, bool hasContact, Vector3Int contact, float dt)
+        {
+            var tool = tools.Active;
+            int level = tools.Level(tool);
+            var values = HandToolCatalog.Stage(tool, level);
+            bool option = HandToolCatalog.Options(tool, level) > 1 && (int)profile % 2 == 1;
+            var only = option && values.Has(ToolFeature.SortFlap) && hasContact ? planet.Data.MaterialAt(contact) : MaterialId.None;
+            float floor = option && values.Has(ToolFeature.SideGuide) ? planet.transform.InverseTransformPoint(feetWorld).magnitude : 0;
+            continuousCells.Clear();
+            return state.Step(planet, planet.Data, pack, ToolGate(pack, values.Clearance), planet.transform.InverseTransformPoint(eyeWorld),
+                planet.transform.InverseTransformDirection(forwardWorld), contact, hasContact, values.Rate, values.RadiusNear,
+                values.Cone, dt, only, floor, continuousCells);
+        }
+
+        /// <summary>
+        /// Singularity (Throw) for every crew member, host side: with the detonator a second use implodes the live charge,
+        /// otherwise a new charge flies if the launcher has recharged. True if something happened.
+        /// </summary>
+        internal bool UseSingularity(HarvestInventory pack, MiningTools tools, ToolCooldowns recharge, float now, float slack,
+            Vector3 eye, Vector3 forward)
+        {
+            int level = tools.Level(MiningTool.SingularityLauncher);
+            if (HandToolCatalog.Has(MiningTool.SingularityLauncher, level, ToolFeature.Detonator))
+            {
+                var live = SingularityCharge.LiveOf(pack);
+                if (live && live.Detonate()) return true;
+            }
+            if (!recharge.TryUse(MiningTool.SingularityLauncher, level, now, slack)) return false;
+            LaunchSingularity(eye, forward, pack, AlienToolRules.SingularityRadius(level), AlienToolRules.SingularityClearance(level));
             return true;
         }
 
@@ -217,22 +543,69 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Seconds left before the singularity launcher can throw again (HUD).</summary>
-        public float SingularityCooldown => Mathf.Max(0, ReadyAt(MiningTool.SingularityLauncher) - Time.time);
+        public float SingularityCooldown => cooldowns.ReadyIn(MiningTool.SingularityLauncher, Time.time);
 
-        private ref float ReadyAt(MiningTool tool)
-        {
-            if (toolReadyAt == null || toolReadyAt.Length != MiningTools.Count) toolReadyAt = new float[MiningTools.Count];
-            return ref toolReadyAt[(int)tool];
-        }
+        /// <summary>Seconds left before the active tool can be used again (HUD).</summary>
+        public float ToolReadyIn => Equipment ? cooldowns.ReadyIn(Equipment.Tools.Active, Time.time) : 0;
 
         /// <summary>Host side for both crew members: throws a micro singularity and shows it to the guest.</summary>
-        internal SingularityCharge LaunchSingularity(Vector3 eye, Vector3 forward, HarvestInventory pack, float radius)
+        internal SingularityCharge LaunchSingularity(Vector3 eye, Vector3 forward, HarvestInventory pack, float radius) =>
+            LaunchSingularity(eye, forward, pack, radius, Clearance.Unrestricted);
+
+        /// <summary>Same with the hardness the crater may take (stage H4, from stage 1 H5).</summary>
+        internal SingularityCharge LaunchSingularity(Vector3 eye, Vector3 forward, HarvestInventory pack, float radius, Clearance hardness)
         {
             Vector3 origin = eye + forward.normalized * .8f;
             Vector3 velocity = SingularityCharge.ThrowVelocity(forward, RadialGravity.Up(origin, planet.transform.position));
-            var charge = SingularityCharge.Launch(this, origin, velocity, radius, pack);
-            if (charge && Crew) Crew.ShowSingularity(origin, velocity, radius);
-            return charge;
+            var thrown = SingularityCharge.Launch(this, origin, velocity, radius, pack, IgnoresHardness(pack) ? Clearance.Unrestricted : hardness);
+            if (thrown && Crew) Crew.ShowSingularity(origin, velocity, radius);
+            return thrown;
+        }
+
+        // ------------------------------------------------------------------ HUD state of the hand tools
+
+        /// <summary>Layer of the aimed cell (None without a planet target).</summary>
+        public Stratum TargetStratum { get; private set; }
+        /// <summary>Hardness class of the aimed cell (0 without a planet target).</summary>
+        public int TargetHardness => StrataMap.Hardness(TargetStratum);
+        /// <summary>The active tool's stage cannot cut the aimed cell (too hard or the heart).</summary>
+        public bool TargetLocked { get; private set; }
+        /// <summary>When <see cref="TargetLocked"/>: the cheapest tool and stage that could (<see cref="TargetNeedsKnown"/>).</summary>
+        public MiningTool TargetNeeds { get; private set; }
+        public int TargetNeedsStage { get; private set; }
+        public bool TargetNeedsKnown { get; private set; }
+        /// <summary>Why the continuous tool does (not) cut right now.</summary>
+        public ContinuousState ContinuousState { get; private set; }
+        /// <summary>Heat of the charging tool (0..1) and its overheat lock.</summary>
+        public float ToolHeat => charge.Heat;
+        public bool ToolOverheated => charge.Locked(Time.time);
+        /// <summary>A phase tunnel waits for its confirming click.</summary>
+        public bool PlanArmed => trigger.Armed;
+        /// <summary>Localization key of the active tool's R choice, or null.</summary>
+        public string ToolOptionKey => Equipment
+            ? HandToolCatalog.OptionKey(Equipment.Tools.Active, Equipment.Tools.Level(Equipment.Tools.Active), (int)Profile) : null;
+
+        private void ReadTarget(Vector3Int cell, MiningTool tool, int level)
+        {
+            TargetStratum = planet.Strata != null ? planet.Strata.At(cell) : Stratum.None;
+            TargetLocked = false;
+            TargetNeedsKnown = false;
+            if (Target == MaterialId.None) return;
+            if (Target == MaterialId.PlanetHeart || TargetStratum == Stratum.Heart) { TargetLocked = true; return; }
+            if (TargetStratum == Stratum.None || IgnoresHardness(Inventory)) return;
+            int hardness = StrataMap.Hardness(TargetStratum);
+            if (hardness <= HandToolCatalog.ClearanceAt(tool, level, 1).For(Target)) return;
+            TargetLocked = true;
+            TargetNeedsKnown = HandToolCatalog.CheapestFor(hardness, Target, out var needs, out int stage);
+            TargetNeeds = needs;
+            TargetNeedsStage = stage;
+        }
+
+        private void ClearTarget()
+        {
+            TargetStratum = Stratum.None;
+            TargetLocked = false;
+            TargetNeedsKnown = false;
         }
 
         public bool IsFoundation(Vector3Int cell) => IsProtected(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
@@ -241,7 +614,7 @@ namespace PlanetHarvest.Mining
         public bool IsProtected(Vector3 world)
         {
             if (Elevator && Elevator.InFootprint(Elevator.transform.InverseTransformPoint(world))) return true;
-            if (!BasePad) return false;
+            if (!BasePad || PadOnDeck) return false;
             Vector3 pad = BasePad.transform.InverseTransformPoint(world);
             return Mathf.Abs(pad.x) < 1.6f && Mathf.Abs(pad.z) < 1.6f && pad.y < 1.5f && pad.y > -(padFoundation + 1.5f);
         }
@@ -261,37 +634,104 @@ namespace PlanetHarvest.Mining
             Placement.Protect(IsProtected);
             Placement.Keep(world => Elevator.Occupies(world));
             Elevator.Place(planet, Placement);
+            // Build site 0 stands at the elevator foot from the start; a loaded or joined world replaces it (RestoreSites).
+            Sites = new Planets.Placement.BuildSites(planet.Data.Radius);
+            ResetSites();
             Elevator.PlatformNotice += (key, argument) => Notify(UI.Localization.Format(key, argument));
             // B-09: parked vehicles on the deck sink with it (host decides; guests receive the poses).
             System.Func<Vector3, bool> onDeck = Elevator.OnDeck;
-            Elevator.PlatformMoved += delta => { if (Vehicles && (Crew == null || !Crew.IsGuest)) Vehicles.ShiftParked(onDeck, delta); };
+            Elevator.PlatformMoved += delta =>
+            {
+                if (!Vehicles || (Crew != null && Crew.IsGuest)) return;
+                Vehicles.ShiftParked(onDeck, delta);
+                // B-09: vehicles under the slab (parked or driven heavy ones) go onto the deck instead of into it.
+                if (Vector3.Dot(delta, Elevator.transform.up) < 0 && Vehicles.LiftOutFromUnder(Elevator) > 0)
+                    Notify(UI.Localization.Text("platform.vehicleRescued"));
+            };
+            Elevator.RescueSeated = rider => Riding is { } kind && !global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Heavy;
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
-            BasePad.transform.SetParent(planet.transform.parent, false);
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
             padFinish = Art.FieldProps.Finish();
             var padSite = Placement.Site(Planets.Placement.PlaceableKind.TeleportPad, direction, planet.transform.forward, 0, 6);
-            var padBase = Grounding.Apply(BasePad.transform, padSite, Placement.Catalog.Footprint(Planets.Placement.PlaceableKind.TeleportPad),
-                Elevator.Models, padFinish);
-            padFoundation = padBase ? padBase.localScale.y : 0;
-            BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish);
+            var deckPad = Elevator.Rig != null ? Elevator.Rig.Teleporter : null;
+            PadOnDeck = deckPad;
+            if (PadOnDeck)
+            {
+                // Model v5: the teleporter is part of the elevator deck (balcony at the outer ring) and sinks with it.
+                // Stand surface, interaction centre and return point are the model's SE_Teleporter pivot. The old
+                // ground site beside the base stays the vehicle parking area, so vehicles keep the deck access free.
+                BasePad.transform.SetParent(deckPad, false);
+                BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish, deckPad,
+                    Station.TeleportPad.DeckRing, Station.TeleportPad.DeckLamp);
+                ParkingAnchor = new GameObject("Fahrzeugstellplatz (Basis)").transform;
+                ParkingAnchor.SetParent(planet.transform.parent, false);
+                ParkingAnchor.SetPositionAndRotation(padSite.Pose.position, padSite.Pose.rotation);
+            }
+            else
+            {
+                BasePad.transform.SetParent(planet.transform.parent, false);
+                var padBase = Grounding.Apply(BasePad.transform, padSite, Placement.Catalog.Footprint(Planets.Placement.PlaceableKind.TeleportPad),
+                    Elevator.Models, padFinish);
+                padFoundation = padBase ? padBase.localScale.y : 0;
+                BasePad.Assemble(Station.CrewLocation.Planet, Elevator.Models, padFinish);
+                ParkingAnchor = BasePad.transform;
+            }
             Hub = new GameObject("Raumstation").AddComponent<Station.SpaceStationHub>();
             Hub.transform.SetParent(planet.transform.parent, false);
             Hub.Initialize(planet, Elevator.transform.up, Elevator.Models, Elevator.Freight);
             Vehicles = new GameObject("Fahrzeuge").AddComponent<global::PlanetHarvest.Vehicles.VehicleBay>();
             Vehicles.transform.SetParent(planet.transform.parent, false);
-            Vehicles.Initialize(planet, BasePad.transform, Elevator.Models, Placement);
+            Vehicles.Initialize(planet, ParkingAnchor, Elevator.Models, Placement);
             Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.PartnerAvatar : null;
             Excavations = planet.gameObject.AddComponent<ExcavationScheduler>();
             Excavations.Initialize(planet);
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, Placement, Elevator.Models);
+            // After the platform settled the ports stand lower: every chain's hand-over is judged again (Plan 8, E1).
+            Elevator.PlatformSettled += () =>
+            {
+                if (!Beams) return;
+                int cut = Beams.Reevaluate();
+                // B-14 (design, ENTSCHEIDUNGEN.md #188): chains are not moved for the player; the field names the cut
+                // chains and the ways out (move the last mast, add a mast, a higher tier, a hover node).
+                if (cut <= 0 || (Crew != null && Crew.IsGuest)) return;
+                Notify(UI.Localization.Format("platform.chainsCut", cut));
+                if (Crew) Crew.NoticeGuest("platform.chainsCut", cut);
+            };
+            // The workshop grant lands together with the bonus of the contract that earns it (Plan 4.1).
+            Elevator.Freight.ContractsRewarded += _ => CheckWorkshopGrant();
             Robot = new GameObject("Maschinen").AddComponent<Machines.DrillRobotUnit>();
             Robot.transform.SetParent(planet.transform.parent, false);
             Robot.Initialize(planet, Elevator.Freight, Beams, Elevator.RobotSettings, IsFoundation, NearBase, Placement, Elevator.Models);
             Fleet = new GameObject("Großroboter").AddComponent<Machines.GiantRobotFleet>();
             Fleet.transform.SetParent(planet.transform.parent, false);
             Fleet.Initialize(planet, Elevator.Freight, Beams, Excavations, IsFoundation, NearBase, Placement, Elevator.Models);
+            // Further precision robots and the area sweepers (plan §5.1): fleets of their catalog types. Every robot work
+            // area is reserved in one ledger; the first precision robot (Robot) and the precision fleet share one limit.
+            Precision = new GameObject("Präzisionsroboter").AddComponent<Machines.GiantRobotFleet>();
+            Precision.transform.SetParent(planet.transform.parent, false);
+            Precision.Initialize(Machines.RobotCatalog.From(Elevator.RobotSettings), planet, Elevator.Freight, Beams, Excavations,
+                IsFoundation, NearBase, Placement, Elevator.Models);
+            Sweepers = new GameObject("Flächenräumer").AddComponent<Machines.GiantRobotFleet>();
+            Sweepers.transform.SetParent(planet.transform.parent, false);
+            Sweepers.Initialize(Machines.RobotCatalog.Sweeper, planet, Elevator.Freight, Beams, Excavations, IsFoundation, NearBase,
+                Placement, Elevator.Models);
+            RobotAreas = new Machines.WorkAreaLedger();
+            Robot.Ledger = RobotAreas;
+            Fleet.Ledger = RobotAreas;
+            Precision.Ledger = RobotAreas;
+            Sweepers.Ledger = RobotAreas;
+            Robot.OthersPlaced = () => Precision.Count;
+            Precision.OutsideCount = () => Robot.Robot.Placed ? 1 : 0;
+            capsuleView = new GameObject("Frachtkapseln").AddComponent<SalvageCapsuleView>();
+            capsuleView.transform.SetParent(planet.transform.parent, false);
+            capsuleView.Initialize(planet, Capsules);
+            // Removal callbacks are created once (no delegate per removal); their context sits in fields.
+            robotRemover = into => Robot.TryRemove(into);
+            giantRemover = into => Fleet.TryRemove(removingGiant, into);
+            fleetRemover = into => removingFleet != null && removingFleet.TryRemove(removingGiant, into);
+            nodeRemover = into => Beams.TryRemoveNode(removingLine, removingNode, Elevator.Freight, into, out removeReason);
             Vehicles.Connect(this);
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
@@ -301,8 +741,37 @@ namespace PlanetHarvest.Mining
             Pump.transform.SetParent(planet.transform.parent, false);
             Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.LakeSurface, Placement, Elevator.Models);
             player.Water = landscape.TryWaterDepth;
+            // Construction modules (plan §6) before the buildings: their decks are ground for buildings, hoppers and masts
+            // (Placement.BuildGround) and their volumes block buildings.
+            Modules = new GameObject("Bauteile").AddComponent<global::PlanetHarvest.Construction.ModuleRegistry>();
+            Modules.transform.SetParent(planet.transform.parent, false);
+            Modules.Initialize(this);
+            // Grid buildings (plan §3–§4): scene objects, endpoints, robot takers, pump hub, depot, workshop delivery.
+            Buildings = new GameObject("Gebäude").AddComponent<BuildingRegistry>();
+            Buildings.transform.SetParent(planet.transform.parent, false);
+            Buildings.Initialize(this);
+            Robot.ExtraTaker = Buildings.Takers;
+            Fleet.ExtraTaker = Buildings.Takers;
+            Precision.ExtraTaker = Buildings.Takers;
+            Sweepers.ExtraTaker = Buildings.Takers;
+            WorkshopAt = Buildings.StandsAtWorkshop;
+            // Workshop orders (plan §4): bay inside the hall, drone assembly in front of it, release when the place is clear.
+            Vehicles.AssemblySite = Buildings.AssemblySite;
+            Vehicles.AssemblyClear = Buildings.AssemblyClear;
+            Vehicles.WorkshopExists = Buildings.WorkshopExists;
+            // Hall floors of workshops and construction decks carry parked hover vehicles.
+            Vehicles.Structure = CarriesVehicles;
+            Elevator.PlatformWarned += WarnChains;
+            Drones = new GameObject("Drohnen").AddComponent<global::PlanetHarvest.Drones.DroneFleet>();
+            Drones.transform.SetParent(planet.transform.parent, false);
+            Drones.Initialize(this);
             Planner = gameObject.AddComponent<BuildPlanner>();
-            debris = new GameObject("Abbausplitter").AddComponent<MiningDebris>();
+            // Key hints ("V · Bauplan öffnen") name the control that is really bound, also for maps created in code.
+            UI.InputHints.Attach(player.Actions);
+            UI.InputHints.AttachMap(Planner.Input.CreatedMap);
+            UI.InputHints.AttachMap(Planner.Input.CreatedFieldMap);
+            UI.InputHints.AttachMap(Planner.Input.CreatedLevelMap);
+            debris =new GameObject("Abbausplitter").AddComponent<MiningDebris>();
             debris.transform.SetParent(transform, false);
             debris.Prepare(Equipment.GetComponentInChildren<MeshFilter>().sharedMesh);
             alienFx = new GameObject("Alienfunken").AddComponent<AlienToolFx>();
@@ -320,7 +789,10 @@ namespace PlanetHarvest.Mining
         private void OnDestroy()
         {
             Time.timeScale = 1;
+            // The player's actions (and maps created in code) go with this scene; hints of the next scene attach anew.
+            UI.InputHints.Detach();
             if (BasePad) Destroy(BasePad.gameObject);
+            if (ParkingAnchor && PadOnDeck) Destroy(ParkingAnchor.gameObject);
             if (Hub) Destroy(Hub.gameObject);
             if (Vehicles) Destroy(Vehicles.gameObject);
             if (padFinish) Destroy(padFinish);
@@ -328,8 +800,14 @@ namespace PlanetHarvest.Mining
             if (Beams) Destroy(Beams.gameObject);
             if (Robot) Destroy(Robot.gameObject);
             if (Fleet) Destroy(Fleet.gameObject);
+            if (Precision) Destroy(Precision.gameObject);
+            if (Sweepers) Destroy(Sweepers.gameObject);
+            if (Buildings) Destroy(Buildings.gameObject);
+            if (Modules) Destroy(Modules.gameObject);
+            if (capsuleView) Destroy(capsuleView.gameObject);
             if (Pump) Destroy(Pump.gameObject);
-            if (scanPing) Destroy(scanPing.gameObject);
+            foreach (var ping in scanPings) if (ping) Destroy(ping.gameObject);
+            if (bearingPing) Destroy(bearingPing.gameObject);
             if (landscape) Destroy(landscape.gameObject);
         }
 
@@ -362,12 +840,18 @@ namespace PlanetHarvest.Mining
             if (!Equipment.Tools.Owns(tool) && Menu != FieldMenu.Workshop) return false;
             if (Crew.IsGuest) { Crew.Request("equip", (int)tool); return true; }
             if (!Equipment.Tools.Select(tool, Elevator.Freight, Menu == FieldMenu.Workshop)) return false;
-            Equipment.Compose(ScannerUnlocked, Beams.Unlocked, Robot.Unlocked);
+            Equipment.Compose(ScannerUnlocked);
             Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(tool)), Inventory);
             return true;
         }
 
-        private bool ScannerUnlocked => Progression.ResidueScanner.Unlocked(Elevator.Freight, MinedFraction);
+        private bool ScannerUnlocked => Progression.ResidueScanner.Available(Elevator.Freight, MinedFraction);
+
+        /// <summary>Rebuilds the fixed hotbar now (after a load or join; every frame does it anyway).</summary>
+        internal void ComposeHotbar()
+        {
+            if (Equipment && Elevator) Equipment.Compose(ScannerUnlocked);
+        }
 
         /// <summary>Mined share of the minable planet (campaign goal, ENTSCHEIDUNGEN.md #104); allocation-free.</summary>
         public double MinedFraction => Progression.PlanetProgress.Mined(planet.Data.InitialCount, planet.Data.RemovedCount, ProtectedSolidCells);
@@ -402,7 +886,7 @@ namespace PlanetHarvest.Mining
                 top = (rig != null ? rig.KeepoutTop : 2) + 1;
             GetCellBox(Elevator.transform, new Vector3(-radius, bottom, -radius), new Vector3(radius, top, radius), out var lowA, out var highA);
             int count = CountProtectedIn(lowA, highA, lowA, lowA - Vector3Int.one);
-            if (BasePad)
+            if (BasePad && !PadOnDeck)
             {
                 GetCellBox(BasePad.transform, new Vector3(-2.6f, -(padFoundation + 2.5f), -2.6f), new Vector3(2.6f, 2.5f, 2.6f), out var lowB, out var highB);
                 count += CountProtectedIn(lowB, highB, lowA, highA);
@@ -444,7 +928,12 @@ namespace PlanetHarvest.Mining
             return count;
         }
 
-        /// <summary>Hotbar tile chosen: a tool is equipped, the scanner is held (LMB scans), a building opens the build mode.</summary>
+        /// <summary>
+        /// Hotbar tile used (number key, the inventory, the selected tile used with LMB): a tool is equipped, the scanner
+        /// or a consumable is held (LMB scans or throws); the build plan (key 7) opens the build panel and a pin starts the
+        /// preview of its entry like choosing it in the panel (ENTSCHEIDUNGEN.md #174). Neither of the last two becomes the
+        /// held tile: the hand keeps what it held before. Empty slots do nothing.
+        /// </summary>
         public void UseHotbar(int index)
         {
             if (index < 0 || index >= Equipment.Entries.Count) return;
@@ -462,20 +951,132 @@ namespace PlanetHarvest.Mining
                     Equipment.Select(index, Inventory);
                     break;
                 case Player.HotbarKind.BuildTool:
-                    if (Location != Station.CrewLocation.Planet || Riding != null) return;
-                    Equipment.Select(index, Inventory);
-                    if (Planner.Active != BuildChoice.None) break;
-                    var first = FirstBuildChoice();
-                    if (first == BuildChoice.None) Notify(UI.Localization.Text("build.nothingUnlocked"));
-                    else Planner.Toggle(first);
+                    Equipment.ReturnToHeld(Inventory);
+                    OpenBuildPanel();
                     break;
-                default:
-                    if (Location != Station.CrewLocation.Planet || Riding != null) return;
-                    if (entry.Building == BuildChoice.Robot && Robot.Robot.Placed) { Notify(UI.Localization.Text("place.robotExists")); return; }
-                    Equipment.Select(index, Inventory);
-                    if (Planner.Active != entry.Building) Planner.Toggle(entry.Building);
+                case Player.HotbarKind.Pin:
+                    Equipment.ReturnToHeld(Inventory);
+                    UsePin(entry.Pin);
                     break;
             }
+        }
+
+        /// <summary>
+        /// The wheel or LB/RB rests on a tile: hand tiles go into the hand at once (as before); the build plan and pins
+        /// are only marked, LMB then uses them (<see cref="UseHotbar"/>).
+        /// </summary>
+        private void SelectHotbar(int index)
+        {
+            if (index < 0 || index >= Equipment.Entries.Count) return;
+            var kind = Equipment.Entries[index].Kind;
+            if (Player.FieldEquipment.Holdable(kind)) { UseHotbar(index); return; }
+            if (kind == Player.HotbarKind.Empty) return;
+            Equipment.Select(index, Inventory);
+        }
+
+        /// <summary>
+        /// A pin tile used: the preview of its build entry starts exactly as if it was chosen in the build panel (locked
+        /// or unaffordable entries name their reason). Construction modules cannot be placed from a pin yet.
+        /// Planet only, not while riding. Returns true when the preview runs.
+        /// </summary>
+        public bool UsePin(string id)
+        {
+            if (Location != Station.CrewLocation.Planet || Riding != null || string.IsNullOrEmpty(id)) return false;
+            return ChooseEntry(id);
+        }
+
+        /// <summary>
+        /// One entry of the build plan chosen by its id (build panel card, hotbar pin): a building entry of
+        /// <see cref="global::PlanetHarvest.Buildings.BuildingCatalog"/> or a part of
+        /// <see cref="global::PlanetHarvest.Construction.ConstructionCatalog"/>. Starts the preview like
+        /// <see cref="ChooseBuilding"/>; returns true when it runs.
+        /// </summary>
+        public bool ChooseEntry(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            if (global::PlanetHarvest.Buildings.BuildingCatalog.TryGet(id, out var entry)) return ChooseBuilding(entry);
+            if (global::PlanetHarvest.Construction.ConstructionCatalog.TryGet(id, out _)) return ChooseModule(id);
+            return false;
+        }
+
+        /// <summary>
+        /// Construction part chosen (plan §6, build panel card or pin): starts its preview with the working level of the
+        /// player (<see cref="BuildPlanner.SelectModule"/>). Locked, unaffordable or over the part limit: names the reason
+        /// and stays. Planet only, on foot. Returns true when the preview runs.
+        /// </summary>
+        public bool ChooseModule(string id)
+        {
+            if (!global::PlanetHarvest.Construction.ConstructionCatalog.TryGet(id, out var entry) || !Modules) return false;
+            if (Menu != FieldMenu.Build &&
+                ((Menu != FieldMenu.Closed && Menu != FieldMenu.Inventory) || Location != Station.CrewLocation.Planet || Riding != null))
+                return false;
+            var wallet = Elevator.Freight;
+            if (wallet.CompletedContracts < entry.UnlockContracts)
+            {
+                Notify(UI.Localization.Format("place.lockedAfter", entry.UnlockContracts));
+                return false;
+            }
+            if (Modules.Count >= global::PlanetHarvest.Construction.ConstructionCatalog.MaxModules)
+            {
+                Notify(UI.Localization.Format("module.limit", global::PlanetHarvest.Construction.ConstructionCatalog.MaxModules));
+                return false;
+            }
+            if (wallet.Credits < entry.Price)
+            {
+                Notify(UI.Localization.Format("place.credits", entry.Price));
+                return false;
+            }
+            panelReturn = BuildChoice.None;
+            SetMenu(FieldMenu.Closed);
+            return Planner.SelectModule(entry.Kind);
+        }
+
+        /// <summary>A collider of a grid building (hall floor) or of a construction part (deck).</summary>
+        /// <summary>
+        /// Floors that carry a parked vehicle whatever was dug below: halls, construction decks and the elevator deck
+        /// (B-09: a vehicle parked on the deck sinks with it instead of dropping through it).
+        /// </summary>
+        private bool CarriesVehicles(Collider collider) =>
+            collider && (collider.GetComponentInParent<global::PlanetHarvest.Buildings.BuildingMarker>() ||
+                (Modules && Modules.ModuleOf(collider) > 0) || (Elevator && collider.transform.IsChildOf(Elevator.transform)));
+
+        /// <summary>L / d-pad down (Player/CallCollector): the drift collector flies to the player; the host decides for a guest.</summary>
+        public void CallCollector()
+        {
+            if (Location != Station.CrewLocation.Planet || Riding != null) return;
+            if (Crew.IsGuest) Crew.Request("vehicle_call", 0);
+            else Notify(UI.Localization.Text(Vehicles.TryCall(RiderId, transform.position, transform.rotation) ? "vehicle.called" : "vehicle.callNone"));
+        }
+
+        // ------------------------------------------------------------------ hotbar pins (ENTSCHEIDUNGEN.md #174)
+
+        /// <summary>The local player's build shortcuts on the hotbar (personal, saved per player).</summary>
+        public Player.HotbarPins Pins => Equipment ? Equipment.Pins : null;
+
+        /// <summary>
+        /// Puts build entry <paramref name="id"/> on hotbar slot <paramref name="slot"/> (0–9; key 1–9, 0). Refused with a
+        /// text key in <paramref name="reason"/> (hotbar.slotInvalid, hotbar.slotReserved, hotbar.slotTool,
+        /// hotbar.notPinnable). Pins are personal UI state: a guest applies them at once and tells the host
+        /// ("hotbar_pin"), which keeps them for its save; nothing is booked.
+        /// </summary>
+        public bool PinBuild(int slot, string id, out string reason)
+        {
+            reason = null;
+            if (!Equipment) { reason = "hotbar.slotInvalid"; return false; }
+            if (string.IsNullOrEmpty(id)) { reason = "hotbar.notPinnable"; return false; }
+            if (!Equipment.Pins.TrySet(slot, id, Equipment.Tools, out reason)) return false;
+            if (Crew && Crew.IsGuest) Crew.RequestHotbarPin(slot, id);
+            ComposeHotbar();
+            return true;
+        }
+
+        /// <summary>Removes the pin of a hotbar slot (routed to the host for a guest). False if the slot had none.</summary>
+        public bool UnpinBuild(int slot)
+        {
+            if (!Equipment || !Equipment.Pins.Clear(slot)) return false;
+            if (Crew && Crew.IsGuest) Crew.RequestHotbarPin(slot, null);
+            ComposeHotbar();
+            return true;
         }
 
         /// <summary>Terminal: sends one container (host decides for guests).</summary>
@@ -520,18 +1121,6 @@ namespace PlanetHarvest.Mining
             for (int i = 0; i < 9; i++) if (keys[Key.Digit1 + i].wasPressedThisFrame) return i;
             if (keys.digit0Key.wasPressedThisFrame) return 9;
             return -1;
-        }
-
-        /// <summary>What the build tool offers first: the hopper/mast, otherwise the robot; None while everything is locked.</summary>
-        private BuildChoice FirstBuildChoice() => Beams.Unlocked ? BuildChoice.Beam
-            : Robot.Unlocked && !Robot.Robot.Placed ? BuildChoice.Robot : BuildChoice.None;
-
-        /// <summary>The hotbar marks the building that the build mode places; the build tool stays selected.</summary>
-        private void SyncBuildTile()
-        {
-            if (Planner.Active == BuildChoice.None || Equipment.Current.Kind == Player.HotbarKind.BuildTool) return;
-            int index = Equipment.IndexOf(Player.HotbarEntry.ForBuilding(Planner.Active));
-            if (index >= 0 && index != Equipment.Slot) Equipment.Select(index, Inventory);
         }
 
         /// <summary>Seconds E must be held at the intake: quick for a few m³, under 1.6 s for a full backpack.</summary>
@@ -591,6 +1180,7 @@ namespace PlanetHarvest.Mining
                 ? Hub.Pad.Arrival(-Hub.transform.forward)
                 : BasePad.Arrival(Elevator.transform.position - BasePad.transform.position);
             Place(target, pose.position, pose.rotation);
+            hostUplink.Reset();
             (target == Station.CrewLocation.Station ? Hub.Pad : BasePad).Flash();
             LastTeleport = Time.unscaledTime;
             Notify(UI.Localization.Text(target == Station.CrewLocation.Station ? "msg.welcomeStation" : "msg.backOnPlanet"));
@@ -613,6 +1203,66 @@ namespace PlanetHarvest.Mining
         {
             if (target == Station.CrewLocation.Station) Place(target, Hub.ToWorld(position), Hub.ToWorld(rotation));
             else Place(target, position, rotation);
+            hostUplink.Reset();
+        }
+
+        // ------------------------------------------------------------------ backpack uplink (Plan 3.2)
+
+        /// <summary>HUD state of this machine's backpack uplink (a guest reads it from the replicated pack and containers).</summary>
+        public Progression.UplinkStatus UplinkStatus { get; private set; }
+        /// <summary>Bought uplink stage of the local player (0 = none).</summary>
+        public int UplinkLevel => Equipment ? Equipment.Upgrades.Skills.UplinkLevel : 0;
+        /// <summary>Uplink rate of the local player's stage in m³/s.</summary>
+        public float UplinkRate => Progression.PackUplink.RateCubicMetresPerSecond(UplinkLevel);
+        /// <summary>While <see cref="UplinkStatus"/> is Backlog: the first material whose container is full, else None.</summary>
+        public MaterialId UplinkBlocked { get; private set; }
+
+        /// <summary>Drops the collected uplink time of both packs (load, join, crew change). Holds no material.</summary>
+        internal void ResetUplinks()
+        {
+            hostUplink.Reset();
+            guestUplink.Reset();
+        }
+
+        /// <summary>
+        /// One frame of both uplinks (host and solo; also with a menu open or riding, never off the planet, dt 0 while
+        /// paused). The guest machine only reads its status: the host moves the guest's pack with the same rule.
+        /// </summary>
+        private void StepUplinks()
+        {
+            if (Elevator == null || Equipment == null) return;
+            var freight = Elevator.Freight;
+            int level = Equipment.Upgrades.Skills.UplinkLevel;
+            bool onPlanet = Location == Station.CrewLocation.Planet;
+            if (Crew != null && Crew.IsGuest)
+            {
+                UplinkStatus = level <= 0 ? Progression.UplinkStatus.Off : !onPlanet ? Progression.UplinkStatus.Paused
+                    : Progression.PackUplink.Status(Inventory, freight, level);
+            }
+            else
+            {
+                float dt = Time.deltaTime;
+                UplinkStatus = hostUplink.Tick(dt, onPlanet, level, Inventory, freight);
+                if (hostUplink.LastShipped != MaterialId.None)
+                    Notify(UI.Localization.Format("uplink.remainderSent", hostUplink.LastShipped.Name()));
+                var partner = Crew != null ? Crew.PartnerPackOnPlanet(out _) : null;
+                guestUplink.Tick(dt, partner != null, partner != null ? Crew.PartnerUplinkLevel : 0, partner, freight);
+                if (guestUplink.LastShipped != MaterialId.None && Crew != null)
+                    Crew.NoticeGuest("uplink.remainderSent", guestUplink.LastShipped.Name());
+            }
+            UplinkBlocked = UplinkStatus == Progression.UplinkStatus.Backlog ? FirstBlocked(Inventory, freight) : MaterialId.None;
+        }
+
+        /// <summary>First program material in the pack whose container is full (read-only, allocation-free).</summary>
+        private static MaterialId FirstBlocked(HarvestInventory pack, Progression.EarthFreight freight)
+        {
+            var materials = freight.Program.Materials;
+            for (int i = 0; i < materials.Count; i++)
+            {
+                var material = materials[i].Id;
+                if (pack.AmountOf(material) > 0 && freight.Container(material).Free == 0) return material;
+            }
+            return MaterialId.None;
         }
 
         private long BiomassVolume => Elevator.WaterSettings.BiomassPerPlant * HarvestInventory.CubicMetre;
@@ -643,6 +1293,8 @@ namespace PlanetHarvest.Mining
             if (Finale == null || Finale.Playing || (Crew != null && Crew.IsGuest)) return;
             FinaleDone = true;
             Planner.Cancel();
+            // Plan §8 F1: the fleet stops and every buffer is settled once before the cutscene.
+            FinaleSettlement.Run(this);
             if (Crew != null) Crew.AnnounceFinale();
             Finale.Play(false);
         }
@@ -685,24 +1337,116 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Residue scanner (Z): points at the nearest remaining solid cell once every contract is done or late in the mining.</summary>
+        /// <summary>The last <see cref="Scan"/> actually searched (scanner unlocked) / found a residue.</summary>
+        public bool ScanRan { get; private set; }
+        public bool ScanFound { get; private set; }
+
         public string Scan()
         {
+            ScanRan = ScannerUnlocked;
+            ScanFound = false;
             if (!ScannerUnlocked)
                 return Say(UI.Localization.Text("finale.scannerLocked"));
             Vector3Int origin = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(view.transform.position));
-            if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, planet.Data.Radius * 2, out var cell, out var material))
-                return Say(UI.Localization.Text("scanner.none"));
-            Vector3 world = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
-            if (!scanPing)
+            int searchRadius = Progression.ResidueScanner.SearchRadius(Elevator.Freight, MinedFraction, planet.Data.Radius);
+            int level = Equipment.Tools.ScannerLevel;
+            var filter = level >= Progression.ResidueScanner.FilterLevel ? ScannerFilter : MaterialId.None;
+            bool marks = level >= Progression.ResidueScanner.MarkerLevel;
+            if (filter != MaterialId.None || marks)
             {
-                scanPing = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
-                scanPing.name = "Restscanner-Markierung";
-                Destroy(scanPing.GetComponent<Collider>());
-                scanPing.localScale = Vector3.one * .6f;
+                // Stage 1 filter and stage 3 marks: the search runs in slices over the next frames (StepResidueSearch)
+                // and reports when it is done; a new scan restarts it.
+                residueSearch.Begin(origin, searchRadius, filter, marks ? Progression.ResidueSearch.MaxMarkers : 1, marks);
+                scanPingCount = 0;
+                return Say(filter == MaterialId.None ? UI.Localization.Text("scanner.searching")
+                    : UI.Localization.Format("scanner.searchingFor", filter.Name()));
             }
-            scanPing.position = world;
+            residueSearch.Cancel();
+            scanPingCount = 0;
+            if (foundation == null) foundation = IsFoundation;
+            if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, searchRadius, out var cell, out var material, foundation))
+                return Say(UI.Localization.Text("scanner.none"));
+            Vector3 world = PlaceScanPing(0, cell);
+            scanPingCount = 1;
             scanPingUntil = Time.time + 6;
-            return Say(UI.Localization.Format("scanner.found", material.Name(), Vector3.Distance(world, view.transform.position)));
+            ScanFound = true;
+            string found = UI.Localization.Format("scanner.found", material.Name(), Vector3.Distance(world, view.transform.position));
+            return Say(found + LayerReport(cell));
+        }
+
+        /// <summary>Scanner stage 2: layer, hardness and depth of a find (empty below stage 2 or without strata).</summary>
+        private string LayerReport(Vector3Int cell)
+        {
+            if (Equipment.Tools.ScannerLevel < Progression.ResidueScanner.LayerReportLevel || planet.Strata == null) return string.Empty;
+            var layer = planet.Strata.At(cell);
+            return "  ·  " + UI.Localization.Format("scanner.layer", UI.Localization.Text("stratum." + (int)layer),
+                StrataMap.Hardness(layer), Mathf.Max(0, planet.Earth != null ? planet.Earth.Depth((Vector3)cell + Vector3.one * .5f) : 0));
+        }
+
+        /// <summary>Puts world mark <paramref name="index"/> on a cell (created once, no collider) and returns its position.</summary>
+        private Vector3 PlaceScanPing(int index, Vector3Int cell)
+        {
+            Vector3 world = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
+            if (!scanPings[index])
+            {
+                var ping = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+                ping.name = "Restscanner-Markierung";
+                Destroy(ping.GetComponent<Collider>());
+                ping.localScale = Vector3.one * .6f;
+                scanPings[index] = ping;
+            }
+            scanPings[index].position = world;
+            return world;
+        }
+
+        /// <summary>
+        /// Advances a running filtered or multi-mark scan for at most <see cref="ScanSliceMs"/> of this frame (allocation-free)
+        /// and shows the result once it is done.
+        /// </summary>
+        private void StepResidueSearch()
+        {
+            if (!residueSearch.Running || planet == null) return;
+            long limit = System.Diagnostics.Stopwatch.GetTimestamp() +
+                (long)(ScanSliceMs * System.Diagnostics.Stopwatch.Frequency / 1000);
+            if (foundation == null) foundation = IsFoundation;
+            var source = new Progression.VoxelOreSource(planet.Data, foundation);
+            while (residueSearch.Step(source, ScanSliceCells) && System.Diagnostics.Stopwatch.GetTimestamp() < limit) { }
+            if (!residueSearch.Running) ShowResidues();
+        }
+
+        /// <summary>Marks the finds of a finished residue search and reports them (stage 3: remaining amount of each).</summary>
+        private void ShowResidues()
+        {
+            int count = residueSearch.Count;
+            ScanFound = count > 0;
+            scanPingCount = 0;
+            if (count == 0)
+            {
+                var filter = residueSearch.Filter;
+                Notify(filter == MaterialId.None ? UI.Localization.Text("scanner.none")
+                    : UI.Localization.Format("scanner.noneFor", filter.Name(), residueSearch.Searched));
+                return;
+            }
+            string list = string.Empty;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 world = PlaceScanPing(i, residueSearch.Cell(i));
+                float distance = Vector3.Distance(world, view.transform.position);
+                string entry;
+                if (residueSearch.CountsRest)
+                {
+                    int rest = residueSearch.Rest(i);
+                    string amount = rest >= Progression.ResidueSearch.RestCap ? rest + "+" : rest.ToString();
+                    entry = UI.Localization.Format("scanner.mark", residueSearch.Material(i).Name(), distance, amount);
+                }
+                else entry = UI.Localization.Format("scanner.found", residueSearch.Material(i).Name(), distance);
+                list = i == 0 ? entry : list + "  |  " + entry;
+            }
+            scanPingCount = count;
+            scanPingUntil = Time.time + (count > 1 ? 10 : 6);
+            string message = residueSearch.CountsRest ? UI.Localization.Format("scanner.marks", list) : list;
+            Notify(message + LayerReport(residueSearch.Cell(0)));
+            if (Equipment) Equipment.ShowScanner(true, true);
         }
 
         private string Say(string message)
@@ -718,36 +1462,889 @@ namespace PlanetHarvest.Mining
             {
                 Planner.Cancel();
                 if (Crew.IsGuest) { Crew.Request("robot_remove", 0); return; }
-                Notify(UI.Localization.Text(Robot.TryRemove() ? "build.robotRemoved" : "build.robotNotEmpty"));
+                // Plan 3.4: a loaded robot is dismantled too; its load goes into the backpack, the rest into a capsule.
+                RemoveDrillRobot(Inventory, RiderId);
                 return;
             }
             Planner.Toggle(BuildChoice.Robot);
         }
 
-        private void RemoveBeam()
-        {
-            if (Crew.IsGuest) { Crew.Request("unbuild", 0); return; }
-            Notify(UI.Localization.Text(Beams.TryRemoveLast(Elevator.Freight) ? "build.removed" : "build.removeBlocked"));
-        }
-
-        /// <summary>Buys a vehicle at the station bank (host decides for guests).</summary>
+        /// <summary>Buys a vehicle at the station bank (host decides for guests). Stages are bought with <see cref="UpgradeVehicle"/>.</summary>
         public bool ChooseVehicle(global::PlanetHarvest.Vehicles.VehicleKind kind)
         {
             if (Menu != FieldMenu.Workshop) return false;
             if (Crew.IsGuest) { Crew.Request("vehicle_buy", (int)kind); return true; }
             bool bought = Vehicles.TryBuy(kind, Elevator.Freight, true);
-            if (bought) { Hub.Bank.Celebrate(); Notify(UI.Localization.Format("msg.vehicleParked", global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name)); }
-            else if (Vehicles.TryUpgrade(kind, Elevator.Freight, true))
+            if (bought)
             {
-                // Owned alien vehicles: the card buys the next level (bigger hold).
-                bought = true;
                 Hub.Bank.Celebrate();
-                var spec = global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind);
-                int level = Vehicles.Level(kind);
-                Notify(spec.OrbitSuction ? UI.Localization.Format("vehicle.upgradedMaw", spec.Name, level, spec.CutRadiusAt(level).ToString("0"))
-                    : UI.Localization.Format("vehicle.upgraded", spec.Name, level, spec.CargoCapacityAt(level) / HarvestInventory.CubicMetre));
+                // A blocked parking site keeps the paid order waiting (delivered once free).
+                Notify(UI.Localization.Format(Vehicles.Owned(kind) ? "msg.vehicleParked" : "msg.vehicleWaiting",
+                    global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name));
             }
             return bought;
+        }
+
+        // ------------------------------------------------------------------ build sites and workshop grant (save v18)
+
+        /// <summary>Creates build site 0 at the elevator foot (planet-local origin, elevator forward); false without both.</summary>
+        public bool ResetSites() => Sites != null && Elevator != null && Sites.Reset(Elevator.FootLocal, Elevator.ForwardLocal);
+
+        /// <summary>Applies validated saved or replicated sites; none (saves before v18) = site 0 at the elevator.</summary>
+        internal void RestoreSites(Planets.Placement.BuildSiteSnapshot[] saved) => RestoreSites(saved, 0);
+
+        /// <summary>Sites with the saved id counter (<c>nextSite</c>; 0 = highest id + 1), so removed site ids are never reused.</summary>
+        internal void RestoreSites(Planets.Placement.BuildSiteSnapshot[] saved, int nextId)
+        {
+            if (Sites == null) return;
+            if (saved == null || saved.Length == 0) ResetSites();
+            else Sites.Restore(saved, nextId);
+        }
+
+        /// <summary>Loading, joining or a host update: whether the workshop grant was paid.</summary>
+        internal void RestoreWorkshopGrant(bool paid) => WorkshopGrant = paid;
+
+        /// <summary>
+        /// Host and solo: once <see cref="ExpeditionSnapshot.WorkshopGrantContracts"/> contracts are fulfilled, the
+        /// workshop grant is paid exactly once (Plan 4.1) and both crew members are told. A guest never decides; it gets
+        /// the flag with the host's state.
+        /// </summary>
+        private void CheckWorkshopGrant()
+        {
+            if (WorkshopGrant || Elevator == null || Crew == null || Crew.IsGuest) return;
+            if (Elevator.Freight.CompletedContracts < ExpeditionSnapshot.WorkshopGrantContracts) return;
+            WorkshopGrant = true;
+            Elevator.Freight.Refund(ExpeditionSnapshot.WorkshopGrantCredits);
+            Notify(UI.Localization.Format("workshop.grant", ExpeditionSnapshot.WorkshopGrantCredits));
+            Crew.NoticeGuest("workshop.grant", ExpeditionSnapshot.WorkshopGrantCredits);
+        }
+
+        // ------------------------------------------------------------------ removal with load (Plan 3.4)
+
+        /// <summary>
+        /// The one rule of every removal with load (host and solo, Plan 3.4). When <paramref name="content"/> (volume per
+        /// <see cref="MaterialId"/>) fits <paramref name="pack"/> completely, or a salvage capsule can be dropped at
+        /// <paramref name="localDrop"/> (planet-local), <paramref name="remove"/> moves the object's whole content into a
+        /// catch container and removes the object (returning false, it must change nothing). The content then goes into
+        /// the pack as far as it fits, the rest into a capsule at <paramref name="localDrop"/>. Every cubic metre changes
+        /// its container once and stays booked. <see cref="RemovalOutcome.NoRoom"/>: neither pack nor capsule, nothing
+        /// removed ("capsule.full").
+        /// </summary>
+        public RemovalOutcome RemoveWithLoad(long[] content, Vector3 localDrop, HarvestInventory pack,
+            System.Func<HarvestInventory, bool> remove, out long toPack, out long toCapsule)
+        {
+            toPack = toCapsule = 0;
+            if (remove == null || (Crew != null && Crew.IsGuest)) return RemovalOutcome.Refused;
+            // A leftover of an earlier removal (never expected) is booked into a capsule before anything new arrives.
+            if (catcher.Amount > 0 && Capsules.Drop(localDrop, catcher) < 0) return RemovalOutcome.NoRoom;
+            if (!PackTakes(content, pack) && !Capsules.CanDrop(localDrop)) return RemovalOutcome.NoRoom;
+            if (!remove(catcher)) return RemovalOutcome.Refused;
+            if (pack != null)
+                for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                    if (catcher.AmountOf((MaterialId)m) > 0) toPack += catcher.TransferTo(pack, (MaterialId)m);
+            toCapsule = catcher.Amount;
+            if (toCapsule > 0 && Capsules.Drop(localDrop, catcher) < 0)
+                Debug.LogError("Salvage capsule could not be dropped; the load stays in the catch container until the next removal.");
+            return RemovalOutcome.Removed;
+        }
+
+        /// <summary>
+        /// True when the whole <paramref name="content"/> (per <see cref="MaterialId"/>) fits <paramref name="pack"/>: bulk
+        /// within its free base part, everything within base part and ore compartment (same limits as a full transfer).
+        /// </summary>
+        public static bool PackTakes(long[] content, HarvestInventory pack)
+        {
+            long total = 0, bulk = 0;
+            if (content != null)
+                for (int m = 1; m < content.Length && m < HarvestInventory.MaterialSlots; m++)
+                {
+                    if (content[m] <= 0) continue;
+                    total += content[m];
+                    if (HarvestInventory.IsBulk((MaterialId)m)) bulk += content[m];
+                }
+            if (total == 0) return true;
+            return pack != null && !pack.InTransit && pack.Capacity - pack.BulkAmount >= bulk && pack.FreeForOre >= total;
+        }
+
+        /// <summary>Content of an inventory per material (reused buffer).</summary>
+        private long[] LoadOf(HarvestInventory source)
+        {
+            System.Array.Clear(load, 0, load.Length);
+            if (source != null)
+                for (int m = 1; m < load.Length; m++) load[m] = source.AmountOf((MaterialId)m);
+            return load;
+        }
+
+        /// <summary>
+        /// What removing node <paramref name="node"/> of a chain spills (reused buffer): the hopper for node 0, else the
+        /// packets of the segment the mast sends (the last mast: the segment it receives), like BeamChain.TryRemoveNode.
+        /// </summary>
+        private long[] LoadOf(BeamLine line, int node)
+        {
+            var chain = line.Chain;
+            if (node == 0) return LoadOf(chain.Hopper);
+            System.Array.Clear(load, 0, load.Length);
+            int masts = chain.Segments;
+            if (node < 1 || node > masts) return load;
+            int segment = node < masts ? node : masts - 1;
+            int start = segment * chain.SlotsPerSegment;
+            for (int i = start; i < start + chain.SlotsPerSegment && i < chain.SlotCount; i++)
+            {
+                var material = chain.Slot(i);
+                if (material != MaterialId.None && (int)material < load.Length) load[(int)material] += chain.SlotVolume(i);
+            }
+            return load;
+        }
+
+        /// <summary>Tells crew member <paramref name="owner"/> how a removal with load went. True when it was removed.</summary>
+        private bool ReportRemoval(RemovalOutcome outcome, int owner, long toPack, long toCapsule, string emptyKey, string loadKey,
+            string refused)
+        {
+            switch (outcome)
+            {
+                case RemovalOutcome.NoRoom:
+                    NoticeTo(owner, "capsule.full");
+                    return false;
+                case RemovalOutcome.Refused:
+                    if (!string.IsNullOrEmpty(refused)) SayTo(owner, refused);
+                    else NoticeTo(owner, "place.blocked");
+                    return false;
+                default:
+                    if (toPack + toCapsule == 0) NoticeTo(owner, emptyKey);
+                    else NoticeTo(owner, loadKey, Cubic(toPack) + "|" + Cubic(toCapsule));
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// Dismantles the drill robot with its load (host and solo, Plan 3.4): full refund, the hopper into
+        /// <paramref name="pack"/>, the rest into a salvage capsule at the robot's stand. Crew member
+        /// <paramref name="owner"/> (0 host or solo, 1 guest) gets the result.
+        /// </summary>
+        public bool RemoveDrillRobot(HarvestInventory pack, int owner)
+        {
+            if (Robot == null || !Robot.Robot.Placed) { NoticeTo(owner, "place.blocked"); return false; }
+            Vector3 drop = planet.transform.InverseTransformPoint(Robot.StandPoint());
+            var outcome = RemoveWithLoad(LoadOf(Robot.Robot.Hopper), drop, pack, robotRemover, out long toPack, out long toCapsule);
+            return ReportRemoval(outcome, owner, toPack, toCapsule, "build.robotRemoved", "build.robotRemovedLoad", null);
+        }
+
+        /// <summary>
+        /// Dismantles giant robot <paramref name="index"/> with its load (host and solo; same rule as the drill robot,
+        /// capsule at its stand). Today only reachable through this call and the guest intent "giant_robot_remove".
+        /// </summary>
+        public bool RemoveGiantRobot(int index, HarvestInventory pack, int owner)
+        {
+            if (Fleet == null || (uint)index >= (uint)Fleet.Count) { NoticeTo(owner, "place.blocked"); return false; }
+            removingGiant = index;
+            Vector3 drop = planet.transform.InverseTransformPoint(Fleet.StandPoint(index));
+            var outcome = RemoveWithLoad(LoadOf(Fleet.Robot(index).Hopper), drop, pack, giantRemover, out long toPack, out long toCapsule);
+            return ReportRemoval(outcome, owner, toPack, toCapsule, "giant.removed", "build.robotRemovedLoad", null);
+        }
+
+        /// <summary>Local player: dismantles a giant robot (a guest asks the host).</summary>
+        public bool RemoveGiantRobot(int index)
+        {
+            if (Crew.IsGuest) { Crew.Request("giant_robot_remove", index); return true; }
+            return RemoveGiantRobot(index, Inventory, RiderId);
+        }
+
+        // ------------------------------------------------------------------ robot types (plan §5.1): one entry per action
+
+        /// <summary>The fleet of a robot type; null for <see cref="RobotFleet.Drill"/> (the single unit <see cref="Robot"/>).</summary>
+        public Machines.GiantRobotFleet FleetOf(RobotFleet fleet) => fleet switch
+        {
+            RobotFleet.Precision => Precision,
+            RobotFleet.Sweeper => Sweepers,
+            RobotFleet.Giant => Fleet,
+            _ => null
+        };
+
+        /// <summary>Robots of a type standing now (drill: 0 or 1).</summary>
+        public int RobotCount(RobotFleet fleet) => fleet == RobotFleet.Drill ? (Robot && Robot.Robot.Placed ? 1 : 0)
+            : FleetOf(fleet) is Machines.GiantRobotFleet f && f ? f.Count : 0;
+
+        /// <summary>World stand of robot <paramref name="index"/> of a type (reach checks of guest intents).</summary>
+        public bool TryRobotStand(RobotFleet fleet, int index, out Vector3 world)
+        {
+            world = default;
+            if (fleet == RobotFleet.Drill)
+            {
+                if (!Robot || !Robot.Robot.Placed) return false;
+                world = Robot.StandPoint();
+                return true;
+            }
+            var f = FleetOf(fleet);
+            if (!f || (uint)index >= (uint)f.Count) return false;
+            world = f.Body(index).position;
+            return true;
+        }
+
+        /// <summary>
+        /// Places a robot of a type at an aimed point (host and solo; <paramref name="viewer"/> is the eye for the reach).
+        /// The drill type keeps its own call (<see cref="Machines.DrillRobotUnit.TryPlace"/>).
+        /// </summary>
+        public bool PlaceRobot(RobotFleet fleet, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
+        {
+            string reason;
+            // Height limit (rule 7) of the planned pose; the robot's own rules decide everything else.
+            if (RobotTooHigh(fleet, -1, worldTarget, yaw, worldNormal, viewer, owner)) return false;
+            bool placed = fleet == RobotFleet.Drill
+                ? Robot.TryPlace(worldTarget, out reason, yaw, worldNormal, viewer, BuildReach)
+                : FleetOf(fleet) is Machines.GiantRobotFleet f && f
+                    ? f.TryPlace(worldTarget, out reason, yaw, worldNormal, viewer, BuildReach)
+                    : Refused(out reason);
+            if (!placed) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, fleet == RobotFleet.Giant ? "giant.placed" : "build.robotPlaced");
+            return true;
+        }
+
+        /// <summary>Local player: places a robot of a type (a guest asks the host with the previewed pose).</summary>
+        public bool PlaceRobot(RobotFleet fleet, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobotPlacement("robot_place", fleet, 0, worldTarget, yaw, worldNormal); return true; }
+            return PlaceRobot(fleet, worldTarget, yaw, worldNormal, view.transform.position, RiderId);
+        }
+
+        private static bool Refused(out string reason)
+        {
+            reason = UI.Localization.Text("place.blocked");
+            return false;
+        }
+
+        /// <summary>
+        /// Height limit of a robot placement or move (<paramref name="index"/> -1 = new): plans the pose with the robot's own
+        /// rules and refuses (<c>place.tooHigh</c>, reported to <paramref name="owner"/>) when its box would reach above
+        /// <see cref="EarthElevator.TopRadius"/>. Other refusals are left to the placement itself.
+        /// </summary>
+        private bool RobotTooHigh(RobotFleet fleet, int index, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
+        {
+            if (!Elevator || !(Elevator.TopRadius > 0)) return false;
+            Planets.Placement.PlacementResult plan;
+            Planets.Placement.PlaceableKind placeable;
+            if (fleet == RobotFleet.Drill)
+            {
+                if (!Robot) return false;
+                plan = index < 0 ? Robot.Plan(worldTarget, yaw, worldNormal, viewer, BuildReach)
+                    : Robot.PlanMove(worldTarget, yaw, worldNormal, viewer, BuildReach);
+                placeable = Planets.Placement.PlaceableKind.DrillRobot;
+            }
+            else
+            {
+                var f = FleetOf(fleet);
+                if (!f) return false;
+                plan = index < 0 ? f.Plan(worldTarget, yaw, worldNormal, viewer, BuildReach)
+                    : f.PlanMove(index, worldTarget, yaw, worldNormal, viewer, BuildReach);
+                placeable = fleet == RobotFleet.Giant ? Planets.Placement.PlaceableKind.GiantRobot : f.Spec.Placeable;
+            }
+            string reason = HeightProblem(plan, Placement.Catalog.Footprint(placeable), out object argument);
+            if (reason == null) return false;
+            Report(owner, reason, argument);
+            return true;
+        }
+
+        /// <summary>
+        /// Height limit (rule 7) of a valid device placement (robot, hopper, mast …) at its evaluated pose: the footprint box
+        /// up to its body height may not reach above <see cref="EarthElevator.TopRadius"/>. Returns <c>place.tooHigh</c>
+        /// (argument = metres over) or null; null as well when the limit is unknown or the placement is already refused.
+        /// </summary>
+        internal string HeightProblem(in Planets.Placement.PlacementResult result, Planets.Placement.PlacementFootprint footprint,
+            out object argument)
+        {
+            argument = null;
+            float top = Elevator ? Elevator.TopRadius : 0;
+            if (!result.Valid || !(top > 0) || footprint == null) return null;
+            var frame = planet.transform;
+            Vector3 centre = frame.InverseTransformPoint(result.Pose.position);
+            Quaternion rotation = Quaternion.Inverse(frame.rotation) * result.Pose.rotation;
+            Vector2 half = footprint.Size * .5f;
+            return global::PlanetHarvest.Construction.ModuleRules.TooHigh(centre, rotation, new Vector3(-half.x, 0, -half.y),
+                new Vector3(half.x, footprint.BodyHeight, half.y), top, out argument);
+        }
+
+        /// <summary>E on a robot of a type (host and solo): start or stop (drill: hand its load to <paramref name="pack"/> first).</summary>
+        public bool ToggleRobot(RobotFleet fleet, int index, HarvestInventory pack, int owner)
+        {
+            if (fleet == RobotFleet.Drill)
+            {
+                if (!Robot || !Robot.Robot.Placed || pack == null) { NoticeTo(owner, "place.blocked"); return false; }
+                SayTo(owner, Robot.Use(pack));
+                return true;
+            }
+            var f = FleetOf(fleet);
+            if (!f || (uint)index >= (uint)f.Count) { NoticeTo(owner, "place.blocked"); return false; }
+            SayTo(owner, f.Use(index));
+            return true;
+        }
+
+        /// <summary>Local player: starts or stops a robot of a type (a guest asks the host).</summary>
+        public bool ToggleRobot(RobotFleet fleet, int index)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobot("robot_toggle", fleet, index); return true; }
+            return ToggleRobot(fleet, index, Inventory, RiderId);
+        }
+
+        /// <summary>
+        /// Dismantles robot <paramref name="index"/> of a type with its load (host and solo, Plan 3.4): full refund, the
+        /// hopper into <paramref name="pack"/>, the rest into a salvage capsule at its stand.
+        /// </summary>
+        public bool RemoveRobot(RobotFleet fleet, int index, HarvestInventory pack, int owner)
+        {
+            if (fleet == RobotFleet.Drill) return RemoveDrillRobot(pack, owner);
+            if (fleet == RobotFleet.Giant) return RemoveGiantRobot(index, pack, owner);
+            var f = FleetOf(fleet);
+            if (!f || (uint)index >= (uint)f.Count) { NoticeTo(owner, "place.blocked"); return false; }
+            removingFleet = f;
+            removingGiant = index;
+            Vector3 drop = planet.transform.InverseTransformPoint(f.StandPoint(index));
+            var outcome = RemoveWithLoad(LoadOf(f.Robot(index).Hopper), drop, pack, fleetRemover, out long toPack, out long toCapsule);
+            removingFleet = null;
+            return ReportRemoval(outcome, owner, toPack, toCapsule, f.Spec.RemovedKey, "build.robotRemovedLoad", null);
+        }
+
+        /// <summary>Local player: dismantles a robot of a type (a guest asks the host).</summary>
+        public bool RemoveRobot(RobotFleet fleet, int index)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobot("robot_remove", fleet, index); return true; }
+            return RemoveRobot(fleet, index, Inventory, RiderId);
+        }
+
+        /// <summary>New work area and filter of a robot (host and solo; only while it does not dig).</summary>
+        public bool ConfigureRobot(RobotFleet fleet, int index, int width, int length, int depth, int filter, int owner)
+        {
+            string reason;
+            bool done = fleet == RobotFleet.Drill
+                ? Robot && Robot.Configure(width, length, depth, filter, out reason) || Fail(out reason)
+                : FleetOf(fleet) is Machines.GiantRobotFleet f && f
+                    ? f.Configure(index, width, length, depth, filter, out reason)
+                    : Refused(out reason);
+            if (!done) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, "robot.configured");
+            return true;
+        }
+
+        /// <summary>Local player: new work area and filter of a robot (a guest asks the host).</summary>
+        public bool ConfigureRobot(RobotFleet fleet, int index, int width, int length, int depth, int filter)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobotConfig(fleet, index, width, length, depth, filter); return true; }
+            return ConfigureRobot(fleet, index, width, length, depth, filter, RiderId);
+        }
+
+        private static bool Fail(out string reason)
+        {
+            reason = UI.Localization.Text("place.blocked");
+            return false;
+        }
+
+        /// <summary>Recall (host and solo): ends the order of a robot and frees its reservation; it waits at its stand.</summary>
+        public bool RecallRobot(RobotFleet fleet, int index, int owner)
+        {
+            bool done = fleet == RobotFleet.Drill ? Robot && Robot.Recall()
+                : FleetOf(fleet) is Machines.GiantRobotFleet f && f && f.Recall(index);
+            NoticeTo(owner, done ? "robot.recalled" : "robot.recallNone");
+            return done;
+        }
+
+        /// <summary>Local player: recalls a robot (a guest asks the host).</summary>
+        public bool RecallRobot(RobotFleet fleet, int index)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobot("robot_recall", fleet, index); return true; }
+            return RecallRobot(fleet, index, RiderId);
+        }
+
+        /// <summary>Moves a robot with its load to a new checked pose (host and solo, free; only while it does not dig).</summary>
+        public bool MoveRobot(RobotFleet fleet, int index, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
+        {
+            string reason;
+            if (RobotTooHigh(fleet, index, worldTarget, yaw, worldNormal, viewer, owner)) return false;
+            bool moved = fleet == RobotFleet.Drill
+                ? Robot && Robot.TryMove(worldTarget, out reason, yaw, worldNormal, viewer, BuildReach) || Fail(out reason)
+                : FleetOf(fleet) is Machines.GiantRobotFleet f && f
+                    ? f.TryMove(index, worldTarget, out reason, yaw, worldNormal, viewer, BuildReach)
+                    : Refused(out reason);
+            if (!moved) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, "build.moved");
+            return true;
+        }
+
+        /// <summary>Local player: moves a robot (a guest asks the host with the previewed pose).</summary>
+        public bool MoveRobot(RobotFleet fleet, int index, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobotPlacement("robot_move", fleet, index, worldTarget, yaw, worldNormal); return true; }
+            return MoveRobot(fleet, index, worldTarget, yaw, worldNormal, view.transform.position, RiderId);
+        }
+
+        // ------------------------------------------------------------------ building messages and helpers
+
+        /// <summary>
+        /// A notice for one crew member with up to three arguments: shown here (formatted) for the local player, sent to
+        /// the guest otherwise (arguments joined by '|').
+        /// </summary>
+        internal void Report(int owner, string key, object a = null, object b = null, object c = null)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            if (owner == RiderId)
+            {
+                Notify(a == null ? UI.Localization.Text(key)
+                    : b == null ? UI.Localization.Format(key, a)
+                    : c == null ? UI.Localization.Format(key, a, b)
+                    : UI.Localization.Format(key, a, b, c));
+            }
+            else if (Crew)
+                Crew.NoticeGuest(key, a == null ? null : b == null ? a : c == null ? (object)(a + "|" + b) : a + "|" + b + "|" + c);
+        }
+
+        /// <summary>An already localized message for one crew member.</summary>
+        internal void ReportText(int owner, string message) => SayTo(owner, message);
+
+        /// <summary>
+        /// The one marked find of the survey station (plan §5): world column, screen label and compass marker all read
+        /// it (UI/SurveyMarkerView). Local and not saved; it follows its deposit while it is mined and clears when
+        /// nothing is left.
+        /// </summary>
+        public global::PlanetHarvest.Buildings.SurveyTargets SurveyMarks { get; } = new global::PlanetHarvest.Buildings.SurveyTargets();
+        /// <summary>Cells around a mined target cell searched for the rest of its deposit (cube half width).</summary>
+        public const int SurveyFollowRadius = 6;
+        private System.Func<Vector3Int, MaterialId> surveyMaterialAt;
+        private global::PlanetHarvest.Buildings.DepositStep surveyNext;
+        private float nextSurveyCheck;
+
+        /// <summary>Survey station: marks a find (<see cref="MaterialId.None"/> = nothing found: no marker).</summary>
+        internal void MarkFind(Vector3Int cell, MaterialId material)
+        {
+            if (material == MaterialId.None) SurveyMarks.Clear();
+            else SurveyMarks.Set(material, cell);
+        }
+
+        private MaterialId SurveyMaterialAt(Vector3Int cell) => planet && planet.Data != null ? planet.Data.MaterialAt(cell) : MaterialId.None;
+
+        /// <summary>Nearest remaining cell of the material around a mined cell (the rest of the same deposit), if any.</summary>
+        private bool SurveyNext(MaterialId material, Vector3Int mined, out Vector3Int next)
+        {
+            next = default;
+            if (!planet || planet.Data == null) return false;
+            int best = int.MaxValue;
+            for (int x = -SurveyFollowRadius; x <= SurveyFollowRadius; x++)
+            for (int y = -SurveyFollowRadius; y <= SurveyFollowRadius; y++)
+            for (int z = -SurveyFollowRadius; z <= SurveyFollowRadius; z++)
+            {
+                int d = x * x + y * y + z * z;
+                if (d == 0 || d >= best) continue;
+                var cell = new Vector3Int(mined.x + x, mined.y + y, mined.z + z);
+                if (planet.Data.MaterialAt(cell) != material) continue;
+                best = d;
+                next = cell;
+            }
+            return best != int.MaxValue;
+        }
+
+        /// <summary>Four times a second: has the marked cell been mined (by anyone, any tool)? Then follow the deposit or clear.</summary>
+        private void StepSurveyMark()
+        {
+            if (!SurveyMarks.Current.Valid || Time.time < nextSurveyCheck) return;
+            nextSurveyCheck = Time.time + .25f;
+            surveyMaterialAt ??= SurveyMaterialAt;
+            surveyNext ??= SurveyNext;
+            SurveyMarks.OnCellMined(SurveyMarks.Current.Cell, surveyMaterialAt, surveyNext);
+        }
+
+        /// <summary>
+        /// Base teleporter list (UI/TeleportScreen): the local player travels to field teleporter <paramref name="id"/>.
+        /// The target is checked again right now (<see cref="global::PlanetHarvest.Buildings.TeleportTargets.Resolve"/>)
+        /// and needs a free arrival place; otherwise the player stays where they are with the reason. Nothing is booked,
+        /// so a guest moves itself and streams its pose as usual.
+        /// </summary>
+        public bool TeleportToField(int id)
+        {
+            if (Riding != null) { Notify(UI.Localization.Text("msg.dismountFirst")); return false; }
+            if (Location != Station.CrewLocation.Planet || !Buildings) return false;
+            if (!global::PlanetHarvest.Buildings.TeleportTargets.Resolve(id, Buildings.Ledger, out string reason))
+            {
+                Notify(UI.Localization.Text(reason));
+                return false;
+            }
+            if (!Buildings.TryArrival(id, out Pose arrival, out int number))
+            {
+                Notify(UI.Localization.Text("teleport.blocked"));
+                return false;
+            }
+            if (BasePad) BasePad.Flash();
+            if (Menu == FieldMenu.Teleport) CloseMenu();
+            Place(Station.CrewLocation.Planet, arrival.position, arrival.rotation);
+            LastTeleport = Time.unscaledTime;
+            Notify(UI.Localization.Format("teleport.arrivedField", number));
+            return true;
+        }
+
+        /// <summary>
+        /// Field teleporter (plan §4): the local player travels to the base teleporter on the planet (the same arrival as a
+        /// teleport from the station; nothing is booked, so a guest moves itself and streams its pose as usual).
+        /// </summary>
+        internal bool TeleportToBase()
+        {
+            if (Riding != null) { Notify(UI.Localization.Text("msg.dismountFirst")); return false; }
+            if (Location != Station.CrewLocation.Planet || !BasePad) return false;
+            var pose = BasePad.Arrival(Elevator.transform.position - BasePad.transform.position);
+            Place(Station.CrewLocation.Planet, pose.position, pose.rotation);
+            BasePad.Flash();
+            LastTeleport = Time.unscaledTime;
+            Notify(UI.Localization.Text("teleporter.arrived"));
+            return true;
+        }
+
+        /// <summary>
+        /// Plan 8, E1: when the platform warning starts, the host predicts which port chains the sinking takes out of reach
+        /// and tells the crew (the platform notice of the same frame stays in front).
+        /// </summary>
+        private void WarnChains(Vector3 portShift)
+        {
+            if (Crew != null && Crew.IsGuest) return;
+            WarnPartsAbove(portShift);
+            if (!Beams) return;
+            int count = Beams.LinesOutOfRangeAfter(portShift, chainsAtRisk);
+            if (count == 0) return;
+            string text = UI.Localization.Format("platform.chainsAtRisk", count);
+            // Name the chains by the material of their port (a rare event: the allocation does not matter here).
+            var names = new System.Text.StringBuilder();
+            foreach (var line in chainsAtRisk)
+            {
+                if (line == null || line.Port <= 0) continue;
+                if (names.Length > 0) names.Append(", ");
+                names.Append(Beams.PortMaterial(line.Port).Name());
+            }
+            if (names.Length > 0) text += ": " + names;
+            Notify(MessageTime == Time.unscaledTime && !string.IsNullOrEmpty(BuildMessage) ? BuildMessage + "  ·  " + text : text);
+            if (Crew) Crew.NoticeGuest("platform.chainsAtRisk", count);
+        }
+
+        /// <summary>Parts (construction modules and buildings) above the height limit once the platform has sunk by <paramref name="shift"/>.</summary>
+        public int PartsAboveAfter(Vector3 shift)
+        {
+            float top = Elevator ? Elevator.TopRadiusAfter(shift) : 0;
+            if (!(top > 0)) return 0;
+            return (Modules ? Modules.CountAbove(top) : 0) + (Buildings ? Buildings.CountAbove(top) : 0);
+        }
+
+        /// <summary>
+        /// Rule 8: the sinking warning also names how many parts will stand above the lowered height limit (they stay and
+        /// keep working; only new or moved ones are refused). Appended to the platform notice of the same frame.
+        /// </summary>
+        private void WarnPartsAbove(Vector3 shift)
+        {
+            int parts = PartsAboveAfter(shift);
+            if (parts == 0) return;
+            string text = UI.Localization.Format("platform.partsAbove", parts);
+            Notify(MessageTime == Time.unscaledTime && !string.IsNullOrEmpty(BuildMessage) ? BuildMessage + "  ·  " + text : text);
+            if (Crew) Crew.NoticeGuest("platform.partsAbove", parts);
+        }
+
+        /// <summary>
+        /// Removes node <paramref name="node"/> of a chain with its content (host and solo, Plan 6.4): full refund, the
+        /// spilled packets into <paramref name="pack"/>, the rest into a salvage capsule at the node's foot. The chain
+        /// closes or stays interrupted by range (BeamNetwork.TryRemoveNode).
+        /// </summary>
+        public bool RemoveBeamNode(BeamLine line, int node, HarvestInventory pack, int owner)
+        {
+            if (Beams == null || line == null || node < 0 || node >= line.NodeCount) { NoticeTo(owner, "build.removeBlocked"); return false; }
+            bool last = node == line.MastCount;
+            removingLine = line;
+            removingNode = node;
+            removeReason = null;
+            var outcome = RemoveWithLoad(LoadOf(line, node), line.NodeLocal(node), pack, nodeRemover, out long toPack, out long toCapsule);
+            removingLine = null;
+            return ReportRemoval(outcome, owner, toPack, toCapsule, last ? "build.removed" : "build.partRemoved",
+                "build.partRemovedLoad", removeReason);
+        }
+
+        /// <summary>Local player: removes a node of a chain (a guest asks the host).</summary>
+        public bool RemoveBeamNode(BeamLine line, int node)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_remove", line, node); return true; }
+            return RemoveBeamNode(line, node, Inventory, RiderId);
+        }
+
+        /// <summary>
+        /// N: removes the last part of the chain under construction (or of the newest chain) with its content (host and
+        /// solo); a loaded last segment or hopper no longer blocks.
+        /// </summary>
+        public bool RemoveLastBeamPart(HarvestInventory pack, int owner)
+        {
+            var lines = Beams != null ? Beams.Lines : null;
+            var line = Beams != null ? Beams.Active ?? (lines.Count > 0 ? lines[lines.Count - 1] : null) : null;
+            if (line == null) { NoticeTo(owner, "build.removeBlocked"); return false; }
+            return RemoveBeamNode(line, line.MastCount, pack, owner);
+        }
+
+        // ------------------------------------------------------------------ beam tiers (Plan 6.1), host and local entry points
+
+        /// <summary>Buys the next beam licence (host and solo); the result goes to crew member <paramref name="owner"/>.</summary>
+        public bool BuyBeamLicense(int owner)
+        {
+            if (!Beams.TryBuyLicense(Elevator.Freight, out string reason)) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, "beam.licenseBought", BeamTiers.Numeral(Beams.License));
+            return true;
+        }
+
+        /// <summary>Local player: next beam licence (a guest asks the host with the licence it saw).</summary>
+        public bool BuyBeamLicense()
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamLicense(Beams.License); return true; }
+            return BuyBeamLicense(RiderId);
+        }
+
+        /// <summary>Raises a node to <paramref name="tier"/> (-1 = next tier; host and solo).</summary>
+        public bool UpgradeBeamNode(BeamLine line, int node, int tier, int owner)
+        {
+            if (!Beams.TryUpgradeNode(line, node, Elevator.Freight, out string reason, tier)) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, "beam.upgraded", BeamTiers.Numeral(line.Tier(node)));
+            return true;
+        }
+
+        /// <summary>Local player: raises a node (a guest asks the host).</summary>
+        public bool UpgradeBeamNode(BeamLine line, int node, int tier = -1)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_upgrade", line, node, tier); return true; }
+            return UpgradeBeamNode(line, node, tier, RiderId);
+        }
+
+        /// <summary>Moves a node free of charge (host and solo); <paramref name="viewer"/> is the eye for the reach test.</summary>
+        public bool MoveBeamNode(BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
+        {
+            if (!Beams.TryMoveNode(line, node, worldTarget, out string reason, yaw, worldNormal, viewer, BuildReach))
+            {
+                SayTo(owner, reason);
+                return false;
+            }
+            NoticeTo(owner, "build.moved");
+            return true;
+        }
+
+        /// <summary>Local player: moves a node (a guest asks the host with the pose it previewed).</summary>
+        public bool MoveBeamNode(BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamPlacement("beam_move", line, node, worldTarget, yaw, worldNormal); return true; }
+            return MoveBeamNode(line, node, worldTarget, yaw, worldNormal, view.transform.position, RiderId);
+        }
+
+        /// <summary>Inserts a mast before node <paramref name="node"/> at the build tier (host and solo).</summary>
+        public bool InsertBeamNode(BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
+        {
+            if (!Beams.TryInsertNode(line, node, worldTarget, Elevator.Freight, out string reason, yaw, worldNormal, viewer, BuildReach))
+            {
+                SayTo(owner, reason);
+                return false;
+            }
+            NoticeTo(owner, "build.inserted");
+            return true;
+        }
+
+        /// <summary>Local player: inserts a mast (a guest asks the host with its build tier).</summary>
+        public bool InsertBeamNode(BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamPlacement("beam_insert", line, node, worldTarget, yaw, worldNormal); return true; }
+            return InsertBeamNode(line, node, worldTarget, yaw, worldNormal, view.transform.position, RiderId);
+        }
+
+        /// <summary>Makes an unconnected chain the one the next mast extends (host and solo).</summary>
+        public bool SelectBeamLine(BeamLine line, int owner)
+        {
+            if (!Beams.TrySelect(line)) { NoticeTo(owner, "beam.selectRefused"); return false; }
+            NoticeTo(owner, "beam.selected");
+            return true;
+        }
+
+        /// <summary>Local player: selects a chain to extend (a guest asks the host).</summary>
+        public bool SelectBeamLine(BeamLine line)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_select", line, 0); return true; }
+            return SelectBeamLine(line, RiderId);
+        }
+
+        // ------------------------------------------------------------------ vehicle orders (Plan 4.1)
+
+        /// <summary>
+        /// Hook "stands at a workshop" for orders and cancellations: the workshop buildings of the next wave answer
+        /// through <see cref="WorkshopAt"/> (world point on the planet). Until then it decides like the station bank
+        /// (station-local <paramref name="position"/> at the bank). Position in save convention (<see cref="CrewPosition"/>).
+        /// </summary>
+        public bool StandsAtWorkshop(Station.CrewLocation location, Vector3 position)
+        {
+            if (location == Station.CrewLocation.Station) return Station.SpaceStationHub.NearBank(position);
+            return WorkshopAt != null && WorkshopAt(position);
+        }
+
+        /// <summary>
+        /// Orders a vehicle (host and solo; also the guest's "workshop_order"): at the station bank like a purchase there
+        /// (parked at once or waiting for a free site), at a workshop as a build order with its build time.
+        /// </summary>
+        public bool OrderVehicle(VehicleKind kind, Station.CrewLocation location, Vector3 position, int owner)
+        {
+            if ((uint)kind >= (uint)VehicleBay.Count) return false;
+            var wallet = Elevator.Freight;
+            string name = VehicleBay.Spec(kind).Name;
+            bool atBank = location == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(position);
+            var block = Vehicles.OrderCheck(kind, wallet, atBank || StandsAtWorkshop(location, position));
+            if (block != OrderBlock.Ok) { RefuseOrder(kind, block, owner); return false; }
+            if (atBank)
+            {
+                if (!Vehicles.TryBuy(kind, wallet, true)) { NoticeTo(owner, "place.blocked"); return false; }
+                Hub.Bank.Celebrate();
+                NoticeTo(owner, Vehicles.Owned(kind) ? "msg.vehicleParked" : "msg.vehicleWaiting", name);
+                return true;
+            }
+            // On the planet the order belongs to the workshop whose console the buyer stands at: built in its bay or by
+            // drones in front of it (VehicleBay.TryOrderAt). The price is booked once, here.
+            int shop = Buildings ? Buildings.WorkshopAt(position) : 0;
+            bool ordered = shop != 0 ? Vehicles.TryOrderAt(kind, wallet, true, shop) : Vehicles.TryOrder(kind, wallet, true);
+            if (!ordered) { NoticeTo(owner, "place.blocked"); return false; }
+            float seconds = shop != 0 ? VehicleOrders.AssemblyDuration(kind) : VehicleOrders.Duration(kind);
+            NoticeTo(owner, "vehicle.ordered", name + "|" + Mathf.CeilToInt(seconds));
+            return true;
+        }
+
+        /// <summary>Local player: orders a vehicle where it stands (a guest asks the host).</summary>
+        public bool OrderVehicle(VehicleKind kind)
+        {
+            if (Crew.IsGuest) { Crew.Request("workshop_order", (int)kind); return true; }
+            return OrderVehicle(kind, Location, CrewPosition, RiderId);
+        }
+
+        /// <summary>Cancels an open order at a workshop or the bank and refunds 100 % (host and solo).</summary>
+        public bool CancelVehicleOrder(VehicleKind kind, Station.CrewLocation location, Vector3 position, int owner)
+        {
+            if ((uint)kind >= (uint)VehicleBay.Count) return false;
+            if (!StandsAtWorkshop(location, position)) { NoticeTo(owner, "workshop.notHere"); return false; }
+            int paid = VehicleBay.Spec(kind).Price;
+            if (!Vehicles.Cancel(kind, Elevator.Freight)) { NoticeTo(owner, "place.blocked"); return false; }
+            NoticeTo(owner, "vehicle.cancelled", paid.ToString());
+            return true;
+        }
+
+        /// <summary>Local player: cancels an open order (a guest asks the host).</summary>
+        public bool CancelVehicleOrder(VehicleKind kind)
+        {
+            if (Crew.IsGuest) { Crew.Request("workshop_cancel", (int)kind); return true; }
+            return CancelVehicleOrder(kind, Location, CrewPosition, RiderId);
+        }
+
+        private void RefuseOrder(VehicleKind kind, OrderBlock block, int owner)
+        {
+            var spec = VehicleBay.Spec(kind);
+            switch (block)
+            {
+                case OrderBlock.NotAtShop: NoticeTo(owner, "workshop.notHere"); break;
+                case OrderBlock.Owned: NoticeTo(owner, "bank.owned"); break;
+                case OrderBlock.Pending: NoticeTo(owner, "vehicle.orderPending"); break;
+                case OrderBlock.Locked: NoticeTo(owner, "bank.lockedAfter", spec.RequiredContracts.ToString()); break;
+                case OrderBlock.Credits: NoticeTo(owner, "place.credits", spec.Price.ToString()); break;
+                default: NoticeTo(owner, "place.blocked"); break;
+            }
+        }
+
+        // ------------------------------------------------------------------ salvage capsules (Plan 3.4)
+
+        /// <summary>
+        /// Moves as much of capsule <paramref name="id"/> as fits into <paramref name="pack"/> (host and solo, also for the
+        /// guest's "capsule_take"); the capsule disappears once empty. Returns the moved volume.
+        /// </summary>
+        public long TakeCapsule(int id, HarvestInventory pack, int owner)
+        {
+            if ((Crew != null && Crew.IsGuest) || pack == null || Capsules.IndexOf(id) < 0) return 0;
+            long moved = Capsules.Take(id, pack);
+            if (moved > 0) NoticeTo(owner, "capsule.taken", Cubic(moved));
+            else NoticeTo(owner, "hint.packFull");
+            return moved;
+        }
+
+        /// <summary>Local player: takes from a capsule (a guest asks the host).</summary>
+        public bool TakeCapsule(int id)
+        {
+            if (Crew.IsGuest) { Crew.RequestCapsuleTake(id); return true; }
+            return TakeCapsule(id, Inventory, RiderId) > 0;
+        }
+
+        /// <summary>Whether capsule <paramref name="id"/> floats within E reach (plus <paramref name="slack"/>) of a world point.</summary>
+        public bool InCapsuleReach(int id, Vector3 world, float slack = 0)
+        {
+            int index = Capsules.IndexOf(id);
+            return index >= 0 &&
+                Vector3.Distance(SalvageCapsuleView.FloatPoint(planet.transform, Capsules.Position(index)), world) <= CapsuleReach + slack;
+        }
+
+        /// <summary>Cosine of the widest angle between view and capsule that still counts as looking at it.</summary>
+        private const float CapsuleAimCos = .6f;
+
+        /// <summary>Id of the capsule E takes now: within reach of the body and roughly in view; -1 when none (no allocation).</summary>
+        private int AimCapsule()
+        {
+            if (Capsules.Count == 0 || Location != Station.CrewLocation.Planet) return -1;
+            Vector3 body = transform.position;
+            int index = Capsules.Nearest(planet.transform.InverseTransformPoint(body), CapsuleReach + SalvageCapsuleView.Hover);
+            if (index < 0) return -1;
+            Vector3 point = SalvageCapsuleView.FloatPoint(planet.transform, Capsules.Position(index));
+            if (Vector3.Distance(point, body) > CapsuleReach) return -1;
+            Vector3 toCapsule = point - view.transform.position;
+            float distance = toCapsule.magnitude;
+            if (distance > 1e-3f && Vector3.Dot(view.transform.forward, toCapsule / distance) < CapsuleAimCos) return -1;
+            return Capsules.Id(index);
+        }
+
+        /// <summary>An already localized message for one crew member (host-side reasons of BeamNetwork and friends).</summary>
+        private void SayTo(int owner, string message)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            if (owner == RiderId) Notify(message);
+            else if (Crew) Crew.NoticeGuest("msg.raw", message);
+        }
+
+        /// <summary>Volume in m³ for messages (one decimal).</summary>
+        private static string Cubic(long volume) =>
+            (volume / (double)HarvestInventory.CubicMetre).ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
+
+        /// <summary>
+        /// Bank: the next stage of one owned vehicle type (Plan 3.4; only this type changes). The current level travels
+        /// as the expected level, so a repeated click or a stale guest request buys nothing. The host decides for guests
+        /// (intent <c>vehicle_upgrade</c>) with the same call.
+        /// </summary>
+        public bool UpgradeVehicle(global::PlanetHarvest.Vehicles.VehicleKind kind)
+        {
+            if (Menu != FieldMenu.Workshop) return false;
+            int level = Vehicles.Level(kind);
+            if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
+            if (Vehicles.TryUpgrade(kind, Elevator.Freight, true, level))
+            {
+                Hub.Bank.Celebrate();
+                Notify(VehicleStageText(kind, Vehicles.Level(kind)));
+                return true;
+            }
+            string refused = VehicleUpgradeRefusal(Vehicles, kind, Elevator.Freight);
+            if (refused != null) Notify(refused);
+            return false;
+        }
+
+        /// <summary>"HoverBike: stage 2 bought · saddlebags 120 m³" for a bought vehicle stage.</summary>
+        internal static string VehicleStageText(global::PlanetHarvest.Vehicles.VehicleKind kind, int level)
+        {
+            string bought = UI.Localization.Format("tool.stageBought", global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name, level);
+            string key = global::PlanetHarvest.Vehicles.VehicleUpgrades.StageKey(kind, level);
+            return key != null ? bought + " · " + UI.Localization.Text(key) : bought;
+        }
+
+        /// <summary>Why the next stage of a vehicle cannot be bought (contract gate, top stage), or null.</summary>
+        internal static string VehicleUpgradeRefusal(global::PlanetHarvest.Vehicles.VehicleBay bay,
+            global::PlanetHarvest.Vehicles.VehicleKind kind, Progression.EarthFreight freight)
+        {
+            int level = bay.Level(kind);
+            switch (bay.UpgradeState(kind, freight, true))
+            {
+                case global::PlanetHarvest.Vehicles.UpgradeBlock.Contracts:
+                    return UI.Localization.Format("vehicle.upgradeLocked", level + 1,
+                        global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).UpgradeContracts(level));
+                case global::PlanetHarvest.Vehicles.UpgradeBlock.MaxLevel:
+                    return UI.Localization.Text("vehicle.upgradeMax");
+                default:
+                    return null;
+            }
         }
 
         /// <summary>Skill tree purchase with the shared credits (the host decides for a guest).</summary>
@@ -773,47 +2370,80 @@ namespace PlanetHarvest.Mining
             player.AirJumps = skills.AirJumps;
             player.SwimFactor = skills.SwimFactor;
             player.DiveFactor = skills.DiveFactor;
-            Inventory.Resize(System.Math.Max(Inventory.Amount, System.Math.Max(Equipment.Upgrades.Capacity,
-                Core.DeveloperMode.Tainted ? Inventory.Capacity : 0)));
+            player.DashLevel = skills.DashLevel;
+            player.ThrustLevel = skills.ThrustLevel;
+            RefreshPack();
         }
         private int appliedSkills = -1;
 
-        /// <summary>Skill actions: U unloads from anywhere, X pings the nearest ore.</summary>
-        private void SkillActions(Keyboard keys)
+        /// <summary>
+        /// Fits the own backpack to the bought capacity and the ore compartment share (skill "carry.ore") without losing
+        /// content: after a load, a join or a skill purchase the base capacity is not inflated by ore in the reserve. A
+        /// developer session keeps a larger pack.
+        /// </summary>
+        internal void RefreshPack()
         {
-            if (keys == null) return;
-            var skills = Equipment.Upgrades.Skills;
-            if (keys.uKey.wasPressedThisFrame && skills.RemoteUnload)
-            {
-                if (Crew.IsGuest) Crew.Request("skill_unload", 0);
-                else Notify(UnloadAt(Inventory));
-            }
-            if (keys.xKey.wasPressedThisFrame && skills.Sonar) Notify(Sonar(skills.SonarRange));
+            if (Equipment == null || Equipment.Upgrades == null) return;
+            var upgrades = Equipment.Upgrades;
+            long wanted = System.Math.Max(upgrades.Capacity, Core.DeveloperMode.Tainted ? Inventory.Capacity : 0);
+            Inventory.Fit(wanted, upgrades.Skills.OreCompartmentShare);
         }
 
-        /// <summary>Nearest ore cell around the player within the sonar range (2 m sampling).</summary>
+        /// <summary>
+        /// Skill action X: with the ore bearing direction and radial depth to the nearest ore (stage 2 prefers contract
+        /// materials) and a world marker, otherwise the plain sonar. Every machine reads its own replicated terrain, so a
+        /// guest needs no intent. (The former U remote unload is replaced by the backpack uplink.)
+        /// </summary>
+        private void SkillActions(Keyboard keys)
+        {
+            if (keys == null || !keys.xKey.wasPressedThisFrame || Location != Station.CrewLocation.Planet) return;
+            var skills = Equipment.Upgrades.Skills;
+            if (skills.BearingLevel > 0) Notify(Bearing(skills.BearingLevel, skills.SonarRange));
+            else if (skills.Sonar) Notify(Sonar(skills.SonarRange));
+        }
+
+        /// <summary>Nearest ore cell around the player within the sonar range (2 m sampling, <see cref="Progression.OreBearing"/>).</summary>
         public string Sonar(float range)
         {
-            var data = Planet.Data;
             Vector3 here = Planet.transform.InverseTransformPoint(transform.position);
-            var centre = Vector3Int.FloorToInt(here);
-            int r = Mathf.CeilToInt(range);
-            float best = range * range;
-            var found = MaterialId.None;
-            for (int x = -r; x <= r; x += 2)
-            for (int y = -r; y <= r; y += 2)
-            for (int z = -r; z <= r; z += 2)
+            var found = Progression.OreBearing.Find(new Progression.VoxelOreSource(Planet.Data), here, range);
+            return !found.Found ? UI.Localization.Text("skill.sonarNothing")
+                : UI.Localization.Format("skill.sonarFound", found.Material.Name(), found.Distance);
+        }
+
+        /// <summary>
+        /// Ore bearing: the nearest ore within the sonar range with distance and radial depth (never world Y); stage 2
+        /// prefers the ore the current contract still needs. Marks the find for <see cref="Progression.OreBearing.MarkerSeconds"/>.
+        /// </summary>
+        public string Bearing(int level, float range)
+        {
+            Vector3 here = Planet.transform.InverseTransformPoint(transform.position);
+            int preferred = level >= 2 ? Progression.OreBearing.ContractPreference(Elevator.Freight, bearingPreferred) : 0;
+            var found = Progression.OreBearing.Find(new Progression.VoxelOreSource(Planet.Data), here, range, bearingPreferred, preferred);
+            if (!found.Found) return UI.Localization.Text("sonar.nothing");
+            MarkBearing(found.Cell);
+            string name = found.Material.Name();
+            // Within one metre counts as the same height; a preferred find above the player keeps the plain wording.
+            if (found.Preferred && found.Depth >= -1)
+                return UI.Localization.Format("sonar.bearingContract", name, found.Distance, Mathf.Max(0, found.Depth));
+            if (Mathf.Abs(found.Depth) < 1) return UI.Localization.Format("sonar.bearingLevel", name, found.Distance);
+            return found.Depth > 0 ? UI.Localization.Format("sonar.bearingDeeper", name, found.Distance, found.Depth)
+                : UI.Localization.Format("sonar.bearingHigher", name, found.Distance, -found.Depth);
+        }
+
+        /// <summary>World marker of the last bearing (one reused object, hidden after the marker time).</summary>
+        private void MarkBearing(Vector3Int cell)
+        {
+            if (!bearingPing)
             {
-                var cell = centre + new Vector3Int(x, y, z);
-                float d = ((Vector3)cell - here).sqrMagnitude;
-                if (d >= best || !data.IsSolid(cell)) continue;
-                var material = data.MaterialAt(cell);
-                if (material == MaterialId.Stone || material == MaterialId.Soil || material == MaterialId.Regolith) continue;
-                best = d;
-                found = material;
+                bearingPing = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+                bearingPing.name = "Erzpeilung-Markierung";
+                Destroy(bearingPing.GetComponent<Collider>());
+                bearingPing.localScale = Vector3.one * .8f;
             }
-            return found == MaterialId.None ? UI.Localization.Text("skill.sonarNothing")
-                : UI.Localization.Format("skill.sonarFound", found.Name(), Mathf.Sqrt(best));
+            bearingPing.position = planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f);
+            bearingPingUntil = Time.time + Progression.OreBearing.MarkerSeconds;
+            bearingPing.gameObject.SetActive(true);
         }
 
         public bool ChooseUpgrade(UpgradeAxis axis)
@@ -825,12 +2455,29 @@ namespace PlanetHarvest.Mining
             return bought;
         }
 
-        /// <summary>Bank: next level of an owned alien tool (host decides for guests).</summary>
+        /// <summary>
+        /// Bank: next stage of one owned tool (Plan 3.3; every tool, contract gate and price from the catalog). The host
+        /// decides for guests with the same call. Nothing else changes.
+        /// </summary>
         public bool ChooseToolLevel(MiningTool tool)
         {
             if (Menu != FieldMenu.Workshop) return false;
             if (Crew.IsGuest) { Crew.Request("tool_upgrade", (int)tool); return true; }
             bool bought = Equipment.Tools.Upgrade(tool, Elevator.Freight, true);
+            if (bought)
+            {
+                Hub.Bank.Celebrate();
+                Notify(UI.Localization.Format("tool.stageBought", MiningTools.Spec(tool).Name, Equipment.Tools.Level(tool)));
+            }
+            return bought;
+        }
+
+        /// <summary>Bank: next residue scanner stage (from contract 12; host decides for guests).</summary>
+        public bool ChooseScannerLevel()
+        {
+            if (Menu != FieldMenu.Workshop) return false;
+            if (Crew.IsGuest) { Crew.Request("scanner_upgrade", 0); return true; }
+            bool bought = Equipment.Tools.UpgradeScanner(Elevator.Freight, true);
             if (bought) Hub.Bank.Celebrate();
             return bought;
         }
@@ -865,7 +2512,7 @@ namespace PlanetHarvest.Mining
             if (Time.time < nextThrow || Location != Station.CrewLocation.Planet || Riding != null) return;
             if (!Equipment.Consumables.Has(kind)) { Notify(UI.Localization.Text("dynamite.empty")); return; }
             nextThrow = Time.time + ThrowInterval;
-            Equipment.Strike();
+            Equipment.Swing();
             if (Crew.IsGuest) { Crew.Request("throw", (int)kind); return; }
             if (!Equipment.Consumables.TryUse(kind)) return;
             LaunchDynamite(view.transform.position, view.transform.forward, Inventory, Equipment.Consumables.BlastRadius);
@@ -917,6 +2564,49 @@ namespace PlanetHarvest.Mining
             if (done) EndLift(true);
         }
 
+        // B-04: buried-player watch (one check every StuckRule.CheckSeconds, no allocation per check).
+        private float nextStuckCheck;
+        private int buriedChecks;
+        private System.Func<Vector3, bool> solidAt;
+
+        /// <summary>Planet-local point (metres, centre origin) inside a solid voxel; the heart counts as solid.</summary>
+        private bool SolidAt(Vector3 local) => planet.Data.IsSolid(Vector3Int.FloorToInt(local / planet.CellSize));
+
+        /// <summary>
+        /// B-04: a player stuck in the rock (both body and head in solid cells on two checks in a row) climbs radially to
+        /// the first free spot within 40 m, otherwise (or when lost below the heart or far out in space) returns to the
+        /// base. Each client frees its own player, like the platform rescue (B-09): the player position is the client's.
+        /// </summary>
+        private void FreeBuriedPlayer()
+        {
+            if (Time.time < nextStuckCheck) return;
+            nextStuckCheck = Time.time + Player.StuckRule.CheckSeconds;
+            if (!player || !planet || planet.Data == null || Location != Station.CrewLocation.Planet || Riding != null ||
+                lift != null || player.Seated || player.Flying || Menu == FieldMenu.Cutscene || Menu == FieldMenu.Title)
+            {
+                buriedChecks = 0;
+                return;
+            }
+            solidAt ??= SolidAt;
+            Vector3 centre = planet.transform.InverseTransformPoint(player.transform.position);
+            float heart = planet.Earth != null ? EarthPlanetField.HeartRadius : 0;
+            var verdict = Player.StuckRule.Check(centre, planet.Data.Radius * planet.CellSize, heart, solidAt, ref buriedChecks, out var free);
+            if (verdict == Player.StuckRule.Verdict.Climb)
+            {
+                Vector3 world = planet.transform.TransformPoint(free);
+                Vector3 up = (world - planet.transform.position).normalized;
+                Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, up);
+                if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(planet.transform.forward, up);
+                Place(Station.CrewLocation.Planet, world, Quaternion.LookRotation(forward.normalized, up));
+                Notify(UI.Localization.Text("player.freed"));
+            }
+            else if (verdict == Player.StuckRule.Verdict.ReturnToBase)
+            {
+                ArriveAt(Station.CrewLocation.Planet);
+                Notify(UI.Localization.Text("player.returnedToBase"));
+            }
+        }
+
         private void EndLift(bool arrived)
         {
             lift = null;
@@ -946,21 +2636,45 @@ namespace PlanetHarvest.Mining
             AtTerminal = false;
             AimedRobot = null;
             AimedGiant = -1;
+            AimedPrecision = -1;
+            AimedSweeper = -1;
+            if (Buildings) Buildings.ClearAim();
             AtPump = false;
             AimingAtPlant = false;
+            AimedCapsule = -1;
+            AimedMast = null;
+            AimedMastNode = -1;
+            // The build controls (action map "Build") are live only while building: preview running or panel open. The
+            // build plan itself opens from anywhere on foot (Player/OpenBuildPanel, V / d-pad up).
+            // The demolish mode ends with any menu, off the planet and on a vehicle.
+            if (demolishing && (Menu != FieldMenu.Closed || Location != Station.CrewLocation.Planet || Riding != null)) StopDemolish();
+            if (Planner) Planner.Input.Sync(Menu == FieldMenu.Build || (Menu == FieldMenu.Closed && Location == Station.CrewLocation.Planet &&
+                Riding == null && (demolishing || Planner.Active != BuildChoice.None)));
             CheckEnding();
+            CheckWorkshopGrant();
             RideLift();
+            FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
             float scale = FreezesTime(Menu) ? 0 : 1;
             if (Time.timeScale != scale && (Menu == FieldMenu.Pause || Menu == FieldMenu.Title)) Time.timeScale = scale;
-            if (scanPing) scanPing.gameObject.SetActive(Time.time < scanPingUntil);
+            for (int i = 0; i < scanPings.Length; i++)
+                if (scanPings[i]) scanPings[i].gameObject.SetActive(i < scanPingCount && Time.time < scanPingUntil);
+            StepResidueSearch();
+            StepSurveyMark();
+            if (bearingPing && bearingPing.gameObject.activeSelf && Time.time >= bearingPingUntil) bearingPing.gameObject.SetActive(false);
             if (Elevator && Equipment)
             {
                 // Discovery unlock (host decides): ore in a backpack always gets its container.
                 if (Crew == null || !Crew.IsGuest) Elevator.Freight.Unlocks.Discover(Inventory);
-                Equipment.Compose(ScannerUnlocked, Beams && Beams.Unlocked, Robot && Robot.Unlocked);
+                Equipment.Compose(ScannerUnlocked);
             }
             if (Equipment) ApplySkills();
+            // The uplink also runs while riding and with a menu open; off the planet it pauses (Plan 3.2).
+            StepUplinks();
+            // Q (dash) and held Space (thrusters) do nothing in the build mode (Q turns the ghost and R3 opens the build
+            // panel there), in menus, on vehicles and on the grav lift.
+            player.BoostsLocked = Menu != FieldMenu.Closed || (Planner != null && Planner.Active != BuildChoice.None) ||
+                demolishing || Riding != null || lift != null;
             // The finale cutscene owns input (Esc skips it there, UI/FinaleCutscene).
             if (Menu == FieldMenu.Cutscene) return;
             if (keys?.kKey.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Skills) &&
@@ -980,11 +2694,32 @@ namespace PlanetHarvest.Mining
             if (Menu == FieldMenu.Closed && Planner.Active != BuildChoice.None && keys?.escapeKey.wasPressedThisFrame == true)
             {
                 Planner.Tick(true);
+                // Esc is spent here: the player keeps the mouse captured (RadialPlayer would release it on the same Esc).
+                player.SetMenuOpen(false);
+                return;
+            }
+            // RMB / Esc / B end the demolish mode instead of pausing (plan §7).
+            if (Menu == FieldMenu.Closed && demolishing && (keys?.escapeKey.wasPressedThisFrame == true || Planner.Input.Cancel))
+            {
+                StopDemolish();
+                player.SetMenuOpen(false);
                 return;
             }
             if (Menu == FieldMenu.Closed && pausePressed)
             {
                 SetMenu(FieldMenu.Pause);
+                return;
+            }
+            if (Menu == FieldMenu.Build)
+            {
+                // Build panel: V/R3 (the panel key), RMB, Esc/Start, B and I close it; Tab, arrows and the d-pad move
+                // the focus (UI/BuildPanel), so neither Tab nor d-pad up (which opens the panel) closes it here.
+                // While the hotbar overlay of the panel is open, the close keys close only that (UI/BuildPanel.Modal).
+                if (hud && hud.Builds && hud.Builds.Modal) return;
+                if (pausePressed || pad?.buttonEast.wasPressedThisFrame == true || Planner.Input.Panel || Planner.Input.OpenPanelByKey ||
+                    Mouse.current?.rightButton.wasPressedThisFrame == true ||
+                    keys?.iKey.wasPressedThisFrame == true || pad?.selectButton.wasPressedThisFrame == true)
+                    CloseBuildPanel(true);
                 return;
             }
             if (Menu != FieldMenu.Closed)
@@ -1000,11 +2735,13 @@ namespace PlanetHarvest.Mining
                 }
                 else if (keys != null && Menu == FieldMenu.Workshop)
                 {
+                    // Plan 3.3: 1–3 and 7–9 buy or equip tools, 4 the next stage of the tool in hand, 5 dynamite,
+                    // 6 the next backpack size.
                     if (keys.digit1Key.wasPressedThisFrame) ChooseTool(MiningTool.Pick);
                     if (keys.digit2Key.wasPressedThisFrame) ChooseTool(MiningTool.ProspectingPick);
                     if (keys.digit3Key.wasPressedThisFrame) ChooseTool(MiningTool.Drill);
-                    if (keys.digit4Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Radius);
-                    if (keys.digit5Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Speed);
+                    if (keys.digit4Key.wasPressedThisFrame) ChooseToolLevel(Equipment.Tools.Active);
+                    if (keys.digit5Key.wasPressedThisFrame) ChooseConsumable(ConsumableKind.Dynamite);
                     if (keys.digit6Key.wasPressedThisFrame) ChooseUpgrade(UpgradeAxis.Capacity);
                     if (keys.digit7Key.wasPressedThisFrame) ChooseTool(MiningTool.SuctionTrunk);
                     if (keys.digit8Key.wasPressedThisFrame) ChooseTool(MiningTool.PlasmaDrill);
@@ -1015,26 +2752,52 @@ namespace PlanetHarvest.Mining
             if (!player.Captured) return;
             if (inventoryPressed) { Planner.Cancel(); SetMenu(FieldMenu.Inventory); return; }
             if (Location != Station.CrewLocation.Planet || Riding != null) Planner.Cancel();
-            // After building or cancelling the drill comes back. With nothing unlocked the build tool stays in hand.
-            if (Planner.Active == BuildChoice.None && (Equipment.Current.Kind == Player.HotbarKind.Building ||
-                    (Equipment.Current.Kind == Player.HotbarKind.BuildTool && FirstBuildChoice() != BuildChoice.None)))
-                Equipment.Select(Equipment.IndexOf(Player.HotbarEntry.ForTool(Equipment.Tools.Active)), Inventory);
+            if (demolishing)
+            {
+                StepDemolish();
+                return;
+            }
             if (Planner.Active != BuildChoice.None)
             {
-                if (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.Beam); SyncBuildTile(); return; }
-                if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); SyncBuildTile(); return; }
+                // V / R3 (and d-pad up): the build panel (the preview stops while it is open and comes back when it
+                // closes unchosen).
+                // In the construction preview the d-pad up/down change the working level (Build/LevelUp, LevelDown):
+                // there only the keyboard half of Player/OpenBuildPanel opens the panel.
+                bool openPanel = Planner.Active == BuildChoice.Module ? Planner.Input.OpenPanelByKey : Planner.Input.OpenPanel;
+                if ((Planner.Input.Panel || openPanel) && Location == Station.CrewLocation.Planet && Riding == null)
+                {
+                    OpenBuildPanel();
+                    return;
+                }
+                // M / N / T (pad X / Y): move, dismantle or upgrade the object under the crosshair.
+                if (UseBuildObject()) return;
+                // Keyboard shortcuts of the build mode stay; the d-pad up/down no longer toggles the beam preview or
+                // removes the last beam part (they open the build plan and call the drift collector now).
+                if (keys?.bKey.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.Beam); return; }
+                if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); return; }
                 if (keys?.hKey.wasPressedThisFrame == true) { Planner.Toggle(BuildChoice.GiantRobot); return; }
-                // Number keys switch tiles; wheel and shoulders turn the ghost while building (ENTSCHEIDUNGEN.md #10, #47).
+                // Number keys use tiles (a tool ends the preview, 7 opens the build plan, a pin switches the preview); wheel
+                // and shoulders turn the ghost while building (ENTSCHEIDUNGEN.md #10, #47, #174).
                 int digit = DigitPressed(keys);
-                if (digit >= 0 && digit < Equipment.Entries.Count) { UseHotbar(digit); if (Planner.Active == BuildChoice.None) return; }
-                SyncBuildTile();
+                if (digit >= 0 && digit < Equipment.Entries.Count && Equipment.Entries[digit].Kind != Player.HotbarKind.Empty)
+                {
+                    UseHotbar(digit);
+                    if (Planner.Active == BuildChoice.None || Menu != FieldMenu.Closed) return;
+                }
                 // The hand tool rests while building; it comes back with the next normal frame.
                 if (Equipment.gameObject.activeSelf) Equipment.gameObject.SetActive(false);
                 Planner.Tick(false);
                 return;
             }
             AtPad = (Location == Station.CrewLocation.Station ? Hub.Pad : BasePad).Contains(transform.position);
-            if (AtPad && player.InteractPressed) { Travel(); return; }
+            if (AtPad && player.InteractPressed)
+            {
+                // Base pad on the planet: the destination list (orbital station, field teleporters); the station pad
+                // has one destination and travels at once.
+                if (Location == Station.CrewLocation.Planet && Riding == null) SetMenu(FieldMenu.Teleport);
+                else Travel();
+                return;
+            }
             if (Location == Station.CrewLocation.Station && player.InteractPressed)
             {
                 int arcade = Station.SpaceStationHub.ArcadeAt(Hub.ToLocal(transform.position));
@@ -1046,7 +2809,11 @@ namespace PlanetHarvest.Mining
                 }
             }
             var riding = Riding;
-            player.SpeedFactor = riding != null ? global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).SpeedFactor : 1;
+            player.SpeedFactor = riding != null ? Vehicles.SpeedFactor(riding.Value) : 1;
+            // Hover bike stage 3 (afterburner): the vehicle's sprint factor replaces the walking sprint factor, the
+            // sprint skill still applies on top.
+            float vehicleSprint = riding != null ? Vehicles.SprintFactor(riding.Value) : 0;
+            player.SprintBonus = Equipment.Upgrades.Skills.SprintBonus * (vehicleSprint > 0 ? vehicleSprint / RadialPlayer.SprintFactor : 1);
             if (riding != null)
             {
                 // Riding: no mining, E parks the vehicle (heavy vehicles: E unloads near a beam hopper, else parks).
@@ -1079,68 +2846,130 @@ namespace PlanetHarvest.Mining
                     : UI.Localization.Text("msg.vehicleTaken"));
                 return;
             }
-            if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(); }
-            if (keys?.vKey.wasPressedThisFrame == true && Location == Station.CrewLocation.Planet)
+            // Salvage capsule in reach and in view: E takes as much as fits into the backpack (Plan 3.4).
+            AimedCapsule = AimCapsule();
+            if (AimedCapsule >= 0 && player.InteractPressed)
             {
-                // V: the drift collector flies to the player (host decides).
-                if (Crew.IsGuest) Crew.Request("vehicle_call", 0);
-                else Notify(UI.Localization.Text(Vehicles.TryCall(RiderId, transform.position, transform.rotation) ? "vehicle.called" : "vehicle.callNone"));
+                TakeCapsule(AimedCapsule);
+                Equipment.Select(Equipment.Slot, Inventory);
+                return;
             }
+            // V / d-pad up (Player/OpenBuildPanel): the build plan, anywhere on foot on the planet, whatever is in hand
+            // (ENTSCHEIDUNGEN.md #174).
+            if (Location == Station.CrewLocation.Planet && Planner.Input.OpenPanel && OpenBuildPanel()) return;
+            if (keys?.zKey.wasPressedThisFrame == true) { Scan(); Equipment.ShowScanner(ScanRan, ScanFound); }
+            // L / d-pad down (Player/CallCollector): the drift collector flies to the player (host decides).
+            if (Location == Station.CrewLocation.Planet && Planner.Input.CallCollector) CallCollector();
             SkillActions(keys);
             if (keys?.rKey.wasPressedThisFrame == true || pad?.dpad.right.wasPressedThisFrame == true)
-                Profile = (DrillProfile)(((int)Profile + 1) % 3);
-            int chosen = Equipment.ReadSelection();
-            if (chosen >= 0) UseHotbar(chosen);
-            if (Location == Station.CrewLocation.Planet && (keys?.bKey.wasPressedThisFrame == true || pad?.dpad.up.wasPressedThisFrame == true))
-            { Planner.Toggle(BuildChoice.Beam); SyncBuildTile(); }
-            if (keys?.nKey.wasPressedThisFrame == true || pad?.dpad.down.wasPressedThisFrame == true) RemoveBeam();
-            if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) { PlaceRobot(); SyncBuildTile(); }
+            {
+                if (Equipment.Current.Kind == Player.HotbarKind.Scanner &&
+                    Equipment.Tools.ScannerLevel >= Progression.ResidueScanner.FilterLevel)
+                {
+                    // Scanner in hand (stage 1): R chooses the material filter of the next scan (runtime state only).
+                    ScannerFilter = Progression.ResidueScanner.NextFilter(ScannerFilter);
+                    Notify(UI.Localization.Format("scanner.filter", ScannerFilter == MaterialId.None
+                        ? UI.Localization.Text("scanner.filterAll") : ScannerFilter.Name()));
+                }
+                else
+                {
+                    // R cycles the choices of the tool's stage (form head, sorting flap, tuning fork, lance, side guide,
+                    // profile choice). The choice stays the saved and networked Profile (0–2).
+                    var held = Equipment.Tools.Active;
+                    int options = HandToolCatalog.Options(held, Equipment.Tools.Level(held));
+                    Profile = (DrillProfile)(options > 1 ? ((int)Profile + 1) % options : 0);
+                    if (ToolOptionKey != null) Notify(UI.Localization.Text(ToolOptionKey));
+                }
+            }
+            // Number keys use their tile, the wheel and LB/RB only move the selection (empty slots are skipped); LMB uses
+            // a selected build plan or pin tile.
+            int chosen = Equipment.ReadSelection(out bool cycled);
+            if (chosen >= 0)
+            {
+                if (cycled) SelectHotbar(chosen);
+                else UseHotbar(chosen);
+                if (Menu != FieldMenu.Closed) return;
+            }
+            else if (player.MinePressed && (Equipment.Current.Kind == Player.HotbarKind.BuildTool ||
+                         Equipment.Current.Kind == Player.HotbarKind.Pin))
+            {
+                UseHotbar(Equipment.Slot);
+                if (Menu != FieldMenu.Closed) return;
+            }
+            if (Location == Station.CrewLocation.Planet && keys?.bKey.wasPressedThisFrame == true) Planner.Toggle(BuildChoice.Beam);
+            // N: the demolish mode (plan §7); it replaces "N removes the last chain part".
+            if (keys?.nKey.wasPressedThisFrame == true && StartDemolish()) { DropToolInput(); return; }
+            if (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true) PlaceRobot();
             if (Location == Station.CrewLocation.Planet && keys?.hKey.wasPressedThisFrame == true) Planner.Toggle(BuildChoice.GiantRobot);
-            if (Planner.Active != BuildChoice.None) return;
-            var tool = MiningTools.Spec(Equipment.Tools.Active);
+            if (Planner.Active != BuildChoice.None) { DropToolInput(); return; }
+            var activeTool = Equipment.Tools.Active;
+            int activeLevel = Equipment.Tools.Level(activeTool);
+            var input = HandToolCatalog.Input(activeTool);
             bool holdsTool = Equipment.HoldsTool;
-            if (Equipment.Current.Kind == Player.HotbarKind.Scanner && player.MinePressed) { Scan(); Equipment.ShowScanner(); }
+            bool onPlanet = Location == Station.CrewLocation.Planet;
+            if (Equipment.Current.Kind == Player.HotbarKind.Scanner && player.MinePressed) { Scan(); Equipment.ShowScanner(ScanRan, ScanFound); }
             // Dynamite: left click with its tile selected, or G from any tile (quick throw).
             if (Equipment.HoldsConsumable && player.MinePressed) ThrowConsumable(Equipment.Current.Consumable);
             else if (keys?.gKey.wasPressedThisFrame == true) ThrowConsumable(ConsumableKind.Dynamite);
-            float reach = holdsTool ? tool.Reach + Equipment.Upgrades.Skills.ReachBonus : InteractReach;
-            if (holdsTool && tool.Action == ToolAction.Singularity)
+
+            // Input rule (Plan 3.3): only continuous tools repeat while held; everything else fires once per press.
+            if (lastToolFrame != Time.frameCount - 1) DropToolInput();
+            lastToolFrame = Time.frameCount;
+            var fired = TriggerEvent.None;
+            if (holdsTool && onPlanet)
             {
-                // Thrown, no aim needed; interactions below still work with the short reach.
-                reach = InteractReach;
-                if ((player.MinePressed || player.MineHeld) && Time.time >= NextStrike && Location == Station.CrewLocation.Planet)
+                fired = trigger.Update(input, player.MinePressed, player.MineHeld, Time.time);
+                bool cancel = Mouse.current?.rightButton.wasPressedThisFrame == true || pad?.leftTrigger.wasPressedThisFrame == true;
+                if (cancel && (trigger.Holding || trigger.Armed))
                 {
-                    NextStrike = Time.time + tool.RepeatSeconds;
-                    Equipment.Strike();
-                    feedback.AlienCue(MiningTool.SingularityLauncher);
-                    if (Crew.IsGuest) Crew.Request("singularity", 0);
-                    else LaunchSingularity(view.transform.position, view.transform.forward, Inventory,
-                        AlienToolRules.SingularityRadius(Equipment.Tools.Level(MiningTool.SingularityLauncher)));
+                    // Right button: drop a charge (venting the heat), a sweep or a planned tunnel.
+                    trigger.Cancel();
+                    fired = TriggerEvent.Cancel;
                 }
             }
-            bool hitSomething = Physics.Raycast(view.transform.position, view.transform.forward, out var hit,
-                reach, ~0, QueryTriggerInteraction.Ignore);
-            if (holdsTool && (player.MinePressed || player.MineHeld) &&
-                landscape.TryPopMushroom(view.transform.position, view.transform.forward, hitSomething ? hit.distance + .3f : reach))
+            else if (trigger.Holding || trigger.Armed)
             {
+                trigger.Cancel();
+                fired = TriggerEvent.Cancel;
+            }
+            if (fired == TriggerEvent.Cancel) DropHold();
+
+            float toolReach = holdsTool && input != ToolInput.Throw ? HandToolCatalog.Stage(activeTool, activeLevel).Reach : InteractReach;
+            float reach = Mathf.Max(toolReach, InteractReach);
+            bool hitSomething = Physics.Raycast(view.transform.position, view.transform.forward, out var hit,
+                reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore);
+            if (holdsTool && player.MinePressed &&
+                landscape.TryPopMushroom(view.transform.position, view.transform.forward, hitSomething ? hit.distance + .3f : toolReach))
+            {
+                DropToolInput();
                 Notify(UI.Localization.Format("msg.confetti", landscape.ConfettiPops));
                 Equipment.Strike();
                 return;
             }
             if (holdsTool && landscape.TryFindPlant(view.transform.position, view.transform.forward,
-                hitSomething ? hit.distance + .3f : reach, out var plant))
+                hitSomething ? hit.distance + .3f : toolReach, out var plant))
             {
                 AimingAtPlant = true;
-                bool chop = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= NextStrike : player.MinePressed;
-                if (chop && Inventory.Free >= BiomassVolume)
+                // One plant per press with every tool (the continuous tools too).
+                if (player.MinePressed && Inventory.Free >= BiomassVolume)
                 {
-                    NextStrike = Time.time + Mathf.Min(ToolInterval(tool, Equipment.Upgrades), 1);
+                    DropToolInput();
                     if (Crew.IsGuest) Crew.Request("plant", 0, plant);
                     else HarvestPlant(Inventory, plant);
                     Equipment.Strike();
                 }
                 return;
             }
+            bool aimsPlanet = hitSomething && hit.distance <= toolReach && hit.collider.GetComponentInParent<VoxelPlanet>() == planet;
+            var cell = aimsPlanet ? planet.CellAt(hit) : default;
+            if (aimsPlanet)
+            {
+                Target = planet.Data.MaterialAt(cell);
+                ReadTarget(cell, activeTool, activeLevel);
+            }
+            else ClearTarget();
+            if (holdsTool && onPlanet) RunTool(fired, input, activeTool, activeLevel, aimsPlanet, cell, hit.point, hit.normal);
+            else ContinuousState = continuous.State;
             if (!hitSomething) { ResetUnload(); return; }
             if (hit.collider.TryGetComponent(out ElevatorIntake _))
             {
@@ -1175,6 +3004,35 @@ namespace PlanetHarvest.Mining
                 if (AtWorkshop && player.InteractPressed) SetMenu(FieldMenu.Workshop);
                 return;
             }
+            // Model colliders (hall walls, console) are children of the building root that carries the marker.
+            var building = Buildings ? hit.collider.GetComponentInParent<BuildingMarker>() : null;
+            if (building)
+            {
+                // Grid building (plan §4): E uses it (workshop screen, survey, teleporter here; buffer and sorter via the host).
+                if (hit.distance > InteractReach) return;
+                Buildings.Aim(building.Id);
+                if (player.InteractPressed)
+                {
+                    Buildings.Use(building.Id);
+                    Equipment.Select(Equipment.Slot, Inventory);
+                }
+                return;
+            }
+            int precisionRobot = Precision ? Precision.IndexOf(hit.collider) : -1;
+            int sweeper = precisionRobot < 0 && Sweepers ? Sweepers.IndexOf(hit.collider) : -1;
+            if (precisionRobot >= 0 || sweeper >= 0)
+            {
+                // Further precision robots and area sweepers: E starts or stops them like the giant robots.
+                AimedPrecision = precisionRobot;
+                AimedSweeper = sweeper;
+                if (player.InteractPressed)
+                {
+                    if (precisionRobot >= 0) ToggleRobot(RobotFleet.Precision, precisionRobot);
+                    else ToggleRobot(RobotFleet.Sweeper, sweeper);
+                    Equipment.Select(Equipment.Slot, Inventory);
+                }
+                return;
+            }
             if (hit.collider.TryGetComponent(out Machines.DrillRobotMarker marker))
             {
                 if (hit.distance > InteractReach) return;
@@ -1207,7 +3065,8 @@ namespace PlanetHarvest.Mining
                 AimedHopper = Beams.LineOf(hit.collider);
                 if (player.InteractPressed)
                 {
-                    if (AimedHopper != null && AimedHopper.Port <= 0) Notify(UI.Localization.Text("hint.hopperNoPort"));
+                    // A chain feeds a port or a building (buffer store, sorter); only a chain without any target refuses.
+                    if (AimedHopper != null && !AimedHopper.HasTarget) Notify(UI.Localization.Text("hint.hopperNoPort"));
                     else if (Crew.IsGuest) Crew.Request("hopper", 0);
                     else Beams.LoadHopper(Inventory, AimedHopper);
                     Equipment.Select(Equipment.Slot, Inventory);
@@ -1227,27 +3086,493 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
-            if (hit.collider.GetComponentInParent<VoxelPlanet>() != planet) return;
-            var cell = planet.CellAt(hit);
-            Target = planet.Data.MaterialAt(cell);
-            bool strike = tool.RepeatSeconds > 0 ? player.MineHeld && Time.time >= NextStrike : player.MinePressed;
-            if (strike && holdsTool && tool.Action != ToolAction.Singularity && Target != MaterialId.None &&
-                Inventory.Free >= HarvestInventory.CubicMetre)
+            // A tractor mast under the crosshair (HUD: its chain and bottleneck); no allocation.
+            if (!aimsPlanet && hit.distance <= InteractReach && NodeOf(hit.collider, out var mastLine, out int mastNode) && mastNode > 0)
             {
-                NextStrike = Time.time + ToolInterval(tool, Equipment.Upgrades);
-                if (Crew.IsGuest) Crew.Request("cut", 0, cell);
-                else if (!UseTool(Inventory, Equipment.Tools, Equipment.Upgrades, Profile, cell, view.transform.forward, RiderId))
-                    return;
-                Equipment.Strike();
-                feedback.Contact(Target);
-                debris.Burst(hit.point, hit.normal, (hit.point - planet.transform.position).normalized, Target);
-                if (tool.Alien)
+                AimedMast = mastLine;
+                AimedMastNode = mastNode;
+            }
+        }
+
+        // ------------------------------------------------------------------ build panel and build mode objects (plan §3)
+
+        /// <summary>Chain of the tractor mast under the crosshair (HUD chain line), null when none.</summary>
+        public BeamLine AimedMast { get; private set; }
+        /// <summary>Node index of <see cref="AimedMast"/> (1 = first mast), -1 when none.</summary>
+        public int AimedMastNode { get; private set; } = -1;
+        /// <summary>Build choice that comes back when the build panel closes without a choice.</summary>
+        private BuildChoice panelReturn;
+        private readonly RaycastHit[] buildHits = new RaycastHit[32];
+        /// <summary>A node whose foot lies this close to the aimed point counts as aimed (masts are thin).</summary>
+        private const float NodeAimRadius = 1.4f;
+        /// <summary>How close the aim ray must pass a mast's pole to mean that mast (metres).</summary>
+        private const float PoleAimRadius = .45f;
+
+        /// <summary>
+        /// Opens the build panel (V / d-pad up anywhere on foot, key 7 or the build plan tile, R3 during a preview, the
+        /// inventory blueprints): the preview stops while it is open; closing it without a choice brings the previous
+        /// choice back. The hand keeps the tile it held (the build plan never becomes it). Planet only, not while riding.
+        /// </summary>
+        public bool OpenBuildPanel()
+        {
+            if (Location != Station.CrewLocation.Planet || Riding != null || Menu == FieldMenu.Cutscene) return false;
+            if (Equipment && !Player.FieldEquipment.Holdable(Equipment.Current.Kind)) Equipment.ReturnToHeld(Inventory);
+            StopDemolish();
+            panelReturn = Planner.Moving == BuildMove.None ? Planner.Active : BuildChoice.None;
+            Planner.Cancel();
+            SetMenu(FieldMenu.Build);
+            Planner.Input.Sync(true);
+            return true;
+        }
+
+        /// <summary>Closes the build panel; <paramref name="restore"/> brings back the preview that ran before it opened.</summary>
+        public void CloseBuildPanel(bool restore)
+        {
+            if (Menu != FieldMenu.Build) return;
+            SetMenu(FieldMenu.Closed);
+            var previous = panelReturn;
+            panelReturn = BuildChoice.None;
+            if (restore && previous != BuildChoice.None) Planner.Select(previous);
+        }
+
+        /// <summary>
+        /// Build panel entry chosen: an available entry closes the panel and starts its preview (nothing is charged before
+        /// the confirmation); a locked one names its reason and the panel stays open. Returns true when the preview runs.
+        /// The same rule serves a hotbar pin (field, no menu open) and the inventory blueprint cards (the inventory closes
+        /// when the preview starts); both only on foot on the planet.
+        /// </summary>
+        public bool ChooseBuilding(global::PlanetHarvest.Buildings.BuildingEntry entry)
+        {
+            if (entry == null) return false;
+            if (Menu != FieldMenu.Build &&
+                ((Menu != FieldMenu.Closed && Menu != FieldMenu.Inventory) || Location != Station.CrewLocation.Planet || Riding != null))
+                return false;
+            var choice = BuildChoices.ForEntry(entry);
+            if (choice == BuildChoice.None)
+            {
+                Notify(UI.Localization.Text("panel.displayOnly"));
+                return false;
+            }
+            string problem = Buildings.Problem(entry, out object argument);
+            if (problem != null)
+            {
+                Notify(UI.Localization.Format(problem, argument));
+                return false;
+            }
+            panelReturn = BuildChoice.None;
+            SetMenu(FieldMenu.Closed);
+            bool selected = Planner.Select(choice);
+            // The hover node card builds Mk IV; hopper and mast step back below it (#197).
+            if (selected && choice == BuildChoice.Beam) Planner.ChooseHover(entry.Id == "hovernode");
+            return selected;
+        }
+
+        /// <summary>
+        /// Upgrades a vehicle at a workshop building (workshop screen): the same stage rules as the station bank, checked
+        /// where the player stands. A guest sends "vehicle_upgrade" with the level it saw (the host decides).
+        /// </summary>
+        public bool UpgradeVehicleAtWorkshop(VehicleKind kind)
+        {
+            if ((uint)kind >= (uint)VehicleBay.Count) return false;
+            int level = Vehicles.Level(kind);
+            if (Crew.IsGuest) { Crew.Request("vehicle_upgrade", (int)kind, new Vector3Int(level, 0, 0)); return true; }
+            bool atShop = StandsAtWorkshop(Location, CrewPosition);
+            if (Vehicles.TryUpgrade(kind, Elevator.Freight, atShop, level))
+            {
+                Notify(VehicleStageText(kind, Vehicles.Level(kind)));
+                return true;
+            }
+            string refused = atShop ? VehicleUpgradeRefusal(Vehicles, kind, Elevator.Freight) : UI.Localization.Text("workshop.notHere");
+            if (refused != null) Notify(refused);
+            return false;
+        }
+
+        /// <summary>
+        /// M / T in the build mode on the object under the crosshair (plan §3.1): move (grid building, hopper or mast,
+        /// robot) or upgrade (grid building level, beam node tier). N ends the preview and starts the demolish mode
+        /// (plan §7), where the aimed object is marked before LMB removes it. Returns true when a key was used.
+        /// </summary>
+        private bool UseBuildObject()
+        {
+            var input = Planner.Input;
+            bool move = input.Move, remove = input.Remove, upgrade = input.Upgrade;
+            if (!move && !remove && !upgrade) return false;
+            if (remove)
+            {
+                StartDemolish();
+                return true;
+            }
+            if (!AimBuildObject(out int building, out var line, out int node, out var fleet, out int robot, out int module))
+            {
+                Notify(UI.Localization.Text("panel.nothingAimed"));
+                return true;
+            }
+            if (module > 0)
+            {
+                // Construction parts (plan §6) are neither moved nor upgraded.
+                Notify(UI.Localization.Text(move ? "panel.nothingAimed" : "panel.noUpgrade"));
+                return true;
+            }
+            if (building > 0)
+            {
+                if (move) Planner.BeginMoveBuilding(building);
+                else Buildings.TryUpgrade(building);
+                return true;
+            }
+            if (line != null)
+            {
+                if (move) Planner.BeginMoveNode(line, node);
+                else UpgradeBeamNode(line, node);
+                return true;
+            }
+            if (move) Planner.BeginMoveRobot(fleet, robot);
+            else Notify(UI.Localization.Text("panel.noUpgrade"));
+            return true;
+        }
+
+        /// <summary>
+        /// Object of the build mode under the crosshair within build reach: a grid building, a construction module, a beam
+        /// node (hopper 0, masts by collider or by their foot near the aimed point) or a robot. Skips the preview ghost. Only
+        /// on a key press.
+        /// </summary>
+        private bool AimBuildObject(out int building, out BeamLine line, out int node, out RobotFleet fleet, out int robot,
+            out int module)
+        {
+            building = 0;
+            line = null;
+            node = -1;
+            fleet = RobotFleet.Drill;
+            robot = -1;
+            module = 0;
+            bool hitSomething = BuildHit(out var hit);
+            if (hitSomething && ClassifyBuildHit(hit, out building, out line, out node, out fleet, out robot, out module)) return true;
+            // Masts have no collider: the crosshair on the pole itself counts as well.
+            return NodeOnRay(view.transform.position, view.transform.forward, hitSomething ? hit.distance : BuildReach, out line, out node);
+        }
+
+        /// <summary>Nearest collider under the crosshair within build reach (the preview ghost is skipped). No allocation.</summary>
+        private bool BuildHit(out RaycastHit hit)
+        {
+            var eye = view.transform;
+            int count = Physics.RaycastNonAlloc(eye.position, eye.forward, buildHits, BuildReach, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore);
+            var ghost = Planner.GhostRoot;
+            hit = default;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                if (ghost && buildHits[i].collider.transform.IsChildOf(ghost)) continue;
+                if (buildHits[i].distance >= nearest) continue;
+                nearest = buildHits[i].distance;
+                hit = buildHits[i];
+            }
+            return nearest != float.MaxValue;
+        }
+
+        /// <summary>Which build object a hit belongs to (see <see cref="AimBuildObject"/>).</summary>
+        private bool ClassifyBuildHit(RaycastHit hit, out int building, out BeamLine line, out int node, out RobotFleet fleet,
+            out int robot, out int module)
+        {
+            building = 0;
+            line = null;
+            node = -1;
+            fleet = RobotFleet.Drill;
+            robot = -1;
+            module = 0;
+            var collider = hit.collider;
+            var marker = collider.GetComponentInParent<BuildingMarker>();
+            if (Buildings && marker && Buildings.Hint(marker.Id).Valid) { building = marker.Id; return true; }
+            module = Modules ? Modules.ModuleOf(collider) : 0;
+            if (module > 0) return true;
+            int index = Precision ? Precision.IndexOf(collider) : -1;
+            if (index >= 0) { fleet = RobotFleet.Precision; robot = index; return true; }
+            index = Sweepers ? Sweepers.IndexOf(collider) : -1;
+            if (index >= 0) { fleet = RobotFleet.Sweeper; robot = index; return true; }
+            index = Fleet ? Fleet.IndexOf(collider) : -1;
+            if (index >= 0) { fleet = RobotFleet.Giant; robot = index; return true; }
+            if (collider.GetComponentInParent<Machines.DrillRobotMarker>()) { fleet = RobotFleet.Drill; robot = 0; return true; }
+            if (NodeOf(collider, out line, out node)) return true;
+            return NodeNear(hit.point, out line, out node);
+        }
+
+        /// <summary>Beam node whose scene object carries the collider (hopper or a mast model with colliders).</summary>
+        private bool NodeOf(Collider collider, out BeamLine line, out int node)
+        {
+            line = null;
+            node = -1;
+            if (!Beams || !collider) return false;
+            var lines = Beams.Lines;
+            var t = collider.transform;
+            for (int l = 0; l < lines.Count; l++)
+            {
+                var roots = lines[l].NodeRoots;
+                for (int n = 0; n < roots.Count; n++)
                 {
-                    var active = Equipment.Tools.Active;
-                    feedback.AlienCue(active);
-                    if (tool.Action == ToolAction.Excavate)
-                        alienFx.Cut(active, Equipment.Tools.Level(active), hit.point, view.transform.forward, view.transform.position);
+                    if (!roots[n] || !t.IsChildOf(roots[n])) continue;
+                    line = lines[l];
+                    node = n;
+                    return true;
                 }
+            }
+            return false;
+        }
+
+        /// <summary>Beam node whose foot lies within <see cref="NodeAimRadius"/> of an aimed world point.</summary>
+        private bool NodeNear(Vector3 world, out BeamLine line, out int node)
+        {
+            line = null;
+            node = -1;
+            if (!Beams) return false;
+            var lines = Beams.Lines;
+            float best = NodeAimRadius;
+            for (int l = 0; l < lines.Count; l++)
+                for (int n = 0; n < lines[l].NodeCount; n++)
+                {
+                    float distance = Vector3.Distance(planet.transform.TransformPoint(lines[l].NodeLocal(n)), world);
+                    if (distance >= best) continue;
+                    best = distance;
+                    line = lines[l];
+                    node = n;
+                }
+            return line != null;
+        }
+
+        /// <summary>
+        /// Beam node whose pole (foot to emitter) the aim ray passes within <see cref="PoleAimRadius"/> before
+        /// <paramref name="maxDistance"/>; the nearest one along the ray wins. Masts carry no collider, so the ray
+        /// test stands in for one. No allocation.
+        /// </summary>
+        private bool NodeOnRay(Vector3 origin, Vector3 direction, float maxDistance, out BeamLine line, out int node)
+        {
+            line = null;
+            node = -1;
+            if (!Beams) return false;
+            var lines = Beams.Lines;
+            float best = maxDistance;
+            for (int l = 0; l < lines.Count; l++)
+                for (int n = 0; n < lines[l].NodeCount; n++)
+                {
+                    Vector3 foot = planet.transform.TransformPoint(lines[l].NodeLocal(n));
+                    Vector3 pole = Beams.Orb(lines[l], n) - foot;
+                    // Closest approach of the ray and the pole segment.
+                    Vector3 w = origin - foot;
+                    float a = Vector3.Dot(pole, pole), b = Vector3.Dot(pole, direction), c = Vector3.Dot(pole, w), d = Vector3.Dot(direction, w);
+                    float denominator = a - b * b;
+                    float s = denominator > 1e-5f ? Mathf.Clamp01((c - b * d) / denominator) : 0;
+                    float along = Vector3.Dot(foot + pole * s - origin, direction);
+                    if (along <= 0 || along >= best) continue;
+                    if ((origin + direction * along - (foot + pole * s)).sqrMagnitude > PoleAimRadius * PoleAimRadius) continue;
+                    best = along;
+                    line = lines[l];
+                    node = n;
+                }
+            return line != null;
+        }
+
+        /// <summary>Drops every running hold of the hand tools (menus, build mode, a missed frame, tool switch).</summary>
+        private void DropToolInput()
+        {
+            trigger.Cancel();
+            DropHold();
+        }
+
+        private void DropHold()
+        {
+            continuous.Release();
+            ContinuousState = continuous.State;
+            charge.Vent();
+            sweepHasStart = false;
+            shotPointCount = 0;
+        }
+
+        /// <summary>Multi grab: marks the aimed cell as a plug while charging; the HUD counts the extra targets.</summary>
+        private void MarkGrab(int level, Vector3Int cell)
+        {
+            if (!AlienToolRules.AddGrabTarget(shotPoints, ref shotPointCount, cell, AlienToolRules.GrabSpacing(level))) return;
+            if (shotPointCount > 1) Notify(UI.Localization.Format("tool.grabMarked", shotPointCount, AlienToolRules.MaxGrabTargets));
+        }
+
+        /// <summary>One frame of the equipped hand tool after the trigger rule (local player; host/solo cut at once).</summary>
+        private void RunTool(TriggerEvent fired, ToolInput input, MiningTool tool, int level, bool aimsPlanet, Vector3Int cell,
+            Vector3 point, Vector3 normal)
+        {
+            float now = Time.time;
+            var values = HandToolCatalog.Stage(tool, level);
+            Vector3 forward = view.transform.forward;
+            switch (input)
+            {
+                case ToolInput.Continuous:
+                    RunContinuous(fired, aimsPlanet, cell, point, normal);
+                    return;
+                case ToolInput.Throw:
+                    if (fired != TriggerEvent.Fire) return;
+                    if (Crew.IsGuest)
+                    {
+                        // The host checks recharge and detonator with the same rules.
+                        if (!values.Has(ToolFeature.Detonator) && !cooldowns.TryUse(tool, level, now)) return;
+                        Crew.Request("singularity", 0);
+                    }
+                    else if (!UseSingularity(Inventory, Equipment.Tools, cooldowns, now, 0, view.transform.position, forward)) return;
+                    Equipment.Strike();
+                    feedback.AlienCue(MiningTool.SingularityLauncher);
+                    return;
+                case ToolInput.Charge:
+                    if (fired == TriggerEvent.Begin && charge.Locked(now))
+                    {
+                        trigger.Cancel();
+                        Notify(UI.Localization.Text("tool.overheated"));
+                        return;
+                    }
+                    if (fired == TriggerEvent.Begin && Crew.IsGuest) Crew.Request("charge", 0);
+                    if (fired == TriggerEvent.Begin) shotPointCount = 0;
+                    if (fired == TriggerEvent.Begin || fired == TriggerEvent.Hold)
+                    {
+                        if (!charge.Charge(Time.deltaTime, values.ChargeSeconds, now, tool == MiningTool.PlasmaDrill))
+                        {
+                            trigger.Cancel();
+                            Notify(UI.Localization.Text("tool.overheat"));
+                            return;
+                        }
+                        // Multi grab (grapple stage 3): every spot aimed at while charging becomes a plug, up to three.
+                        if (tool == MiningTool.GravityGrapple && values.Has(ToolFeature.MultiGrab) && aimsPlanet && Target != MaterialId.None)
+                            MarkGrab(level, cell);
+                        return;
+                    }
+                    if (fired != TriggerEvent.Fire) return;
+                    float heat = charge.Release(values.Has(ToolFeature.ResidualHeat) ? HandToolCatalog.ResidualHeat : 0);
+                    if (tool == MiningTool.GravityGrapple && heat < 1)
+                    {
+                        shotPointCount = 0;
+                        Notify(UI.Localization.Text("tool.notCharged"));
+                        return;
+                    }
+                    Strike(tool, level, aimsPlanet, cell, point, normal, forward, new ToolShot
+                    {
+                        Heat = heat, Length = -1, Points = shotPoints, PointCount = shotPointCount, Eye = view.transform.position,
+                        HasEye = true
+                    });
+                    shotPointCount = 0;
+                    return;
+                case ToolInput.Sweep:
+                    if (fired == TriggerEvent.Begin)
+                    {
+                        sweepHasStart = aimsPlanet;
+                        sweepStart = cell;
+                        shotPointCount = 0;
+                        return;
+                    }
+                    if (fired == TriggerEvent.Hold)
+                    {
+                        // Arc strike (lash stage 3): the aim while held bends the trench (same rule as the host's check).
+                        if (sweepHasStart && aimsPlanet && values.Has(ToolFeature.ArcStrike))
+                            AlienToolRules.AddArcPoint(level, sweepStart, shotPoints, ref shotPointCount, cell);
+                        return;
+                    }
+                    if (fired != TriggerEvent.Fire) return;
+                    var shot = ToolShot.Plain;
+                    if (sweepHasStart && aimsPlanet)
+                    {
+                        shot.HasStart = true;
+                        shot.Start = sweepStart;
+                        shot.Points = shotPoints;
+                        shot.PointCount = shotPointCount;
+                    }
+                    else if (sweepHasStart)
+                    {
+                        // Released into the air: a straight trench from where the sweep began.
+                        aimsPlanet = true;
+                        cell = sweepStart;
+                        point = planet.transform.TransformPoint(AlienToolRules.Centre(sweepStart));
+                        normal = -forward;
+                    }
+                    sweepHasStart = false;
+                    Strike(tool, level, aimsPlanet, cell, point, normal, forward, shot);
+                    return;
+                case ToolInput.Plan:
+                    if (fired == TriggerEvent.Begin)
+                    {
+                        if (!aimsPlanet || Target == MaterialId.None) { trigger.Cancel(); return; }
+                        planContact = cell;
+                        planAxis = forward;
+                        Notify(UI.Localization.Text("tool.planArmed"));
+                        return;
+                    }
+                    if (fired != TriggerEvent.Fire) return;
+                    // Length: how far the confirming aim lies along the planned axis (at least the shortest tunnel);
+                    // confirming into the air plans the stage's full length.
+                    Vector3 localAxis = planet.transform.InverseTransformDirection(planAxis).normalized;
+                    float length = aimsPlanet
+                        ? Mathf.Max(HandToolCatalog.PlanMinLength,
+                            Vector3.Dot(planet.transform.InverseTransformPoint(point) - AlienToolRules.Centre(planContact), localAxis))
+                        : -1;
+                    Vector3 start = planet.transform.TransformPoint(AlienToolRules.Centre(planContact));
+                    Strike(tool, level, true, planContact, start, -planAxis, planAxis, new ToolShot { Heat = 1, Length = length });
+                    return;
+                default:
+                    if (fired != TriggerEvent.Fire) return;
+                    Strike(tool, level, aimsPlanet, cell, point, normal, forward, ToolShot.Plain);
+                    return;
+            }
+        }
+
+        /// <summary>One use of a non-continuous tool at the aimed cell: recharge, host/solo cut or guest intent, feedback.</summary>
+        private void Strike(MiningTool tool, int level, bool aimsPlanet, Vector3Int cell, Vector3 point, Vector3 normal, Vector3 forward,
+            ToolShot shot)
+        {
+            if (!aimsPlanet) return;
+            var material = planet.Data.MaterialAt(cell);
+            if (material == MaterialId.None) return;
+            // Room for the aimed material (ore may still fit the ore compartment when the bulk part is full).
+            if (Inventory.FreeFor(material) < HarvestInventory.CubicMetre) { Notify(UI.Localization.Text("hint.packFull")); return; }
+            if (!cooldowns.TryUse(tool, level, Time.time)) return;
+            if (Crew.IsGuest)
+                Crew.RequestTool(cell, HandToolCatalog.Input(tool) == ToolInput.Plan ? shot.Length : shot.Heat, shot.HasStart, shot.Start,
+                    planet.transform.InverseTransformDirection(forward), shot.Points, shot.PointCount);
+            else if (!UseTool(Inventory, Equipment.Tools, Profile, cell, forward, RiderId, shot)) return;
+            Equipment.Strike();
+            feedback.Contact(material);
+            debris.Burst(point, normal, (point - planet.transform.position).normalized, material);
+            if (MiningTools.Spec(tool).Alien)
+            {
+                feedback.AlienCue(tool);
+                if (MiningTools.Spec(tool).Action == ToolAction.Excavate) alienFx.Cut(tool, level, point, forward, view.transform.position);
+            }
+        }
+
+        /// <summary>Suction trunk and twin rotor: cut while held (host/solo), the guest streams "suck" intents.</summary>
+        private void RunContinuous(TriggerEvent fired, bool aimsPlanet, Vector3Int cell, Vector3 point, Vector3 normal)
+        {
+            if (fired == TriggerEvent.Release || fired == TriggerEvent.Cancel)
+            {
+                continuous.Release();
+                ContinuousState = continuous.State;
+                return;
+            }
+            if (fired != TriggerEvent.Begin && fired != TriggerEvent.Hold)
+            {
+                ContinuousState = continuous.State;
+                return;
+            }
+            if (Crew.IsGuest)
+            {
+                if (Time.unscaledTime >= nextSuck)
+                {
+                    nextSuck = Time.unscaledTime + .1f;
+                    Crew.Request("suck", aimsPlanet ? 1 : 0, cell);
+                }
+                ContinuousState = Inventory.FreeForOre < HarvestInventory.CubicMetre ? ContinuousState.PackFull
+                    : !aimsPlanet ? ContinuousState.NoTarget : TargetLocked ? ContinuousState.Locked : ContinuousState.Cutting;
+                return;
+            }
+            Vector3 up = RadialGravity.Up(transform.position, planet.transform.position);
+            ContinuousState = StepContinuous(continuous, Inventory, Equipment.Tools, Profile, view.transform.position,
+                view.transform.forward, transform.position - up * 1.1f, aimsPlanet, cell, Time.deltaTime);
+            if (continuousCells.Count > 0 && Time.time >= nextContinuousFx && aimsPlanet)
+            {
+                nextContinuousFx = Time.time + .2f;
+                Equipment.Strike();
+                var material = Target != MaterialId.None ? Target : MaterialId.Stone;
+                feedback.Contact(material);
+                debris.Burst(point, normal, (point - planet.transform.position).normalized, material);
             }
         }
     }

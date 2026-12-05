@@ -1,8 +1,17 @@
 # Balancing-Modell der Kampagne (Paket 1)
 
+> **Maßgeblich (B-21, 05.12.2026):** Das gebaute Spiel ist die Küstenwelt mit **r 340 m** (Abschnitt „Küstenwelt r 340 m“
+> unten). Die Abschnitte zu r 120 m (Paket 1) und r 150 m (Umstellung 03.12.) sind **historische Modellstände** und
+> bleiben nur als Vergleich stehen.
+
 Code: `Assets/_Game/Progression/Balancing/CampaignModel.cs`, Test: `Tests/EditMode/CampaignModelTests.cs`
 (schreibt `KAMPAGNE_TABELLE.md` und `KAMPAGNE_RADIEN.csv` neu, wenn `PLANET_HARVEST_BALANCING_REPORT` auf diesen
 Ordner zeigt).
+
+**Umstellung 03.12.2026 (Progression):** Das Modell rechnet den Abbau nicht mehr als kostenlos. Ausrüstung je Akt,
+Stufentabellen, Meilensteine, Rechenbeispiele und die neuen Ergebnisse stehen in `PROGRESSION.md`; die Sackgassen-
+Prüfung in `GEOLOGIE.md`. Die Ergebnistabellen weiter unten sind **vor der Umstellung gerechnet** und bleiben als
+Vergleich stehen.
 
 ## Rechenweg
 
@@ -10,15 +19,23 @@ Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 
 - **Volumen** = Mindestmengen der Aufträge × (1 + Abraum) + Räumungsanteil × Planetenvolumen; der letzte Akt räumt
   den Rest bis 99,5 % (Finale).
-- **Durchsatz** = min(Rucksäcke + Ketten × 120 m³/min + Großmaschinen, Kabinenleistung des Akts,
-  Terrain-Budget 20 000 m³/min). Rucksack-Rundlauf = Kapazität / (2 × Weg / Tempo + 2,85 s Abladen und Abbau) –
-  Abbau selbst ist nie der Engpass (`DURCHSATZ.md`).
+- **Durchsatz** = min(Rucksäcke + Ketten × 120 m³/min + Großmaschinen, Kabinenleistung des Akts) + Orbit-direkt,
+  begrenzt durch das Terrain-Budget.
+- **Rucksack-Rundlauf (neu)** = Kapazität / (Kapazität / Rohrate des Werkzeugs + 2 × Weg / Tempo + 1,55 s Abladen).
+  Mit Rucksack-Uplink U: Rohrate R, wenn der Uplink mithält, sonst das Bessere aus „stehen“ (U) und „pendeln“
+  (R·C / (C + (R − U)·T)). Vor der Umstellung: Kapazität / (2 × Weg / Tempo + 2,85 s), weil „zwei Schläge den
+  Rucksack füllen“. **„Abbau ist nie der Engpass“ gilt nicht mehr:** früh begrenzt der Abbau (nah) bzw. der Weg (fern),
+  in der Mitte Abbau, Weg und Uplink, in den Akten 3–4 die Kabine.
 - **Suchen/Bauen**: geschätzte Minuten je Akt (neue Vorkommen finden, Höhlen/Reservoire freilegen, Ketten und
   Maschinen bauen und umsetzen); Wege und Suchzeit wachsen linear mit dem Radius.
 - **Mehrere Spieler**: Rucksäcke × Spielerzahl; Suchen/Bauen ÷ (1 + 0,5 × weitere Spieler); Maschinenleistung
-  × (1 + 0,5 × weitere Spieler); Kabine und Terrain-Budget bleiben gemeinsam.
-- **Meilensteine**: erstes Upgrade = Einführung 9 min + Landevertrag (50 m³, 90 Credits) + Weg zur Bank 2 min;
-  erste größere Maschine = Bohrroboter nach Auftrag 4 für 150 Credits.
+  × (1 + 0,5 × weitere Spieler); Kabine und Terrain-Budget bleiben gemeinsam. „Zu viert“ ist eine Modellrechnung;
+  das Spiel hat Host + einen Gast.
+- **Meilensteine (neu)**: erster Kauf = Handbohrer Stufe 1 (15 Cr) nach dem ersten Erdcontainer (20 m³, 20 Cr, beides aus
+  dem Auftrags-Asset gelesen) + 3 s Kabine + 1 min Station, in aktiven Minuten; erste größere Maschine = Bohrroboter
+  nach Auftrag 3 für 80 Cr; dazu erste gesperrte Schicht, Saugrüssel, Uplink U1, H3, Rampe, Tagebau, H4, Finale
+  (`PROGRESSION.md`, Abschnitt 3). Vor der Umstellung: Einführung 9 min + Landevertrag (50 m³, 90 Credits, feste
+  Konstanten, die nicht mehr zum Asset passten) + 2 min Bank; Bohrroboter nach Auftrag 4 bzw. 1.
 
 ## Annahmen, die im Spieltest geprüft werden müssen
 
@@ -30,9 +47,13 @@ Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 | Terrain-Budget | 20 000 m³/min ≈ 333 Zellen/s | Messung in QA-006 |
 | Räumung Akt 5 | 25 % des Planeten | Rest im Akt 6 |
 
-## Ergebnis
+## Ergebnis (historisch: gerechnet vor der Umstellung, kleine Testwelten)
 
-Gewählt wird der kleinste Kandidat, mit dem die Solo-Kampagne mindestens 15 h dauert: **r = 120 m**
+Nach der Umstellung [Sim, von Hand mit den Modellformeln, Test nicht gelaufen]: `Default()` ergibt bei r 150 m
+≈ 27,4 h solo und ≈ 19 h zu viert, bei r 160 m ≈ 31,1 h; der Test `ChosenRadiusIsTheLargestCandidateInsideTheThirtyHourCorridor`
+wählt damit weiter r 150 m. `CampaignModelTests.WritesTheBalancingTableOnRequest` schreibt die neuen Tabellen.
+
+Damals gewählt (vor der Umstellung, historisch): der kleinste Kandidat, mit dem die Solo-Kampagne mindestens 15 h dauert: **r = 120 m**
 (7,24 Mio. m³, 15,7-fach). 144 m läge bei 26 h, 160 m mit 32,7 h über dem Zielkorridor 15–30 h.
 
 | Radius m | solo h | zu viert h |
@@ -88,6 +109,13 @@ Neu gegenüber `Default()`:
   gebackene Welt die ersten Adern an die Basis legt und Fernwerkzeuge Vorkommen aus 9–18 m erreichen. **Annahme für den
   Spieltest.**
 - Räumungsanteile 0 / 0,005 % / 0,05 % / 0,2 % / 3 % des Planeten in den Akten 1–5, Akt 6 räumt den Rest bis 99,5 %.
+
+**Nach der Umstellung (03.12.2026) [Sim]:** 22,6 h solo, 15,1 h zu viert (Leviathan wie geplant); mit dem gemessenen
+Leviathan-Durchsatz aus QA-008 (245 000 statt 450 000 m³/min) 27,4 h solo, 19,4 h zu viert. Erster Kauf nach 2,0 min
+aktiv, Bohrroboter (ab Auftrag 3) nach 60 min. Akttabelle, Ausrüstung je Akt und Abweichungen vom Plan:
+`PROGRESSION.md`, Abschnitte 3, 5, 7 und 9. Bewegung in den Akten 2–6 jetzt HoverBike 10,4 m/s (vorher 9,6 m/s).
+
+Die folgende Tabelle ist **vor der Umstellung** gerechnet:
 
 Radius 340 m · Planetenvolumen 171.600.000 m³ · 1 Spieler · **22,9 h**
 

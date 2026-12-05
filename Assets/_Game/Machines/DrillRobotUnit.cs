@@ -10,15 +10,17 @@ using UnityEngine;
 namespace PlanetHarvest.Machines
 {
     /// <summary>
-    /// Scene side of the drill robot: placement, work-area preview, walking and drilling animation, status light
-    /// and unloading into a nearby beam hopper. The host simulates; a guest only shows the replicated state.
+    /// Scene side of the first precision robot (the former drill robot, the single <c>robot</c> entry of the save):
+    /// placement, work-area preview, walking and drilling animation, status light and unloading into a nearby beam hopper.
+    /// It cuts the cells of its work area directly (<see cref="PrecisionCutter"/>), honouring the material filter, the
+    /// layer hardness and the protected ground. The host simulates; a guest only shows the replicated state.
+    /// Further precision robots run in a <see cref="GiantRobotFleet"/> with the precision spec.
     /// </summary>
     public sealed class DrillRobotUnit : MonoBehaviour
     {
         private static readonly int TintId = Shader.PropertyToID("_Tint");
         private static readonly Color Orange = new Color(.98f, .6f, .16f), Graphite = new Color(.17f, .24f, .27f),
             Mint = new Color(.38f, .84f, .68f), Violet = new Color(.62f, .38f, .95f);
-        private readonly List<Vector3Int> cut = new List<Vector3Int>(128);
         private readonly List<GameObject> outline = new List<GameObject>();
         private readonly Transform[] legs = new Transform[4];
         private VoxelPlanet planet;
@@ -28,7 +30,8 @@ namespace PlanetHarvest.Machines
         private Func<Vector3, bool> nearBase;
         private Planets.Placement.PlanetPlacement placement;
         private readonly Vector3[] areaCorners = new Vector3[8];
-        private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> robotRule;
+        private readonly Vector3[] outlineCorners = new Vector3[8];
+        private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> robotRule, moveRule;
         private Material finish;
         private MaterialPropertyBlock tint;
         private Transform body, drillHead;
@@ -39,11 +42,42 @@ namespace PlanetHarvest.Machines
         private ModelLibrary models;
         private MiningDebris dust;
         private int dustStrokes;
+        private float nextTakerCheck;
+        private Vector3 takerAt;
+        private Func<MaterialId, bool> takes;
+        private PrecisionCutter precision;
+        private int plannedWidth, plannedLength, plannedDepth, plannedFilter;
 
         public RobotSettings Settings { get; private set; }
         public DrillRobot Robot { get; private set; }
         public bool Replica { get; set; }
         public bool Unlocked => wallet.CompletedContracts >= Settings.UnlockAfterContracts;
+        /// <summary>Further takers next to the beam hoppers (buffer store …); null = beam hoppers only.</summary>
+        public IRobotTaker ExtraTaker { get; set; }
+
+        /// <summary>Precision robot type with the tuning of <see cref="Settings"/> (<see cref="RobotCatalog.From"/>).</summary>
+        public RobotSpec Spec { get; private set; }
+        /// <summary>Robot depot level 0–2, set from outside (limits and hardness); 0 = no depot (behaviour before depots).</summary>
+        public int DepotLevel { get; set; }
+        /// <summary>Shared reservation of all robot work areas; null = no overlap check (tests, before wiring).</summary>
+        public WorkAreaLedger Ledger { get; set; }
+        /// <summary>Further precision robots placed elsewhere (the precision fleet), counted against the limit; null = none.</summary>
+        public Func<int> OthersPlaced { get; set; }
+        /// <summary>Most precision robots at the current depot level (this one included).</summary>
+        public int Limit => Spec.LimitAt(DepotLevel);
+        /// <summary>Hardness the robot cuts now: depot stage 2 adds a class within the contract floors (decision #143).</summary>
+        public int Hardness => Spec.HardnessAt(DepotLevel, wallet != null ? wallet.CompletedContracts : 0);
+        /// <summary>Work area and filter of the next placement (preview, build panel).</summary>
+        public int PlannedWidth => plannedWidth;
+        public int PlannedLength => plannedLength;
+        public int PlannedDepth => plannedDepth;
+        public int PlannedFilter => plannedFilter;
+
+        /// <summary>World stand of a robot whose work area snaps to <paramref name="centre"/> (preview: unload range circle).</summary>
+        public Vector3 StandPoint(Vector3Int centre) => planet.transform.TransformPoint(RobotWorkArea.StandOf(centre));
+
+        /// <summary>World stand of the placed robot; unloading is measured from here. Undefined while not placed.</summary>
+        public Vector3 StandPoint() => Robot.Placed ? StandPoint(Robot.Area.Centre) : body.position;
 
         public void Initialize(VoxelPlanet planet, EarthFreight wallet, BeamNetwork beams, RobotSettings settings,
             Predicate<Vector3Int> foundation, Func<Vector3, bool> nearBase, Planets.Placement.PlanetPlacement placement,
@@ -51,6 +85,7 @@ namespace PlanetHarvest.Machines
         {
             this.placement = placement ?? throw new ArgumentNullException(nameof(placement));
             robotRule = RobotRule;
+            moveRule = MoveRule;
             this.models = models;
             this.planet = planet;
             this.wallet = wallet;
@@ -58,7 +93,20 @@ namespace PlanetHarvest.Machines
             this.foundation = foundation;
             this.nearBase = nearBase;
             Settings = settings ? settings : throw new MissingReferenceException("Bohrroboter-Einstellungen fehlen.");
-            Robot = new DrillRobot(settings.HopperCubicMetres, settings.StrokeSeconds, foundation);
+            Spec = RobotCatalog.From(settings);
+            plannedWidth = settings.Width;
+            plannedLength = settings.Length;
+            plannedDepth = settings.Depth;
+            plannedFilter = MaterialFilter.All;
+            Robot = new DrillRobot(settings.HopperCubicMetres, settings.StrokeSeconds, foundation)
+            {
+                StrokeCells = settings.StrokeCubicMetres,
+                Materials = cell => this.planet.Data.MaterialAt(cell)
+            };
+            precision = new PrecisionCutter(Robot, planet.Data, planet.Strata)
+            {
+                Removed = cell => this.planet.Changed(cell, true)
+            };
             finish = FieldProps.Finish();
             tint = new MaterialPropertyBlock();
             BuildBody();
@@ -67,23 +115,63 @@ namespace PlanetHarvest.Machines
             dust.Prepare(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
         }
 
+        /// <summary>Work area of the default size (<see cref="Settings"/>) at a cell; loading uses it for saves without a size.</summary>
         public RobotWorkArea AreaAt(Vector3Int centre) => new RobotWorkArea(centre, Settings.Width, Settings.Length, Settings.Depth);
 
-        private Planets.Placement.PlacementResult RobotRule(Planets.Placement.PlacementResult result)
+        /// <summary>Work area of the next placement (<see cref="Choose"/>) at a cell.</summary>
+        public RobotWorkArea PlannedAreaAt(Vector3Int centre) => new RobotWorkArea(centre, plannedWidth, plannedLength, plannedDepth);
+
+        /// <summary>
+        /// Chooses work area and material filter of the next placement. Sizes snap to the catalog options
+        /// (<see cref="RobotSpec.Clamp"/>; the default size of the asset always counts), an invalid filter becomes 0.
+        /// </summary>
+        public void Choose(int width, int length, int depth, int filter)
         {
-            if (!Unlocked) return result.Reject("place.locked");
-            if (Robot.Placed) return result.Reject("place.robotExists");
+            if (!Spec.IsValidArea(width, length, depth)) Spec.Clamp(ref width, ref length, ref depth);
+            plannedWidth = width;
+            plannedLength = length;
+            plannedDepth = depth;
+            plannedFilter = Spec.IsValidFilter(filter) ? filter : MaterialFilter.All;
+        }
+
+        private Planets.Placement.PlacementResult RobotRule(Planets.Placement.PlacementResult result) => Check(result, false);
+
+        private Planets.Placement.PlacementResult MoveRule(Planets.Placement.PlacementResult result) => Check(result, true);
+
+        /// <summary>Rules of a new robot (unlock, one unit robot, limit) or of moving the placed one, then area and reservation.</summary>
+        private Planets.Placement.PlacementResult Check(Planets.Placement.PlacementResult result, bool moving)
+        {
+            if (moving)
+            {
+                if (!Robot.Placed) return result.Reject("place.blocked");
+            }
+            else
+            {
+                if (!Unlocked) return result.Reject("place.locked");
+                if (Robot.Placed) return result.Reject("place.robotExists");
+                if (OthersPlaced != null && OthersPlaced() + 1 > Limit) return result.Reject("place.limit", Limit);
+            }
             if (nearBase(result.Pose.position)) return result.Reject("place.robotBase");
+            var cell = AreaCell(result.Pose.position);
+            var area = moving ? new RobotWorkArea(cell, Robot.Area.Width, Robot.Area.Length, Robot.Area.Depth) : PlannedAreaAt(cell);
             // The whole work area stays clear of the elevator platform, bridge, pad and protected ground: the robot
             // walks over its area and must never climb onto the bridge or dig under the base.
-            AreaCorners(AreaCell(result.Pose.position), areaCorners);
+            if (!AreaClear(area)) return result.Reject("place.robotBase");
+            if (Ledger != null && Ledger.Overlaps(area, Robot)) return result.Reject("place.areaTaken");
+            return result;
+        }
+
+        /// <summary>True if no top corner of the area stands on kept or protected ground or near the base.</summary>
+        private bool AreaClear(RobotWorkArea area)
+        {
+            Corners(area, areaCorners);
             for (int i = 0; i < 4; i++)
             {
                 Vector3 up = (areaCorners[i] - planet.transform.position).normalized;
                 Vector3 ground = areaCorners[i] - up * (RobotWorkArea.Above + .5f);
-                if (placement.IsKept(ground) || placement.IsProtected(ground) || nearBase(ground)) return result.Reject("place.robotBase");
+                if (placement.IsKept(ground) || placement.IsProtected(ground) || nearBase(ground)) return false;
             }
-            return result;
+            return true;
         }
 
         /// <summary>Evaluates the robot at an aimed terrain point; preview and placement use the same call.</summary>
@@ -92,6 +180,15 @@ namespace PlanetHarvest.Machines
             placement.Evaluate(placement.Request(Planets.Placement.PlaceableKind.DrillRobot, worldTarget, yaw, normal, viewer, reach),
                 robotRule, body);
 
+        /// <summary>
+        /// Evaluates moving the placed robot to an aimed point (preview and confirmation): same ground and base rules, its
+        /// current area size, the reservation without its own area; no unlock, limit or price.
+        /// </summary>
+        public Planets.Placement.PlacementResult PlanMove(Vector3 worldTarget, float yaw = 0, Vector3 normal = default,
+            Vector3 viewer = default, float reach = 0) =>
+            placement.Evaluate(placement.Request(Planets.Placement.PlaceableKind.DrillRobot, worldTarget, yaw, normal, viewer, reach),
+                moveRule, body);
+
         /// <summary>Voxel cell the work area of a placement snaps to (the area follows the voxel grid).</summary>
         public Vector3Int AreaCell(Vector3 worldFoot)
         {
@@ -99,16 +196,13 @@ namespace PlanetHarvest.Machines
             return Vector3Int.FloorToInt(local - local.normalized * .3f);
         }
 
-        /// <summary>World corners (four top, four bottom) of the work area a robot at this foot would mine.</summary>
-        public void AreaCorners(Vector3Int centre, Vector3[] corners)
+        /// <summary>World corners (four top, four bottom) of the work area a new robot at this cell would mine (planned size).</summary>
+        public void AreaCorners(Vector3Int centre, Vector3[] corners) => Corners(PlannedAreaAt(centre), corners);
+
+        /// <summary>World corners (four top, four bottom) of any work area of this planet.</summary>
+        public void Corners(RobotWorkArea area, Vector3[] corners)
         {
-            var area = AreaAt(centre);
-            float w = area.Width * .5f, l = area.Length * .5f, top = RobotWorkArea.Above + .5f, bottom = -area.Depth;
-            for (int k = 0; k < 8; k++)
-            {
-                float a = k % 4 == 0 || k % 4 == 3 ? -w : w, b = k % 4 < 2 ? -l : l;
-                corners[k] = planet.transform.TransformPoint(area.Point(a, b, k < 4 ? top : bottom));
-            }
+            for (int k = 0; k < 8; k++) corners[k] = planet.transform.TransformPoint(area.Corner(k));
         }
 
         public bool TryPlace(Vector3 worldTarget, out string reason, float yaw = 0, Vector3 normal = default,
@@ -119,10 +213,59 @@ namespace PlanetHarvest.Machines
             if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
             if (!wallet.Spend(Settings.Price)) { reason = UI.Localization.Format("place.credits", Settings.Price); return false; }
             // The robot stands as previewed: its facing is part of the confirmed pose (save and network data).
-            Robot.Place(AreaAt(AreaCell(plan.Pose.position)),
-                planet.transform.InverseTransformDirection(plan.Pose.rotation * Vector3.forward));
+            Robot.Place(PlannedAreaAt(AreaCell(plan.Pose.position)),
+                planet.transform.InverseTransformDirection(plan.Pose.rotation * Vector3.forward), plannedFilter);
+            Ledger?.Reserve(Robot, Robot.Area);
             areaRevision++;
             reason = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Moves the placed robot with its load to a new checked pose (host; free of charge). Only while it does not dig
+        /// (stopped, finished or recalled); the area keeps its size and filter, the order starts again stopped.
+        /// </summary>
+        public bool TryMove(Vector3 worldTarget, out string reason, float yaw = 0, Vector3 normal = default,
+            Vector3 viewer = default, float reach = 0)
+        {
+            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
+            if (!Robot.Configurable) { reason = UI.Localization.Text("robot.busy"); return false; }
+            var plan = PlanMove(worldTarget, yaw, normal, viewer, reach);
+            if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
+            var area = new RobotWorkArea(AreaCell(plan.Pose.position), Robot.Area.Width, Robot.Area.Length, Robot.Area.Depth);
+            Robot.Place(area, planet.transform.InverseTransformDirection(plan.Pose.rotation * Vector3.forward));
+            Ledger?.Reserve(Robot, Robot.Area);
+            areaRevision++;
+            reason = null;
+            return true;
+        }
+
+        /// <summary>
+        /// New work-area size and material filter for the placed robot (host). Only while it does not dig; the area must be
+        /// a catalog size, stay clear of the base and of every other reservation. Reason keys on refusal:
+        /// "place.hostOnly", "robot.busy", "robot.areaInvalid", "robot.filterInvalid", "place.robotBase", "place.areaTaken".
+        /// </summary>
+        public bool Configure(int width, int length, int depth, int filter, out string reason)
+        {
+            if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
+            if (!Robot.Configurable) { reason = UI.Localization.Text("robot.busy"); return false; }
+            if (!Spec.IsValidArea(width, length, depth)) { reason = UI.Localization.Text("robot.areaInvalid"); return false; }
+            if (!Spec.IsValidFilter(filter)) { reason = UI.Localization.Text("robot.filterInvalid"); return false; }
+            var area = new RobotWorkArea(Robot.Area.Centre, width, length, depth);
+            if (!AreaClear(area)) { reason = UI.Localization.Text("place.robotBase"); return false; }
+            if (Ledger != null && Ledger.Overlaps(area, Robot)) { reason = UI.Localization.Text("place.areaTaken"); return false; }
+            if (!Robot.Configure(area, filter)) { reason = UI.Localization.Text("robot.busy"); return false; }
+            Ledger?.Reserve(Robot, Robot.Area);
+            areaRevision++;
+            reason = null;
+            return true;
+        }
+
+        /// <summary>Recall (host): ends the order, frees the reservation; the robot waits at its stand with its load.</summary>
+        public bool Recall()
+        {
+            if (Replica || !Robot.Recall()) return false;
+            Ledger?.Release(Robot);
             return true;
         }
 
@@ -130,6 +273,21 @@ namespace PlanetHarvest.Machines
         {
             if (Replica || !Robot.TryRemove()) return false;
             wallet.Refund(Settings.Price);
+            Ledger?.Release(Robot);
+            areaRevision++;
+            return true;
+        }
+
+        /// <summary>
+        /// Removal with load (host): the whole hopper first moves into <paramref name="catcher"/>, then the robot is
+        /// removed and refunded in full. False (nothing changed) on a guest, without a robot, or when the catcher cannot
+        /// take the whole load. The caller splits the catcher into backpack and salvage capsule.
+        /// </summary>
+        public bool TryRemove(HarvestInventory catcher)
+        {
+            if (Replica || !Robot.TryRemove(catcher)) return false;
+            wallet.Refund(Settings.Price);
+            Ledger?.Release(Robot);
             areaRevision++;
             return true;
         }
@@ -149,35 +307,67 @@ namespace PlanetHarvest.Machines
 
         public void Restore(RobotSnapshot state)
         {
-            bool hadArea = Robot.Placed;
-            var centre = hadArea ? Robot.Area.Centre : default;
+            var before = Robot.Area;
             Robot.Restore(state, AreaAt);
-            if (hadArea != Robot.Placed || (Robot.Placed && centre != Robot.Area.Centre)) areaRevision++;
+            var after = Robot.Area;
+            if ((before == null) != (after == null) || (after != null &&
+                    (before.Centre != after.Centre || !before.Sized(after.Width, after.Length, after.Depth))))
+                areaRevision++;
+            Ledger?.Track(Robot, Robot.Area, Robot.Reserves);
         }
 
-        private int Cut(Vector3Int contact, Vector3 axis, HarvestInventory hopper, Predicate<Vector3Int> blocked)
-        {
-            DrillStroke.Cut(planet, hopper, contact, axis, DrillProfile.Disc, Settings.CutScale, blocked, cut);
-            return cut.Count;
-        }
+        /// <summary>
+        /// Refusals of cells too hard for the robot since it was placed, and their hardest class (HUD; saved with the
+        /// robot, see <see cref="DrillRobot.RefusedCells"/>).
+        /// </summary>
+        public int RefusedCells => Robot != null ? Robot.RefusedCells : 0;
+        public int HardestRefused => Robot != null ? Robot.HardestRefused : 0;
+        /// <summary>Finished with cells left standing as too hard (HUD).</summary>
+        public bool FinishedWithRest => Robot != null && Robot.FinishedWithRest;
+        /// <summary>Display status (HUD, light), see <see cref="RobotStatus"/>.</summary>
+        public RobotStatus Status => Robot != null ? Robot.Status : RobotStatus.Stopped;
 
         private void Update()
         {
             if (Robot == null) return;
             if (!Replica)
             {
-                Robot.Advance(Time.deltaTime, Cut);
+                precision.Hardness = Hardness;
+                Robot.Advance(Time.deltaTime, precision.Cutter);
                 Unload();
+            }
+            // The reservation follows the robot's order (host and guest; display and placement checks only).
+            Ledger?.Track(Robot, Robot.Area, Robot.Reserves);
+            // Host and guest run the taker check themselves (hopper and chains are replicated); it is display only.
+            if (Time.time >= nextTakerCheck)
+            {
+                nextTakerCheck = Time.time + .25f;
+                CheckTakers();
             }
             Animate();
         }
 
         private void Unload()
         {
-            // Each nearby hopper takes the material of its port; the rest waits in the robot.
-            if (!Robot.Placed || Robot.Hopper.Amount == 0 || beams == null) return;
-            beams.Feed(Robot.Hopper, body.position, Settings.UnloadRange);
+            // Each hopper within range of the stand takes the material of its port; the rest waits in the robot. The
+            // stand, not the walking body, counts: a full robot stops walking and would stay out of range for good.
+            if (!Robot.Placed || Robot.Hopper.Amount == 0) return;
+            Vector3 stand = StandPoint(Robot.Area.Centre);
+            if (beams != null) beams.Feed(Robot.Hopper, stand, Settings.UnloadRange);
+            if (ExtraTaker != null && Robot.Hopper.Amount > 0) ExtraTaker.Feed(Robot.Hopper, stand, Settings.UnloadRange);
         }
+
+        private void CheckTakers()
+        {
+            if (!Robot.Placed || Robot.Hopper.Amount == 0) { Robot.NoteTakers(MaterialId.None); return; }
+            takerAt = StandPoint(Robot.Area.Centre);
+            if (takes == null) takes = Takes;
+            Robot.NoteTakers(RobotHopper.Untaken(Robot.Hopper, takes));
+        }
+
+        private bool Takes(MaterialId material) =>
+            (beams != null && beams.NearestHopper(takerAt, Settings.UnloadRange, material) != null) ||
+            (ExtraTaker != null && ExtraTaker.Takes(material, takerAt, Settings.UnloadRange));
 
         private void BuildBody()
         {
@@ -228,17 +418,13 @@ namespace PlanetHarvest.Machines
             foreach (var edge in outline) Destroy(edge);
             outline.Clear();
             if (!Robot.Placed) return;
-            var area = Robot.Area;
-            float w = area.Width * .5f, l = area.Length * .5f, top = RobotWorkArea.Above + .5f, bottom = -area.Depth;
-            var corners = new List<Vector3>();
-            foreach (float h in new[] { top, bottom })
-            foreach (var (a, b) in new[] { (-w, -l), (w, -l), (w, l), (-w, l) })
-                corners.Add(planet.transform.TransformPoint(area.Point(a, b, h)));
+            // The frame follows the area box (any chosen size): four top, four bottom corners.
+            Corners(Robot.Area, outlineCorners);
             for (int i = 0; i < 4; i++)
             {
-                outline.Add(Edge(corners[i], corners[(i + 1) % 4]));
-                outline.Add(Edge(corners[4 + i], corners[4 + (i + 1) % 4]));
-                outline.Add(Edge(corners[i], corners[4 + i]));
+                outline.Add(Edge(outlineCorners[i], outlineCorners[(i + 1) % 4]));
+                outline.Add(Edge(outlineCorners[4 + i], outlineCorners[4 + (i + 1) % 4]));
+                outline.Add(Edge(outlineCorners[i], outlineCorners[4 + i]));
             }
         }
 
@@ -278,11 +464,14 @@ namespace PlanetHarvest.Machines
                 Vector3 hit = planet.transform.TransformPoint(contact);
                 dust.Burst(hit, up, up, MaterialId.Stone);
             }
-            Color color = Robot.State switch
+            Color color = Robot.Status switch
             {
-                RobotState.Working => Mint,
-                RobotState.Full => new Color(1f, .72f, .2f),
-                RobotState.Finished => new Color(.35f, .55f, 1f),
+                RobotStatus.Working => Mint,
+                RobotStatus.Backlog => new Color(1f, .72f, .2f),
+                // No taker in range of the stand: violet like the beam lumps (Plan 8, R2).
+                RobotStatus.NoTaker => Violet,
+                RobotStatus.Finished => new Color(.35f, .55f, 1f),
+                RobotStatus.FinishedWithRest => Orange,
                 _ => new Color(.55f, .55f, .55f)
             };
             tint.SetColor(TintId, color);
@@ -292,6 +481,7 @@ namespace PlanetHarvest.Machines
 
         private void OnDestroy()
         {
+            Ledger?.Release(Robot);
             if (finish) Destroy(finish);
         }
     }

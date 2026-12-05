@@ -8,7 +8,7 @@ namespace PlanetHarvest.Planets.Placement
     /// <summary>Terrain rays of one voxel planet through the physics scene (terrain layer only).</summary>
     public sealed class PlanetGround : IPlacementGround
     {
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static readonly RaycastHit[] Hits = new RaycastHit[64];
         private readonly VoxelPlanet planet;
 
         public PlanetGround(VoxelPlanet planet) => this.planet = planet;
@@ -46,16 +46,26 @@ namespace PlanetHarvest.Planets.Placement
     /// </summary>
     public sealed class PlanetPlacement
     {
-        private static readonly Collider[] Overlaps = new Collider[16];
+        private static readonly Collider[] Overlaps = new Collider[64];
         private readonly List<Func<Vector3, bool>> zones = new List<Func<Vector3, bool>>();
         private readonly List<Func<PlacementResult, PlacementFootprint, PlacementResult>> rules =
             new List<Func<PlacementResult, PlacementFootprint, PlacementResult>>(4);
         private readonly Func<PlacementResult, PlacementFootprint, PlacementResult> zoneRule, overlapRule, extraRule;
         private Func<PlacementResult, PlacementResult> extra;
         private Transform ignore;
+        private bool skipModules;
 
         public VoxelPlanet Planet { get; }
+        /// <summary>Terrain only (elevator, decoration, vehicles, robots): blind to the construction decks.</summary>
         public IPlacementGround Ground { get; }
+        /// <summary>
+        /// Ground of things built by the player that may stand on decks (hoppers, masts, buildings, their support and
+        /// sinking, the build preview): the decks of the construction kit over <see cref="Ground"/>
+        /// (<see cref="Construction.DeckGround"/>). Equals <see cref="Ground"/> until <see cref="UseDecks"/> is called.
+        /// </summary>
+        public IPlacementGround BuildGround { get; private set; }
+        /// <summary>The deck ground of <see cref="UseDecks"/> (deck under a point), or null.</summary>
+        public Construction.DeckGround Decks { get; private set; }
         public PlacementCatalog Catalog { get; }
         /// <summary>Optional water test (lake): true if a world point lies in water.</summary>
         public Func<Vector3, bool> Water { get; set; }
@@ -64,10 +74,24 @@ namespace PlanetHarvest.Planets.Placement
         {
             Planet = planet;
             Ground = new PlanetGround(planet);
+            BuildGround = Ground;
             Catalog = catalog ? catalog : PlacementCatalog.Defaults;
             zoneRule = Zones;
-            overlapRule = (r, f) => Overlap(r, f, ignore);
+            overlapRule = (r, f) => Overlap(r, f, ignore, skipModules);
             extraRule = (r, f) => extra(r);
+        }
+
+        /// <summary>
+        /// Makes the decks of the construction modules standing ground for <see cref="BuildGround"/> (call once the module
+        /// ledger and the build sites exist). The terrain-only <see cref="Ground"/> stays as it is.
+        /// </summary>
+        public void UseDecks(Construction.ModuleLedger modules, BuildSites sites)
+        {
+            if (modules == null || sites == null) return;
+            var planetTransform = Planet ? Planet.transform : null;
+            Decks = new Construction.DeckGround(Ground, modules, sites,
+                () => planetTransform ? planetTransform.localToWorldMatrix : Matrix4x4.identity);
+            BuildGround = Decks;
         }
 
         /// <summary>Adds a protected zone (world point → protected). Checked at the centre and the footprint corners.</summary>
@@ -107,21 +131,42 @@ namespace PlanetHarvest.Planets.Placement
         /// <summary>
         /// Full check: terrain, slope and foundation, then overlap, protected zones and water, then the caller's
         /// own rule (may be null). <paramref name="ignore"/> excludes the colliders of one object (re-placing).
+        /// <paramref name="decks"/> probes <see cref="BuildGround"/> (decks count as ground: hoppers and masts);
+        /// <paramref name="ignoreModules"/> leaves the construction modules out of the overlap test (grid buildings: the
+        /// module ledger decides their volumes). Both false = the terrain-only check as before.
         /// </summary>
         public PlacementResult Evaluate(in PlacementRequest request, Func<PlacementResult, PlacementResult> extraCheck = null,
-            Transform ignored = null, bool checkOverlap = true)
+            Transform ignored = null, bool checkOverlap = true, bool decks = false, bool ignoreModules = false)
         {
             extra = extraCheck;
             ignore = ignored;
+            skipModules = ignoreModules;
             rules.Clear();
             rules.Add(zoneRule);
             if (checkOverlap) rules.Add(overlapRule);
             if (extraCheck != null) rules.Add(extraRule);
             Physics.SyncTransforms();
-            var result = PlacementService.Evaluate(request, Ground, rules);
+            var result = PlacementService.Evaluate(request, decks ? BuildGround : Ground, rules);
             extra = null;
             ignore = null;
+            skipModules = false;
             return result;
+        }
+
+        /// <summary>
+        /// Scene check of an object at a fixed pose without any ground probe (a building on a deck): protected zones, water
+        /// and overlap with players, vehicles, buildings and decoration (construction modules are left to the module
+        /// ledger). Returns the localization key or null. No allocation.
+        /// </summary>
+        public string Obstruction(Pose pose, PlacementFootprint footprint, Transform ignored = null)
+        {
+            if (footprint == null) return null;
+            var result = new PlacementResult { Valid = true, Pose = pose };
+            result = Zones(result, footprint);
+            if (!result.Valid) return result.Reason ?? "place.blocked";
+            Physics.SyncTransforms();
+            result = Overlap(result, footprint, ignored, true);
+            return result.Valid ? null : result.Reason ?? "place.blocked";
         }
 
         private PlacementResult Zones(PlacementResult result, PlacementFootprint footprint)
@@ -138,7 +183,7 @@ namespace PlanetHarvest.Planets.Placement
             return result;
         }
 
-        private static PlacementResult Overlap(PlacementResult result, PlacementFootprint footprint, Transform ignore)
+        private static PlacementResult Overlap(PlacementResult result, PlacementFootprint footprint, Transform ignore, bool ignoreModules)
         {
             Vector2 size = footprint.Shape == FootprintShape.Circle ? Vector2.one * footprint.Size.x * .8f : footprint.Size;
             Vector3 half = new Vector3(Mathf.Max(.1f, size.x * .5f - .05f), footprint.BodyHeight * .5f, Mathf.Max(.1f, size.y * .5f - .05f));
@@ -150,6 +195,7 @@ namespace PlanetHarvest.Planets.Placement
                 var hit = Overlaps[i];
                 if (hit.GetComponentInParent<VoxelPlanet>()) continue;
                 if (ignore && hit.transform.IsChildOf(ignore)) continue;
+                if (ignoreModules && hit.GetComponentInParent<Construction.ModuleMarker>()) continue;
                 return result.Reject(hit.attachedRigidbody && hit.attachedRigidbody.GetComponent<Player.RadialPlayer>()
                     ? "place.player" : "place.blocked");
             }

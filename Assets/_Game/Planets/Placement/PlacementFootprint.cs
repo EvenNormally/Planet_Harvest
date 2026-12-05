@@ -72,7 +72,9 @@ namespace PlanetHarvest.Planets.Placement
 
         /// <summary>
         /// Local (x, z) probe points: a grid of at most 2.5 m spacing over rectangles, centre plus rings over circles.
-        /// Fills <paramref name="points"/> (cleared first) and never allocates once the list has grown.
+        /// Every footprint probes its centre exactly once: rectangles whose grid has no middle point (small ones that
+        /// only probe their corners, e.g. 1×1, 1.8×1.8, 1.4×1.6 m) get it appended last, so a hole right under the
+        /// middle is found. Fills <paramref name="points"/> (cleared first) and never allocates once the list has grown.
         /// </summary>
         public void SamplePoints(List<Vector2> points)
         {
@@ -100,6 +102,8 @@ namespace PlanetHarvest.Planets.Placement
             for (int j = 0; j <= rows; j++)
                 points.Add(new Vector2(Mathf.Lerp(-size.x, size.x, i / (float)columns) * .5f,
                     Mathf.Lerp(-size.y, size.y, j / (float)rows) * .5f));
+            // With an even number of steps on both axes the grid already holds the exact centre (Lerp at t = 0.5 is 0).
+            if (columns % 2 == 1 || rows % 2 == 1) points.Add(Vector2.zero);
         }
     }
 }

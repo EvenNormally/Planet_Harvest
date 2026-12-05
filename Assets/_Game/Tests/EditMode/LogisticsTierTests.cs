@@ -95,13 +95,16 @@ namespace PlanetHarvest.Tests
         [Test]
         public void TheCoastWorldCampaignReachesTheFinaleInFifteenToThirtyHours()
         {
-            var model = CampaignModel.CoastWorld();
+            var program = AssetDatabase.LoadAssetAtPath<ElevatorContractSet>("Assets/_Game/ScriptableObjects/ElevatorContracts_Akt1.asset").CreateProgram();
+            var model = CampaignModel.CoastWorld(program);
             var solo = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
             var crew = model.Estimate(CampaignModel.CoastWorldRadius, 4, CampaignModel.CoastWorldCubicMetres);
             UnityEngine.Debug.Log("[QA] " + CampaignModel.Table(solo) + "\n" + CampaignModel.Table(crew));
             Assert.That(solo.TotalHours, Is.InRange(15.0, 30.0), CampaignModel.Table(solo));
             Assert.Less(crew.TotalHours, solo.TotalHours);
-            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(10.0, 15.0));
+            // Plan "Gameplay, Abbau und Progression" section 4: first purchase (hand drill stage 1, 15 Cr) after the first
+            // soil container, 1.5-3 active minutes (before the overhaul: 10-15 minutes including the onboarding).
+            Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), CampaignModel.Table(solo));
             double shipped = 0;
             foreach (var act in solo.Acts) shipped += act.CubicMetres;
             Assert.AreEqual(CampaignModel.FinaleShare * CampaignModel.CoastWorldCubicMetres, shipped, 1);
@@ -112,8 +115,11 @@ namespace PlanetHarvest.Tests
                 Assert.Greater(solo.Acts[i].Throughput, solo.Acts[i - 1].Throughput, $"{solo.Acts[i].Name} is faster than the act before");
             string folder = System.Environment.GetEnvironmentVariable("PLANET_HARVEST_BALANCING_REPORT");
             if (!string.IsNullOrEmpty(folder))
-                File.WriteAllText(Path.Combine(folder, "KAMPAGNE_KUESTENWELT.md"), CampaignModel.Table(solo) + "\n" + CampaignModel.Table(crew),
-                    new System.Text.UTF8Encoding(false));
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "KAMPAGNE_KUESTENWELT.md"), model.EquipmentTable(CampaignModel.CoastWorldRadius) + "\n"
+                    + CampaignModel.Table(solo) + "\n" + CampaignModel.Table(crew), new System.Text.UTF8Encoding(false));
+            }
         }
     }
 }

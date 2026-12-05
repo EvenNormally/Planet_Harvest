@@ -129,6 +129,20 @@ namespace PlanetHarvest.Logistics
         public Transform ExtraSupport => ramps.Count > 0 ? ramps[0].ExtraSupport : null;
         /// <summary>Centre of the landing pad beyond the platform (local), null on models without one (v4).</summary>
         public Vector3? JetpackDock { get; }
+        /// <summary>
+        /// Base teleporter on the deck (v5, SE_Teleporter): stand surface, interaction centre and return point in one
+        /// place (pivot = pad centre on the walking surface). Null on models without one.
+        /// </summary>
+        public Transform Teleporter { get; }
+        /// <summary>Teleporter balcony beyond the rim (local centre of its slab, radius, underside height); radius 0 without one.</summary>
+        public Vector3 BalconyCentre { get; }
+        public float BalconyRadius { get; }
+        public float BalconyBottom { get; }
+
+        /// <summary>True if a local point lies over the teleporter balcony (plan view, plus <paramref name="margin"/>).</summary>
+        public bool OnBalcony(Vector3 local, float margin = 0) =>
+            BalconyRadius > 0 && Vector2.Distance(new Vector2(local.x, local.z), new Vector2(BalconyCentre.x, BalconyCentre.z)) <
+            BalconyRadius + margin;
         /// <summary>Main ramp foot on the ground after <see cref="LayBridge"/> (world).</summary>
         public Vector3 BridgeFoot => ramps.Count > 0 ? ramps[0].Foot : root.position;
         public float BridgeDownPitch => ramps.Count > 0 ? ramps[0].DownPitch : 0;
@@ -194,6 +208,16 @@ namespace PlanetHarvest.Logistics
                 if (t.name.StartsWith("SE_Prop_Container") && t.GetComponent<ModelPart>() is { Optional: true }) t.gameObject.SetActive(false);
             var dock = Part("SE_JetpackDock");
             JetpackDock = dock ? root.InverseTransformPoint(dock.position) : (Vector3?)null;
+            Teleporter = Part("SE_Teleporter");
+            // The balcony slab collider gives centre, radius and underside (read from the model, no fixed numbers).
+            var balcony = Part("COL_Teleporter_Deck");
+            var balconyInfo = Info("COL_Teleporter_Deck");
+            if (balcony && balconyInfo)
+            {
+                BalconyCentre = root.InverseTransformPoint(balcony.position);
+                BalconyRadius = balconyInfo.Bounds.extents.x;
+                BalconyBottom = BalconyCentre.y + balconyInfo.Bounds.min.y;
+            }
             CollectPlots();
         }
 
@@ -325,6 +349,20 @@ namespace PlanetHarvest.Logistics
             if (!tether) return;
             var scale = tether.localScale;
             tether.localScale = new Vector3(scale.x, Mathf.Clamp(fraction, .05f, 1), scale.z);
+        }
+
+        /// <summary>
+        /// Top edge of the built tower crown (local y of the model root). It rises with every tower segment
+        /// (<see cref="SetBuilt"/>) and is the build height limit of the planet (Buildings.HeightLimit).
+        /// </summary>
+        public float CrownTop
+        {
+            get
+            {
+                if (!crown) return 0;
+                var info = crown.GetComponent<ModelPart>();
+                return crown.localPosition.y + (info ? info.Bounds.max.y * crown.localScale.y : 12 * SpaceElevatorModel.Scale);
+            }
         }
 
         /// <summary>Highest point of the tether (local).</summary>

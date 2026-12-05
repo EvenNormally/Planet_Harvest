@@ -48,8 +48,12 @@ namespace PlanetHarvest.Tests
             var mining = Object.FindFirstObjectByType<EarthMining>();
             var placement = mining.Placement;
             var catalog = placement.Catalog;
-            AssertGrounded(placement, mining.BasePad.transform, catalog.Footprint(PlaceableKind.TeleportPad).Size * .5f,
-                catalog.Footprint(PlaceableKind.TeleportPad).Sink, "Teleporter an der Basis");
+            // v5: the base teleporter stands on the deck balcony (walkable collider right under the pad centre).
+            var pad = mining.BasePad.transform;
+            Assert.AreEqual(mining.Elevator.Rig.Teleporter, pad.parent, "Teleporter an der Basis sitzt im Elevator-Deck");
+            Assert.IsTrue(Physics.Raycast(pad.position + pad.up, -pad.up, out var padGround, 2, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                && padGround.collider.name.StartsWith("COL_Teleporter"), "Teleporter an der Basis: Balkonboden darunter");
+            Assert.Less(padGround.distance, 1.1f, "Standfläche bündig mit dem Pad");
             AssertGrounded(placement, mining.Pump.transform, catalog.Footprint(PlaceableKind.Pump).Size * .5f,
                 catalog.Footprint(PlaceableKind.Pump).Sink, "Pumpe");
             // Containers stand on their deck plots (v4, ENTSCHEIDUNGEN.md #71): every plot (also the hidden ones) lies on

@@ -89,13 +89,15 @@ namespace PlanetHarvest.Editor
         /// <summary>
         /// Builds the gameplay prefab: LOD0 with colliders, LOD1/LOD2 parts parented under their LOD0 part (so code-driven
         /// motion moves every LOD), parts that follow a moving part (ph_follows) parented to it, one LODGroup, and every
-        /// material slot on the shared finish (glow slots SE_Glow_* / PH_glow_* on the emissive glow material).
+        /// material slot on the shared finish (glow slots SE_Glow_* / PH_glow_* on the emissive glow material, see-through
+        /// field slots SE_Field_* on <see cref="VeilPath"/>, without shadows).
         /// </summary>
         [MenuItem("Planet Harvest/Modelle/Space Elevator v4 Prefab bauen")]
         public static void BuildPrefab()
         {
             var finish = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.FinishPath);
             var glow = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.GlowPath);
+            var veil = FieldVeil();
             var lod0 = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + SpaceElevatorModel.AssetName + ".fbx");
             if (!lod0 || !finish || !glow) throw new FileNotFoundException("Space Elevator v4 oder Materialien fehlen.");
             var root = new GameObject(SpaceElevatorModel.AssetName);
@@ -139,12 +141,17 @@ namespace PlanetHarvest.Editor
                 {
                     var source = renderer.sharedMaterials;
                     var slots = new Material[Mathf.Max(1, source.Length)];
+                    bool field = false;
                     for (int i = 0; i < slots.Length; i++)
-                        slots[i] = i < source.Length && source[i] && IsGlow(source[i].name) ? glow : finish;
+                    {
+                        string slotName = i < source.Length && source[i] ? source[i].name : null;
+                        field |= IsField(slotName);
+                        slots[i] = IsField(slotName) ? veil : IsGlow(slotName) ? glow : finish;
+                    }
                     renderer.sharedMaterials = slots;
-                    // Only the big structure casts shadows; small details and bridge rails do not (QA budget).
+                    // Only the big structure casts shadows; small details, bridge rails and energy fields do not (QA budget).
                     var bounds = renderer.bounds;
-                    renderer.shadowCastingMode = bounds.size.magnitude > 4 ? UnityEngine.Rendering.ShadowCastingMode.On
+                    renderer.shadowCastingMode = bounds.size.magnitude > 4 && !field ? UnityEngine.Rendering.ShadowCastingMode.On
                         : UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
                 var group = root.AddComponent<LODGroup>();
@@ -165,6 +172,23 @@ namespace PlanetHarvest.Editor
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
             Debug.Log($"Space Elevator v4: Prefab {PrefabPath} gebaut und in der Modellbibliothek eingetragen.");
+        }
+
+        /// <summary>See-through energy field material of the v5 model (teleporter light rings).</summary>
+        public const string VeilPath = "Assets/_Game/Art/Materials/FieldVeil.mat";
+
+        public static bool IsField(string materialName) => materialName != null && materialName.StartsWith("SE_Field");
+
+        /// <summary>Loads the field material, creating it from the Field Veil shader on first use.</summary>
+        private static Material FieldVeil()
+        {
+            var veil = AssetDatabase.LoadAssetAtPath<Material>(VeilPath);
+            if (veil) return veil;
+            var shader = Shader.Find("Planet Harvest/Field Veil");
+            if (!shader) throw new FileNotFoundException("Shader Planet Harvest/Field Veil fehlt.");
+            veil = new Material(shader) { name = "FieldVeil", enableInstancing = true };
+            AssetDatabase.CreateAsset(veil, VeilPath);
+            return veil;
         }
 
         public static bool IsGlow(string materialName) =>

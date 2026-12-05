@@ -78,6 +78,30 @@ namespace PlanetHarvest.Mining
             return charge;
         }
 
+        /// <summary>
+        /// Sticks thrown from <paramref name="thrower"/>'s backpack that have not exploded yet. A save counts them back into
+        /// the thrower's stock (B-12): the stick left the stock at the throw, the charge itself is not saved.
+        /// </summary>
+        public static int PendingSticks(HarvestInventory thrower)
+        {
+            int count = 0;
+            if (thrower == null) return 0;
+            for (int i = 0; i < Live.Count; i++)
+                if (Live[i] && Live[i].pack == thrower && !Live[i].Exploded) count++;
+            return count;
+        }
+
+        /// <summary>B-12: removes every charge (loading a save); nothing explodes into the loaded world.</summary>
+        public static void ClearAll()
+        {
+            for (int i = Live.Count - 1; i >= 0; i--)
+            {
+                var charge = Live[i];
+                if (charge) charge.Finish();
+                else Live.RemoveAt(i);
+            }
+        }
+
         private static DynamiteCharge Create()
         {
             if (!finish) finish = Art.FieldProps.Finish();
@@ -154,7 +178,7 @@ namespace PlanetHarvest.Mining
             Vector3 step = velocity * dt;
             float distance = step.magnitude;
             if (distance > 1e-5f && Physics.Raycast(position, step / distance, out var hit, distance + .05f,
-                    Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore))
+                    Planets.Placement.PhysicsLayers.ProjectileMask, QueryTriggerInteraction.Ignore))
             {
                 // Sticks on the terrain, lying along the surface.
                 transform.SetPositionAndRotation(hit.point + hit.normal * StickOffset, Quaternion.FromToRotation(Vector3.up, hit.normal));
@@ -203,13 +227,24 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>Host side: queues the blast as an excavation into the thrower's pack with an overflow to orbit.</summary>
+        /// <summary>Gate of a blast: topsoil and sediment (H2), never the heart or protected cells.</summary>
+        public static CellGate BlastGate(StrataMap strata, System.Predicate<Vector3Int> protect) =>
+            new CellGate(strata, HandToolCatalog.Dynamite, protect);
+
         private static void Excavate(EarthMining miner, Vector3 world, float radius, HarvestInventory pack)
         {
             var planet = miner.Planet;
             var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(world), radius);
-            var job = new ExcavationJob(shape, pack, miner.IsFoundation, new HarvestInventory(OverflowCapacity(radius)));
-            var freight = miner.Elevator ? miner.Elevator.Freight : null;
+            var job = new ExcavationJob(shape, pack, BlastGate(planet.Strata, miner.IsFoundation),
+                new HarvestInventory(OverflowCapacity(radius)));
             var notify = pack == miner.Inventory ? miner : null;
+            // Too hard all around (Plan 3.4: dynamite breaks H2): the stick only flashes.
+            if (job.FullyRefused)
+            {
+                if (notify) notify.Notify(UI.Localization.Text("tool.tooHardAll"));
+                return;
+            }
+            var freight = miner.Elevator ? miner.Elevator.Freight : null;
             job.Ended += ended => Settle(ended, freight, notify);
             if (!miner.Excavations.Enqueue(job)) RunNow(planet, job);
         }

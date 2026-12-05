@@ -1,3 +1,4 @@
+using System;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using UnityEngine;
@@ -6,8 +7,10 @@ namespace PlanetHarvest.UI
 {
     /// <summary>
     /// Icons rendered from the game's own Blender models (Editor/IconBaker: same camera, light and outline for all),
-    /// one per material, tool and building. HUD, hotbar, inventory and shipping menu use the same sprites; a missing
-    /// sprite falls back to the flat <see cref="IconKit"/> shape.
+    /// one per material, tool and building, plus one three-quarter view per build plan entry (building catalogue, beam
+    /// licence and construction kit; built through the same model builders as the preview and the placed object).
+    /// HUD, hotbar, inventory, shipping menu and build panel use the same sprites; a missing sprite falls back to the
+    /// flat <see cref="IconKit"/> shape.
     /// </summary>
     [CreateAssetMenu(menuName = "Planet Harvest/Icon-Bibliothek")]
     public sealed class IconLibrary : ScriptableObject
@@ -17,6 +20,9 @@ namespace PlanetHarvest.UI
         [Tooltip("Indiziert mit MiningTool.")]
         [SerializeField] private Sprite[] tools = new Sprite[6];
         [SerializeField] private Sprite scanner, hopper, mast, robot, pump;
+        [Tooltip("Einträge des Bauplans (Gebäudekatalog, Lizenz, Bausatz): Kennung je Bild, parallel zu buildSprites.")]
+        [SerializeField] private string[] buildIds = Array.Empty<string>();
+        [SerializeField] private Sprite[] buildSprites = Array.Empty<Sprite>();
 
         public Sprite Material(MaterialId material) => (int)material < materials.Length ? materials[(int)material] : null;
         public Sprite Tool(MiningTool tool) => (int)tool < tools.Length ? tools[(int)tool] : null;
@@ -25,6 +31,19 @@ namespace PlanetHarvest.UI
         public Sprite Mast => mast;
         public Sprite Robot => robot;
         public Sprite Pump => pump;
+
+        /// <summary>Baked picture of a build plan entry (catalogue id, "beam", construction part id), or null. No allocation.</summary>
+        public Sprite Build(string id)
+        {
+            if (string.IsNullOrEmpty(id) || buildIds == null || buildSprites == null) return null;
+            int count = Mathf.Min(buildIds.Length, buildSprites.Length);
+            for (int i = 0; i < count; i++)
+                if (string.Equals(buildIds[i], id, StringComparison.Ordinal)) return buildSprites[i];
+            return null;
+        }
+
+        /// <summary>Number of build pictures (tests).</summary>
+        public int BuildCount => buildIds != null && buildSprites != null ? Mathf.Min(buildIds.Length, buildSprites.Length) : 0;
 
 #if UNITY_EDITOR
         /// <summary>Editor: assigns baked sprites (IconBaker).</summary>
@@ -38,6 +57,15 @@ namespace PlanetHarvest.UI
             mast = mastSprite;
             robot = robotSprite;
             pump = pumpSprite;
+        }
+
+        /// <summary>Editor: assigns the baked build plan pictures (IconBaker); both arrays have the same length.</summary>
+        public void AssignBuild(string[] ids, Sprite[] sprites)
+        {
+            if (ids == null || sprites == null || ids.Length != sprites.Length)
+                throw new ArgumentException("Bauplan-Bilder: Kennungen und Bilder passen nicht zusammen.");
+            buildIds = ids;
+            buildSprites = sprites;
         }
 #endif
     }
@@ -74,6 +102,28 @@ namespace PlanetHarvest.UI
             Sprite sprite = null;
             if (Library) sprite = choice == BuildChoice.Robot ? Library.Robot : hopperBuilt ? Library.Mast : Library.Hopper;
             return sprite ? sprite : IconKit.Get(choice == BuildChoice.Robot ? Icon.Machine : Icon.Teleport);
+        }
+
+        /// <summary>
+        /// Picture of a build plan entry (build panel cards, hotbar pins): the baked three-quarter view; without one the
+        /// older device icon (hopper, mast, robots, pump) or a flat symbol. Never null.
+        /// </summary>
+        public static Sprite Build(string id)
+        {
+            var sprite = Library ? Library.Build(id) : null;
+            if (sprite) return sprite;
+            switch (id)
+            {
+                case "hopper": return Building(BuildChoice.Beam, false);
+                case "mast":
+                case "beam": return Building(BuildChoice.Beam, true);
+                case "robot":
+                case "sweeper":
+                case "giant": return Building(BuildChoice.Robot, false);
+                case "pump": return Library && Library.Pump ? Library.Pump : IconKit.Get(Icon.Machine);
+                case "teleporter": return IconKit.Get(Icon.Teleport);
+                default: return IconKit.Get(Icon.Machine);
+            }
         }
 
         public static Sprite Entry(HotbarEntry entry, bool hopperBuilt) => entry.Kind switch

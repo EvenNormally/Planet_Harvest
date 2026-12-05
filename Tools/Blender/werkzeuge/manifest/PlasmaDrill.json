@@ -1,0 +1,174 @@
+{
+ "name": "PlasmaDrill",
+ "description": "Plasmabohrer (T3) v3: Pistolenform, zwei Klauen um den Plasmapunkt, Kupferspule, Spulenroehren. Pivot = Griffmitte, +Z. Spindel-Klauen schliessen pro Schnitt, Plasma pulsiert, Ring_Hinten und Spule_1/2 leuchten nacheinander.",
+ "fbx": "Assets/_Game/Art/Models/Drills/PlasmaDrill.fbx",
+ "blend": "../blend/PlasmaDrill.blend",
+ "parts": [
+  "Gehaeuse",
+  "Spule_1",
+  "Spule_2",
+  "Anzeige",
+  "Ring_Hinten",
+  "Spindel",
+  "Plasma"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 24,
+   "loop": true
+  },
+  {
+   "name": "Anlauf",
+   "first": 24,
+   "last": 28,
+   "loop": false
+  },
+  {
+   "name": "Betrieb",
+   "first": 28,
+   "last": 52,
+   "loop": true
+  },
+  {
+   "name": "Auslauf",
+   "first": 52,
+   "last": 72,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.151,
+  0.356,
+  0.425
+ ],
+ "triangles": 34012,
+ "game_model": "PlasmaDrill",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  140.0,
+  90.0,
+  30.0
+ ],
+ "view_pitch": [
+  8.0,
+  2.0,
+  34.0
+ ],
+ "profile": {
+  "spin_up": 0.15,
+  "spin_down": 0.6,
+  "hold": 0.35,
+  "shot_rise": 0.03,
+  "shot_fall": 0.14
+ },
+ "hand": {
+  "scale": 1.25
+ },
+ "rig": [
+  {
+   "part": "Spindel",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 1.0,
+   "work": 0.93
+  },
+  {
+   "part": "Plasma",
+   "kind": "scale",
+   "by": "drive",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 1.0,
+   "work": 1.15,
+   "pulse_idle": 0.12,
+   "pulse_work": 0.1,
+   "hz_idle": 6.0,
+   "hz_work": 9.0
+  },
+  {
+   "part": "Plasma",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 1.0,
+   "work": 1.25
+  },
+  {
+   "part": "Plasma",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 2.6,
+   "work": 4.2,
+   "pulse_idle": 0.6,
+   "pulse_work": 0.3,
+   "hz_idle": 13.0,
+   "hz_work": 17.0
+  },
+  {
+   "part": "Ring_Hinten",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.6,
+   "work": 2.8,
+   "pulse_idle": 0.25,
+   "pulse_work": 1.0,
+   "hz_idle": 0.5,
+   "hz_work": 5.555555555555555,
+   "phase": 0.667
+  },
+  {
+   "part": "Spule_1",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.6,
+   "work": 3.0,
+   "pulse_idle": 0.25,
+   "pulse_work": 1.1,
+   "hz_idle": 0.5,
+   "hz_work": 5.555555555555555,
+   "phase": 0.333
+  },
+  {
+   "part": "Spule_2",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.6,
+   "work": 3.0,
+   "pulse_idle": 0.25,
+   "pulse_work": 1.1,
+   "hz_idle": 0.5,
+   "hz_work": 5.555555555555555,
+   "phase": 0.0
+  },
+  {
+   "part": "Anzeige",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.8,
+   "work": 2.8,
+   "pulse_idle": 0.3,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  }
+ ]
+}

@@ -17,18 +17,24 @@ namespace PlanetHarvest.Station
     public sealed class TeleportPad : MonoBehaviour
     {
         public const float Radius = 1.45f;
+        /// <summary>Ring and status light of the teleporter built into the space elevator deck (model v5).</summary>
+        public const string DeckRing = "SE_Teleporter_Ring", DeckLamp = "SE_Teleporter_Lamp";
         private Transform ring, lamp;
         private float flash, spin;
         private Material glow;
         public CrewLocation Location { get; private set; }
 
-        /// <summary>Builds the pad. <paramref name="existing"/> reuses a pad that is part of a bigger model.</summary>
-        public void Assemble(CrewLocation location, ModelLibrary models, Material finish, Transform existing = null)
+        /// <summary>
+        /// Builds the pad. <paramref name="existing"/> reuses a pad that is part of a bigger model; its ring and status
+        /// light are found by <paramref name="ringName"/> and <paramref name="lampName"/>.
+        /// </summary>
+        public void Assemble(CrewLocation location, ModelLibrary models, Material finish, Transform existing = null,
+            string ringName = null, string lampName = "Statusleuchte")
         {
             Location = location;
             var model = existing ? existing : models ? models.Spawn(GameModel.TeleportPad, transform, finish) : null;
-            ring = ModelLibrary.Find(model, existing ? "TeleporterRing" : "Ring");
-            lamp = ModelLibrary.Find(model, "Statusleuchte");
+            ring = ModelLibrary.Find(model, ringName ?? (existing ? "TeleporterRing" : "Ring"));
+            lamp = ModelLibrary.Find(model, lampName);
             if (!model)
             {
                 FieldProps.Part(transform, "Plattform", PrimitiveType.Cylinder, Vector3.up * .1f, new Vector3(2.9f, .1f, 2.9f),

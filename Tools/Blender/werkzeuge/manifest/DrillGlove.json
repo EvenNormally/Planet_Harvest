@@ -1,0 +1,351 @@
+{
+ "name": "DrillGlove",
+ "description": "Bohrhandschuh (T1/T2) v3: Faust mit Bohrspindel ueber den Knoecheln, Ursprung = Handflaeche, +Z. Spindel dreht um Z, Fingerglieder (Ketten) schwingen um X, Anzeige leuchtet.",
+ "fbx": "Assets/_Game/Art/Models/Tools/DrillGlove.fbx",
+ "blend": "../blend/DrillGlove.blend",
+ "parts": [
+  "Gehaeuse",
+  "Anzeige",
+  "Manschette",
+  "Spindel",
+  "Zeigefinger_1",
+  "Zeigefinger_2",
+  "Zeigefinger_3",
+  "Mittelfinger_1",
+  "Mittelfinger_2",
+  "Mittelfinger_3",
+  "Ringfinger_1",
+  "Ringfinger_2",
+  "Ringfinger_3",
+  "Kleinfinger_1",
+  "Kleinfinger_2",
+  "Kleinfinger_3",
+  "Daumen_1",
+  "Daumen_2",
+  "Daumen_3"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 48,
+   "loop": true
+  },
+  {
+   "name": "Anlauf",
+   "first": 48,
+   "last": 56,
+   "loop": false
+  },
+  {
+   "name": "Betrieb",
+   "first": 56,
+   "last": 80,
+   "loop": true
+  },
+  {
+   "name": "Auslauf",
+   "first": 80,
+   "last": 98,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.194,
+  0.251,
+  0.368
+ ],
+ "triangles": 55368,
+ "game_model": "DrillGlove",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  130.0,
+  90.0,
+  15.0
+ ],
+ "view_pitch": [
+  34.0,
+  2.0,
+  27.0
+ ],
+ "profile": {
+  "spin_up": 0.3333333333333333,
+  "spin_down": 0.75,
+  "hold": 0.4,
+  "shot_rise": 0.04,
+  "shot_fall": 0.18
+ },
+ "hand": {
+  "scale": 1.2
+ },
+ "rig": [
+  {
+   "part": "Spindel",
+   "kind": "spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": -1080.0
+  },
+  {
+   "part": "Anzeige",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 1.6,
+   "work": 3.8,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.15
+  },
+  {
+   "part": "Zeigefinger_1",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -0.0,
+   "work": 2.5,
+   "pulse_idle": 2.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Zeigefinger_2",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -1.1922,
+   "work": 2.5,
+   "pulse_idle": 2.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.07
+  },
+  {
+   "part": "Zeigefinger_3",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -2.6968,
+   "work": 2.0,
+   "pulse_idle": 3.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.14
+  },
+  {
+   "part": "Mittelfinger_1",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -1.2748,
+   "work": 2.5,
+   "pulse_idle": 2.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.11
+  },
+  {
+   "part": "Mittelfinger_2",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -2.5335,
+   "work": 2.5,
+   "pulse_idle": 2.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.18
+  },
+  {
+   "part": "Mittelfinger_3",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -3.5,
+   "work": 2.0,
+   "pulse_idle": 3.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.25
+  },
+  {
+   "part": "Ringfinger_1",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -1.9646,
+   "work": 2.5,
+   "pulse_idle": 2.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.22
+  },
+  {
+   "part": "Ringfinger_2",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -2.712,
+   "work": 2.5,
+   "pulse_idle": 2.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.29
+  },
+  {
+   "part": "Ringfinger_3",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -2.6968,
+   "work": 2.0,
+   "pulse_idle": 3.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.36
+  },
+  {
+   "part": "Kleinfinger_1",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -1.7526,
+   "work": 2.5,
+   "pulse_idle": 2.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.33
+  },
+  {
+   "part": "Kleinfinger_2",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -1.6458,
+   "work": 2.5,
+   "pulse_idle": 2.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.4
+  },
+  {
+   "part": "Kleinfinger_3",
+   "kind": "swing",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -0.6558,
+   "work": 2.0,
+   "pulse_idle": 3.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.47
+  },
+  {
+   "part": "Daumen_1",
+   "kind": "swing",
+   "axis": [
+    0.9959,
+    0.0,
+    -0.0905
+   ],
+   "idle": -0.0,
+   "work": 0.8,
+   "pulse_idle": 0.6,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.5
+  },
+  {
+   "part": "Daumen_2",
+   "kind": "swing",
+   "axis": [
+    0.8455,
+    0.0,
+    -0.534
+   ],
+   "idle": 0.3854,
+   "work": 0.8,
+   "pulse_idle": 0.8,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.58
+  },
+  {
+   "part": "Daumen_3",
+   "kind": "swing",
+   "axis": [
+    0.4657,
+    0.0,
+    -0.8849
+   ],
+   "idle": 0.8443,
+   "work": 0.8,
+   "pulse_idle": 1.0,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.66
+  }
+ ]
+}

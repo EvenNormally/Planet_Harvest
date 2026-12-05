@@ -1,5 +1,11 @@
 # Durchsatz · Messung Stand `main` (fa68744), 30.11.2026
 
+> **Gemessen vor der Umstellung (Progression, 03.12.2026).** Die Zellzahlen und Raten unten gelten für die alten
+> Werkzeuge mit gemeinsamen Radius-/Tempo-Upgrades, die beim Halten wiederholt abbauen. Nach der Umstellung beginnt
+> der Handbohrer mit einem 1-m³-Einstich (≈ 50 m³/min [Ziel]), jedes Werkzeug hat eigene Stufen, nur Saugrüssel und
+> Doppelrotor bauen beim Halten dauernd ab. Neue Stufen, Rohraten und Rechenbeispiele: `PROGRESSION.md`. Die
+> Messwerte hier bleiben unverändert als Vergleich stehen; sie sind nicht neu gemessen.
+
 Grundlage für das Balancing-Modell (Paket 1, `Progression/Balancing/CampaignModel`). Alle Werte aus dem Code bzw.
 den ScriptableObjects; die Zellzahlen je Schlag wurden im Editor mit genau der Schnittform aus `DrillStroke.Cut`
 gezählt (1 Zelle = 1 m³). „Oberfläche“ = Schlag senkrecht auf flachen Boden (Zellen über der Kontaktschicht sind
@@ -29,8 +35,12 @@ Schnittgröße (1 / 1,2 / 1,4 / 1,65).
 
 (Zwischenstufen aller Werkzeuge stehen in der Rohmessung am Ende.)
 
-**Befund:** Schon der Handbohrer füllt den 24-m³-Rucksack in **zwei Schlägen (1,3 s)**. Die Abbaurate ist in
-keiner Phase der Engpass; das Spiel ist vollständig **logistikbegrenzt** (Tragen, Strahl, Kabine).
+**Befund (gemessen vor der Umstellung):** Schon der Handbohrer füllt den 24-m³-Rucksack in **zwei Schlägen (1,3 s)**.
+Die Abbaurate ist in keiner Phase der Engpass; das Spiel ist vollständig **logistikbegrenzt** (Tragen, Strahl, Kabine).
+
+**Überholt durch die Umstellung:** Mit dem 1-m³-Einstich braucht der Rucksack 24 Klicks (≈ 29 s [Sim]); früh begrenzt
+der Abbau (nah an der Basis) bzw. der Weg (fern), in der Mitte Abbau, Weg und Uplink, in den Akten 3–4 die Kabine
+(`PROGRESSION.md`, Abschnitte 5 und 6).
 
 ## 2. Logistik
 
@@ -47,7 +57,10 @@ keiner Phase der Engpass; das Spiel ist vollständig **logistikbegrenzt** (Trage
 | Pumpe | 1 m³ je 1,5 s in 10-m³-Tank, See 60 m³ | 40 m³/min, insgesamt 60 m³ |
 | Kabine | eine Containerladung je Fahrt, 2 × 3 s | Erde 20 m³ → 200 m³/min, Stein 12 → 120, Wasser 10 → 100, Biomasse/Titan 6 → 60, Kupfer 5 → 50, Eisen/Kristall/Gold 4 → 40, Quarz 3 → 30, Alien/Kern 2 → 20 m³/min (nur ein Material je Fahrt) |
 
-### Rundlauf Rucksack (Abbau 2 Schläge + Weg hin/zurück + Abladen)
+### Rundlauf Rucksack (Abbau 2 Schläge + Weg hin/zurück + Abladen) – vor der Umstellung
+
+Seit der Umstellung rechnet das Modell die Füllzeit als Kapazität / Rohrate (statt zwei Schlägen) und kennt den
+Rucksack-Uplink; neue Werte in `PROGRESSION.md`, Abschnitt 6. Die Tabelle unten bleibt als Vergleich.
 
 Mittlere Entfernung auf der Kugel = π r / 2 (Mittelwert über die Oberfläche), auf dem 48-m-Planeten ≈ 75 m;
 „nah“ = 20 m.
@@ -68,6 +81,9 @@ Mittlere Entfernung auf der Kugel = π r / 2 (Mittelwert über die Oberfläche),
 | Gegenseite (Kristallhöhle) | ≈ 150 m | 38 s | 14 s |
 
 ## 4. Folgerungen für Paket 1
+
+(Stand vor der Umstellung. Punkt 1 gilt nach der Umstellung nur noch ab Akt 3: in den Akten 1–2 verkürzen
+Werkzeug- und Rucksackstufen die Förderzeit direkt, siehe `PROGRESSION.md`.)
 
 1. Kampagnenzeit = Summe über die Phasen aus *Volumen / min(Abbau, Logistik, Kabine)* plus Erkundungs- und
    Bauzeit. Werkzeug-Upgrades verkürzen fast nur die Suchzeit, nicht die Förderzeit.

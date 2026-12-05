@@ -12,7 +12,8 @@ namespace PlanetHarvest.Player
         {
             [SerializeField, Min(0)] private int price;
             [SerializeField, Min(0.01f)] private float value = 1;
-            public UpgradeStep ToStep() => new UpgradeStep(price, value);
+            [SerializeField, Min(0), Tooltip("Erfüllte Aufträge, ab denen die Bank diese Stufe verkauft")] private int requiredContracts;
+            public UpgradeStep ToStep() => new UpgradeStep(price, value, requiredContracts);
         }
 
         [SerializeField, Tooltip("Faktor auf die Schnittgröße")] private Step[] radius = Array.Empty<Step>();

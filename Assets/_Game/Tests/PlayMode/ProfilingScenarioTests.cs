@@ -65,7 +65,8 @@ namespace PlanetHarvest.Tests
 
             var guest = new CrewConnection();
             long guestReceived = 0;
-            guest.Opened += () => guest.Send("{\"kind\":\"hello\",\"world\":" + Quote(moon.WorldKey) + "}");
+            guest.Opened += () => guest.Send("{\"kind\":\"hello\",\"world\":" + Quote(moon.WorldKey) +
+                ",\"version\":" + ExpeditionSnapshot.CurrentVersion + "}");
             guest.Received += json => guestReceived += Encoding.UTF8.GetByteCount(json) + 4;
             var drills = new[]
             {

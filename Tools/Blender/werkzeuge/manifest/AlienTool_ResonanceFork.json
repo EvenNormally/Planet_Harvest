@@ -1,0 +1,176 @@
+{
+ "name": "AlienTool_ResonanceFork",
+ "description": "Resonanzgabel v3: zwei Zinken mit Resonanzfeld, Perlmutt-Koerper, Hakengriff; Pivot = Griff, +Z. Zinke_L/R schwingen gegenphasig um Y, Resonanzfeld pulsiert, Feldring dreht um Y, Wellenimpuls oeffnet sich entlang +Z, Endring leuchtet.",
+ "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_ResonanceFork.fbx",
+ "blend": "../blend/AlienTool_ResonanceFork.blend",
+ "parts": [
+  "Gehaeuse",
+  "Endring",
+  "Zinke_L",
+  "Zinke_R",
+  "Resonanzfeld",
+  "Feldring",
+  "Wellenimpuls"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 48,
+   "loop": true
+  },
+  {
+   "name": "Einsatz",
+   "first": 48,
+   "last": 72,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.18,
+  0.198,
+  0.649
+ ],
+ "triangles": 57158,
+ "game_model": "AlienResonanceFork",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  125.0,
+  90.0,
+  0.0
+ ],
+ "view_pitch": [
+  42.0,
+  2.0,
+  32.0
+ ],
+ "profile": {
+  "shot_rise": 0.06,
+  "shot_fall": 0.5,
+  "spin_up": 0.1,
+  "spin_down": 0.6,
+  "hold": 0.3
+ },
+ "hand": {
+  "scale": 1.0
+ },
+ "rig": [
+  {
+   "part": "Zinke_L",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 0,
+   "work": 0,
+   "pulse_idle": 0.35,
+   "pulse_work": 3.0,
+   "hz_idle": 2.0,
+   "hz_work": 7.0
+  },
+  {
+   "part": "Zinke_R",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "idle": 0,
+   "work": 0,
+   "pulse_idle": 0.35,
+   "pulse_work": 3.0,
+   "hz_idle": 2.0,
+   "hz_work": 7.0
+  },
+  {
+   "part": "Resonanzfeld",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 2.0,
+   "work": 4.0,
+   "pulse_idle": 0.6,
+   "pulse_work": 0.2,
+   "hz_idle": 1.0,
+   "hz_work": 1.0
+  },
+  {
+   "part": "Resonanzfeld",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 1.0,
+   "work": 0.85,
+   "pulse_idle": 0.04,
+   "pulse_work": 0.0,
+   "hz_idle": 1.0,
+   "hz_work": 1.0
+  },
+  {
+   "part": "Feldring",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "idle": 180.0,
+   "work": 900.0
+  },
+  {
+   "part": "Feldring",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 2.0,
+   "work": 4.0,
+   "pulse_idle": 0.6,
+   "pulse_work": 0.2,
+   "hz_idle": 1.0,
+   "hz_work": 1.0
+  },
+  {
+   "part": "Wellenimpuls",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0,
+   "work": 60.0
+  },
+  {
+   "part": "Wellenimpuls",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 1.0,
+   "work": 4.0
+  },
+  {
+   "part": "Endring",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.6,
+   "work": 2.4,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.3,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  }
+ ]
+}

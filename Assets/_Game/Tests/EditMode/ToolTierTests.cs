@@ -13,12 +13,21 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(12, MiningTools.Count, "6 classic and 6 alien tools (ENTSCHEIDUNGEN.md #118)");
             Assert.AreEqual(4095, MiningTools.AllOwned);
             Assert.AreEqual(6, (int)MiningTool.ResonanceFork, "alien tools are appended, older values stay");
+            // Plan 3.3: absolute stage-0 values. Strokes: cells per use over recharge plus charge time (the plasma drill at
+            // full heat); continuous tools: their rate in m³/s.
             float lastRate = 0;
             foreach (var tool in new[] { MiningTool.Pick, MiningTool.Drill, MiningTool.PlasmaDrill, MiningTool.TwinRotorDrill })
             {
-                var spec = MiningTools.Spec(tool);
-                Assert.Greater(spec.CutScale / spec.RepeatSeconds, lastRate, $"{tool} cuts more per second than the tier before");
-                lastRate = spec.CutScale / spec.RepeatSeconds;
+                var stage = HandToolCatalog.Stage(tool, 0);
+                float rate;
+                if (HandToolCatalog.Input(tool) == ToolInput.Continuous) rate = stage.Rate;
+                else
+                {
+                    var pattern = HandToolCatalog.PatternFor(tool, 0, 0, 1, false, out int length);
+                    rate = HandToolCatalog.PatternCells(pattern, length) / (stage.RepeatSeconds + stage.ChargeSeconds);
+                }
+                Assert.Greater(rate, lastRate, $"{tool} cuts more per second than the tier before");
+                lastRate = rate;
             }
             Assert.AreEqual(0, MiningTools.Spec(MiningTool.ProspectingPick).RequiredContracts);
             Assert.Greater(MiningTools.Spec(MiningTool.TwinRotorDrill).RequiredContracts, MiningTools.Spec(MiningTool.SuctionTrunk).RequiredContracts);

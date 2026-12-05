@@ -40,8 +40,10 @@ namespace PlanetHarvest.Progression
         {
             var contract = Current;
             if (contract == null) return 0;
-            foreach (var requirement in contract.Requirements)
-                if (requirement.Material == material) return Math.Min(requirement.Volume, unassigned[(int)material]);
+            // Index loops: these queries run every uplink tick, an enumerator over IReadOnlyList would allocate.
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
+                if (requirements[i].Material == material) return Math.Min(requirements[i].Volume, unassigned[(int)material]);
             return 0;
         }
 
@@ -53,7 +55,8 @@ namespace PlanetHarvest.Progression
                 var contract = Current;
                 if (contract == null) return 0;
                 long sum = 0;
-                foreach (var requirement in contract.Requirements) sum += Progress(requirement.Material);
+                var requirements = contract.Requirements;
+                for (int i = 0; i < requirements.Count; i++) sum += Progress(requirements[i].Material);
                 return sum;
             }
         }
@@ -105,12 +108,14 @@ namespace PlanetHarvest.Progression
         {
             Array.Copy(delivered, unassigned, delivered.Length);
             Completed = 0;
-            foreach (var contract in program.Contracts)
+            var contracts = program.Contracts;
+            for (int c = 0; c < contracts.Count; c++)
             {
-                foreach (var requirement in contract.Requirements)
-                    if (unassigned[(int)requirement.Material] < requirement.Volume) return;
-                foreach (var requirement in contract.Requirements)
-                    unassigned[(int)requirement.Material] -= requirement.Volume;
+                var requirements = contracts[c].Requirements;
+                for (int i = 0; i < requirements.Count; i++)
+                    if (unassigned[(int)requirements[i].Material] < requirements[i].Volume) return;
+                for (int i = 0; i < requirements.Count; i++)
+                    unassigned[(int)requirements[i].Material] -= requirements[i].Volume;
                 Completed++;
             }
         }

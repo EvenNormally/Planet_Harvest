@@ -128,8 +128,44 @@ namespace PlanetHarvest.Planets
         private static bool CanDraw => canDraw >= 0 ? canDraw == 1 : (canDraw = SystemInfo.supportsInstancing &&
             SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null ? 1 : 0) == 1;
 
+        /// <summary>
+        /// Something that covers the ground was placed, moved or removed at <paramref name="world"/> (building, deck):
+        /// the grass of the chunks within <paramref name="radius"/> is scattered again with the cover test. Takes effect
+        /// with the next frame, when removed colliders are really gone.
+        /// </summary>
+        public void Invalidate(Vector3 world, float radius)
+        {
+            if (pending.Count >= 256) return;
+            pending.Add(new Vector4(world.x, world.y, world.z, radius));
+            pendingFrames.Add(Time.frameCount);
+        }
+
+        private readonly List<Vector4> pending = new List<Vector4>(16);
+        private readonly List<int> pendingFrames = new List<int>(16);
+
+        private void ApplyPending()
+        {
+            int frame = Time.frameCount;
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                if (pendingFrames[i] >= frame) continue;
+                Vector4 spot = pending[i];
+                pending.RemoveAt(i);
+                pendingFrames.RemoveAt(i);
+                foreach (var chunk in chunks.Values)
+                {
+                    // Chunks that were never built are scattered with the current cover anyway.
+                    if (chunk.Dirty || !chunk.Source) continue;
+                    if (chunk.Bounds.SqrDistance(spot) > spot.w * spot.w) continue;
+                    // Within the streaming budget, not at once: placing a building must not cost a frame.
+                    chunk.Dirty = true;
+                }
+            }
+        }
+
         private void LateUpdate()
         {
+            if (pending.Count > 0) ApplyPending();
             if (!CanDraw || !planet || !view || !material) return;
             Vector3 eye = view.transform.position;
             Shader.SetGlobalVector(PushId, new Vector4(eye.x, eye.y, eye.z, 1.1f));

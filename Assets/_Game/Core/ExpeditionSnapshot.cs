@@ -34,19 +34,30 @@ namespace PlanetHarvest.Core
         public int location;
         /// <summary>Version 16: level per MiningTool (alien tools 0–2, see <see cref="MiningTools.RestoreLevels"/>); null = all 0.</summary>
         public int[] toolLevels;
+        /// <summary>Version 17: bought residue scanner stage (0–3, <see cref="MiningTools.ScannerLevel"/>); 0 in older saves.</summary>
+        public int scannerLevel;
+        /// <summary>
+        /// Version 19: the player's build shortcuts on the hotbar (layout of <see cref="HotbarPins.Capture"/>: null/empty =
+        /// none, otherwise one entry id per slot, "" = free); null in older saves.
+        /// </summary>
+        public string[] hotbarPins;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)
         {
             var state = new MinerSnapshot { position = position, rotation = rotation, profile = profile,
                 owned = tools.Ownership, active = tools.Active, upgrades = upgrades.Capture(),
-                skills = upgrades.Skills.Capture(), toolLevels = tools.CaptureLevels() };
+                skills = upgrades.Skills.Capture(), toolLevels = tools.CaptureLevels(),
+                scannerLevel = tools.CaptureScanner() };
             for (int i = 1; i < state.amounts.Length; i++) state.amounts[i] = pack.AmountOf((MaterialId)i);
             return state;
         }
 
-        /// <summary>Largest backpack of a developer session (developer mode may overfill the pack, ENTSCHEIDUNGEN.md #87).</summary>
-        public const long DeveloperPackLimit = 100000 * HarvestInventory.CubicMetre;
+        /// <summary>
+        /// Largest backpack of a developer session (developer mode may overfill the pack, ENTSCHEIDUNGEN.md #87).
+        /// 10⁹ m³ is more than the whole planet (r 340 m ≈ 1,6·10⁸ m³), so the endless pack always saves (#140).
+        /// </summary>
+        public const long DeveloperPackLimit = 1000000000L * HarvestInventory.CubicMetre;
 
         public void Validate(UpgradeCatalog catalog, bool developer = false)
         {
@@ -54,18 +65,28 @@ namespace PlanetHarvest.Core
             if (!catalog.IsValid(upgrades)) throw new InvalidDataException("Ungültige Upgradestufen.");
             SkillSet.Validate(skills);
             Consumables.Validate(consumables);
+            if (!HotbarPins.Validate(hotbarPins, out string pinProblem)) throw new InvalidDataException(pinProblem);
             long capacity = developer ? DeveloperPackLimit
                 : catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]) + SkillSet.CapacityBonusOf(skills);
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
                 amounts[(int)MaterialId.Regolith] != 0 || owned < 1 || owned > MiningTools.AllOwned || (owned & 1) == 0 ||
                 (uint)active >= MiningTools.Count || (owned & (1 << (int)active)) == 0 || (uint)profile > 2 || (uint)location > 1 ||
-                !ValidPose(position, rotation) || !MiningTools.ValidLevels(toolLevels, owned))
+                !ValidPose(position, rotation) || !MiningTools.ValidLevels(toolLevels, owned) || !MiningTools.ValidScanner(scannerLevel))
                 throw new InvalidDataException("Ungültiger Crewzustand.");
-            long total = 0;
-            foreach (long amount in amounts)
+            // Ore compartment (skill "carry.ore"): bulk within the base capacity, everything within base plus reserve.
+            int oreLevel = skills != null && SkillCatalog.CarryOre < skills.Length ? skills[SkillCatalog.CarryOre] : 0;
+            long reserve = developer ? 0 : HarvestInventory.ReserveFor(capacity, SkillSet.OreCompartmentShareAt(oreLevel));
+            long total = 0, bulk = 0;
+            for (int i = 0; i < amounts.Length; i++)
             {
-                if (amount < 0 || amount > capacity - total) throw new InvalidDataException("Ungültige Ladung.");
+                long amount = amounts[i];
+                if (amount < 0 || amount > capacity + reserve - total) throw new InvalidDataException("Ungültige Ladung.");
                 total += amount;
+                if (HarvestInventory.IsBulk((MaterialId)i))
+                {
+                    if (amount > capacity - bulk) throw new InvalidDataException("Ungültige Ladung.");
+                    bulk += amount;
+                }
             }
         }
 
@@ -89,6 +110,7 @@ namespace PlanetHarvest.Core
             for (int i = 1; i < amounts.Length; i++) pack.TryAdd((MaterialId)i, amounts[i]);
             tools.Restore(owned, active);
             tools.RestoreLevels(toolLevels);
+            tools.RestoreScanner(scannerLevel);
         }
     }
 
@@ -129,8 +151,131 @@ namespace PlanetHarvest.Core
         public bool finaleDone;
         /// <summary>Version 16: total play time of the expedition in seconds (ending screen, B-16); 0 before.</summary>
         public double playSeconds;
+        /// <summary>
+        /// Version 18: build sites (Plan 3.2, ascending id, site 0 at the elevator). Null or empty = site 0 is created at
+        /// the elevator on load. Network updates leave it empty while the sites did not change.
+        /// </summary>
+        public Planets.Placement.BuildSiteSnapshot[] sites;
+        /// <summary>
+        /// Version 18: salvage capsules (Plan 3.4), a line of their own in the material balance. Null = none. Network
+        /// updates leave it out (null, or <c>nextId</c> 0 after JSON) while the capsules did not change.
+        /// </summary>
+        public SalvageCapsulesSnapshot capsules;
+        /// <summary>Version 18: the workshop grant (<see cref="WorkshopGrantCredits"/> Cr after <see cref="WorkshopGrantContracts"/> contracts) was paid.</summary>
+        public bool workshopGrant;
+        /// <summary>
+        /// Version 18 (optional): id counter of the build sites, so ids of removed sites are never reused (0 = highest id
+        /// + 1, older version 18 saves).
+        /// </summary>
+        public int nextSite;
+        /// <summary>
+        /// Version 18 (optional): grid buildings (Plan 3.3) with their stored material (a line of the material balance).
+        /// Null, or <c>nextId</c> 0 after JSON, = none in a save; in network updates = unchanged since the last update.
+        /// </summary>
+        public Buildings.BuildingsSnapshot buildings;
+        /// <summary>Version 18 (optional): further precision robots beyond <see cref="robot"/> (Plan 5.1); null = none.</summary>
+        public Machines.RobotSnapshot[] precision;
+        /// <summary>Version 18 (optional): area sweepers (Plan 5.1); null = none.</summary>
+        public Machines.RobotSnapshot[] sweepers;
+        /// <summary>
+        /// Version 18 (optional): salvage drones of the hangars (Plan §7) with their buffers (a line of the material
+        /// balance) and target locks. Null, or empty after JSON, = no drones; network updates leave it empty (the guest
+        /// gets the compact drone views instead), only full states (save, join) carry it.
+        /// </summary>
+        public global::PlanetHarvest.Drones.DroneFleetSnapshot drones;
+        // Version 18: the beam tiers and licence (logistics), vehicle orders (vehicles[]) and robot fields of the first
+        // wave are optional and load without a migration step.
+        /// <summary>
+        /// Version 19 (optional): construction modules, packed like <see cref="Construction.ModuleLedger.Capture"/>
+        /// (<see cref="Construction.ModuleLedger.PackedStride"/> ints each). Carried only with <see cref="nextModule"/> &gt; 0.
+        /// </summary>
+        public int[] modules;
+        /// <summary>
+        /// Version 19 (optional): id counter of the construction modules. 0 = not carried: none in a save, unchanged in a
+        /// network update (same convention as <c>buildings.nextId</c>).
+        /// </summary>
+        public int nextModule;
 
-        public const int CurrentVersion = 16;
+        /// <summary>
+        /// Guest updates: the receiver's current build sites, used to check buildings of an update that leaves the
+        /// (unchanged) sites out. Not saved.
+        /// </summary>
+        [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
+
+        public const int CurrentVersion = 20;
+
+        /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
+        public const int WorkshopGrantContracts = 2;
+        /// <summary>Credits of the workshop grant (the workshop costs the same, Plan 4.1).</summary>
+        public const int WorkshopGrantCredits = 120;
+
+        /// <summary>
+        /// Credits the version 16 → 17 migration paid back during this load (shared mining boni and old tool levels at
+        /// 100 % of their price). Not saved: the loader shows it once.
+        /// </summary>
+        [NonSerialized] public long migrationRefund;
+
+        /// <summary>
+        /// Credits of the workshop grant the version 17 → 18 migration paid during this load (saves with at least
+        /// <see cref="WorkshopGrantContracts"/> contracts). Not saved: the loader shows it once.
+        /// </summary>
+        [NonSerialized] public long migrationGrant;
+
+        // Prices as they were sold up to version 16 (ScriptableObjects/ToolUpgrades.asset before the per-tool stages).
+        private static readonly int[] LegacyRadiusPrices = { 25, 60, 120 };
+        private static readonly int[] LegacySpeedPrices = { 20, 50, 100 };
+        /// <summary>Backpack sizes of the bank levels 0–3 up to version 16, in m³.</summary>
+        private static readonly int[] LegacyPackCubicMetres = { 24, 32, 44, 60 };
+        /// <summary>Backpack sizes of version 17, in m³ (fallback when a load has no catalog at hand, e.g. pure tests).</summary>
+        private static readonly int[] PackCubicMetresV17 = { 24, 32, 44, 60, 85, 120, 170, 250, 400, 650, 1100, 2000 };
+
+        private static long PaidFor(int level, int[] prices)
+        {
+            long sum = 0;
+            for (int i = 0; i < level && i < prices.Length; i++) sum += prices[i];
+            return sum;
+        }
+
+        /// <summary>
+        /// Version 16 → 17 for one crew member: the shared radius and speed levels, the retired tool skills and the old
+        /// tool levels are refunded in full and reset; the backpack keeps at least its old size (bank level plus the
+        /// retired carry.pack skill); the old remote unload becomes uplink U1 with the price difference refunded.
+        /// Ownership, cargo and every other skill stay. Returns the credits to refund.
+        /// </summary>
+        public static long MigrateMinerFromV16(MinerSnapshot miner, UpgradeCatalog catalog)
+        {
+            if (miner == null) return 0;
+            long refund = 0;
+            var levels = miner.upgrades;
+            if (levels == null || levels.Length < UpgradeCatalog.AxisCount)
+            {
+                var padded = new int[UpgradeCatalog.AxisCount];
+                if (levels != null) Array.Copy(levels, padded, levels.Length);
+                miner.upgrades = levels = padded;
+            }
+            refund += PaidFor(Math.Max(0, levels[(int)UpgradeAxis.Radius]), LegacyRadiusPrices);
+            refund += PaidFor(Math.Max(0, levels[(int)UpgradeAxis.Speed]), LegacySpeedPrices);
+            levels[(int)UpgradeAxis.Radius] = 0;
+            levels[(int)UpgradeAxis.Speed] = 0;
+
+            refund += SkillSet.RefundFor(miner.skills);
+            if (miner.skills != null && miner.skills.Length > SkillCatalog.CarryRemote && miner.skills[SkillCatalog.CarryRemote] > 0)
+                refund += SkillSet.RemoteUplinkRefund;
+            int oldLevel = Math.Max(0, Math.Min(levels[(int)UpgradeAxis.Capacity], LegacyPackCubicMetres.Length - 1));
+            long oldPack = (LegacyPackCubicMetres[oldLevel] + SkillSet.LegacyPackBonusCubicMetres(miner.skills)) * HarvestInventory.CubicMetre;
+            SkillSet.MigrateFromV16(miner.skills);
+            // Smallest new level that is at least as large as the old pack (84 m³ → level 4 with 85 m³). Developer saves
+            // may carry more than any level; they keep their cargo through the developer limit, not through a free level.
+            int level = oldLevel;
+            if (catalog != null) level = Math.Max(level, catalog.CapacityLevelFor(oldPack));
+            else
+                while (level < PackCubicMetresV17.Length - 1 && PackCubicMetresV17[level] * HarvestInventory.CubicMetre < oldPack) level++;
+            levels[(int)UpgradeAxis.Capacity] = level;
+
+            refund += MiningTools.MigrateFromV16(miner.owned, miner.toolLevels);
+            miner.scannerLevel = 0;
+            return refund;
+        }
 
         /// <summary>World keys of the 48-m prototype planet (generator 4); such saves are recognised and refused.</summary>
         public const string PrototypeWorldPrefix = "earth-starter/4/";
@@ -138,7 +283,13 @@ namespace PlanetHarvest.Core
         public static bool IsPrototypeWorld(string key) => key != null && key.StartsWith(PrototypeWorldPrefix, StringComparison.Ordinal);
 
         /// <summary>Migrates older save layouts in place to <see cref="CurrentVersion"/>.</summary>
-        public void Upgrade(FreightProgram program)
+        public void Upgrade(FreightProgram program) => Upgrade(program, null);
+
+        /// <summary>
+        /// Migrates older save layouts in place to <see cref="CurrentVersion"/>. <paramref name="upgrades"/> is the bank
+        /// catalog of the running game (backpack sizes for the version 17 step); null uses the shipped version 17 table.
+        /// </summary>
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades)
         {
             if (version == 1)
             {
@@ -305,6 +456,81 @@ namespace PlanetHarvest.Core
                 playSeconds = 0;
                 version = 16;
             }
+            if (version == 16)
+            {
+                // Per-tool and per-vehicle stages replace the shared mining boni (Gameplay-Progression): what was paid
+                // for them comes back once, ownership stays, vehicles keep their levels and get the new fields.
+                long refund = MigrateMinerFromV16(host, upgrades) + MigrateMinerFromV16(guest, upgrades);
+                Vehicles.VehicleBay.MigrateFromV16(vehicles);
+                if (freight != null && refund > 0) freight.credits += refund;
+                migrationRefund = refund;
+                version = 17;
+            }
+            if (version == 17)
+            {
+                // Build mode and logistics (Plan 9.3): build site 0 is created at the elevator on load, there are no salvage
+                // capsules yet. Beam tiers, vehicle orders and robot fields of this version are optional (missing = Mk I,
+                // no order, old robot). Saves with at least two contracts get the workshop grant once, with a notice.
+                sites = null;
+                capsules = null;
+                nextSite = 0;
+                buildings = null;
+                precision = null;
+                sweepers = null;
+                drones = null;
+                int completed = freight?.deliveredByMaterial != null && program != null
+                    ? ContractLedger.CountCompleted(program, freight.deliveredByMaterial) : 0;
+                long grant = 0;
+                if (freight != null && completed >= WorkshopGrantContracts)
+                {
+                    grant = WorkshopGrantCredits;
+                    freight.credits += grant;
+                }
+                workshopGrant = grant > 0;
+                migrationGrant = grant;
+                version = 18;
+            }
+            if (version == 18)
+            {
+                // Construction kit, hotbar pins and the walk-in workshop hall: nobody has pins or modules yet, and nothing
+                // stands on a deck. Every workshop keeps its old 4 × 5 footprint for now (BuildingFlags.LegacyWorkshop, so the
+                // validator still sees the old cells and exit) with an empty support baseline. A later step converts each
+                // flagged workshop after the load: in place when the new 14 × 12 m hall and its apron are valid there,
+                // otherwise it is removed with a full refund. Open vehicle orders deliver at the base parking site with the
+                // time they still had as their total. Credits, unlocks, built objects and stored content stay untouched.
+                if (host != null) host.hotbarPins = null;
+                if (guest != null) guest.hotbarPins = null;
+                modules = null;
+                nextModule = 0;
+                if (buildings?.buildings != null)
+                    foreach (var building in buildings.buildings)
+                    {
+                        if (building == null) continue;
+                        building.onDeck = false;
+                        building.deckLevel = 0;
+                        if (building.kind != (int)Buildings.BuildingKind.Workshop) continue;
+                        building.flags |= (int)Buildings.BuildingFlags.LegacyWorkshop;
+                        building.baseline = 0;
+                    }
+                if (vehicles != null)
+                    foreach (var vehicle in vehicles)
+                    {
+                        if (vehicle == null || !Vehicles.VehicleOrders.Open(vehicle)) continue;
+                        vehicle.orderAtBase = true;
+                        vehicle.orderWorkshop = 0;
+                        vehicle.orderTotal = Math.Max(vehicle.orderSeconds, .01f);
+                        vehicle.orderPlaced = false;
+                        vehicle.orderPosition = Vector3.zero;
+                        vehicle.orderRotation = default;
+                    }
+                version = 19;
+            }
+            if (version == 19)
+            {
+                // Beam tier Mk IV (hover node, ENTSCHEIDUNGEN.md #197): tier 3 and licence 3 are valid from version 20 on.
+                // Older saves never hold them, so nothing changes; the step only marks that a v19 build must refuse v20.
+                version = 20;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -333,11 +559,16 @@ namespace PlanetHarvest.Core
             var robots = rules.Robots;
             long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
             if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
-                throw new InvalidDataException(UI.Localization.Text("save.prototypeWorld"));
+                throw new LocalizedException("save.prototypeWorld", "Spielstand der Prototyp-Welt.");
             // Saves of another (older) base world keep their file; the menu shows why they do not load.
             if (world != null && world != moon.WorldKey && moon.Earth != null && moon.Earth.Baked != null)
-                throw new InvalidDataException(UI.Localization.Text("save.otherBase"));
-            if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
+                throw new LocalizedException("save.otherBase", "Spielstand einer anderen Planetenbasis.");
+            // Older versions were migrated by Upgrade; a higher one comes from a newer build (B-19: its own reason).
+            if (version > CurrentVersion)
+                throw new LocalizedException("save.newer", $"Spielstandversion {version} ist neuer als {CurrentVersion}.");
+            if (version != CurrentVersion || world != moon.WorldKey)
+                throw new LocalizedException("save.mismatch", "Spielstand oder Planetenversion passt nicht.");
+            if (host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
             if (!(platformDrop >= 0 && platformDrop < moon.Data.Radius * 2)) throw new InvalidDataException("Ungültige Plattformhöhe.");
@@ -350,7 +581,15 @@ namespace PlanetHarvest.Core
             // Version 15: giant robots of the fleet (code-defined hopper, Machines.GiantRobotSpec).
             fleet ??= Array.Empty<Machines.RobotSnapshot>();
             Machines.GiantRobot.ValidateFleet(fleet, Machines.GiantRobotSpec.HopperCapacity);
+            // Version 18 (optional): further precision robots (tuning of the drill robot asset) and area sweepers.
+            precision ??= Array.Empty<Machines.RobotSnapshot>();
+            sweepers ??= Array.Empty<Machines.RobotSnapshot>();
+            Machines.GiantRobot.ValidateFleet(precision, Machines.RobotCatalog.From(robots));
+            Machines.GiantRobot.ValidateFleet(sweepers, Machines.RobotCatalog.Sweeper);
+            if (precision.Length + (robot != null && robot.placed ? 1 : 0) > Machines.RobotCatalog.From(robots).MaxLimit)
+                throw new InvalidDataException("Zu viele Präzisionsroboter.");
             WaterPump.Validate(water, lake, rules.Water.TankCubicMetres * HarvestInventory.CubicMetre, rules.Water.PumpSeconds);
+            ValidateBuildState(moon.Data.Radius, program, full);
             plants ??= Array.Empty<Vector3Int>();
             if (plants.Length > 0)
             {
@@ -408,18 +647,124 @@ namespace PlanetHarvest.Core
                 quantities[(int)moon.Data.OriginalMaterial(cell)] += HarvestInventory.CubicMetre;
             }
             if (!full || developer) return;
-            foreach (var spec in program.Materials)
+            // Extracted per material: mined cells, water drawn from the lake, harvested plants.
+            quantities[(int)MaterialId.Water] += WaterPump.Drawn(water, lake);
+            quantities[(int)MaterialId.Biomass] += plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre;
+            ValidateBalance(program, quantities);
+        }
+
+        /// <summary>
+        /// Version 18 and 19 parts of a save or network state: build sites (<see cref="Planets.Placement.BuildSites.Validate"/>)
+        /// and salvage capsules (<see cref="SalvageCapsules.Validate"/>). Throws <see cref="InvalidDataException"/>.
+        /// Buildings (<see cref="Buildings.BuildingLedger.Validate"/>) and construction modules
+        /// (<see cref="Construction.ModuleLedger.Validate"/>) are checked after the sites against them (an update without
+        /// sites against <see cref="knownSites"/>); when both are carried, no building volume may cut into a module and every
+        /// building on a deck needs a floor under all its cells at its deck level. A <paramref name="full"/> state (save,
+        /// join) without modules has no building on a deck. Then the drones
+        /// (<see cref="global::PlanetHarvest.Drones.DroneFleetState.Validate"/>).
+        /// </summary>
+        public void ValidateBuildState(float planetRadius, FreightProgram program, bool full = false)
+        {
+            if (!Planets.Placement.BuildSites.Validate(sites, planetRadius, out string error))
+                throw new InvalidDataException("Ungültige Baufelder: " + error);
+            if (nextSite < 0) throw new InvalidDataException("Ungültige Baufelder: negative id counter");
+            var against = sites != null && sites.Length > 0 ? sites : knownSites;
+            bool buildingsCarried = buildings != null && buildings.nextId > 0;
+            if (buildingsCarried)
             {
-                int id = (int)spec.Id;
-                long booked = host.amounts[id] + guest.amounts[id] + freight.loadsByMaterial[id] + freight.deliveredByMaterial[id]
-                    + (freight.flying == spec.Id ? freight.cabinLoad : 0)
-                    + BeamNetwork.Holding(logistics, spec.Id) + Machines.DrillRobot.Holding(robot, spec.Id)
-                    + Machines.GiantRobot.Holding(fleet, spec.Id) + Vehicles.VehicleBay.Holding(vehicles, spec.Id)
-                    + (spec.Id == MaterialId.Water ? water?.tank ?? 0 : 0);
-                long extracted = quantities[id] + (spec.Id == MaterialId.Water ? WaterPump.Drawn(water, lake) : 0)
-                    + (spec.Id == MaterialId.Biomass ? plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre : 0);
-                if (booked != extracted) throw new InvalidDataException("Materialbilanz stimmt nicht.");
+                if (!Buildings.BuildingLedger.Validate(buildings, against, program, out error))
+                    throw new InvalidDataException("Ungültige Gebäude: " + error);
             }
+            else if (buildings != null && buildings.buildings != null && buildings.buildings.Length > 0)
+                throw new InvalidDataException("Ungültige Gebäude: missing id counter");
+            // Version 19: construction modules on the same sites (nextModule 0 = not carried).
+            if (nextModule < 0) throw new InvalidDataException("Ungültige Bauteile: negative id counter");
+            bool modulesCarried = nextModule > 0;
+            if (modulesCarried)
+            {
+                if (!Construction.ModuleLedger.Validate(modules, nextModule, site => HasSite(against, site), out error))
+                    throw new InvalidDataException("Ungültige Bauteile: " + error);
+            }
+            else if (modules != null && modules.Length > 0)
+                throw new InvalidDataException("Ungültige Bauteile: missing id counter");
+            if (buildingsCarried) ValidateDecks(modulesCarried, full);
+            SalvageCapsules.Validate(capsules, planetRadius, program);
+            if (!global::PlanetHarvest.Drones.DroneFleetState.Validate(drones, planetRadius, program, out error))
+                throw new InvalidDataException("Ungültige Drohnen: " + error);
+        }
+
+        /// <summary>
+        /// Buildings (already validated and carried) against the construction modules: with modules carried, no building
+        /// volume (<c>BuildVolumes.Interval</c> from its foot) cuts
+        /// into a module and a building on a deck has a floor under every cell at its deck level; without modules a full
+        /// state has no building on a deck (an update leaves the unchanged modules out).
+        /// </summary>
+        private void ValidateDecks(bool modulesCarried, bool full)
+        {
+            if (buildings?.buildings == null || buildings.buildings.Length == 0) return;
+            Construction.ModuleLedger ledger = null;
+            if (modulesCarried && modules != null && modules.Length > 0)
+            {
+                ledger = new Construction.ModuleLedger();
+                ledger.Restore(modules, nextModule);
+            }
+            foreach (var building in buildings.buildings)
+            {
+                var kind = (Buildings.BuildingKind)building.kind;
+                RectInt cells = Buildings.BuildingLedger.OccupiedCells(building);
+                if (!modulesCarried)
+                {
+                    if (full && building.onDeck) throw new InvalidDataException($"Ungültige Gebäude: building {building.id} stands on a deck without modules");
+                    continue;
+                }
+                if (ledger != null)
+                {
+                    Buildings.BuildVolumes.Interval(kind, building.foot, out float bottom, out float top);
+                    if (ledger.OverlapsBox(building.address.Site, cells, bottom, top, 0))
+                        throw new InvalidDataException($"Ungültige Gebäude: building {building.id} cuts into a module");
+                }
+                if (building.onDeck && (ledger == null || !ledger.FloorCovers(building.address.Site, cells, building.deckLevel)))
+                    throw new InvalidDataException($"Ungültige Gebäude: building {building.id} stands on a deck without a floor");
+            }
+        }
+
+        private static bool HasSite(Planets.Placement.BuildSiteSnapshot[] list, int id)
+        {
+            if (list == null) return false;
+            foreach (var site in list)
+                if (site != null && site.id == id) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Volume of a material booked in this state: backpacks, containers, deliveries, cabin, beam chains, robots (drill
+        /// robot and every fleet), vehicle holds, salvage capsules, building stores, drone buffers and the water tank (one line per
+        /// container of the material balance).
+        /// </summary>
+        public long Booked(MaterialId material)
+        {
+            int id = (int)material;
+            return At(host?.amounts, id) + At(guest?.amounts, id) + At(freight?.loadsByMaterial, id) + At(freight?.deliveredByMaterial, id)
+                + (freight != null && freight.flying == material ? freight.cabinLoad : 0)
+                + BeamNetwork.Holding(logistics, material) + Machines.DrillRobot.Holding(robot, material)
+                + Machines.GiantRobot.Holding(fleet, material) + Machines.GiantRobot.Holding(precision, material)
+                + Machines.GiantRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
+                + SalvageCapsules.Holding(capsules, material) + Buildings.BuildingLedger.Holding(buildings, material)
+                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material)
+                + (material == MaterialId.Water ? water?.tank ?? 0 : 0);
+        }
+
+        private static long At(long[] values, int index) => values != null && index >= 0 && index < values.Length ? values[index] : 0;
+
+        /// <summary>
+        /// The material balance: for every material of the program the booked volume (<see cref="Booked"/>) must equal
+        /// the extracted volume (<paramref name="extracted"/> indexed by <see cref="MaterialId"/>). Throws
+        /// <see cref="InvalidDataException"/> otherwise.
+        /// </summary>
+        public void ValidateBalance(FreightProgram program, long[] extracted)
+        {
+            foreach (var spec in program.Materials)
+                if (Booked(spec.Id) != At(extracted, (int)spec.Id)) throw new InvalidDataException("Materialbilanz stimmt nicht.");
         }
 
         public static void Write(string path, ExpeditionSnapshot state)

@@ -75,7 +75,7 @@ namespace PlanetHarvest.Logistics
             Vector3 toLake = Vector3.ProjectOnPlane(planet.transform.TransformDirection(lakeUp) - up, up);
             // Shore site through the shared placement rules; the water rule keeps the pump out of the lake.
             var site = placement.Site(Planets.Placement.PlaceableKind.Pump, direction,
-                toLake.sqrMagnitude > 1e-4f ? toLake : Vector3.Cross(up, Vector3.right), 0, 3);
+                PlatformLowering.SafeHeading(up, toLake, planet.transform.forward), 0, 3);
             Planets.Grounding.Apply(transform, site, placement.Catalog.Footprint(Planets.Placement.PlaceableKind.Pump), models, finish);
             // The basin the intake reaches: the nearest wet direction within 12 m in front of the pump.
             Basin = -1;
@@ -127,6 +127,17 @@ namespace PlanetHarvest.Logistics
             var box = gameObject.AddComponent<BoxCollider>();
             box.center = Vector3.up * 1;
             box.size = new Vector3(2.2f, 2, 2.2f);
+        }
+
+        /// <summary>
+        /// Applies the pump hub (plan §4): the interval for the highest working hub level (-1 = none → the settings'
+        /// interval). Call after building, upgrading, moving or removing a hub, on support changes and after loading.
+        /// Without a hub the pump behaves exactly as before.
+        /// </summary>
+        public void ApplyPumpHub(int hubLevel)
+        {
+            if (Pump == null) return;
+            Pump.SetInterval(PlanetHarvest.Buildings.PumpHubRules.Interval(hubLevel, Pump.BaseIntervalSeconds));
         }
 
         /// <summary>E at the pump: build it, hand over the tank, or start/stop.</summary>

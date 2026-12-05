@@ -174,6 +174,112 @@ namespace PlanetHarvest.Voxel
             return index >= 0 && chunks[index] != null;
         }
 
+        // ------------------------------------------------------------------ read-only chunk queries (O(1), never sample)
+
+        /// <summary>Lowest chunk key of the grid (chunk units, inclusive).</summary>
+        public Vector3Int KeyMin => new Vector3Int(min, min, min);
+        /// <summary>Highest chunk key of the grid (chunk units, inclusive).</summary>
+        public Vector3Int KeyMax => new Vector3Int(min + span - 1, min + span - 1, min + span - 1);
+
+        /// <summary>Classification of the untouched chunk (air outside the grid); ignores mining.</summary>
+        public Fill ChunkFillOf(Vector3Int key) => FillOf(key);
+
+        /// <summary>Mined cells of a chunk (0 outside the grid or when untouched).</summary>
+        public int MinedCells(Vector3Int key)
+        {
+            int index = IndexOf(key);
+            if (index < 0) return 0;
+            var chunk = chunks[index];
+            return chunk != null ? chunk.RemovedCount : 0;
+        }
+
+        /// <summary>
+        /// Minable solid cells of a chunk now (planet heart excluded) if known without sampling: sampled chunks from
+        /// their counters, untouched rock the full chunk, air 0; -1 for an unsampled mixed chunk.
+        /// </summary>
+        public int KnownSolidCells(Vector3Int key)
+        {
+            int index = IndexOf(key);
+            if (index < 0) return 0;
+            var chunk = chunks[index];
+            if (chunk != null) return chunk.SolidCount;
+            return fills[index] switch
+            {
+                Fill.Solid => cellsPerChunk,
+                Fill.Air => 0,
+                _ => -1
+            };
+        }
+
+        /// <summary>Radius of the indestructible heart: cells whose centre lies closer to the centre are heart.</summary>
+        public float HeartRadius => field.PlanetHeartRadius;
+
+        /// <summary>
+        /// Copies the current solidity of every cell of a chunk into <paramref name="bits"/> (one bit per cell in the
+        /// chunk's local order, x major; at least cells / 64 words). Same answer as <see cref="IsSolid"/> per cell. Never
+        /// samples: false for an unsampled mixed chunk (the bits are undefined then). Outside the grid: all air.
+        /// </summary>
+        public bool TryCopySolid(Vector3Int key, ulong[] bits)
+        {
+            int words = cellsPerChunk >> 6;
+            int index = IndexOf(key);
+            if (index < 0) { Array.Clear(bits, 0, words); return true; }
+            var chunk = chunks[index];
+            if (chunk != null)
+            {
+                var materials = chunk.Materials;
+                var densities = chunk.Densities;
+                for (int w = 0, i = 0; w < words; w++)
+                {
+                    ulong value = 0;
+                    for (int b = 0; b < 64; b++, i++)
+                        if (materials[i] != 0 && densities[i] > 0) value |= 1UL << b;
+                    bits[w] = value;
+                }
+                return true;
+            }
+            switch (fills[index])
+            {
+                case Fill.Solid:
+                    for (int w = 0; w < words; w++) bits[w] = ulong.MaxValue;
+                    return true;
+                case Fill.Air:
+                    Array.Clear(bits, 0, words);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Copies the solidity of one face layer of a chunk (<see cref="VoxelData.FaceCell"/> order, bit u × size + v) into
+        /// <paramref name="bits"/>. Never samples: false for an unsampled mixed chunk. Outside the grid: all air.
+        /// </summary>
+        public bool TryCopySolidFace(Vector3Int key, int face, ulong[] bits)
+        {
+            int count = size * size, words = (count + 63) >> 6;
+            int index = IndexOf(key);
+            Array.Clear(bits, 0, words);
+            if (index < 0) return true;
+            var chunk = chunks[index];
+            if (chunk == null)
+            {
+                if (fills[index] == Fill.Mixed) return false;
+                if (fills[index] == Fill.Solid)
+                    for (int i = 0; i < count; i++) bits[i >> 6] |= 1UL << (i & 63);
+                return true;
+            }
+            for (int u = 0; u < size; u++)
+            for (int v = 0; v < size; v++)
+            {
+                int local = VoxelData.FaceCell(face, u, v, size);
+                if (chunk.Materials[local] == 0 || !(chunk.Densities[local] > 0)) continue;
+                int bit = u * size + v;
+                bits[bit >> 6] |= 1UL << (bit & 63);
+            }
+            return true;
+        }
+
         private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
 
         /// <summary>Air, solid rock or something in between, decided conservatively from the field bounds.</summary>
@@ -339,9 +445,10 @@ namespace PlanetHarvest.Voxel
 
         /// <summary>
         /// Nearest solid cell to <paramref name="origin"/> within <paramref name="maxDistance"/> (Chebyshev), searching
-        /// whole chunks from near to far and skipping air and dug-out chunks (residue scanner on the large planet).
+        /// whole chunks from near to far and skipping air and dug-out chunks (residue scanner on the large planet). The heart
+        /// and cells <paramref name="skip"/> names (protected cells, B-13) never count.
         /// </summary>
-        public bool NearestSolid(Vector3Int origin, int maxDistance, out Vector3Int nearest)
+        public bool NearestSolid(Vector3Int origin, int maxDistance, out Vector3Int nearest, Predicate<Vector3Int> skip = null)
         {
             nearest = default;
             var candidates = new List<(float distance, int index)>();
@@ -368,7 +475,7 @@ namespace PlanetHarvest.Voxel
                 {
                     var cell = low + new Vector3Int(x, y, z);
                     float d = (cell - origin).sqrMagnitude;
-                    if (d >= best || !IsSolid(cell) || IsHeart(cell)) continue;
+                    if (d >= best || !IsSolid(cell) || IsHeart(cell) || (skip != null && skip(cell))) continue;
                     Vector3Int offset = cell - origin;
                     if (Mathf.Max(Mathf.Abs(offset.x), Mathf.Max(Mathf.Abs(offset.y), Mathf.Abs(offset.z))) > maxDistance) continue;
                     best = d;

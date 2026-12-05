@@ -1,0 +1,520 @@
+using System;
+using System.Collections.Generic;
+using PlanetHarvest.Buildings;
+using PlanetHarvest.Planets.Placement;
+using PlanetHarvest.Progression;
+using UnityEngine;
+
+namespace PlanetHarvest.Construction
+{
+    /// <summary>
+    /// What the player (or a guest's intent) asks for: a construction module at an aimed point and level. Planet-local
+    /// vectors (save and network convention).
+    /// </summary>
+    public struct ModuleQuery
+    {
+        public ModuleKind Kind;
+        /// <summary>Aimed point (planet-local). Floor slot: the front-edge middle snaps to it; edge: the cell under it and its
+        /// nearest side; vertex: the nearest cell corner.</summary>
+        public Vector3 Aim;
+        /// <summary>Absolute clockwise quarter turns (floor slot only; edge and vertex modules derive theirs).</summary>
+        public int Turns;
+        /// <summary>Level of the module above the tangent plane of its site (1 m steps, may be negative).</summary>
+        public int Level;
+        /// <summary>The address the requester saw (guest preview). A different result is refused with <c>place.gridChanged</c>.</summary>
+        public bool HasExpected;
+        public ModuleAddress Expected;
+    }
+
+    /// <summary>World context of a module check.</summary>
+    public struct ModuleWorld
+    {
+        public int CompletedContracts;
+        /// <summary>Highest allowed distance from the planet centre (<see cref="HeightLimit.TopRadius"/>); 0 = no limit.</summary>
+        public float TopRadius;
+    }
+
+    /// <summary>Outcome of <see cref="ModuleRules.Check"/>; the geometry is filled also when the check fails (ghost).</summary>
+    public struct ModuleCheck
+    {
+        public bool Valid;
+        /// <summary>Localization key of the one reason shown (null when valid).</summary>
+        public string Reason;
+        public object Argument;
+        /// <summary>Canonical address the module goes to.</summary>
+        public ModuleAddress Address;
+        /// <summary>Planet-local pose of the module origin (<see cref="ModuleRules.Pose"/>); valid when <see cref="HasPose"/>.</summary>
+        public Vector3 Position;
+        public Quaternion Rotation;
+        public bool HasPose;
+        /// <summary>Id of the site the module goes to (a planned one when <see cref="FoundsSite"/>); -1 if none could be planned.</summary>
+        public int Site;
+        /// <summary>A new build site is founded with this module.</summary>
+        public bool FoundsSite;
+        /// <summary>The site itself (existing, planned or a display-only frame with id -1).</summary>
+        public BuildSite SiteGrid;
+        /// <summary>Tangent direction the site is founded with (pass-through to <see cref="BuildSites.Found"/>).</summary>
+        public Vector3 SiteDirection;
+        /// <summary>Price that would be booked.</summary>
+        public int Price;
+    }
+
+    /// <summary>Something standing on a deck (building, device); the scene layer builds this list.</summary>
+    public struct DeckLoad
+    {
+        public int Site;
+        public RectInt Cells;
+        /// <summary>Level of the deck top it stands on.</summary>
+        public int Level;
+        /// <summary>Localization key of its name (argument of <c>construct.carries</c>).</summary>
+        public string NameKey;
+    }
+
+    /// <summary>
+    /// Build rules of the construction modules (pure). Modules float: no ground, slope, support or sky checks. One function
+    /// for preview, confirmation and host (<see cref="Check"/>); <see cref="Place"/> books once, <see cref="Remove"/>
+    /// refunds once.
+    /// <para>Reason order: unknown kind (<c>place.invalid</c>), unlock (<c>place.lockedAfter</c>, argument = contracts),
+    /// module limit (<c>module.limit</c>), credits (<c>place.credits</c>), site (<c>place.siteEdge</c>, <c>place.limit</c>), level
+    /// range (<c>place.invalid</c>), footprint outside the site (<c>place.siteEdge</c>), expected address
+    /// (<c>place.gridChanged</c>), overlap with modules or buildings (<c>place.blocked</c>), height limit
+    /// (<c>place.tooHigh</c>, argument = metres over).</para>
+    /// <para>Founding uses the site logic of <see cref="BuildRules"/> (<see cref="BuildRules.PlanSite"/>,
+    /// <c>BuildRules.FoundPlanned</c>): an aimed point outside every site founds
+    /// one with its origin there, pushed outward from the nearest site until the circles touch when needed. Modules carry
+    /// no view direction, so a new site takes the tangent of the nearest site carried to the aimed point.</para>
+    /// </summary>
+    public static class ModuleRules
+    {
+        // ------------------------------------------------------------------ check
+
+        /// <summary>Checks a module without changing anything (preview, confirmation and host use the same call).</summary>
+        public static ModuleCheck Check(in ModuleQuery q, ModuleLedger modules, BuildingLedger buildings, BuildSites sites,
+            EarthFreight wallet, in ModuleWorld world)
+        {
+            if (modules == null) throw new ArgumentNullException(nameof(modules));
+            if (sites == null) throw new ArgumentNullException(nameof(sites));
+            var check = new ModuleCheck { Site = -1, Rotation = Quaternion.identity };
+            var entry = ConstructionCatalog.Get(q.Kind);
+            if (entry == null || !SurfaceGrid.Finite(q.Aim)) return Fail(check, "place.invalid");
+            check.Price = entry.Price;
+
+            // Catalogue rules.
+            string reason = null;
+            object argument = null;
+            int contracts = Math.Max(world.CompletedContracts, wallet != null ? wallet.CompletedContracts : 0);
+            long credits = wallet != null ? wallet.Credits : 0;
+            if (contracts < entry.UnlockContracts)
+            {
+                reason = "place.lockedAfter";
+                argument = Boxed(entry.UnlockContracts);
+            }
+            else if (modules.Count >= ConstructionCatalog.MaxModules)
+            {
+                reason = "module.limit";
+                argument = Boxed(ConstructionCatalog.MaxModules);
+            }
+            else if (credits < entry.Price)
+            {
+                reason = "place.credits";
+                argument = Boxed(entry.Price);
+            }
+
+            // Site and address (always, for the ghost).
+            string siteReason = ResolveSite(sites, q.Aim, out var site, out bool founds, out bool hasSite, out Vector3 direction,
+                out object siteArgument);
+            check.SiteGrid = site;
+            check.Site = hasSite ? site.Id : -1;
+            check.FoundsSite = founds && siteReason == null;
+            check.SiteDirection = direction;
+            if (!hasSite)
+            {
+                if (reason == null) { reason = siteReason ?? "place.siteEdge"; argument = siteArgument; }
+                return Fail(check, reason, argument);
+            }
+            var address = AddressFor(entry, site, q.Aim, q.Turns, q.Level);
+            check.Address = address;
+            Pose(site, address, entry, out check.Position, out check.Rotation);
+            check.HasPose = true;
+
+            string placeReason = null;
+            object placeArgument = null;
+            if (siteReason != null)
+            {
+                placeReason = siteReason;
+                placeArgument = siteArgument;
+            }
+            else if (q.Level < ConstructionCatalog.MinLevel || q.Level > ConstructionCatalog.MaxLevel) placeReason = "place.invalid";
+            else if (!Fits(site, entry, address)) placeReason = "place.siteEdge";
+            else if (q.HasExpected && address != q.Expected) placeReason = "place.gridChanged";
+            else if (!check.FoundsSite && (modules.Overlaps(entry.Kind, address, 0) || BlockedByBuilding(entry, address, buildings)))
+                placeReason = "place.blocked";
+            else if (world.TopRadius > 0)
+            {
+                Bounds(entry, out Vector3 min, out Vector3 max);
+                float highest = HeightLimit.HighestRadius(check.Position, check.Rotation, min, max);
+                if (HeightLimit.Exceeds(highest, world.TopRadius, out float over))
+                {
+                    placeReason = "place.tooHigh";
+                    placeArgument = TooHighArgument(over);
+                }
+            }
+
+            if (reason == null && placeReason != null)
+            {
+                reason = placeReason;
+                argument = placeArgument;
+            }
+            check.Valid = reason == null;
+            check.Reason = reason;
+            check.Argument = reason != null ? argument : null;
+            return check;
+        }
+
+        private static ModuleCheck Fail(ModuleCheck check, string reason, object argument = null)
+        {
+            check.Valid = false;
+            check.Reason = reason;
+            check.Argument = argument;
+            return check;
+        }
+
+        /// <summary>
+        /// Canonical address of a module aimed at <paramref name="aim"/> (planet-local) on a site: floor slot snapped like a
+        /// grid building (<c>SurfaceGrid.Snap</c> with the module's cells), edge slot the cell under the
+        /// point and its nearest side (ties: +y, +x, −y, −x), vertex slot the nearest cell corner.
+        /// </summary>
+        public static ModuleAddress AddressFor(ModuleEntry entry, in BuildSite site, Vector3 aim, int turns, int level)
+        {
+            if (entry == null) throw new ArgumentNullException(nameof(entry));
+            switch (entry.Slot)
+            {
+                case ModuleSlot.Floor:
+                    var grid = SurfaceGrid.Snap(site, aim, turns & 3, entry.Cells);
+                    return new ModuleAddress(site.Id, grid.Cell, grid.Turns, level);
+                case ModuleSlot.Edge:
+                {
+                    Vector2 plane = SurfaceGrid.PlanePoint(site, aim);
+                    double u = plane.x / (double)SurfaceGrid.CellSize, v = plane.y / (double)SurfaceGrid.CellSize;
+                    int cx = FloorToInt(u), cy = FloorToInt(v);
+                    double fx = u - cx, fy = v - cy;
+                    int side = 0;
+                    double best = 1 - fy;
+                    if (1 - fx < best) { best = 1 - fx; side = 1; }
+                    if (fy < best) { best = fy; side = 2; }
+                    if (fx < best) side = 3;
+                    return new ModuleAddress(site.Id, new Vector2Int(cx, cy), side, level, side).Canonical(ModuleSlot.Edge);
+                }
+                default:
+                {
+                    Vector2 plane = SurfaceGrid.PlanePoint(site, aim);
+                    int vx = RoundToInt(plane.x / (double)SurfaceGrid.CellSize), vy = RoundToInt(plane.y / (double)SurfaceGrid.CellSize);
+                    return new ModuleAddress(site.Id, new Vector2Int(vx, vy), 0, level);
+                }
+            }
+        }
+
+        /// <summary>True if the module (canonical address) lies fully inside the circle of its site.</summary>
+        public static bool Fits(in BuildSite site, ModuleEntry entry, ModuleAddress address)
+        {
+            if (entry == null || address.Site != site.Id) return false;
+            switch (entry.Slot)
+            {
+                case ModuleSlot.Floor:
+                    return SurfaceGrid.Fits(site, new GridAddress(address.Site, address.Cell, address.Turns), entry.Cells);
+                case ModuleSlot.Edge:
+                    int length = Math.Max(1, entry.Cells.x);
+                    return address.Edge == 2
+                        ? CornersFit(site, address.Cell.x, address.Cell.y, address.Cell.x + length, address.Cell.y)
+                        : CornersFit(site, address.Cell.x, address.Cell.y, address.Cell.x, address.Cell.y + length);
+                default:
+                    return CornersFit(site, address.Cell.x, address.Cell.y, address.Cell.x, address.Cell.y);
+            }
+        }
+
+        /// <summary>Same rule as <see cref="SurfaceGrid.Fits"/> for a (possibly degenerate) rectangle given by grid coordinates.</summary>
+        private static bool CornersFit(in BuildSite site, int x0, int y0, int x1, int y1)
+        {
+            double cell = SurfaceGrid.CellSize;
+            double ax = x0 * cell, bx = x1 * cell, ay = y0 * cell, by = y1 * cell;
+            double fx = Math.Max(ax * ax, bx * bx), fy = Math.Max(ay * ay, by * by);
+            double radius = site.Radius;
+            return fx + fy <= radius * radius;
+        }
+
+        private static bool BlockedByBuilding(ModuleEntry entry, ModuleAddress address, BuildingLedger buildings)
+        {
+            if (buildings == null) return false;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var building = buildings[i];
+                if (building.Address.Site != address.Site) continue;
+                BuildVolumes.Interval(building, out float bottom, out float top);
+                if (ModuleLedger.ConflictsWithBox(entry, address, building.Occupied, bottom, top)) return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------ sites (shared with BuildRules)
+
+        /// <summary>
+        /// The site of an aimed point: the existing one containing it, or a planned new one (<see cref="BuildRules.PlanSite"/>:
+        /// origin at the point, or pushed outward until the circles touch). On failure a display-only site at the point
+        /// (id -1) and the reason.
+        /// </summary>
+        private static string ResolveSite(BuildSites sites, Vector3 aim, out BuildSite site, out bool founds, out bool hasSite,
+            out Vector3 direction, out object argument)
+        {
+            founds = false;
+            hasSite = false;
+            argument = null;
+            int id = sites.Find(aim);
+            if (id >= 0 && sites.TryGet(id, out site))
+            {
+                direction = site.Tangent;
+                hasSite = true;
+                return null;
+            }
+            direction = FoundingDirection(sites, aim);
+            var result = BuildRules.PlanSite(sites, aim, direction, out site, out hasSite);
+            if (result == SiteFounding.Founded)
+            {
+                founds = true;
+                return null;
+            }
+            if (result == SiteFounding.Limit)
+            {
+                argument = Boxed(BuildSites.MaxSites);
+                return "place.limit";
+            }
+            return "place.siteEdge";
+        }
+
+        /// <summary>Tangent of the nearest site (by origin distance, ties: lower id) carried to the aimed point.</summary>
+        private static Vector3 FoundingDirection(BuildSites sites, Vector3 aim)
+        {
+            int nearest = -1;
+            double best = double.MaxValue;
+            for (int i = 0; i < sites.Count; i++)
+            {
+                Vector3 o = sites[i].Origin;
+                double dx = (double)aim.x - o.x, dy = (double)aim.y - o.y, dz = (double)aim.z - o.z;
+                double distance = dx * dx + dy * dy + dz * dz;
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = i;
+                }
+            }
+            Vector3 direction = nearest >= 0 ? BuildSites.Transport(sites[nearest], aim) : Vector3.forward;
+            if (SurfaceGrid.TryCreateSite(0, aim, direction, out _)) return direction;
+            if (SurfaceGrid.TryCreateSite(0, aim, Vector3.forward, out _)) return Vector3.forward;
+            return Vector3.right;
+        }
+
+        /// <summary>True while a site holds at least one module (see also <see cref="BuildRules.SiteUsed"/>; never release site 0).</summary>
+        public static bool SiteInUse(int site, ModuleLedger modules) => modules != null && modules.CountInSite(site) > 0;
+
+        // ------------------------------------------------------------------ changes
+
+        /// <summary>
+        /// Builds after a fresh, valid <see cref="Check"/> of <paramref name="kind"/>: re-checks what it can (limit, module
+        /// overlap, site), books the price once (<c>EarthFreight.Spend</c>), founds the site if needed (refunding when that
+        /// fails) and enters the module. False (nothing booked or changed) when refused.
+        /// </summary>
+        public static bool Place(in ModuleCheck check, ModuleKind kind, ModuleLedger modules, BuildSites sites, EarthFreight wallet,
+            out int id)
+        {
+            id = 0;
+            if (modules == null || sites == null || wallet == null || !check.Valid) return false;
+            var entry = ConstructionCatalog.Get(kind);
+            if (entry == null || check.Price != entry.Price || modules.Count >= ConstructionCatalog.MaxModules) return false;
+            var address = check.Address.Canonical(entry.Slot);
+            if (address != check.Address || address.Site != check.Site) return false;
+            if (address.Level < ConstructionCatalog.MinLevel || address.Level > ConstructionCatalog.MaxLevel) return false;
+            if (check.FoundsSite ? sites.Has(check.Site) : !sites.Has(check.Site)) return false;
+            if (!check.FoundsSite && modules.Overlaps(kind, address, 0)) return false;
+            if (!wallet.Spend(entry.Price)) return false;
+            if (check.FoundsSite && !BuildRules.FoundPlanned(sites, check.SiteGrid, check.SiteDirection))
+            {
+                wallet.Refund(entry.Price);
+                return false;
+            }
+            id = modules.Add(kind, address);
+            return true;
+        }
+
+        /// <summary>
+        /// Why a module cannot be removed (key; <paramref name="argument"/> fills it), or null: a floor or platform whose cells
+        /// overlap the cells of a load standing on its level carries it (<c>construct.carries</c>, argument = the load's name
+        /// key). Unknown ids and every other module: null.
+        /// </summary>
+        public static string LockReason(int id, ModuleLedger modules, IReadOnlyList<DeckLoad> loads, out object argument)
+        {
+            argument = null;
+            var module = modules?.Find(id);
+            if (module == null || !module.Entry.IsDeck || loads == null) return null;
+            for (int i = 0; i < loads.Count; i++)
+            {
+                var load = loads[i];
+                if (load.Site != module.Address.Site || load.Level != module.Address.Level) continue;
+                if (!BuildingLedger.Overlaps(module.Cells, load.Cells)) continue;
+                argument = load.NameKey;
+                return "construct.carries";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Dismantles a module: refunds 100 % of its price (<c>EarthFreight.Refund</c>) and removes it. Unknown ids
+        /// (<c>place.gridChanged</c>, e.g. a second removal) and locked modules (<see cref="LockReason"/>) are refused without
+        /// refund. Its build site is released when neither a module nor a building of <paramref name="buildings"/> remains
+        /// there (never site 0); with <paramref name="buildings"/> or <paramref name="sites"/> null no site is released.
+        /// </summary>
+        public static bool Remove(int id, ModuleLedger modules, BuildingLedger buildings, BuildSites sites, IReadOnlyList<DeckLoad> loads,
+            EarthFreight wallet, out int refund, out string reason, out object argument)
+        {
+            refund = 0;
+            argument = null;
+            var module = modules?.Find(id);
+            if (module == null)
+            {
+                reason = "place.gridChanged";
+                return false;
+            }
+            reason = LockReason(id, modules, loads, out argument);
+            if (reason != null) return false;
+            refund = module.Entry.Price;
+            wallet?.Refund(refund);
+            int site = module.Address.Site;
+            modules.Remove(id);
+            if (buildings != null) BuildRules.ReleaseSite(buildings, sites, site, modules);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ geometry
+
+        /// <summary>
+        /// Planet-local pose of a module's origin, flat in the site frame (+y = site up, not radially tilted): floor slot =
+        /// footprint centre at the level, forward along the site axis of its turns; edge slot = middle of the edge at the
+        /// level, forward = outward normal of the canonical side, local +x along the edge; vertex slot = the corner at the
+        /// level, turns 0. <paramref name="address"/> is canonicalised here.
+        /// </summary>
+        public static void Pose(in BuildSite site, ModuleAddress address, ModuleEntry entry, out Vector3 position, out Quaternion rotation)
+        {
+            if (entry == null) throw new ArgumentNullException(nameof(entry));
+            address = address.Canonical(entry.Slot);
+            float height = address.Level * ConstructionCatalog.LevelStep;
+            float cell = SurfaceGrid.CellSize;
+            int turns;
+            switch (entry.Slot)
+            {
+                case ModuleSlot.Floor:
+                    turns = address.Turns;
+                    position = SurfaceGrid.Centre(site, new GridAddress(address.Site, address.Cell, address.Turns), entry.Cells, height);
+                    break;
+                case ModuleSlot.Edge:
+                    turns = address.Edge;
+                    float half = Math.Max(1, entry.Cells.x) * .5f;
+                    var middle = address.Edge == 2
+                        ? new Vector2((address.Cell.x + half) * cell, address.Cell.y * cell)
+                        : new Vector2(address.Cell.x * cell, (address.Cell.y + half) * cell);
+                    position = SurfaceGrid.PointOnPlane(site, middle, height);
+                    break;
+                default:
+                    turns = 0;
+                    position = SurfaceGrid.PointOnPlane(site, new Vector2(address.Cell.x * cell, address.Cell.y * cell), height);
+                    break;
+            }
+            rotation = Quaternion.LookRotation(SurfaceGrid.Forward(site, turns), site.Up);
+        }
+
+        /// <summary>
+        /// Local box of a module relative to its <see cref="Pose"/> (+x right, +y site up, +z forward): plates
+        /// [−w/2, −plate, −d/2]..[w/2, 0, d/2]; stairs and ramps up to their height; edge modules their length along x,
+        /// <see cref="ConstructionCatalog.WallThickness"/> along z, height up; corner posts a square post.
+        /// </summary>
+        public static void Bounds(ModuleEntry entry, out Vector3 min, out Vector3 max)
+        {
+            if (entry == null) throw new ArgumentNullException(nameof(entry));
+            float cell = SurfaceGrid.CellSize, t = ConstructionCatalog.WallThickness * .5f;
+            switch (entry.Slot)
+            {
+                case ModuleSlot.Floor:
+                    float w = entry.Cells.x * cell * .5f, d = entry.Cells.y * cell * .5f;
+                    min = new Vector3(-w, -ConstructionCatalog.PlateThickness, -d);
+                    max = new Vector3(w, entry.Height, d);
+                    return;
+                case ModuleSlot.Edge:
+                    float l = Math.Max(1, entry.Cells.x) * cell * .5f;
+                    min = new Vector3(-l, 0, -t);
+                    max = new Vector3(l, entry.Height, t);
+                    return;
+                default:
+                    min = new Vector3(-t, 0, -t);
+                    max = new Vector3(t, entry.Height, t);
+                    return;
+            }
+        }
+
+        // ------------------------------------------------------------------ height limit (shared with buildings and devices)
+
+        private static object boxedOver;
+        private static int boxedTenths = int.MinValue;
+
+        /// <summary>
+        /// Argument of <c>place.tooHigh</c>: the overshoot in metres rounded to one decimal (at least 0.1) as a boxed float.
+        /// The preview checks every frame: the box is reused while the rounded value stays the same, so a resting or slowly
+        /// moving ghost allocates nothing (main thread only).
+        /// </summary>
+        public static object TooHighArgument(float over)
+        {
+            double scaled = Math.Round(Math.Min(Math.Max(over, 0), 1e7) * 10.0, MidpointRounding.AwayFromZero);
+            int tenths = Math.Max(1, (int)scaled);
+            if (boxedOver == null || tenths != boxedTenths)
+            {
+                boxedOver = tenths / 10f;
+                boxedTenths = tenths;
+            }
+            return boxedOver;
+        }
+
+        /// <summary>
+        /// Checks the oriented box of a new or moved object against the height limit: <paramref name="centreLocal"/> and
+        /// <paramref name="rotationLocal"/> planet-local, <paramref name="min"/>..<paramref name="max"/> its local bounds.
+        /// Returns <c>place.tooHigh</c> with <paramref name="argument"/> (<see cref="TooHighArgument"/>) or null;
+        /// <paramref name="topRadius"/> ≤ 0 (unknown) never refuses.
+        /// </summary>
+        public static string TooHigh(Vector3 centreLocal, Quaternion rotationLocal, Vector3 min, Vector3 max, float topRadius,
+            out object argument)
+        {
+            argument = null;
+            if (!(topRadius > 0)) return null;
+            float highest = HeightLimit.HighestRadius(centreLocal, rotationLocal, min, max);
+            if (!HeightLimit.Exceeds(highest, topRadius, out float over)) return null;
+            argument = TooHighArgument(over);
+            return "place.tooHigh";
+        }
+
+        private static readonly object[] boxedInts = new object[2049];
+
+        /// <summary>Boxed small non-negative ints (reason arguments of the per-frame preview), cached; others are boxed anew.</summary>
+        internal static object Boxed(int value)
+        {
+            if ((uint)value >= (uint)boxedInts.Length) return value;
+            return boxedInts[value] ??= value;
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private static int FloorToInt(double value) => ClampToInt(Math.Floor(value));
+        private static int RoundToInt(double value) => ClampToInt(Math.Floor(value + .5));
+
+        private static int ClampToInt(double value)
+        {
+            if (double.IsNaN(value)) return 0;
+            const double limit = 1 << 30;
+            return (int)Math.Max(-limit, Math.Min(limit, value));
+        }
+    }
+}

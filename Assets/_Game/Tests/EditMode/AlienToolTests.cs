@@ -76,41 +76,47 @@ namespace PlanetHarvest.Tests
                 volumes[tool] = mined;
                 TestContext.WriteLine($"{tool}: {mined} m³");
             }
+            // Plan 3.3 stage 0: the planned tunnel is the largest cut; grapple and lash are similar small cuts.
             Assert.Greater(volumes[MiningTool.PhaseSplitter], volumes[MiningTool.GravityGrapple]);
-            Assert.Greater(volumes[MiningTool.GravityGrapple], volumes[MiningTool.PlasmaLash]);
-            // The lash cuts a long narrow slot: 16 m deep, about 2 m wide.
+            Assert.Greater(volumes[MiningTool.PhaseSplitter], volumes[MiningTool.PlasmaLash]);
+            // The lash cuts a long narrow trench: 8 m (plus the back offset), 1.2 m wide at stage 0.
             var lash = AlienToolRules.Shape(MiningTool.PlasmaLash, 0, Vector3.zero, Vector3.forward);
-            Assert.AreEqual(16.6f, (lash.To - lash.From).magnitude, .01f);
-            Assert.AreEqual(1.1f, lash.Radius, 1e-4);
+            Assert.AreEqual(8 + AlienToolRules.BackOffset, (lash.To - lash.From).magnitude, .01f);
+            Assert.AreEqual(.6f, lash.Radius, 1e-4);
         }
 
         [Test]
         public void LevelsEnlargeTheCutAndCostMore()
         {
+            // Plan 3.3: absolute stage values instead of level factors.
             var a = AlienToolRules.Shape(MiningTool.PhaseSplitter, 0, Vector3.zero, Vector3.forward);
-            var b = AlienToolRules.Shape(MiningTool.PhaseSplitter, 2, Vector3.zero, Vector3.forward);
-            Assert.AreEqual(a.Radius * 1.5f, b.Radius, 1e-4);
-            Assert.AreEqual(new[] { 16f, 20f, 24f }, new[] { 0, 1, 2 }.Select(l => AlienToolRules.SingularityRadius(l)).ToArray());
-            Assert.AreEqual(new[] { 600, 1200, 2400 }, new[] { 0, 1, 2 }.Select(l => MiningTools.SwarmCells(MiningTool.NaniteSwarm, l)).ToArray());
+            var b = AlienToolRules.Shape(MiningTool.PhaseSplitter, 4, Vector3.zero, Vector3.forward);
+            Assert.AreEqual(1.4f, a.Radius, 1e-4);
+            Assert.AreEqual(2.2f, b.Radius, 1e-4);
+            Assert.AreEqual(new[] { 16f, 20f, 20f, 20f, 24f },
+                new[] { 0, 1, 2, 3, 4 }.Select(l => AlienToolRules.SingularityRadius(l)).ToArray());
+            Assert.AreEqual(new[] { 400, 800, 800, 1600, 1600 },
+                new[] { 0, 1, 2, 3, 4 }.Select(l => HandToolCatalog.Stage(MiningTool.NaniteSwarm, l).Cells).ToArray());
 
             var tools = new MiningTools();
             Assert.AreEqual(0, tools.UpgradePrice(MiningTool.ResonanceFork), "not owned");
             tools.Restore(1 | 1 << (int)MiningTool.ResonanceFork | 1 << (int)MiningTool.PlasmaDrill, MiningTool.ResonanceFork);
-            Assert.AreEqual(0, tools.UpgradePrice(MiningTool.PlasmaDrill), "stroke tools have no levels");
-            int price = MiningTools.Spec(MiningTool.ResonanceFork).Price;
-            Assert.AreEqual(price * 3, tools.UpgradePrice(MiningTool.ResonanceFork));
-            var wallet = new EarthFreight(TestFreight.Act1());
+            Assert.AreEqual(200, tools.UpgradePrice(MiningTool.PlasmaDrill), "stroke tools have stages too");
+            Assert.AreEqual(160, tools.UpgradePrice(MiningTool.ResonanceFork));
+            // Act 1 test program: four contracts. Fork stage 1 needs 3, stage 2 needs 5.
+            var wallet = HandToolTests.Wallet(3, 0);
             Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, true), "no credits");
-            var funds = wallet.Capture();
-            funds.credits = price * 11;
-            wallet.Restore(funds);
+            wallet = HandToolTests.Wallet(3, 160 + 300);
             Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, false), "only at the bank");
             Assert.IsTrue(tools.Upgrade(MiningTool.ResonanceFork, wallet, true));
-            Assert.AreEqual(price * 8, tools.UpgradePrice(MiningTool.ResonanceFork));
-            Assert.IsTrue(tools.Upgrade(MiningTool.ResonanceFork, wallet, true));
-            Assert.AreEqual(0, tools.UpgradePrice(MiningTool.ResonanceFork), "top level");
-            Assert.AreEqual(0, wallet.Credits);
-            Assert.AreEqual(2, tools.Level(MiningTool.ResonanceFork));
+            Assert.AreEqual(1, tools.Level(MiningTool.ResonanceFork));
+            Assert.AreEqual(300, tools.UpgradePrice(MiningTool.ResonanceFork));
+            Assert.AreEqual(5, tools.NextRequiredContracts(MiningTool.ResonanceFork));
+            Assert.IsFalse(tools.NextUnlocked(MiningTool.ResonanceFork, wallet));
+            Assert.IsFalse(tools.Upgrade(MiningTool.ResonanceFork, wallet, true), "stage 2 waits for contract 5");
+            Assert.AreEqual(300, wallet.Credits);
+            Assert.AreEqual(1, tools.Level(MiningTool.ResonanceFork));
+            Assert.AreEqual(0, tools.Level(MiningTool.PlasmaDrill), "other tools keep their stage");
         }
 
         [Test]
@@ -120,7 +126,10 @@ namespace PlanetHarvest.Tests
             Assert.Less(AlienToolRules.ResonanceShare(MaterialId.Soil), AlienToolRules.ResonanceShare(MaterialId.IronOre));
             Assert.Less(AlienToolRules.ResonanceShare(MaterialId.IronOre), 1);
             var shape = AlienToolRules.Shape(MiningTool.ResonanceFork, 0, Vector3.zero, Vector3.forward);
-            var far = Vector3Int.FloorToInt(new Vector3(shape.RadiusTo * .9f, 0, 8.5f));
+            // Plan 3.3 stage 0: 2 m cone, radius 0.5 → 1 m. The cell centre (0.5, 0.5, 1.5) lies 0.71 m off the axis
+            // where the full radius is about 0.9 m and the soil radius about 0.45 m.
+            Assert.AreEqual(1f, shape.RadiusTo, 1e-4);
+            var far = new Vector3Int(0, 0, 1);
             Assert.IsTrue(shape.Contains(far, 1), "stone at the rim is cut");
             Assert.IsFalse(shape.Contains(far, AlienToolRules.SoftShare), "soil at the rim stays");
             Assert.IsNull(AlienToolRules.MaterialScale(MiningTool.PhaseSplitter));
@@ -205,19 +214,21 @@ namespace PlanetHarvest.Tests
             var tools = new MiningTools();
             var entries = new List<HotbarEntry>();
             tools.Restore(MiningTools.AllOwned, MiningTool.Pick);
-            Hotbar.Compose(tools, true, true, true, entries);
+            Hotbar.ComposeFixed(tools, null, true, null, entries);
             var shown = entries.Where(e => e.Kind == HotbarKind.Tool).Select(e => e.Tool).ToList();
             Assert.AreEqual(Hotbar.MaxToolSlots, shown.Count);
             CollectionAssert.Contains(shown, MiningTool.Pick, "the active tool always has a tile");
             CollectionAssert.Contains(shown, MiningTool.SingularityLauncher, "the strongest tools follow");
             CollectionAssert.IsOrdered(shown.Select(t => (int)t), "tier order");
-            Assert.AreEqual(1, entries.Count(e => e.Kind == HotbarKind.BuildTool), "the build tool never drops out (B-07)");
+            Assert.AreEqual(1, entries.Count(e => e.Kind == HotbarKind.BuildTool), "the build plan never drops out (B-07)");
+            Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind, "six tool tiles stop before key 7 (#174)");
             tools.Restore(MiningTools.AllOwned, MiningTool.PlasmaDrill);
-            Hotbar.Compose(tools, true, true, true, entries);
+            Hotbar.ComposeFixed(tools, null, true, null, entries);
             CollectionAssert.Contains(entries.Select(e => e.Tool).ToList(), MiningTool.PlasmaDrill);
             tools.Restore(0b111, MiningTool.Drill);
-            Hotbar.Compose(tools, false, false, false, entries);
+            Hotbar.ComposeFixed(tools, null, false, null, entries);
             Assert.AreEqual(3, entries.Count(e => e.Kind == HotbarKind.Tool), "few tools: all of them");
+            Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind, "the build plan keeps key 7");
         }
 
         [Test]
@@ -235,12 +246,14 @@ namespace PlanetHarvest.Tests
             var restored = new MiningTools();
             loaded.Apply(new HarvestInventory(24 * Unit), restored, new ToolUpgrades(catalog));
             Assert.AreEqual(2, restored.Level(MiningTool.PlasmaLash));
-            loaded.toolLevels = new[] { 0, 0, 0, 0, 0, 0, 0, 3 };
-            Assert.Throws<InvalidDataException>(() => loaded.Validate(catalog), "above the top level");
+            loaded.toolLevels = new[] { 0, 0, 0, 0, 0, 0, 0, MiningTools.MaxStage + 1 };
+            Assert.Throws<InvalidDataException>(() => loaded.Validate(catalog), "above the top stage");
             loaded.toolLevels = new[] { 0, 0, 0, 0, 0, 0, 1 };
-            Assert.Throws<InvalidDataException>(() => loaded.Validate(catalog), "a level for a tool not owned");
+            Assert.Throws<InvalidDataException>(() => loaded.Validate(catalog), "a stage for a tool not owned");
             loaded.toolLevels = new[] { 0, 1 };
-            Assert.Throws<InvalidDataException>(() => loaded.Validate(catalog), "stroke tools have no levels");
+            Assert.Throws<InvalidDataException>(() => loaded.Validate(catalog), "a stage for a stroke tool not owned");
+            loaded.toolLevels = new[] { MiningTools.MaxStage, 0, 0, 0, 0, 0, 0, 3 };
+            Assert.DoesNotThrow(() => loaded.Validate(catalog), "Plan 3.3: every owned tool has stages 0–4");
 
             var old = new ExpeditionSnapshot
             {
@@ -249,7 +262,7 @@ namespace PlanetHarvest.Tests
                 vehicles = new[] { new Vehicles.VehicleSnapshot { owned = true } }, playSeconds = 99
             };
             old.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(16, old.version);
+            Assert.AreEqual(20, old.version, "15 → 16 → 17 (per-tool stages) → 18 (build mode) → 19 (hotbar pins) → 20 (Mk IV)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
             Assert.IsNull(old.host.toolLevels);
             Assert.AreEqual(0, old.vehicles[0].level);

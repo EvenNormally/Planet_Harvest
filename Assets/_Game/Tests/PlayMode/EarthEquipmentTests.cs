@@ -31,16 +31,22 @@ namespace PlanetHarvest.Tests
                 InputSystem.QueueStateEvent(pad, new GamepadState());
                 yield return null;
                 Assert.AreEqual(MaterialId.Soil, mining.Target);
-                // At the start: the hand drill, the build tool (ENTSCHEIDUNGEN.md #87) and the starter dynamite; the
-                // shoulders switch between them.
-                Assert.AreEqual(3, mining.Equipment.Entries.Count);
-                Assert.AreEqual(HotbarKind.BuildTool, mining.Equipment.Entries[1].Kind);
-                Assert.AreEqual(HotbarKind.Consumable, mining.Equipment.Entries[2].Kind);
-                Assert.AreEqual(Consumables.StarterDynamite, mining.Equipment.Entries[2].Count);
+                // At the start (fixed slots, ENTSCHEIDUNGEN.md #174): the hand drill on key 1, the build plan on key 7,
+                // every other slot empty; no dynamite any more (Plan 3.3: starter stock 0, sold from contract 3). The
+                // shoulders skip the empty slots and only mark the build plan (it opens with LMB, V or 7).
+                Assert.AreEqual(0, Consumables.StarterDynamite);
+                Assert.AreEqual(Hotbar.MaxSlots, mining.Equipment.Entries.Count);
+                Assert.AreEqual(HotbarKind.Tool, mining.Equipment.Entries[0].Kind);
+                Assert.AreEqual(HotbarKind.BuildTool, mining.Equipment.Entries[Hotbar.BuildPlanSlot].Kind);
+                for (int i = 1; i < Hotbar.MaxSlots; i++)
+                    if (i != Hotbar.BuildPlanSlot) Assert.AreEqual(HotbarKind.Empty, mining.Equipment.Entries[i].Kind, "slot " + i);
                 yield return Press(pad, GamepadButton.RightShoulder);
-                Assert.IsFalse(mining.Equipment.HoldsTool, "Build tool in hand: nothing unlocked yet, no mining");
+                Assert.AreEqual(Hotbar.BuildPlanSlot, mining.Equipment.Slot, "RB skips the empty slots");
+                Assert.IsFalse(mining.Equipment.HoldsTool, "Build plan marked: no mining");
                 Assert.AreEqual(BuildChoice.None, mining.Planner.Active);
+                Assert.AreEqual(FieldMenu.Closed, mining.Menu, "marking the build plan does not open it");
                 yield return Press(pad, GamepadButton.LeftShoulder);
+                Assert.AreEqual(0, mining.Equipment.Slot, "LB skips the empty slots back");
                 Assert.IsTrue(mining.Equipment.HoldsTool);
                 Assert.IsTrue(mining.Equipment.ShowingTool);
                 yield return Press(pad, GamepadButton.West);
@@ -154,6 +160,10 @@ namespace PlanetHarvest.Tests
                 yield return PressKey(keyboard, Key.Escape);
                 mining.ArriveAt(Station.CrewLocation.Planet);
                 yield return new WaitForSeconds(.3f);
+                // v5: the return point is on the elevator deck; the drill test needs terrain underfoot (parking site).
+                var ground = mining.ParkingAnchor;
+                mining.Place(Station.CrewLocation.Planet, ground.position + ground.up * 1.2f, Quaternion.LookRotation(ground.forward, ground.up));
+                yield return new WaitForSeconds(.3f);
                 InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down });
                 yield return new WaitForSeconds(.8f);
                 InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.West));
@@ -212,9 +222,12 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Capacity));
                 Assert.AreEqual(upgrades.Capacity, mining.Inventory.Capacity);
                 Assert.Greater(mining.Inventory.Capacity, EarthMining.PackCapacity);
+                // Plan 3.3: key 4 buys the next stage of the tool in hand (the hand drill).
+                var tools = mining.Equipment.Tools;
+                Assert.AreEqual(MiningTool.Pick, tools.Active);
                 yield return PressKey(keyboard, Key.Digit4);
-                Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Radius));
-                long spent = upgrades.Catalog.Step(UpgradeAxis.Capacity, 1).Price + upgrades.Catalog.Step(UpgradeAxis.Radius, 1).Price;
+                Assert.AreEqual(1, tools.Level(MiningTool.Pick));
+                long spent = upgrades.Catalog.Step(UpgradeAxis.Capacity, 1).Price + MiningTools.StagePrice(MiningTool.Pick, 1);
                 Assert.AreEqual(earned - spent, freight.Credits);
                 yield return PressKey(keyboard, Key.Escape);
                 mining.ArriveAt(Station.CrewLocation.Planet);
@@ -225,10 +238,11 @@ namespace PlanetHarvest.Tests
                 long capacity = mining.Inventory.Capacity;
                 // Reset the player's state, then load: levels, the bigger pack and its contents return.
                 mining.Equipment.Upgrades.Restore(new int[UpgradeCatalog.AxisCount], null);
+                tools.RestoreLevels(null);
                 mining.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), mining.Crew.Status);
                 Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Capacity));
-                Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Radius));
+                Assert.AreEqual(1, tools.Level(MiningTool.Pick));
                 Assert.AreEqual(capacity, mining.Inventory.Capacity);
                 Assert.AreEqual(capacity, mining.Inventory.AmountOf(MaterialId.Stone));
                 Assert.AreEqual(earned - spent, freight.Credits);

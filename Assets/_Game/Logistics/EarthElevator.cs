@@ -109,6 +109,21 @@ namespace PlanetHarvest.Logistics
         public bool Replica { get; set; }
         public EarthFreight Freight { get; private set; }
         public SpaceElevatorRig Rig { get; private set; }
+        /// <summary>
+        /// Distance of the built tower crown's top edge from the planet centre (metres), with the platform's current
+        /// drop: the build height limit (Buildings.HeightLimit). It rises with every tower segment and falls when the
+        /// platform sinks. 0 while there is no planet or no elevator model (then nothing is limited).
+        /// </summary>
+        public float TopRadius => TopRadiusAfter(Vector3.zero);
+
+        /// <summary>
+        /// <see cref="TopRadius"/> after the platform moved by a world <paramref name="shift"/> (the sinking warning passes
+        /// <see cref="PlannedShift"/>): how high may be built once it has landed. 0 when unknown.
+        /// </summary>
+        public float TopRadiusAfter(Vector3 shift) => planetRef && Rig != null && Rig.CrownTop > 0
+            ? Vector3.Distance(Rig.Model.TransformPoint(new Vector3(0, Rig.CrownTop, 0)) + shift, planetRef.transform.position)
+            : 0;
+
         /// <summary>Platform radius from the model (metres).</summary>
         public float PlatformRadius => Rig != null ? Rig.PlatformRadius : 7.7f;
         /// <summary>World point where beams and the dock take material in (resource hopper).</summary>
@@ -136,6 +151,7 @@ namespace PlanetHarvest.Logistics
                 Vector2.Distance(new Vector2(local.x, local.z), new Vector2(dock.x, dock.z)) < 2.6f + margin)
                 return true;
             if (Rig == null) return false;
+            if (Rig.OnBalcony(local, margin)) return true;
             foreach (var ramp in Rig.Ramps)
             {
                 Vector3 start = transform.InverseTransformPoint(ramp.Straight.position);
@@ -171,6 +187,9 @@ namespace PlanetHarvest.Logistics
             // The base stays meshed while players are elsewhere (legs and ramps check their ground continuously).
             VoxelPlanet.AddFocus(transform);
             transform.SetPositionAndRotation(site.Pose.position, site.Pose.rotation);
+            // Build site 0 is anchored at the landing foot and stays there when the platform sinks (Plan 3.2).
+            FootLocal = planet.transform.InverseTransformPoint(site.Pose.position);
+            ForwardLocal = planet.transform.InverseTransformDirection(site.Pose.rotation * Vector3.forward);
             if (Rig != null)
             {
                 // The model hangs its slab below the deck; lift it so the slab clears the highest contact.
@@ -200,6 +219,14 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>Elevator centre relative to the spawn point on the surface (planet-local metres).</summary>
         public static readonly Vector3 BaseOffset = new Vector3(32, 0, 32);
+
+        /// <summary>
+        /// Planet-local ground point of the elevator site at landing (the foot; fixed, it does not follow the sinking
+        /// platform). Origin of build site 0 (Plan 3.2).
+        /// </summary>
+        public Vector3 FootLocal { get; private set; }
+        /// <summary>Planet-local forward of the elevator at landing: tangent of build site 0.</summary>
+        public Vector3 ForwardLocal { get; private set; }
 
         /// <summary>Intake hopper and conveyor take backpacks (hold E); the tower foot with its status displays is the shipping terminal.</summary>
         private void MarkInteraction()
@@ -422,6 +449,18 @@ namespace PlanetHarvest.Logistics
                 if (r > radius || r < pillar) continue;
                 footprintGround.Add(GroundHeight(transform.TransformPoint(new Vector3(x, slab, z))));
             }
+            if (Rig == null || Rig.BalconyRadius <= 0) return;
+            // v5 teleporter balcony: it sinks with the platform, so its underside must stay above the ground as well.
+            // Its samples are shifted by the height difference and then compare against the same slab bottom.
+            float lift = Rig.BalconyBottom - slab, reach = Rig.BalconyRadius - .3f;
+            Vector3 c = Rig.BalconyCentre;
+            for (float x = -reach; x <= reach; x += spacing)
+            for (float z = -reach; z <= reach; z += spacing)
+            {
+                if (x * x + z * z > reach * reach) continue;
+                float? ground = GroundHeight(transform.TransformPoint(new Vector3(c.x + x, Rig.BalconyBottom, c.z + z)));
+                footprintGround.Add(ground - lift);
+            }
         }
 
         /// <summary>Deepest the origin may go: keeps it the core margin above the core-material ball.</summary>
@@ -487,6 +526,9 @@ namespace PlanetHarvest.Logistics
                     Platform = PlatformState.Warning;
                     warningUntil = Time.time + settings.WarningSeconds;
                     PlatformNotice?.Invoke("platform.warning", drop);
+                    // Plan 8, E1: listeners predict which beam chains the sink takes out of port range (the ports move by
+                    // PlannedShift; EarthMining asks BeamNetwork.LinesOutOfRangeAfter and warns the crew).
+                    PlatformWarned?.Invoke(PlannedShift);
                     return;
                 case PlatformState.Warning:
                     if (Time.time < warningUntil) return;
@@ -519,6 +561,21 @@ namespace PlanetHarvest.Logistics
         /// </summary>
         public float PlatformSavedDrop => Platform == PlatformState.Warning ? PlatformDrop : PlatformTarget;
 
+        /// <summary>
+        /// World displacement the base (deck, ports, containers) will make from its current depth to the target depth
+        /// (zero while standing at the target). Used by the warning to predict beam chains out of reach.
+        /// </summary>
+        public Vector3 PlannedShift => -(landingPose.rotation * Vector3.up) * (PlatformTarget - PlatformDrop);
+
+        /// <summary>Raised when the sinking warning starts, with <see cref="PlannedShift"/> (Plan 8, E1).</summary>
+        public event System.Action<Vector3> PlatformWarned;
+
+        /// <summary>
+        /// Raised after the platform settled at a new depth (after sinking, on load, on replicas): beam chains judge their
+        /// port links again (<see cref="BeamNetwork.Reevaluate"/>).
+        /// </summary>
+        public event System.Action PlatformSettled;
+
         /// <summary>Moves of the platform (world delta): parked vehicles on the deck follow (B-09).</summary>
         public event System.Action<Vector3> PlatformMoved;
 
@@ -527,7 +584,8 @@ namespace PlanetHarvest.Logistics
         {
             if (Rig == null) return false;
             Vector3 local = transform.InverseTransformPoint(world);
-            return new Vector2(local.x, local.z).magnitude < PlatformRadius && local.y > Rig.DeckHeight - .5f && local.y < Rig.DeckHeight + 4;
+            return (new Vector2(local.x, local.z).magnitude < PlatformRadius || Rig.OnBalcony(local)) &&
+                local.y > Rig.DeckHeight - .5f && local.y < Rig.DeckHeight + 4;
         }
 
         /// <summary>
@@ -581,26 +639,39 @@ namespace PlanetHarvest.Logistics
         private void LiftPlayersOutFromUnder(Vector3 delta)
         {
             if (Vector3.Dot(delta, -transform.up) <= 0) return;
-            float slab = Rig.SlabBottom, radius = PlatformRadius;
             foreach (var player in Player.RadialPlayer.Active)
             {
-                if (!player || player.Seated || player.Flying) continue;
-                Vector3 local = transform.InverseTransformPoint(player.transform.position);
-                float flat = new Vector2(local.x, local.z).magnitude;
-                // Body centre below the slab, head (1.1 m above it) within 0.3 m of its underside.
-                if (flat > radius - .2f || local.y > slab + .2f || local.y + 1.1f < slab - .3f) continue;
-                // Onto the deck at the same place (outside the tower foot), upright to the planet.
-                Vector3 onDeck = new Vector3(local.x, Rig.DeckHeight + GravLift.BodyHeight, local.z);
-                if (flat < Rig.TowerFoot + .8f)
-                    onDeck = (flat > .01f ? new Vector3(local.x, 0, local.z) / flat : Vector3.forward) * (Rig.TowerFoot + 1.2f)
-                        + Vector3.up * (Rig.DeckHeight + GravLift.BodyHeight);
-                Vector3 world = transform.TransformPoint(onDeck);
-                Vector3 up = (world - planetRef.transform.position).normalized;
-                Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, up);
-                if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(transform.forward, up);
-                player.Teleport(world, Quaternion.LookRotation(forward.normalized, up), player.Gravity);
+                // Seated players count when their seat moves with them (a light vehicle under the rider, B-09); heavy
+                // vehicles are moved by the bay with their driver on the roof.
+                if (!player || player.Flying || (player.Seated && !(RescueSeated?.Invoke(player) ?? false))) continue;
+                // Body centre 1.1 m above the feet; the head reaches 2.2 m.
+                Vector3 feet = player.transform.position - player.transform.up * 1.1f;
+                if (!DeckRescue(feet, 2.2f, 0, GravLift.BodyHeight, out var world, out var up)) continue;
+                Vector3 forward = Logistics.PlatformLowering.SafeHeading(up, player.transform.forward, transform.forward);
+                player.Teleport(world, Quaternion.LookRotation(forward, up), player.Gravity);
                 PlatformNotice?.Invoke("platform.rescued", null);
             }
+        }
+
+        /// <summary>B-09: true for a seated local player whose seat follows them (light vehicle); set by the field.</summary>
+        public System.Func<Player.RadialPlayer, bool> RescueSeated;
+
+        /// <summary>
+        /// B-09: if the slab reaches a body (base point <paramref name="world"/>, <paramref name="height"/>, half footprint),
+        /// the deck point above it (outside the tower foot, inside the rim) <paramref name="lift"/> above the deck and the
+        /// planet's up there. Pure rules in <see cref="PlatformLowering.UnderSlab"/> and <see cref="PlatformLowering.DeckSpot"/>.
+        /// </summary>
+        public bool DeckRescue(Vector3 world, float height, float halfWidth, float lift, out Vector3 target, out Vector3 up)
+        {
+            target = world;
+            up = transform.up;
+            if (Rig == null || planetRef == null) return false;
+            Vector3 local = transform.InverseTransformPoint(world);
+            if (!PlatformLowering.UnderSlab(local, height, halfWidth, Rig.SlabBottom, PlatformRadius)) return false;
+            target = transform.TransformPoint(PlatformLowering.DeckSpot(local, halfWidth, Rig.DeckHeight, Rig.TowerFoot,
+                PlatformRadius, lift));
+            up = (target - planetRef.transform.position).normalized;
+            return true;
         }
 
         /// <summary>After sinking (or loading a sunk platform): ramps to the new ground, legs reset their reference.</summary>
@@ -614,6 +685,8 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < legTops.Count && i < legRest.Length; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
             landingDropAtRest = PlatformDrop;
             Physics.SyncTransforms();
+            // The ports moved with the deck: every chain's hand-over is judged again (Plan 8, E1).
+            PlatformSettled?.Invoke();
         }
 
         /// <summary>Saved or replicated depth: a load mid-sink lands on the target depth (host), replicas glide there.</summary>

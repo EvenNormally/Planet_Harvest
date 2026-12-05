@@ -40,17 +40,20 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(10 * Unit, freight.TotalDelivered);
             long credits = freight.Credits;
 
-            var upgrades = miner.Equipment.Upgrades;
-            int price = upgrades.NextPrice(UpgradeAxis.Speed);
+            // Plan 3.3: the first upgrade is the hand drill's stage 1 (per-tool stages replace the shared tempo boni).
+            var tools = miner.Equipment.Tools;
+            int price = tools.UpgradePrice(MiningTool.Pick);
+            Assert.Greater(price, 0);
             Assert.GreaterOrEqual(credits, price, "the first partial load pays for the first upgrade");
-            float repeat = upgrades.RepeatSeconds(1);
+            int cellsBefore = HandToolCatalog.PatternCells(tools.Current(MiningTool.Pick).Pattern, tools.Current(MiningTool.Pick).Cells);
             miner.OpenMenu(FieldMenu.Workshop);
-            Assert.IsTrue(miner.ChooseUpgrade(UpgradeAxis.Speed));
+            Assert.IsTrue(miner.ChooseToolLevel(MiningTool.Pick));
             Assert.AreEqual(credits - price, freight.Credits, "charged exactly once");
-            Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Speed));
-            Assert.Less(upgrades.RepeatSeconds(1), repeat, "the drill strikes faster");
+            Assert.AreEqual(1, tools.Level(MiningTool.Pick));
+            Assert.Greater(HandToolCatalog.PatternCells(tools.Current(MiningTool.Pick).Pattern, tools.Current(MiningTool.Pick).Cells),
+                cellsBefore, "the drill cuts more per strike");
             long left = freight.Credits;
-            if (left < upgrades.NextPrice(UpgradeAxis.Speed)) Assert.IsFalse(miner.ChooseUpgrade(UpgradeAxis.Speed));
+            if (left < tools.UpgradePrice(MiningTool.Pick)) Assert.IsFalse(miner.ChooseToolLevel(MiningTool.Pick));
             Assert.AreEqual(left, freight.Credits);
             miner.CloseMenu();
 
@@ -66,7 +69,7 @@ namespace PlanetHarvest.Tests
                     yield return null;
                     Assert.AreEqual(left, freight.Credits, "reload neither pays nor charges again");
                     Assert.AreEqual(10 * Unit, freight.TotalDelivered);
-                    Assert.AreEqual(1, upgrades.Level(UpgradeAxis.Speed));
+                    Assert.AreEqual(1, miner.Equipment.Tools.Level(MiningTool.Pick));
                     Assert.AreEqual(0, miner.Inventory.Amount);
                 }
             }

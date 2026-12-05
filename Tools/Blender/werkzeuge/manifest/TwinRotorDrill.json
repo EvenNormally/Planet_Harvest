@@ -1,0 +1,115 @@
+{
+ "name": "TwinRotorDrill",
+ "description": "Doppelrotor (T3) v3: zwei gezahnte Fraeskoepfe, Pivot = Griffstange, +Z. Spindel_L/R drehen gegenlaeufig um Z, Ladeanzeige leuchtet.",
+ "fbx": "Assets/_Game/Art/Models/Drills/TwinRotorDrill.fbx",
+ "blend": "../blend/TwinRotorDrill.blend",
+ "parts": [
+  "Gehaeuse",
+  "Ladeanzeige",
+  "Spindel_L",
+  "Spindel_R"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 48,
+   "loop": true
+  },
+  {
+   "name": "Anlauf",
+   "first": 48,
+   "last": 58,
+   "loop": false
+  },
+  {
+   "name": "Betrieb",
+   "first": 58,
+   "last": 82,
+   "loop": true
+  },
+  {
+   "name": "Auslauf",
+   "first": 82,
+   "last": 106,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.35,
+  0.29,
+  0.678
+ ],
+ "triangles": 54196,
+ "game_model": "TwinRotorDrill",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  145.0,
+  90.0,
+  35.0
+ ],
+ "view_pitch": [
+  33.0,
+  2.0,
+  42.0
+ ],
+ "profile": {
+  "spin_up": 0.4166666666666667,
+  "spin_down": 1.0,
+  "hold": 0.3,
+  "shot_rise": 0.05,
+  "shot_fall": 0.4
+ },
+ "hand": {
+  "scale": 0.74,
+  "position": [
+   0,
+   -0.04,
+   -0.05
+  ],
+  "euler": [
+   -12,
+   0,
+   0
+  ]
+ },
+ "rig": [
+  {
+   "part": "Spindel_L",
+   "kind": "spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": -180.0,
+   "work": -1080.0
+  },
+  {
+   "part": "Spindel_R",
+   "kind": "spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 180.0,
+   "work": 1080.0
+  },
+  {
+   "part": "Ladeanzeige",
+   "kind": "glow",
+   "idle": 1.5,
+   "work": 3.2,
+   "pulse_idle": 0.6,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  }
+ ]
+}

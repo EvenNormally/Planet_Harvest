@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47851769c766d4146acc20ba81ad8e00, type: 3}
+  m_Name: BuildingModels
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.BuildingModelSet
+  models:
+  - {fileID: 919132149155446097, guid: b1e2fe2853c6e1548b8dc95274f1a714, type: 3}
+  - {fileID: 919132149155446097, guid: 3fa31880276f67c478ff1b74d5cadf5a, type: 3}
+  - {fileID: 919132149155446097, guid: 4a68c9a5ba9b8cf43bd9850bdc7c06d8, type: 3}
+  - {fileID: 919132149155446097, guid: 77f78201671adbf40b9b1f631b9005ed, type: 3}
+  - {fileID: 919132149155446097, guid: fbc250e4869989e4bb9eb42fdc25cf94, type: 3}
+  - {fileID: 919132149155446097, guid: f624fa580879e704cbf7680ee581a059, type: 3}
+  - {fileID: 919132149155446097, guid: d33b61683ae0e7c43b7888402b77bea1, type: 3}
+  - {fileID: 919132149155446097, guid: d44f1acd989b8934893375a6657cfb25, type: 3}
+  - {fileID: 919132149155446097, guid: 828cd1bb44c612949ac092eca026de8b, type: 3}
+  - {fileID: 919132149155446097, guid: 1b4e316e398278e4cb44b5e244fb0f92, type: 3}
+  - {fileID: 919132149155446097, guid: c212ca18f232d9d42a4d1976a3fffca1, type: 3}
+  - {fileID: 919132149155446097, guid: a8018c9f744a3bc40acada792f967e81, type: 3}
+  - {fileID: 919132149155446097, guid: 9c0ca45c772e16c4086037196d92bd80, type: 3}
+  - {fileID: 919132149155446097, guid: d04d4940295c15742aaded347776ee30, type: 3}
+  - {fileID: 919132149155446097, guid: 724a940e11998e54eb315d7f7885ada0, type: 3}
+  - {fileID: 919132149155446097, guid: 451a34fc710e4b04fa4dd3833de28e84, type: 3}
+  - {fileID: 919132149155446097, guid: 09128c2e6df96784aaf5f6cd56341aa9, type: 3}

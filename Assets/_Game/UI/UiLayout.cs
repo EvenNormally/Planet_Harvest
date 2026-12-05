@@ -14,6 +14,11 @@ namespace PlanetHarvest.UI
 
     public static class UiText
     {
+        /// <summary>Backpack capacity in m³ for labels; the endless developer pack shows "∞".</summary>
+        public static object PackCapacity(PlanetHarvest.Mining.HarvestInventory pack) =>
+            pack.Capacity >= PlanetHarvest.Core.DeveloperMode.EndlessCapacity ? "∞"
+                : (object)(pack.Capacity / PlanetHarvest.Mining.HarvestInventory.CubicMetre);
+
         public static float Minimum(TextRole role) => role switch
         {
             TextRole.Title => 20,

@@ -39,3 +39,55 @@ MonoBehaviour:
   mast: {fileID: 21300000, guid: af0ac1da78be9a141a5019c7768f09ac, type: 3}
   robot: {fileID: 21300000, guid: 8cc70adc83432664897b2352c4a38147, type: 3}
   pump: {fileID: 21300000, guid: 0675e64ac73818e439697ed79e0eadfa, type: 3}
+  buildIds:
+  - hopper
+  - mast
+  - hovernode
+  - workshop
+  - robot
+  - survey
+  - buffer
+  - teleporter
+  - depot
+  - pump
+  - pumphub
+  - sweeper
+  - sorter
+  - giant
+  - hangar
+  - elevatorBase
+  - beam
+  - floor
+  - platform
+  - stairs
+  - ramp
+  - wall
+  - doorframe
+  - railing
+  - corner
+  buildSprites:
+  - {fileID: 21300000, guid: adc8c14ab573efa49a62bb7eee6ea99a, type: 3}
+  - {fileID: 21300000, guid: 8ac62efb46fb4444ba405b27042c32d9, type: 3}
+  - {fileID: 21300000, guid: 73e6167362069b24aa95a52d4d92347c, type: 3}
+  - {fileID: 21300000, guid: 3571ce10da291de4484655fcda780c19, type: 3}
+  - {fileID: 21300000, guid: f742b7113f35402438e7cef4b5b1062a, type: 3}
+  - {fileID: 21300000, guid: 23c28d181b2a6f440a329921d4ce66b4, type: 3}
+  - {fileID: 21300000, guid: 57d69e7dc7a0a27439e726e6baea7ba0, type: 3}
+  - {fileID: 21300000, guid: d4a73bbdc353cff46b5ef3dbef6a02bb, type: 3}
+  - {fileID: 21300000, guid: d4d533b4b64a7534aa2a04cd3e3f77a8, type: 3}
+  - {fileID: 21300000, guid: 872c1434df5a3c447b9fd160a4a0aa67, type: 3}
+  - {fileID: 21300000, guid: 1603506772ae249448bc327ffe9f1de4, type: 3}
+  - {fileID: 21300000, guid: dbd15a0c55a467944b1c50eb24c7df87, type: 3}
+  - {fileID: 21300000, guid: dce9f756a55887a4a9689ccc0d28862e, type: 3}
+  - {fileID: 21300000, guid: 6b900c7d329bfe64a96c0840c5aa3ab5, type: 3}
+  - {fileID: 21300000, guid: 3ddfdac1191ed964ebfe8d182e8ea7af, type: 3}
+  - {fileID: 21300000, guid: fff9b41f52b21bb43800606e774bf9bd, type: 3}
+  - {fileID: 21300000, guid: 48b6d68d2c96e9541a1b9f7b732504f8, type: 3}
+  - {fileID: 21300000, guid: 9643de1bb4e019145b9db08354fefb7d, type: 3}
+  - {fileID: 21300000, guid: eb19c50c65c71be48ba12082198dfce1, type: 3}
+  - {fileID: 21300000, guid: 80eec7a50061d7d4a972275881d46e17, type: 3}
+  - {fileID: 21300000, guid: 7f3f9c4b368ea124baa2860adfd893b7, type: 3}
+  - {fileID: 21300000, guid: 3d48fb4662200964c8bf8de952571448, type: 3}
+  - {fileID: 21300000, guid: 62719a542fd07e743bc851044a215cb9, type: 3}
+  - {fileID: 21300000, guid: 992adb2cb8c2cfa44b6c452220ee183f, type: 3}
+  - {fileID: 21300000, guid: 5fea11c93974d944988e865f4ec2a591, type: 3}

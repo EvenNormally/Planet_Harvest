@@ -1,0 +1,187 @@
+{
+ "name": "AlienTool_PhaseSplitter",
+ "description": "Phasen-Zerleger (Alien T9) v3: Trommelring mit freier Mittelachse, drei Kristalllamellen, Pivot = Griffmitte, +Z. Lamellen pulsieren versetzt, Schnittfeld je Einsatz.",
+ "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_PhaseSplitter.fbx",
+ "blend": "../blend/AlienTool_PhaseSplitter.blend",
+ "parts": [
+  "Gehaeuse",
+  "Kern",
+  "Lamelle_1",
+  "Kristall_1",
+  "Lamelle_2",
+  "Kristall_2",
+  "Lamelle_3",
+  "Kristall_3",
+  "Schnittfeld"
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 1,
+   "last": 49,
+   "loop": true
+  },
+  {
+   "name": "Einsatz",
+   "first": 49,
+   "last": 109,
+   "loop": false
+  }
+ ],
+ "fps": 24,
+ "size": [
+  0.196,
+  0.273,
+  0.533
+ ],
+ "triangles": 55746,
+ "game_model": "AlienPhaseSplitter",
+ "view_tags": [
+  "1_vorne-schraeg",
+  "2_seite",
+  "3_hinten-oben"
+ ],
+ "view_yaw": [
+  136.0,
+  90.0,
+  22.0
+ ],
+ "view_pitch": [
+  14.0,
+  2.0,
+  30.0
+ ],
+ "profile": {
+  "spin_up": 0.25,
+  "spin_down": 0.6,
+  "hold": 1.9,
+  "shot_rise": 0.2,
+  "shot_fall": 1.0
+ },
+ "hand": {
+  "scale": 0.96
+ },
+ "rig": [
+  {
+   "part": "Lamelle_1",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 3.0,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Lamelle_2",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    0.70711,
+    -0.70711,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 3.0,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.33333
+  },
+  {
+   "part": "Lamelle_3",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    0.70711,
+    0.70711,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 3.0,
+   "pulse_idle": 1.4,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.66667
+  },
+  {
+   "part": "Kristall_1",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 3.6,
+   "pulse_idle": 0.7,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Kristall_2",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 3.6,
+   "pulse_idle": 0.7,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.33333
+  },
+  {
+   "part": "Kristall_3",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 3.6,
+   "pulse_idle": 0.7,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.66667
+  },
+  {
+   "part": "Kern",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 1.9,
+   "work": 3.8,
+   "pulse_idle": 0.25,
+   "pulse_work": 0.0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  },
+  {
+   "part": "Schnittfeld",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.0,
+   "work": 1.0
+  },
+  {
+   "part": "Schnittfeld",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 3.2,
+   "work": 3.2,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.5,
+   "hz_idle": 4.0,
+   "hz_work": 4.0
+  }
+ ]
+}

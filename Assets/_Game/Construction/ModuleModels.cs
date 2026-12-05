@@ -1,0 +1,84 @@
+using PlanetHarvest.Art;
+using UnityEngine;
+
+namespace PlanetHarvest.Construction
+{
+    /// <summary>
+    /// Models of the construction kit: the Blender parts of <see cref="BuildingModelSet"/> ("Kit_Floor" …, built by
+    /// Tools/Blender/buildings/models_buildings.py) when the library has them, otherwise boxes of the rule volume
+    /// (<see cref="ModuleRules.Bounds"/>; tests, old libraries). Origin and axes are those of
+    /// <see cref="ModuleRules.Pose"/>: plates have their top at y = 0, stairs and ramps rise from −z to +z, edge parts
+    /// run along x with the origin in the middle of the edge, the corner post stands on the origin. The same call
+    /// builds the scene object (with colliders), the ghost of the build preview and the icon (without).
+    /// </summary>
+    public static class ModuleModels
+    {
+        /// <summary>Prefix of the scene objects (test contract: <c>Modul:&lt;id&gt;</c>, id of the catalogue entry).</summary>
+        public const string Prefix = "Modul:";
+
+        private static readonly Color Deck = new Color(.86f, .87f, .86f), Frame = new Color(.2f, .27f, .31f);
+
+        /// <summary>Scene object name of a module of an entry (several of a type share it).</summary>
+        public static string ObjectName(ModuleEntry entry) => Prefix + (entry != null ? entry.Id : "?");
+
+        /// <summary>Model name of a kind in <see cref="BuildingModelSet"/>; null for an unknown kind.</summary>
+        public static string ModelName(ModuleKind kind)
+        {
+            switch (kind)
+            {
+                case ModuleKind.Floor: return "Kit_Floor";
+                case ModuleKind.Platform: return "Kit_Platform";
+                case ModuleKind.Stairs: return "Kit_Stairs";
+                case ModuleKind.Ramp: return "Kit_Ramp";
+                case ModuleKind.Wall: return "Kit_Wall";
+                case ModuleKind.DoorFrame: return "Kit_DoorFrame";
+                case ModuleKind.Railing: return "Kit_Railing";
+                case ModuleKind.Corner: return "Kit_Corner";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Builds the model of <paramref name="kind"/> under <paramref name="parent"/> and returns its root. With
+        /// <paramref name="colliders"/> the result blocks and carries the player (Default layer, like buildings);
+        /// without, it is purely visual.
+        /// </summary>
+        public static Transform Build(ModuleKind kind, Transform parent, Material finish, ModelLibrary models, bool colliders)
+        {
+            var root = new GameObject("Modell").transform;
+            root.SetParent(parent, false);
+            var set = models ? models.Buildings : null;
+            var authored = set ? set.Spawn(ModelName(kind), root, finish, colliders) : null;
+            if (authored)
+            {
+                authored.localPosition = Vector3.zero;
+                authored.localRotation = Quaternion.identity;
+                return root;
+            }
+
+            var entry = ConstructionCatalog.Get(kind);
+            if (entry == null) return root;
+            ModuleRules.Bounds(entry, out Vector3 min, out Vector3 max);
+            if (entry.Rise > 0)
+            {
+                // A sloped slab from the low end (−z, y = 0) to the high end (+z, y = rise), so the fallback is walkable too.
+                float run = max.z - min.z, rise = entry.Rise;
+                float length = Mathf.Sqrt(run * run + rise * rise);
+                var slab = Part(root, "Lauf", new Vector3(0, rise * .5f - ConstructionCatalog.PlateThickness * .5f, 0),
+                    new Vector3(max.x - min.x, ConstructionCatalog.PlateThickness, length), Deck, finish, colliders);
+                slab.localRotation = Quaternion.Euler(-Mathf.Atan2(rise, run) * Mathf.Rad2Deg, 0, 0);
+            }
+            else
+                Part(root, "Körper", (min + max) * .5f, max - min, entry.Slot == ModuleSlot.Floor ? Deck : Frame, finish, colliders);
+            return root;
+        }
+
+        private static Transform Part(Transform parent, string name, Vector3 position, Vector3 size, Color color, Material finish,
+            bool collider)
+        {
+            var part = FieldProps.Part(parent, name, PrimitiveType.Cube, position, size, color, finish);
+            if (collider) part.AddComponent<BoxCollider>();
+            return part.transform;
+        }
+    }
+}

@@ -18,7 +18,8 @@ namespace PlanetHarvest.Art
             part.transform.localScale = scale;
             var collider = part.GetComponent<Collider>();
             collider.enabled = false;
-            Object.Destroy(collider);
+            if (Application.isPlaying) Object.Destroy(collider);
+            else Object.DestroyImmediate(collider);
             var renderer = part.GetComponent<Renderer>();
             renderer.sharedMaterial = material;
             var props = new MaterialPropertyBlock();

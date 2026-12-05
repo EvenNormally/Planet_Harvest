@@ -100,96 +100,114 @@ def bucket(g, M, size=0.9):
 
 @model("Machines")
 def BucketWheelDrill():
+    """Scale 1:1 with the game (Plan 3.4): hull 12 x 15 x 30 m (x -6..6, y 0..15, z -9..21), tracks 9 x 12 m centred
+    on the origin, slew axis through the origin, boom 16 m from the slew axis to the wheel hub, wheel diameter 10 m
+    (bottom at y 0). Groups for the game rig (BucketWheelRig): Unterwagen, Oberbau (slews about Y), Ausleger (luffs
+    about X at its root), Schaufelrad (spins about X), anchors BW_Cam and BW_Seat. The Unity import is flat (every
+    group a child of the root); the rig poses them. No Oberbau animation: the slew comes from the game."""
     m = Model("BucketWheelDrill", "Machines",
-              "Großer Schaufelradbagger (T4/T5), Overhaul 2026-12: Raupenfahrwerk mit Einzelplatten, Drehkranz, verkleidetes "
-              "Maschinenhaus mit Kabine, Fachwerkausleger, A-Mast mit Abspannseilen, Gegengewicht, Schaufelrad mit zehn "
-              "Schaufeln (dreht um X).")
+              "Großer Schaufelradbagger (T4/T5), Maßstab 1:1 (12 × 15 × 30 m): Raupenfahrwerk 9 × 12 m mit Einzelplatten, "
+              "Drehkranz, verkleidetes Maschinenhaus mit Kabine, Fachwerkausleger 16 m, A-Mast mit Abspannseilen, "
+              "Gegengewicht, Schaufelrad Ø 10 m mit zehn Schaufeln (dreht um X).")
     rnd = random.Random(5)
     under = m.group("Unterwagen")
+    # tracks: gauge 9 m over the outer skirts (track centres at x = +-3.4, width 2.0), length 12 m
     for sx in (-1, 1):
-        track(under, sx * 2.0, 6.4, 0.62, 1.0, seed=sx)
-    under.box((0, 1.0, 0), (3.0, 0.7, 3.6), GREY, bevel=0.08)
-    under.cyl((0, 1.45, 0), (2.8, 0.3, 2.8), JOINT, n=16)
-    under.cyl((0, 1.62, 0), (2.5, 0.08, 2.5), ORANGE, n=16)
+        track(under, sx * 3.4, 12.0, 1.1, 2.0, seed=sx)
+    under.box((0, 1.9, 0), (5.0, 1.4, 7.5), GREY, bevel=0.12)
+    under.cyl((0, 2.75, 0), (6.4, 0.5, 6.4), JOINT, n=24)
+    under.cyl((0, 3.05, 0), (6.0, 0.12, 6.0), ORANGE, n=24)
 
-    body = m.group("Oberbau", (0, 1.7, 0))
+    body = m.group("Oberbau", (0, 3.1, 0))
     # turntable deck
-    body.box((0, 1.9, -0.6), (4.0, 0.35, 5.6), GREY, bevel=0.08)
-    body.box((0, 2.12, -0.6), (4.1, 0.1, 5.7), ORANGE, bevel=0.03)
+    body.box((0, 3.45, -1.5), (9.0, 0.6, 11.0), GREY, bevel=0.12)
+    body.box((0, 3.8, -1.5), (9.2, 0.14, 11.2), ORANGE, bevel=0.04)
     # machine house: white cladding panels with gaps, chamfered roof, orange edge bands, cyan light strips
-    hx0, hx1, hz0, hz1, hy0, hy1 = -1.7, 1.7, -2.8, 1.2, 2.17, 4.3
-    body.box((0, (hy0 + hy1) / 2, (hz0 + hz1) / 2), (hx1 - hx0 - 0.1, hy1 - hy0, hz1 - hz0 - 0.1), GREY, bevel=0.08)
+    hx0, hx1, hz0, hz1, hy0, hy1 = -4.4, 4.4, -6.0, 2.6, 3.85, 9.0
+    body.box((0, (hy0 + hy1) / 2, (hz0 + hz1) / 2), (hx1 - hx0 - 0.2, hy1 - hy0, hz1 - hz0 - 0.2), GREY, bevel=0.15)
     for sx in (-1, 1):
+        for k in range(7):
+            z = hz0 + 0.65 + k * 1.2
+            body.box((sx * (hx1 + 0.03), 6.4, z), (0.12, 3.6, 1.1), WHITE, bevel=0.06)
+        body.box((sx * (hx1 + 0.1), 4.2, (hz0 + hz1) / 2), (0.12, 0.3, hz1 - hz0), ORANGE, bevel=0.03)
+        body.box((sx * (hx1 + 0.12), 8.5, (hz0 + hz1) / 2 - 0.4), (0.06, 0.14, 6.4), "glow_cyan", bevel=0.0)
         for k in range(4):
-            z = hz0 + 0.5 + k * 0.95
-            body.box((sx * (hx1 + 0.02), 3.15, z), (0.08, 1.6, 0.86), WHITE, bevel=0.04)
-        body.box((sx * (hx1 + 0.07), 2.3, (hz0 + hz1) / 2), (0.08, 0.16, hz1 - hz0), ORANGE, bevel=0.02)
-        body.box((sx * (hx1 + 0.08), 4.0, (hz0 + hz1) / 2 - 0.3), (0.05, 0.08, 2.6), "glow_cyan", bevel=0.0)
-        for k in range(3):
-            body.box((sx * (hx1 + 0.09), 3.15, hz0 + 0.9 + k * 1.1), (0.05, 0.9, 0.12), JOINT, bevel=0.0)
-    body.box((0, 3.2, hz0 - 0.02), (3.2, 1.8, 0.08), WHITE, bevel=0.04)
-    body.box((0, hy1 + 0.18, (hz0 + hz1) / 2), (3.2, 0.36, hz1 - hz0 - 0.3), WHITE, bevel=0.12)
-    body.box((0, hy1 + 0.4, (hz0 + hz1) / 2 - 0.4), (1.6, 0.3, 1.4), GREY, bevel=0.06)
+            body.box((sx * (hx1 + 0.13), 6.4, hz0 + 1.6 + k * 1.8), (0.06, 2.2, 0.18), JOINT, bevel=0.0)
+    body.box((0, 6.4, hz0 - 0.03), (8.0, 3.8, 0.12), WHITE, bevel=0.06)
+    body.box((0, hy1 + 0.3, (hz0 + hz1) / 2), (8.2, 0.6, hz1 - hz0 - 0.5), WHITE, bevel=0.2)
+    body.box((0, hy1 + 0.75, (hz0 + hz1) / 2 - 0.8), (3.6, 0.6, 3.0), GREY, bevel=0.1)
     for k in range(4):
-        body.cyl((-0.5 + k * 0.34, hy1 + 0.62, -1.4), (0.22, 0.2, 0.22), JOINT, n=8)
-    # cabin at the front right with slanted glass
-    cab = (1.15, 3.4, 1.65)
-    body.box((cab[0], cab[1], cab[2] - 0.2), (1.3, 1.7, 1.2), WHITE, bevel=0.1)
-    body.add(geo_box(), trs((cab[0], cab[1] + 0.15, cab[2] + 0.42), (-14, 0, 0), (1.1, 1.1, 0.06)), "glass", 0.0)
-    body.box((cab[0], cab[1] + 0.85, cab[2] + 0.1), (1.4, 0.12, 1.5), ORANGE, bevel=0.04)
-    body.box((cab[0] + 0.67, cab[1] + 0.1, cab[2] - 0.2), (0.04, 0.7, 0.8), "glass", bevel=0.0)
-    body.box((cab[0], cab[1] - 0.72, cab[2] + 0.38), (1.2, 0.08, 0.08), "glow_cyan", bevel=0.0)
-    # counterweight boom and block at the back
-    truss(body, (0, 4.2, -2.6), (0, 3.7, -6.0), 0.55, 0.42, WHITE, panels=4, chord=0.18)
-    cw = trs((0, 3.2, -6.4))
-    kit.stone(body, (0, 0, 0), (2.6, 1.8, 1.4), GREY, chip=0.18, jitter=0.0, seed=9, matrix=cw)
-    for y in (-0.45, 0.45):
-        body.add(geo_box(), cw @ trs((0, y, -0.71), (0, 0, 0), (2.2, 0.22, 0.04)), ORANGE, 0.0)
-    body.add(geo_box(), cw @ trs((0, 0, -0.73), (0, 0, 0), (0.5, 0.2, 0.04)), "glow_cyan", 0.0)
-    # A-frame mast with stay cables to the boom tip and the counterweight
-    apex = (0, 7.2, -1.2)
+        body.cyl((-1.2 + k * 0.8, hy1 + 1.2, -3.2), (0.5, 0.4, 0.5), JOINT, n=8)
+    # cabin at the front right with slanted glass (protrudes to the hull side, x = 6)
+    cab = (4.6, 7.0, 2.2)
+    body.box((cab[0], cab[1], cab[2] - 0.4), (2.6, 2.8, 2.4), WHITE, bevel=0.15)
+    body.add(geo_box(), trs((cab[0], cab[1] + 0.25, cab[2] + 0.85), (-14, 0, 0), (2.2, 1.9, 0.08)), "glass", 0.0)
+    body.box((cab[0], cab[1] + 1.45, cab[2] - 0.1), (2.8, 0.18, 2.9), ORANGE, bevel=0.05)
+    body.box((cab[0] + 1.33, cab[1] + 0.2, cab[2] - 0.4), (0.06, 1.3, 1.6), "glass", bevel=0.0)
+    body.box((cab[0], cab[1] - 1.2, cab[2] + 0.8), (2.4, 0.12, 0.12), "glow_cyan", bevel=0.0)
+    # counterweight boom and block at the back (back face at z = -9)
+    truss(body, (0, 8.6, -5.8), (0, 7.6, -7.4), 1.1, 0.85, WHITE, panels=3, chord=0.3)
+    cw = trs((0, 6.6, -8.25))
+    kit.stone(body, (0, 0, 0), (5.2, 3.4, 1.4), GREY, chip=0.25, jitter=0.0, seed=9, matrix=cw)
+    for y in (-0.9, 0.9):
+        body.add(geo_box(), cw @ trs((0, y, -0.71), (0, 0, 0), (4.4, 0.4, 0.04)), ORANGE, 0.0)
+    body.add(geo_box(), cw @ trs((0, 0, -0.72), (0, 0, 0), (1.0, 0.36, 0.04)), "glow_cyan", 0.0)
+    # A-frame mast with stay cables to the boom tip and the counterweight (status lamp on top reaches y = 15)
+    apex = (0, 14.2, -2.0)
     for sx in (-1, 1):
-        beam(body, (sx * 1.3, 4.4, -0.2), apex, 0.26, 0.26, ORANGE, bevel=0.04)
-        beam(body, (sx * 1.3, 4.4, -2.4), apex, 0.22, 0.22, WHITE, bevel=0.04)
-    body.cyl(apex, (0.5, 0.7, 0.5), JOINT, rot=(0, 0, 90), n=10)
-    tip = (0, 3.5, 5.7)
-    for sx in (-0.12, 0.12):
-        rod(body, (sx, apex[1], apex[2]), (sx, tip[1] + 0.5, tip[2] - 0.6), 0.035, JOINT, sides=5)
-        rod(body, (sx, apex[1], apex[2]), (sx, 4.0, -6.2), 0.035, JOINT, sides=5)
-    # main boom: lattice from the house front to the wheel hub, joint pin and hydraulic cylinder
-    root = (0, 3.3, 1.2)
-    truss(body, root, tip, 0.62, 0.5, WHITE, panels=7, chord=0.2)
-    body.cyl(root, (0.7, 1.6, 0.7), JOINT, rot=(0, 0, 90), n=10)
-    beam(body, (0, 2.4, 0.9), (0, 3.0, 3.2), 0.32, 0.32, JOINT, bevel=0.04)
-    rod(body, (0, 2.95, 3.0), (0, 3.15, 3.9), 0.09, STEEL, sides=8)
-    body.box((0, 3.15, 3.9), (0.5, 0.4, 0.3), ORANGE, bevel=0.05)
-    for k in range(5):
-        body.box((0.68, 3.3 + (tip[1] - 3.3) * (k + 0.5) / 5 - 0.18, 1.2 + (tip[2] - 1.2) * (k + 0.5) / 5),
-                 (0.06, 0.08, 0.5), "glow_cyan" if k % 2 == 0 else ORANGE, bevel=0.0)
-    # chute from the wheel along the boom
-    beam(body, (0.0, 2.9, 5.0), (0.0, 2.6, 2.0), 0.7, 0.18, ORANGE, bevel=0.03)
+        beam(body, (sx * 3.2, 9.4, 0.4), apex, 0.5, 0.5, ORANGE, bevel=0.06)
+        beam(body, (sx * 3.2, 9.4, -4.2), apex, 0.42, 0.42, WHITE, bevel=0.06)
+    body.cyl(apex, (0.8, 1.2, 0.8), JOINT, rot=(0, 0, 90), n=10)
+    for sx in (-0.2, 0.2):
+        rod(body, (sx, apex[1], apex[2]), (sx, 8.2, -8.0), 0.06, JOINT, sides=5)
 
-    hub = (0, 2.9, 6.6)
-    wheel = m.group("Schaufelrad", hub, parent=body)
-    R = 2.1
-    wheel.cyl(hub, (1.0, 1.3, 1.0), ORANGE, rot=(0, 0, 90), n=12)
-    wheel.cyl(hub, (0.5, 1.5, 0.5), JOINT, rot=(0, 0, 90), n=10)
-    wheel.torus(hub, 0.75, 0.12, "glow_cyan", rot=(0, 0, 90), n=16, m=4)
-    for sx in (-0.42, 0.42):
-        wheel.torus((sx, hub[1], hub[2]), 2 * R * 0.84, 0.22, GREY, rot=(0, 0, 90), n=24, m=4)
+    # main boom (luffs about X at its root on the house front): lattice to the wheel hub 16 m out, hydraulic cylinder
+    root = (0, 6.2, 3.0)
+    hub = (0, 5.0, 16.0)
+    boom = m.group("Ausleger", root, parent=body)
+    truss(boom, root, (0, 5.6, 14.2), 1.2, 0.95, WHITE, panels=9, chord=0.32)
+    boom.cyl(root, (1.3, 3.0, 1.3), JOINT, rot=(0, 0, 90), n=12)
+    for sx in (-1.0, 1.0):
+        beam(boom, (sx, 5.6, 14.2), (sx, hub[1], hub[2]), 0.5, 0.6, ORANGE, bevel=0.05)
+    beam(boom, (0, 4.4, 3.4), (0, 5.2, 7.2), 0.6, 0.6, JOINT, bevel=0.05)
+    rod(boom, (0, 5.15, 7.0), (0, 5.5, 8.6), 0.16, STEEL, sides=8)
+    boom.box((0, 5.5, 8.6), (0.9, 0.7, 0.5), ORANGE, bevel=0.06)
+    for k in range(7):
+        t = (k + 0.5) / 7
+        boom.box((1.28, root[1] + (5.6 - root[1]) * t - 0.35, root[2] + (14.2 - root[2]) * t),
+                 (0.08, 0.12, 0.9), "glow_cyan" if k % 2 == 0 else ORANGE, bevel=0.0)
+    # chute from the wheel along the boom
+    beam(boom, (0.0, 4.6, 12.6), (0.0, 5.6, 5.0), 1.3, 0.3, ORANGE, bevel=0.04)
+    # stay cables from the mast apex to the boom tip (part of the boom, so they follow its luffing)
+    for sx in (-0.2, 0.2):
+        rod(boom, (sx, apex[1], apex[2]), (sx, 6.4, 13.6), 0.06, JOINT, sides=5)
+
+    # bucket wheel: diameter 10 m (buckets on r 4.1, their lips and teeth reach about r 5), hub at the boom tip
+    wheel = m.group("Schaufelrad", hub, parent=boom)
+    R = 4.1
+    wheel.cyl(hub, (2.0, 2.2, 2.0), ORANGE, rot=(0, 0, 90), n=14)
+    wheel.cyl(hub, (1.0, 2.6, 1.0), JOINT, rot=(0, 0, 90), n=12)
+    wheel.torus(hub, 1.5, 0.2, "glow_cyan", rot=(0, 0, 90), n=20, m=4)
+    for sx in (-0.8, 0.8):
+        wheel.torus((sx, hub[1], hub[2]), 2 * R * 0.84, 0.35, GREY, rot=(0, 0, 90), n=32, m=4)
     for i in range(10):
         a = math.radians(i * 36)
-        p = (0, hub[1] + math.cos(a) * R * 0.42, hub[2] + math.sin(a) * R * 0.42)
-        for sx in (-0.42, 0.42):
-            beam(wheel, (sx, hub[1], hub[2]), (sx, hub[1] + math.cos(a) * R * 0.82, hub[2] + math.sin(a) * R * 0.82), 0.14, 0.14, ORANGE, bevel=0.02)
+        for sx in (-0.8, 0.8):
+            beam(wheel, (sx, hub[1], hub[2]), (sx, hub[1] + math.cos(a) * R * 0.82, hub[2] + math.sin(a) * R * 0.82),
+                 0.26, 0.26, ORANGE, bevel=0.03)
         M = trs((0, hub[1] + math.cos(a) * R, hub[2] + math.sin(a) * R), (-math.degrees(a) - 90, 0, 0))
-        bucket(wheel, M, 0.95)
+        bucket(wheel, M, 1.6)
+
+    # anchors for the game (rider seat in the cabin, third-person camera pivot over the house); tiny boxes so they export
+    seat = m.group("BW_Seat", (cab[0], cab[1] - 0.6, cab[2] - 0.4), parent=body)
+    seat.box((cab[0], cab[1] - 0.6, cab[2] - 0.4), (0.02, 0.02, 0.02), JOINT, bevel=0.0)
+    cam = m.group("BW_Cam", (0, 12.5, -3.0), parent=body)
+    cam.box((0, 12.5, -3.0), (0.02, 0.02, 0.02), JOINT, bevel=0.0)
     lamp = m.group("Statusleuchte", (apex[0], apex[1] + 0.5, apex[2]), parent=body)
     lamp.ico((apex[0], apex[1] + 0.5, apex[2]), (0.3, 0.3, 0.3), "glow_cyan")
     m.build()
     m.begin_clip("Work", 48)
     m.spin("Schaufelrad", (1, 0, 0), 1)
-    m.wave("Oberbau", (0, 1, 0), 12)
     return m
 
 

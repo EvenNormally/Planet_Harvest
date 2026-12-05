@@ -1,5 +1,11 @@
 # Technische Architektur
 
+> **Lesehinweis (B-21, 05.12.2026):** Die Abschnitte tragen ihren Stand (Datum, Spielstandversion) und beschreiben das
+> System zu diesem Zeitpunkt; ältere Versionsangaben (v9 … v19) nennen, seit wann ein Feld existiert. Aktuell gelten:
+> Küstenplanet **r 340 m** (gebackene Grundwelt, Abschnitt „Küstenplanet“) und die Spielstandversion aus dem Abschnitt
+> „Spielstand“ am Ende (`ExpeditionSnapshot.CurrentVersion`). Die Prototyp-Welt r 150 m (`StarterEarth`, Generator 6) ist
+> historisch und nur noch Testwelt.
+
 ## Spielbare Erd-Szene
 
 `EarthVoxelGrid` sampelt das feste Dichtefeld. `VoxelData` führt entfernte Materialzellen und aktualisierte Dichten. Der Surface-Net-Mesher von `VoxelPlanet` berechnet gemeinsame Randvertices aus benachbarten Samples. Ein Schnitt markiert die betroffenen Chunks einschließlich ihrer Randnachbarn. Pro Frame werden bis zu vier Meshes und Collider aktualisiert. Vollständige Wiederherstellung aktualisiert die betroffene Geometrie vor dem Versetzen der Spieler.
@@ -51,6 +57,16 @@ der Werkbank (Tasten 4–6 im Werkstattmenü). Im Koop sendet der Gast eine `upg
 Nähe zur Werkbank und Guthaben, wendet Radius und Takt auf die Gast-Schnitte an und überträgt die Stufen im
 `MinerSnapshot`. Die Stufen liegen im Spielstand je Crewplatz; ältere Stände ohne Feld laden als Stufe 0.
 
+**Stand Plan 3.3 (Spielstand v17):** Radius und Takt sind Altachsen; die Werkzeuge haben eigene Stufen 0–4
+(`Player/HandToolCatalog`: Muster, Reichweite, Härteklasse, Merkmale, Preis, Auftragsschwelle; `MiningTools` hält Besitz
+und Stufe je Spieler). Ein Klick ist ein Einstich (`DrillStroke`), Halten baut nur mit Dauerwerkzeugen (`ContinuousCut`).
+Härte: `Planets/Strata` (`StrataMap`, Schicht je Zelle, unabhängig vom Abbau) gibt jeder Zelle eine Härteklasse;
+`Mining/MiningAccess.CellGate` prüft in fester Reihenfolge Planetenkern, Schutz (Fundamente, Elevatorabstand) und Härte
+gegen die Freigabe des Werkzeugs bzw. Fahrzeugs (keine Allokation je Prüfung). Systempfade (Plattformsenkung,
+Replikation) laufen ohne Gate. Der Entwicklerschalter „Härte ignorieren“ (`DeveloperMode.IgnoreHardness`) hebt nur die
+Härte der lokalen Handwerkzeuge auf und markiert den Spielstand (`Tainted`). Die Einstiegsführung (`Onboarding`)
+zeigt als ersten Kauf die günstigste Werkzeugstufe (`CheapestToolStage`, Handbohrer Stufe 1).
+
 ## Platzierung (Planets/Placement)
 
 Ein Regelwerk für alles, was auf dem Planeten steht. `PlacementService` ist reine Berechnung über eine
@@ -82,7 +98,8 @@ Replikate allein dem synchronisierten Frachtzustand.
 
 ## Große Welt, Chunk-Speicher und Streaming (Stand 30.11.2026)
 
-Planet r 150 m (`StarterEarth.asset`, Generator 6 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
+Planet r 150 m (historisch, heute Testwelt; das Spiel nutzt den Küstenplaneten r 340 m, nächster Abschnitt)
+(`StarterEarth.asset`, Generator 6 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
 Hügel/Bergkämme, Pilzwald, Felsfelder, die Alien-Biome Kristallsteppe, Leuchtsumpf, Tentakeldschungel und Sporenfelder
 (`SurfaceBiome`; Bodenfarbe über den Blaukanal der Vertexfarbe im `EarthTerrain`-Shader), Seeliste `Lakes`
 (`LakeBasin`: Bergsee plus fünf große Seen, Land ringsum eingeebnet); Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
@@ -150,6 +167,18 @@ Container. `PlatformLowering` (rein) entscheidet Auslöser und Zieltiefe, `Earth
 Warnung, Ankerfreigabe (`EarthFreight.DeliverDirect`) und Absenken aus; Kabinenfahrten warten (`EarthFreight.Hold`).
 Spielstand v10 (Kettenliste mit Ports), v11 (`platformDrop`). Koop: Host entscheidet, Gast folgt dem Zustand.
 
+## Space Elevator v5: Neumodell und Deck-Teleporter
+
+Modell `Tools/Blender/elevator/` (`se5_kit`, `se5_layout`, `se5_tower`, `se5_deck`, `se5_teleporter`, `se5_build`,
+`se5_render`, `se5_compare`), Ausgabe `BlenderExports/SpaceElevator/v5`, kopiert über `SpaceElevator_v4*.fbx` (Assetname,
+GUIDs, Prefab bleiben). Alle Schnittstellenmaße kommen aus `se5_layout` (= v4, gemessen mit `measure_v4.py`); Namen,
+Pivots, `ph_*`-Eigenschaften und `COL_*` wie v4, dazu `SE_Teleporter(_Balcony/_Ring/_Lamp)`, `COL_Teleporter_*` und
+Portal-Laibungen `COL_Tower_Base_3..5`. `SpaceElevatorRig.Teleporter` ist Standfläche, Interaktionszentrum und Rückkehrpunkt;
+`BalconyCentre/Radius/Bottom` stammen aus `COL_Teleporter_Deck`. `EarthMining` hängt das `TeleportPad` an den Marker
+(`PadOnDeck`), der alte Bodenplatz wird `ParkingAnchor` für `VehicleBay`. `EarthElevator` zählt den Balkon zu
+`Occupies`, `OnDeck` und zur Absenkprüfung. Export-Slots `SE_Finish/SE_Glow/SE_Field/SE_PortTint`; `SE_Field` →
+`FieldVeil.mat` (`ModelLibrary.Spawn` behält Veil-Materialien, `IsVeil`). Lack ohne Abplatzer (Klasse 2, #139). Entscheidungen #133–#139.
+
 ## Versand und Freischaltung (Progression)
 
 `EarthFreight` (rein, ohne Unity-Objekte): `Unload(pack)` sortiert einen Rucksack in die Container (Annahme-Trichter,
@@ -166,13 +195,44 @@ Plattform) und Freischaltung mit denselben Funktionen und synchronisiert den Fra
 `RadialPlayer.Water` nutzt sie für den Schwimmzustand. `Progression/SkillTree` (rein): `SkillCatalog` (Index ist Save-
 und Netzformat, nur anhängen) und `SkillSet` je Spieler in `ToolUpgrades.Skills`; Effekte wirken über `ToolUpgrades`
 (Kapazität, Tempo, Radius), `RadialPlayer` (Bewegung) und `EarthMining` (Reichweite, Aktionen). Spielstand v14,
-Koop-Absichten `skill`, `skill_unload`. `Station/Minigames` (rein) mit `UI/MinigameView`; ohne Spielstand und Netz.
+Koop-Absicht `skill`. `Station/Minigames` (rein) mit `UI/MinigameView`; ohne Spielstand und Netz.
+
+**Stand Plan 3.2 (Spielstand v17):** Der Charakterbildschirm (`UI/SkillMenu`, Reiter Bewegung / Tragen & Liefern /
+Sensorik) verkauft gestufte Fähigkeiten mit Auftragsschwelle.
+- **Rucksack-Uplink** (`carry.remote`, ersetzt Fernentladen; Taste U und die Absicht `skill_unload` sind entfernt):
+  `Progression/PackUplink` (rein, Rate je Stufe, Takt über `UplinkClock`) und `Player/PackUplinkDriver` (ein Treiber je
+  Rucksack). `EarthMining` tickt auf Host/Solo jeden Frame den eigenen und den Gast-Rucksack
+  (`ExpeditionCrew.PartnerPackOnPlanet`, Stufe aus den Gast-Fähigkeiten); bewegt wird ausschließlich über
+  `EarthFreight.Load`, die Materialbilanz bleibt erhalten. Läuft auch im Fahrzeug und mit offenem Menü, ruht auf der
+  Station und in der Pause (dt 0). Reset bei Laden, Teleport, Beitritt und Trennen. Ein vollständig im Container liegender
+  Auftragsrest wird automatisch verschickt (Toast `uplink.remainderSent`). Der Gast berechnet seine HUD-Anzeige
+  lesend aus dem replizierten Rucksack und den Containern (`PackUplink.Status`), ohne neues Paketfeld.
+- **Seitenschub / Schubdüsen** (`Player/MovementBoost`, `RadialPlayer.DashLevel/ThrustLevel`): Q bzw. Leertaste in der
+  Luft; `RadialPlayer.BoostsLocked` sperrt beides im Baumodus, in Menüs, auf Fahrzeugen und am Grav-Lift. Rein lokal.
+- **Erzpeilung** (`Progression/OreBearing`, X): Richtung, Entfernung und radiale Tiefe (nie Welt-Y) zum nächsten Erz,
+  Stufe 2 bevorzugt Auftragsmaterial (`ContractPreference`), eine wiederverwendete Weltmarkierung für 8 s. Das alte
+  Erzsonar nutzt dieselbe Suche. Jede Maschine liest ihr repliziertes Gelände, keine Absicht nötig.
+- **Erzfach** (`carry.ore`): Zusatzplatz nur für Erze.
 
 ## Hotbar (Player)
 
-`Player/Hotbar` (rein) setzt die Kacheln aus Besitz und Freischaltung zusammen: Werkzeuge, Bauwerkzeug (immer),
-Restscanner, Gebäude-Abkürzungen (nie Materialien); höchstens 10 Kacheln (Tasten 1–9, 0). `FieldEquipment` hält Auswahl und Handmodelle, `EarthMining.UseHotbar` führt aus (ausrüsten, scannen,
-Baumodus über `BuildPlanner`).
+`Player/Hotbar` (rein) belegt zehn **feste** Plätze (Tasten 1–9, 0; ENTSCHEIDUNGEN.md #174): Werkzeuge von links auf
+1–6, Platz 7 ist ab Spielbeginn der Bauplan, Verbrauchsgüter und Restscanner nehmen freie Plätze ab 8, leere Plätze
+bleiben leere Kacheln. `Player/HotbarPins` (rein) hält die persönlichen Verknüpfungen auf Bauplan-Einträge
+(Gebäude, Geräte, Konstruktionsteile); sie haben Vorrang vor Verbrauchsgütern, nie vor Werkzeugen oder Platz 7, und
+stehen je Spieler im Spielstand (`MinerSnapshot.hotbarPins`). `FieldEquipment` hält Auswahl und Handmodelle,
+`EarthMining.UseHotbar` führt aus (ausrüsten, scannen, Bauplan öffnen, Vorschau einer Verknüpfung über `BuildPlanner`).
+
+**Werkzeugbewegung in der Hand (ENTSCHEIDUNGEN.md #127–#130).** Die Handmodelle kommen aus
+`Tools/Blender/werkzeuge/tNN_*.py` (Kit `werkzeug_kit.py`, Aufruf über `build_tool.py`, Manifest je Werkzeug in
+`manifest/`). `gen_tool_rigs.py` erzeugt daraus `Player/ToolRigs.cs` (Kanäle, Hüllkurven, Handpose je `GameModel`).
+`ToolRig` ist reine Logik: Kanäle Spin/Swing/Slide/Scale/Glow, Quellen drive (Anlauf/Halten/Auslauf), shot
+(Einzelschlag), charge (echte Abklingzeit, läuft auch weggesteckt) und mark (Scanner-Fund). `ToolRigBinding` setzt
+die Teile eines Modells jedes Frame von ihrer Ruhepose aus (Glow per `MaterialPropertyBlock` `_Glow`). Auslöser sind
+nur `FieldEquipment.Strike()` (erfolgreicher Einsatz) und `ShowScanner(scanned, found)`; Wechsel setzt auf Ruhe
+zurück. Editor: `ToolModelImport` (Menü „Planet Harvest/Modelle/Werkzeuge aus Manifest übernehmen“) übernimmt
+Clips, Prefab und Animator, `ToolReviewRender` rendert die drei Referenzansichten. Kit-FBX werden im Blender-Raum
+exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
 ## UI
 
@@ -235,6 +295,156 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   `giant_robot_place`, `giant_robot_toggle`.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
+- **Fahrzeugstufen (Plan 3.4, Spielstand v17):** `Vehicles/VehicleUpgrades` (rein) hält je Typ eine Stufentabelle
+  (Preis, Auftragsschwelle, Laderaum, Tempo, Sprint, Härte, Rampenprofil …) und die Kartentexte
+  `vehicle.stage.<Typ>.<n>`. `VehicleBay.TryUpgrade(kind, wallet, atShop, expectedLevel)` kauft genau die nächste Stufe
+  eines Typs (veraltete oder doppelte Anfragen kaufen nichts); `UpgradeState` liefert den Sperrgrund für die Bankkarte.
+  `EarthMining.ChooseVehicle` kauft nur noch, `UpgradeVehicle` baut aus; Tempo über `VehicleBay.SpeedFactor`, der
+  Nachbrenner des Schwebebikes über `SprintFactor` → `RadialPlayer.SprintBonus`. Abbaufahrzeuge schneiden nur bis zur
+  Härte ihrer Stufe (`HeavyVehicleDriver.TooHard`, HUD `heavy.tooHard`). Riesenbohrer ab Stufe 1: R schaltet das
+  Rampenprofil (nicht gespeichert).
+- **Arbeitsebene des Schaufelradbaggers** (`Vehicles/StripBench`, rein): feste Ebene als Abstand zum Planetenzentrum;
+  der erste ebene Stand setzt sie, eine andere Höhe braucht C 1 s im Stand (`ConfirmSeconds`), unebener Stand gräbt
+  nicht. Entscheidungen und Bestätigung liegen beim Host; der HUD zeigt sie in der Statuszeile, Einmal-Meldungen als Toast.
+- **Koop-Absichten:** `vehicle_buy` (nur Kauf), `vehicle_upgrade` (choice = Typ, `contact.x` = erwartete Stufe; Ablehnung
+  als Hinweis `vehicle.upgradeLocked` bzw. `vehicle.upgradeMax`), `vehicle_ramp` (choice = gefahrener Typ, nur für den
+  Fahrer, Antwort `heavy.rampOn/rampOff`). Host-Hinweise mit mehreren Argumenten reisen mit `|` getrennt im Feld `text`.
+- **Handshake:** `hello` trägt `version` = `ExpeditionSnapshot.CurrentVersion`; `ExpeditionCrew.CheckHello` (rein)
+  prüft zuerst die Version, dann die Weltkennung. Bei anderer Version sendet der Host `reject` (mit seiner Version),
+  zeigt `crew.versionMismatch` und trennt nach `RejectSeconds`.
+
+## Baumodus, Gebäude und Logistik (Stand 04.12.2026, Spielstand v18)
+
+Entscheidungen #156–#172, Zahlen in `Docs/Balancing/LOGISTIK.md`. Leitregel: Material steckt immer in genau einem
+Behälter (Rucksack, Puffer, Strahl-Slot, Laderaum, Container, Kabine, Frachtkapsel); verliert ein Behälter seinen
+Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
+
+- **Raster (`Planets/Placement`, rein):** `SurfaceGrid` rechnet Zelle ↔ Pose für ein `BuildSite` (Ursprung, Tangente,
+  Radius; Zellmaß 2 m, orthografische Projektion auf die Tangentialebene). `BuildSites` verwaltet die Baufelder (Feld 0
+  am Elevatorfuß, Gründen, Überlappungsverbot, Aufräumen) und ihren Spielstand. `GridAddress` (Feld, Zelle,
+  Vierteldrehung) ist Save- und Netzformat; die Pose wird daraus immer neu berechnet. `GridOverlay` setzt nur
+  Shader-Globals (`_PHGrid*`), die Linien zeichnet `EarthTerrain.shader` (keine Raycasts, keine Allokationen).
+- **Halt:** `SupportCheck` (rein) bewertet eine Stellfläche gegen `IPlacementGround`; `VoxelGround` liefert den Boden
+  direkt aus den Voxeldaten (eigene DDA-Traversierung, auch fern vom Spieler). `Buildings/SupportWatch` merkt sich je
+  Gebäude die betroffenen Chunks und prüft nur nach `VoxelPlanet.CellMined` dort (höchstens wenige Stellflächen je Frame).
+- **Gebäude (`Buildings/`):** `BuildingCatalog` (Tabelle im Code: Zellen, Preise und Freischaltung je Stufe, Limits,
+  `BuildingKind` = Save-Format) → `BuildingLedger` (reiner Zustand: Adresse, Stufe, Inhalt, Flags, Kopplung;
+  `Capture/Restore/Validate/Holding`, `Revision`/`ContentRevision`) → `BuildRules` (reine Regeln `Check`, `Place`,
+  `Move`, `Remove`, `Upgrade`, `Lower`; dieselbe Funktion für Vorschau, Bestätigung und Host) → `BuildingRegistry`
+  (MonoBehaviour, `EarthMining.Buildings`: Szeneobjekte `Gebäude:<id>` mit Punkten `Ausgabe`/`Port_In`/`Port_Out`,
+  Statuslampe, Bedienung per E, Panel-API `Preview/TryPlace/TryMove/TryRemove/TryUpgrade/TryLower/Use`,
+  `TryUpgradeLine`, Werkstatt- und Depot-Ereignisse). Verhalten je Typ in kleinen reinen Klassen: `BufferRules`,
+  `SorterRules`, `SurveyFinds`, `PumpHubRules` (stellt `WaterPump.SetInterval`), `DepotRules` (Roboterlimits, Härtebonus),
+  `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `RobotTakers` macht Pufferlager zu Abnehmern der Roboter
+  (`IRobotTaker`), `BuildingEndpoint`/`BufferSource` zu Kettenendpunkt und -quelle.
+- **Baumodus (`Mining/`):** `BuildChoices` ordnet Katalogeintrag ↔ `BuildChoice` ↔ `BuildingKind` zu; `BuildPlanner`
+  ist der eine Modus für alles (Rastergebäude über `Buildings.Preview/TryPlace`, freie Geräte über die bestehenden
+  Systeme, Umsetzen von Gebäude, Mast und Roboter, Konstruktionsteile mit Arbeitsebene). `BuildInput` liest die Action-Map „Build“
+  (`Assets/InputSystem_Actions.inputactions`; fehlt sie, entsteht dieselbe Belegung im Code) und ist nur im Baumodus
+  aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildCategory:<id>`, `BuildEntry:<id>`, `Platzieren`, `Abbauen`,
+  `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen` (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`),
+  `UI/DepotScreen` (`Roboterdepot`), `UI/TeleportScreen` (`Teleporterziele`); Menüzustände
+  `FieldMenu.Build/Garage/Depot/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
+- **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
+  Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
+  `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
+  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
+- **Roboter (`Machines/`):** `RobotCatalog` (`RobotSpec` für Präzision, Flächenräumer, Großroboter; Flächenoptionen,
+  Limits je Depotstufe, `MaterialFilter`), `WorkAreaLedger` (Reservierung, gemeinsam für alle vier Systeme über
+  `EarthMining.RobotAreas`), `PrecisionCutter`. `DrillRobotUnit` bleibt der erste Präzisionsroboter; weitere laufen als
+  `GiantRobotFleet`-Instanzen (`EarthMining.Precision`, `Sweepers`, `Fleet`; Wähler `EarthMining.RobotFleet`).
+  `RobotStatus` ist abgeleitet (gestoppt, arbeitet, Rückstau, kein Abnehmer, fertig, fertig mit Rest).
+- **Fahrzeugaufträge:** `Vehicles/VehicleOrders` (rein: Dauer, Wartezustand, Storno) im `VehicleSnapshot`;
+  `VehicleBay.TryOrder/Cancel/CompleteOrders`. Seit v19 hat ein Werkstattauftrag einen gespeicherten Platz (Bucht in
+  der Halle bzw. Montagezone davor, `VehicleBay.OrderPlace`); Aufträge der Stationsbank und alter Stände enden am
+  Basisstellplatz. Das frühere Lieferfeld gibt es nicht mehr (#178).
+- **Frachtkapseln:** `Logistics/SalvageCapsules` (rein) + `SalvageCapsuleView`; `EarthMining.RemoveWithLoad` ist der
+  gemeinsame Rückbauweg (Rucksack zuerst, Rest als Kapsel, Erstattung).
+- **Inseln und Drohnen:** `Voxel/IslandIndex` (rein, Zeitscheiben, über `IIslandGrid`/`IIslandAnchors` testbar) erkennt
+  abgetrennte Stücke; `Drones/DroneFleetState` (rein: Hangars, Reservierungen, Sperren), `DroneBrain` (Zustandsautomat),
+  `DroneFlight` (Großkreis, radial), `DroneCutJob` (`IExcavation`, bucht über `CellGate` und den gemeinsamen
+  `ExcavationScheduler`). `Drones/DroneFleet` (MonoBehaviour, `EarthMining.Drones`) verdrahtet Index, Hangars aus dem
+  Gebäudebuch, Darstellung (`Drohne:<hangar>:<platz>`) und `HangarStatus` fürs HUD; nur Host/Solo simuliert.
+- **Finale:** `Mining/FinaleSettlement.Run` stoppt Flotte und Roboter, schließt Abbau- und Fertigungsaufträge ab und
+  rechnet alle Zwischenbehälter einmal über `EarthFreight.DeliverDirect` ab (reiner Kern `Settle`/`SettleAll`).
+- **Koop:** Der Host entscheidet über Bauplatz, Ziel und Buchung. Gast-Absichten: `building_place/move/remove/upgrade/
+  lower/use/switch`, `delivery_site`, `robot_place/move/toggle/remove/recall/config` (Flottenwähler in `contact.y`),
+  `beam_license/upgrade/remove/select/move/insert`, `workshop_order/cancel`, `capsule_take`. Gebäude reisen nur bei
+  geänderter Revision mit (bei gleichem Layout nur der Inhalt), Drohnen als kompakte `DroneView`-Liste.
+- **Spielstand v18:** `sites`, `nextSite`, `buildings`, `capsules`, `precision`, `sweepers`, `drones`, `workshopGrant`,
+  je Kette `chain.tiers`/Volumen/Endpunkt, Netz-Lizenz. `ExpeditionSnapshot.Booked` und `ValidateBalance` zählen alle
+  neuen Behälter; `ValidateBuildState` prüft Baufelder, Gebäude, Kapseln und Drohnen.
+- **Benchmark:** `-ph-benchmark-industrie` (Industriehof, Bericht `Docs/Reports/QA-010-Industriehof.md`).
+  `Core/FrameMeter` misst je System (`BuildingRegistry`, `DroneFleet`, `BeamNetwork`, Roboterflotten) die Frame-Zeit
+  und im Development-Build die Zahl der Allokationen (`LastFrameMs`, `LastFrameAllocations`); `-ph-benchmark-pit`
+  nutzt dieselbe Sonde als Vergleichslauf.
+- **Lastverteilung (aus QA-010):** Ruhende Ketten prüfen ihren Boden reihum, eine je Physikschritt (fallende und neue
+  in jedem Schritt). Die Vermessungsstation frischt ihre Fundliste nach dem ersten Durchlauf mit 400 Zellen je Frame
+  auf. Die Leerlauf-Animation der Strahlen läuft nur bis 140 m um die Kamera.
+
+## Baupanel, Werkstatt und Konstruktion (Stand 04.12.2026, Spielstand v19)
+
+Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Konstruktion.md`.
+
+- **Bedienung:** Aktion `Player/OpenBuildPanel` (V, Steuerkreuz hoch) und Hotbar-Platz 7 öffnen den Bauplan überall zu
+  Fuß; `Player/CallCollector` (L, Steuerkreuz runter) ruft den Sammler. `UI/InputHints` liefert für das zuletzt benutzte
+  Gerät den Anzeigenamen der tatsächlich gebundenen Taste (gecacht, `Revision` für abhängige Texte).
+- **Baupanel (`UI/BuildPanel`):** Kategorie-Reiter, Kartenraster, Detailansicht. `Buildings/BuildCardFacts` (rein) ist
+  die einzige Quelle der Kartenwerte und Sperrgründe und liest die Laufzeitkataloge (`BuildingCatalog`, `BeamTiers`,
+  `RobotCatalog`, `BufferRules`, `HangarTiers`, `DepotRules`, `PumpHubRules`, `ConstructionCatalog`). Bilder backt
+  `Editor/IconBaker` aus demselben Modellaufbau wie Vorschau und Szene (`BuildingModels.Build`, `ModuleModels.Build`)
+  in `IconLibrary`; zur Laufzeit rendert keine Kamera.
+- **Modelle:** `Tools/Blender/buildings/*.py` erzeugen die Gebäude und den Bausatz, `Editor/BuildingModelImport` übernimmt
+  sie (`COL_*` → Collider, benannte Punkte → `BuildingModels`-Punkte wie `Bedienpult`, `Bucht`, `Port_In`, `Port_Out`,
+  `Ankunft`). Szenenaufbau eines Gebäudes: Wurzel `Gebäude:<id>` an der Mitte der Vorderkante (trägt den
+  `BuildingMarker`), Kind `Modell` im Modellrahmen, Punkte als `Gebäude:<id>.<Punkt>`. Wer ein Gebäude aus einem
+  Treffer bestimmt, sucht den Marker mit `GetComponentInParent`.
+- **Werkstatt:** `Buildings/WorkshopLayout` (rein) hält Halle, Tor, Bucht, Pult, Vorfeld und die Kandidaten der
+  Montagezone. `Vehicles/VehicleOrders` + `Vehicles/AssemblyPhases` (rein) rechnen Dauer, Phase, sichtbare Baugruppen
+  und Drohnenbahnen aus dem gespeicherten Auftragsstand; `Vehicles/AssemblyView` zeigt nur (`Montage:<Kind>`,
+  `Baudrohne`, `Montagezone`), besessen wird erst mit der Freigabe. `BuildingRegistry` liefert `BayPose`,
+  `BayOccupied`, `AssemblySite`/`AssemblyClear` und baut alte Werkstätten nach dem Laden um oder mit Erstattung zurück
+  (`ConvertLegacyWorkshops`, #179).
+- **Vermessung und Teleporter:** `Buildings/SurveyTarget` (`SurveyTargets`, `CompassMath`) hält das eine markierte
+  Ziel (`EarthMining.SurveyMarks`); `UI/SurveyMarkerView` zeichnet daraus Lichtsäule, Beschriftung und Kompassmarke.
+  `Buildings/TeleportTargets` (rein) listet und prüft Ziele, `UI/TeleportScreen` zeigt sie,
+  `EarthMining.TeleportToField` prüft bei der Auswahl erneut.
+- **Konstruktion (`Construction/`):** `ConstructionCatalog` (`ModuleKind` ist Save- und Netzformat), `ModuleLedger`
+  (IDs werden nie wiederverwendet), `ModuleRules` (Check/Place/Remove, Rückbausperre), `DeckGround` (Boden = Gelände
+  oder Deckoberseite, rechnerisch), dazu `Buildings/BuildVolumes` (räumliche Überlappung) und `Buildings/HeightLimit`
+  (Turmkrone, #182). `Construction/ModuleRegistry` ist die Szenenseite (ein Objekt je Teil, geteilte Meshes),
+  `BuildPlanner` führt die Arbeitsebene. `PlanetPlacement.Ground` bleibt geländeblind (Elevator); Bauregel, Halt und
+  sinkende Masten fragen den Deckboden. Gebäude auf Decks speichern `onDeck`/`deckLevel` und verlieren nie den Halt.
+- **Abbaumodus:** `Mining/EarthMiningDemolish` (Teil von `EarthMining`) bestimmt je Frame das Ziel
+  (`BuildHit` → `ClassifyBuildHit`, für Masten ohne Collider `NodeNear`/`NodeOnRay`), `Buildings/DemolishRules` (rein)
+  bewertet es (Erstattung, Verbleib des Inhalts, Sperrgrund), die Tönung läuft über `_Tint` per
+  `MaterialPropertyBlock`, `UI/DemolishHud` baut die HUD-Zeile. Entfernt wird über dieselben Wege wie bisher
+  (`Buildings.TryRemove`, `Modules.TryRemove`, `RemoveBeamNode`, `RemoveRobot`, neu `RemovePump`), beim Gast als Absicht.
+- **Spielstand v19 und Koop:** siehe #184. Neue Absichten `module_place`, `module_remove`, `hotbar_pin`, `pump_remove`;
+  `robot_remove` mit erwarteter Roboterzahl.
+- **Gras und Hallenboden:** Wer Boden abdeckt oder freigibt, meldet das dem Gras: `BuildingRegistry` (Gebäude gesetzt,
+  versetzt, entfernt) und `ModuleRegistry` (Konstruktionsteile) rufen `GrassRenderer.Invalidate(Punkt, Radius)`; die
+  Chunks im Umkreis werden im Folgeframe mit der Abdeckprüfung neu gestreut, im Streaming-Budget (höchstens 256 offene
+  Anfragen, weitere werden verworfen). Die Werkstatt steht mit `BuildingCatalog.WorkshopFloorLift` (negative Einsenkung
+  −0,1 m) 10 cm über dem höchsten Bodenpunkt ihrer Stellfläche, damit kein Gelände durch den dünnen Hallenboden ragt
+  (#186).
+- **Arbeitsebene der Teilvorschau am Boden (#187):** `BuildPlanner.GroundLevel` nimmt die erste Ebene auf oder über
+  dem anvisierten Boden und dem Boden 2 m dahinter, gemessen im Baufeld, das das Teil tatsächlich bekommt
+  (`SiteFor`: vorhandenes oder geplantes Feld). Ein vom Teil gegründetes Feld liegt `FoundingLift` (0,15 m) über dem
+  Boden unter dem Zielpunkt. Ohne Deck unter den Füßen und ohne angezielte Fläche (`baseSite` -1) folgt die Ebene je
+  Frame dem höheren Wert aus Füßen und Boden; eine Ebene von einem Deck oder einer angezielten Fläche bleibt.
+- **Abnahmehilfen:** `GameDriver.Evidence`/`EvidenceFrom`/`EvidenceOfBuilding` (Testassembly) speichern Belegbilder nur,
+  solange `Temp/ph-evidence` existiert (erste Zeile = Zielordner); `EvidenceFrom` versetzt dafür nur die Kamera.
+  `Core/BuildPanelCheck` spielt mit `-ph-check-bauplan` (Development-Build oder `-ph-dev`) den Bauplan-Ablauf im Build
+  über eingereihte Eingabeereignisse auf eigenen Geräten und schreibt Bilder und `report.txt` nach
+  `<persistentDataPath>/bauplan-check`. `ModuleRegistry.LastFrameMs` misst die Frame-Arbeit der Teileverwaltung wie
+  `BuildingRegistry`/`BeamNetwork.LastFrameMs`; ausgewertet im Messfall `ConstructionPlayTests.Con90` (QA-011).
+- **Tests:** rein in EditMode je Typ (`HotbarPinTests`, `ConstructionTests`, `DeckGroundTests`, `HeightLimitTests`, `BuildCardFactsTests`,
+  `DemolishRulesTests`, `TeleportTargetsTests`, `CompassMathTests`, `WorkshopLayoutTests`, `SnapshotV19Tests` …); im
+  laufenden Spiel `BuildPanelPlayTests` (Pnl, Geb, Wrk, Dem), `HotbarPlayTests`, `ConstructionPlayTests` und
+  `BuildingFunctionPlayTests` (Fn01–Fn10: je Gebäude ein Funktionsnachweis über die normale Bedienung, mit eigener
+  Bilanzprüfung `BalanceProbe`).
 
 ## Grafik-Überarbeitung (Dezember 2026)
 
@@ -247,14 +457,14 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   (Tiefentextur für Wasser, Normalen für SSAO). Post-Processing (`Art/PostEffects`) zur Laufzeit.
 - **Modelle:** `Field Finish` liest Vertex-Alpha (AO) und UV1 (Materialklasse + 1, Kantenmaske); beides backt
   `BlenderExports/Scripts/ph_kit2.py` vor jedem Export. Kopien der Overhaul-Skripte in `Tools/Blender/overhaul/`.
-- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen.
+- **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein).
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
   Streuung als reine Logik in `Planets/GrassField` (`GrassFieldTests`). Ausschluss unter statischen Kollidern, Daten weit
   hinter dem Spieler werden freigegeben.
 - **Vergleich:** `Editor/VisualCompareRunner` rendert Presets aus `Docs/Art/Vergleich/ansichten.json` (Ortsrahmen oder
   Schaugrube `Core/ShowcaseScenario`, Entwicklersitzung) als `vorher`/`nachher` und setzt Streifen
-  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße.
+  „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße. Für den Tagebau (QA-009) `-ph-benchmark-bagger` (Schaufelradbagger per Autopilot in der Schaugrube, 90 s, prüft jede entfernte Zelle gegen die Arbeitsebene), mit `-ph-bagger-stage N` für eine Ausbaustufe.
 
 ## Weitere Entwicklungsrichtung
 
@@ -306,6 +516,30 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
+Aktuell Spielstand v20 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
+gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
+ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
+(Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
+und den Platz laufender Werkstattaufträge (Abschnitt „Baupanel, Werkstatt und Konstruktion“); v20 macht Strahlstufe und
+Lizenz 3 (Mk IV, Schwebeknoten) gültig, ohne Daten zu ändern (Abschnitt „Schwebeknoten Mk IV“). Ältere Stände werden
+migriert.
+
+## Schwebeknoten Mk IV (Stand 05.12.2026, Spielstand v20)
+
+- **Stufe:** `BeamTiers.MkIV = 3` (angehängt, Save- und Netzformat), 40 m³ je Takt, Reichweite und Port-Reichweite 20 m,
+  Trichter 384 m³, Mast 2 560 / Trichter 1 920 Cr, Lizenz 40 000 Cr ab Auftrag 12 (#197). `BeamTiers.Hovers(tier)`
+  kennzeichnet schwebende Stufen.
+- **Schweben:** `BeamNetwork.FixedTick` überspringt schwebende Knoten (kein Absinken, kein Fundament). Gespeichert wird wie
+  bei jedem Knoten der Ankerpunkt (`nodes`), die Drehung und die Stufe (`chain.tiers`); kein neues Feld.
+- **Bauen:** `Plan`, `PlanMove` und `PlanInsert` prüfen Mk-IV-Knoten mit `HoverPlacement` (kein Fels am Anker und am
+  Strahlkern, Sichtlinie, `BeamTiers.HoverProblem`: höchstens 12 m über `BuildGround`) und werten sie im Luftmodus mit
+  derselben Kettenregel (`ChainRule`/`NodeRule`, Turmkrone, Mastlimit). Der Host leitet den Luftmodus aus der Stufe ab;
+  der Gast sendet die Stufe wie bisher in `contact.x`. Die Lizenz setzt die Baustufe höchstens auf Mk III; Mk IV wählt
+  die Karte `hovernode` (`BuildPlanner.ChooseHover`). Schwebehöhe: `BuildPlanner.HoverHeight` (Bild↑/↓ 4 m,
+  Shift + Mausrad 1 m).
+- **Modelle:** `GameModel.HoverNode`/`HoverHopper` (`Tools/Blender/logistics/models_hover_node.py`, LOD0–2 über
+  `Schale_LOD0..2`, Teile `Ring`, `Strahlkern`, `Feld`). Ein Stufenwechsel auf oder von Mk IV baut die Knotenmodelle neu,
+  auch beim Gast (`HoveringMask` im Replikvergleich).
 
 ## Szenen und Zusammenarbeit
 

@@ -83,7 +83,8 @@ namespace PlanetHarvest.Tests
             long carried = miner.Inventory.Amount;
             yield return new WaitForSeconds(1);
             Assert.AreEqual(carried, miner.Inventory.Amount, "nothing is gathered out of reach");
-            yield return game.Press(Key.V);
+            // L calls the drift collector (Player/CallCollector; V opens the build plan since ENTSCHEIDUNGEN.md #174).
+            yield return game.Press(Key.L);
             yield return new WaitForSeconds(VehicleBay.CallSeconds + VehicleBay.CollectInterval + .5f);
             Assert.Less(Vector3.Distance(body.position, miner.transform.position), 9, "the collector flew to the player");
             var hold = miner.Vehicles.Cargo(VehicleKind.DriftCollector);
@@ -175,7 +176,8 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.5f);
             yield return game.Press(Key.E);
             Assert.AreEqual(0, miner.Vehicles.Rider(VehicleKind.Leviathan), "boarded with E");
-            string hello = "{\"kind\":\"hello\",\"world\":\"" + planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}";
+            string hello = "{\"kind\":\"hello\",\"world\":\"" + planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") +
+                "\",\"version\":" + ExpeditionSnapshot.CurrentVersion + "}";
             CrewConnection guest = null;
             long received = 0;
             IEnumerator Join()

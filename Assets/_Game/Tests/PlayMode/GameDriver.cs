@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
@@ -33,6 +34,7 @@ namespace PlanetHarvest.Tests
 
         private static GameDriver current;
         private bool disposed;
+        private Mouse mouse;
 
         /// <summary>Call from [TearDown]: a failing nested coroutine never reaches the end of the using block.</summary>
         public static void DisposeCurrent() => current?.Dispose();
@@ -56,6 +58,8 @@ namespace PlanetHarvest.Tests
             disposed = true;
             if (current == this) current = null;
             InputSystem.RemoveDevice(Keys);
+            if (mouse != null) InputSystem.RemoveDevice(mouse);
+            mouse = null;
             Application.runInBackground = background;
 #if UNITY_EDITOR
             InputSystem.settings.editorInputBehaviorInPlayMode = routing;
@@ -89,6 +93,26 @@ namespace PlanetHarvest.Tests
             yield return null;
         }
 
+        /// <summary>
+        /// Clicks a mouse button like a player (2 frames down, 2 frames up) on the driver's own mouse, which becomes
+        /// <see cref="Mouse.current"/> when it is added. The pointer stays where it is (no UI hover is simulated).
+        /// </summary>
+        public IEnumerator PressMouse(MouseButton button)
+        {
+            if (mouse == null)
+            {
+                mouse = InputSystem.AddDevice<Mouse>();
+                yield return null;
+            }
+            mouse.MakeCurrent();
+            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(button));
+            yield return null;
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            yield return null;
+            yield return null;
+        }
+
         public IEnumerator HoldFor(float seconds, params Key[] held)
         {
             Hold(held);
@@ -99,6 +123,75 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>Active UI or world object with this exact name, or null.</summary>
+        /// <summary>
+        /// Evidence images for acceptance reports are taken only while this file exists in the project folder; its
+        /// first line names the target folder (relative to the project). Without it the calls below do nothing.
+        /// </summary>
+        public const string EvidenceFlag = "Temp/ph-evidence";
+        public static bool EvidenceOn => File.Exists(EvidenceFlag);
+
+        /// <summary>Saves the game view as "&lt;folder&gt;/&lt;name&gt;.jpg" (see <see cref="EvidenceFlag"/>).</summary>
+        public static IEnumerator Evidence(string name, float settle = .4f)
+        {
+            if (!EvidenceOn) yield break;
+            string folder = File.ReadAllText(EvidenceFlag).Trim();
+            if (folder.Length == 0) folder = "Temp/Evidence";
+            Directory.CreateDirectory(folder);
+            string png = Path.Combine("Temp", "evidence-" + name + ".png");
+            if (File.Exists(png)) File.Delete(png);
+            yield return new WaitForSeconds(settle);
+            ScreenCapture.CaptureScreenshot(png);
+            var image = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            bool loaded = false;
+            for (float end = Time.realtimeSinceStartup + 4; Time.realtimeSinceStartup < end && !loaded;)
+            {
+                yield return null;
+                if (!File.Exists(png)) continue;
+                try { loaded = image.LoadImage(File.ReadAllBytes(png)) && image.width > 8; }
+                catch (IOException) { }   // still being written
+            }
+            if (loaded) File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(86));
+            else Debug.LogWarning("Evidence image missing: " + name);
+            Object.Destroy(image);
+            if (File.Exists(png)) File.Delete(png);
+        }
+
+        /// <summary>
+        /// Evidence image from a free camera: the view is moved to <paramref name="eye"/> looking at
+        /// <paramref name="target"/> for the picture only; the player stays where they are.
+        /// </summary>
+        public IEnumerator EvidenceFrom(string name, Vector3 eye, Vector3 target)
+        {
+            if (!EvidenceOn) yield break;
+            var view = Miner.GetComponentInChildren<Camera>().transform;
+            var body = Miner.GetComponent<Rigidbody>();
+            Vector3 centre = Miner.Planet.transform.position;
+            Vector3 up = (eye - centre).normalized;
+            // Never from inside the rock.
+            if (Miner.Placement.Ground.Cast(eye + up * 40, -up, 80, out float distance, out _) && distance < 41.5f)
+                eye += up * (41.5f - distance);
+            Vector3 localPosition = view.localPosition;
+            Quaternion localRotation = view.localRotation;
+            bool kinematic = body.isKinematic, enabled = Player.enabled;
+            Player.enabled = false;
+            body.isKinematic = true;
+            view.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye, up));
+            yield return Evidence(name);
+            if (!view) yield break;
+            view.localPosition = localPosition;
+            view.localRotation = localRotation;
+            body.isKinematic = kinematic;
+            Player.enabled = enabled;
+        }
+
+        /// <summary>Evidence image of a placed building (root at the middle of its front edge) from the front right.</summary>
+        public IEnumerator EvidenceOfBuilding(string name, Transform root, float size = 1)
+        {
+            if (!EvidenceOn) yield break;
+            yield return EvidenceFrom(name, root.position + (root.forward * 11 + root.right * 8 + root.up * 6) * size,
+                root.position + (-root.forward * 3 + root.up * 1.5f) * size);
+        }
+
         public static GameObject Find(string name) => Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
             .Where(t => t.name == name && t.gameObject.activeInHierarchy).Select(t => t.gameObject).FirstOrDefault();
 
@@ -130,6 +223,36 @@ namespace PlanetHarvest.Tests
             Assert.IsNotNull(button, $"'{name}' ist kein Button");
             if (button.interactable) button.onClick.Invoke();
         }
+
+        /// <summary>The build plan (UI/BuildPanel) of the loaded scene.</summary>
+        public static UI.BuildPanel BuildPanel => Object.FindFirstObjectByType<UI.BuildPanel>();
+
+        /// <summary>
+        /// In the open build plan: clicks the category pill of the entry, selects its card and presses "Platzieren"
+        /// (plan §2). The preview starts and the panel closes when the entry can be placed.
+        /// </summary>
+        public static void ChooseBuild(string id)
+        {
+            int category = UI.BuildPanel.CategoryOf(id);
+            Assert.GreaterOrEqual(category, 0, $"'{id}' ist kein Bauplan-Eintrag");
+            Click(UI.BuildPanel.CategoryPrefix + UI.BuildPanel.CategoryId(category));
+            Click(UI.BuildPanel.EntryPrefix + id);
+            Click(UI.BuildPanel.PlaceName);
+        }
+
+        /// <summary>In the open build plan: shows the category of the entry and selects its card (no placing).</summary>
+        public static GameObject SelectBuild(string id)
+        {
+            int category = UI.BuildPanel.CategoryOf(id);
+            Assert.GreaterOrEqual(category, 0, $"'{id}' ist kein Bauplan-Eintrag");
+            Click(UI.BuildPanel.CategoryPrefix + UI.BuildPanel.CategoryId(category));
+            Click(UI.BuildPanel.EntryPrefix + id);
+            return Require(UI.BuildPanel.EntryPrefix + id);
+        }
+
+        /// <summary>Descendant of an object by exact name (active or not), or null.</summary>
+        public static GameObject Child(GameObject root, string name) =>
+            root.GetComponentsInChildren<Transform>(true).Where(t => t.name == name).Select(t => t.gameObject).FirstOrDefault();
 
         /// <summary>Earns credits through a real elevator delivery of harvested stone (regular ledger, no cheats).</summary>
         public void EarnCredits(int cubicMetres)

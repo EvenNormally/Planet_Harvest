@@ -26,12 +26,24 @@ namespace PlanetHarvest.Player
         public const int SlotCount = KindCount + 1;
         /// <summary>Largest stack a crew member can carry per kind.</summary>
         public const int MaxStack = 20;
-        /// <summary>Sticks every new expedition starts with (dynamite helps most in the early game).</summary>
-        public const int StarterDynamite = 5;
+        /// <summary>
+        /// Sticks every new expedition starts with: none (Plan 3.3, dynamite is a mid-game tool now). Sticks already in a
+        /// save stay where they are.
+        /// </summary>
+        public const int StarterDynamite = 0;
         /// <summary>Sticks per purchase at the bank (fewer when the stack is nearly full).</summary>
         public const int BundleSize = 5;
-        /// <summary>Credits per stick: cheap, so the early game can afford it.</summary>
-        public const int DynamitePrice = 4;
+        /// <summary>Credits per stick (Plan 3.3).</summary>
+        public const int DynamitePrice = 12;
+        /// <summary>Fulfilled contracts before the bank sells dynamite (Plan 3.3).</summary>
+        public const int DynamiteContracts = 3;
+
+        /// <summary>Contracts before the bank sells an item.</summary>
+        public static int RequiredContracts(ConsumableKind kind) => DynamiteContracts;
+
+        /// <summary>True when the bank already sells the item to this crew.</summary>
+        public static bool Unlocked(ConsumableKind kind, EarthFreight wallet) =>
+            wallet != null && wallet.CompletedContracts >= RequiredContracts(kind);
 
         /// <summary>Blast radius in metres per Sprengladung level (level 0 = starting charge).</summary>
         private static readonly float[] BlastRadii = { 3.5f, 4.5f, 5.5f };
@@ -82,17 +94,17 @@ namespace PlanetHarvest.Player
         public bool TryBuy(ConsumableKind kind, EarthFreight wallet, bool atShop)
         {
             int amount = NextBundle(kind);
-            if (!atShop || wallet == null || amount <= 0) return false;
+            if (!atShop || wallet == null || amount <= 0 || !Unlocked(kind, wallet)) return false;
             if (!wallet.Spend(amount * Price(kind))) return false;
             stock[(int)kind] += amount;
             Revision++;
             return true;
         }
 
-        /// <summary>Buys the next Sprengladung level at the bank if the shared wallet covers it.</summary>
+        /// <summary>Buys the next Sprengladung level at the bank if the shared wallet covers it (once dynamite is sold).</summary>
         public bool TryBuyBlast(EarthFreight wallet, bool atShop)
         {
-            if (!atShop || wallet == null || BlastMaxed) return false;
+            if (!atShop || wallet == null || BlastMaxed || !Unlocked(ConsumableKind.Dynamite, wallet)) return false;
             if (!wallet.Spend(NextBlastPrice)) return false;
             BlastLevel++;
             Revision++;

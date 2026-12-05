@@ -120,6 +120,60 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void ALoadedGiantRobotIsRemovedWithItsWholeHopper()
+        {
+            var terrain = new VoxelData(40);
+            var robot = new GiantRobot(20, null);
+            robot.Place(SmallGiantArea());
+            robot.Toggle();
+            RunUntilIdle(robot, terrain);
+            Assert.AreEqual(RobotState.Full, robot.State);
+            long load = robot.Hopper.Amount;
+            Assert.IsFalse(robot.TryRemove(), "the old rule stays: no removal with load");
+            Assert.IsFalse(robot.TryRemove(new HarvestInventory(Unit)), "all or nothing");
+            Assert.IsTrue(robot.Placed);
+            Assert.AreEqual(load, robot.Hopper.Amount);
+
+            var catcher = new HarvestInventory(100 * Unit);
+            Assert.IsTrue(robot.TryRemove(catcher));
+            Assert.IsFalse(robot.Placed);
+            Assert.IsNull(robot.Job, "no stroke keeps booking into a removed robot");
+            Assert.AreEqual(0, robot.Hopper.Amount);
+            Assert.AreEqual(terrain.RemovedCount * Unit, catcher.Amount, "every removed cell sits in the catcher once");
+        }
+
+        [Test]
+        public void GiantRobotsTellNoTakerFromBacklogAndKeepTheirRest()
+        {
+            var terrain = new VoxelData(40);
+            var robot = new GiantRobot(20, null);
+            robot.Place(SmallGiantArea());
+            robot.Toggle();
+            RunUntilIdle(robot, terrain);
+            Assert.AreEqual(RobotState.Full, robot.State);
+            robot.NoteTakers(MaterialId.Stone);
+            Assert.AreEqual(RobotStatus.NoTaker, robot.Status);
+            robot.NoteTakers(MaterialId.None);
+            Assert.AreEqual(RobotStatus.Backlog, robot.Status);
+            Assert.AreEqual(robot.Area.Stand, RobotWorkArea.StandOf(robot.Area.Centre), "unloading is measured from the stand");
+
+            var state = robot.Capture();
+            state.state = RobotState.Finished;
+            state.refused = 0;
+            state.skipped = 2;
+            state.hardest = GiantRobotSpec.Hardness + 1;
+            Assert.DoesNotThrow(() => GiantRobot.ValidateFleet(new[] { state }, GiantRobotSpec.HopperCapacity));
+            var copy = new GiantRobot(GiantRobotSpec.HopperCubicMetres, null);
+            copy.Restore(JsonUtility.FromJson<RobotSnapshot>(JsonUtility.ToJson(state)),
+                centre => new RobotWorkArea(centre, 12, 10, 4, RobotClass.Giant));
+            Assert.AreEqual(2, copy.SkippedStrokes);
+            Assert.IsTrue(copy.FinishedWithRest, "fully refused strokes count as rest");
+            Assert.AreEqual(RobotStatus.FinishedWithRest, copy.Status);
+            state.skipped = -1;
+            Assert.Throws<InvalidDataException>(() => GiantRobot.ValidateFleet(new[] { state }, GiantRobotSpec.HopperCapacity));
+        }
+
+        [Test]
         public void StoppingCancelsTheRunningStrokeWithoutLosingMaterial()
         {
             var terrain = new VoxelData(40);
@@ -186,18 +240,23 @@ namespace PlanetHarvest.Tests
             var hauler = VehicleBay.Spec(VehicleKind.HoverHauler);
             Assert.IsFalse(VehicleBay.Spec(VehicleKind.HoverBike).Heavy);
             Assert.IsFalse(hauler.Heavy);
-            Assert.AreEqual(0, hauler.CargoCapacity);
+            // Plan 3.4: the hauler carries 1500 m³ from stage 0 (it had no hold before v17).
+            Assert.AreEqual(1500 * Unit, hauler.CargoCapacity);
             Assert.IsTrue(drill.Heavy);
             Assert.IsTrue(wheel.Heavy);
             Assert.AreEqual(VehicleDig.Tunnel, drill.Dig);
             Assert.AreEqual(VehicleDig.Strip, wheel.Dig);
             Assert.AreEqual(1500 * Unit, drill.CargoCapacity);
-            Assert.AreEqual(4000 * Unit, wheel.CargoCapacity);
+            // Plan 3.4: the 1:1 excavator holds 6000 m³ at stage 0 (v16: 4000 m³).
+            Assert.AreEqual(6000 * Unit, wheel.CargoCapacity);
             Assert.Greater(drill.Price, hauler.Price, "Mid/late game: expensive.");
             Assert.Greater(wheel.Price, drill.Price);
             Assert.Greater(drill.RequiredContracts, VehicleBay.Spec(VehicleKind.HoverBike).RequiredContracts);
             Assert.GreaterOrEqual(drill.CutRadius, 3.5f, "Tunnel of about 8 m.");
-            Assert.GreaterOrEqual(wheel.CutRadius, 6.5f, "Wide strip cut.");
+            // Plan 3.4: wheel Ø 10 m at stage 0, Ø 13 m from stage 3; the width of the cut comes from the slew.
+            Assert.AreEqual(5f, wheel.CutRadius, 1e-4f, "Wheel of 10 m.");
+            Assert.AreEqual(6.5f, wheel.CutRadiusAt(3), 1e-4f, "Wheel of 13 m from stage 3.");
+            Assert.AreEqual(new Vector2(9, 12), wheel.Footprint, "Tracks 9 x 12 m.");
             Assert.Greater(drill.MountReach, VehicleBay.MountReach, "Big bodies are boarded from further away.");
             Assert.Less(drill.DigSpeed, drill.DriveSpeed);
         }

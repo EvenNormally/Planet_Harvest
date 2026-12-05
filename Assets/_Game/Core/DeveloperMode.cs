@@ -22,6 +22,13 @@ namespace PlanetHarvest.Core
         public static float CutBoost { get; private set; } = 1;
         /// <summary>True once a cheat changed the economy or the world without mining (saves skip the balance check).</summary>
         public static bool Tainted { get; internal set; }
+        /// <summary>Endless backpack of the local player: its capacity stays at <see cref="EndlessCapacity"/>.</summary>
+        public static bool EndlessPack { get; private set; }
+        /// <summary>The local player's hand tools cut every layer regardless of hardness (heart and protection stay).</summary>
+        public static bool IgnoreHardness { get; private set; }
+        /// <summary>Capacity of the endless backpack: the save limit of developer sessions, more than the whole planet.</summary>
+        public const long EndlessCapacity = MinerSnapshot.DeveloperPackLimit;
+        private const long BigDrillPack = 5000 * HarvestInventory.CubicMetre;
 
         private EarthMining miner;
         private RadialPlayer player;
@@ -43,12 +50,17 @@ namespace PlanetHarvest.Core
             player = owner.GetComponent<RadialPlayer>();
             CutBoost = 1;
             Tainted = false;
+            EndlessPack = false;
+            IgnoreHardness = false;
         }
 
         private void Update()
         {
+            if (!Allowed || miner == null) return;
+            // Upgrades, presets and loading resize the pack to the upgrade capacity; the endless pack reopens at once.
+            if (EndlessPack && miner.Inventory.Capacity < EndlessCapacity) miner.Inventory.Resize(EndlessCapacity);
             var keys = Keyboard.current;
-            if (keys == null || !Allowed || miner == null) return;
+            if (keys == null) return;
             if (keys.f12Key.wasPressedThisFrame)
             {
                 open = !open;
@@ -154,13 +166,13 @@ namespace PlanetHarvest.Core
             if (boost != CutBoost > 1)
             {
                 CutBoost = boost ? 3 : 1;
-                if (boost)
-                {
-                    miner.Inventory.Resize(5000 * HarvestInventory.CubicMetre);
-                    Tainted = true;
-                }
-                else miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, miner.Equipment.Upgrades.Capacity));
+                if (boost) Tainted = true;
+                FitPack();
             }
+            bool endless = GUILayout.Toggle(EndlessPack, Localization.Text("dev.endlessPack"));
+            if (endless != EndlessPack) SetEndlessPack(endless);
+            bool soft = GUILayout.Toggle(IgnoreHardness, Localization.Text("dev.ignoreHardness"));
+            if (soft != IgnoreHardness) SetIgnoreHardness(soft);
             GUILayout.BeginHorizontal();
             GUILayout.Label(Localization.Format("dev.time", Time.timeScale), GUILayout.Width(110));
             foreach (float scale in new[] { 1f, 2f, 4f, 8f })
@@ -261,6 +273,39 @@ namespace PlanetHarvest.Core
             return Cheated(Localization.Format("dev.gave", volume / HarvestInventory.CubicMetre, material.Name()));
         }
 
+        /// <summary>
+        /// Switches the endless backpack of the local player. Off, the pack returns to the giant drill's or the upgrade
+        /// capacity, but never below what it holds (collected material is never dropped).
+        /// </summary>
+        public bool SetEndlessPack(bool endless)
+        {
+            if (!CanCheat) return false;
+            if (endless == EndlessPack) return true;
+            EndlessPack = endless;
+            FitPack();
+            return Cheated(Localization.Text(endless ? "dev.endlessOn" : "dev.endlessOff"));
+        }
+
+        /// <summary>
+        /// Switches "ignore hardness" for the local player's hand tools (layers only; heart, foundations and the elevator
+        /// keep-out stay protected). Marks the session like every other cheat.
+        /// </summary>
+        public bool SetIgnoreHardness(bool on)
+        {
+            if (!CanCheat) return false;
+            if (on == IgnoreHardness) return true;
+            IgnoreHardness = on;
+            return Cheated(Localization.Text(on ? "dev.ignoreHardnessOn" : "dev.ignoreHardnessOff"));
+        }
+
+        /// <summary>Pack size of the active developer switches: endless, giant drill or the upgrades.</summary>
+        private void FitPack()
+        {
+            long wanted = EndlessPack ? EndlessCapacity : CutBoost > 1 ? BigDrillPack : miner.Equipment.Upgrades.Capacity;
+            // Never below the contents; ore in the compartment does not inflate the base capacity.
+            miner.Inventory.Fit(wanted, miner.Inventory.OreShare);
+        }
+
         /// <summary>Adds or removes one hand tool. The starter drill can never be removed.</summary>
         public bool SetToolOwned(MiningTool tool, bool owned)
         {
@@ -280,7 +325,7 @@ namespace PlanetHarvest.Core
             levels[(int)axis] = level;
             upgrades.Restore(levels, null);
             // Never drop collected material: an overfull pack keeps its size until it is emptied.
-            miner.Inventory.Resize(System.Math.Max(miner.Inventory.Amount, upgrades.Capacity));
+            miner.Inventory.Fit(upgrades.Capacity, miner.Inventory.OreShare);
             return Cheated(Localization.Format("dev.level", miner.Equipment.UpgradeCatalog.Name(axis), level));
         }
 
@@ -325,21 +370,42 @@ namespace PlanetHarvest.Core
             return Cheated(Localization.Format("dev.vehicle", VehicleBay.Spec(kind).Name));
         }
 
-        /// <summary>Blueprints unlock with contracts, so the campaign advances as far as the last building needs.</summary>
+        /// <summary>
+        /// Blueprints unlock with contracts, so the campaign advances as far as the last building needs: every level of
+        /// every catalogue entry (<see cref="Buildings.BuildingCatalog"/>), the beam licences (<see cref="Logistics.BeamTiers"/>)
+        /// and the systems' own settings, capped at the campaign's contract count.
+        /// </summary>
         public bool UnlockBuildings()
         {
             if (!CanCheat) return false;
             int needed = Mathf.Max(miner.Beams.Settings.UnlockAfterContracts,
                 Mathf.Max(miner.Robot.Settings.UnlockAfterContracts, miner.Pump.Settings.UnlockAfterContracts));
+            needed = Mathf.Max(needed, HighestBuildingUnlock());
+            needed = Mathf.Min(needed, miner.Elevator.Freight.Program.Contracts.Count);
             return SetCampaignStage(Mathf.Max(needed, miner.Elevator.Freight.CompletedContracts));
         }
 
-        /// <summary>Test states "start", "mid" and "end". Terrain and placed buildings stay as they are.</summary>
+        /// <summary>Most completed contracts any building level or beam licence asks for.</summary>
+        public static int HighestBuildingUnlock()
+        {
+            int needed = 0;
+            foreach (var entry in Buildings.BuildingCatalog.Entries)
+                for (int level = 0; level < entry.Tiers; level++) needed = Mathf.Max(needed, entry.UnlockContracts(level));
+            for (int tier = 0; tier <= Logistics.BeamTiers.Highest; tier++) needed = Mathf.Max(needed, Logistics.BeamTiers.LicenseContracts(tier));
+            return needed;
+        }
+
+        /// <summary>
+        /// Test states "start", "mid" and "end". The terrain stays; grid buildings, build sites (back to site 0 at the
+        /// elevator), further precision robots, area sweepers and salvage capsules are cleared (developer sessions are
+        /// tainted, so the material balance is not checked).
+        /// </summary>
         public bool ApplyPreset(string id)
         {
             if (!CanCheat || (id != "start" && id != "mid" && id != "end")) return false;
             int stage = id == "start" ? 0 : id == "mid" ? miner.Elevator.Freight.Program.Contracts.Count / 2
                 : miner.Elevator.Freight.Program.Contracts.Count - 1;
+            ClearPlacedObjects();
             miner.Elevator.Freight.ResetCampaign();
             miner.Elevator.SnapContainers();
             miner.Inventory.Empty();
@@ -358,6 +424,23 @@ namespace PlanetHarvest.Core
             SetCampaignStage(stage);
             SetCredits(id == "start" ? 0 : id == "mid" ? 1000 : 20000);
             return Cheated(Localization.Format("dev.preset", Localization.Text("dev.preset." + id)));
+        }
+
+        /// <summary>
+        /// Presets start from an empty build state: no grid buildings, site 0 only, no further precision robots or area
+        /// sweepers, no salvage capsules (capsule ids keep counting up). The drill robot, giant robots and beam chains
+        /// stay as before (their own cheats and removals).
+        /// </summary>
+        private void ClearPlacedObjects()
+        {
+            if (miner.Planner) miner.Planner.Cancel();
+            if (miner.Buildings) miner.Buildings.Restore(null);
+            miner.ResetSites();
+            if (miner.Precision) miner.Precision.Restore(null);
+            if (miner.Sweepers) miner.Sweepers.Restore(null);
+            var capsules = miner.Capsules.Capture();
+            capsules.capsules = null;
+            miner.Capsules.Restore(capsules);
         }
 
         private void DrawCatalog()
@@ -491,6 +574,8 @@ namespace PlanetHarvest.Core
         {
             if (backdrop) Destroy(backdrop);
             CutBoost = 1;
+            EndlessPack = false;
+            IgnoreHardness = false;
             if (player) player.Flying = false;
         }
     }

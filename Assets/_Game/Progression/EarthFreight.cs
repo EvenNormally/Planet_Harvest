@@ -152,9 +152,14 @@ namespace PlanetHarvest.Progression
         {
             var contract = Contracts.Current;
             if (contract == null) return 0;
-            foreach (var requirement in contract.Requirements)
+            // Index loop: called every uplink tick, an enumerator over IReadOnlyList would allocate.
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
+            {
+                var requirement = requirements[i];
                 if (requirement.Material == material)
                     return Math.Max(0, requirement.Volume - Contracts.Progress(material) - (Flying == material ? InFlight : 0));
+            }
             return 0;
         }
 
@@ -311,8 +316,10 @@ namespace PlanetHarvest.Progression
             var contract = Contracts.Current;
             if (contract == null) return 0;
             int sent = 0;
-            foreach (var requirement in contract.Requirements)
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
             {
+                var requirement = requirements[i];
                 long need = NeededForContract(requirement.Material);
                 var bin = Container(requirement.Material);
                 if (need <= 0 || queue.Contains(requirement.Material) || bin.Amount == 0) continue;
@@ -372,12 +379,14 @@ namespace PlanetHarvest.Progression
             if (volume <= 0 || !Program.Contains(material)) return 0;
             var spec = Program.Material(material);
             long before = Contracts.Delivered(material);
+            int rewarded = Contracts.Rewarded;
             long bonus = Contracts.Record(material, volume);
             long earned = (volumeCredits ? spec.CreditsFor(before + volume) - spec.CreditsFor(before) : 0) + bonus;
             Credits += earned;
             Revision++;
             Unlocks.Refresh(Contracts.Completed);
             ApplyTier();
+            if (Contracts.Rewarded != rewarded) ContractsRewarded?.Invoke(Contracts.Rewarded);
             return earned;
         }
 
@@ -431,6 +440,7 @@ namespace PlanetHarvest.Progression
         {
             var spec = Program.Material(Flying);
             long before = Contracts.Delivered(spec.Id);
+            int rewarded = Contracts.Rewarded;
             long bonus = Contracts.Record(spec.Id, CabinLoad);
             long earned = spec.CreditsFor(before + CabinLoad) - spec.CreditsFor(before) + bonus;
             Credits += earned;
@@ -439,7 +449,14 @@ namespace PlanetHarvest.Progression
             CabinLoad = 0;
             Unlocks.Refresh(Contracts.Completed);
             ApplyTier();
+            if (Contracts.Rewarded != rewarded) ContractsRewarded?.Invoke(Contracts.Rewarded);
         }
+
+        /// <summary>
+        /// Raised right after contract bonuses were paid (argument: contracts rewarded so far), in the same call as the
+        /// delivery. Scene code pays one-time grants here, so they land together with the contract bonus.
+        /// </summary>
+        public event Action<int> ContractsRewarded;
 
         /// <summary>Logistics tier of the current campaign stage (<see cref="LogisticsTiers"/>).</summary>
         public int LogisticsTier => LogisticsTiers.Tier(Contracts.Completed);

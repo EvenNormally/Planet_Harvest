@@ -18,7 +18,11 @@ namespace PlanetHarvest.Art
         SpaceStation, TeleportPad, FoundationBlock,
         // Alien tech (Tools/Blender/alien, 02.12.2026): hand tools 6–11, vehicles 4–6, grav lift anchor.
         AlienResonanceFork, AlienPlasmaLash, AlienGravityGrapple, AlienPhaseSplitter, AlienNaniteHive, AlienSingularityLauncher,
-        AlienDriftCollector, AlienCrystalCrawler, AlienLeviathan, GravLiftAnchor
+        AlienDriftCollector, AlienCrystalCrawler, AlienLeviathan, GravLiftAnchor,
+        // Buildings wave (Tools/Blender/buildings, 04.12.2026): the area sweeper with its own silhouette.
+        AreaSweeper,
+        // Hover node Mk IV (Tools/Blender/logistics, 05.12.2026): hovering mast and hopper with three shell LODs.
+        HoverNode, HoverHopper
     }
 
     /// <summary>
@@ -76,6 +80,11 @@ namespace PlanetHarvest.Art
         [SerializeField] private CoastModelSet coast;
         public CoastModelSet Coast => coast;
 
+        [Tooltip("Gebäude und Konstruktionsbausatz nach Modellname (Editor/BuildingModelImport).")]
+        [SerializeField] private BuildingModelSet buildings;
+        /// <summary>Building and construction kit models; null until imported (every user has a primitive fallback).</summary>
+        public BuildingModelSet Buildings => buildings;
+
         public RuntimeAnimatorController CrewController => crewController;
         public UI.IconLibrary Icons => icons;
 
@@ -114,6 +123,9 @@ namespace PlanetHarvest.Art
         public static bool IsGlow(Material material) =>
             material && (material.name.StartsWith("PH_glow") || material.name.StartsWith("FieldGlow") ||
             material.name.StartsWith("SE_Glow"));
+
+        /// <summary>See-through energy field (shader "Planet Harvest/Field Veil", e.g. the elevator teleporter rings): kept as authored.</summary>
+        public static bool IsVeil(Material material) => material && material.shader && material.shader.name == "Planet Harvest/Field Veil";
 
         /// <summary>
         /// Mesh of a single-mesh prop with its submeshes merged: submesh 0 = every colour slot, submesh 1 = glow slots
@@ -182,14 +194,20 @@ namespace PlanetHarvest.Art
             var instance = Instantiate(prefab, parent, false);
             instance.name = prefab.name;
             if (!keepColliders)
-                foreach (var collider in instance.GetComponentsInChildren<Collider>()) Destroy(collider);
+                foreach (var collider in instance.GetComponentsInChildren<Collider>())
+                {
+                    // Edit mode (icon baker, tests) has no deferred Destroy.
+                    if (Application.isPlaying) Destroy(collider);
+                    else DestroyImmediate(collider);
+                }
             // Final exports have one submesh per colour material: every slot gets the vertex-colour finish,
-            // glow slots keep their light through the emissive variant.
+            // glow slots keep their light through the emissive variant, see-through field slots keep their veil.
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
             {
                 var source = renderer.sharedMaterials;
                 var slots = new Material[Mathf.Max(1, source.Length)];
-                for (int i = 0; i < slots.Length; i++) slots[i] = i < source.Length && IsGlow(source[i]) ? Glow : finish;
+                for (int i = 0; i < slots.Length; i++)
+                    slots[i] = i >= source.Length ? finish : IsVeil(source[i]) ? source[i] : IsGlow(source[i]) ? Glow : finish;
                 renderer.sharedMaterials = slots;
             }
             return instance.transform;
