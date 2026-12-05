@@ -1081,6 +1081,8 @@ namespace PlanetHarvest.UI
             ["building.use.hangarOn"] = ("[E] Einschalten", "[E] Switch on"),
             ["building.use.hangarOff"] = ("[E] Ausschalten", "[E] Switch off"),
             ["building.use.depot"] = ("[E] Roboterliste", "[E] Robot list"),
+            ["player.freed"] = ("Du stecktest im Fels · nach oben befreit", "You were stuck in the rock · freed upwards"),
+            ["player.returnedToBase"] = ("Kein freier Platz in der Nähe · zurück zur Basis", "No free spot nearby · back to the base"),
         };
 
         /// <summary>English names for texts that live in game data (German is the authoring language).</summary>

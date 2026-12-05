@@ -2529,6 +2529,49 @@ namespace PlanetHarvest.Mining
             if (done) EndLift(true);
         }
 
+        // B-04: buried-player watch (one check every StuckRule.CheckSeconds, no allocation per check).
+        private float nextStuckCheck;
+        private int buriedChecks;
+        private System.Func<Vector3, bool> solidAt;
+
+        /// <summary>Planet-local point (metres, centre origin) inside a solid voxel; the heart counts as solid.</summary>
+        private bool SolidAt(Vector3 local) => planet.Data.IsSolid(Vector3Int.FloorToInt(local / planet.CellSize));
+
+        /// <summary>
+        /// B-04: a player stuck in the rock (both body and head in solid cells on two checks in a row) climbs radially to
+        /// the first free spot within 40 m, otherwise (or when lost below the heart or far out in space) returns to the
+        /// base. Each client frees its own player, like the platform rescue (B-09): the player position is the client's.
+        /// </summary>
+        private void FreeBuriedPlayer()
+        {
+            if (Time.time < nextStuckCheck) return;
+            nextStuckCheck = Time.time + Player.StuckRule.CheckSeconds;
+            if (!player || !planet || planet.Data == null || Location != Station.CrewLocation.Planet || Riding != null ||
+                lift != null || player.Seated || player.Flying || Menu == FieldMenu.Cutscene || Menu == FieldMenu.Title)
+            {
+                buriedChecks = 0;
+                return;
+            }
+            solidAt ??= SolidAt;
+            Vector3 centre = planet.transform.InverseTransformPoint(player.transform.position);
+            float heart = planet.Earth != null ? EarthPlanetField.HeartRadius : 0;
+            var verdict = Player.StuckRule.Check(centre, planet.Data.Radius * planet.CellSize, heart, solidAt, ref buriedChecks, out var free);
+            if (verdict == Player.StuckRule.Verdict.Climb)
+            {
+                Vector3 world = planet.transform.TransformPoint(free);
+                Vector3 up = (world - planet.transform.position).normalized;
+                Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, up);
+                if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(planet.transform.forward, up);
+                Place(Station.CrewLocation.Planet, world, Quaternion.LookRotation(forward.normalized, up));
+                Notify(UI.Localization.Text("player.freed"));
+            }
+            else if (verdict == Player.StuckRule.Verdict.ReturnToBase)
+            {
+                ArriveAt(Station.CrewLocation.Planet);
+                Notify(UI.Localization.Text("player.returnedToBase"));
+            }
+        }
+
         private void EndLift(bool arrived)
         {
             lift = null;
@@ -2575,6 +2618,7 @@ namespace PlanetHarvest.Mining
             CheckEnding();
             CheckWorkshopGrant();
             RideLift();
+            FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
             float scale = FreezesTime(Menu) ? 0 : 1;
             if (Time.timeScale != scale && (Menu == FieldMenu.Pause || Menu == FieldMenu.Title)) Time.timeScale = scale;
