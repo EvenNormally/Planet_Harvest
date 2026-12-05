@@ -366,7 +366,7 @@ namespace PlanetHarvest.UI
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
                 UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper));
             tipPanel.gameObject.SetActive(step != null);
-            if (step != null) tip.text = step;
+            if (step != null && step != tip.text) ShowTip(step);
             ores.Refresh(cargo, pack);
             // Gauges and info box follow the ore list (it grows with every unlocked material).
             float below = 46 + ores.Height + 10;
@@ -1026,6 +1026,23 @@ namespace PlanetHarvest.UI
             }
             return text.Append(" m³").ToString();
         }
+
+        /// <summary>
+        /// Shows the next-step tip; the card grows downwards with the text (at full font size, both languages), so no
+        /// tip is cut at any resolution (tip.beam at 1920×1080).
+        /// </summary>
+        public void ShowTip(string text)
+        {
+            tip.text = text;
+            float width = CardWidth - 28;
+            tip.fontSize = tip.fontSizeMax;
+            float height = Mathf.Max(40, tip.GetPreferredValues(text, width, 0).y + 4);
+            tip.rectTransform.sizeDelta = new Vector2(width, height);
+            tipPanel.sizeDelta = new Vector2(CardWidth, 22 + height + 6);
+        }
+
+        /// <summary>The next-step card (layout tests).</summary>
+        public RectTransform TipCard => tipPanel;
 
         private static RectTransform Rect(RectTransform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
         {

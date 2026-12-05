@@ -689,7 +689,16 @@ namespace PlanetHarvest.Mining
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, Placement, Elevator.Models);
             // After the platform settled the ports stand lower: every chain's hand-over is judged again (Plan 8, E1).
-            Elevator.PlatformSettled += () => { if (Beams) Beams.Reevaluate(); };
+            Elevator.PlatformSettled += () =>
+            {
+                if (!Beams) return;
+                int cut = Beams.Reevaluate();
+                // B-14 (design, ENTSCHEIDUNGEN.md #188): chains are not moved for the player; the field names the cut
+                // chains and the ways out (move the last mast, add a mast, a higher tier, a hover node).
+                if (cut <= 0 || (Crew != null && Crew.IsGuest)) return;
+                Notify(UI.Localization.Format("platform.chainsCut", cut));
+                if (Crew) Crew.NoticeGuest("platform.chainsCut", cut);
+            };
             // The workshop grant lands together with the bonus of the contract that earns it (Plan 4.1).
             Elevator.Freight.ContractsRewarded += _ => CheckWorkshopGrant();
             Robot = new GameObject("Maschinen").AddComponent<Machines.DrillRobotUnit>();

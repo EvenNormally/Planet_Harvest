@@ -101,3 +101,6 @@ umgesetzt wurde; Änderungen bitte hier vermerken.
 | 2026-12-02 | Balancing | Logistikstufen je Akt, Akte 5 und 6, Werkzeug-Direktlieferungen ohne Volumen-Credits, Balancing-Modell der Küstenwelt (solo 22,9 h). | ENTSCHEIDUNGEN #124 |
 | 2026-12-02 | Fahrzeuge | Leviathan: frei schwimmendes Endgame-Fahrzeug, Schlund liefert direkt in den Orbit, Stufen über den Schlundradius. | ENTSCHEIDUNGEN #125 |
 | 2026-12-03 | Finale | Elevator-Kommentare an Quotenschwellen (25 … 99,49 %) mit der fehlenden Planetenmasse bis 99,5 %, ab 95 % Kamerawackeln, pulsierende Planetenanzeige bei großen Sprüngen, Rumpeln des Leviathan-Schlunds; kein neues Netzpaket. | ENTSCHEIDUNGEN #126 |
+| 2026-12-05 | Elevator | B-14 ist Design: Ketten werden nach dem Absenken nicht nachgeführt; Vorwarnung, Bruchstelle und eine Meldung mit den Auswegen (Mast näher, Zwischenmast, höhere Stufe, Schwebeknoten). | ENTSCHEIDUNGEN #188 |
+| 2026-12-05 | Physik | Layer 9 Player und 10 Machine, zentrale Strahlmasken statt `~0` (B-18, B-26). | ENTSCHEIDUNGEN #189 |
+| 2026-12-05 | Spielstand | Autosave alle 5 min Spielzeit und nach jedem Auftrag (solo/Host), Einstellung Aus/5/10/15; Testläufe schreiben ihn nie. Lokalisierte Ladefehler. | ENTSCHEIDUNGEN #191, #194 |

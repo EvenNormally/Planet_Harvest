@@ -1,5 +1,11 @@
 # Technische Architektur
 
+> **Lesehinweis (B-21, 05.12.2026):** Die Abschnitte tragen ihren Stand (Datum, Spielstandversion) und beschreiben das
+> System zu diesem Zeitpunkt; ältere Versionsangaben (v9 … v19) nennen, seit wann ein Feld existiert. Aktuell gelten:
+> Küstenplanet **r 340 m** (gebackene Grundwelt, Abschnitt „Küstenplanet“) und die Spielstandversion aus dem Abschnitt
+> „Spielstand“ am Ende (`ExpeditionSnapshot.CurrentVersion`). Die Prototyp-Welt r 150 m (`StarterEarth`, Generator 6) ist
+> historisch und nur noch Testwelt.
+
 ## Spielbare Erd-Szene
 
 `EarthVoxelGrid` sampelt das feste Dichtefeld. `VoxelData` führt entfernte Materialzellen und aktualisierte Dichten. Der Surface-Net-Mesher von `VoxelPlanet` berechnet gemeinsame Randvertices aus benachbarten Samples. Ein Schnitt markiert die betroffenen Chunks einschließlich ihrer Randnachbarn. Pro Frame werden bis zu vier Meshes und Collider aktualisiert. Vollständige Wiederherstellung aktualisiert die betroffene Geometrie vor dem Versetzen der Spieler.
@@ -92,7 +98,8 @@ Replikate allein dem synchronisierten Frachtzustand.
 
 ## Große Welt, Chunk-Speicher und Streaming (Stand 30.11.2026)
 
-Planet r 150 m (`StarterEarth.asset`, Generator 6 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
+Planet r 150 m (historisch, heute Testwelt; das Spiel nutzt den Küstenplaneten r 340 m, nächster Abschnitt)
+(`StarterEarth.asset`, Generator 6 in `EarthPlanetField`): Landekappe ohne Relief bis 30° um den Pol,
 Hügel/Bergkämme, Pilzwald, Felsfelder, die Alien-Biome Kristallsteppe, Leuchtsumpf, Tentakeldschungel und Sporenfelder
 (`SurfaceBiome`; Bodenfarbe über den Blaukanal der Vertexfarbe im `EarthTerrain`-Shader), Seeliste `Lakes`
 (`LakeBasin`: Bergsee plus fünf große Seen, Land ringsum eingeebnet); Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem

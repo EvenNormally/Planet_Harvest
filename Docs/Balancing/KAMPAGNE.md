@@ -1,5 +1,9 @@
 # Balancing-Modell der Kampagne (Paket 1)
 
+> **Maßgeblich (B-21, 05.12.2026):** Das gebaute Spiel ist die Küstenwelt mit **r 340 m** (Abschnitt „Küstenwelt r 340 m“
+> unten). Die Abschnitte zu r 120 m (Paket 1) und r 150 m (Umstellung 03.12.) sind **historische Modellstände** und
+> bleiben nur als Vergleich stehen.
+
 Code: `Assets/_Game/Progression/Balancing/CampaignModel.cs`, Test: `Tests/EditMode/CampaignModelTests.cs`
 (schreibt `KAMPAGNE_TABELLE.md` und `KAMPAGNE_RADIEN.csv` neu, wenn `PLANET_HARVEST_BALANCING_REPORT` auf diesen
 Ordner zeigt).
@@ -43,13 +47,13 @@ Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 | Terrain-Budget | 20 000 m³/min ≈ 333 Zellen/s | Messung in QA-006 |
 | Räumung Akt 5 | 25 % des Planeten | Rest im Akt 6 |
 
-## Ergebnis (gerechnet vor der Umstellung)
+## Ergebnis (historisch: gerechnet vor der Umstellung, kleine Testwelten)
 
 Nach der Umstellung [Sim, von Hand mit den Modellformeln, Test nicht gelaufen]: `Default()` ergibt bei r 150 m
 ≈ 27,4 h solo und ≈ 19 h zu viert, bei r 160 m ≈ 31,1 h; der Test `ChosenRadiusIsTheLargestCandidateInsideTheThirtyHourCorridor`
 wählt damit weiter r 150 m. `CampaignModelTests.WritesTheBalancingTableOnRequest` schreibt die neuen Tabellen.
 
-Gewählt wird der kleinste Kandidat, mit dem die Solo-Kampagne mindestens 15 h dauert: **r = 120 m**
+Damals gewählt (vor der Umstellung, historisch): der kleinste Kandidat, mit dem die Solo-Kampagne mindestens 15 h dauert: **r = 120 m**
 (7,24 Mio. m³, 15,7-fach). 144 m läge bei 26 h, 160 m mit 32,7 h über dem Zielkorridor 15–30 h.
 
 | Radius m | solo h | zu viert h |
