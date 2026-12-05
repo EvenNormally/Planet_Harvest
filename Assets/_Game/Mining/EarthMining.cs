@@ -3161,7 +3161,10 @@ namespace PlanetHarvest.Mining
             }
             panelReturn = BuildChoice.None;
             SetMenu(FieldMenu.Closed);
-            return Planner.Select(choice);
+            bool selected = Planner.Select(choice);
+            // The hover node card builds Mk IV; hopper and mast step back below it (#197).
+            if (selected && choice == BuildChoice.Beam) Planner.ChooseHover(entry.Id == "hovernode");
+            return selected;
         }
 
         /// <summary>

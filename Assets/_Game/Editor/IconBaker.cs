@@ -198,6 +198,7 @@ namespace PlanetHarvest.Editor
             {
                 case "hopper": return GameModel.BeamHopper;
                 case "mast": return GameModel.TractorMast;
+                case "hovernode": return GameModel.HoverNode;
                 case "robot": return RobotCatalog.Precision.Model;
                 case "sweeper": return RobotCatalog.Sweeper.Model;
                 case "giant": return RobotCatalog.Giant.Model;

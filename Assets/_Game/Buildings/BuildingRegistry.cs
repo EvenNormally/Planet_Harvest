@@ -655,6 +655,7 @@ namespace PlanetHarvest.Buildings
             {
                 case "hopper": return miner.Beams ? miner.Beams.Lines.Count : 0;
                 case "mast": return miner.Beams ? miner.Beams.TotalMasts : 0;
+                case "hovernode": return miner.Beams ? miner.Beams.HoveringNodes : 0;
                 case "robot": return (miner.Robot && miner.Robot.Robot.Placed ? 1 : 0) + (miner.Precision ? miner.Precision.Count : 0);
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Count : 0;
                 case "giant": return miner.Fleet ? miner.Fleet.Count : 0;
@@ -676,6 +677,9 @@ namespace PlanetHarvest.Buildings
             {
                 case "hopper": return miner.Beams ? miner.Beams.HopperPriceOf(miner.Beams.BuildTier) : entry.Price(0);
                 case "mast": return miner.Beams ? miner.Beams.MastPriceOf(miner.Beams.BuildTier) : entry.Price(0);
+                case "hovernode":
+                    return miner.Beams ? (miner.Beams.HasHopper ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV)
+                        : miner.Beams.HopperPriceOf(Logistics.BeamTiers.MkIV)) : entry.Price(0);
                 case "robot": return miner.Robot ? miner.Robot.Settings.Price : entry.Price(0);
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Spec.Price : entry.Price(0);
                 case "giant": return miner.Fleet ? miner.Fleet.Spec.Price : entry.Price(0);
@@ -702,6 +706,20 @@ namespace PlanetHarvest.Buildings
                 case "hopper":
                 case "mast":
                     if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
+                    break;
+                case "hovernode":
+                    if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
+                    // The hover node needs the Mk IV licence (bought on the beam licence card).
+                    if (miner.Beams && miner.Beams.License < Logistics.BeamTiers.MkIV)
+                    {
+                        argument = Logistics.BeamTiers.Numeral(Logistics.BeamTiers.MkIV);
+                        return "beam.licenseNeeded";
+                    }
+                    if (miner.Beams && miner.Beams.TotalMasts >= miner.Beams.Settings.MaximumMasts && miner.Beams.HasHopper)
+                    {
+                        argument = miner.Beams.Settings.MaximumMasts;
+                        return "place.limit";
+                    }
                     break;
                 case "robot":
                     if (miner.Robot && !miner.Robot.Unlocked) { argument = miner.Robot.Settings.UnlockAfterContracts; return "place.lockedAfter"; }

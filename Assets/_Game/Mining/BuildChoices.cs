@@ -19,7 +19,8 @@ namespace PlanetHarvest.Mining
             switch (entry.Id)
             {
                 case "hopper":
-                case "mast": return BuildChoice.Beam;
+                case "mast":
+                case "hovernode": return BuildChoice.Beam;
                 case "robot": return BuildChoice.Robot;
                 case "giant": return BuildChoice.GiantRobot;
                 case "sweeper": return BuildChoice.Sweeper;

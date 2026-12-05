@@ -98,7 +98,9 @@ namespace PlanetHarvest.Editor
             "AlienTool_NaniteHive", "AlienTool_SingularityLauncher",
             "AlienVehicle_DriftCollector", "AlienVehicle_CrystalCrawler", "AlienVehicle_Leviathan", "GravLift_Anchor",
             // Buildings wave (Tools/Blender/buildings/models_buildings.py)
-            "Machine_AreaSweeper"
+            "Machine_AreaSweeper",
+            // Hover node Mk IV (Tools/Blender/logistics/models_hover_node.py)
+            "HoverNode", "HoverHopper"
         };
         private static readonly string[] MoreContainers = { "Container_GoldVault", "Container_HeavyDuty", "Container_StasisRing", "Container_CoreField" };
         private static readonly string[] Props =

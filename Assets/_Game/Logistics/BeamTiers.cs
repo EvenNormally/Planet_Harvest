@@ -4,36 +4,52 @@ using PlanetHarvest.Progression;
 namespace PlanetHarvest.Logistics
 {
     /// <summary>
-    /// Tractor-beam tiers Mk I-III (index 0-2) as a pure table (plan section 6.1). Every node of a chain (hopper, mast)
+    /// Tractor-beam tiers Mk I-IV (index 0-3) as a pure table (plan section 6.1; Mk IV, the hover node, ENTSCHEIDUNGEN.md
+    /// #197). The tier numbers are save and network data: append, never renumber. Every node of a chain (hopper, mast)
     /// has its own tier; it applies to what the node sends: the next segment, or for the last mast the hand-over to the
     /// target. Mk I is never read from the tables below: its range, port range, hopper size and prices come from
     /// <see cref="BeamSettings"/> (TractorBeam.asset), its step amount is <see cref="BeamChain.Lump"/>. Mk II and III are
-    /// fixed here and never fall below Mk I.
+    /// fixed here and never fall below Mk I. Mk IV nodes hover (<see cref="Hovers"/>): they never sink and are built up to
+    /// <see cref="HoverMaxHeight"/> above the ground.
     /// </summary>
     public static class BeamTiers
     {
-        public const int MkI = 0, MkII = 1, MkIII = 2;
-        public const int Count = 3;
+        public const int MkI = 0, MkII = 1, MkIII = 2, MkIV = 3;
+        public const int Count = 4;
+        /// <summary>Highest anchor of a hover node above the ground under it when it is built or moved (metres).</summary>
+        public const float HoverMaxHeight = 12;
         public const int Highest = Count - 1;
 
         // Index 0 (Mk I) is a placeholder; Mk I values come from BeamSettings / BeamChain.Lump.
-        private static readonly int[] StepFactors = { 1, 4, 16 };
-        private static readonly float[] NodeRanges = { 0, 12, 16 };
-        private static readonly float[] PortRanges = { 0, 13, 16 };
-        private static readonly int[] HopperSizes = { 0, 24, 96 };
-        private static readonly int[] MastPrices = { 0, 160, 640 };
-        private static readonly int[] HopperPrices = { 0, 120, 480 };
-        private static readonly int[] LicensePrices = { 0, 600, 6000 };
-        private static readonly int[] LicenseContractCounts = { 0, 4, 9 };
-        private static readonly string[] Numerals = { "I", "II", "III" };
+        // Mk IV (#197): 40 m³ per step = 4 800 m³/min, reach 20 m, hopper and prices × 4 of Mk III, licence after contract 12.
+        private static readonly int[] StepFactors = { 1, 4, 16, 40 };
+        private static readonly float[] NodeRanges = { 0, 12, 16, 20 };
+        private static readonly float[] PortRanges = { 0, 13, 16, 20 };
+        private static readonly int[] HopperSizes = { 0, 24, 96, 384 };
+        private static readonly int[] MastPrices = { 0, 160, 640, 2560 };
+        private static readonly int[] HopperPrices = { 0, 120, 480, 1920 };
+        private static readonly int[] LicensePrices = { 0, 600, 6000, 40000 };
+        private static readonly int[] LicenseContractCounts = { 0, 4, 9, 12 };
+        private static readonly string[] Numerals = { "I", "II", "III", "IV" };
 
         public static bool IsValid(int tier) => tier >= 0 && tier <= Highest;
+
+        /// <summary>True for hovering nodes (Mk IV): no ground support, they never sink.</summary>
+        public static bool Hovers(int tier) => tier >= MkIV;
+
+        /// <summary>
+        /// Hover rule (#197): a hover node's anchor may lie at most <see cref="HoverMaxHeight"/> above the ground below it
+        /// when it is built or moved (<paramref name="heightAboveGround"/> &lt; 0: no ground found below = too high).
+        /// Returns the localization key of the problem or null.
+        /// </summary>
+        public static string HoverProblem(float heightAboveGround) =>
+            heightAboveGround < 0 || heightAboveGround > HoverMaxHeight + .05f ? "place.hoverTooHigh" : null;
         public static int Clamp(int tier) => tier < 0 ? 0 : tier > Highest ? Highest : tier;
 
-        /// <summary>Roman numeral of a tier ("I", "II", "III") for "Mk {0}" texts; no allocation.</summary>
+        /// <summary>Roman numeral of a tier ("I" … "IV") for "Mk {0}" texts; no allocation.</summary>
         public static string Numeral(int tier) => Numerals[Clamp(tier)];
 
-        /// <summary>Volume a node sends per beam step (cm³): 1 / 4 / 16 m³.</summary>
+        /// <summary>Volume a node sends per beam step (cm³): 1 / 4 / 16 / 40 m³.</summary>
         public static long StepVolume(int tier) => BeamChain.Lump * StepFactors[Clamp(tier)];
 
         /// <summary>Largest packet a slot can ever hold (cm³).</summary>
@@ -41,7 +57,7 @@ namespace PlanetHarvest.Logistics
 
         public static int StepCubicMetres(int tier) => StepFactors[Clamp(tier)];
 
-        /// <summary>Throughput of a tier in m³ per minute (120 / 480 / 1 920 at 0.5 s per step).</summary>
+        /// <summary>Throughput of a tier in m³ per minute (120 / 480 / 1 920 / 4 800 at 0.5 s per step).</summary>
         public static float CubicMetresPerMinute(int tier, float stepSeconds) =>
             stepSeconds > 0 ? StepFactors[Clamp(tier)] * 60f / stepSeconds : 0;
 

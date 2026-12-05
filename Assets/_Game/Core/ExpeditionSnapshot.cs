@@ -202,7 +202,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 19;
+        public const int CurrentVersion = 20;
 
         /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
         public const int WorkshopGrantContracts = 2;
@@ -524,6 +524,12 @@ namespace PlanetHarvest.Core
                         vehicle.orderRotation = default;
                     }
                 version = 19;
+            }
+            if (version == 19)
+            {
+                // Beam tier Mk IV (hover node, ENTSCHEIDUNGEN.md #197): tier 3 and licence 3 are valid from version 20 on.
+                // Older saves never hold them, so nothing changes; the step only marks that a v19 build must refuse v20.
+                version = 20;
             }
         }
 
