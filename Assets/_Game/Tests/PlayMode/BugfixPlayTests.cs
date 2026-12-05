@@ -96,6 +96,50 @@ namespace PlanetHarvest.Tests
             Assert.Less(Vector3.Distance(player.transform.position, miner.BasePad.transform.position), 6f, "Back on the base pad");
         }
 
+        /// <summary>B-11: completing a contract writes an autosave (solo) through the atomic save path; it loads again.</summary>
+        [UnityTest]
+        public IEnumerator B11_ACompletedContractAutosavesAndTheFileLoads()
+        {
+            yield return LoadEarth();
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".json.gz");
+            Core.ExpeditionCrew.AutosavePathOverride = path;
+            Core.ExpeditionCrew.AutosaveSuspended = false;
+            try
+            {
+                yield return null;
+                Assert.IsFalse(System.IO.File.Exists(path));
+                var freight = miner.Elevator.Freight;
+                foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
+                {
+                    EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, type, volume);
+                    freight.Load(miner.Inventory, type);
+                    if (freight.Container(type).Amount > 0) freight.Ship(type);
+                    freight.Advance(EarthFreight.LegSeconds * 2);
+                }
+                Assert.AreEqual(1, freight.CompletedContracts);
+                float waited = 0;
+                while (!System.IO.File.Exists(path) && waited < 3)
+                {
+                    waited += Time.deltaTime;
+                    yield return null;
+                }
+                Assert.IsTrue(System.IO.File.Exists(path), "No autosave after the contract");
+                Assert.AreEqual(UI.Localization.Text("crew.autosaved"), miner.Crew.Status);
+                Core.ExpeditionCrew.AutosaveSuspended = true;
+                miner.Crew.Load(path);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
+                Assert.AreEqual(1, miner.Elevator.Freight.CompletedContracts);
+            }
+            finally
+            {
+                Core.ExpeditionCrew.AutosaveSuspended = true;
+                Core.ExpeditionCrew.AutosavePathOverride = null;
+                System.IO.File.Delete(path);
+                System.IO.File.Delete(path + ".bak");
+            }
+        }
+
         /// <summary>B-20 (a): a charge thrown onto the elevator deck sticks to the deck instead of falling through it.</summary>
         [UnityTest]
         public IEnumerator B20_DynamiteSticksToTheDeck()

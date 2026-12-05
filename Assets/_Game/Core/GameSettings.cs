@@ -24,6 +24,8 @@ namespace PlanetHarvest.Core
         public string bindings = string.Empty;
         /// <summary>Bloom on glowing parts (URP post-processing). Missing in older files, which load as on.</summary>
         public bool bloom = true;
+        /// <summary>Autosave interval in minutes (0 = off, see <see cref="AutosavePolicy.Choices"/>); older files load 5.</summary>
+        public int autosaveMinutes = AutosavePolicy.DefaultMinutes;
 
         /// <summary>Brings every value into its valid range; returns this for chaining.</summary>
         public GameSettings Sanitize(int qualityLevels)
@@ -33,6 +35,7 @@ namespace PlanetHarvest.Core
             if (quality < -1 || quality >= qualityLevels) quality = -1;
             if (!Enum.IsDefined(typeof(GameLanguage), language)) language = GameLanguage.German;
             bindings ??= string.Empty;
+            autosaveMinutes = AutosavePolicy.Sanitize(autosaveMinutes);
             return this;
         }
 

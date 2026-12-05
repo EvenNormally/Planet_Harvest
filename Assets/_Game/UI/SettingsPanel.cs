@@ -21,7 +21,7 @@ namespace PlanetHarvest.UI
         private TMP_FontAsset font;
         private RectTransform panel;
         private TextMeshProUGUI title, volume, quality, scale, language, rebind, reset, close, hint;
-        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom;
+        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom, autosaveName, autosave;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
         public GameSettings Settings { get; private set; }
         public string SettingsPath => Path.Combine(Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath, "settings.json");
@@ -38,7 +38,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 470), UiKit.Ink);
+            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 520), UiKit.Ink);
             panel.gameObject.AddComponent<FitToScreen>();
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
@@ -47,10 +47,11 @@ namespace PlanetHarvest.UI
                 () => Change(ref Settings.uiScale, .125f, GameSettings.MinUiScale, GameSettings.MaxUiScale));
             (languageName, language) = Row(210, ToggleLanguage, ToggleLanguage);
             (bloomName, bloom) = Row(260, ToggleBloom, ToggleBloom);
-            rebind = UiKit.Button(panel, font, 22, 318, 230, 36, StartRebind).label;
-            reset = UiKit.Button(panel, font, 268, 318, 230, 36, ResetBindings).label;
-            close = UiKit.Button(panel, font, 22, 380, 476, 36, () => mining.CloseMenu()).label;
-            hint = UiKit.Label(panel, font, 22, 428, 476, 30, 14, UiKit.Muted);
+            (autosaveName, autosave) = Row(310, () => StepAutosave(-1), () => StepAutosave(1));
+            rebind = UiKit.Button(panel, font, 22, 368, 230, 36, StartRebind).label;
+            reset = UiKit.Button(panel, font, 268, 368, 230, 36, ResetBindings).label;
+            close = UiKit.Button(panel, font, 22, 430, 476, 36, () => mining.CloseMenu()).label;
+            hint = UiKit.Label(panel, font, 22, 478, 476, 30, 14, UiKit.Muted);
             panel.gameObject.SetActive(false);
         }
 
@@ -86,6 +87,13 @@ namespace PlanetHarvest.UI
         public void ToggleBloom()
         {
             Settings.bloom = !Settings.bloom;
+            Apply(true);
+        }
+
+        /// <summary>Steps the autosave interval through off / 5 / 10 / 15 minutes (B-11).</summary>
+        public void StepAutosave(int direction)
+        {
+            Settings.autosaveMinutes = AutosavePolicy.Step(Settings.autosaveMinutes, direction);
             Apply(true);
         }
 
@@ -156,6 +164,10 @@ namespace PlanetHarvest.UI
             language.text = Localization.Text("settings.languageName");
             bloomName.text = Localization.Text("settings.bloom");
             bloom.text = Localization.Text(Settings.bloom ? "settings.on" : "settings.off");
+            autosaveName.text = Localization.Text("settings.autosave");
+            autosave.text = Settings.autosaveMinutes > 0
+                ? Localization.Format("settings.autosaveMinutes", Settings.autosaveMinutes)
+                : Localization.Text("settings.off");
             rebind.text = $"{Localization.Text("settings.rebind")} ({InteractBinding()})";
             reset.text = Localization.Text("settings.reset");
             close.text = Localization.Text("settings.close");

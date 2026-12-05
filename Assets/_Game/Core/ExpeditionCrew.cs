@@ -520,6 +520,36 @@ namespace PlanetHarvest.Core
 
         public void Save() => Save(SavePath);
 
+        // ---------------------------------------------------------------- autosave (B-11)
+        /// <summary>
+        /// Tests set this so no PlayMode run writes the real autosave in the editor's save folder; a test that checks the
+        /// autosave clears it and points <see cref="AutosavePathOverride"/> at a temporary file.
+        /// </summary>
+        public static bool AutosaveSuspended;
+        public static string AutosavePathOverride;
+        public AutosavePolicy Autosave { get; } = new AutosavePolicy();
+        private int seenContracts = -1;
+        private UI.EarthHud hud;
+
+        /// <summary>Solo and host: saves through the atomic save path when the policy says so.</summary>
+        private void TickAutosave()
+        {
+            if (!miner || miner.Elevator == null) return;
+            if (!hud) hud = miner.GetComponent<UI.EarthHud>();
+            if (hud && hud.Settings != null) Autosave.SetInterval(hud.Settings.Settings.autosaveMinutes);
+            int contracts = miner.Elevator.Freight.CompletedContracts;
+            if (seenContracts >= 0 && contracts > seenContracts) Autosave.ContractCompleted();
+            seenContracts = contracts;
+            if (AutosaveSuspended) return;
+            bool blocked = AutosavePolicy.Blocked(IsGuest, miner.Elevator.PlatformAlarm,
+                miner.Finale && miner.Finale.Playing,
+                miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || (link.Connected && !ready),
+                Mining.DynamiteCharge.ActiveCount > 0 || Mining.SingularityCharge.ActiveCount > 0);
+            if (!Autosave.Tick(Time.deltaTime, blocked)) return;
+            Save(string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride);
+            if (status == "crew.saved") Status = "crew.autosaved";
+        }
+
         public void Save(string path)
         {
             if (IsGuest) { Status = "crew.hostSaves"; return; }
@@ -529,6 +559,7 @@ namespace PlanetHarvest.Core
                 state.Validate(miner.Planet, miner.Rules, true);
                 ExpeditionSnapshot.Write(path, state);
                 Status = "crew.saved";
+                Autosave.Restart();
             }
             catch (Exception e) { SetStatus("crew.saveFailed", e.Message); }
         }
@@ -544,6 +575,8 @@ namespace PlanetHarvest.Core
                 var state = ExpeditionSnapshot.Read(path);
                 Apply(state, true, false);
                 pendingCells.Clear();
+                Autosave.Restart();
+                seenContracts = -1;
                 if (ready) SendWorld(Capture(true));
                 Status = "crew.loaded";
             }
@@ -832,6 +865,7 @@ namespace PlanetHarvest.Core
             var keys = Keyboard.current;
             if (keys?.f5Key.wasPressedThisFrame == true) Save();
             if (keys?.f9Key.wasPressedThisFrame == true) Load();
+            TickAutosave();
             try
             {
                 link.Tick(Time.unscaledTime);
