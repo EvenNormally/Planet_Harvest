@@ -61,14 +61,19 @@ namespace PlanetHarvest.Progression
         public static bool Matches(MaterialId material, MaterialId filter) =>
             material != MaterialId.None && material != MaterialId.PlanetHeart && (filter == MaterialId.None || material == filter);
 
-        public static bool TryFindNearest(VoxelData terrain, Vector3Int origin, int maxRadius, out Vector3Int nearest, out MaterialId material)
+        /// <summary>
+        /// Nearest remaining cell that can be mined: never air, the heart or a cell <paramref name="skip"/> names (keep-out,
+        /// pad foundation; the same protection as <c>CellGate</c>, B-13). Hardness does not hide a find.
+        /// </summary>
+        public static bool TryFindNearest(VoxelData terrain, Vector3Int origin, int maxRadius, out Vector3Int nearest, out MaterialId material,
+            System.Predicate<Vector3Int> skip = null)
         {
             nearest = default;
             material = MaterialId.None;
             if (terrain.SupportsChunkSearch)
             {
                 // Large planet: search whole chunks from near to far instead of every cell of every shell.
-                if (!terrain.TryNearestSolidByChunks(origin, maxRadius, out nearest)) return false;
+                if (!terrain.TryNearestSolidByChunks(origin, maxRadius, out nearest, skip)) return false;
                 material = terrain.MaterialAt(nearest);
                 return true;
             }
@@ -82,7 +87,7 @@ namespace PlanetHarvest.Progression
                     if (Mathf.Max(Mathf.Abs(x), Mathf.Max(Mathf.Abs(y), Mathf.Abs(z))) != shell) continue;
                     var cell = origin + new Vector3Int(x, y, z);
                     var found = terrain.MaterialAt(cell);
-                    if (found == MaterialId.None) continue;
+                    if (found == MaterialId.None || found == MaterialId.PlanetHeart || (skip != null && skip(cell))) continue;
                     float distance = new Vector3(x, y, z).sqrMagnitude;
                     if (distance >= best) continue;
                     best = distance;

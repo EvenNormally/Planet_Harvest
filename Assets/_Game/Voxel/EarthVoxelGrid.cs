@@ -445,9 +445,10 @@ namespace PlanetHarvest.Voxel
 
         /// <summary>
         /// Nearest solid cell to <paramref name="origin"/> within <paramref name="maxDistance"/> (Chebyshev), searching
-        /// whole chunks from near to far and skipping air and dug-out chunks (residue scanner on the large planet).
+        /// whole chunks from near to far and skipping air and dug-out chunks (residue scanner on the large planet). The heart
+        /// and cells <paramref name="skip"/> names (protected cells, B-13) never count.
         /// </summary>
-        public bool NearestSolid(Vector3Int origin, int maxDistance, out Vector3Int nearest)
+        public bool NearestSolid(Vector3Int origin, int maxDistance, out Vector3Int nearest, Predicate<Vector3Int> skip = null)
         {
             nearest = default;
             var candidates = new List<(float distance, int index)>();
@@ -474,7 +475,7 @@ namespace PlanetHarvest.Voxel
                 {
                     var cell = low + new Vector3Int(x, y, z);
                     float d = (cell - origin).sqrMagnitude;
-                    if (d >= best || !IsSolid(cell) || IsHeart(cell)) continue;
+                    if (d >= best || !IsSolid(cell) || IsHeart(cell) || (skip != null && skip(cell))) continue;
                     Vector3Int offset = cell - origin;
                     if (Mathf.Max(Mathf.Abs(offset.x), Mathf.Max(Mathf.Abs(offset.y), Mathf.Abs(offset.z))) > maxDistance) continue;
                     best = d;

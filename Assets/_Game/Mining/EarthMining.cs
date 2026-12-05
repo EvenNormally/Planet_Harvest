@@ -1342,7 +1342,8 @@ namespace PlanetHarvest.Mining
             }
             residueSearch.Cancel();
             scanPingCount = 0;
-            if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, searchRadius, out var cell, out var material))
+            if (foundation == null) foundation = IsFoundation;
+            if (!Progression.ResidueScanner.TryFindNearest(planet.Data, origin, searchRadius, out var cell, out var material, foundation))
                 return Say(UI.Localization.Text("scanner.none"));
             Vector3 world = PlaceScanPing(0, cell);
             scanPingCount = 1;
@@ -1386,7 +1387,8 @@ namespace PlanetHarvest.Mining
             if (!residueSearch.Running || planet == null) return;
             long limit = System.Diagnostics.Stopwatch.GetTimestamp() +
                 (long)(ScanSliceMs * System.Diagnostics.Stopwatch.Frequency / 1000);
-            var source = new Progression.VoxelOreSource(planet.Data);
+            if (foundation == null) foundation = IsFoundation;
+            var source = new Progression.VoxelOreSource(planet.Data, foundation);
             while (residueSearch.Step(source, ScanSliceCells) && System.Diagnostics.Stopwatch.GetTimestamp() < limit) { }
             if (!residueSearch.Running) ShowResidues();
         }

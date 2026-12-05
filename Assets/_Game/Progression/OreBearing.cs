@@ -10,14 +10,23 @@ namespace PlanetHarvest.Progression
         MaterialId MaterialAt(Vector3Int cell);
     }
 
-    /// <summary>Adapter of the live voxel data; a struct, so the generic search does not box it.</summary>
+    /// <summary>
+    /// Adapter of the live voxel data; a struct, so the generic search does not box it. Cells the optional
+    /// <c>skip</c> predicate names (protected cells: keep-out, pad foundation, B-13) read as air.
+    /// </summary>
     public readonly struct VoxelOreSource : IOreSource
     {
         private readonly VoxelData data;
+        private readonly System.Predicate<Vector3Int> skip;
 
-        public VoxelOreSource(VoxelData data) => this.data = data;
+        public VoxelOreSource(VoxelData data, System.Predicate<Vector3Int> skip = null)
+        {
+            this.data = data;
+            this.skip = skip;
+        }
 
-        public MaterialId MaterialAt(Vector3Int cell) => data != null ? data.MaterialAt(cell) : MaterialId.None;
+        public MaterialId MaterialAt(Vector3Int cell) =>
+            data == null || (skip != null && skip(cell)) ? MaterialId.None : data.MaterialAt(cell);
     }
 
     /// <summary>Result of an ore bearing.</summary>
