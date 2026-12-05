@@ -15,7 +15,7 @@ namespace PlanetHarvest.Tests
             { "hopper", "robot", "pump", "teleporter", "elevatorBase", "workshop", "sorter", "buffer", "pumphub", "survey" };
         private static readonly string[] PlanIds =
         {
-            "hopper", "mast", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "sweeper",
+            "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "sweeper",
             "sorter", "giant", "hangar", "elevatorBase"
         };
 
@@ -132,8 +132,9 @@ namespace PlanetHarvest.Tests
                     Assert.AreEqual(unlocks[i], entry.UnlockContracts(i), $"{id} level {i + 1}");
                 }
             }
-            Levels("hopper", new[] { 30, 120, 480 }, new[] { 1, 4, 9 });
-            Levels("mast", new[] { 40, 160, 640 }, new[] { 1, 4, 9 });
+            Levels("hopper", new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 });
+            Levels("mast", new[] { 40, 160, 640, 2560 }, new[] { 1, 4, 9, 12 });
+            Levels("hovernode", new[] { 2560 }, new[] { 12 });
             Levels("workshop", new[] { 120 }, new[] { 2 });
             Levels("robot", new[] { 80 }, new[] { 3 });
             Levels("survey", new[] { 350, 2500 }, new[] { 3, 9 });

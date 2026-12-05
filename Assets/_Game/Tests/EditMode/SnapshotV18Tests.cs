@@ -48,7 +48,7 @@ namespace PlanetHarvest.Tests
             state.capsules = new SalvageCapsulesSnapshot { nextId = 2, capsules = new[] { Capsule(1, Vector3.up * Radius, MaterialId.Stone, 1) } };
             state.Upgrade(TestFreight.Act1());
 
-            Assert.AreEqual(19, state.version, "17 → 18 → 19");
+            Assert.AreEqual(20, state.version, "17 → 18 → 19 → 20");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsNull(state.sites, "site 0 is created at the elevator on load");
             Assert.IsNull(state.capsules, "no capsules before version 18");

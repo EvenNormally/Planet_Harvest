@@ -64,10 +64,12 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(settings.MastPrice, BeamTiers.MastPrice(settings, BeamTiers.MkI));
                 Assert.AreEqual(settings.HopperPrice, BeamTiers.HopperPrice(settings, BeamTiers.MkI));
                 Assert.AreEqual(64, settings.MaximumMasts);
-                float[] ranges = { 8, 12, 16 }, portRanges = { 10, 13, 16 };
-                int[] hoppers = { 6, 24, 96 }, masts = { 40, 160, 640 }, hopperPrices = { 30, 120, 480 };
-                int[] amounts = { 1, 4, 16 }, licences = { 0, 600, 6000 }, contracts = { 0, 4, 9 };
-                float[] perMinute = { 120, 480, 1920 };
+                // Mk IV (hover node, #197): 40 m³ per step, reach 20 m, hopper and prices × 4, licence after contract 12.
+                Assert.AreEqual(4, BeamTiers.Count);
+                float[] ranges = { 8, 12, 16, 20 }, portRanges = { 10, 13, 16, 20 };
+                int[] hoppers = { 6, 24, 96, 384 }, masts = { 40, 160, 640, 2560 }, hopperPrices = { 30, 120, 480, 1920 };
+                int[] amounts = { 1, 4, 16, 40 }, licences = { 0, 600, 6000, 40000 }, contracts = { 0, 4, 9, 12 };
+                float[] perMinute = { 120, 480, 1920, 4800 };
                 for (int tier = 0; tier < BeamTiers.Count; tier++)
                 {
                     Assert.AreEqual(ranges[tier], BeamTiers.Range(settings, tier), $"range Mk {tier + 1}");
@@ -85,6 +87,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(480, BeamTiers.UpgradePrice(settings, false, BeamTiers.MkII, BeamTiers.MkIII));
                 Assert.AreEqual(90, BeamTiers.UpgradePrice(settings, true, BeamTiers.MkI, BeamTiers.MkII));
                 Assert.AreEqual(360, BeamTiers.UpgradePrice(settings, true, BeamTiers.MkII, BeamTiers.MkIII));
+                Assert.AreEqual(1920, BeamTiers.UpgradePrice(settings, false, BeamTiers.MkIII, BeamTiers.MkIV));
+                Assert.AreEqual(1440, BeamTiers.UpgradePrice(settings, true, BeamTiers.MkIII, BeamTiers.MkIV));
+                Assert.AreEqual(40 * Unit, BeamTiers.MaxStepVolume, "Lanes are sized for the biggest packet");
                 Assert.AreEqual(BeamChain.Lump, BeamTiers.StepVolume(BeamTiers.MkI), "Mk I moves the former 1 m³ lumps");
             }
             finally { Object.DestroyImmediate(settings); }
@@ -226,7 +231,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(4 * Unit, chain.SlotCapacity(4), "Segment 1 is sent by mast 1 (Mk II)");
             Assert.IsTrue(chain.Hopper.TryAdd(MaterialId.Stone, 40 * Unit));
             Assert.IsFalse(chain.TrySetTier(0, BeamTiers.MkI), "A smaller hopper would not hold its content");
-            Assert.IsFalse(chain.TrySetTier(0, 3));
+            Assert.IsFalse(chain.TrySetTier(0, BeamTiers.Count), "No tier beyond Mk IV");
             sink.Open = true;
             chain.Advance(60, sink);
             Assert.AreEqual(46 * Unit, sink.Store.Amount);
@@ -414,7 +419,7 @@ namespace PlanetHarvest.Tests
             Rejects(s => s.volumes[0] = 0, "occupied slot without volume");
             Rejects(s => s.volumes[0] = BeamTiers.MaxStepVolume + 1, "packet above 16 m³");
             Rejects(s => s.tiers = new[] { 0, 0, 0 }, "tier count");
-            Rejects(s => s.tiers[1] = 3, "unknown tier");
+            Rejects(s => s.tiers[1] = BeamTiers.Count, "unknown tier");
             Rejects(s => s.tiers[0] = BeamTiers.MkI, "hopper content above the Mk I size");
         }
 
@@ -453,9 +458,9 @@ namespace PlanetHarvest.Tests
         }
 
         // ------------------------------------------------------------------ licence and network snapshot
-        private static FreightProgram TenContracts()
+        private static FreightProgram TwelveContracts()
         {
-            var contracts = new ContractSpec[10];
+            var contracts = new ContractSpec[13];
             for (int i = 0; i < contracts.Length; i++)
                 contracts[i] = new ContractSpec("c" + i, "Auftrag " + i, "Akt 1", 0, new MaterialRequirement(MaterialId.Soil, 1));
             return new FreightProgram(new[] { new MaterialSpec(MaterialId.Soil, "Erde", 1500, 1, 20, ContainerKind.PressTub, Color.white) },
@@ -477,7 +482,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void LicenceIsBoughtOnceAtItsPriceAfterItsContracts()
         {
-            var program = TenContracts();
+            var program = TwelveContracts();
             int license = BeamTiers.MkI;
             var early = Freight(program, 3, 10000);
             Assert.IsFalse(BeamTiers.TryBuyLicense(early, ref license, out string problem, out object argument));
@@ -502,9 +507,16 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(BeamTiers.TryBuyLicense(rich, ref license, out _, out _));
             Assert.AreEqual(BeamTiers.MkIII, license);
             Assert.AreEqual(0, rich.Credits);
-            Assert.IsFalse(BeamTiers.TryBuyLicense(rich, ref license, out problem, out _));
+            Assert.IsFalse(BeamTiers.TryBuyLicense(rich, ref license, out problem, out argument), "Mk IV needs 12 contracts");
+            Assert.AreEqual("bank.lockedAfter", problem);
+            Assert.AreEqual(12, argument);
+            var richer = Freight(program, 12, 40000);
+            Assert.IsTrue(BeamTiers.TryBuyLicense(richer, ref license, out _, out _));
+            Assert.AreEqual(BeamTiers.MkIV, license);
+            Assert.AreEqual(0, richer.Credits);
+            Assert.IsFalse(BeamTiers.TryBuyLicense(richer, ref license, out problem, out _));
             Assert.AreEqual("beam.licenseMax", problem);
-            Assert.AreEqual(BeamTiers.MkIII, license);
+            Assert.AreEqual(BeamTiers.MkIV, license);
         }
 
         [Test]
@@ -515,7 +527,7 @@ namespace PlanetHarvest.Tests
             {
                 var network = host.AddComponent<BeamNetwork>();
                 Assert.AreEqual(BeamTiers.MkI, network.License);
-                var wallet = Freight(TenContracts(), 4, 700);
+                var wallet = Freight(TwelveContracts(), 4, 700);
                 Assert.IsTrue(network.TryBuyLicense(wallet, out string reason), reason);
                 Assert.AreEqual(BeamTiers.MkII, network.License);
                 Assert.AreEqual(BeamTiers.MkII, network.BuildTier, "New nodes default to the best licensed tier");
@@ -551,7 +563,7 @@ namespace PlanetHarvest.Tests
                 var older = JsonUtility.FromJson<BeamNetworkSnapshot>("{\"lines\":[],\"active\":-1}");
                 Assert.AreEqual(0, older.license, "Older saves: Mk I licence");
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(
-                    new BeamNetworkSnapshot { lines = new[] { Line(1, 0) }, active = -1, license = 3 }, settings, 150, 17));
+                    new BeamNetworkSnapshot { lines = new[] { Line(1, 0) }, active = -1, license = BeamTiers.Count }, settings, 150, 17));
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(
                     new BeamNetworkSnapshot { lines = new[] { Line(1, 7) }, active = -1 }, settings, 150, 17), "Port and endpoint at once");
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(

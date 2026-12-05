@@ -21,7 +21,7 @@ namespace PlanetHarvest.Tests
         /// Mines every unprotected cell under the platform (and a ring around it) and under the teleporter balcony
         /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) down to a depth below the origin.
         /// </summary>
-        private static int DigUnder(EarthMining miner, float depth)
+        internal static int DigUnder(EarthMining miner, float depth)
         {
             var elevator = miner.Elevator;
             var planet = miner.Planet;

@@ -43,7 +43,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(BeamTiers.MkII, LogisticsBalance.LicensedTier(4));
             Assert.AreEqual(BeamTiers.MkII, LogisticsBalance.LicensedTier(8));
             Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(9));
-            Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(18));
+            Assert.AreEqual(BeamTiers.MkIII, LogisticsBalance.LicensedTier(11));
+            Assert.AreEqual(BeamTiers.MkIV, LogisticsBalance.LicensedTier(12), "Mk IV (hover node) from contract 12, #197");
+            Assert.AreEqual(BeamTiers.MkIV, LogisticsBalance.LicensedTier(18));
         }
 
         [Test]
@@ -156,7 +158,8 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(act.Chains * 120 + act.MachineCubicMetresPerMinute, beside.Acts[i].Automated, 1e-6, act.Name);
             }
 
-            int[] tiers = { BeamTiers.MkI, BeamTiers.MkII, BeamTiers.MkII, BeamTiers.MkIII, BeamTiers.MkIII, BeamTiers.MkIII };
+            // Acts 5 and 6 start after contract 12: their chains run with Mk IV (#197).
+            int[] tiers = { BeamTiers.MkI, BeamTiers.MkII, BeamTiers.MkII, BeamTiers.MkIII, BeamTiers.MkIV, BeamTiers.MkIV };
             model.MachinesThroughChains = true;
             var through = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
             for (int i = 0; i < model.Acts.Count; i++)

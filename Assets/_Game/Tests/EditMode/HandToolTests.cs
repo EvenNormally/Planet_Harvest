@@ -667,7 +667,7 @@ namespace PlanetHarvest.Tests
             long baseline = ExpeditionSnapshot.MigrateMinerFromV16(new MinerSnapshot(), null);
             long credits = old.freight.credits;
             old.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(19, old.version);
+            Assert.AreEqual(20, old.version, "… → 19 → 20 (Mk IV)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
             CollectionAssert.AreEqual(new int[12], old.host.toolLevels);
             Assert.AreEqual(expected + 2 * baseline, old.migrationRefund);
