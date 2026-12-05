@@ -1082,6 +1082,9 @@ namespace PlanetHarvest.UI
             ["building.use.hangarOff"] = ("[E] Ausschalten", "[E] Switch off"),
             ["building.use.depot"] = ("[E] Roboterliste", "[E] Robot list"),
             ["player.freed"] = ("Du stecktest im Fels · nach oben befreit", "You were stuck in the rock · freed upwards"),
+            ["settings.autosave"] = ("Autosave", "Autosave"),
+            ["settings.autosaveMinutes"] = ("alle {0} min", "every {0} min"),
+            ["crew.autosaved"] = ("Automatisch gespeichert", "Saved automatically"),
             ["player.returnedToBase"] = ("Kein freier Platz in der Nähe · zurück zur Basis", "No free spot nearby · back to the base"),
         };
 
