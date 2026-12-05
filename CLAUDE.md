@@ -60,7 +60,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Koop:** `Core/ExpeditionCrew` betreibt Solo und Host mit denselben Regeln. Der Gast sendet nur Absichten
   (`unload`, `load`, `ship`, `upgrade`, Platzierungsziel …); der Host prüft sie mit denselben reinen Funktionen und
   synchronisiert den Zustand (TCP, Port 24781, Beitritts-Snapshot + Deltas). Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v19), atomar geschrieben mit Sicherung. Schemaänderungen
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v20), atomar geschrieben mit Sicherung. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden.
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.

@@ -101,6 +101,18 @@ unter Bagger (6 000 m³ [Ziel]) und Transporter Stufe 1 (4 000 m³ [Ziel]). Prü
 Takt 0,25 s, höchstens 4 Takte je Frame, Auftragsmaterial zuerst, kein Stoß nach Rückstau [Code]. Prüfung:
 `UplinkRateStaysAtOrBelowQuarterOfCabin` (Kabine aus `LogisticsTiers` und dem Stein-Container des Auftrags-Assets).
 
+### 4.2a Strahllizenzen [Code `Logistics/BeamTiers.cs`, Details `LOGISTIK.md` §2]
+
+| Lizenz | Preis | ab Auftrag | Leistung je Kette | Besonderheit |
+|---|---|---|---|---|
+| Mk I | – | 1 | 120 m³/min | Strahl ab Auftrag 1 |
+| Mk II | 600 | 4 | 480 m³/min | |
+| Mk III | 6 000 | 9 | 1 920 m³/min | |
+| Mk IV | 40 000 | 12 (Beginn Akt 5) | 4 800 m³/min | Schwebeknoten: sinkt nie, bis 12 m über dem Boden (#197) |
+
+Die Mk-IV-Lizenz liegt in der Preisliga der anderen Akt-5-Käufe (Rucksack 25 000, Uplink U5 120 000) und ist bei
+den Guthaben zu Akt 5 aus Abschnitt 7 in wenigen Aufträgen bezahlbar [Rechnung, nicht im Spieltest geprüft].
+
 ### 4.3 Bewegung und Komfort (Charakter-Bildschirm K)
 
 Preise und Auftragsschwellen [Code `SkillCatalog`]; Wirkungen [Ziel] (Umsetzung `Player/MovementBoost.cs`,

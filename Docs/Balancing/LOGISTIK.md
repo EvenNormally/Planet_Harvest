@@ -39,24 +39,33 @@ mit ± 2 % festgeschrieben. Der Test lief am 04.12.2026 im vollen EditMode-Lauf 
   die Korridortests (`CampaignModelTests`, `ProgressionBalanceTests`) die alte Regel „Ketten × 120 + Maschinen
   daneben“ festschreiben. `LogisticsBalance.ActComparisonTable` stellt beide Regeln gegenüber. [Code]
 
-## 2. Strahlstufen Mk I–III
+## 2. Strahlstufen Mk I–IV
 
-Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II/III aus den Tabellen in `BeamTiers.cs`.
+Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II–IV aus den Tabellen in `BeamTiers.cs`. Mk IV ist der
+**Schwebeknoten** (ENTSCHEIDUNGEN #197): er sinkt nie und steht bis 12 m über dem Boden.
 
-| | Mk I | Mk II | Mk III | Fundstelle |
-|---|---|---|---|---|
-| Menge je Takt | 1 m³ | 4 m³ | 16 m³ | `BeamTiers.StepFactors` × `BeamChain.Lump` [Code] |
-| Taktzeit | 0,5 s | 0,5 s | 0,5 s | `TractorBeam.asset stepSeconds` [Code] |
-| Förderleistung | 120 m³/min | 480 m³/min | 1 920 m³/min | `BeamTiers.CubicMetresPerMinute` [Rechnung] |
-| Reichweite Knoten → Knoten | 8 m | 12 m | 16 m | `range` / `NodeRanges` [Code] |
-| Reichweite letzter Mast → Port/Sortierer/Puffer | 10 m | 13 m | 16 m | `portRange` / `PortRanges` [Code] |
-| Slots je Abschnitt | 4 | 4 | 4 | `slotsPerSegment` [Code] |
-| Inhalt je Abschnitt | 4 m³ | 16 m³ | 64 m³ | [Rechnung] |
-| Trichter dieser Stufe | 6 m³ | 24 m³ | 96 m³ | `hopperCubicMetres` / `HopperSizes` [Code] |
-| Preis Mast / Trichter | 40 / 30 Cr | 160 / 120 Cr | 640 / 480 Cr | `mastPrice`, `hopperPrice` / `MastPrices`, `HopperPrices` [Code] |
-| Aufrüsten am Objekt (Differenz) | – | + 120 / + 90 Cr | + 480 / + 360 Cr (von Mk II) | `BeamTiers.UpgradePrice` [Code] |
-| Lizenz (einmalig) | – (Strahl ab Auftrag 1) | 600 Cr, ab Auftrag 4 | 6 000 Cr, ab Auftrag 9 | `LicensePrices`, `LicenseContractCounts`, `unlockAfterContracts` [Code] |
-| Masten insgesamt | 64 | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code] |
+| | Mk I | Mk II | Mk III | Mk IV (Schwebeknoten) | Fundstelle |
+|---|---|---|---|---|---|
+| Menge je Takt | 1 m³ | 4 m³ | 16 m³ | 40 m³ | `BeamTiers.StepFactors` × `BeamChain.Lump` [Code] |
+| Taktzeit | 0,5 s | 0,5 s | 0,5 s | 0,5 s | `TractorBeam.asset stepSeconds` [Code] |
+| Förderleistung | 120 m³/min | 480 m³/min | 1 920 m³/min | 4 800 m³/min | `BeamTiers.CubicMetresPerMinute` [Rechnung; Mk IV gemessen 4 800 in `HoverNodePlayTests`] |
+| Reichweite Knoten → Knoten | 8 m | 12 m | 16 m | 20 m | `range` / `NodeRanges` [Code] |
+| Reichweite letzter Mast → Port/Sortierer/Puffer | 10 m | 13 m | 16 m | 20 m | `portRange` / `PortRanges` [Code] |
+| Slots je Abschnitt | 4 | 4 | 4 | 4 | `slotsPerSegment` [Code] |
+| Inhalt je Abschnitt | 4 m³ | 16 m³ | 64 m³ | 160 m³ | [Rechnung] |
+| Trichter dieser Stufe | 6 m³ | 24 m³ | 96 m³ | 384 m³ | `hopperCubicMetres` / `HopperSizes` [Code] |
+| Preis Mast / Trichter | 40 / 30 Cr | 160 / 120 Cr | 640 / 480 Cr | 2 560 / 1 920 Cr | `mastPrice`, `hopperPrice` / `MastPrices`, `HopperPrices` [Code] |
+| Aufrüsten am Objekt (Differenz) | – | + 120 / + 90 Cr | + 480 / + 360 Cr (von Mk II) | + 1 920 / + 1 440 Cr (von Mk III) | `BeamTiers.UpgradePrice` [Code] |
+| Lizenz (einmalig) | – (Strahl ab Auftrag 1) | 600 Cr, ab Auftrag 4 | 6 000 Cr, ab Auftrag 9 | 40 000 Cr, ab Auftrag 12 | `LicensePrices`, `LicenseContractCounts`, `unlockAfterContracts` [Code] |
+| Schwebt (sinkt nie) | nein | nein | nein | ja, Anker 0–12 m über dem Boden | `BeamTiers.Hovers`, `HoverMaxHeight` [Code] |
+| Masten insgesamt | 64 | | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code] |
+
+- **Mk IV, Begründung der Zahlen:** In Akt 5 liefert ein Großroboter rund 6 100 m³/min roh. Eine Mk-III-Kette deckt
+  31 % davon, eine Mk-IV-Kette 79 %. 4 800 m³/min liegen unter der Stein-Kabine von Akt 5 (12 000 m³/min), mehrere
+  Ketten bleiben also sinnvoll. Preise und Trichter folgen dem Muster × 4; die Kosten je m³/min steigen (Senke im
+  Spätspiel: 64 Knoten ≈ 164 000 Cr). Lizenz in der Liga des Rucksacks (25 000) und Uplinks U5 (120 000) ab Auftrag 12.
+- Die Lizenz Mk IV ändert die Baustufe für Trichter und Mast nicht über Mk III; Mk IV baut die eigene Karte
+  „Schwebeknoten“. Mit **U** wechselt man nur zwischen Mk I–III. [Code `BeamNetwork.TryBuyLicense`, `BuildPlanner.CycleTier`]
 
 - Ketten: eine je Port bzw. Endpunkt (Sortierer, Pufferlager). Ein Trichter nimmt nur das Material seines Ports;
   Endpunkt-Ketten nehmen jedes Programm-Material. [Code `BeamNetwork`]
@@ -69,8 +78,9 @@ Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II/III aus den Tabellen 
 | Mk I | 6 m³ | `TractorBeam.asset hopperCubicMetres` [Code] |
 | Mk II | 24 m³ | `BeamTiers.HopperSizes[1]` [Code] |
 | Mk III | 96 m³ | `BeamTiers.HopperSizes[2]` [Code] |
+| Mk IV | 384 m³ | `BeamTiers.HopperSizes[3]` [Code] |
 
-Mk II/III fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
+Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 
 ## 4. Robotertypen
 
@@ -226,14 +236,16 @@ aus den Aktdaten von `CampaignModel.CoastWorld` (Ketten, Maschinen) und den Form
 | 2 | 1 | Mk II | 480 | 0 | 120 | 120 |
 | 3 | 3 | Mk II | 1 440 | 600 | 960 | **600** |
 | 4 | 5 | Mk III | 9 600 | 2 400 | 3 000 | **2 400** |
-| 5 | 8 | Mk III | 15 360 | 6 000 | 6 960 | **6 000** |
-| 6 | 8 | Mk III | 15 360 | 9 000 | 9 960 | **9 000** |
+| 5 | 8 | Mk IV | 38 400 | 6 000 | 6 960 | **6 000** |
+| 6 | 8 | Mk IV | 38 400 | 9 000 | 9 960 | **9 000** |
 
 - Die neue Regel ist **opt-in** (`MachinesThroughChains`), weil die bestehenden Korridortests die alte Summe
   festschreiben. Mit der neuen Regel sinkt die Automatik in Akt 3–6 um 360–960 m³/min. Ob das die Aktdauern und
   damit die Korridore in `PROGRESSION.md` verschiebt, ist nicht nachgerechnet; die Kabine (Abschnitt 8) und das
   Orbit-direkt der Akte 5–6 bleiben unverändert.
 - Ein Akt kann seine Stufe festlegen (`ActPlan.ChainTier`, Standard −1 = nach Lizenz). [Code]
+- Seit Mk IV (05.12.2026) laufen die Akte 5 und 6 nach Lizenz mit Mk IV; die Automatik ändert sich nicht, weil dort die
+  Maschinen begrenzen, nicht die Ketten. [Rechnung, `LogisticsBalanceTests`]
 
 ## 11. Offene Punkte
 
