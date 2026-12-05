@@ -69,7 +69,7 @@ namespace PlanetHarvest.UI
             card.gameObject.AddComponent<FitToScreen>();
             pauseTitle = UiKit.Label(card, font, 0, 20, 460, 44, 32, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
             pauseFirst = MenuButton(card, 76, "pause.resume", () => mining.CloseMenu(), 360);
-            MenuButton(card, 126, "pause.save", () => { mining.Crew.Save(); pauseStatus.text = Localization.Text("msg.saved"); }, 360);
+            MenuButton(card, 126, "pause.save", () => { mining.Crew.Save(); pauseStatus.text = mining.Crew.LastFailed || mining.Crew.IsGuest ? mining.Crew.Status : Localization.Text("msg.saved"); }, 360);
             MenuButton(card, 176, "pause.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 360);
             MenuButton(card, 226, "pause.settings", () => mining.OpenMenu(FieldMenu.Settings), 360);
             MenuButton(card, 276, "pause.title2", () => mining.OpenMenu(FieldMenu.Title), 360);

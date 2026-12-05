@@ -553,11 +553,16 @@ namespace PlanetHarvest.Core
             var robots = rules.Robots;
             long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
             if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
-                throw new InvalidDataException(UI.Localization.Text("save.prototypeWorld"));
+                throw new LocalizedException("save.prototypeWorld", "Spielstand der Prototyp-Welt.");
             // Saves of another (older) base world keep their file; the menu shows why they do not load.
             if (world != null && world != moon.WorldKey && moon.Earth != null && moon.Earth.Baked != null)
-                throw new InvalidDataException(UI.Localization.Text("save.otherBase"));
-            if (version != CurrentVersion || world != moon.WorldKey || host == null || guest == null || freight == null)
+                throw new LocalizedException("save.otherBase", "Spielstand einer anderen Planetenbasis.");
+            // Older versions were migrated by Upgrade; a higher one comes from a newer build (B-19: its own reason).
+            if (version > CurrentVersion)
+                throw new LocalizedException("save.newer", $"Spielstandversion {version} ist neuer als {CurrentVersion}.");
+            if (version != CurrentVersion || world != moon.WorldKey)
+                throw new LocalizedException("save.mismatch", "Spielstand oder Planetenversion passt nicht.");
+            if (host == null || guest == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
             if (!(platformDrop >= 0 && platformDrop < moon.Data.Radius * 2)) throw new InvalidDataException("Ungültige Plattformhöhe.");

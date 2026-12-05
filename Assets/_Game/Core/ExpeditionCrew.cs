@@ -151,14 +151,35 @@ namespace PlanetHarvest.Core
         /// <summary>Crew link status in the current language (stored as key and argument, translated on read).</summary>
         public string Status
         {
-            get => statusArgument == null ? UI.Localization.Text(status) : UI.Localization.Format(status, statusArgument);
-            private set { status = value; statusArgument = null; }
+            get => statusReason != null ? UI.Localization.Format(status, UI.Localization.Text(statusReason))
+                : statusArgument == null ? UI.Localization.Text(status) : UI.Localization.Format(status, statusArgument);
+            private set { status = value; statusArgument = null; statusReason = null; }
         }
+
+        /// <summary>True if the last save, load or link step failed (the menus show the status instead of success).</summary>
+        public bool LastFailed => statusReason != null;
+
+        /// <summary>Localization key of the last failure's reason (B-19), or null.</summary>
+        public string FailureReason => statusReason;
+
+        private string statusReason;
 
         private void SetStatus(string key, object argument)
         {
             status = key;
             statusArgument = argument?.ToString();
+            statusReason = null;
+        }
+
+        /// <summary>
+        /// B-19: a failure shows a localized reason; the exception text (German developer text) goes to the log only.
+        /// </summary>
+        private void SetFailure(string key, Exception error, LoadErrorText.Context context)
+        {
+            Debug.LogWarning($"[Crew] {key}: {error}");
+            status = key;
+            statusArgument = null;
+            statusReason = LoadErrorText.KeyFor(error, context);
         }
         private string SaveDirectory => Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath;
         public string SavePath => Path.Combine(SaveDirectory, "expedition-v1.json.gz");
@@ -204,7 +225,7 @@ namespace PlanetHarvest.Core
                 Application.runInBackground = true;
                 SetStatus("crew.waiting", Port);
             }
-            catch (Exception e) { SetStatus("crew.hostFailed", e.Message); }
+            catch (Exception e) { SetFailure("crew.hostFailed", e, LoadErrorText.Context.Network); }
         }
 
         public void Join(string address)
@@ -226,7 +247,7 @@ namespace PlanetHarvest.Core
                 miner.Vehicles.Replica = true;
                 Status = "crew.connecting";
             }
-            catch (Exception e) { StopSession(); SetStatus("crew.joinFailed", e.Message); }
+            catch (Exception e) { StopSession(); SetFailure("crew.joinFailed", e, LoadErrorText.Context.Network); }
         }
 
         public void StopSession()
@@ -566,7 +587,7 @@ namespace PlanetHarvest.Core
                 Status = "crew.saved";
                 Autosave.Restart();
             }
-            catch (Exception e) { SetStatus("crew.saveFailed", e.Message); }
+            catch (Exception e) { SetFailure("crew.saveFailed", e, LoadErrorText.Context.Save); }
         }
 
         private static void AddPendingSticks(MinerSnapshot saved, HarvestInventory pack)
@@ -593,7 +614,7 @@ namespace PlanetHarvest.Core
                 if (ready) SendWorld(Capture(true));
                 Status = "crew.loaded";
             }
-            catch (Exception e) { SetStatus("crew.loadFailed", e.Message); }
+            catch (Exception e) { SetFailure("crew.loadFailed", e, LoadErrorText.Context.Load); }
         }
 
         public void Request(string kind, int choice, Vector3Int contact = default)
@@ -908,7 +929,7 @@ namespace PlanetHarvest.Core
             catch (Exception e)
             {
                 link.DropPeer();
-                SetStatus("crew.interrupted", e.Message);
+                SetFailure("crew.interrupted", e, LoadErrorText.Context.Network);
             }
         }
 
