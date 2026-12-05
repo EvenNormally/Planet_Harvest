@@ -427,6 +427,8 @@ namespace PlanetHarvest.Core
                 (state.sites == null || state.sites.Length == 0))
                 state.knownSites = miner.Sites.Capture();
             state.Validate(miner.Planet, miner.Rules, full);
+            // B-12: a full state replaces the world; nothing of the old one may keep running into it.
+            if (full) miner.CancelTransientWork();
             var cells = state.Cells(miner.Planet);
             if (full || cells.Length > 0) miner.Planet.ApplyCells(cells, full);
             var local = guest ? state.guest : state.host;
@@ -556,12 +558,23 @@ namespace PlanetHarvest.Core
             try
             {
                 var state = Capture(true);
+                // B-12: sticks still burning left the stock at the throw; the save keeps them in the thrower's stock.
+                AddPendingSticks(state.host, miner.Inventory);
+                AddPendingSticks(state.guest, otherPack);
                 state.Validate(miner.Planet, miner.Rules, true);
                 ExpeditionSnapshot.Write(path, state);
                 Status = "crew.saved";
                 Autosave.Restart();
             }
             catch (Exception e) { SetStatus("crew.saveFailed", e.Message); }
+        }
+
+        private static void AddPendingSticks(MinerSnapshot saved, HarvestInventory pack)
+        {
+            int pending = Mining.DynamiteCharge.PendingSticks(pack);
+            if (pending <= 0 || saved?.consumables == null || saved.consumables.Length <= (int)ConsumableKind.Dynamite) return;
+            int slot = (int)ConsumableKind.Dynamite;
+            saved.consumables[slot] = Math.Min(Consumables.MaxStack, saved.consumables[slot] + pending);
         }
 
         public void Load() => Load(File.Exists(AutoPath) && (!File.Exists(SavePath) ||

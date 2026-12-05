@@ -83,6 +83,20 @@ namespace PlanetHarvest.Mining
             }
         }
 
+        /// <summary>
+        /// B-12: stops every queued job where it is (loading a save). Cells already removed stay booked in the job's pack,
+        /// a blast's overflow is settled by its end handler; the loaded state then replaces all balances.
+        /// </summary>
+        public void CancelAll()
+        {
+            if (jobs.Count == 0) return;
+            var running = jobs.ToArray();
+            jobs.Clear();
+            prefetch.Clear();
+            next = 0;
+            foreach (var job in running) job.Cancel();
+        }
+
         private void Update()
         {
             if (planet == null || jobs.Count == 0) { LastFrameMs = 0; return; }

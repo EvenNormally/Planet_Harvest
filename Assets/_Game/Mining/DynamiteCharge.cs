@@ -78,6 +78,30 @@ namespace PlanetHarvest.Mining
             return charge;
         }
 
+        /// <summary>
+        /// Sticks thrown from <paramref name="thrower"/>'s backpack that have not exploded yet. A save counts them back into
+        /// the thrower's stock (B-12): the stick left the stock at the throw, the charge itself is not saved.
+        /// </summary>
+        public static int PendingSticks(HarvestInventory thrower)
+        {
+            int count = 0;
+            if (thrower == null) return 0;
+            for (int i = 0; i < Live.Count; i++)
+                if (Live[i] && Live[i].pack == thrower && !Live[i].Exploded) count++;
+            return count;
+        }
+
+        /// <summary>B-12: removes every charge (loading a save); nothing explodes into the loaded world.</summary>
+        public static void ClearAll()
+        {
+            for (int i = Live.Count - 1; i >= 0; i--)
+            {
+                var charge = Live[i];
+                if (charge) charge.Finish();
+                else Live.RemoveAt(i);
+            }
+        }
+
         private static DynamiteCharge Create()
         {
             if (!finish) finish = Art.FieldProps.Finish();
