@@ -75,7 +75,7 @@ namespace PlanetHarvest.Logistics
             Vector3 toLake = Vector3.ProjectOnPlane(planet.transform.TransformDirection(lakeUp) - up, up);
             // Shore site through the shared placement rules; the water rule keeps the pump out of the lake.
             var site = placement.Site(Planets.Placement.PlaceableKind.Pump, direction,
-                toLake.sqrMagnitude > 1e-4f ? toLake : Vector3.Cross(up, Vector3.right), 0, 3);
+                PlatformLowering.SafeHeading(up, toLake, planet.transform.forward), 0, 3);
             Planets.Grounding.Apply(transform, site, placement.Catalog.Footprint(Planets.Placement.PlaceableKind.Pump), models, finish);
             // The basin the intake reaches: the nearest wet direction within 12 m in front of the pump.
             Basin = -1;

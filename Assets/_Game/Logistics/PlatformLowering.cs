@@ -70,5 +70,47 @@ namespace PlanetHarvest.Logistics
                 if (solid(cell)) into.Add(cell);
             }
         }
+            /// <summary>
+        /// B-09: does the sinking slab reach a body? <paramref name="local"/> is the body's base point in platform space
+        /// (feet of a player, track bottom of a vehicle), <paramref name="height"/> its height above that point and
+        /// <paramref name="halfWidth"/> its half footprint. True if it stands inside the slab footprint, not on the deck,
+        /// and its top lies within 0.3 m of the slab underside or above it.
+        /// </summary>
+        public static bool UnderSlab(Vector3 local, float height, float halfWidth, float slabBottom, float radius)
+        {
+            float flat = new Vector2(local.x, local.z).magnitude;
+            if (flat > radius + halfWidth - .2f) return false;
+            return local.y <= slabBottom + .2f && local.y + height >= slabBottom - .3f;
+        }
+
+        /// <summary>
+        /// B-09: where a body caught under the slab goes: onto the deck straight above it, outside the tower foot (and
+        /// inside the rim) by its half footprint. Base point in platform space, <paramref name="lift"/> above the deck.
+        /// </summary>
+        public static Vector3 DeckSpot(Vector3 local, float halfWidth, float deckHeight, float towerFoot, float radius, float lift)
+        {
+            var flat = new Vector2(local.x, local.z);
+            float distance = flat.magnitude;
+            var direction = distance > .01f ? flat / distance : Vector2.up;
+            float inner = towerFoot + halfWidth + .8f, outer = Mathf.Max(inner, radius - halfWidth - .3f);
+            float r = Mathf.Clamp(distance, inner, outer);
+            return new Vector3(direction.x * r, deckHeight + lift, direction.y * r);
+        }
+
+        /// <summary>
+        /// A heading along the ground for a body with up axis <paramref name="up"/>: the preferred direction projected onto
+        /// the ground plane, otherwise the fallback projected, otherwise any axis that is not parallel to up (B-20 b:
+        /// never a zero vector, also where up is world x).
+        /// </summary>
+        public static Vector3 SafeHeading(Vector3 up, Vector3 preferred, Vector3 fallback)
+        {
+            up = up.sqrMagnitude > 1e-8f ? up.normalized : Vector3.up;
+            Vector3 heading = Vector3.ProjectOnPlane(preferred, up);
+            if (heading.sqrMagnitude > 1e-6f) return heading.normalized;
+            heading = Vector3.ProjectOnPlane(fallback, up);
+            if (heading.sqrMagnitude > 1e-6f) return heading.normalized;
+            Vector3 axis = Mathf.Abs(up.x) < .9f ? Vector3.right : Vector3.forward;
+            return Vector3.Cross(up, axis).normalized;
+        }
     }
 }

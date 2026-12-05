@@ -386,6 +386,34 @@ namespace PlanetHarvest.Vehicles
             }
         }
 
+        /// <summary>
+        /// B-09 (host): vehicles the sinking slab would crush go onto the deck above them: every parked vehicle and every
+        /// heavy vehicle (driven ones too; the host simulates them and the driver sits on the roof). Light vehicles under
+        /// a rider follow their rider, whom the elevator lifts. Returns the number moved.
+        /// </summary>
+        public int LiftOutFromUnder(Logistics.EarthElevator elevator)
+        {
+            if (elevator == null) return 0;
+            int moved = 0;
+            for (int i = 0; i < state.Length; i++)
+            {
+                var s = state[i];
+                var spec = Catalog[i];
+                if (s == null || !s.owned || (s.rider >= 0 && !spec.Heavy)) continue;
+                Vector3 up = s.rotation * Vector3.up;
+                float height = Mathf.Max(1, spec.Size.y);
+                float half = Mathf.Max(spec.Footprint.x, spec.Footprint.y) * .5f;
+                if (!elevator.DeckRescue(s.position, height, half, .15f, out var target, out var newUp)) continue;
+                Vector3 forward = Logistics.PlatformLowering.SafeHeading(newUp, s.rotation * Vector3.forward, up);
+                s.position = target;
+                s.rotation = Quaternion.LookRotation(forward, newUp);
+                if (bodies[i]) bodies[i].SetPositionAndRotation(s.position, s.rotation);
+                moved++;
+            }
+            if (moved > 0) Revision++;
+            return moved;
+        }
+
         /// <summary>Vehicle ridden by a rider, or null.</summary>
         public VehicleKind? RiddenBy(int rider)
         {

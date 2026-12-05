@@ -282,6 +282,70 @@ namespace PlanetHarvest.Tests
             yield return AssertAccess(miner, body, "after loading");
         }
 
+        /// <summary>
+        /// B-09 rest: a vehicle parked in the pit under the slab is lifted onto the deck while the platform sinks, never
+        /// pressed into or under it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AVehicleUnderTheSinkingSlabEndsOnTheDeck()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var root = elevator.transform;
+            yield return new WaitForSeconds(.3f);
+            Assert.Greater(DigUnder(miner, 4), 1000);
+            Physics.SyncTransforms();
+            // Park the hauler on the pit floor under the slab, between tower foot and rim.
+            Vector3 above = root.TransformPoint(new Vector3(rig.TowerFoot + 4.5f, rig.SlabBottom - .4f, 0));
+            Vector3 down = -(above - miner.Planet.transform.position).normalized;
+            // The pit floor from the voxels (the collider mesh follows the dig a few frames later).
+            var planet = miner.Planet;
+            float distance = 0;
+            while (distance < 30 && !planet.Data.IsSolid(Vector3Int.FloorToInt(
+                       planet.transform.InverseTransformPoint(above + down * (distance + .1f)) / planet.CellSize)))
+                distance += .1f;
+            Assert.Less(distance, 30, "pit floor under the slab");
+            Assert.Greater(distance, 2.5f, "Test setup: a pit under the slab");
+            Vector3 floor = above + down * distance;
+            var kind = Vehicles.VehicleKind.HoverHauler;
+            var saved = miner.Vehicles.Capture(false);
+            saved[(int)kind].owned = true;
+            saved[(int)kind].rider = -1;
+            saved[(int)kind].position = floor;
+            saved[(int)kind].rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(root.forward, -down), -down);
+            miner.Vehicles.Restore(saved, true);
+            yield return null;
+            Assert.IsTrue(miner.Vehicles.Owned(kind));
+            Assert.IsTrue(Logistics.PlatformLowering.UnderSlab(root.InverseTransformPoint(floor), 1.9f, 3.15f, rig.SlabBottom,
+                elevator.PlatformRadius) || root.InverseTransformPoint(floor).y < rig.SlabBottom, "Test setup: parked under the slab");
+
+            float deadline = Time.time + 30;
+            bool sank = false;
+            while (Time.time < deadline)
+            {
+                if (elevator.Platform != EarthElevator.PlatformState.Standing) sank = true;
+                Vector3 local = root.InverseTransformPoint(miner.Vehicles.Body(kind).position);
+                bool inFootprint = new Vector2(local.x, local.z).magnitude < elevator.PlatformRadius - .5f;
+                // Never inside the slab: either below its underside with headroom, or on the deck.
+                if (inFootprint)
+                    Assert.IsTrue(local.y + 1.9f <= rig.SlabBottom + .35f || local.y >= rig.DeckHeight - .3f,
+                        $"Hauler pressed into the slab at drop {elevator.PlatformDrop:F2} (y {local.y:F2}, floor {root.InverseTransformPoint(floor)}, slab {rig.SlabBottom:F2}, deck {rig.DeckHeight:F2})");
+                if (sank && elevator.Platform == EarthElevator.PlatformState.Standing) break;
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.IsTrue(sank, "The platform sank");
+            Assert.AreEqual(EarthElevator.PlatformState.Standing, elevator.Platform);
+            Vector3 end = root.InverseTransformPoint(miner.Vehicles.Body(kind).position);
+            Assert.GreaterOrEqual(end.y, rig.DeckHeight - .3f, "The hauler ended on the deck");
+            Assert.IsTrue(elevator.OnDeck(miner.Vehicles.Body(kind).position), "and counts as parked on the deck");
+            // It stays there: the parked-vehicle settling treats the deck as a carrying floor.
+            yield return new WaitForSeconds(2.5f);
+            Assert.IsTrue(elevator.OnDeck(miner.Vehicles.Body(kind).position), "still on the deck after settling");
+        }
+
         [UnityTest]
         public IEnumerator AReplicaLaysTheSameBridgeAsTheHost()
         {

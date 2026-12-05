@@ -640,7 +640,15 @@ namespace PlanetHarvest.Mining
             Elevator.PlatformNotice += (key, argument) => Notify(UI.Localization.Format(key, argument));
             // B-09: parked vehicles on the deck sink with it (host decides; guests receive the poses).
             System.Func<Vector3, bool> onDeck = Elevator.OnDeck;
-            Elevator.PlatformMoved += delta => { if (Vehicles && (Crew == null || !Crew.IsGuest)) Vehicles.ShiftParked(onDeck, delta); };
+            Elevator.PlatformMoved += delta =>
+            {
+                if (!Vehicles || (Crew != null && Crew.IsGuest)) return;
+                Vehicles.ShiftParked(onDeck, delta);
+                // B-09: vehicles under the slab (parked or driven heavy ones) go onto the deck instead of into it.
+                if (Vector3.Dot(delta, Elevator.transform.up) < 0 && Vehicles.LiftOutFromUnder(Elevator) > 0)
+                    Notify(UI.Localization.Text("platform.vehicleRescued"));
+            };
+            Elevator.RescueSeated = rider => Riding is { } kind && !global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Heavy;
             BasePad = new GameObject("Teleporter (Basis)").AddComponent<Station.TeleportPad>();
             Vector3 direction = (planet.Earth.SpawnDirection * planet.Earth.Radius + new Vector3(-5,0,5)).normalized;
             padFinish = Art.FieldProps.Finish();
@@ -1015,9 +1023,13 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>A collider of a grid building (hall floor) or of a construction part (deck).</summary>
+        /// <summary>
+        /// Floors that carry a parked vehicle whatever was dug below: halls, construction decks and the elevator deck
+        /// (B-09: a vehicle parked on the deck sinks with it instead of dropping through it).
+        /// </summary>
         private bool CarriesVehicles(Collider collider) =>
             collider && (collider.GetComponentInParent<global::PlanetHarvest.Buildings.BuildingMarker>() ||
-                (Modules && Modules.ModuleOf(collider) > 0));
+                (Modules && Modules.ModuleOf(collider) > 0) || (Elevator && collider.transform.IsChildOf(Elevator.transform)));
 
         /// <summary>L / d-pad down (Player/CallCollector): the drift collector flies to the player; the host decides for a guest.</summary>
         public void CallCollector()
