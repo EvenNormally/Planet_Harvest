@@ -209,33 +209,127 @@ namespace PlanetHarvest.Tests
         [Test]
         public void HotbarHoldsToolsScannerAndBuildingsButNeverMaterials()
         {
+            // Fixed slots (ENTSCHEIDUNGEN.md #174): buildings appear only as the player's own pins, never by themselves.
             var tools = new MiningTools();
             var entries = new List<HotbarEntry>();
             foreach (bool scanner in new[] { false, true })
-            foreach (bool beam in new[] { false, true })
-            foreach (bool robot in new[] { false, true })
+            foreach (bool pinned in new[] { false, true })
             for (int owned = 1; owned <= MiningTools.AllOwned; owned += 2)
             {
                 tools.Restore(owned, MiningTool.Pick);
-                Hotbar.Compose(tools, scanner, beam, robot, entries);
-                Assert.LessOrEqual(entries.Count, Hotbar.MaxSlots);
+                var pins = new HotbarPins();
+                if (pinned)
+                {
+                    Assert.IsTrue(pins.TrySet(8, "hopper", tools, out string reason), reason);
+                    Assert.IsTrue(pins.TrySet(9, "robot", tools, out reason), reason);
+                }
+                Hotbar.ComposeFixed(tools, null, scanner, pins, entries);
+                Assert.AreEqual(Hotbar.MaxSlots, entries.Count, "Always ten fixed slots.");
                 Assert.AreEqual(HotbarKind.Tool, entries[0].Kind, "Slot 1 is always the starting tool.");
-                int buildings = 0, buildTools = 0;
+                int pinTiles = 0, buildPlans = 0;
                 foreach (var entry in entries)
                 {
-                    Assert.IsTrue(entry.Kind == HotbarKind.Tool || entry.Kind == HotbarKind.Scanner || entry.Kind == HotbarKind.Building
-                        || entry.Kind == HotbarKind.BuildTool);
-                    if (entry.Kind == HotbarKind.BuildTool) buildTools++;
+                    Assert.IsTrue(entry.Kind == HotbarKind.Tool || entry.Kind == HotbarKind.Scanner || entry.Kind == HotbarKind.Pin
+                        || entry.Kind == HotbarKind.BuildTool || entry.Kind == HotbarKind.Empty, entry.Kind.ToString());
+                    if (entry.Kind == HotbarKind.BuildTool) buildPlans++;
                     if (entry.Kind == HotbarKind.Tool) Assert.IsTrue(tools.Owns(entry.Tool));
-                    if (entry.Kind == HotbarKind.Building) buildings++;
+                    if (entry.Kind == HotbarKind.Pin) pinTiles++;
                 }
-                Assert.AreEqual((beam ? 1 : 0) + (robot ? 1 : 0), buildings, "Locked buildings are not shown.");
-                Assert.AreEqual(1, buildTools, "Every campaign carries the build tool (ENTSCHEIDUNGEN.md #87).");
+                Assert.AreEqual(pinned ? 2 : 0, pinTiles, "Buildings get a tile only as a pin.");
+                Assert.AreEqual(1, buildPlans, "Every campaign carries the build plan (ENTSCHEIDUNGEN.md #87, #174).");
+                Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind, "The build plan is always key 7.");
             }
             tools.Restore(MiningTools.AllOwned, MiningTool.Drill);
-            Hotbar.Compose(tools, true, true, true, entries);
-            Assert.AreEqual(10, entries.Count, "6 tools, build tool, scanner, 2 building shortcuts");
-            Assert.AreEqual(BuildChoice.Robot, entries[9].Building);
+            var full = new HotbarPins();
+            Assert.IsTrue(full.TrySet(8, "hopper", tools, out string refused), refused);
+            Assert.IsTrue(full.TrySet(9, "robot", tools, out refused), refused);
+            Hotbar.ComposeFixed(tools, null, true, full, entries);
+            Assert.AreEqual(10, entries.Count, "6 tools, build plan, scanner, 2 pins");
+            foreach (var entry in entries) Assert.AreNotEqual(HotbarKind.Empty, entry.Kind, "a full bar has no gap");
+            Assert.AreEqual(HotbarKind.Scanner, entries[7].Kind);
+            Assert.AreEqual("robot", entries[9].Pin);
+        }
+
+        [Test]
+        public void OnlyHandTilesAreEverHeld()
+        {
+            // ENTSCHEIDUNGEN.md #174: the build plan and pins are actions, empty slots nothing; only these go into the hand.
+            Assert.IsTrue(FieldEquipment.Holdable(HotbarKind.Tool));
+            Assert.IsTrue(FieldEquipment.Holdable(HotbarKind.Scanner));
+            Assert.IsTrue(FieldEquipment.Holdable(HotbarKind.Consumable));
+            Assert.IsFalse(FieldEquipment.Holdable(HotbarKind.BuildTool));
+            Assert.IsFalse(FieldEquipment.Holdable(HotbarKind.Pin));
+            Assert.IsFalse(FieldEquipment.Holdable(HotbarKind.Empty));
+            Assert.IsFalse(FieldEquipment.Holdable(HotbarKind.Building));
+        }
+
+        [Test]
+        public void TheInputAssetCarriesTheBuildPlanAndCollectorActions()
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(
+                "Assets/InputSystem_Actions.inputactions");
+            Assert.IsNotNull(asset, "input asset");
+            var open = asset.FindAction("Player/" + BuildInput.OpenPanelAction, false);
+            var call = asset.FindAction("Player/" + BuildInput.CallCollectorAction, false);
+            Assert.IsNotNull(open, "Player/OpenBuildPanel");
+            Assert.IsNotNull(call, "Player/CallCollector");
+            CollectionAssert.AreEquivalent(new[] { "<Keyboard>/v", "<Gamepad>/dpad/up" }, Paths(open));
+            CollectionAssert.AreEquivalent(new[] { "<Keyboard>/l", "<Gamepad>/dpad/down" }, Paths(call));
+            foreach (var binding in open.bindings)
+                Assert.AreEqual(binding.path.StartsWith("<Gamepad>") ? "Gamepad" : "Keyboard&Mouse", binding.groups, binding.path);
+            foreach (var binding in call.bindings)
+                Assert.AreEqual(binding.path.StartsWith("<Gamepad>") ? "Gamepad" : "Keyboard&Mouse", binding.groups, binding.path);
+            // The asset has both: no field actions are created in code.
+            var input = new BuildInput(asset);
+            try { Assert.IsNull(input.CreatedFieldMap, "asset actions are used"); }
+            finally { input.Dispose(); }
+        }
+
+        [Test]
+        public void BuildInputCreatesMissingFieldActionsForAnOlderAsset()
+        {
+            var empty = ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputActionAsset>();
+            var partial = ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputActionAsset>();
+            // Setup extensions called statically: this file does not import UnityEngine.InputSystem.
+            var player = UnityEngine.InputSystem.InputActionSetupExtensions.AddActionMap(partial, "Player");
+            var action = UnityEngine.InputSystem.InputActionSetupExtensions.AddAction(player, BuildInput.OpenPanelAction,
+                UnityEngine.InputSystem.InputActionType.Button);
+            UnityEngine.InputSystem.InputActionSetupExtensions.AddBinding(action, "<Keyboard>/v");
+            BuildInput none = null, half = null;
+            try
+            {
+                none = new BuildInput(empty);
+                Assert.IsNotNull(none.CreatedMap, "no Build map: created in code");
+                Assert.IsNotNull(none.CreatedFieldMap, "no field actions: created in code");
+                Assert.AreEqual("Player", none.CreatedFieldMap.name, "same map name, so key hints resolve Player/…");
+                CollectionAssert.AreEquivalent(new[] { "<Keyboard>/v", "<Gamepad>/dpad/up" },
+                    Paths(none.CreatedFieldMap.FindAction(BuildInput.OpenPanelAction, true)));
+                CollectionAssert.AreEquivalent(new[] { "<Keyboard>/l", "<Gamepad>/dpad/down" },
+                    Paths(none.CreatedFieldMap.FindAction(BuildInput.CallCollectorAction, true)));
+                Assert.IsTrue(none.CreatedFieldMap.enabled, "the field actions are live outside the build mode");
+                Assert.IsFalse(none.Enabled, "the build map stays off until building");
+
+                half = new BuildInput(partial);
+                Assert.IsNotNull(half.CreatedFieldMap);
+                Assert.IsNull(half.CreatedFieldMap.FindAction(BuildInput.OpenPanelAction, false), "an asset action is never shadowed");
+                Assert.IsNotNull(half.CreatedFieldMap.FindAction(BuildInput.CallCollectorAction, false));
+                Assert.IsFalse(half.OpenPanel, "nothing pressed");
+                Assert.IsFalse(half.CallCollector, "nothing pressed");
+            }
+            finally
+            {
+                none?.Dispose();
+                half?.Dispose();
+                Object.DestroyImmediate(empty);
+                Object.DestroyImmediate(partial);
+            }
+        }
+
+        private static List<string> Paths(UnityEngine.InputSystem.InputAction action)
+        {
+            var paths = new List<string>();
+            foreach (var binding in action.bindings) paths.Add(binding.path);
+            return paths;
         }
 
         [Test]

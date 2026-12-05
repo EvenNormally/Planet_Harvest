@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using PlanetHarvest.Buildings;
+using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
@@ -300,16 +301,18 @@ namespace PlanetHarvest.Tests
         public void ABlockedWorkshopExitIsRefused()
         {
             var setup = new Setup();
-            // Workshop at (12, -4), turned to face south (turns 2): exit x 16..19, y -3..-1.
-            setup.PlaceAt(BuildingKind.Survey, new Vector2Int(17, -2), 0);
+            // Workshop hall at (12, -4), turned to face south (turns 2): cells x 12..18, y -4..1, apron x 19..21, y -4..1.
+            setup.PlaceAt(BuildingKind.Survey, new Vector2Int(20, -2), 0);
             var check = setup.CheckAt(BuildingKind.Workshop, new Vector2Int(12, -4), 2);
             Assert.AreEqual("place.exitBlocked", check.Reason);
-            Assert.AreEqual(new RectInt(16, -3, 4, 3), BuildingCatalog.ReservedCells(BuildingKind.Workshop, check.Address));
+            Assert.AreEqual(new RectInt(19, -4, 3, 6), BuildingCatalog.ReservedCells(BuildingKind.Workshop, check.Address));
+            Assert.AreEqual(new RectInt(19, -4, WorkshopLayout.ExitDepth, WorkshopLayout.ExitWidth), WorkshopLayout.Exit(check.Address));
             // The other way round: a building in a standing workshop's exit is blocked.
             var other = new Setup();
             other.PlaceAt(BuildingKind.Workshop, new Vector2Int(12, -4), 2);
-            Assert.AreEqual("place.blocked", other.CheckAt(BuildingKind.Survey, new Vector2Int(17, -2), 0).Reason);
-            Assert.IsTrue(other.CheckAt(BuildingKind.Survey, new Vector2Int(20, -2), 0).Valid, "next to the exit");
+            Assert.AreEqual("place.blocked", other.CheckAt(BuildingKind.Survey, new Vector2Int(20, -2), 0).Reason);
+            Assert.AreEqual("place.blocked", other.CheckAt(BuildingKind.Survey, new Vector2Int(17, -2), 0).Reason, "inside the hall");
+            Assert.IsTrue(other.CheckAt(BuildingKind.Survey, new Vector2Int(22, -2), 0).Valid, "next to the exit");
         }
 
         [Test]
@@ -453,19 +456,22 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1, other.Sites.Count);
         }
 
-        /// <summary>Plan §4.2, layout A: one character = one 2 m cell, row 0 at the top (north = +y).</summary>
+        /// <summary>
+        /// Plan §4.2, layout A with the walk-in workshop hall (version 19): one character = one 2 m cell, row 0 at the top
+        /// (north = +y). W = hall (7 × 6 cells), a = apron in front of the gate (3 × 6 cells).
+        /// </summary>
         private static readonly string[] LayoutA =
         {
             "##....................",
             "##...............pppp.",
             "#2..M..M..M..M..TpRpp.",
             "##...............pppp.",
-            "##...............pppp.",
-            "##..WWWW..............",
-            "##..WWWWaaaa..........",
-            "##..WWWWaaaa..........",
-            "##..WWWWaaaa..........",
-            "##..WWWW..............",
+            "##..WWWWWWWaaa...pppp.",
+            "##..WWWWWWWaaa........",
+            "##..WWWWWWWaaa........",
+            "##..WWWWWWWaaa........",
+            "##..WWWWWWWaaa........",
+            "##..WWWWWWWaaa........",
             "##...................."
         };
 
@@ -476,7 +482,7 @@ namespace PlanetHarvest.Tests
             var setup = new Setup(2, 120);
             var site = BuildingFixture.Site(setup.Sites);
             var address = new GridAddress(0, new Vector2Int(12, -4), 2);
-            Vector3 aim = BuildingFixture.OnGround(site, new Vector2(28, -8));
+            Vector3 aim = BuildingFixture.OnGround(site, new Vector2(31, -8));
             var check = setup.Check(BuildingFixture.Query(BuildingKind.Workshop, aim, 2));
             Assert.IsTrue(check.Valid, check.Reason);
             Assert.AreEqual(address, check.Address, "the operating side (south) snaps to the aimed point");
@@ -496,11 +502,11 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(WorkshopLayout.ExitFree(setup.Ledger, workshop.Address, id));
             Assert.IsTrue(SurfaceGrid.Fits(site, workshop.Address, workshop.Cells));
             Vector2 operating = SurfaceGrid.PlanePoint(site, WorkshopLayout.OperatorPoint(site, workshop.Address, workshop.Foot));
-            Assert.AreEqual(28f, operating.x, 1e-3f);
+            Assert.AreEqual(31f, operating.x, 1e-3f);
             Assert.AreEqual(-8f, operating.y, 1e-3f, "E on the south side");
             Vector2 delivery = SurfaceGrid.PlanePoint(site, WorkshopLayout.DeliveryPoint(site, workshop.Address, workshop.Foot));
-            Assert.AreEqual(36f, delivery.x, 1e-3f);
-            Assert.AreEqual(-3f, delivery.y, 1e-3f);
+            Assert.AreEqual(41f, delivery.x, 1e-3f, "middle of the apron");
+            Assert.AreEqual(-2f, delivery.y, 1e-3f);
             Assert.Less(Vector3.Angle(WorkshopLayout.DeliveryForward(site, workshop.Address), site.Bitangent), .01f, "vehicles leave to the east");
             // The rest of the picture (chain, robot) stays free of grid buildings; the exit stays free as well.
             var later = new Setup(3, 1000);
@@ -573,7 +579,305 @@ namespace PlanetHarvest.Tests
             setup.PlaceAt(BuildingKind.Workshop, new Vector2Int(12, -4), 2);
             setup.Ledger.CellsOf(0, occupied, reserved);
             Assert.AreEqual(1, occupied.Count);
-            Assert.AreEqual(new RectInt(16, -3, 4, 3), reserved[0]);
+            Assert.AreEqual(new RectInt(12, -4, 7, 6), occupied[0]);
+            Assert.AreEqual(new RectInt(19, -4, 3, 6), reserved[0]);
+        }
+
+        // ------------------------------------------------------------------ volumes and construction modules (version 19)
+
+        [Test]
+        public void ABuildingOnTheSameCellsInAnotherStoreyIsNotBlocked()
+        {
+            var setup = new Setup();
+            setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(4, 4), 0);
+            var address = new GridAddress(0, new Vector2Int(4, 4), 0);
+            var site = BuildingFixture.Site(setup.Sites);
+            Vector2 front = SurfaceGrid.FrontPlane(address, BuildingCatalog.Get(BuildingKind.Survey).Cells);
+
+            // Ground 10 m higher (a stand-in for the deck of a later step): the survey station stands above the buffer.
+            setup.Ground.Surface = p => BuildingFixture.PlanetRadius + 10;
+            var high = setup.Check(BuildingFixture.Query(BuildingKind.Survey, BuildingFixture.OnGround(site, front, BuildingFixture.PlanetRadius + 10), 0));
+            Assert.AreEqual(address, high.Address);
+            Assert.Greater(high.Foot, 8f, "precondition: the foot lies above the buffer's roof");
+            Assert.IsTrue(high.Valid, high.Reason);
+
+            // Ground 2 m higher: the station would cut into the buffer.
+            setup.Ground.Surface = p => BuildingFixture.PlanetRadius + 2;
+            var low = setup.Check(BuildingFixture.Query(BuildingKind.Survey, BuildingFixture.OnGround(site, front, BuildingFixture.PlanetRadius + 2), 0));
+            Assert.AreEqual(address, low.Address);
+            Assert.AreEqual("place.blocked", low.Reason, "overlapping heights");
+        }
+
+        [Test]
+        public void AModuleInsideTheBuildingVolumeBlocksAndAPlateAboveItsRoofDoesNot()
+        {
+            var setup = new Setup();
+            var modules = new ModuleLedger();
+            var world = setup.World;
+            world.Modules = modules;
+            var query = BuildingFixture.At(setup.Sites, BuildingKind.Buffer, 0, new Vector2Int(4, 4), 0);
+            var free = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.IsTrue(free.Valid, free.Reason);
+            BuildVolumes.Interval(BuildingKind.Buffer, free.Foot, out float bottom, out float top);
+
+            // A plate at level 2 hangs inside the 4 m body.
+            int inside = modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(4, 4), 0, 2));
+            var blocked = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.AreEqual("place.blocked", blocked.Reason);
+            Assert.AreEqual(0, BuildRules.Place(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate, setup.Ground, out _));
+            Assert.IsTrue(modules.Remove(inside));
+
+            // The lowest plate level whose underside clears the roof is free; one level lower cuts into the body.
+            int clear = Mathf.CeilToInt(top + ConstructionCatalog.PlateThickness);
+            int roof = modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(4, 4), 0, clear));
+            Assert.IsTrue(BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Valid, "a plate above the roof");
+            Assert.IsTrue(modules.Remove(roof));
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(4, 4), 0, clear - 1));
+            Assert.AreEqual("place.blocked", BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Reason);
+
+            // Exactly on top of the body height (plate underside = roof) touches and does not block.
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(10, 10), 0, 4));
+            BuildVolumes.Interval(BuildingKind.Buffer, 4 - ConstructionCatalog.PlateThickness - BuildingModels.BodyHeight(BuildingKind.Buffer),
+                out float b0, out float b1);
+            Assert.AreEqual(4 - ConstructionCatalog.PlateThickness, b1, 1e-6f);
+            Assert.IsFalse(modules.OverlapsBox(0, new RectInt(10, 10, 2, 2), b0, b1, 0), "touching from below");
+            Assert.IsTrue(modules.OverlapsBox(0, new RectInt(10, 10, 2, 2), b0 + .1f, b1 + .1f, 0), "10 cm higher cuts into the plate");
+            Assert.AreEqual(0f, bottom - free.Foot, 1e-6f);
+        }
+
+        [Test]
+        public void ASiteWithModulesOutlivesItsLastBuildingAndGoesWithItsLastModule()
+        {
+            var setup = new Setup();
+            int building = setup.Place(BuildingFixture.Query(BuildingKind.Buffer, BuildingFixture.OnSphere(200), 0));
+            Assert.AreEqual(1, setup.Ledger.Find(building).Address.Site);
+            var modules = new ModuleLedger();
+            int plate = modules.Add(ModuleKind.Floor, new ModuleAddress(1, new Vector2Int(6, 6), 0, 8));
+            Assert.IsTrue(BuildRules.SiteUsed(1, setup.Ledger, modules));
+
+            Assert.IsTrue(BuildRules.Remove(building, setup.Ledger, setup.Sites, setup.Wallet, null, out _, out _, modules));
+            Assert.IsTrue(setup.Sites.Has(1), "the plate keeps its site");
+            Assert.IsTrue(BuildRules.SiteUsed(1, setup.Ledger, modules));
+            Assert.AreEqual(0, BuildRules.PruneSites(setup.Ledger, setup.Sites, modules), "pruning keeps sites with modules");
+            Assert.IsTrue(setup.Sites.Has(1));
+
+            Assert.IsTrue(ModuleRules.Remove(plate, modules, setup.Ledger, setup.Sites, null, setup.Wallet, out int refund, out _, out _));
+            Assert.AreEqual(ConstructionCatalog.Get(ModuleKind.Floor).Price, refund);
+            Assert.IsFalse(setup.Sites.Has(1), "gone with its last module");
+            Assert.IsTrue(setup.Sites.Has(0), "never site 0");
+        }
+
+        // ------------------------------------------------------------------ buildings on decks, height limit (plan §6)
+
+        /// <summary>Aimed point that snaps a building to <paramref name="cell"/> of site 0, <paramref name="height"/> above its plane.</summary>
+        private static Vector3 DeckAim(BuildSites sites, BuildingKind kind, Vector2Int cell, int turns, float height) =>
+            SurfaceGrid.PointOnPlane(BuildingFixture.Site(sites),
+                SurfaceGrid.FrontPlane(new GridAddress(0, cell, turns), BuildingCatalog.Get(kind).Cells), height);
+
+        [Test]
+        public void ABuildingOnACoveredDeckStandsUprightAndNeverLosesSupport()
+        {
+            var setup = new Setup();
+            var site = BuildingFixture.Site(setup.Sites);
+            var modules = new ModuleLedger();
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(6, 6), 0, 5));
+            var world = setup.World;
+            world.Modules = modules;
+            var query = BuildingFixture.Query(BuildingKind.Buffer, DeckAim(setup.Sites, BuildingKind.Buffer, new Vector2Int(6, 6), 0, 5), 0);
+            var address = new GridAddress(0, new Vector2Int(6, 6), 0);
+            var cells = BuildingCatalog.Get(BuildingKind.Buffer).Cells;
+
+            var check = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.IsTrue(check.Valid, check.Reason);
+            Assert.AreEqual(address, check.Address);
+            Assert.IsTrue(check.OnDeck);
+            Assert.AreEqual(5, check.DeckLevel);
+            Assert.AreEqual(5f, check.Foot, 1e-5f, "the foot is the deck top");
+            Assert.AreEqual(0f, check.FoundationDepth, "no foundation on a deck");
+            Assert.Less(Vector3.Distance(SurfaceGrid.Centre(site, address, cells, 5), check.Pose.position), 1e-3f);
+            // Upright to the site plane, not radial: about 20 m off the site origin radial up tilts by more than 3°.
+            Assert.Less(Vector3.Angle(check.Pose.rotation * Vector3.up, site.Up), .01f, "upright on the deck");
+            var radial = BuildRules.GridPose(site, address, cells, 5, Matrix4x4.identity);
+            Assert.Greater(Vector3.Angle(radial.rotation * Vector3.up, site.Up), 1f, "natural ground keeps the radial pose");
+            Assert.AreEqual(radial.position, BuildRules.GridPose(site, address, cells, 5, Matrix4x4.identity, false).position);
+            Assert.AreEqual(radial.rotation, BuildRules.GridPose(site, address, cells, 5, Matrix4x4.identity, false).rotation);
+
+            int id = BuildRules.Place(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate, setup.Ground, out var placed);
+            Assert.Greater(id, 0, placed.Reason);
+            var building = setup.Ledger.Find(id);
+            Assert.IsTrue(building.OnDeck);
+            Assert.AreEqual(5, building.DeckLevel);
+            Assert.IsTrue(BuildRules.TryPose(building, setup.Sites, Matrix4x4.identity, out var pose));
+            Assert.Less(Vector3.Angle(pose.rotation * Vector3.up, site.Up), .01f, "the standing pose is upright as well");
+
+            // All terrain gone: the deck still carries it, it never pauses and there is nothing to lower it to.
+            setup.Ground.Surface = p => float.NaN;
+            Assert.AreEqual(SupportState.Carries, BuildRules.Support(id, setup.Ledger, setup.Sites, Matrix4x4.identity, setup.Ground,
+                out float share));
+            Assert.AreEqual(1f, share);
+            Assert.IsFalse(building.Paused);
+            Assert.IsFalse(BuildRules.Lower(id, setup.Ledger, setup.Sites, world, setup.Evaluate, setup.Ground, out string reason));
+            Assert.AreEqual("building.lowerNone", reason);
+        }
+
+        [Test]
+        public void APartlyCoveredDeckAndGroundOnlyKindsAreRefused()
+        {
+            var setup = new Setup();
+            var site = BuildingFixture.Site(setup.Sites);
+            var modules = new ModuleLedger();
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(6, 6), 0, 5));
+            var world = setup.World;
+            world.Modules = modules;
+            var query = BuildingFixture.Query(BuildingKind.Buffer, DeckAim(setup.Sites, BuildingKind.Buffer, new Vector2Int(7, 6), 0, 5), 0);
+
+            // One column of the buffer hangs over the edge of the plate.
+            var partial = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.AreEqual("place.deckPartial", partial.Reason);
+            Assert.IsTrue(partial.OnDeck);
+            Assert.IsTrue(partial.HasPose, "the ghost still shows where");
+            // A plate on another level does not complete the floor.
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(8, 6), 0, 1));
+            Assert.AreEqual("place.deckPartial", BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Reason);
+            // Two plates on one level carry it together.
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(8, 6), 0, 5));
+            var covered = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.IsTrue(covered.Valid, covered.Reason);
+            Assert.AreEqual(5, covered.DeckLevel);
+
+            // The workshop needs natural ground, whatever the deck covers.
+            var workshopAddress = new GridAddress(0, new Vector2Int(12, -4), 2);
+            var workshopCells = BuildingCatalog.Get(BuildingKind.Workshop).Cells;
+            RectInt under = SurfaceGrid.Cells(workshopAddress, workshopCells);
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(under.xMin, under.yMin), 0, 5));
+            var workshop = BuildRules.Check(BuildingFixture.Query(BuildingKind.Workshop,
+                SurfaceGrid.PointOnPlane(site, SurfaceGrid.FrontPlane(workshopAddress, workshopCells), 5), 2),
+                setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.AreEqual(workshopAddress, workshop.Address);
+            Assert.AreEqual("place.deckOnly", workshop.Reason);
+
+            foreach (var kind in new[] { BuildingKind.Buffer, BuildingKind.Sorter, BuildingKind.Teleporter })
+                Assert.IsTrue(BuildRules.AllowedOnDeck(kind), kind.ToString());
+            Assert.IsFalse(BuildRules.AllowedOnDeck(BuildingKind.Workshop));
+        }
+
+        [Test]
+        public void DecksElsewhereLeaveNaturalGroundBitIdentical()
+        {
+            var setup = new Setup();
+            var query = BuildingFixture.At(setup.Sites, BuildingKind.Buffer, 0, new Vector2Int(-6, -6), 0);
+            var plain = setup.Check(query);
+            Assert.IsTrue(plain.Valid, plain.Reason);
+
+            var modules = new ModuleLedger();
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(6, 6), 0, 5));
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(-6, -6), 0, 12));
+            var world = setup.World;
+            world.Modules = modules;
+            var withDecks = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.IsTrue(withDecks.Valid, withDecks.Reason);
+            Assert.IsFalse(withDecks.OnDeck, "the aim lies on the terrain, far below the deck above it");
+            Assert.AreEqual(plain.Foot, withDecks.Foot);
+            Assert.AreEqual(plain.FoundationDepth, withDecks.FoundationDepth);
+            Assert.AreEqual(plain.Pose.position, withDecks.Pose.position);
+            Assert.AreEqual(plain.Pose.rotation, withDecks.Pose.rotation);
+        }
+
+        [Test]
+        public void TheHeightLimitRefusesNewAndMovedBuildingsButKeepsStandingOnes()
+        {
+            var setup = new Setup();
+            var query = BuildingFixture.At(setup.Sites, BuildingKind.Buffer, 0, new Vector2Int(2, 2), 0);
+            var free = setup.Check(query);
+            Assert.IsTrue(free.Valid, free.Reason);
+            float half = BuildingCatalog.Get(BuildingKind.Buffer).Cells.x * SurfaceGrid.CellSize * .5f;
+            float highest = HeightLimit.HighestRadius(free.Pose.position, free.Pose.rotation, new Vector3(-half, 0, -half),
+                new Vector3(half, BuildingModels.BodyHeight(BuildingKind.Buffer), half));
+
+            var world = setup.World;
+            world.TopRadius = highest + .5f;
+            Assert.IsTrue(BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Valid, "0.5 m below");
+            world.TopRadius = highest - .5f;
+            var high = BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate);
+            Assert.AreEqual("place.tooHigh", high.Reason);
+            Assert.IsInstanceOf<float>(high.Argument);
+            Assert.AreEqual(.5f, (float)high.Argument, .051f, "metres above, one decimal");
+            Assert.IsTrue(high.HasPose, "the red ghost still shows where");
+            world.TopRadius = 0;
+            Assert.IsTrue(BuildRules.Check(query, setup.Ledger, setup.Sites, setup.Wallet, world, setup.Evaluate).Valid, "0 = unknown, no limit");
+
+            // Built before the tower was lowered: it stays, works and can be removed; it cannot be moved above the limit.
+            int id = setup.Place(query);
+            world.TopRadius = highest - .5f;
+            Assert.AreEqual(SupportState.Carries, BuildRules.Support(id, setup.Ledger, setup.Sites, Matrix4x4.identity, setup.Ground, out _));
+            Assert.IsFalse(setup.Ledger.Find(id).Paused);
+            var next = BuildingFixture.At(setup.Sites, BuildingKind.Buffer, 0, new Vector2Int(3, 2), 0);
+            Assert.IsFalse(BuildRules.Move(id, next, setup.Ledger, setup.Sites, world, setup.Evaluate, setup.Ground, out var moved));
+            Assert.AreEqual("place.tooHigh", moved.Reason);
+            Assert.AreEqual(new GridAddress(0, new Vector2Int(2, 2), 0), setup.Ledger.Find(id).Address, "it stays where it was");
+            Assert.IsTrue(BuildRules.Remove(id, setup.Ledger, setup.Sites, setup.Wallet, null, out int refund, out string reason), reason);
+            Assert.Greater(refund, 0);
+        }
+
+        private static BuildingSnapshot Saved(int id, BuildingKind kind, int x, int y, int turns, BuildingFlags flags = 0)
+        {
+            var entry = new BuildingSnapshot
+            {
+                id = id, kind = (int)kind, address = new GridAddress(0, new Vector2Int(x, y), turns), foot = -.25f, level = 0, flags = (int)flags
+            };
+            if (kind == BuildingKind.Buffer) entry.content = new long[HarvestInventory.MaterialSlots];
+            return entry;
+        }
+
+        [Test]
+        public void AnOldWorkshopIsRebuiltInPlaceWhenTheNewHallFitsAndRefusedBesideANeighbour()
+        {
+            // Plan §4, saves before version 19: the old 4 × 5 workshop at cell (12, −4), turned twice. The new hall takes
+            // 7 × 6 cells from the same address (x 12..18, y −4..1) plus its apron.
+            var free = new Setup(16, 0);
+            var program = BuildingFixture.Program();
+            free.Ledger.Restore(new BuildingsSnapshot
+            {
+                nextId = 6, buildings = new[] { Saved(5, BuildingKind.Workshop, 12, -4, 2, BuildingFlags.LegacyWorkshop) }
+            }, free.Sites.Capture(), program);
+            var old = free.Ledger.Find(5);
+            Assert.IsTrue(old.Legacy);
+            var address = old.Address;
+            var query = BuildRules.InPlace(old, BuildingFixture.Site(free.Sites));
+            Assert.AreEqual(5, query.MovingId);
+            Assert.IsTrue(query.HasExpected);
+            Assert.AreEqual(address, query.Expected);
+            Assert.IsTrue(BuildRules.Move(5, query, free.Ledger, free.Sites, free.World, free.Evaluate, free.Ground, out var check), check.Reason);
+            Assert.AreEqual(address, old.Address, "the same address: rebuilt in place");
+            Assert.IsFalse(old.Legacy, "it now counts with the hall's footprint");
+            Assert.AreEqual(BuildingCatalog.Get(BuildingKind.Workshop).Cells, old.Cells);
+            Assert.AreEqual(0, free.Wallet.Credits, "rebuilding is free");
+            Assert.AreEqual(1, free.Ledger.Count);
+
+            // A buffer stands where the larger hall would reach (y 1): refused, nothing changes, nothing is built over.
+            var tight = new Setup(16, 0);
+            tight.Ledger.Restore(new BuildingsSnapshot
+            {
+                nextId = 6,
+                buildings = new[]
+                {
+                    Saved(1, BuildingKind.Buffer, 12, 1, 0), Saved(5, BuildingKind.Workshop, 12, -4, 2, BuildingFlags.LegacyWorkshop)
+                }
+            }, tight.Sites.Capture(), program);
+            var blocked = tight.Ledger.Find(5);
+            Assert.IsFalse(BuildRules.Move(5, BuildRules.InPlace(blocked, BuildingFixture.Site(tight.Sites)), tight.Ledger, tight.Sites,
+                tight.World, tight.Evaluate, tight.Ground, out var refused));
+            Assert.IsNotNull(refused.Reason, "the reason is named");
+            Assert.IsTrue(blocked.Legacy, "the old workshop stays as it was until it is refunded");
+            Assert.AreEqual(BuildingCatalog.LegacyWorkshopCells, blocked.Cells);
+            Assert.AreEqual(address, blocked.Address);
+
+            // The refund path of the registry: dismantling returns the whole price.
+            int price = BuildingCatalog.Get(BuildingKind.Workshop).Price(0);
+            Assert.IsTrue(BuildRules.Remove(5, tight.Ledger, tight.Sites, tight.Wallet, null, out int refund, out string reason), reason);
+            Assert.AreEqual(price, refund, "100 % back");
+            Assert.AreEqual(price, tight.Wallet.Credits);
+            Assert.IsNotNull(tight.Ledger.Find(1), "the neighbour is untouched");
         }
     }
 }

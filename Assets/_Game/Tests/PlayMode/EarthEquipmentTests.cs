@@ -31,15 +31,22 @@ namespace PlanetHarvest.Tests
                 InputSystem.QueueStateEvent(pad, new GamepadState());
                 yield return null;
                 Assert.AreEqual(MaterialId.Soil, mining.Target);
-                // At the start: the hand drill and the build tool (ENTSCHEIDUNGEN.md #87); no dynamite any more (Plan 3.3:
-                // starter stock 0, sold from contract 3). The shoulders switch between them.
+                // At the start (fixed slots, ENTSCHEIDUNGEN.md #174): the hand drill on key 1, the build plan on key 7,
+                // every other slot empty; no dynamite any more (Plan 3.3: starter stock 0, sold from contract 3). The
+                // shoulders skip the empty slots and only mark the build plan (it opens with LMB, V or 7).
                 Assert.AreEqual(0, Consumables.StarterDynamite);
-                Assert.AreEqual(2, mining.Equipment.Entries.Count);
-                Assert.AreEqual(HotbarKind.BuildTool, mining.Equipment.Entries[1].Kind);
+                Assert.AreEqual(Hotbar.MaxSlots, mining.Equipment.Entries.Count);
+                Assert.AreEqual(HotbarKind.Tool, mining.Equipment.Entries[0].Kind);
+                Assert.AreEqual(HotbarKind.BuildTool, mining.Equipment.Entries[Hotbar.BuildPlanSlot].Kind);
+                for (int i = 1; i < Hotbar.MaxSlots; i++)
+                    if (i != Hotbar.BuildPlanSlot) Assert.AreEqual(HotbarKind.Empty, mining.Equipment.Entries[i].Kind, "slot " + i);
                 yield return Press(pad, GamepadButton.RightShoulder);
-                Assert.IsFalse(mining.Equipment.HoldsTool, "Build tool in hand: nothing unlocked yet, no mining");
+                Assert.AreEqual(Hotbar.BuildPlanSlot, mining.Equipment.Slot, "RB skips the empty slots");
+                Assert.IsFalse(mining.Equipment.HoldsTool, "Build plan marked: no mining");
                 Assert.AreEqual(BuildChoice.None, mining.Planner.Active);
+                Assert.AreEqual(FieldMenu.Closed, mining.Menu, "marking the build plan does not open it");
                 yield return Press(pad, GamepadButton.LeftShoulder);
+                Assert.AreEqual(0, mining.Equipment.Slot, "LB skips the empty slots back");
                 Assert.IsTrue(mining.Equipment.HoldsTool);
                 Assert.IsTrue(mining.Equipment.ShowingTool);
                 yield return Press(pad, GamepadButton.West);

@@ -308,12 +308,17 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 yield return null;
                 var entries = mining.Equipment.Entries;
-                int beam = mining.Equipment.IndexOf(HotbarEntry.ForBuilding(BuildChoice.Beam));
-                Assert.GreaterOrEqual(beam, 1, "Collector hopper tile after the landing contract");
-                foreach (var entry in entries) Assert.IsTrue(entry.Kind != HotbarKind.Building || entry.Building != BuildChoice.None);
+                // Fixed hotbar (ENTSCHEIDUNGEN.md #174): the landing contract adds no building tile by itself; the player
+                // pins the collector hopper (key 8) and that tile starts its preview like the build panel would.
+                foreach (var entry in entries) Assert.AreNotEqual(HotbarKind.Building, entry.Kind, "no automatic building tile");
+                if (freight.Credits < 1000) Assert.IsTrue(mining.GetComponent<Core.DeveloperMode>().SetCredits(1000));
+                const int beam = 7;
+                Assert.IsTrue(mining.PinBuild(beam, "hopper", out string reason), reason);
+                Assert.AreEqual(HotbarKind.Pin, entries[beam].Kind, "Pinned hopper tile on key 8");
+                int held = mining.Equipment.Slot;
                 yield return PressKey(keyboard, Key.Digit1 + beam);
                 Assert.AreEqual(BuildChoice.Beam, mining.Planner.Active, "Building tile = build mode with ghost");
-                Assert.AreEqual(beam, mining.Equipment.Slot);
+                Assert.AreEqual(held, mining.Equipment.Slot, "the pin is used, not held");
                 yield return PressKey(keyboard, Key.Digit1);
                 Assert.AreEqual(BuildChoice.None, mining.Planner.Active, "Tool tile leaves the build mode");
                 Assert.IsTrue(mining.Equipment.HoldsTool);

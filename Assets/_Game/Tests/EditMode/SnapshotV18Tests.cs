@@ -48,7 +48,7 @@ namespace PlanetHarvest.Tests
             state.capsules = new SalvageCapsulesSnapshot { nextId = 2, capsules = new[] { Capsule(1, Vector3.up * Radius, MaterialId.Stone, 1) } };
             state.Upgrade(TestFreight.Act1());
 
-            Assert.AreEqual(18, state.version);
+            Assert.AreEqual(19, state.version, "17 → 18 → 19");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsNull(state.sites, "site 0 is created at the elevator on load");
             Assert.IsNull(state.capsules, "no capsules before version 18");
@@ -78,7 +78,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, ContractLedger.CountCompleted(program, state.freight.deliveredByMaterial), "precondition");
 
             state.Upgrade(program);
-            Assert.AreEqual(18, state.version);
+            Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsTrue(state.workshopGrant);
             Assert.AreEqual(ExpeditionSnapshot.WorkshopGrantCredits, state.migrationGrant);
             Assert.AreEqual(50 + ExpeditionSnapshot.WorkshopGrantCredits, state.freight.credits);
@@ -101,7 +101,7 @@ namespace PlanetHarvest.Tests
             {
                 Assert.Less(ContractLedger.CountCompleted(program, state.freight.deliveredByMaterial), 2, "precondition");
                 state.Upgrade(program);
-                Assert.AreEqual(18, state.version);
+                Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
                 Assert.IsFalse(state.workshopGrant);
                 Assert.AreEqual(0, state.migrationGrant);
                 Assert.AreEqual(50, state.freight.credits);

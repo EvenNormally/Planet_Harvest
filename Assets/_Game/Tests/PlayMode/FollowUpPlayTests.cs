@@ -153,7 +153,6 @@ namespace PlanetHarvest.Tests
                 yield return game.Load();
                 Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().ApplyPreset("mid"));
                 long credits = game.Miner.Elevator.Freight.Credits;
-                game.Miner.UseHotbar(game.Miner.Equipment.IndexOf(HotbarEntry.BuildTool));
                 yield return null;
                 IEnumerator Tap(GamepadButton button)
                 {
@@ -164,9 +163,25 @@ namespace PlanetHarvest.Tests
                     yield return null;
                     yield return null;
                 }
-                yield return Tap(GamepadButton.RightStick);
+                // D-pad up (Player/OpenBuildPanel) opens the build plan on foot without any tool switch (#174).
+                yield return Tap(GamepadButton.DpadUp);
                 GameDriver.Require("Baupanel");
-                Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, "pad focus");
+                var focus = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+                Assert.IsNotNull(focus, "pad focus");
+                StringAssert.StartsWith("BuildEntry:", focus.name, "the pad focus sits on a card");
+                // RB / LB switch the category; coming back restores the card that was selected there (plan §2).
+                var panel = GameDriver.BuildPanel;
+                int category = panel.ActiveCategory;
+                string chosen = panel.SelectedId;
+                yield return Tap(GamepadButton.RightShoulder);
+                Assert.AreEqual((category + 1) % UI.BuildPanel.Categories, panel.ActiveCategory, "RB: next category");
+                yield return Tap(GamepadButton.LeftShoulder);
+                Assert.AreEqual(category, panel.ActiveCategory, "LB: back");
+                Assert.AreEqual(chosen, panel.SelectedId, "the card of the category is remembered");
+                Assert.AreEqual("BuildEntry:" + chosen,
+                    UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject.name, "focus follows");
+                Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active, "browsing starts nothing");
+                // A places the focused card.
                 yield return Tap(GamepadButton.South);
                 Assert.IsNull(GameDriver.Find("Baupanel"));
                 Assert.AreNotEqual(BuildChoice.None, game.Miner.Planner.Active);
@@ -184,8 +199,9 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().ApplyPreset("mid"));
             long credits = game.Miner.Elevator.Freight.Credits;
-            game.Miner.UseHotbar(game.Miner.Equipment.IndexOf(HotbarEntry.BuildTool));
-            yield return null;
+            // The build plan no longer starts a preview by itself (#174); B still starts the hopper/mast preview.
+            yield return game.Press(Key.B);
+            Assert.AreEqual(BuildChoice.Beam, game.Miner.Planner.Active, "B starts the hopper preview");
             // Aim into the sky: no ground.
             game.Look(-80);
             yield return null;

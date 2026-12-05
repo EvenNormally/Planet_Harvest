@@ -1,0 +1,1208 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using PlanetHarvest.Buildings;
+using PlanetHarvest.Core;
+using PlanetHarvest.Logistics;
+using PlanetHarvest.Mining;
+using PlanetHarvest.Progression;
+using PlanetHarvest.Voxel;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>
+    /// Short function proofs of the buildings in the running game (plan §10): each test builds through the normal
+    /// controls (V → category → card → "Platzieren" → grid preview → confirm), uses the building with E and checks a
+    /// concrete effect. Developer presets prepare unlocks and credits; because they switch the save's own balance check
+    /// off, <see cref="BalanceProbe"/> recomputes the material balance over the test's window.
+    /// <para>Run one by one with a filter; no full PlayMode run.</para>
+    /// </summary>
+    public class BuildingFunctionPlayTests
+    {
+        private const long Unit = GameDriver.Unit;
+
+        // ------------------------------------------------------------------ helpers
+
+        private static IEnumerator Prepare(GameDriver game, string preset = "mid", long credits = 100000)
+        {
+            var developer = game.Miner.GetComponent<DeveloperMode>();
+            Assert.IsTrue(developer.ApplyPreset(preset));
+            Assert.IsTrue(developer.SetCredits(credits));
+            yield return null;
+        }
+
+        /// <summary>V → category → card → "Platzieren", then looks for a valid grid site near home and confirms with E.</summary>
+        private static IEnumerator Build(GameDriver game, string id, Ref<int> built = null, int skip = 0, Func<int> counter = null,
+            float pitch = 35)
+        {
+            var miner = game.Miner;
+            bool grid = BuildingCatalog.TryGet(id, out var catalogued) && catalogued.Kind != BuildingKind.None;
+            counter ??= () => miner.Buildings.Ledger.Count;
+            int before = counter();
+            yield return game.Press(Key.V);
+            GameDriver.Require("Baupanel");
+            GameDriver.ChooseBuild(id);
+            yield return null;
+            Assert.AreNotEqual(BuildChoice.None, miner.Planner.Active, id + ": preview after Platzieren");
+            var planet = miner.Planet.transform;
+            Vector3 home = planet.InverseTransformPoint(game.Player.transform.position).normalized;
+            for (int i = skip; i < skip + 48; i++)
+            {
+                Vector3 side = Quaternion.AngleAxis(i * 77, home) * Vector3.Cross(home, Vector3.right).normalized;
+                Vector3 n = (home * 150 + side * (6 + i * 1.5f)).normalized;
+                Vector3 up = planet.TransformDirection(n);
+                float ground = miner.Planet.Earth.SurfaceRadius(n);
+                miner.Place(Station.CrewLocation.Planet, planet.TransformPoint(n * (ground + 1.2f)),
+                    Quaternion.LookRotation(Vector3.ProjectOnPlane(planet.forward, up).normalized, up));
+                yield return new WaitForSeconds(.2f);
+                game.Look(pitch);
+                yield return null;
+                miner.Planner.Refresh();
+                if (!miner.Planner.HasTarget || !miner.Planner.Preview.Valid) continue;
+                yield return game.Press(Key.E);
+                yield return null;
+                if (counter() == before) continue;
+                if (built != null && grid) built.Value = miner.Buildings.Ledger[miner.Buildings.Ledger.Count - 1].Id;
+                if (miner.Planner.Active != BuildChoice.None) miner.Planner.Cancel();
+                yield break;
+            }
+            Assert.Fail($"no valid site found for {id}: {miner.Planner.Status}");
+        }
+
+        private sealed class Ref<T> { public T Value; }
+
+        /// <summary>
+        /// V → card → "Platzieren", then the player walks behind a wanted ground spot, aims at it and confirms with E
+        /// (spots around it are tried while the preview is red). False when none of them was accepted.
+        /// </summary>
+        private static IEnumerator BuildAt(GameDriver game, string id, Vector3 spot, Vector3 towards, Ref<int> built, Ref<string> refused = null)
+        {
+            var miner = game.Miner;
+            int before = miner.Buildings.Ledger.Count;
+            built.Value = 0;
+            yield return game.Press(Key.V);
+            GameDriver.Require("Baupanel");
+            GameDriver.ChooseBuild(id);
+            yield return null;
+            Assert.AreNotEqual(BuildChoice.None, miner.Planner.Active, id + ": preview after Platzieren");
+            Vector3 up = (spot - miner.Planet.transform.position).normalized;
+            Vector3 ahead = Vector3.ProjectOnPlane(towards - spot, up).normalized;
+            Vector3 across = Vector3.Cross(up, ahead);
+            for (int i = 0; i < 17 && miner.Buildings.Ledger.Count == before; i++)
+            {
+                Vector3 offset = i == 0 ? Vector3.zero : Quaternion.AngleAxis((i - 1) * 45, up) * across * (i <= 8 ? 2 : 4);
+                Vector3 ground = GroundAt(miner, spot + offset);
+                yield return AimAtPoint(game, GroundAt(miner, ground - ahead * 2.6f) + up * 1.2f, ground);
+                miner.Planner.Refresh();
+                if (!miner.Planner.HasTarget || !miner.Planner.Preview.Valid)
+                {
+                    if (refused != null) refused.Value = miner.Planner.Status;
+                    continue;
+                }
+                yield return game.Press(Key.E);
+                yield return null;
+            }
+            if (miner.Planner.Active != BuildChoice.None) miner.Planner.Cancel();
+            if (miner.Buildings.Ledger.Count > before) built.Value = miner.Buildings.Ledger[miner.Buildings.Ledger.Count - 1].Id;
+        }
+
+        /// <summary>Stands in front of a building's operating side, looking at it.</summary>
+        private static IEnumerator Face(GameDriver game, Transform building, float distance = 2.6f, float pitch = 30)
+        {
+            Vector3 up = building.up;
+            Vector3 eye = building.position + building.forward * distance + up * 1.2f;
+            game.Miner.Place(Station.CrewLocation.Planet, eye,
+                Quaternion.LookRotation(Vector3.ProjectOnPlane(building.position - eye, up).normalized, up));
+            game.Look(pitch);
+            yield return new WaitForSeconds(.4f);
+        }
+
+        /// <summary>
+        /// Stands <paramref name="gap"/> metres outside a collider on the side <paramref name="outward"/> (feet at the
+        /// height of <paramref name="foot"/>) and looks at its centre with the real camera.
+        /// </summary>
+        private static IEnumerator AimAt(GameDriver game, Collider target, Vector3 outward, Vector3 foot, float gap = 1.8f)
+        {
+            var miner = game.Miner;
+            Vector3 centre = target.bounds.center;
+            Vector3 up = (centre - miner.Planet.transform.position).normalized;
+            Vector3 side = Vector3.ProjectOnPlane(outward, up).normalized;
+            Vector3 e = target.bounds.extents;
+            float reach = Mathf.Abs(side.x) * e.x + Mathf.Abs(side.y) * e.y + Mathf.Abs(side.z) * e.z;
+            // The world bounds of a turned box are larger than the box: step back to its real surface at eye height.
+            Vector3 far = centre + side * (reach + gap);
+            far += up * (Vector3.Dot(foot - far, up) + 1.8f);
+            Vector3 near = target.ClosestPoint(far);
+            Vector3 stand = near + side * gap;
+            stand += up * (Vector3.Dot(foot - stand, up) + 1.2f);
+            yield return AimAtPoint(game, stand, Vector3.Lerp(near, centre, .2f));
+        }
+
+        /// <summary>Stands at <paramref name="stand"/> and turns the real camera onto a world point (yaw and pitch).</summary>
+        private static IEnumerator AimAtPoint(GameDriver game, Vector3 stand, Vector3 aim)
+        {
+            var miner = game.Miner;
+            Vector3 up = (stand - miner.Planet.transform.position).normalized;
+            miner.Place(Station.CrewLocation.Planet, stand, Quaternion.LookRotation(Vector3.ProjectOnPlane(aim - stand, up).normalized, up));
+            game.Look(0);
+            yield return new WaitForSeconds(.4f);
+            Vector3 eye = miner.GetComponentInChildren<Camera>().transform.position;
+            float flat = Vector3.ProjectOnPlane(aim - eye, up).magnitude;
+            game.Look(Mathf.Clamp(Mathf.Atan2(Vector3.Dot(eye - aim, up), flat) * Mathf.Rad2Deg, -70, 80));
+            yield return null;
+            yield return null;
+        }
+
+        /// <summary>What the crosshair rests on (failure messages).</summary>
+        private static string Seen(GameDriver game)
+        {
+            var view = game.Miner.GetComponentInChildren<Camera>().transform;
+            return Physics.Raycast(view.position, view.forward, out var hit, 40, ~0, QueryTriggerInteraction.Ignore)
+                ? $"{hit.collider.name} at {hit.distance:F1} m, eye {view.position}, target {hit.point}" : $"nothing from {view.position} along {view.forward}";
+        }
+
+        /// <summary>
+        /// Stands in front of a building and presses E once it is under the crosshair (open models have no front wall:
+        /// their foremost solid parts are aimed at one after the other).
+        /// </summary>
+        private static IEnumerator Use(GameDriver game, Transform building)
+        {
+            var marker = building.GetComponentInChildren<BuildingMarker>();
+            Assert.IsNotNull(marker, building.name + ": BuildingMarker");
+            var parts = building.GetComponentsInChildren<Collider>().Where(c => c.enabled && !c.isTrigger)
+                .OrderByDescending(c => Vector3.Dot(c.bounds.center - building.position, building.forward)).Take(5).ToArray();
+            Assert.IsNotEmpty(parts, building.name + " has solid parts");
+            foreach (var part in parts)
+            {
+                yield return AimAt(game, part, building.forward, building.position);
+                if (game.Miner.Buildings.Aimed == marker.Id) break;
+            }
+            Assert.AreEqual(marker.Id, game.Miner.Buildings.Aimed, $"{building.name} is under the crosshair (sees {Seen(game)})");
+            yield return game.Press(Key.E);
+            yield return null;
+        }
+
+        private static Transform Point(Transform root, string name) =>
+            root.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.EndsWith("." + name, StringComparison.Ordinal) || t.name == name);
+
+        /// <summary>
+        /// The material balance over a window of a test: per program material the change of the booked volume (backpacks,
+        /// containers, deliveries, chains, robots, vehicles, capsules, building stores, drones, the water tank) must equal
+        /// what was really taken from the world in between (mined cells by their original material, pumped water,
+        /// harvested plants). Read from a real save file, like the game's own full check.
+        /// </summary>
+        private sealed class BalanceProbe
+        {
+            private static readonly MethodInfo Original = typeof(VoxelData).GetMethod("OriginalMaterial",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            private readonly long[] booked = new long[HarvestInventory.MaterialSlots];
+            private readonly long[] extracted = new long[HarvestInventory.MaterialSlots];
+            public int Cells;
+
+            public static BalanceProbe Take(GameDriver game)
+            {
+                Assert.IsNotNull(Original, "VoxelData.OriginalMaterial");
+                var probe = new BalanceProbe();
+                var miner = game.Miner;
+                string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
+                try
+                {
+                    miner.Crew.Save(path);
+                    var state = ExpeditionSnapshot.Read(path);
+                    var cells = state.Cells(miner.Planet);
+                    var args = new object[1];
+                    if (cells != null)
+                        foreach (var cell in cells)
+                        {
+                            args[0] = cell;
+                            int m = (int)(MaterialId)Original.Invoke(miner.Planet.Data, args);
+                            if (m >= 0 && m < probe.extracted.Length) probe.extracted[m] += Unit;
+                        }
+                    probe.Cells = cells?.Length ?? 0;
+                    var water = miner.Elevator.WaterSettings;
+                    if (water)
+                    {
+                        probe.extracted[(int)MaterialId.Water] += WaterPump.Drawn(state.water, water.LakeCubicMetres * Unit);
+                        probe.extracted[(int)MaterialId.Biomass] += (state.plants != null ? state.plants.Length : 0) * (long)water.BiomassPerPlant * Unit;
+                    }
+                    foreach (var spec in miner.Elevator.Freight.Program.Materials) probe.booked[(int)spec.Id] = state.Booked(spec.Id);
+                }
+                finally
+                {
+                    File.Delete(path);
+                    File.Delete(path + ".bak");
+                }
+                return probe;
+            }
+
+            /// <summary>Volume of a material taken from the world between two probes.</summary>
+            public long ExtractedSince(BalanceProbe earlier, MaterialId material) => extracted[(int)material] - earlier.extracted[(int)material];
+
+            public long TotalExtractedSince(BalanceProbe earlier, GameDriver game)
+            {
+                long total = 0;
+                foreach (var spec in game.Miner.Elevator.Freight.Program.Materials) total += ExtractedSince(earlier, spec.Id);
+                return total;
+            }
+
+            /// <summary>Every cubic metre taken since <paramref name="earlier"/> is booked exactly once.</summary>
+            public void AssertBalancedSince(BalanceProbe earlier, GameDriver game, string what)
+            {
+                foreach (var spec in game.Miner.Elevator.Freight.Program.Materials)
+                {
+                    int m = (int)spec.Id;
+                    Assert.AreEqual(extracted[m] - earlier.extracted[m], booked[m] - earlier.booked[m],
+                        $"{what}: balance of {spec.Id} (taken {(extracted[m] - earlier.extracted[m]) / Unit} m³, booked {(booked[m] - earlier.booked[m]) / Unit} m³)");
+                }
+            }
+        }
+
+        private static float BearingTo(GameDriver game, Vector3 eye, Vector3 world)
+        {
+            var planet = game.Miner.Planet.transform;
+            Vector3 up = (eye - planet.position).normalized;
+            Vector3 north = Vector3.ProjectOnPlane(planet.up, up);
+            return Vector3.SignedAngle(north, Vector3.ProjectOnPlane(world - eye, up), up);
+        }
+
+        // ------------------------------------------------------------------ survey station
+
+        [UnityTest]
+        public IEnumerator Fn01_TheSurveyStationMarksItsFindInTheWorldAndInTheCompassUntilTheDepositIsMined()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var hud = Object.FindFirstObjectByType<UI.EarthHud>();
+            Assert.IsNotNull(hud.SurveyMarker, "Vermessungsmarke fehlt");
+            Assert.IsFalse(miner.SurveyMarks.Current.Valid, "no mark before a survey");
+            Assert.IsFalse(hud.SurveyMarker.Visible);
+            var id = new Ref<int>();
+            yield return Build(game, "survey", id);
+            var station = miner.Buildings.RootOf(id.Value);
+            yield return Use(game, station);
+            var target = miner.SurveyMarks.Current;
+            Assert.IsTrue(target.Valid, $"E at the station marks a find: {miner.BuildMessage}");
+            StringAssert.Contains(target.Material.Name(), miner.BuildMessage, "the message names the same material");
+            var planet = miner.Planet;
+            Assert.AreEqual(target.Material, planet.Data.MaterialAt(target.Cell), "the marked cell holds that material");
+            yield return null;
+            yield return null;
+
+            // One target feeds the world column and the compass marker.
+            var marker = hud.SurveyMarker;
+            Assert.IsTrue(marker.Visible);
+            Assert.AreEqual(target.Id, marker.ShownId, "the same target id");
+            Assert.AreEqual(target.Material, marker.ShownMaterial, "the same material");
+            var column = GameDriver.Require(UI.SurveyMarkerView.WorldName);
+            var compass = GameDriver.Require(UI.SurveyMarkerView.CompassName);
+            yield return GameDriver.Evidence("vermessung_marke_und_kompass", .3f);
+            Vector3 find = planet.transform.TransformPoint(target.Centre);
+            Assert.Less(Vector3.Distance(find, marker.TargetWorld), .05f, "the mark stands at the find");
+            Vector3 radial = (find - planet.transform.position).normalized;
+            Assert.Less(Vector3.Cross(radial, (marker.ColumnFoot - planet.transform.position).normalized).magnitude, 1e-3f,
+                "the column stands on the vertical through the find");
+            Assert.Less(Vector3.Angle(column.transform.up, radial), .5f, "the column points away from the planet centre");
+            // Look towards the find: the compass marker sits at the bearing of the world marker.
+            Vector3 eye = Camera.main.transform.position;
+            Vector3 up = (eye - planet.transform.position).normalized;
+            Vector3 towards = Vector3.ProjectOnPlane(find - eye, up);
+            if (towards.sqrMagnitude > .25f)
+            {
+                miner.Place(Station.CrewLocation.Planet, game.Player.transform.position, Quaternion.LookRotation(towards.normalized, up));
+                game.Look(0);
+                yield return new WaitForSeconds(.3f);
+                eye = Camera.main.transform.position;
+                float expected = BearingTo(game, eye, marker.ColumnFoot);
+                Assert.Less(Mathf.Abs(Mathf.DeltaAngle(expected, marker.CompassBearing)), 3f, "bearing of the compass marker and of the world marker");
+                Assert.Less(Mathf.Abs(Mathf.DeltaAngle(marker.CompassHeading, marker.CompassBearing)), 3f, "looking at it: the marker sits in the middle");
+                Assert.IsFalse(marker.CompassClamped);
+                var strip = (RectTransform)compass.transform.parent;
+                Assert.Less(Mathf.Abs(((RectTransform)compass.transform).anchoredPosition.x - strip.rect.width * .5f), strip.rect.width * .06f,
+                    "the marker is drawn in the middle of the strip");
+                // Turned away it is clamped to the edge, still the same target.
+                miner.Place(Station.CrewLocation.Planet, game.Player.transform.position, Quaternion.LookRotation(-towards.normalized, up));
+                yield return new WaitForSeconds(.3f);
+                Assert.IsTrue(marker.CompassClamped, "behind the view: clamped to the edge");
+                Assert.AreEqual(target.Id, marker.ShownId);
+            }
+            string label = compass.GetComponentInChildren<TMPro.TextMeshProUGUI>().text;
+            StringAssert.Contains(target.Material.Name(), label, "the compass names the material");
+            StringAssert.Contains(" m", label, "and the distance");
+
+            // Mining the marked cell moves the target within the deposit; mining the deposit clears both markers.
+            var before = BalanceProbe.Take(game);
+            miner.Inventory.Resize(100000 * Unit);
+            var material = target.Material;
+            int firstId = target.Id, mined = 0;
+            bool followed = false;
+            for (int round = 0; round < 40 && miner.SurveyMarks.Current.Valid; round++)
+            {
+                var cell = miner.SurveyMarks.Current.Cell;
+                Assert.AreEqual(material, miner.SurveyMarks.Current.Material, "the target stays in its deposit");
+                Assert.AreEqual(firstId, miner.SurveyMarks.Current.Id, "the same target follows");
+                using (planet.Batch())
+                {
+                    if (round == 0) { if (planet.TryMine(miner.Inventory, cell, out _)) mined++; }
+                    else
+                        for (int x = -6; x <= 6; x++)
+                        for (int y = -6; y <= 6; y++)
+                        for (int z = -6; z <= 6; z++)
+                        {
+                            var c = cell + new Vector3Int(x, y, z);
+                            if (planet.Data.MaterialAt(c) == material && planet.TryMine(miner.Inventory, c, out _)) mined++;
+                        }
+                }
+                yield return new WaitForSeconds(.35f);
+                if (round == 0 && miner.SurveyMarks.Current.Valid)
+                {
+                    followed = miner.SurveyMarks.Current.Cell != cell;
+                    Assert.IsTrue(followed, "the mined cell is no longer the target");
+                    Assert.AreEqual(material, planet.Data.MaterialAt(miner.SurveyMarks.Current.Cell), "the next cell of the deposit");
+                }
+            }
+            Assert.IsFalse(miner.SurveyMarks.Current.Valid, "the deposit is mined: no target");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(marker.Visible, "both markers are gone");
+            Assert.AreEqual(0, marker.ShownId);
+            Assert.IsNull(GameDriver.Find(UI.SurveyMarkerView.WorldName), "no column");
+            Assert.IsNull(GameDriver.Find(UI.SurveyMarkerView.CompassName), "no compass marker");
+            Assert.Greater(mined, 0);
+            var after = BalanceProbe.Take(game);
+            Assert.AreEqual(mined, after.Cells - before.Cells, "the save holds exactly the mined cells");
+            after.AssertBalancedSince(before, game, "survey");
+            TestContext.WriteLine($"survey: target {firstId} {material}, followed inside the deposit: {followed}, mined {mined} cells until cleared");
+        }
+
+        // ------------------------------------------------------------------ field teleporter
+
+        [UnityTest]
+        public IEnumerator Fn02_TheBaseTeleporterListsTheFieldTeleportersAndCarriesThePlayerToTheChosenOne()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game, "end");
+            var miner = game.Miner;
+            var first = new Ref<int>();
+            var second = new Ref<int>();
+            yield return Build(game, "teleporter", first);
+            yield return Build(game, "teleporter", second, 6);
+            Assert.AreNotEqual(first.Value, second.Value, "two field teleporters");
+            Assert.AreEqual(2, miner.Buildings.Ledger.CountOf(BuildingKind.Teleporter));
+
+            // E on the base pad opens the destination list: the station and both pads.
+            yield return ToBasePad(game);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Teleport, miner.Menu, "E at the base teleporter opens the list");
+            var hud = Object.FindFirstObjectByType<UI.EarthHud>();
+            GameDriver.Require(UI.TeleportScreen.ObjectName);
+            yield return GameDriver.Evidence("teleporter_zielliste", .3f);
+            Assert.AreEqual(3, hud.Teleports.RowCount, "station + two field teleporters");
+            GameDriver.Require(UI.TeleportScreen.RowPrefix + "station");
+            var row = GameDriver.Require(UI.TeleportScreen.RowPrefix + second.Value);
+            StringAssert.Contains(" m", row.GetComponentInChildren<TMPro.TextMeshProUGUI>().text, "the row names the distance");
+
+            // Choosing no. 2 lands at its arrival point.
+            var pad = miner.Buildings.RootOf(second.Value);
+            var arrival = Point(pad, BuildingModels.ArrivalName);
+            Vector3 expected = arrival ? arrival.position : pad.position - pad.forward * 2;
+            GameDriver.Click(UI.TeleportScreen.RowPrefix + second.Value);
+            yield return new WaitForSeconds(.4f);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu, "the list closed");
+            Assert.AreEqual(Station.CrewLocation.Planet, miner.Location);
+            Assert.Less(Vector3.Distance(game.Player.transform.position, expected), 3f, "arrived at field teleporter 2");
+            Assert.Greater(Vector3.Distance(game.Player.transform.position, miner.BasePad.transform.position), 5f, "away from the base");
+
+            // E at the field teleporter goes back to the base.
+            yield return Use(game, pad);
+            yield return new WaitForSeconds(.4f);
+            Assert.Less(Vector3.Distance(game.Player.transform.position, miner.BasePad.transform.position), 4f, "back at the base teleporter");
+
+            // Demolish no. 2 through the demolish mode; the list has one field row left.
+            yield return Face(game, pad);
+            long credits = miner.Elevator.Freight.Credits;
+            yield return game.Press(Key.N);
+            Assert.IsTrue(miner.Demolishing);
+            yield return null;
+            Assert.AreEqual(DemolishKind.Building, miner.DemolishAim.Kind);
+            Assert.AreEqual(second.Value, miner.DemolishAim.Id, "pad 2 is marked");
+            yield return game.PressMouse(MouseButton.Left);
+            Assert.IsNull(miner.Buildings.Ledger.Find(second.Value), "pad 2 is dismantled");
+            Assert.Greater(miner.Elevator.Freight.Credits, credits, "refunded");
+            yield return game.PressMouse(MouseButton.Right);
+            Assert.IsFalse(miner.Demolishing);
+            yield return ToBasePad(game);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Teleport, miner.Menu);
+            Assert.AreEqual(2, hud.Teleports.RowCount, "station + the one pad left");
+            Assert.IsNull(GameDriver.Find(UI.TeleportScreen.RowPrefix + second.Value), "pad 2 left the list");
+            GameDriver.Require(UI.TeleportScreen.RowPrefix + first.Value);
+
+            // The last pad disappears while the list is open: the row goes, a late choice keeps the player at the base.
+            Vector3 here = game.Player.transform.position;
+            Assert.IsTrue(miner.Buildings.TryRemove(first.Value));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, hud.Teleports.RowCount, "only the station is left");
+            Assert.IsNull(GameDriver.Find(UI.TeleportScreen.RowPrefix + first.Value));
+            Assert.IsFalse(miner.TeleportToField(first.Value), "the vanished target is refused");
+            Assert.AreEqual(UI.Localization.Text("teleport.gone"), miner.BuildMessage);
+            yield return null;
+            Assert.Less(Vector3.Distance(here, game.Player.transform.position), .5f, "the player stays at the base");
+            yield return game.Press(Key.Escape);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
+        }
+
+        // ------------------------------------------------------------------ robots, depot
+
+        /// <summary>Stands beside a robot's body and looks at its collider.</summary>
+        private static IEnumerator AimAtRobot(GameDriver game, Transform body)
+        {
+            var hit = body.GetComponentsInChildren<Collider>().Where(c => c.enabled && !c.isTrigger)
+                .OrderByDescending(c => c.bounds.size.sqrMagnitude).FirstOrDefault();
+            Assert.IsNotNull(hit, body.name + " has a collider");
+            yield return AimAt(game, hit, body.right, body.position, 1.6f);
+        }
+
+        private static int RemovedCells(GameDriver game) => game.Miner.Planet.Data.Removed.Count();
+
+        private static IEnumerator WaitForDigging(GameDriver game, int before, float seconds)
+        {
+            for (float end = Time.time + seconds; Time.time < end && RemovedCells(game) <= before;) yield return new WaitForSeconds(.5f);
+        }
+
+        [UnityTest]
+        public IEnumerator Fn03_ARobotPlacedFromTheBuildPlanDigsAfterEAndKeepsTheBalance([Values("robot", "giant")] string id)
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game, "end");
+            var miner = game.Miner;
+            RobotFleet fleet = id == "giant" ? RobotFleet.Giant : RobotFleet.Drill;
+            int Count() => miner.RobotCount(RobotFleet.Drill) + miner.RobotCount(RobotFleet.Precision) + miner.RobotCount(RobotFleet.Giant);
+            int precision = miner.RobotCount(RobotFleet.Precision), giants = miner.RobotCount(RobotFleet.Giant), drill = miner.RobotCount(RobotFleet.Drill);
+            long credits = miner.Elevator.Freight.Credits;
+            yield return Build(game, id, null, 4, Count, id == "giant" ? 14 : 35);
+            Assert.Less(miner.Elevator.Freight.Credits, credits, "the robot costs credits");
+            if (id == "robot")
+            {
+                bool isDrill = miner.RobotCount(RobotFleet.Drill) == drill + 1, isPrecision = miner.RobotCount(RobotFleet.Precision) == precision + 1;
+                Assert.IsTrue(isDrill ^ isPrecision, "exactly one robot of one type was placed");
+                fleet = isDrill ? RobotFleet.Drill : RobotFleet.Precision;
+            }
+            else Assert.AreEqual(giants + 1, miner.RobotCount(RobotFleet.Giant), "one giant robot more");
+            int index = miner.RobotCount(fleet) - 1;
+            Assert.IsTrue(miner.TryRobotStand(fleet, index, out Vector3 stand));
+            Transform body = fleet == RobotFleet.Drill ? Object.FindFirstObjectByType<Machines.DrillRobotMarker>().transform : miner.FleetOf(fleet).Body(index);
+
+            var before = BalanceProbe.Take(game);
+            int cells = RemovedCells(game);
+            // E at the robot starts it.
+            yield return AimAtRobot(game, body);
+            yield return game.Press(Key.E);
+            yield return null;
+            var status = fleet == RobotFleet.Drill ? miner.Robot.Robot.Status : miner.FleetOf(fleet).Robot(index).Status;
+            Assert.IsTrue(status == Machines.RobotStatus.Working || status == Machines.RobotStatus.Backlog || status == Machines.RobotStatus.NoTaker,
+                $"E starts the robot: {status}, {miner.BuildMessage} (sees {Seen(game)}; body at {body.position})");
+            yield return WaitForDigging(game, cells, 25);
+            int dug = RemovedCells(game) - cells;
+            Assert.Greater(dug, 0, "the robot removed terrain");
+            // Stop it so the probe reads a quiet state, then recompute the balance.
+            yield return AimAtRobot(game, body);
+            yield return game.Press(Key.E);
+            yield return new WaitForSeconds(.5f);
+            var after = BalanceProbe.Take(game);
+            Assert.Greater(after.Cells - before.Cells, 0);
+            after.AssertBalancedSince(before, game, id);
+            TestContext.WriteLine($"{id} ({fleet}): {after.Cells - before.Cells} cells dug, balance holds");
+        }
+
+        [UnityTest]
+        public IEnumerator Fn04_TheDepotAllowsASweeperSetsItsAreaInTheDepotScreenAndTheSweeperDigs()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game, "end");
+            var miner = game.Miner;
+            int Sweepers() => miner.RobotCount(RobotFleet.Sweeper);
+            Assert.AreEqual(0, miner.Buildings.Ledger.CountOf(BuildingKind.Depot));
+
+            // Without a depot the card names the lock and no preview starts.
+            yield return game.Press(Key.V);
+            GameDriver.Require("Baupanel");
+            GameDriver.ChooseBuild("sweeper");
+            yield return null;
+            Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "no sweeper preview without a depot");
+            Assert.IsNotNull(GameDriver.Find("Baupanel"), "the panel stays open");
+            yield return game.Press(Key.Escape);
+            Assert.AreEqual(0, Sweepers());
+
+            var depot = new Ref<int>();
+            yield return Build(game, "depot", depot);
+            yield return game.EvidenceOfBuilding("modell_depot", miner.Buildings.RootOf(depot.Value));
+            yield return Build(game, "sweeper", null, 8, Sweepers);
+            Assert.AreEqual(1, Sweepers(), "the depot allows the sweeper");
+            var fleet = miner.FleetOf(RobotFleet.Sweeper);
+            var robot = fleet.Robot(0);
+            var area = robot.Area;
+            Assert.IsNotNull(area, "placed with a work area");
+
+            // E at the depot opens its screen; the size button changes the sweeper's area.
+            yield return Use(game, miner.Buildings.RootOf(depot.Value));
+            yield return null;
+            var screen = GameDriver.Require(UI.DepotScreen.ObjectName);
+            var size = GameDriver.Require("DepotArea:0");
+            string shown = GameDriver.TextOf(size.transform.parent.gameObject, "Fläche");
+            GameDriver.Click("DepotArea:0");
+            yield return null;
+            yield return null;
+            string changed = GameDriver.TextOf(size.transform.parent.gameObject, "Fläche");
+            Assert.AreNotEqual(shown, changed, "the depot screen shows the new area");
+            var set = fleet.Robot(0).Area;
+            Assert.IsTrue(set.Width != area.Width || set.Length != area.Length, $"the robot's area changed ({area.Width} × {area.Length} → {set.Width} × {set.Length})");
+            yield return game.Press(Key.Escape);
+            Assert.IsNull(GameDriver.Find(UI.DepotScreen.ObjectName), "Esc closes the depot screen");
+
+            var before = BalanceProbe.Take(game);
+            int cells = RemovedCells(game);
+            yield return AimAtRobot(game, fleet.Body(0));
+            yield return game.Press(Key.E);
+            yield return null;
+            // The sweeper clears 15 m³ a second: its 80-m³ hopper may already be full a moment after the start.
+            var running = fleet.Robot(0).Status;
+            Assert.IsTrue(running == Machines.RobotStatus.Working || running == Machines.RobotStatus.Backlog || running == Machines.RobotStatus.NoTaker,
+                $"E starts the sweeper: {running}, {miner.BuildMessage} (sees {Seen(game)})");
+            yield return WaitForDigging(game, cells, 25);
+            Assert.Greater(RemovedCells(game) - cells, 0, "the sweeper removed terrain");
+            yield return AimAtRobot(game, fleet.Body(0));
+            yield return game.Press(Key.E);
+            yield return new WaitForSeconds(.5f);
+            var after = BalanceProbe.Take(game);
+            after.AssertBalancedSince(before, game, "sweeper");
+            TestContext.WriteLine($"sweeper: {after.Cells - before.Cells} cells dug, balance holds");
+        }
+
+        // ------------------------------------------------------------------ water pump, pump hub
+
+        [UnityTest]
+        public IEnumerator Fn05_TheWaterPumpFillsItsTankHandsOverWaterAndThePumpHubRaisesTheVolume()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var station = miner.Pump;
+            var pump = station.Pump;
+            var seat = station.transform;
+            miner.Inventory.Resize(1000 * Unit);
+            IEnumerator AtPump()
+            {
+                miner.Planet.EnsureLoadedAround(seat.position, 24);
+                miner.Place(Station.CrewLocation.Planet, seat.position - seat.forward * 2.4f + seat.up * 1.3f, Quaternion.LookRotation(seat.forward, seat.up));
+                game.Look(12);
+                yield return new WaitForSeconds(.8f);
+            }
+            var start = BalanceProbe.Take(game);
+            yield return AtPump();
+            long credits = miner.Elevator.Freight.Credits;
+            yield return game.Press(Key.E);
+            Assert.IsTrue(pump.Built, $"E builds the pump: {miner.BuildMessage}");
+            Assert.AreEqual(credits - station.Settings.PumpPrice, miner.Elevator.Freight.Credits, "paid once");
+            yield return game.Press(Key.E);
+            Assert.AreEqual(PumpState.Pumping, pump.State, $"E starts it: {miner.BuildMessage}");
+
+            // A measured window without a hub: the tank fills stroke by stroke.
+            const float window = 9;
+            long drawn = pump.Reservoir.Drawn;
+            yield return new WaitForSeconds(window);
+            long plain = pump.Reservoir.Drawn - drawn;
+            Assert.GreaterOrEqual(plain, 4 * Unit, "the tank fills");
+            Assert.AreEqual(plain, pump.Tank.Amount, "what left the lake is in the tank");
+            // E hands the tank over.
+            long water = miner.Inventory.AmountOf(MaterialId.Water);
+            long tank = pump.Tank.Amount;
+            yield return game.Press(Key.E);
+            long taken = miner.Inventory.AmountOf(MaterialId.Water) - water;
+            Assert.GreaterOrEqual(taken, Unit, "at least one cubic metre of water taken");
+            Assert.GreaterOrEqual(taken, tank, "the whole tank went into the backpack");
+
+            // The pump hub: the same window delivers clearly more.
+            float interval = pump.IntervalSeconds;
+            yield return Build(game, "pumphub");
+            Assert.Less(pump.IntervalSeconds, interval, "the hub shortens the stroke");
+            yield return AtPump();
+            if (pump.Tank.Amount > 0) yield return game.Press(Key.E);
+            if (pump.State != PumpState.Pumping) yield return game.Press(Key.E);
+            Assert.AreEqual(PumpState.Pumping, pump.State, miner.BuildMessage);
+            Assert.Less(pump.Tank.Amount, 2 * Unit, "the window starts with an (almost) empty tank");
+            drawn = pump.Reservoir.Drawn;
+            yield return new WaitForSeconds(window);
+            long boosted = pump.Reservoir.Drawn - drawn;
+            Assert.Greater(boosted, plain * 1.2f, $"with the hub {boosted / Unit} m³ instead of {plain / Unit} m³ in {window} s");
+            var end = BalanceProbe.Take(game);
+            Assert.Greater(end.ExtractedSince(start, MaterialId.Water), 0);
+            end.AssertBalancedSince(start, game, "pump");
+            TestContext.WriteLine($"pump: {plain / Unit} m³ in {window} s without the hub, {boosted / Unit} m³ with it; {taken / Unit} m³ handed over");
+        }
+
+        // ------------------------------------------------------------------ tractor beam chains, buffer, sorter
+
+        private static int Nodes(GameDriver game)
+        {
+            int nodes = 0;
+            foreach (var line in game.Miner.Beams.Lines) nodes += line.NodeCount;
+            return nodes;
+        }
+
+        /// <summary>Ground (terrain or deck) under a world point.</summary>
+        private static Vector3 GroundAt(EarthMining miner, Vector3 world)
+        {
+            Vector3 centre = miner.Planet.transform.position;
+            Vector3 up = (world - centre).normalized;
+            if (Physics.Raycast(world + up * 14, -up, out var hit, 40, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore))
+                return hit.point;
+            Vector3 n = miner.Planet.transform.InverseTransformDirection(up);
+            return miner.Planet.transform.TransformPoint(n * miner.Planet.Earth.SurfaceRadius(n));
+        }
+
+        /// <summary>World point <paramref name="distance"/> metres beyond a port, straight away from the tower.</summary>
+        private static Vector3 BeyondPort(EarthMining miner, int port, float distance)
+        {
+            var dock = miner.Elevator.transform;
+            Vector3 local = dock.InverseTransformPoint(miner.Beams.PortPoint(port));
+            Vector3 flat = new Vector3(local.x, 0, local.z);
+            return GroundAt(miner, dock.TransformPoint(flat + flat.normalized * distance));
+        }
+
+        private static Vector3 Flat(EarthMining miner, Vector3 from, Vector3 to)
+        {
+            Vector3 up = (from - miner.Planet.transform.position).normalized;
+            return Vector3.ProjectOnPlane(to - from, up);
+        }
+
+        /// <summary>V → card → "Platzieren": the chain preview of the hopper or mast card runs.</summary>
+        private static IEnumerator ChooseBeam(GameDriver game, string card)
+        {
+            yield return game.Press(Key.V);
+            GameDriver.Require("Baupanel");
+            GameDriver.ChooseBuild(card);
+            yield return null;
+            Assert.AreEqual(BuildChoice.Beam, game.Miner.Planner.Active, card + ": chain preview after Platzieren");
+        }
+
+        /// <summary>
+        /// With the chain preview running: walks behind a ground spot, aims at it and builds the next chain part with E
+        /// (a few spots around it are tried when the first one is refused).
+        /// </summary>
+        private static IEnumerator PlaceBeamPart(GameDriver game, Vector3 spot, Vector3 towards)
+        {
+            var miner = game.Miner;
+            int before = Nodes(game);
+            Assert.AreEqual(BuildChoice.Beam, miner.Planner.Active, "chain preview is running");
+            Vector3 up = (spot - miner.Planet.transform.position).normalized;
+            Vector3 ahead = Vector3.ProjectOnPlane(towards - spot, up).normalized;
+            Vector3 across = Vector3.Cross(up, ahead);
+            string refused = null;
+            for (int i = 0; i < 9 && Nodes(game) == before; i++)
+            {
+                Vector3 ground = GroundAt(miner, i == 0 ? spot : spot + Quaternion.AngleAxis((i - 1) * 45, up) * across * 1.4f);
+                yield return AimAtPoint(game, GroundAt(miner, ground - ahead * 2.4f) + up * 1.2f, ground);
+                miner.Planner.Refresh();
+                if (!miner.Planner.HasTarget || !miner.Planner.Preview.Valid) { refused = miner.Planner.Status; continue; }
+                yield return game.Press(Key.E);
+                yield return null;
+            }
+            Assert.AreEqual(before + 1, Nodes(game), $"chain part near {spot}: {refused} (sees {Seen(game)})");
+        }
+
+        /// <summary>The last mast: the player stands beside the chain's end, aims at the port ring and confirms.</summary>
+        private static IEnumerator LinkToPort(GameDriver game, BeamLine line, int port)
+        {
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            Vector3 foot = beams.LastFoot;
+            Vector3 up = (foot - miner.Planet.transform.position).normalized;
+            Vector3 point = beams.PortPoint(port);
+            Vector3 side = Vector3.Cross(up, Vector3.ProjectOnPlane(point - foot, up).normalized);
+            yield return AimAtPoint(game, GroundAt(miner, foot + side * 1.3f) + up * 1.2f, point);
+            miner.Planner.Refresh();
+            Assert.AreEqual(port, miner.Planner.AimedPort, $"the preview names the aimed port (sees {Seen(game)})");
+            Assert.IsTrue(miner.Planner.Preview.Valid, miner.Planner.Status);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(port, line.Port, $"linked to the aimed port: {miner.BuildMessage}");
+            Assert.IsTrue(beams.IsConnected(line));
+        }
+
+        /// <summary>Masts from the chain's end towards a port, then the link (the chain preview of the mast card runs).</summary>
+        private static IEnumerator MastsToPort(GameDriver game, BeamLine line, int port)
+        {
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            Vector3 point = beams.PortPoint(port);
+            for (int i = 0; i < 12 && line.Port == 0 && line.EndpointId == 0; i++)
+            {
+                Vector3 foot = beams.LastFoot;
+                Vector3 way = Flat(miner, foot, point);
+                if (way.magnitude <= 10.5f) { yield return LinkToPort(game, line, port); break; }
+                yield return PlaceBeamPart(game, foot + way.normalized * Mathf.Clamp(way.magnitude - 10, 3.5f, 6.5f), point);
+            }
+            Assert.AreEqual(port, line.Port, "the chain ends at the port");
+        }
+
+        /// <summary>A free port whose material lies in the terrain and is unlocked.</summary>
+        private static int FreePort(GameDriver game, out MaterialId material)
+        {
+            var freight = game.Miner.Elevator.Freight;
+            foreach (var candidate in new[] { MaterialId.Stone, MaterialId.Soil, MaterialId.IronOre })
+            {
+                int port = freight.Program.IndexOf(candidate) + 1;
+                if (port <= 0 || !freight.Unlocks.IsUnlocked(candidate) || game.Miner.Beams.PortProblem(null, port) != null) continue;
+                material = candidate;
+                return port;
+            }
+            material = MaterialId.None;
+            Assert.Fail("no free port for stone, soil or iron");
+            return 0;
+        }
+
+        /// <summary>Volume of a material that reached the elevator: container, cabin in flight and delivered.</summary>
+        private static long AtElevator(EarthFreight freight, MaterialId material) =>
+            freight.Container(material).Amount + freight.Delivered(material) + (freight.Flying == material ? freight.InFlight : 0);
+
+        /// <summary>E at the chain's hopper: the backpack's matching material goes in.</summary>
+        private static IEnumerator LoadHopper(GameDriver game, BeamLine line, Vector3 awayFrom)
+        {
+            var miner = game.Miner;
+            if (miner.Planner.Active != BuildChoice.None)
+            {
+                yield return game.Press(Key.Escape);
+                Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "Esc ends the preview");
+            }
+            var hopper = Object.FindObjectsByType<BeamHopper>(FindObjectsSortMode.None).FirstOrDefault(h => h.Line == line);
+            Assert.IsNotNull(hopper, "the chain's hopper stands in the scene");
+            yield return AimAt(game, hopper.GetComponent<Collider>(), hopper.transform.position - awayFrom, hopper.transform.position, 1.6f);
+            Assert.AreSame(line, miner.AimedHopper, $"the hopper is under the crosshair (sees {Seen(game)})");
+            yield return game.Press(Key.E);
+            yield return null;
+        }
+
+        private static long InChain(BeamLine line, MaterialId material) =>
+            line.Chain.Hopper.AmountOf(material) + line.Chain.LumpCount * BeamChain.Lump;
+
+        [UnityTest]
+        public IEnumerator Fn06_AHopperAndMastsFromTheBuildPlanCarryTheBackpackToTheElevatorPort()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            int port = FreePort(game, out var material);
+            Vector3 ring = beams.PortPoint(port);
+            int lines = beams.Lines.Count;
+            var before = BalanceProbe.Take(game);
+
+            // The hopper card starts the chain 30 m out, the mast card continues it; the last mast is aimed at the port.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, BeyondPort(miner, port, 30), ring);
+            Assert.AreEqual(lines + 1, beams.Lines.Count, "one chain more");
+            var line = beams.Active;
+            Assert.IsNotNull(line);
+            Assert.AreEqual(0, line.MastCount, "the first part is the hopper");
+            yield return ChooseBeam(game, "mast");
+            yield return MastsToPort(game, line, port);
+            Assert.GreaterOrEqual(line.MastCount, 2);
+
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, material, 5);
+            long arrived = AtElevator(freight, material);
+            yield return LoadHopper(game, line, ring);
+            Assert.AreEqual(0, miner.Inventory.AmountOf(material), "E at the hopper takes the backpack's material");
+            for (float end = Time.time + 60; Time.time < end && AtElevator(freight, material) - arrived < 5 * Unit;) yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(5 * Unit, AtElevator(freight, material) - arrived, $"all five cubic metres of {material} reached port {port}");
+            Assert.AreEqual(0, InChain(line, material), "nothing is left in the chain");
+            var after = BalanceProbe.Take(game);
+            Assert.AreEqual(5 * Unit, after.ExtractedSince(before, material));
+            after.AssertBalancedSince(before, game, "chain");
+            TestContext.WriteLine($"chain: hopper + {line.MastCount} masts to port {port}, 5 m³ {material} booked at the elevator");
+        }
+
+        [UnityTest]
+        public IEnumerator Fn07_ABufferFedByAChainFeedsASecondChainToThePortAndNothingIsLost()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            int port = FreePort(game, out var material);
+            Vector3 ring = beams.PortPoint(port);
+            var before = BalanceProbe.Take(game);
+
+            // The buffer store about 35 m beyond the port.
+            Vector3 site = BeyondPort(miner, port, 35);
+            Vector3 up = (site - miner.Planet.transform.position).normalized;
+            miner.Place(Station.CrewLocation.Planet, site + up * 1.2f, Quaternion.LookRotation(Vector3.ProjectOnPlane(ring - site, up).normalized, up));
+            yield return new WaitForSeconds(.4f);
+            var id = new Ref<int>();
+            yield return Build(game, "buffer", id);
+            var buffer = miner.Buildings.Ledger.Find(id.Value);
+            var endpoint = beams.FindEndpoint(id.Value);
+            var source = beams.Sources.FirstOrDefault(x => x.SourceId == id.Value);
+            Assert.IsNotNull(endpoint, "the buffer is a chain target");
+            Assert.IsNotNull(source, "the buffer feeds hoppers");
+            Vector3 inlet = GroundAt(miner, endpoint.InletPosition), outlet = GroundAt(miner, source.OutletPosition);
+            Vector3 away = -Flat(miner, inlet, ring).normalized;
+
+            // Chain 1: hopper behind the buffer, one mast within reach of the inlet.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, inlet + away * 13, inlet);
+            var feed = beams.Active;
+            yield return ChooseBeam(game, "mast");
+            yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
+            Assert.AreEqual(id.Value, feed.EndpointId, $"the mast beside the inlet feeds the buffer: {miner.BuildMessage}");
+
+            // 7 m³ in two loads (the hopper holds 6 m³).
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, material, 7);
+            for (int load = 0; load < 6 && miner.Inventory.AmountOf(material) > 0; load++)
+            {
+                yield return LoadHopper(game, feed, inlet);
+                yield return new WaitForSeconds(1.5f);
+            }
+            Assert.AreEqual(0, miner.Inventory.AmountOf(material), "the whole load went into the hopper");
+            for (float end = Time.time + 60; Time.time < end && buffer.Content.AmountOf(material) < 7 * Unit;) yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(7 * Unit, buffer.Content.AmountOf(material), "the buffer holds the 7 m³ that came through the chain");
+            Assert.AreEqual(0, InChain(feed, material));
+
+            // Chain 2: a hopper at the outlet, masts to the port. The buffer hands over by itself.
+            long arrived = AtElevator(freight, material);
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            var drain = beams.Active;
+            Assert.AreNotSame(feed, drain);
+            Assert.LessOrEqual(Vector3.Distance(beams.Orb(drain, 0), source.OutletPosition), source.SupplyRange,
+                "the second hopper stands in the outlet's range");
+            yield return ChooseBeam(game, "mast");
+            yield return MastsToPort(game, drain, port);
+            if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
+            bool between = false;
+            for (float end = Time.time + 90; Time.time < end && AtElevator(freight, material) - arrived < 7 * Unit;)
+            {
+                long stored = buffer.Content.AmountOf(material), there = AtElevator(freight, material) - arrived;
+                // Rest = inflow − outflow: what left the buffer is in the chain or at the elevator, nothing twice.
+                Assert.AreEqual(7 * Unit, stored + InChain(drain, material) + there, "buffer + chain + elevator stays 7 m³");
+                between |= stored > 0 && stored < 7 * Unit;
+                yield return null;
+            }
+            Assert.AreEqual(7 * Unit, AtElevator(freight, material) - arrived, "all 7 m³ reached the port through the outlet");
+            Assert.AreEqual(0, buffer.Content.AmountOf(material), "the buffer is empty");
+            Assert.IsTrue(between, "the buffer was seen partly emptied on the way");
+            var after = BalanceProbe.Take(game);
+            Assert.AreEqual(7 * Unit, after.ExtractedSince(before, material));
+            after.AssertBalancedSince(before, game, "buffer chains");
+            TestContext.WriteLine($"buffer: 7 m³ {material} in through a chain, out through {drain.MastCount} masts to port {port}");
+        }
+
+        [UnityTest]
+        public IEnumerator Fn08_ASorterFedByAChainPutsTwoMaterialsIntoTheirContainers()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            int reserve = 0;
+            for (int p = 1; p <= beams.PortCount && reserve == 0; p++)
+                if (beams.PortMaterial(p) == MaterialId.None) reserve = p;
+            Assert.Greater(reserve, 0, "a reserve port for the sorter");
+            Vector3 ring = beams.PortPoint(reserve);
+            var before = BalanceProbe.Take(game);
+
+            // The sorter couples to a reserve port within 10 m of its inlet: sites beyond the port are tried from near to far.
+            var id = new Ref<int>();
+            var refused = new Ref<string>();
+            Building sorter = null;
+            // The base zone is protected: the first free ground beyond the port is searched, the sorter goes right behind it.
+            float edge = 0;
+            while (edge < 40 && miner.IsProtected(BeyondPort(miner, reserve, edge) - miner.Elevator.transform.up * .3f)) edge += .5f;
+            Vector3 free = BeyondPort(miner, reserve, edge);
+            string where = $"base zone ends {edge:F1} m beyond the port, ring {Vector3.Distance(free, ring):F1} m from there, " +
+                $"coupling range {Mathf.Max(SorterRules.CouplingRange, beams.PortRange):F0} m";
+            foreach (float distance in new[] { 2.5f, 4f, 6f, 8f })
+            {
+                yield return BuildAt(game, "sorter", BeyondPort(miner, reserve, edge + distance), ring, id, refused);
+                if (id.Value == 0) continue;
+                sorter = miner.Buildings.Ledger.Find(id.Value);
+                // Sorters are coupled in a slow tick.
+                for (float end = Time.time + 3; Time.time < end && sorter.Link == 0;) yield return null;
+                if (sorter.Link > 0) break;
+                Assert.IsTrue(miner.Buildings.TryRemove(id.Value), "an uncoupled sorter is taken away again");
+                sorter = null;
+                yield return null;
+            }
+            Assert.IsNotNull(sorter, $"a sorter site that couples to reserve port {reserve}: {refused.Value} ({where})");
+            var endpoint = beams.FindEndpoint(id.Value);
+            Assert.IsNotNull(endpoint);
+            Assert.Greater(sorter.Link, 0, "the sorter is coupled to a reserve port");
+
+            Vector3 inlet = GroundAt(miner, endpoint.InletPosition);
+            Vector3 away = -Flat(miner, inlet, ring).normalized;
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, inlet + away * 13, inlet);
+            var line = beams.Active;
+            yield return ChooseBeam(game, "mast");
+            yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
+            Assert.AreEqual(id.Value, line.EndpointId, $"the mast beside the sorter feeds it: {miner.BuildMessage}");
+
+            MaterialId first = MaterialId.Stone, second = MaterialId.Soil;
+            Assert.IsTrue(endpoint.Takes(first) && endpoint.Takes(second), "the sorter takes stone and soil");
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, first, 3);
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, second, 2);
+            long stone = AtElevator(freight, first), soil = AtElevator(freight, second);
+            yield return LoadHopper(game, line, inlet);
+            Assert.AreEqual(0, miner.Inventory.AmountOf(first) + miner.Inventory.AmountOf(second), "both materials went into the hopper");
+            for (float end = Time.time + 60; Time.time < end &&
+                 (AtElevator(freight, first) - stone < 3 * Unit || AtElevator(freight, second) - soil < 2 * Unit);) yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(3 * Unit, AtElevator(freight, first) - stone, "3 m³ stone in the stone container");
+            Assert.AreEqual(2 * Unit, AtElevator(freight, second) - soil, "2 m³ soil in the soil container");
+            Assert.AreEqual(0, line.Chain.LumpCount);
+            var after = BalanceProbe.Take(game);
+            after.AssertBalancedSince(before, game, "sorter chain");
+            TestContext.WriteLine($"sorter: coupled to reserve port {sorter.Link}; 3 m³ stone and 2 m³ soil sorted into their containers");
+        }
+
+        // ------------------------------------------------------------------ demolish mode: chain parts and robots
+
+        [UnityTest]
+        public IEnumerator Fn10_TheDemolishModeRemovesMastHopperAndRobotOnceEachWithTheirRefunds()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            int port = FreePort(game, out _);
+            Vector3 ring = beams.PortPoint(port);
+            int lines = beams.Lines.Count;
+            int cells = RemovedCells(game);
+
+            // A hopper with one mast (not connected) and a robot, all from the build plan.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, BeyondPort(miner, port, 30), ring);
+            var line = beams.Active;
+            yield return ChooseBeam(game, "mast");
+            yield return PlaceBeamPart(game, BeyondPort(miner, port, 23), ring);
+            Assert.AreEqual(1, line.MastCount);
+            Vector3 mastFoot = beams.LastFoot;
+            int Robots() => miner.RobotCount(RobotFleet.Drill) + miner.RobotCount(RobotFleet.Precision);
+            int robots = Robots(), drills = miner.RobotCount(RobotFleet.Drill);
+            yield return Build(game, "robot", null, 4, Robots);
+            Assert.AreEqual(robots + 1, Robots());
+            RobotFleet fleet = miner.RobotCount(RobotFleet.Drill) > drills ? RobotFleet.Drill : RobotFleet.Precision;
+            Transform body = fleet == RobotFleet.Drill
+                ? Object.FindFirstObjectByType<Machines.DrillRobotMarker>().transform
+                : miner.FleetOf(fleet).Body(miner.RobotCount(fleet) - 1);
+            long credits = freight.Credits;
+
+            // N on foot starts the mode.
+            yield return game.Press(Key.N);
+            Assert.IsTrue(miner.Demolishing, "N starts the demolish mode");
+            var hopper = Object.FindObjectsByType<BeamHopper>(FindObjectsSortMode.None).First(h => h.Line == line);
+            var hopperBody = hopper.GetComponent<Collider>();
+
+            // The hopper still carries a mast: named with the lock, a click keeps it.
+            yield return AimAt(game, hopperBody, hopper.transform.position - ring, hopper.transform.position, 1.6f);
+            var aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.BeamNode, aim.Kind, $"the hopper is the target (sees {Seen(game)})");
+            Assert.AreEqual(0, aim.Node);
+            Assert.IsFalse(aim.Allowed, "a hopper with masts is locked");
+            Assert.AreEqual(DemolishRules.RemoveMastsFirstKey, aim.LockReason);
+            yield return game.PressMouse(MouseButton.Left);
+            yield return null;
+            Assert.AreEqual(2, line.NodeCount, "the locked hopper stays");
+            Assert.AreEqual(credits, freight.Credits, "nothing refunded");
+
+            // The mast: marked, removed with one click and one refund; a second click removes nothing.
+            Vector3 up = (mastFoot - miner.Planet.transform.position).normalized;
+            Vector3 side = Vector3.Cross(up, Flat(miner, mastFoot, ring).normalized);
+            // Aiming at its foot on the ground names it ...
+            yield return AimAtPoint(game, GroundAt(miner, mastFoot + side * 2.4f) + up * 1.2f, mastFoot);
+            aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.BeamNode, aim.Kind, $"the mast's foot is the target (sees {Seen(game)})");
+            Assert.AreEqual(1, aim.Node);
+            // ... and so does the crosshair on the pole (the mast has no collider; the ground behind it is metres away).
+            yield return AimAtPoint(game, GroundAt(miner, mastFoot + side * 2.4f) + up * 1.2f, mastFoot + up * 1.8f);
+            aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.BeamNode, aim.Kind, $"the mast's pole is the target (sees {Seen(game)})");
+            yield return GameDriver.Evidence("abbau_mast_markiert", .3f);
+            Assert.AreEqual(1, aim.Node);
+            Assert.IsTrue(aim.Allowed);
+            int mastRefund = aim.Refund;
+            Assert.Greater(mastRefund, 0);
+            Assert.IsNotNull(miner.DemolishMarked, "the mast is marked");
+            yield return game.PressMouse(MouseButton.Left);
+            yield return null;
+            Assert.AreEqual(0, line.MastCount, "the mast is gone");
+            Assert.AreEqual(credits + mastRefund, freight.Credits, "its price is back");
+            yield return game.PressMouse(MouseButton.Left);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(1, line.NodeCount, "the second click removed nothing");
+            Assert.AreEqual(credits + mastRefund, freight.Credits);
+            Assert.IsTrue(miner.Demolishing, "the mode stays on");
+
+            // Now the hopper is free (the chain's scene objects were rebuilt without the mast).
+            hopper = Object.FindObjectsByType<BeamHopper>(FindObjectsSortMode.None).First(h => h.Line == line);
+            hopperBody = hopper.GetComponent<Collider>();
+            yield return AimAt(game, hopperBody, hopper.transform.position - ring, hopper.transform.position, 1.6f);
+            aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.BeamNode, aim.Kind, $"the hopper again (sees {Seen(game)})");
+            Assert.IsTrue(aim.Allowed, "without masts the hopper can go");
+            int hopperRefund = aim.Refund;
+            Assert.Greater(hopperRefund, 0);
+            yield return game.PressMouse(MouseButton.Left);
+            yield return null;
+            Assert.AreEqual(lines, beams.Lines.Count, "the chain is gone");
+            Assert.AreEqual(credits + mastRefund + hopperRefund, freight.Credits);
+
+            // The robot: two triggers in one frame remove exactly one.
+            yield return AimAtRobot(game, body);
+            aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.Robot, aim.Kind, $"the robot is the target (sees {Seen(game)})");
+            Assert.IsTrue(aim.Allowed);
+            int robotRefund = aim.Refund;
+            Assert.Greater(robotRefund, 0);
+            Assert.IsTrue(miner.DemolishAimed(), "removed");
+            Assert.IsFalse(miner.DemolishAimed(), "the second trigger of the same frame does nothing");
+            Assert.AreEqual(robots, Robots(), "exactly one robot less");
+            Assert.AreEqual(credits + mastRefund + hopperRefund + robotRefund, freight.Credits, "one refund each");
+
+            // RMB ends the mode.
+            yield return game.PressMouse(MouseButton.Right);
+            yield return null;
+            Assert.IsFalse(miner.Demolishing, "RMB ends the mode");
+            Assert.AreEqual(cells, RemovedCells(game), "no terrain was touched");
+            TestContext.WriteLine($"demolish: mast +{mastRefund} Cr, hopper +{hopperRefund} Cr, robot ({fleet}) +{robotRefund} Cr");
+        }
+
+        // ------------------------------------------------------------------ drone hangar
+
+        [UnityTest]
+        public IEnumerator Fn09_TheDroneHangarSalvagesAFreeCutBlockOf27CubicMetres()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game, "end");
+            var miner = game.Miner;
+            var planet = miner.Planet;
+            var frame = planet.transform;
+            var freight = miner.Elevator.Freight;
+            miner.Inventory.Resize(5000 * Unit);
+            var before = BalanceProbe.Take(game);
+
+            var id = new Ref<int>();
+            yield return Build(game, "hangar", id);
+            var root = miner.Buildings.RootOf(id.Value);
+            Assert.IsNotNull(miner.Drones, "the drone fleet runs");
+            yield return game.EvidenceOfBuilding("modell_hangar", root);
+
+            // A 3 × 3 × 3 m block 45 m from the hangar, 5 m under the surface: everything around it is dug away.
+            Vector3 home = frame.InverseTransformPoint(root.position);
+            Vector3 n = (home + Vector3.Cross(home.normalized, Vector3.right).normalized * 45).normalized;
+            Vector3Int centre = Vector3Int.FloorToInt(n * (planet.Earth.SurfaceRadius(n) - 5));
+            Vector3 middle = (Vector3)centre + Vector3.one * .5f;
+            Vector3 world = frame.TransformPoint(middle);
+            planet.EnsureLoadedAround(world, 32);
+            yield return new WaitForSeconds(1);
+            var block = new HashSet<Vector3Int>();
+            for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+            for (int z = -1; z <= 1; z++)
+                block.Add(centre + new Vector3Int(x, y, z));
+            foreach (var cell in block)
+            {
+                Assert.IsFalse(planet.Data.IsRemoved(cell), "the block is untouched terrain");
+                Assert.AreNotEqual(MaterialId.None, planet.Data.MaterialAt(cell), "the block is solid");
+                Assert.IsFalse(miner.IsFoundation(cell));
+            }
+            int cut = 0;
+            using (planet.Batch())
+            {
+                for (int x = -12; x <= 12; x++)
+                for (int y = -12; y <= 12; y++)
+                for (int z = -12; z <= 12; z++)
+                {
+                    var cell = centre + new Vector3Int(x, y, z);
+                    if (block.Contains(cell)) continue;
+                    Vector3 d = new Vector3(x, y, z);
+                    float height = Vector3.Dot(d, n);
+                    if (height < -4.6f || (d - n * height).magnitude > 4.6f || miner.IsFoundation(cell)) continue;
+                    if (planet.TryMine(miner.Inventory, cell, out _)) cut++;
+                }
+            }
+            Assert.Greater(cut, 200, "the pit around the block was dug");
+            Assert.IsTrue(block.All(c => !planet.Data.IsRemoved(c)), "the block still stands");
+            // The player waits at the hangar; only the drones work.
+            miner.Place(Station.CrewLocation.Planet, root.position + root.forward * 4 + root.up * 1.2f, Quaternion.LookRotation(-root.forward, root.up));
+            yield return new WaitForSeconds(.5f);
+            long pack = miner.Inventory.Amount, elevator = freight.AtDock + freight.InFlight + freight.TotalDelivered;
+            int cells = RemovedCells(game);
+
+            bool droneSeen = false;
+            for (float end = Time.time + 120; Time.time < end && block.Any(c => !planet.Data.IsRemoved(c));)
+            {
+                if (!droneSeen)
+                    foreach (var body in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                        if (body.name.StartsWith("Drohne:" + id.Value + ":") && body.gameObject.activeInHierarchy &&
+                            Vector3.Distance(body.position, world) < 12) { droneSeen = true; break; }
+                yield return new WaitForSeconds(.5f);
+            }
+            string status = miner.Drones.HangarStatus(id.Value);
+            Assert.IsTrue(block.All(c => planet.Data.IsRemoved(c)), $"the drones took the whole block ({block.Count(c => planet.Data.IsRemoved(c))} of 27): {status}");
+            Assert.IsTrue(droneSeen, "a drone of this hangar worked at the block");
+            Assert.AreEqual(27, RemovedCells(game) - cells, "exactly the 27 cells of the block were removed");
+            // The drone buffers hand over to the elevator.
+            long Held()
+            {
+                long held = 0;
+                foreach (var spec in freight.Program.Materials) held += miner.Drones.Holding(spec.Id);
+                return held;
+            }
+            for (float end = Time.time + 60; Time.time < end && Held() > 0;) yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(0, Held(), $"the drone buffers are empty: {miner.Drones.HangarStatus(id.Value)}");
+            long arrived = freight.AtDock + freight.InFlight + freight.TotalDelivered - elevator;
+            long fromPack = pack - miner.Inventory.Amount;
+            Assert.GreaterOrEqual(fromPack, 0, "drones never fill the backpack");
+            Assert.AreEqual(27 * Unit, arrived - fromPack, "the elevator took the block's 27 m³ from the drones");
+            var after = BalanceProbe.Take(game);
+            Assert.AreEqual(cut + 27, after.Cells - before.Cells);
+            after.AssertBalancedSince(before, game, "hangar");
+            TestContext.WriteLine($"hangar: block of 27 m³ salvaged, {arrived / Unit} m³ arrived at the elevator ({fromPack / Unit} m³ of them from the backpack uplink)");
+        }
+
+        private static IEnumerator ToBasePad(GameDriver game)
+        {
+            var pad = game.Miner.BasePad.transform;
+            game.Miner.Place(Station.CrewLocation.Planet, pad.position + pad.up * 1.15f, pad.rotation);
+            yield return new WaitForSeconds(.5f);
+            Assert.IsTrue(game.Miner.BasePad.Contains(game.Miner.transform.position) || game.Miner.BasePad.Contains(game.Player.transform.position),
+                "standing on the base teleporter");
+        }
+    }
+}

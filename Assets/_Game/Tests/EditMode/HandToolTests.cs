@@ -667,7 +667,7 @@ namespace PlanetHarvest.Tests
             long baseline = ExpeditionSnapshot.MigrateMinerFromV16(new MinerSnapshot(), null);
             long credits = old.freight.credits;
             old.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(18, old.version);
+            Assert.AreEqual(19, old.version);
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
             CollectionAssert.AreEqual(new int[12], old.host.toolLevels);
             Assert.AreEqual(expected + 2 * baseline, old.migrationRefund);
@@ -733,7 +733,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(12, Consumables.DynamitePrice);
             Assert.AreEqual(3, Consumables.RequiredContracts(ConsumableKind.Dynamite));
             var entries = new List<HotbarEntry>();
-            Hotbar.Compose(new MiningTools(), stock, false, false, false, entries);
+            Hotbar.ComposeFixed(new MiningTools(), stock, false, null, entries);
             Assert.IsFalse(entries.Any(e => e.Kind == HotbarKind.Consumable), "no tile without sticks");
             for (int contracts = 0; contracts < 3; contracts++)
             {
@@ -748,7 +748,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(stock.TryBuy(ConsumableKind.Dynamite, wallet, true));
             Assert.AreEqual(Consumables.BundleSize, stock.Count(ConsumableKind.Dynamite));
             Assert.AreEqual(500 - Consumables.BundleSize * 12, wallet.Credits);
-            Hotbar.Compose(new MiningTools(), stock, false, false, false, entries);
+            Hotbar.ComposeFixed(new MiningTools(), stock, false, null, entries);
             Assert.IsTrue(entries.Any(e => e.Kind == HotbarKind.Consumable));
         }
 

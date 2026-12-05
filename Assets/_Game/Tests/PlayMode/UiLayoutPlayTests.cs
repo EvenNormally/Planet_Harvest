@@ -25,15 +25,21 @@ namespace PlanetHarvest.Tests
     {
         private static readonly Vector2Int[] Resolutions =
         {
-            new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440), new Vector2Int(3440, 1440), new Vector2Int(1920, 1200)
+            new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440), new Vector2Int(3440, 1440), new Vector2Int(1920, 1200),
+            // Small laptop screen of the build plan order (plan §2: the 1180 × 700 sheet must fit 1361 × 804).
+            new Vector2Int(1361, 804)
         };
         private static readonly float[] Scales = { .75f, 1, 1.5f };
 
         private enum Screen
         {
             Hud, Pause, Settings, Inventory, BankTools, BankUpgrades, BankGarage, Title, Ending,
-            InventoryOres, InventoryLiquid, InventoryTools, InventoryUpgrades, InventoryBlueprints, Shipping
+            InventoryOres, InventoryLiquid, InventoryTools, InventoryUpgrades, InventoryBlueprints, Shipping,
+            // Build plan: logistics cards with the detail view (beam licence upgrade), construction kit, hotbar overlay.
+            BuildPlan, BuildPlanConstruction, BuildPlanHotbar
         }
+
+        private static bool IsBuildPlan(Screen screen) => screen >= Screen.BuildPlan && screen <= Screen.BuildPlanHotbar;
 
         /// <summary>Unlocked materials per pass: start (2), mid game (6), everything (12) with a full backpack.</summary>
         private static readonly int[] Unlocked = { 2, 6, 12 };
@@ -112,6 +118,22 @@ namespace PlanetHarvest.Tests
                                 inventory.ShowFilter(screen == Screen.InventoryOres ? ResourceFilter.Ores
                                     : screen == Screen.InventoryLiquid ? ResourceFilter.Liquid : ResourceFilter.All);
                             }
+                            if (IsBuildPlan(screen))
+                            {
+                                // The panel opens in its own Update; then pick the category (and the overlay).
+                                yield return null;
+                                var builds = hud.Builds;
+                                Assert.IsTrue(builds.Open, "build plan open");
+                                builds.ShowCategory(screen == Screen.BuildPlanConstruction ? (int)Buildings.BuildingCategory.Construction
+                                    : (int)Buildings.BuildingCategory.Logistics);
+                                if (screen == Screen.BuildPlan) Assert.IsTrue(BuildCardOf(root, builds, BuildPanel.LicenceId), "licence card");
+                                if (screen == Screen.BuildPlanHotbar)
+                                {
+                                    // The overlay belongs to a placeable card (the licence card remembered above is not one).
+                                    Assert.IsTrue(BuildCardOf(root, builds, "hopper"), "hopper card");
+                                    Assert.IsTrue(builds.OpenHotbarOverlay(), "hotbar overlay");
+                                }
+                            }
                             // A long status message in the toast area must fit between the HUD columns.
                             if (screen == Screen.Hud) mining.Notify(Localization.Format("msg.vehicleParked", "HoverHauler") + " · " +
                                 Localization.Text("msg.dismountFirst"));
@@ -172,8 +194,21 @@ namespace PlanetHarvest.Tests
             Screen.BankTools or Screen.BankUpgrades or Screen.BankGarage => FieldMenu.Workshop,
             Screen.Title => FieldMenu.Title,
             Screen.Ending => FieldMenu.Ending,
+            Screen.BuildPlan or Screen.BuildPlanConstruction or Screen.BuildPlanHotbar => FieldMenu.Build,
             _ => FieldMenu.Closed
         };
+
+        /// <summary>Selects a card of the shown category by clicking it (the detail view then shows that card).</summary>
+        private static bool BuildCardOf(RectTransform root, BuildPanel panel, string id)
+        {
+            foreach (var button in root.GetComponentsInChildren<Button>())
+                if (button.name == BuildPanel.EntryPrefix + id)
+                {
+                    button.onClick.Invoke();
+                    return panel.SelectedId == id;
+                }
+            return false;
+        }
 
         private static TextMeshProUGUI FindLabel(RectTransform root, string panel)
         {

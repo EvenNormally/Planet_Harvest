@@ -3,13 +3,19 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using PlanetHarvest.Buildings;
+using PlanetHarvest.Construction;
 using PlanetHarvest.Core;
+using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Player;
 using PlanetHarvest.Vehicles;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace PlanetHarvest.Tests
@@ -22,11 +28,9 @@ namespace PlanetHarvest.Tests
         private static readonly string[] Ids =
             { "hopper", "robot", "pump", "teleporter", "elevatorBase", "workshop", "sorter", "buffer", "pumphub", "survey" };
 
+        /// <summary>V opens the build plan anywhere on foot on the planet, whatever is in hand (ENTSCHEIDUNGEN.md #174).</summary>
         private static IEnumerator OpenPanel(GameDriver game)
         {
-            int slot = game.Miner.Equipment.IndexOf(HotbarEntry.BuildTool);
-            game.Miner.UseHotbar(slot);
-            yield return null;
             yield return game.Press(Key.V);
             GameDriver.Require("Baupanel");
         }
@@ -68,49 +72,104 @@ namespace PlanetHarvest.Tests
             Assert.Fail($"no valid site found for {game.Miner.Planner.Active}: {game.Miner.Planner.Status}");
         }
 
+        /// <summary>V → category of the entry → card → "Platzieren" (plan §2), then aim and confirm.</summary>
         private static IEnumerator Build(GameDriver game, string id)
         {
             yield return OpenPanel(game);
-            GameDriver.Click("BuildEntry:" + id);
+            GameDriver.ChooseBuild(id);
             yield return null;
-            Assert.AreNotEqual(BuildChoice.None, game.Miner.Planner.Active, id + ": preview after selecting");
+            Assert.AreNotEqual(BuildChoice.None, game.Miner.Planner.Active, id + ": preview after Platzieren");
             yield return AimAndBuild(game);
             GameDriver.Require("Gebäude:" + id);
         }
 
+        private static readonly string[] CategoryIds = { "logistics", "vehicles", "robots", "resources", "base", "construction" };
+
+        private static GameObject Details(GameObject panel)
+        {
+            var detail = GameDriver.Child(panel, UI.BuildPanel.DetailName);
+            Assert.IsNotNull(detail, "Detailansicht fehlt");
+            return detail;
+        }
+
         [UnityTest]
-        public IEnumerator Pnl01_ThePanelListsEveryBuildingWithPurposeCostUnlockAndBalanceAndBrowsingCostsNothing()
+        public IEnumerator Pnl01_CategoriesShowOnlyTheirCardsAndEveryCardShowsNameCostUnlockAndStatusForFree()
         {
             using var game = new GameDriver();
             yield return game.Load();
             long credits = game.Miner.Elevator.Freight.Credits;
             yield return OpenPanel(game);
             var panel = GameDriver.Require("Baupanel");
-            GameDriver.TextOf(panel, "Guthaben");
+            Assert.IsNotEmpty(GameDriver.TextOf(panel, "Guthaben"));
+            GameDriver.Require("Abbauen");
+            foreach (var category in CategoryIds) GameDriver.Require("BuildCategory:" + category);
+            var all = BuildingCatalog.Entries.Select(e => e.Id).Append(UI.BuildPanel.LicenceId)
+                .Concat(ConstructionCatalog.Entries.Select(m => m.Id)).ToArray();
+            for (int c = 0; c < CategoryIds.Length; c++)
+            {
+                GameDriver.Click("BuildCategory:" + CategoryIds[c]);
+                yield return null;
+                Assert.AreEqual(c, GameDriver.BuildPanel.ActiveCategory, CategoryIds[c]);
+                yield return GameDriver.Evidence("panel_spielbeginn_" + (c + 1) + "_" + CategoryIds[c], .2f);
+                int shown = 0;
+                foreach (var id in all)
+                {
+                    var card = GameDriver.Find("BuildEntry:" + id);
+                    bool mine = UI.BuildPanel.CategoryOf(id) == c;
+                    Assert.AreEqual(mine, card != null, $"{id} in {CategoryIds[c]}");
+                    if (!mine) continue;
+                    shown++;
+                    foreach (var child in new[] { "Name", "Kosten", "Freischaltung", "Status" })
+                        Assert.IsNotEmpty(GameDriver.TextOf(card, child), $"{id}: {child}");
+                    Assert.IsNotNull(GameDriver.Child(card, "Bild").GetComponent<Image>().sprite, id + ": picture");
+                }
+                Assert.Greater(shown, 0, CategoryIds[c]);
+            }
+            // Selecting a card fills the detail view and never starts a preview or costs anything.
             foreach (var id in Ids)
             {
-                var entry = GameDriver.Require("BuildEntry:" + id);
-                foreach (var child in new[] { "Zweck", "Kosten", "Freischaltung" })
-                    Assert.IsNotEmpty(GameDriver.TextOf(entry, child), $"{id}: {child}");
-                GameDriver.Click("BuildEntry:" + id);
+                var card = GameDriver.SelectBuild(id);
                 yield return null;
-                if (GameDriver.Find("Baupanel") == null) yield return OpenPanel(game);
+                Assert.IsNotNull(GameDriver.Find("Baupanel"), id + ": a click only selects");
+                Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active, id);
+                Assert.AreEqual(id, GameDriver.BuildPanel.SelectedId);
+                var detail = Details(panel);
+                Assert.AreEqual(GameDriver.TextOf(card, "Name"), GameDriver.TextOf(detail, "Name"), id);
+                foreach (var child in new[] { "Zweck", "Kosten", "Freischaltung", "Stellfläche" })
+                    Assert.IsNotEmpty(GameDriver.TextOf(detail, child), $"{id}: detail {child}");
             }
+            // The beam licence is a logistics card with its upgrade; the elevator is display only.
+            GameDriver.SelectBuild(UI.BuildPanel.LicenceId);
+            yield return null;
+            GameDriver.Require("BuildingUpgrade:beam");
+            GameDriver.SelectBuild("elevatorBase");
+            yield return null;
+            Assert.IsFalse(GameDriver.Require("Platzieren").GetComponent<Button>().interactable, "display only");
+            Assert.IsFalse(GameDriver.Require("HotbarZuweisen").GetComponent<Button>().interactable, "display only");
             yield return game.Press(Key.Escape);
             Assert.IsNull(GameDriver.Find("Baupanel"), "Esc closes");
             Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits);
+            // The last category and card are remembered while the game runs.
+            yield return OpenPanel(game);
+            Assert.AreEqual((int)BuildingCategory.Base, GameDriver.BuildPanel.ActiveCategory);
+            Assert.AreEqual("elevatorBase", GameDriver.BuildPanel.SelectedId);
+            yield return game.Press(Key.Escape);
         }
 
         [UnityTest]
-        public IEnumerator Pnl02_SelectRotateCancelAndReturnToTheDrill()
+        public IEnumerator Pnl02_SelectThenEnterPlacesRotateCancelAndReturnToTheDrill()
         {
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
             long credits = game.Miner.Elevator.Freight.Credits;
             yield return OpenPanel(game);
-            GameDriver.Click("BuildEntry:robot");
+            GameDriver.SelectBuild("robot");
             yield return null;
+            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active, "a click only selects");
+            Assert.AreEqual("robot", GameDriver.BuildPanel.SelectedId);
+            yield return game.Press(Key.Enter);
+            Assert.IsNull(GameDriver.Find("Baupanel"), "Enter places and closes the panel");
             Assert.AreEqual(BuildChoice.Robot, game.Miner.Planner.Active);
             float yaw = game.Miner.Planner.Yaw;
             yield return game.Press(Key.R);
@@ -124,19 +183,129 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Pnl03_ConfirmingByKeyBuildsExactlyOneUsableBuildingAndChargesOnce()
+        public IEnumerator Pnl03_ADoubleClickPlacesAndConfirmingBuildsExactlyOneAndChargesOnce()
         {
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
             long credits = game.Miner.Elevator.Freight.Credits;
             yield return OpenPanel(game);
+            GameDriver.SelectBuild("robot");
+            yield return null;
+            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active, "first click selects");
+            // Second click on the same card within BuildPanel.DoubleClickSeconds.
             GameDriver.Click("BuildEntry:robot");
             yield return null;
+            Assert.AreEqual(BuildChoice.Robot, game.Miner.Planner.Active, "double click places");
+            Assert.IsNull(GameDriver.Find("Baupanel"));
+            Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits, "choosing is free");
             yield return AimAndBuild(game);
             Assert.IsTrue(game.Miner.Robot.Robot.Placed);
             Assert.AreEqual(credits - game.Miner.Robot.Settings.Price, game.Miner.Elevator.Freight.Credits);
             Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active);
+        }
+
+        [UnityTest]
+        public IEnumerator Pnl04_TheHotbarOverlayPinsAnEntryShowsItsTileAndRemovesIt()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            long credits = game.Miner.Elevator.Freight.Credits;
+            const int slot = 8; // key 9
+            yield return OpenPanel(game);
+            var panel = GameDriver.Require("Baupanel");
+            GameDriver.SelectBuild("buffer");
+            yield return null;
+            yield return GameDriver.Evidence("panel_karte_pufferlager_gewaehlt", .2f);
+            GameDriver.Click("HotbarZuweisen");
+            yield return null;
+            var overlay = GameDriver.Require("HotbarZuweisung");
+            yield return GameDriver.Evidence("panel_hotbar_zuweisen", .2f);
+            Assert.IsFalse(Details(panel).activeInHierarchy, "the overlay replaces the detail view");
+            Assert.IsTrue(GameDriver.BuildPanel.Modal);
+            for (int i = 0; i < Player.Hotbar.MaxSlots; i++) GameDriver.Require("HotbarSlot:" + i);
+            // The build plan slot is locked and names why.
+            GameDriver.Click("HotbarSlot:" + Player.Hotbar.BuildPlanSlot);
+            yield return null;
+            Assert.IsNull(game.Miner.Pins.Get(Player.Hotbar.BuildPlanSlot));
+            Assert.AreEqual(UI.Localization.Text("hotbar.slotReserved"), GameDriver.TextOf(overlay, "Hinweis"));
+            // Assign to slot 9 (index 8): the hotbar shows the pinned entry there.
+            GameDriver.Click("HotbarSlot:" + slot);
+            yield return null;
+            Assert.AreEqual("buffer", game.Miner.Pins.Get(slot));
+            var entry = game.Miner.Equipment.Entries[slot];
+            Assert.AreEqual(Player.HotbarKind.Pin, entry.Kind);
+            Assert.AreEqual("buffer", entry.Pin);
+            string caption = UI.HotbarView.PinCaption("buffer");
+            Assert.AreEqual(caption, GameDriver.TextOf(GameDriver.Require("HotbarSlot:" + slot), "Inhalt"));
+            // Esc only leaves the overlay (EarthMining asks BuildPanel.Modal), a second Esc closes the panel.
+            yield return game.Press(Key.Escape);
+            Assert.IsNotNull(GameDriver.Find("Baupanel"), "Esc in the overlay keeps the build plan open");
+            Assert.IsTrue(Details(panel).activeInHierarchy, "back to the detail view");
+            Assert.IsFalse(GameDriver.BuildPanel.HotbarOverlayOpen);
+            yield return game.Press(Key.Escape);
+            Assert.IsNull(GameDriver.Find("Baupanel"));
+            yield return null;
+            // The HUD hotbar shows the pinned entry on its tile.
+            var bars = Object.FindObjectsByType<UI.HotbarView>(FindObjectsSortMode.None).Where(v => v.isActiveAndEnabled).ToArray();
+            Assert.IsNotEmpty(bars, "a hotbar is on screen");
+            foreach (var bar in bars)
+                Assert.IsTrue(bar.transform.GetChild(slot).GetComponentsInChildren<TextMeshProUGUI>(true).Any(t => t.text == caption),
+                    "the hotbar tile shows the pin");
+            // Remove it again through the overlay.
+            yield return OpenPanel(game);
+            Assert.AreEqual("buffer", GameDriver.BuildPanel.SelectedId, "the last card is remembered");
+            GameDriver.Click("HotbarZuweisen");
+            yield return null;
+            GameDriver.Click("HotbarEntfernen");
+            yield return null;
+            Assert.IsNull(game.Miner.Pins.Get(slot));
+            Assert.AreEqual(-1, game.Miner.Pins.SlotOf("buffer"));
+            Assert.AreNotEqual(Player.HotbarKind.Pin, game.Miner.Equipment.Entries[slot].Kind);
+            GameDriver.Click("HotbarZurück");
+            yield return null;
+            Assert.IsTrue(Details(panel).activeInHierarchy, "back to the detail view");
+            yield return game.Press(Key.Escape);
+            Assert.IsNull(GameDriver.Find("Baupanel"));
+            Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits, "pinning is free");
+            // A display-only entry cannot be pinned.
+            yield return OpenPanel(game);
+            GameDriver.SelectBuild("elevatorBase");
+            yield return null;
+            GameDriver.Click("HotbarZuweisen");
+            yield return null;
+            Assert.IsNull(GameDriver.Find("HotbarZuweisung"));
+        }
+
+        [UnityTest]
+        public IEnumerator Pnl05_TheConstructionCategoryListsTheEightPartsWithPicturePriceAndNumbers()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return OpenPanel(game);
+            var panel = GameDriver.Require("Baupanel");
+            GameDriver.Click("BuildCategory:construction");
+            yield return null;
+            Assert.AreEqual(8, ConstructionCatalog.Entries.Count);
+            foreach (var module in ConstructionCatalog.Entries)
+            {
+                var card = GameDriver.Require("BuildEntry:" + module.Id);
+                Assert.AreEqual(UI.Localization.Text(module.NameKey), GameDriver.TextOf(card, "Name"), module.Id);
+                Assert.AreEqual(module.Price, GameDriver.NumberIn(GameDriver.TextOf(card, "Kosten")), module.Id + ": price");
+                Assert.IsNotEmpty(GameDriver.TextOf(card, "Freischaltung"), module.Id);
+                Assert.IsNotNull(GameDriver.Child(card, "Bild").GetComponent<Image>().sprite, module.Id + ": picture");
+                var numbers = card.GetComponentsInChildren<Transform>().Where(t => t.name == "Wert").ToArray();
+                Assert.IsNotEmpty(numbers, module.Id + ": at least one number");
+                foreach (var number in numbers) Assert.IsNotEmpty(GameDriver.TextOf(number.gameObject, "Zahl"), module.Id);
+                GameDriver.Click("BuildEntry:" + module.Id);
+                yield return null;
+                var detail = Details(panel);
+                Assert.AreEqual(UI.Localization.Text(module.PurposeKey), GameDriver.TextOf(detail, "Zweck"), module.Id);
+                Assert.IsNotEmpty(GameDriver.TextOf(detail, "Stellfläche"), module.Id);
+            }
+            Assert.IsNull(GameDriver.Find("BuildEntry:hopper"), "only the active category is shown");
+            yield return game.Press(Key.Escape);
         }
 
         [UnityTest]
@@ -150,6 +319,7 @@ namespace PlanetHarvest.Tests
             yield return Build(game, id);
             Assert.Less(game.Miner.Elevator.Freight.Credits, credits, "building costs credits");
             Vector3 position = GameDriver.Require("Gebäude:" + id).transform.position;
+            yield return game.EvidenceOfBuilding("modell_" + id, GameDriver.Require("Gebäude:" + id).transform, id == "workshop" ? 2.2f : 1);
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
             {
@@ -235,6 +405,9 @@ namespace PlanetHarvest.Tests
             float interval = game.Miner.Pump.Pump.IntervalSeconds;
             long credits = game.Miner.Elevator.Freight.Credits;
             yield return OpenPanel(game);
+            // The upgrade sits in the detail view of its card (plan §2).
+            GameDriver.SelectBuild("pumphub");
+            yield return null;
             GameDriver.Click("BuildingUpgrade:pumphub");
             yield return null;
             Assert.Less(game.Miner.Elevator.Freight.Credits, credits);
@@ -253,57 +426,192 @@ namespace PlanetHarvest.Tests
             Assert.IsNotNull(throughput, "BeamNetwork.LumpsPerMinute fehlt (Vergleich V1/V2)");
             float rate = (float)throughput.GetValue(beams);
             yield return OpenPanel(game);
+            // The licence is a logistics card; its upgrade keeps the line id "beam".
+            GameDriver.SelectBuild(UI.BuildPanel.LicenceId);
+            yield return null;
             GameDriver.Click("BuildingUpgrade:beam");
             yield return null;
             Assert.Greater(beams.PortRange, range * 1.2f);
             Assert.Greater((float)throughput.GetValue(beams), rate * 1.2f);
         }
 
-        [UnityTest]
-        public IEnumerator Wrk01_TheWorkshopBuildsAUsableVehicle()
+        /// <summary>
+        /// Hall frame of the built workshop (x right, z front, origin at the floor centre): its model; the scene root
+        /// stands at the middle of the front edge.
+        /// </summary>
+        private static Transform Hall()
         {
-            using var game = new GameDriver();
-            yield return game.Load();
-            yield return Rich(game);
-            Assert.IsFalse(game.Miner.Vehicles.Owned(VehicleKind.HoverBike) && false);
-            yield return Build(game, "workshop");
-            game.Miner.GetComponent<DeveloperMode>().SetCredits(100000);
-            var developerOwned = game.Miner.Vehicles.Owned(VehicleKind.HoverBike);
-            Assert.IsFalse(developerOwned);
-            yield return UseBuilding(game, "workshop");
-            long credits = game.Miner.Elevator.Freight.Credits;
-            GameDriver.Click("Vehicle:HoverBike");
-            GameDriver.Click("Vehicle:HoverBike");
-            yield return new WaitForSeconds(1);
-            Assert.IsTrue(game.Miner.Vehicles.Owned(VehicleKind.HoverBike));
-            Assert.AreEqual(credits - VehicleBay.Spec(VehicleKind.HoverBike).Price, game.Miner.Elevator.Freight.Credits, "once");
-            var body = game.Miner.Vehicles.Body(VehicleKind.HoverBike);
-            Assert.IsTrue(game.Miner.Vehicles.TryMount(VehicleKind.HoverBike, 0, body.position), "can be boarded");
+            var model = GameDriver.Require("Gebäude:workshop").transform.Find("Modell");
+            Assert.IsNotNull(model, "Gebäude:workshop/Modell fehlt");
+            return model;
+        }
+
+        private static bool InBay(Vector3 world) => WorkshopLayout.InBay(Hall().InverseTransformPoint(world));
+
+        /// <summary>Stands in front of the console inside the hall, looking down at it (plan §4: the workshop is operated there).</summary>
+        private static IEnumerator AtConsole(GameDriver game)
+        {
+            var hall = Hall();
+            var console = GameDriver.Require("Gebäude:workshop." + BuildingModels.ConsoleName).transform;
+            Vector3 up = hall.up;
+            game.Miner.Place(Station.CrewLocation.Planet, console.position + hall.forward * 1.7f + up * 1.25f,
+                Quaternion.LookRotation(-hall.forward, up));
+            yield return new WaitForSeconds(.5f);
+            game.Look(35);
+            yield return null;
+        }
+
+        /// <summary>E at the console: the workshop screen opens.</summary>
+        private static IEnumerator OpenWorkshop(GameDriver game)
+        {
+            yield return AtConsole(game);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Garage, game.Miner.Menu, $"E at the console opens the workshop: {game.Miner.BuildMessage}");
+        }
+
+        private static IEnumerator WaitForPlace(GameDriver game, VehicleKind kind)
+        {
+            for (float end = Time.time + 4; Time.time < end && !game.Miner.Vehicles.OrderPlace(kind, out _, out _);) yield return null;
+            Assert.IsTrue(game.Miner.Vehicles.OrderPlace(kind, out _, out _),
+                $"the order got its place: {game.Miner.Vehicles.OrderStatusKey(kind)}");
         }
 
         [UnityTest]
-        public IEnumerator Wrk02_LoadingDuringABuildJobDeliversAndChargesExactlyOnce()
+        public IEnumerator Wrk01_TheWorkshopBuildsTheBikeInItsBayAndThePlayerDrivesItOutOfTheGate()
         {
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
             yield return Build(game, "workshop");
-            yield return UseBuilding(game, "workshop");
+            game.Miner.GetComponent<DeveloperMode>().SetCredits(100000);
+            var bay = game.Miner.Vehicles;
+            const VehicleKind kind = VehicleKind.HoverBike;
+            Assert.IsFalse(bay.Owned(kind));
+
+            // From outside the hall E names the console and opens nothing.
+            var hall = Hall();
+            Vector3 outside = hall.TransformPoint(new Vector3(0, 1.25f, WorkshopLayout.HallHalfDepth + 2));
+            game.Miner.Place(Station.CrewLocation.Planet, outside, Quaternion.LookRotation(-hall.forward, hall.up));
+            game.Look(0);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Closed, game.Miner.Menu, "the wall is not the console");
+            Assert.AreEqual(UI.Localization.Text("workshop.console"), game.Miner.BuildMessage);
+
+            yield return OpenWorkshop(game);
+            long credits = game.Miner.Elevator.Freight.Credits;
+            int price = VehicleBay.Spec(kind).Price;
+            GameDriver.Click("Vehicle:HoverBike");
+            GameDriver.Click("Vehicle:HoverBike");
+            yield return null;
+            Assert.AreEqual(credits - price, game.Miner.Elevator.Freight.Credits, "charged once, with the order");
+            yield return game.Press(Key.Escape);
+
+            // The bike is built in the bay: its picture stands there, the vehicle is not owned before the release.
+            yield return WaitForPlace(game, kind);
+            Assert.IsTrue(bay.OrderPlace(kind, out Vector3 place, out _));
+            Assert.IsTrue(InBay(place), "the bay inside the hall");
+            Assert.IsFalse(bay.Owned(kind), "not owned while it is built");
+            yield return null;
+            Assert.IsTrue(bay.Assembly.Visible(kind), "the growing bike is shown");
+            GameDriver.Require(AssemblyView.Prefix + kind);
+            Assert.AreEqual(0, bay.Assembly.Drones(kind), "no drones inside the hall");
+            yield return game.EvidenceFrom("werkstatt_bucht_fertigung", hall.TransformPoint(new Vector3(5.2f, 3.3f, 4.6f)), place + hall.up);
+            for (float end = Time.time + 12; Time.time < end && !bay.Owned(kind);) yield return null;
+            Assert.IsTrue(bay.Owned(kind), $"released: {bay.OrderStatusKey(kind)}");
+            yield return null;   // the body takes its parked pose with the next frame
+            yield return null;
+            Assert.AreEqual(credits - price, game.Miner.Elevator.Freight.Credits, "exactly once");
+            var body = bay.Body(kind);
+            Assert.IsTrue(InBay(body.position), $"the finished bike stands in the bay (hall frame {Hall().InverseTransformPoint(body.position)}, order place {Hall().InverseTransformPoint(place)})");
+            Assert.IsFalse(bay.Assembly.Visible(kind), "the picture is gone");
+            yield return game.EvidenceFrom("werkstatt_bucht_fahrzeug_fertig", hall.TransformPoint(new Vector3(5.2f, 3.3f, 4.6f)), place + hall.up);
+
+            // Board with E and drive out through the gate.
+            game.Miner.Place(Station.CrewLocation.Planet, body.position + body.up * 1.2f, body.rotation);
+            yield return new WaitForSeconds(.5f);
+            yield return game.Press(Key.E);
+            Assert.AreEqual(0, bay.Rider(kind), "boarded with E");
+            yield return game.HoldFor(4, Key.W);
+            Vector3 driver = Hall().InverseTransformPoint(game.Player.transform.position);
+            Assert.Less(driver.x, -WorkshopLayout.HallHalfWidth - 1, $"the driver left through the gate (hall frame {driver})");
+            Assert.Less(Mathf.Abs(driver.z - WorkshopLayout.GateCentreZ), WorkshopLayout.GateWidth * .5f + 3, "on the gate axis");
+        }
+
+        [UnityTest]
+        public IEnumerator Wrk05_AVehicleStageIsBoughtAtTheConsoleOnceAndTheCardShowsIt()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            yield return Build(game, "workshop");
+            game.Miner.GetComponent<DeveloperMode>().SetCredits(100000);
+            var bay = game.Miner.Vehicles;
+            var freight = game.Miner.Elevator.Freight;
+            const VehicleKind kind = VehicleKind.HoverBike;
+            yield return OpenWorkshop(game);
+            GameDriver.Click("Vehicle:HoverBike");
+            yield return null;
+            yield return game.Press(Key.Escape);
+            for (float end = Time.time + 14; Time.time < end && !bay.Owned(kind);) yield return null;
+            Assert.IsTrue(bay.Owned(kind), $"the bike was built: {bay.OrderStatusKey(kind)}");
+            Assert.IsTrue(VehicleBay.Spec(kind).Upgradable);
+            int level = bay.Level(kind);
+            int price = VehicleBay.Spec(kind).UpgradePrice(level);
+            Assert.Greater(price, 0, "a next stage exists");
+
+            // At the console the same button buys the next stage: once, even with a double click.
+            yield return OpenWorkshop(game);
+            var card = GameDriver.Require("Fahrzeugkarte:" + kind);
+            string stage = GameDriver.TextOf(card, "Stufe");
+            long credits = freight.Credits;
+            yield return new WaitForSeconds(.6f);
+            GameDriver.Click("Vehicle:HoverBike");
+            GameDriver.Click("Vehicle:HoverBike");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(level + 1, bay.Level(kind), $"one stage more: {game.Miner.BuildMessage}");
+            Assert.AreEqual(credits - price, freight.Credits, "charged once");
+            Assert.AreNotEqual(stage, GameDriver.TextOf(card, "Stufe"), "the card shows the new stage");
+        }
+
+        [UnityTest]
+        public IEnumerator Wrk02_LoadingDuringABuildJobKeepsThePlaceDeliversAndChargesExactlyOnce()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            yield return Build(game, "workshop");
+            const VehicleKind kind = VehicleKind.HoverBike;
+            yield return OpenWorkshop(game);
             long before = game.Miner.Elevator.Freight.Credits;
             GameDriver.Click("Vehicle:HoverBike");
             yield return null;
             long after = game.Miner.Elevator.Freight.Credits;
-            Assert.AreEqual(before - VehicleBay.Spec(VehicleKind.HoverBike).Price, after);
-            Assert.IsFalse(game.Miner.Vehicles.Owned(VehicleKind.HoverBike), "the job takes a moment");
+            Assert.AreEqual(before - VehicleBay.Spec(kind).Price, after);
+            Assert.IsFalse(game.Miner.Vehicles.Owned(kind), "the job takes a moment");
             yield return game.Press(Key.Escape);
+            yield return WaitForPlace(game, kind);
+            Assert.IsTrue(game.Miner.Vehicles.OrderPlace(kind, out Vector3 place, out Quaternion facing));
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
             {
                 game.Miner.Crew.Save(path);
                 yield return game.Load();
                 game.Miner.Crew.Load(path);
-                for (float end = Time.time + 15; Time.time < end && !game.Miner.Vehicles.Owned(VehicleKind.HoverBike);) yield return null;
-                Assert.IsTrue(game.Miner.Vehicles.Owned(VehicleKind.HoverBike), "the job finishes after loading");
+                yield return null;
+                var bay = game.Miner.Vehicles;
+                Assert.IsFalse(bay.Owned(kind), "still being built after the load");
+                Assert.IsTrue(bay.OrderPlace(kind, out Vector3 loaded, out Quaternion loadedFacing), "the place is saved");
+                Assert.Less(Vector3.Distance(place, loaded), .01f, "the same place");
+                Assert.Less(Quaternion.Angle(facing, loadedFacing), .1f);
+                for (float end = Time.time + 15; Time.time < end && !bay.Owned(kind);) yield return null;
+                Assert.IsTrue(bay.Owned(kind), $"the job finishes after loading: {bay.OrderStatusKey(kind)}");
+                yield return null;
+                yield return null;
+                Assert.IsTrue(InBay(bay.Body(kind).position), $"in the bay (hall frame {Hall().InverseTransformPoint(bay.Body(kind).position)})");
                 yield return new WaitForSeconds(1);
                 Assert.AreEqual(after, game.Miner.Elevator.Freight.Credits);
             }
@@ -315,25 +623,374 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Wrk03_ABlockedExitHoldsTheVehicleUntilTheSpotIsFree()
+        public IEnumerator Wrk03_APlayerInTheBayHoldsTheFinishedVehicleUntilTheBayIsClear()
         {
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
             yield return Build(game, "workshop");
-            var exit = GameDriver.Require("Gebäude:workshop.Ausgabe").transform;
-            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            block.name = "Testblock";
-            block.transform.SetPositionAndRotation(exit.position + exit.up, exit.rotation);
-            block.transform.localScale = Vector3.one * 9;
-            Physics.SyncTransforms();
-            yield return UseBuilding(game, "workshop");
+            const VehicleKind kind = VehicleKind.HoverBike;
+            var bay = game.Miner.Vehicles;
+            yield return OpenWorkshop(game);
+            long before = game.Miner.Elevator.Freight.Credits;
             GameDriver.Click("Vehicle:HoverBike");
-            yield return new WaitForSeconds(8);
-            Assert.IsFalse(game.Miner.Vehicles.Owned(VehicleKind.HoverBike), "nothing appears inside the blocker");
-            Object.Destroy(block);
-            for (float end = Time.time + 8; Time.time < end && !game.Miner.Vehicles.Owned(VehicleKind.HoverBike);) yield return null;
-            Assert.IsTrue(game.Miner.Vehicles.Owned(VehicleKind.HoverBike));
+            yield return null;
+            yield return game.Press(Key.Escape);
+            yield return WaitForPlace(game, kind);
+            Assert.IsTrue(bay.OrderPlace(kind, out Vector3 place, out Quaternion facing));
+
+            // The player walks into the bay while the bike is built: it is finished but not released into them.
+            var hall = Hall();
+            game.Miner.Place(Station.CrewLocation.Planet, place + hall.up * 1.25f, facing);
+            yield return new WaitForSeconds(VehicleOrders.AssemblyDuration(kind) + 3);
+            Assert.IsTrue(InBay(game.Miner.CrewPosition), "the player still stands in the bay");
+            Assert.IsFalse(bay.Owned(kind), "nothing appears inside the player");
+            Assert.AreEqual("order.blockedBay", bay.OrderStatusKey(kind), "the reason is visible");
+            Assert.AreEqual(before - VehicleBay.Spec(kind).Price, game.Miner.Elevator.Freight.Credits, "charged once");
+
+            yield return AtConsole(game);
+            for (float end = Time.time + 8; Time.time < end && !bay.Owned(kind);) yield return null;
+            Assert.IsTrue(bay.Owned(kind), $"released once the bay is clear: {bay.OrderStatusKey(kind)}");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(InBay(bay.Body(kind).position));
+            Assert.AreEqual(before - VehicleBay.Spec(kind).Price, game.Miner.Elevator.Freight.Credits, "still exactly once");
+        }
+
+        [UnityTest]
+        public IEnumerator Wrk04_DronesAssembleAHeavyVehicleInFrontOfTheHallAndALoadInTheMiddleKeepsTheStep()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var developer = game.Miner.GetComponent<DeveloperMode>();
+            const VehicleKind kind = VehicleKind.GiantDrill;
+            if (!VehicleBay.Unlocked(kind, game.Miner.Elevator.Freight)) Assert.IsTrue(developer.ApplyPreset("end"));
+            developer.SetCredits(100000);
+            yield return null;
+            Assert.IsTrue(VehicleBay.Unlocked(kind, game.Miner.Elevator.Freight), "the giant drill is unlocked");
+            yield return Build(game, "workshop");
+            developer.SetCredits(100000);
+            var bay = game.Miner.Vehicles;
+            Assert.IsFalse(bay.Owned(kind));
+            yield return OpenWorkshop(game);
+            long before = game.Miner.Elevator.Freight.Credits;
+            int price = VehicleBay.Spec(kind).Price;
+            GameDriver.Click("Vehicle:" + kind);
+            yield return null;
+            Assert.AreEqual(before - price, game.Miner.Elevator.Freight.Credits, "charged with the order");
+            yield return game.Press(Key.Escape);
+
+            // The zone lies on the gate axis beyond the apron, not at a place the player chose.
+            yield return WaitForPlace(game, kind);
+            Assert.IsTrue(bay.OrderPlace(kind, out Vector3 place, out Quaternion facing));
+            Vector3 zone = Hall().InverseTransformPoint(place);
+            Assert.Less(zone.x, -WorkshopLayout.HallHalfWidth - WorkshopLayout.ApronDepth, $"in front of the apron (hall frame {zone})");
+            yield return null;
+            Assert.IsTrue(bay.Assembly.Visible(kind));
+            var picture = GameDriver.Require(AssemblyView.Prefix + kind);
+            Assert.IsNotNull(GameDriver.Child(picture, AssemblyView.ZoneName), "the zone is marked");
+            int drones = bay.Assembly.Drones(kind);
+            Assert.GreaterOrEqual(drones, AssemblyPhases.MinDrones, "at least two build drones");
+            Assert.AreEqual(drones, picture.GetComponentsInChildren<Transform>().Count(t => t.name == AssemblyView.DroneName));
+            // Free camera beside the zone, the hall with its gate behind it.
+            Vector3 watch = Hall().TransformPoint(zone + new Vector3(-9, 8, 17)), centre = place + Hall().up * 2;
+            yield return game.EvidenceFrom("montage_1_" + AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _), watch, centre);
+
+            // Phases in order while the vehicle grows; it is owned by nobody until the release.
+            var phase = AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _);
+            int revealed = bay.Assembly.Revealed(kind, out int groups);
+            Assert.Greater(groups, 1, "the model is split into part groups");
+            float total = bay.OrderTotal(kind);
+            Assert.AreEqual(VehicleOrders.AssemblyDuration(kind), total, .01f);
+            while (bay.OrderProgress(kind) < AssemblyPhases.ChassisStart + .12f)
+            {
+                var now = AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _);
+                Assert.GreaterOrEqual((int)now, (int)phase, "phases never go back");
+                phase = now;
+                int shown = bay.Assembly.Revealed(kind, out _);
+                Assert.GreaterOrEqual(shown, revealed, "parts are only added");
+                revealed = shown;
+                Assert.IsFalse(bay.Owned(kind));
+                yield return null;
+            }
+            Assert.AreEqual(AssemblyPhase.Chassis, AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _), "the chassis phase");
+            Assert.Greater(revealed, 0, "the first groups stand");
+            yield return game.EvidenceFrom("montage_2_" + AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _), watch, centre);
+
+            // Save in the chassis phase, load: the same place and the same step, charged once.
+            float progress = bay.OrderProgress(kind);
+            string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
+            try
+            {
+                game.Miner.Crew.Save(path);
+                yield return game.Load();
+                game.Miner.Crew.Load(path);
+                yield return null;
+                yield return null;
+                bay = game.Miner.Vehicles;
+                Assert.IsFalse(bay.Owned(kind));
+                Assert.IsTrue(bay.OrderPlace(kind, out Vector3 loaded, out Quaternion loadedFacing));
+                Assert.Less(Vector3.Distance(place, loaded), .01f, "the same zone after the load");
+                Assert.Less(Quaternion.Angle(facing, loadedFacing), .1f);
+                Assert.AreEqual(progress, bay.OrderProgress(kind), .05f, "the same step");
+                Assert.AreEqual(AssemblyPhase.Chassis, AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _));
+                Assert.IsTrue(bay.Assembly.Visible(kind));
+                Assert.AreEqual(drones, bay.Assembly.Drones(kind));
+                Assert.AreEqual(AssemblyPhases.RevealedGroups(bay.OrderProgress(kind), groups), bay.Assembly.Revealed(kind, out _),
+                    "the picture is a function of the saved progress");
+                bool sawSuperstructure = false, sawDepart = false;
+                for (float end = Time.time + total + 10; Time.time < end && !bay.Owned(kind);)
+                {
+                    var now = AssemblyPhases.PhaseOf(bay.OrderProgress(kind), out _);
+                    if (now == AssemblyPhase.Superstructure && !sawSuperstructure && bay.OrderProgress(kind) < AssemblyPhases.DepartStart - .2f)
+                    {
+                        // A picture in the middle of the superstructure phase.
+                        while (bay.OrderProgress(kind) < AssemblyPhases.SuperstructureStart + .2f) yield return null;
+                        yield return game.EvidenceFrom("montage_3_" + now, watch, centre);
+                    }
+                    if (now == AssemblyPhase.Depart && !sawDepart) yield return game.EvidenceFrom("montage_4_" + now, watch, centre);
+                    sawSuperstructure |= now == AssemblyPhase.Superstructure;
+                    sawDepart |= now == AssemblyPhase.Depart;
+                    yield return null;
+                }
+                Assert.IsTrue(bay.Owned(kind), $"released after the assembly: {bay.OrderStatusKey(kind)}");
+                yield return game.EvidenceFrom("montage_5_freigegeben", watch, centre);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(sawSuperstructure && sawDepart, "superstructure and drone departure were shown");
+                Assert.Less(Vector3.Distance(bay.Body(kind).position, place), 1.5f, "the vehicle stands where it was assembled");
+                Assert.IsFalse(bay.Assembly.Visible(kind));
+                yield return new WaitForSeconds(1);
+                Assert.AreEqual(before - price, game.Miner.Elevator.Freight.Credits, "exactly once");
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".bak");
+            }
+        }
+
+        private static readonly int TintId = Shader.PropertyToID("_Tint");
+
+        /// <summary>Renderers below a root whose tint is clearly red (the demolish marking).</summary>
+        private static int RedRenderers(Transform root)
+        {
+            var block = new MaterialPropertyBlock();
+            int red = 0;
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!renderer.HasPropertyBlock()) continue;
+                renderer.GetPropertyBlock(block);
+                if (!block.HasColor(TintId)) continue;
+                Color tint = block.GetColor(TintId);
+                if (tint.r > tint.g + .35f && tint.r > tint.b + .35f) red++;
+            }
+            return red;
+        }
+
+        private static string HudLineWith(string part) => Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsSortMode.None)
+            .Where(t => t.isActiveAndEnabled && t.text.Contains(part)).Select(t => t.text).FirstOrDefault();
+
+        [UnityTest]
+        public IEnumerator Dem01_TheDemolishModeMarksTheAimedBuildingRedAndRemovesItExactlyOnce()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var miner = game.Miner;
+            yield return Build(game, "buffer");
+            var standing = miner.Buildings.Ledger[miner.Buildings.Ledger.Count - 1];
+            int id = standing.Id;
+            Assert.AreEqual(BuildingKind.Buffer, standing.Kind);
+            miner.Inventory.Resize(100 * GameDriver.Unit);
+            Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, 3 * GameDriver.Unit));
+            yield return UseBuilding(game, "buffer");
+            Assert.AreEqual(3 * GameDriver.Unit, miner.Buildings.Hint(id).Stored, "3 m³ stored");
+            Assert.AreEqual(0, miner.Inventory.AmountOf(MaterialId.Stone));
+            var root = miner.Buildings.RootOf(id);
+            Assert.AreEqual(0, RedRenderers(root), "nothing is marked outside the mode");
+
+            // N on foot starts the mode; the aimed building is described and tinted as a whole.
+            game.Look(8);
+            yield return game.Press(Key.N);
+            Assert.IsTrue(miner.Demolishing, "N starts the demolish mode");
+            yield return null;
+            var aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.Building, aim.Kind, "the buffer is the target");
+            Assert.AreEqual(id, aim.Id);
+            Assert.IsTrue(aim.Allowed);
+            int refund = standing.Entry.Invested(standing.Level);
+            Assert.AreEqual(refund, aim.Refund, "100 % of what was paid");
+            Assert.AreEqual(3 * GameDriver.Unit, aim.Content);
+            Assert.AreEqual(ContentDestination.Backpack, aim.Destination);
+            Assert.AreSame(root, miner.DemolishMarked);
+            int all = root.GetComponentsInChildren<Renderer>().Count(r => r.sharedMaterial && r.sharedMaterial.HasProperty(TintId));
+            Assert.Greater(all, 0);
+            Assert.AreEqual(all, miner.DemolishTintedCount, "every renderer of the building carries the tint");
+            Assert.AreEqual(all, RedRenderers(root), "red as a whole");
+            string name = UI.Localization.Text(standing.Entry.NameKey);
+            // The HUD refreshes a dozen times a second: wait for its line.
+            string hud = null;
+            for (float end = Time.time + 1; Time.time < end && (hud == null || !hud.Contains(name));)
+            {
+                yield return null;
+                hud = HudLineWith(UI.Localization.Text("demolish.title"));
+            }
+            Assert.IsNotNull(hud, "the HUD shows the mode");
+            StringAssert.Contains(name, hud);
+            StringAssert.Contains(refund + " Cr", hud);
+            yield return GameDriver.Evidence("abbau_gebaeude_rot_markiert", .2f);
+
+            // Looking away takes the marking off at once.
+            game.Look(-85);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(DemolishKind.None, miner.DemolishAim.Kind);
+            Assert.IsNull(miner.DemolishMarked);
+            Assert.AreEqual(0, RedRenderers(root), "the tint is gone with the target");
+            Assert.IsNotNull(miner.Buildings.Ledger.Find(id));
+
+            // Two triggers in one frame: one building less, one refund, the content in the backpack.
+            game.Look(8);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(id, miner.DemolishAim.Id, "aimed again");
+            long credits = miner.Elevator.Freight.Credits;
+            int count = miner.Buildings.Ledger.Count;
+            Assert.IsTrue(miner.DemolishAimed(), "removed");
+            Assert.IsFalse(miner.DemolishAimed(), "the second trigger of the same frame does nothing");
+            Assert.IsNull(miner.Buildings.Ledger.Find(id));
+            Assert.AreEqual(count - 1, miner.Buildings.Ledger.Count, "exactly one object less");
+            Assert.AreEqual(credits + refund, miner.Elevator.Freight.Credits, "one refund");
+            Assert.AreEqual(3 * GameDriver.Unit, miner.Inventory.AmountOf(MaterialId.Stone), "the content is back in the backpack");
+            yield return game.PressMouse(MouseButton.Left);
+            yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(credits + refund, miner.Elevator.Freight.Credits, "still one refund");
+            Assert.IsTrue(miner.Demolishing, "the mode stays on after a removal");
+
+            // Esc ends the mode instead of pausing.
+            yield return game.Press(Key.Escape);
+            Assert.IsFalse(miner.Demolishing);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu, "Esc ended the mode, not the game");
+        }
+
+        [UnityTest]
+        public IEnumerator Dem02_ThePanelButtonStartsTheModeWithoutRemovingAndTheElevatorIsProtected()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var miner = game.Miner;
+            yield return Build(game, "buffer");
+            int id = miner.Buildings.Ledger[miner.Buildings.Ledger.Count - 1].Id;
+            yield return UseBuilding(game, "buffer");
+            game.Look(8);
+            long credits = miner.Elevator.Freight.Credits;
+            yield return OpenPanel(game);
+            GameDriver.Click(UI.BuildPanel.DemolishName);
+            yield return null;
+            Assert.IsTrue(miner.Demolishing, "the button starts the mode");
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu, "the panel closed");
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(miner.Buildings.Ledger.Find(id), "starting the mode removes nothing");
+            Assert.AreEqual(credits, miner.Elevator.Freight.Credits);
+            Assert.AreEqual(id, miner.DemolishAim.Id, "the building in front is marked");
+
+            // V goes back to the build plan and ends the mode.
+            yield return game.Press(Key.V);
+            GameDriver.Require("Baupanel");
+            Assert.IsFalse(miner.Demolishing, "the build plan ends the mode");
+            Assert.IsNull(miner.DemolishMarked);
+            GameDriver.Click(UI.BuildPanel.DemolishName);
+            yield return null;
+            Assert.IsTrue(miner.Demolishing);
+
+            // The space elevator: named, locked, never tinted, and a click keeps everything.
+            var elevator = miner.Elevator;
+            Vector3 up = (elevator.transform.position - miner.Planet.transform.position).normalized;
+            Vector3 side = Vector3.Cross(up, Vector3.right).normalized;
+            DemolishTarget seen = default;
+            for (int i = 0; i < 24 && seen.Kind != DemolishKind.Protected; i++)
+            {
+                float distance = elevator.PlatformRadius + 3 - i * .75f;
+                Vector3 eye = elevator.transform.position + side * distance + up * 1.6f;
+                miner.Place(Station.CrewLocation.Planet, eye, Quaternion.LookRotation(-side, up));
+                game.Look(i % 2 == 0 ? 10 : 35);
+                yield return new WaitForSeconds(.3f);
+                seen = miner.DemolishAim;
+            }
+            Assert.AreEqual(DemolishKind.Protected, seen.Kind, $"the elevator is recognised (last target {seen.Kind} {seen.NameKey})");
+            Assert.IsFalse(seen.Allowed);
+            Assert.AreEqual(DemolishRules.ProtectedKey, seen.LockReason);
+            Assert.IsNull(miner.DemolishMarked, "protected objects are not marked");
+            Assert.AreEqual(0, miner.DemolishTintedCount);
+            string hud = HudLineWith(UI.Localization.Text("demolish.title"));
+            Assert.IsNotNull(hud);
+            StringAssert.Contains(UI.Localization.Text(DemolishRules.ProtectedKey), hud);
+            Assert.IsFalse(miner.DemolishAimed(), "nothing to remove");
+            Assert.AreEqual(credits, miner.Elevator.Freight.Credits);
+            yield return game.PressMouse(MouseButton.Right);
+            Assert.IsFalse(miner.Demolishing, "RMB ends the mode");
+        }
+
+        [UnityTest]
+        public IEnumerator Dem03_TheWaterPumpIsDemolishedWithItsPriceAndItsTankAndCanBeBuiltAgain()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Rich(game);
+            var miner = game.Miner;
+            var station = miner.Pump;
+            var pump = station.Pump;
+            var seat = station.transform;
+            miner.Planet.EnsureLoadedAround(seat.position, 24);
+            Vector3 eye = seat.position - seat.forward * 2.4f + seat.up * 1.3f;
+            miner.Place(Station.CrewLocation.Planet, eye, Quaternion.LookRotation(seat.forward, seat.up));
+            game.Look(12);
+            yield return new WaitForSeconds(1);
+            if (!pump.Built) yield return game.Press(Key.E);
+            Assert.IsTrue(pump.Built, $"E builds the pump: {miner.BuildMessage}");
+            // Two real pump strokes: the water comes out of the lake's reservoir.
+            if (pump.State != PumpState.Pumping) pump.Toggle();
+            pump.Advance(pump.IntervalSeconds * 2 + .01f);
+            long tank = pump.Tank.Amount;
+            Assert.GreaterOrEqual(tank, 2 * GameDriver.Unit, "two cubic metres in the tank");
+            long drawn = pump.Reservoir.Drawn;
+            miner.Inventory.Resize(100 * GameDriver.Unit);
+            long water = miner.Inventory.AmountOf(MaterialId.Water);
+            long credits = miner.Elevator.Freight.Credits;
+            int price = station.Settings.PumpPrice;
+
+            yield return game.Press(Key.N);
+            Assert.IsTrue(miner.Demolishing);
+            yield return null;
+            var aim = miner.DemolishAim;
+            Assert.AreEqual(DemolishKind.Pump, aim.Kind, "the pump is the target");
+            Assert.AreEqual(price, aim.Refund);
+            Assert.AreEqual(pump.Tank.Amount, aim.Content);
+            Assert.AreSame(seat, miner.DemolishMarked);
+            Assert.Greater(RedRenderers(seat), 0, "marked red");
+            tank = pump.Tank.Amount;
+            drawn = pump.Reservoir.Drawn;
+            yield return game.PressMouse(MouseButton.Left);
+            Assert.IsFalse(pump.Built, "the pump is dismantled");
+            Assert.AreEqual(credits + price, miner.Elevator.Freight.Credits, "its price back");
+            Assert.AreEqual(0, pump.Tank.Amount);
+            Assert.AreEqual(water + tank, miner.Inventory.AmountOf(MaterialId.Water), "the tank is in the backpack");
+            Assert.AreEqual(drawn, pump.Reservoir.Drawn, "the lake keeps what was drawn: every cubic metre stays booked");
+            yield return game.PressMouse(MouseButton.Left);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(credits + price, miner.Elevator.Freight.Credits, "one refund");
+            Assert.AreEqual(DemolishKind.None, miner.DemolishAim.Kind, "an unbuilt pump is no target");
+
+            // After the mode E builds it again for the same price.
+            yield return game.PressMouse(MouseButton.Right);
+            Assert.IsFalse(miner.Demolishing);
+            yield return game.Press(Key.E);
+            Assert.IsTrue(pump.Built, "built again");
+            Assert.AreEqual(credits, miner.Elevator.Freight.Credits);
         }
 
         [UnityTest]

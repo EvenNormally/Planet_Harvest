@@ -49,7 +49,7 @@ namespace PlanetHarvest.Tests
             // Radius 25+60, speed 20+50+100, tool.speed 25+75+180, tool.reach 60, tool.radius 90+220, remote 450-350.
             const long expected = 85 + 170 + 280 + 60 + 310 + 100;
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(18, state.version, "16 → 17 → 18 (no contracts: no workshop grant)");
+            Assert.AreEqual(19, state.version, "16 → 17 → 18 (no contracts: no workshop grant) → 19");
             Assert.AreEqual(expected, state.migrationRefund);
             Assert.AreEqual(100 + expected, state.freight.credits);
             Assert.AreEqual(0, host.upgrades[(int)UpgradeAxis.Radius]);
@@ -65,7 +65,7 @@ namespace PlanetHarvest.Tests
             // A second pass refunds nothing: the step is bound to version 16.
             state.Upgrade(TestFreight.Act1(), Catalog());
             Assert.AreEqual(100 + expected, state.freight.credits);
-            Assert.AreEqual(18, state.version);
+            Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
         }
 
         [Test]
@@ -73,7 +73,7 @@ namespace PlanetHarvest.Tests
         {
             var state = Version16(new MinerSnapshot(), 40);
             state.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(18, state.version);
+            Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(0, state.migrationRefund);
             Assert.AreEqual(40, state.freight.credits);
             Assert.AreEqual(0, state.host.upgrades[(int)UpgradeAxis.Capacity]);

@@ -85,6 +85,8 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(a.baseline, b.baseline);
                 Assert.AreEqual(a.flags, b.flags);
                 Assert.AreEqual(a.link, b.link);
+                Assert.AreEqual(a.onDeck, b.onDeck);
+                Assert.AreEqual(a.deckLevel, b.deckLevel);
                 if (a.content == null) Assert.IsTrue(b.content == null || b.content.Length == 0 || Array.TrueForAll(b.content, v => v == 0));
                 else CollectionAssert.AreEqual(a.content, b.content);
             }
@@ -135,7 +137,24 @@ namespace PlanetHarvest.Tests
                 ["outside the site"] = s => s.buildings[1].address.Cell = new Vector2Int(31, 0),
                 ["exit outside the site"] = s => s.buildings[2].address = new GridAddress(0, new Vector2Int(24, -4), 2),
                 ["overlap"] = s => s.buildings[1].address = new GridAddress(0, new Vector2Int(5, 5), 0),
-                ["in the workshop exit"] = s => s.buildings[1].address = new GridAddress(0, new Vector2Int(17, -2), 0),
+                ["in the workshop exit"] = s => s.buildings[1].address = new GridAddress(0, new Vector2Int(20, -2), 0),
+                ["in the workshop exit, higher up"] = s =>
+                {
+                    s.buildings[1].address = new GridAddress(0, new Vector2Int(20, -2), 0);
+                    s.buildings[1].foot = 30;
+                },
+                ["overlap in height"] = s =>
+                {
+                    s.buildings[1].address = new GridAddress(0, new Vector2Int(5, 5), 0);
+                    s.buildings[1].foot = 3;
+                },
+                ["legacy flag on a buffer"] = s => s.buildings[0].flags = (int)BuildingFlags.LegacyWorkshop,
+                ["deck level without a deck"] = s => s.buildings[0].deckLevel = 4,
+                ["deck level out of range"] = s =>
+                {
+                    s.buildings[0].onDeck = true;
+                    s.buildings[0].deckLevel = Construction.ConstructionCatalog.MaxLevel + 1;
+                },
                 ["NaN foot"] = s => s.buildings[0].foot = float.NaN,
                 ["negative foundation"] = s => s.buildings[0].foundation = -1,
                 ["level too high"] = s => s.buildings[0].level = 3,
@@ -190,8 +209,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(-1, ledger.HighestLevel(BuildingKind.Hangar));
             Assert.AreEqual(4, ledger.CountInSite(0));
             Assert.AreEqual(0, ledger.CountInSite(1));
-            Assert.AreEqual(5, ledger.Overlapping(0, new RectInt(18, -2, 1, 1), 0, true).Id, "the workshop exit counts as kept free");
-            Assert.IsNull(ledger.Overlapping(0, new RectInt(18, -2, 1, 1), 0, false));
+            Assert.AreEqual(5, ledger.Overlapping(0, new RectInt(20, -2, 1, 1), 0, true).Id, "the workshop exit counts as kept free");
+            Assert.IsNull(ledger.Overlapping(0, new RectInt(20, -2, 1, 1), 0, false));
             Assert.IsNull(ledger.Overlapping(0, new RectInt(4, 4, 2, 2), 1, true), "the moving building is ignored");
             int revision = ledger.Revision;
             Assert.IsTrue(ledger.SetLink(2, 14));
@@ -202,6 +221,96 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(ledger.SetMoving(1, true));
             Assert.IsTrue(ledger.Find(1).Paused);
             Assert.IsFalse(ledger.SetMoving(99, true));
+        }
+
+        [Test]
+        public void BuildingsOnTheSameCellsAreValidOnlyInDifferentStoreys()
+        {
+            var program = BuildingFixture.Program();
+            var sites = Sites();
+            // Buffer on the ground: [foot, foot + model height]; a sorter on a deck 5 m up stands clear above it.
+            var ground = Entry(1, BuildingKind.Buffer, 4, 4);
+            float bufferTop = ground.foot + BuildingModels.BodyHeight(BuildingKind.Buffer);
+            Assert.Less(bufferTop, 5, "precondition: the buffer ends below the deck");
+            var above = Entry(2, BuildingKind.Sorter, 4, 4);
+            above.foot = 5;
+            above.onDeck = true;
+            above.deckLevel = 5;
+            var state = new BuildingsSnapshot { nextId = 3, buildings = new[] { ground, above } };
+            Assert.IsTrue(BuildingLedger.Validate(state, sites, program, out string error), error);
+            above.foot = bufferTop;
+            Assert.IsTrue(BuildingLedger.Validate(state, sites, program, out error), "touching volumes: " + error);
+            above.foot = bufferTop - .25f;
+            Assert.IsFalse(BuildingLedger.Validate(state, sites, program, out error), "the sorter cuts into the buffer");
+            StringAssert.Contains("overlap", error);
+            above.foot = 5;
+
+            // Restore keeps the deck state; the volumetric query sees the storeys, the 2-D query only the cells.
+            var ledger = new BuildingLedger();
+            ledger.Restore(Copy(state), sites, program);
+            var sorter = ledger.Find(2);
+            Assert.IsTrue(sorter.OnDeck);
+            Assert.AreEqual(5, sorter.DeckLevel);
+            Assert.IsFalse(ledger.Find(1).OnDeck);
+            var cells = new RectInt(4, 4, 2, 2);
+            Assert.AreEqual(1, ledger.Overlapping(0, cells, 0, true).Id, "2-D: the first building on the cells");
+            Assert.AreEqual(1, ledger.Overlapping(0, cells, 0, 3, 0, true).Id);
+            Assert.AreEqual(2, ledger.Overlapping(0, cells, 6, 7, 0, true).Id);
+            Assert.AreEqual(2, ledger.Overlapping(0, cells, 3, 6, 1, true).Id, "ignoring the buffer");
+            float sorterTop = 5 + BuildingModels.BodyHeight(BuildingKind.Sorter);
+            Assert.IsNull(ledger.Overlapping(0, cells, sorterTop, sorterTop + 4, 0, true), "a third storey is free");
+            Assert.IsNull(ledger.Overlapping(0, cells, bufferTop, 5, 0, true), "the gap between both touches each");
+
+            // SameLayout compares the deck state.
+            var same = Copy(ledger.Capture());
+            Assert.IsTrue(ledger.SameLayout(same));
+            same.buildings[1].deckLevel = 6;
+            Assert.IsFalse(ledger.SameLayout(same), "another deck level");
+            same = Copy(ledger.Capture());
+            same.buildings[1].onDeck = false;
+            same.buildings[1].deckLevel = 0;
+            Assert.IsFalse(ledger.SameLayout(same), "no longer on a deck");
+        }
+
+        [Test]
+        public void ALegacyWorkshopValidatesWithItsOldCellsUntilTheFlagIsCleared()
+        {
+            var program = BuildingFixture.Program();
+            var sites = Sites();
+            // Old footprint x 12..15, y -4..0 with the exit x 16..19, y -3..-1; the new hall would reach y 1.
+            var workshop = Entry(5, BuildingKind.Workshop, 12, -4, 2);
+            workshop.flags = (int)BuildingFlags.LegacyWorkshop;
+            var buffer = Entry(1, BuildingKind.Buffer, 12, 1);
+            var state = new BuildingsSnapshot { nextId = 6, buildings = new[] { buffer, workshop } };
+            Assert.IsTrue(BuildingLedger.Validate(state, sites, program, out string error), error);
+            Assert.AreEqual(new RectInt(12, -4, 4, 5), BuildingLedger.OccupiedCells(workshop));
+            Assert.AreEqual(new RectInt(16, -3, 4, 3), BuildingLedger.ReservedCells(workshop));
+            workshop.flags = 0;
+            Assert.IsFalse(BuildingLedger.Validate(state, sites, program, out _), "with the new hall the buffer stands inside it");
+            workshop.flags = (int)(BuildingFlags.LegacyWorkshop | BuildingFlags.SwitchedOff);
+            Assert.IsTrue(BuildingLedger.Validate(state, sites, program, out error), error);
+
+            var ledger = new BuildingLedger();
+            ledger.Restore(new BuildingsSnapshot { nextId = 6, buildings = new[] { Entry(5, BuildingKind.Workshop, 12, -4, 2) } }, sites, program);
+            Assert.IsFalse(ledger.ClearLegacy(ledger.Find(5)), "no flag to clear");
+            var legacy = Entry(5, BuildingKind.Workshop, 12, -4, 2);
+            legacy.flags = (int)BuildingFlags.LegacyWorkshop;
+            ledger.Restore(new BuildingsSnapshot { nextId = 6, buildings = new[] { legacy } }, sites, program);
+            var standing = ledger.Find(5);
+            Assert.IsTrue(standing.Legacy);
+            Assert.AreEqual(BuildingCatalog.LegacyWorkshopCells, standing.Cells);
+            Assert.AreEqual(new RectInt(12, -4, 4, 5), standing.Occupied);
+            Assert.AreEqual(new RectInt(16, -3, 4, 3), standing.Reserved);
+            Assert.AreEqual(5, ledger.Overlapping(0, new RectInt(17, -2, 1, 1), 0, true).Id, "the old exit is kept free");
+            int revision = ledger.Revision;
+            Assert.IsTrue(ledger.ClearLegacy(standing));
+            Assert.Greater(ledger.Revision, revision);
+            Assert.IsFalse(standing.Legacy);
+            Assert.AreEqual(new Vector2Int(7, 6), standing.Cells);
+            Assert.AreEqual(new RectInt(12, -4, 7, 6), standing.Occupied);
+            Assert.AreEqual(new RectInt(19, -4, 3, 6), standing.Reserved);
+            Assert.IsFalse(ledger.ClearLegacy(standing), "cleared once");
+            Assert.AreEqual(0, ledger.Capture().buildings[0].flags);
         }
     }
 }

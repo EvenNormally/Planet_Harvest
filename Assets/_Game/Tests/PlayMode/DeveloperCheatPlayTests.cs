@@ -127,8 +127,16 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Cheat(developer, "UnlockBuildings"));
             yield return null;
             yield return null;
-            Assert.GreaterOrEqual(miner.Equipment.IndexOf(HotbarEntry.ForBuilding(BuildChoice.Beam)), 0);
-            Assert.GreaterOrEqual(miner.Equipment.IndexOf(HotbarEntry.ForBuilding(BuildChoice.Robot)), 0);
+            // Fixed hotbar (ENTSCHEIDUNGEN.md #174): unlocked buildings get no hotbar tile by themselves any more; they are
+            // unlocked in the build plan (the panel's catalogue entries are no longer locked).
+            Assert.IsTrue(miner.Beams.Unlocked, "hopper and mast unlocked");
+            Assert.IsTrue(miner.Robot.Unlocked, "precision robot unlocked");
+            foreach (var id in new[] { "hopper", "mast", "robot" })
+            {
+                Assert.IsTrue(PlanetHarvest.Buildings.BuildingCatalog.TryGet(id, out var entry), id);
+                Assert.AreNotEqual("place.lockedAfter", miner.Buildings.Problem(entry, out _), id + " is unlocked in the build plan");
+            }
+            foreach (var tile in miner.Equipment.Entries) Assert.AreNotEqual(HotbarKind.Building, tile.Kind, "no automatic building tile");
         }
 
         [UnityTest]

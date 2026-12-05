@@ -47,6 +47,7 @@ namespace PlanetHarvest.Tests
             var miner = Object.FindFirstObjectByType<EarthMining>();
             Assert.AreEqual(0, miner.Elevator.Freight.CompletedContracts, "fresh campaign");
             Assert.GreaterOrEqual(BuildToolSlot(miner), 0, "Bauwerkzeug fehlt in der Hotbar einer neuen Kampagne");
+            Assert.AreEqual(Hotbar.BuildPlanSlot, BuildToolSlot(miner), "Der Bauplan liegt fest auf Taste 7");
         }
 
         [Test]
@@ -59,7 +60,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Bld04_BuildToolEquipsPreviewsAndSwitchesBackToTheDrill()
+        public IEnumerator Bld04_BuildPlanTileOpensThePanelAndTheDrillStaysInHand()
         {
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
@@ -67,12 +68,19 @@ namespace PlanetHarvest.Tests
             yield return null;
             yield return null;
             int slot = BuildToolSlot(miner);
-            Assert.GreaterOrEqual(slot, 0, "Bauwerkzeug fehlt in der Hotbar");
+            Assert.AreEqual(Hotbar.BuildPlanSlot, slot, "Bauplan fehlt auf Taste 7");
             long credits = miner.Elevator.Freight.Credits;
+            int held = miner.Equipment.Slot;
             miner.UseHotbar(slot);
             yield return null;
-            Assert.AreNotEqual(BuildChoice.None, miner.Planner.Active, "Bauwerkzeug startet die Vorschau");
-            Assert.AreEqual(slot, miner.Equipment.Slot);
+            // ENTSCHEIDUNGEN.md #174: the build plan opens the build panel instead of starting a preview.
+            Assert.AreEqual(FieldMenu.Build, miner.Menu, "Bauplan öffnet das Baupanel");
+            Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "keine Vorschau ohne Auswahl");
+            Assert.AreEqual(held, miner.Equipment.Slot, "der Bauplan wird nie zum gehaltenen Werkzeug");
+            miner.CloseBuildPanel(true);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
+            Assert.IsTrue(miner.Equipment.HoldsTool, "nach dem Schließen bleibt der Bohrer in der Hand");
             miner.UseHotbar(0);
             yield return null;
             Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "Bohrer beendet den Baumodus");

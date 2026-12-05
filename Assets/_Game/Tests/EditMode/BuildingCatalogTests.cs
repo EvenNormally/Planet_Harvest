@@ -50,7 +50,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(8, (int)BuildingKind.Hangar);
             var cells = new Dictionary<string, Vector2Int>
             {
-                ["workshop"] = new Vector2Int(4, 5), ["survey"] = new Vector2Int(2, 2), ["buffer"] = new Vector2Int(2, 2),
+                ["workshop"] = new Vector2Int(7, 6), ["survey"] = new Vector2Int(2, 2), ["buffer"] = new Vector2Int(2, 2),
                 ["teleporter"] = new Vector2Int(2, 2), ["depot"] = new Vector2Int(3, 3), ["pumphub"] = new Vector2Int(2, 2),
                 ["sorter"] = new Vector2Int(2, 2), ["hangar"] = new Vector2Int(3, 3)
             };
@@ -77,7 +77,46 @@ namespace PlanetHarvest.Tests
             Assert.IsNull(BuildingCatalog.Get(BuildingKind.None));
             Assert.IsNull(BuildingCatalog.Get((BuildingKind)99));
             Assert.AreEqual(30f, BuildingCatalog.Get(BuildingKind.Hangar).Footprint.Clearance, "30 m of free sky");
-            Assert.AreEqual(new Vector2Int(4, 3), BuildingCatalog.Get(BuildingKind.Workshop).Reserved, "exit 4 × 3 cells");
+            var workshop = BuildingCatalog.Get(BuildingKind.Workshop);
+            Assert.AreEqual(new Vector2Int(3, 6), workshop.Reserved, "apron 3 × 6 cells");
+            Assert.AreEqual(new Vector2(14, 12), workshop.Size, "walk-in hall 14 × 12 m");
+            Assert.AreEqual(WorkshopLayout.HallCells, workshop.Cells, "catalogue and hall geometry agree");
+            Assert.AreEqual(WorkshopLayout.ApronCells, workshop.Reserved);
+            Assert.AreEqual(15f, workshop.Footprint.MaxSlope);
+            Assert.AreEqual(2f, workshop.Footprint.MaxFoundation);
+            Assert.AreEqual(6f, workshop.Footprint.Clearance);
+            Assert.AreEqual(new Vector2Int(WorkshopLayout.ExitDepth, WorkshopLayout.ExitWidth), workshop.Reserved, "old exit constants follow");
+        }
+
+        [Test]
+        public void TheConstructionCategoryIsAppendedAndHoldsNoBuilding()
+        {
+            // Panel and save numbers stay; the construction kit lives in ConstructionCatalog.
+            Assert.AreEqual(0, (int)BuildingCategory.Logistics);
+            Assert.AreEqual(1, (int)BuildingCategory.Vehicles);
+            Assert.AreEqual(2, (int)BuildingCategory.Robots);
+            Assert.AreEqual(3, (int)BuildingCategory.Resources);
+            Assert.AreEqual(4, (int)BuildingCategory.Base);
+            Assert.AreEqual(5, (int)BuildingCategory.Construction);
+            foreach (var entry in BuildingCatalog.Entries)
+                Assert.AreNotEqual(BuildingCategory.Construction, entry.Category, entry.Id);
+        }
+
+        [Test]
+        public void ALegacyWorkshopKeepsItsOldFootprintAndExit()
+        {
+            var address = new GridAddress(0, new Vector2Int(12, -4), 2);
+            Assert.AreEqual(new Vector2Int(4, 5), BuildingCatalog.LegacyWorkshopCells);
+            Assert.AreEqual(new Vector2Int(4, 3), BuildingCatalog.LegacyWorkshopReserved);
+            Assert.AreEqual(new Vector2Int(4, 5), BuildingCatalog.CellsOf(BuildingKind.Workshop, BuildingFlags.LegacyWorkshop));
+            Assert.AreEqual(new Vector2Int(7, 6), BuildingCatalog.CellsOf(BuildingKind.Workshop, BuildingFlags.SwitchedOff));
+            Assert.AreEqual(new Vector2Int(2, 2), BuildingCatalog.CellsOf(BuildingKind.Buffer, BuildingFlags.LegacyWorkshop),
+                "the flag means nothing on other kinds");
+            Assert.AreEqual(new RectInt(16, -3, 4, 3), BuildingCatalog.ReservedCells(BuildingKind.Workshop, address, BuildingFlags.LegacyWorkshop),
+                "the exit of version 18");
+            Assert.AreEqual(new RectInt(19, -4, 3, 6), BuildingCatalog.ReservedCells(BuildingKind.Workshop, address, BuildingFlags.None));
+            Assert.AreEqual(BuildingCatalog.ReservedCells(BuildingKind.Workshop, address),
+                BuildingCatalog.ReservedCells(BuildingKind.Workshop, address, BuildingFlags.None));
         }
 
         [Test]
@@ -197,7 +236,7 @@ namespace PlanetHarvest.Tests
                 var address = new GridAddress(0, new Vector2Int(3, -7), turns);
                 RectInt occupied = SurfaceGrid.Cells(address, entry.Cells);
                 RectInt exit = BuildingCatalog.ReservedCells(BuildingKind.Workshop, address);
-                Assert.AreEqual(12, exit.width * exit.height, $"turns {turns}: 4 × 3 cells");
+                Assert.AreEqual(18, exit.width * exit.height, $"turns {turns}: 3 × 6 cells");
                 Assert.IsFalse(BuildingLedger.Overlaps(occupied, exit), $"turns {turns}");
                 Vector2Int right = SurfaceGrid.RightAxis(turns), forward = SurfaceGrid.ForwardAxis(turns);
                 Vector2 offset = exit.center - occupied.center;

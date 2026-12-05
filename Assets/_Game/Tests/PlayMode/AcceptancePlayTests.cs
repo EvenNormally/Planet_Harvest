@@ -305,9 +305,18 @@ namespace PlanetHarvest.Tests
             var planet = miner.Planet.transform;
             DrillRobotPlayTests.FulfilContracts(miner, 3);
             Pay(miner.Elevator.Freight, 2000);
-            miner.UseHotbar(miner.Equipment.IndexOf(HotbarEntry.BuildTool));
+            // The build plan (V) opens the panel; choosing the hopper starts the build mode (ENTSCHEIDUNGEN.md #174: no
+            // build tool in hand any more, the preview is the build mode).
+            yield return game.Press(UnityEngine.InputSystem.Key.V);
+            Assert.AreEqual(FieldMenu.Build, miner.Menu, "V opens the build plan");
+            // Category "Logistik" → card (selects only) → "Platzieren" starts the build mode (plan §2).
+            GameDriver.Click("BuildCategory:logistics");
+            GameDriver.Click("BuildEntry:hopper");
             yield return null;
-            Assert.AreEqual(HotbarKind.BuildTool, miner.Equipment.Current.Kind, "build mode is open");
+            Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "a card click only selects");
+            GameDriver.Click("Platzieren");
+            yield return null;
+            Assert.AreEqual(BuildChoice.Beam, miner.Planner.Active, "build mode is open");
 
             var first = new Built();
             yield return FindSpot(game, BuildingKind.Buffer, first, true);
@@ -367,7 +376,8 @@ namespace PlanetHarvest.Tests
             // Close build mode, turn the camera by 180°.
             miner.UseHotbar(miner.Equipment.IndexOf(HotbarEntry.ForTool(miner.Equipment.Tools.Active)));
             yield return null;
-            Assert.AreNotEqual(HotbarKind.BuildTool, miner.Equipment.Current.Kind, "build mode is closed");
+            Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "build mode is closed");
+            Assert.IsTrue(miner.Equipment.HoldsTool, "the drill is in hand again");
             var body = game.Player.transform;
             Vector3 bodyUp = (body.position - planet.position).normalized;
             miner.Place(PlanetHarvest.Station.CrewLocation.Planet, body.position, Quaternion.AngleAxis(180, bodyUp) * body.rotation);
@@ -615,37 +625,16 @@ namespace PlanetHarvest.Tests
             Pay(freight, 8000);
             yield return null;
 
-            // The chain is built first: the workshop, its 9 m test block and the pit would stand in the way of its sites.
+            // The chain is built first: the workshop and the pit would stand in the way of its sites.
             int port = freight.Program.IndexOf(MaterialId.Stone) + 1;
             var line = BuildChainToPort(miner, port);
 
-            // 1. A workshop order that waits at a blocked exit.
+            // 1. The workshop; its order follows in step 4 (version 19: small vehicles are built in the bay inside the hall
+            // and are released only while nobody stands in the bay, so the player is the blocker and must stay there).
             var workshop = new Built();
             yield return FindSpot(game, BuildingKind.Workshop, workshop, true);
             yield return null;
-            var exit = GameDriver.Require("Gebäude:workshop.Ausgabe").transform;
-            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            block.name = "Testblock";
-            block.transform.SetPositionAndRotation(exit.position + exit.up, exit.rotation);
-            block.transform.localScale = Vector3.one * 9;
-            Physics.SyncTransforms();
             var vehicles = miner.Vehicles;
-            VehicleKind ordered = VehicleKind.HoverBike;
-            string checks = "";
-            bool found = false;
-            foreach (var kind in new[] { VehicleKind.HoverBike, VehicleKind.HoverHauler })
-            {
-                var check = vehicles.OrderCheck(kind, freight, true);
-                checks += $"{kind}: {check}; ";
-                if (found || check != OrderBlock.Ok) continue;
-                ordered = kind;
-                found = true;
-            }
-            Assert.IsTrue(found, $"no vehicle can be ordered at the workshop with three contracts ({checks})");
-            Assert.IsTrue(vehicles.TryOrder(ordered, freight, true, 1f), "order placed");
-            for (float end = Time.time + 6; Time.time < end && !vehicles.OrderWaiting(ordered);) yield return null;
-            Assert.IsTrue(vehicles.OrderWaiting(ordered), "the built vehicle waits at the blocked exit");
-            Assert.IsFalse(vehicles.Owned(ordered));
 
             // 2. A buffer with content that lost its ground: paused, not lowered.
             var spot = new Built();
@@ -672,7 +661,31 @@ namespace PlanetHarvest.Tests
             Assert.GreaterOrEqual(status.BreakNode, 0, "the chain is interrupted");
             long chainLoad = line.Chain.Hopper.Amount + line.Chain.Lane.Amount;
             Assert.AreEqual(6 * Unit, chainLoad, "all packets wait before the break");
-            // 4. Flying drone: not part of this flow (the hangar needs contract 10, see the report).
+
+            // 4. A workshop order whose finished vehicle waits in the blocked bay (the player stands in it).
+            VehicleKind ordered = VehicleKind.HoverBike;
+            string checks = "";
+            bool found = false;
+            foreach (var kind in new[] { VehicleKind.HoverBike, VehicleKind.HoverHauler })
+            {
+                var check = vehicles.OrderCheck(kind, freight, true);
+                checks += $"{kind}: {check}; ";
+                if (found || check != OrderBlock.Ok) continue;
+                ordered = kind;
+                found = true;
+            }
+            Assert.IsTrue(found, $"no vehicle can be ordered at the workshop with three contracts ({checks})");
+            Assert.IsTrue(vehicles.TryOrderAt(ordered, freight, true, workshop.Id), "order placed");
+            for (float end = Time.time + 4; Time.time < end && !vehicles.OrderPlace(ordered, out _, out _);) yield return null;
+            Assert.IsTrue(vehicles.OrderPlace(ordered, out Vector3 bayPlace, out Quaternion bayFacing),
+                $"the order got its place in the bay: {vehicles.OrderStatusKey(ordered)}");
+            Vector3 bayUp = (bayPlace - planet.position).normalized;
+            miner.Place(PlanetHarvest.Station.CrewLocation.Planet, bayPlace + bayUp * 1.25f, bayFacing);
+            for (float end = Time.time + VehicleOrders.AssemblyDuration(ordered) + 3; Time.time < end && !vehicles.OrderWaiting(ordered);)
+                yield return null;
+            Assert.IsTrue(vehicles.OrderWaiting(ordered), $"the built vehicle waits in the blocked bay: {vehicles.OrderStatusKey(ordered)}");
+            Assert.IsFalse(vehicles.Owned(ordered));
+            // 5. Flying drone: not part of this flow (the hangar needs contract 10, see the report).
 
             string layout = JsonUtility.ToJson(registry.Ledger.Capture());
             int lumps = line.Chain.LumpCount, nodes = line.NodeCount, breakNode = status.BreakNode;
@@ -682,6 +695,8 @@ namespace PlanetHarvest.Tests
             {
                 SaveChecked(miner, path, "T09");
                 LoadChecked(miner, path, "T09");
+                // The player keeps standing in the bay (the blocker), whatever pose the load restores.
+                miner.Place(PlanetHarvest.Station.CrewLocation.Planet, bayPlace + bayUp * 1.25f, bayFacing);
                 yield return null;
                 yield return null;
 
@@ -708,14 +723,18 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(credits, freight.Credits, "credits identical (the order is not paid twice)");
 
                 SaveChecked(miner, again, "T09 after loading");
-                Object.Destroy(block);
+                // The player leaves the bay for the console inside the hall (same spot as BuildPanelPlayTests.AtConsole).
+                var hall = GameDriver.Require("Gebäude:workshop").transform.Find("Modell");
+                Assert.IsNotNull(hall, "Gebäude:workshop/Modell");
+                var console = GameDriver.Require("Gebäude:workshop." + BuildingModels.ConsoleName).transform;
+                miner.Place(PlanetHarvest.Station.CrewLocation.Planet, console.position + hall.forward * 1.7f + hall.up * 1.25f,
+                    Quaternion.LookRotation(-hall.forward, hall.up));
                 for (float end = Time.time + 8; Time.time < end && !vehicles.Owned(ordered);) yield return null;
-                Assert.IsTrue(vehicles.Owned(ordered), "delivered once the exit is free");
+                Assert.IsTrue(vehicles.Owned(ordered), $"delivered once the bay is clear: {vehicles.OrderStatusKey(ordered)}");
                 Assert.AreEqual(credits, freight.Credits, "delivered without a second payment");
             }
             finally
             {
-                if (block) Object.Destroy(block);
                 DeleteSave(path);
                 DeleteSave(again);
             }

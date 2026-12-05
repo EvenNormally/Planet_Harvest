@@ -161,34 +161,39 @@ namespace PlanetHarvest.Tests
             var tools = new MiningTools();
             var stock = new Consumables();
             var entries = new List<HotbarEntry>();
-            Hotbar.Compose(tools, stock, false, false, false, entries);
-            Assert.AreEqual(2, entries.Count, "Plan 3.3: no starter sticks, no tile");
+            // Fixed slots (ENTSCHEIDUNGEN.md #174): the dynamite takes the first free slot behind the build plan (key 8).
+            const int dynamite = Hotbar.BuildPlanSlot + 1;
+            Hotbar.ComposeFixed(tools, stock, false, null, entries);
+            Assert.AreEqual(Hotbar.MaxSlots, entries.Count, "always ten fixed slots");
+            foreach (var entry in entries) Assert.AreNotEqual(HotbarKind.Consumable, entry.Kind, "Plan 3.3: no starter sticks, no tile");
             stock.Restore(new[] { 5, 0 });
-            Hotbar.Compose(tools, stock, false, false, false, entries);
-            Assert.AreEqual(3, entries.Count);
-            Assert.AreEqual(HotbarKind.BuildTool, entries[1].Kind);
-            Assert.AreEqual(HotbarKind.Consumable, entries[2].Kind);
-            Assert.AreEqual(ConsumableKind.Dynamite, entries[2].Consumable);
-            Assert.AreEqual(5, entries[2].Count);
-            var before = entries[2];
+            Hotbar.ComposeFixed(tools, stock, false, null, entries);
+            Assert.AreEqual(Hotbar.MaxSlots, entries.Count);
+            Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind);
+            Assert.AreEqual(HotbarKind.Consumable, entries[dynamite].Kind);
+            Assert.AreEqual(ConsumableKind.Dynamite, entries[dynamite].Consumable);
+            Assert.AreEqual(5, entries[dynamite].Count);
+            var before = entries[dynamite];
             stock.TryUse(ConsumableKind.Dynamite);
-            Hotbar.Compose(tools, stock, false, false, false, entries);
-            Assert.IsTrue(entries[2].Same(before), "Same tile, so the selection stays.");
-            Assert.IsFalse(entries[2].SameCount(before), "The count changes the tile.");
+            Hotbar.ComposeFixed(tools, stock, false, null, entries);
+            Assert.IsTrue(entries[dynamite].Same(before), "Same tile, so the selection stays.");
+            Assert.IsFalse(entries[dynamite].SameCount(before), "The count changes the tile.");
             while (stock.TryUse(ConsumableKind.Dynamite)) { }
-            Hotbar.Compose(tools, stock, false, false, false, entries);
-            Assert.AreEqual(2, entries.Count, "No tile without stock.");
+            Hotbar.ComposeFixed(tools, stock, false, null, entries);
+            Assert.AreEqual(HotbarKind.Empty, entries[dynamite].Kind, "No tile without stock, the slot stays empty.");
 
-            // A full bar keeps the dynamite and drops the last building shortcut (still reachable through the build tool).
+            // Every tool owned: the six tool tiles never push the build plan or the dynamite; buildings get no tile.
             stock.Restore(new[] { 5, 0 });
             tools.Restore(MiningTools.AllOwned, MiningTool.Drill);
-            Hotbar.Compose(tools, stock, true, true, true, entries);
+            Hotbar.ComposeFixed(tools, stock, true, null, entries);
             Assert.AreEqual(Hotbar.MaxSlots, entries.Count);
-            Assert.AreEqual(HotbarKind.Consumable, entries[Hotbar.MaxToolSlots + 1].Kind, "after the tool tiles and the build tool");
-            Assert.AreEqual(BuildChoice.Beam, entries[Hotbar.MaxSlots - 1].Building);
-            // Without consumables the bar is unchanged.
-            Hotbar.Compose(tools, true, true, true, entries);
-            Assert.AreEqual(BuildChoice.Robot, entries[Hotbar.MaxSlots - 1].Building);
+            Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind);
+            Assert.AreEqual(HotbarKind.Consumable, entries[dynamite].Kind, "behind the build plan");
+            Assert.AreEqual(HotbarKind.Scanner, entries[dynamite + 1].Kind, "the scanner follows the dynamite");
+            foreach (var entry in entries) Assert.AreNotEqual(HotbarKind.Building, entry.Kind);
+            // Without consumables the scanner moves up to the dynamite's slot.
+            Hotbar.ComposeFixed(tools, null, true, null, entries);
+            Assert.AreEqual(HotbarKind.Scanner, entries[dynamite].Kind);
         }
 
         [Test]

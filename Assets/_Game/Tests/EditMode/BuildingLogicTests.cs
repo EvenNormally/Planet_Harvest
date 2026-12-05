@@ -388,14 +388,12 @@ namespace PlanetHarvest.Tests
             var sites = BuildingFixture.Sites();
             var site = BuildingFixture.Site(sites);
             var address = new GridAddress(0, new Vector2Int(12, -4), 2);
-            Assert.AreEqual(new RectInt(16, -3, WorkshopLayout.ExitDepth, WorkshopLayout.ExitWidth), WorkshopLayout.Exit(address));
+            // Version 19: the apron of the walk-in hall, 3 × 6 cells beside its 7 × 6 cells.
+            Assert.AreEqual(new RectInt(19, -4, WorkshopLayout.ExitDepth, WorkshopLayout.ExitWidth), WorkshopLayout.Exit(address));
             Assert.IsTrue(WorkshopLayout.ExitFree(new BuildingLedger(), address, 0));
-            var blocked = Ledger(sites, program, Entry(6, BuildingKind.Survey, 18, -2));
+            var blocked = Ledger(sites, program, Entry(6, BuildingKind.Survey, 20, -2));
             Assert.IsFalse(WorkshopLayout.ExitFree(blocked, address, 0), "a survey station in the exit");
 
-            Vector3 workshop = WorkshopLayout.OperatorPoint(site, address, 0);
-            Assert.IsTrue(WorkshopLayout.InHeavyRange(workshop, workshop + Vector3.right * 80));
-            Assert.IsFalse(WorkshopLayout.InHeavyRange(workshop, workshop + Vector3.right * 80.5f));
             Vector3 delivery = WorkshopLayout.DeliveryPoint(site, address, 0);
             Assert.AreEqual(0f, SurfaceGrid.HeightAbovePlane(site, delivery), 1e-3f);
             Assert.IsTrue(WorkshopLayout.Exit(address).Contains(SurfaceGrid.CellOf(site, delivery)));

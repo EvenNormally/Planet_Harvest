@@ -214,19 +214,21 @@ namespace PlanetHarvest.Tests
             var tools = new MiningTools();
             var entries = new List<HotbarEntry>();
             tools.Restore(MiningTools.AllOwned, MiningTool.Pick);
-            Hotbar.Compose(tools, true, true, true, entries);
+            Hotbar.ComposeFixed(tools, null, true, null, entries);
             var shown = entries.Where(e => e.Kind == HotbarKind.Tool).Select(e => e.Tool).ToList();
             Assert.AreEqual(Hotbar.MaxToolSlots, shown.Count);
             CollectionAssert.Contains(shown, MiningTool.Pick, "the active tool always has a tile");
             CollectionAssert.Contains(shown, MiningTool.SingularityLauncher, "the strongest tools follow");
             CollectionAssert.IsOrdered(shown.Select(t => (int)t), "tier order");
-            Assert.AreEqual(1, entries.Count(e => e.Kind == HotbarKind.BuildTool), "the build tool never drops out (B-07)");
+            Assert.AreEqual(1, entries.Count(e => e.Kind == HotbarKind.BuildTool), "the build plan never drops out (B-07)");
+            Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind, "six tool tiles stop before key 7 (#174)");
             tools.Restore(MiningTools.AllOwned, MiningTool.PlasmaDrill);
-            Hotbar.Compose(tools, true, true, true, entries);
+            Hotbar.ComposeFixed(tools, null, true, null, entries);
             CollectionAssert.Contains(entries.Select(e => e.Tool).ToList(), MiningTool.PlasmaDrill);
             tools.Restore(0b111, MiningTool.Drill);
-            Hotbar.Compose(tools, false, false, false, entries);
+            Hotbar.ComposeFixed(tools, null, false, null, entries);
             Assert.AreEqual(3, entries.Count(e => e.Kind == HotbarKind.Tool), "few tools: all of them");
+            Assert.AreEqual(HotbarKind.BuildTool, entries[Hotbar.BuildPlanSlot].Kind, "the build plan keeps key 7");
         }
 
         [Test]
@@ -260,7 +262,7 @@ namespace PlanetHarvest.Tests
                 vehicles = new[] { new Vehicles.VehicleSnapshot { owned = true } }, playSeconds = 99
             };
             old.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(18, old.version, "15 → 16 → 17 (per-tool stages) → 18 (build mode)");
+            Assert.AreEqual(19, old.version, "15 → 16 → 17 (per-tool stages) → 18 (build mode) → 19 (hotbar pins)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
             Assert.IsNull(old.host.toolLevels);
             Assert.AreEqual(0, old.vehicles[0].level);
