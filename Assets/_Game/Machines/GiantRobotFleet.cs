@@ -431,8 +431,8 @@ namespace PlanetHarvest.Machines
             var box = unit.Body.gameObject.AddComponent<BoxCollider>();
             box.center = bounds.center;
             box.size = bounds.size;
-            // Ignore Raycast: build previews and placement overlap look through it, aiming with E (all layers) hits it.
-            unit.Body.gameObject.layer = 2;
+            // Machine layer: build previews and placement overlap look through it, aiming with E (InteractionMask) hits it.
+            unit.Body.gameObject.layer = Planets.Placement.PhysicsLayers.Machine;
             unit.Hit = box;
             unit.Lamp = FieldProps.Part(unit.Body, "Statusleuchte", PrimitiveType.Sphere, Vector3.up * (bounds.max.y + .5f * scale),
                 Vector3.one * Mathf.Max(.16f, .9f * scale), Mint, finish).GetComponent<Renderer>();

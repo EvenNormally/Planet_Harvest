@@ -464,7 +464,7 @@ namespace PlanetHarvest.Voxel
             Vector3 origin = transform.position + up * (Earth.Extent + 4);
             Physics.SyncTransforms();
             float nearest = float.PositiveInfinity;
-            foreach (var hit in Physics.RaycastAll(origin, -up, Earth.Extent, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.RaycastAll(origin, -up, Earth.Extent, Physics.AllLayers, QueryTriggerInteraction.Ignore))
                 if (hit.collider.GetComponentInParent<VoxelPlanet>() == this)
                     nearest = Mathf.Min(nearest, hit.distance);
             if (!float.IsPositiveInfinity(nearest)) return origin - up * (nearest - 1.25f);

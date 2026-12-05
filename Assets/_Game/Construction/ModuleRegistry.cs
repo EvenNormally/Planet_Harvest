@@ -20,7 +20,7 @@ namespace PlanetHarvest.Construction
     public sealed class ModuleRegistry : MonoBehaviour
     {
         /// <summary>Hits the aim ray looks at (<see cref="TryAim"/>).</summary>
-        private const int AimHits = 16;
+        private const int AimHits = 64;
         /// <summary>Reach (metres) below a device foot within which it counts as standing on a deck (<see cref="Loads"/>).</summary>
         private const float DeviceDeckReach = .35f;
 
@@ -219,7 +219,7 @@ namespace PlanetHarvest.Construction
         public bool TryAim(Ray ray, float reach, out int id, Transform skip = null)
         {
             id = 0;
-            int count = Physics.RaycastNonAlloc(ray, hits, reach, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(ray, hits, reach, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue;
             Collider best = null;
             for (int i = 0; i < count; i++)

@@ -8,7 +8,7 @@ namespace PlanetHarvest.Planets.Placement
     /// <summary>Terrain rays of one voxel planet through the physics scene (terrain layer only).</summary>
     public sealed class PlanetGround : IPlacementGround
     {
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static readonly RaycastHit[] Hits = new RaycastHit[64];
         private readonly VoxelPlanet planet;
 
         public PlanetGround(VoxelPlanet planet) => this.planet = planet;
@@ -46,7 +46,7 @@ namespace PlanetHarvest.Planets.Placement
     /// </summary>
     public sealed class PlanetPlacement
     {
-        private static readonly Collider[] Overlaps = new Collider[16];
+        private static readonly Collider[] Overlaps = new Collider[64];
         private readonly List<Func<Vector3, bool>> zones = new List<Func<Vector3, bool>>();
         private readonly List<Func<PlacementResult, PlacementFootprint, PlacementResult>> rules =
             new List<Func<PlacementResult, PlacementFootprint, PlacementResult>>(4);

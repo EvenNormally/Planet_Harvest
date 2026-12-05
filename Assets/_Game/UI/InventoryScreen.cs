@@ -48,6 +48,7 @@ namespace PlanetHarvest.UI
 
         private EarthMining mining;
         private RectTransform veil, card, backpack, cards, gridContent, gridViewport;
+        private CanvasGroup backpackFade, cardsFade;
         private readonly Button[] tabs = new Button[4];
         private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[4];
         private readonly Button[] filters = new Button[4];
@@ -695,8 +696,14 @@ namespace PlanetHarvest.UI
             // Tab switch: the new page fades in (it stays in place, so nothing ever leaves the card).
             float age = Time.unscaledTime - switchedAt;
             var page = Tab == InventoryTab.Backpack ? backpack : cards;
-            var fade = page.GetComponent<CanvasGroup>();
-            if (!fade) fade = page.gameObject.AddComponent<CanvasGroup>();
+            var fade = page == backpack ? backpackFade : cardsFade;
+            if (!fade)
+            {
+                // Looked up once per page, not every frame (B-20).
+                fade = page.GetComponent<CanvasGroup>();
+                if (!fade) fade = page.gameObject.AddComponent<CanvasGroup>();
+                if (page == backpack) backpackFade = fade; else cardsFade = fade;
+            }
             fade.alpha = Mathf.Lerp(.35f, 1, Mathf.Clamp01(age / .18f));
             // Gamepad/keyboard focus on a tile selects it for the detail card.
             var focused = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
