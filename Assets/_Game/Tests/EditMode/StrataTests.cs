@@ -227,10 +227,10 @@ namespace PlanetHarvest.Tests
             {
                 // The first sweep warms every path up (JIT, type initialisers); the second one is measured.
                 int sum = Sweep(map);
-                long before = System.GC.GetAllocatedBytesForCurrentThread();
+                var probe = AllocationProbe.Begin();
                 sum += Sweep(map);
-                long after = System.GC.GetAllocatedBytesForCurrentThread();
-                Assert.AreEqual(before, after, "At and RangeOf allocate nothing");
+                int allocated = AllocationProbe.End(probe);
+                Assert.AreEqual(0, allocated, "At and RangeOf allocate nothing");
                 Assert.Greater(sum, 0);
             }
         }

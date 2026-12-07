@@ -331,7 +331,7 @@ namespace PlanetHarvest.Tests
                 PackUplink.ContractRemainderReady(freight);
                 clock.Ticks(.25f);
             }
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            var probe = AllocationProbe.Begin();
             long moved = 0;
             for (int i = 0; i < 100; i++)
             {
@@ -340,9 +340,9 @@ namespace PlanetHarvest.Tests
                 PackUplink.ContractRemainderReady(freight);
                 clock.Ticks(.25f);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            int allocated = AllocationProbe.End(probe);
             Assert.AreEqual(100 * budget, moved, "the measured ticks moved material");
-            Assert.AreEqual(0, allocated, "bytes allocated by 100 uplink ticks");
+            Assert.AreEqual(0, allocated, "allocations of 100 uplink ticks");
         }
     }
 }

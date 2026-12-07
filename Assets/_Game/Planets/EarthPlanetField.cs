@@ -143,7 +143,8 @@ namespace PlanetHarvest.Planets
         /// on large planets so much that 279 m of crust remain (61 m at the live world's 340 m, around the 20-m heart).
         /// Planets up to 328 m keep the 15 % rule.
         /// </summary>
-        public static float CoreRadiusFor(float planetRadius) => Mathf.Max(6.5f, planetRadius * .15f, planetRadius - MaxCrust);
+        // Nested on purpose: Mathf.Max with three values allocates an array, and this runs for every sampled cell.
+        public static float CoreRadiusFor(float planetRadius) => Mathf.Max(Mathf.Max(6.5f, planetRadius * .15f), planetRadius - MaxCrust);
         /// <summary>Thickest crust (m) between surface and core shell.</summary>
         public const float MaxCrust = 279f;
         /// <summary>Heart radius of a planet: <see cref="HeartRadius"/>, at most 60 % of the core radius.</summary>

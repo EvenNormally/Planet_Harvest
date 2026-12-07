@@ -413,17 +413,17 @@ namespace PlanetHarvest.Tests
             // First ticks: caches of the terrain.
             running.Tick(.01f);
             running.Step(terrain, 5000, mined);
-            long allocated = 0;
+            int allocated = 0;
             for (int round = 0; round < 3; round++)
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
+                var probe = AllocationProbe.Begin();
                 for (int i = 0; i < 10; i++)
                 {
                     robot.Advance(take);
                     running.Tick(.0001f);
                     running.Step(terrain, 5000, mined);
                 }
-                allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                allocated = AllocationProbe.End(probe);
             }
             Assert.AreEqual(0, allocated);
             Assert.AreSame(running, robot.Job, "still the same row");

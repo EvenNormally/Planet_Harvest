@@ -67,6 +67,25 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void SamplingTheFieldAllocatesNothing()
+        {
+            // Survey stations and support checks ask for thousands of cells per frame (QA-013).
+            var field = new EarthPlanetField(7219);
+            int Sweep()
+            {
+                int solid = 0;
+                for (int i = 0; i < 4000; i++)
+                    if (field.MaterialAt(new Vector3(i % 97 - 48, i / 7 % 89 - 44, i % 31 * 3 - 46)) != MaterialId.None) solid++;
+                return solid;
+            }
+            Assert.Greater(Sweep(), 0);
+            var probe = AllocationProbe.Begin();
+            Sweep();
+            int allocated = AllocationProbe.End(probe);
+            Assert.AreEqual(0, allocated);
+        }
+
+        [Test]
         public void TheHeartIsNotCountedInThePlanetVolume()
         {
             var field = Small();
