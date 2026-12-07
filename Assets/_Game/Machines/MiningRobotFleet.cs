@@ -414,7 +414,7 @@ namespace PlanetHarvest.Machines
 
         // ------------------------------------------------------------------ frame
 
-        /// <summary>Time this component's frame work took (frame benchmark, QA-010).</summary>
+        /// <summary>Time the frame work of this fleet took, bodies included (theirs from their last frame; frame benchmark).</summary>
         public double LastFrameMs { get; private set; }
 
         /// <summary>Managed allocations of that frame work; counted only while the frame benchmark asks (FrameMeter).</summary>
@@ -424,7 +424,13 @@ namespace PlanetHarvest.Machines
         {
             long started = global::PlanetHarvest.Core.FrameMeter.Begin();
             Tick();
-            LastFrameMs = global::PlanetHarvest.Core.FrameMeter.End(started, out int allocated);
+            double spent = global::PlanetHarvest.Core.FrameMeter.End(started, out int allocated);
+            for (int i = 0; i < units.Count; i++)
+            {
+                spent += units[i].Rig.LastFrameMs;
+                allocated += units[i].Rig.LastFrameAllocations;
+            }
+            LastFrameMs = spent;
             LastFrameAllocations = allocated;
         }
 
