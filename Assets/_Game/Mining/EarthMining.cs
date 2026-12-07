@@ -3126,11 +3126,14 @@ namespace PlanetHarvest.Mining
             return NodeOnRay(view.transform.position, view.transform.forward, hitSomething ? hit.distance : BuildReach, out line, out node);
         }
 
-        /// <summary>Nearest collider under the crosshair within build reach (the preview ghost is skipped). No allocation.</summary>
+        /// <summary>
+        /// Nearest collider under the crosshair within build reach, robots included (the preview looks through them, moving
+        /// and dismantling must hit them); the preview ghost is skipped. No allocation.
+        /// </summary>
         private bool BuildHit(out RaycastHit hit)
         {
             var eye = view.transform;
-            int count = Physics.RaycastNonAlloc(eye.position, eye.forward, buildHits, BuildReach, ~Planets.Placement.PhysicsLayers.SeeThrough, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(eye.position, eye.forward, buildHits, BuildReach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore);
             var ghost = Planner.GhostRoot;
             hit = default;
             float nearest = float.MaxValue;

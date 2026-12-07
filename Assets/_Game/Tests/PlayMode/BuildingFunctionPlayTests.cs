@@ -1024,10 +1024,10 @@ namespace PlanetHarvest.Tests
                 Vector3 Ground(float u, float v) => GroundAt(miner, planet.TransformPoint(fleet.Grid.Direction(in zone, .5f + u, .5f + v) * radius));
                 // The player stands beside the zone and looks along its edge.
                 Vector3 aim = Ground(step.x * inside, step.y * inside);
-                Vector3 beside = Ground(step.x * inside + step.y * .9f, step.y * inside + step.x * .9f);
+                Vector3 beside = Ground(step.x * inside + step.y * .6f, step.y * inside + step.x * .6f);
                 yield return AimAtPoint(game, beside + (beside - planet.position).normalized * 1.2f, aim);
                 miner.Planner.Refresh();
-                seen += $"{step}: {miner.Planner.RobotOrder.Zone} {miner.Planner.Status}; ";
+                seen += $"{step}: {miner.Planner.RobotOrder.Zone} {miner.Planner.Status}, sees {Seen(game)}; ";
                 if (miner.Planner.RobotOrder.Zone != neighbour || !miner.Planner.Preview.Valid) continue;
                 yield return game.Press(Key.E);
                 yield return null;
@@ -1157,7 +1157,8 @@ namespace PlanetHarvest.Tests
             // The robot: two triggers in one frame remove exactly one.
             yield return AimAtRobot(game, body);
             aim = miner.DemolishAim;
-            Assert.AreEqual(DemolishKind.Robot, aim.Kind, $"the robot is the target (sees {Seen(game)})");
+            Assert.AreEqual(DemolishKind.Robot, aim.Kind, $"the robot is the target (sees {Seen(game)}, mode {miner.Demolishing}, menu {miner.Menu}, " +
+                $"{miner.Location}, robot {Robots()}/{robots} {miner.BuildMessage})");
             Assert.IsTrue(aim.Allowed);
             int robotRefund = aim.Refund;
             Assert.Greater(robotRefund, 0);
