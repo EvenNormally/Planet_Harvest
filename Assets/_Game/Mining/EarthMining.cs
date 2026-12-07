@@ -2589,7 +2589,7 @@ namespace PlanetHarvest.Mining
             }
             solidAt ??= SolidAt;
             Vector3 centre = planet.transform.InverseTransformPoint(player.transform.position);
-            float heart = planet.Earth != null ? EarthPlanetField.HeartRadius : 0;
+            float heart = planet.Earth != null ? planet.Earth.PlanetHeartRadius : 0;
             var verdict = Player.StuckRule.Check(centre, planet.Data.Radius * planet.CellSize, heart, solidAt, ref buriedChecks, out var free);
             if (verdict == Player.StuckRule.Verdict.Climb)
             {

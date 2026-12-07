@@ -645,7 +645,7 @@ namespace PlanetHarvest.Progression.Balancing
         // ---------- the coast world ----------
 
         /// <summary>Solid cells of the coast world (StarterEarth, r 340 m, ENTSCHEIDUNGEN.md #96/#101/#115), 1 m³ each.</summary>
-        public const double CoastWorldCubicMetres = 171.6e6;
+        public const double CoastWorldCubicMetres = 170.8e6;
         public const double CoastWorldRadius = 340;
         /// <summary>Cabin round trip (2 × EarthFreight.LegSeconds): one container per trip.</summary>
         public const double CabinTripsPerMinute = 60 / (2.0 * EarthFreight.LegSeconds);
