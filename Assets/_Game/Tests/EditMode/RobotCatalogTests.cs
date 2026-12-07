@@ -6,7 +6,7 @@ using UnityEditor;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>The robot catalog (Plan 5.1): stable ids, the table values, area options, limits and hardness by depot level.</summary>
+    /// <summary>The robot catalog (Plan 5.1): stable ids, the table values, zone options, limits and hardness by depot level.</summary>
     public class RobotCatalogTests
     {
         private const string DrillRobotPath = "Assets/_Game/ScriptableObjects/DrillRobot.asset";
@@ -21,16 +21,13 @@ namespace PlanetHarvest.Tests
         [Test]
         public void TypeIdsAreStableSaveData()
         {
-            Assert.AreEqual(0, (int)RobotClass.Drill, "the precision robot is the former drill robot");
+            Assert.AreEqual(0, (int)RobotClass.Precision, "the precision robot");
             Assert.AreEqual(1, (int)RobotClass.Giant);
             Assert.AreEqual(2, (int)RobotClass.Sweeper);
             Assert.AreEqual(3, RobotCatalog.Count);
-            Assert.AreSame(RobotCatalog.Precision, RobotCatalog.Spec(RobotClass.Drill));
+            Assert.AreSame(RobotCatalog.Precision, RobotCatalog.Spec(RobotClass.Precision));
             Assert.AreSame(RobotCatalog.Sweeper, RobotCatalog.Spec(RobotClass.Sweeper));
             Assert.AreSame(RobotCatalog.Giant, RobotCatalog.Spec(RobotClass.Giant));
-            Assert.IsTrue(RobotCatalog.IsKnown(2));
-            Assert.IsFalse(RobotCatalog.IsKnown(3));
-            Assert.IsFalse(RobotCatalog.IsKnown(-1));
         }
 
         [Test]
@@ -40,15 +37,10 @@ namespace PlanetHarvest.Tests
             var precision = RobotCatalog.Precision;
             Assert.AreEqual(asset.Price, precision.Price);
             Assert.AreEqual(asset.UnlockAfterContracts, precision.UnlockAfterContracts);
-            Assert.AreEqual(asset.Width, precision.DefaultWidth);
-            Assert.AreEqual(asset.Length, precision.DefaultLength);
-            Assert.AreEqual(asset.Depth, precision.DefaultDepth);
             Assert.AreEqual(asset.HopperCubicMetres, precision.HopperCubicMetres);
             Assert.AreEqual(asset.UnloadRange, precision.UnloadRange, 1e-4f);
-            Assert.AreEqual(asset.CubicMetresPerMinute, precision.CubicMetresPerMinute, .01f, "raw rate = stroke volume / stroke time");
+            Assert.AreEqual(asset.CubicMetresPerMinute, precision.CubicMetresPerMinute, .01f);
             Assert.AreEqual(240, precision.CubicMetresPerMinute, .01f);
-            Assert.LessOrEqual(asset.StrokeCubicMetres, asset.HopperCubicMetres, "a stroke fits the hopper (no wait full between strokes)");
-            Assert.AreEqual(DrillRobot.Hardness, precision.Hardness);
 
             // At runtime the fleet reads the asset: same values as the table.
             var read = RobotCatalog.From(asset);
@@ -56,125 +48,99 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(precision.HopperCubicMetres, read.HopperCubicMetres);
             Assert.AreEqual(precision.CubicMetresPerMinute, read.CubicMetresPerMinute, .01f);
             Assert.AreEqual(precision.SecondsPerCubicMetre, read.SecondsPerCubicMetre, 1e-5f);
-            Assert.AreEqual(RobotClass.Drill, read.Class);
+            Assert.AreEqual(RobotClass.Precision, read.Class);
             Assert.AreSame(RobotCatalog.Precision, RobotCatalog.From(null));
         }
 
         [Test]
-        public void GiantValuesComeFromTheGiantSpec()
-        {
-            var giant = RobotCatalog.Giant;
-            Assert.AreEqual(GiantRobotSpec.Price, giant.Price);
-            Assert.AreEqual(GiantRobotSpec.UnlockAfterContracts, giant.UnlockAfterContracts);
-            Assert.AreEqual(GiantRobotSpec.Width, giant.DefaultWidth);
-            Assert.AreEqual(GiantRobotSpec.Length, giant.DefaultLength);
-            Assert.AreEqual(GiantRobotSpec.Depth, giant.DefaultDepth);
-            Assert.AreEqual(GiantRobotSpec.HopperCubicMetres, giant.HopperCubicMetres);
-            Assert.AreEqual(GiantRobotSpec.HopperCapacity, giant.HopperCapacity);
-            Assert.AreEqual(GiantRobotSpec.UnloadRange, giant.UnloadRange);
-            Assert.AreEqual(GiantRobotSpec.Hardness, giant.Hardness);
-            Assert.AreEqual(GiantRobotSpec.StrokePause, giant.StrokePause);
-            Assert.AreEqual(0, giant.SecondsPerCubicMetre, "the giant robot keeps its fixed stroke pause");
-            Assert.AreEqual(GiantRobotSpec.FleetLimit, giant.LimitAt(0));
-            Assert.AreEqual(6100, giant.CubicMetresPerMinute, 1);
-        }
-
-        [Test]
-        public void TableOfPlanSectionFive()
+        public void TableOfTheThreeTypes()
         {
             var p = RobotCatalog.Precision;
             var s = RobotCatalog.Sweeper;
             var g = RobotCatalog.Giant;
-            Assert.AreEqual((8, 8, 4), (p.DefaultWidth, p.DefaultLength, p.DefaultDepth));
-            Assert.AreEqual((24, 24, 2), (s.DefaultWidth, s.DefaultLength, s.DefaultDepth));
-            Assert.AreEqual((64, 64, 32), (g.DefaultWidth, g.DefaultLength, g.DefaultDepth));
-            Assert.AreEqual(900, s.CubicMetresPerMinute, .01f);
-            Assert.AreEqual((12, 80, 600), (p.HopperCubicMetres, s.HopperCubicMetres, g.HopperCubicMetres));
+            Assert.AreEqual((2, 16), (p.DefaultSide, p.DefaultDepth));
+            Assert.AreEqual((8, 8), (s.DefaultSide, s.DefaultDepth));
+            Assert.AreEqual((16, 32), (g.DefaultSide, g.DefaultDepth));
+            Assert.AreEqual((8, 31, 61), (p.SurfaceMetres(2), s.SurfaceMetres(8), g.SurfaceMetres(16)), "typical widths at the surface");
+            Assert.AreEqual((1, 2, 4), (p.Plan.Thickness, s.Plan.Thickness, g.Plan.Thickness));
+            Assert.AreEqual((240f, 900f, 6100f), (p.CubicMetresPerMinute, s.CubicMetresPerMinute, g.CubicMetresPerMinute));
+            Assert.AreEqual((48, 80, 600), (p.HopperCubicMetres, s.HopperCubicMetres, g.HopperCubicMetres));
             Assert.AreEqual((7f, 12f, 16f), (p.UnloadRange, s.UnloadRange, g.UnloadRange));
-            Assert.AreEqual((2, 3), (p.Hardness, p.DepotHardness));
-            Assert.AreEqual((2, 2), (s.Hardness, s.DepotHardness));
+            Assert.AreEqual((2, 4), (p.Hardness, p.DepotHardness));
+            Assert.AreEqual((2, 4), (s.Hardness, s.DepotHardness));
             Assert.AreEqual((3, 4), (g.Hardness, g.DepotHardness));
-            Assert.IsTrue(p.Filter);
-            Assert.IsFalse(s.Filter);
-            Assert.IsFalse(g.Filter);
+            Assert.AreEqual((true, false, false), (p.Filter, s.Filter, g.Filter));
             Assert.AreEqual((80, 3), (p.Price, p.UnlockAfterContracts));
             Assert.AreEqual((600, 5), (s.Price, s.UnlockAfterContracts));
-            Assert.IsTrue(s.NeedsDepot);
-            Assert.IsFalse(p.NeedsDepot);
             Assert.AreEqual((1200, 6), (g.Price, g.UnlockAfterContracts));
+            Assert.AreEqual((false, true, false), (p.NeedsDepot, s.NeedsDepot, g.NeedsDepot));
             Assert.AreEqual(60f / 900, s.SecondsPerCubicMetre, 1e-6f);
-            Assert.AreEqual(60f / 240, p.SecondsPerCubicMetre, 1e-6f);
         }
 
         [Test]
-        public void ChoosableAreasAndClamping()
+        public void ZoneSizesAndDepthsStepThroughTheCatalog()
         {
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Drill, 4, 4, 2));
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Drill, 8, 8, 8));
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Drill, 6, 4, 4));
-            Assert.IsFalse(RobotCatalog.IsValidArea(RobotClass.Drill, 10, 8, 4));
-            Assert.IsFalse(RobotCatalog.IsValidArea(RobotClass.Drill, 4, 4, 3));
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Sweeper, 16, 16, 1));
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Sweeper, 32, 32, 3));
-            Assert.IsFalse(RobotCatalog.IsValidArea(RobotClass.Sweeper, 24, 24, 4), "the sweeper digs at most 3 m deep");
-            Assert.IsFalse(RobotCatalog.IsValidArea(RobotClass.Sweeper, 8, 8, 2), "no sweeper area below 16 × 16 m");
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Giant, 32, 32, 16));
-            Assert.IsTrue(RobotCatalog.IsValidArea(RobotClass.Giant, 64, 64, 32));
-            Assert.IsFalse(RobotCatalog.IsValidArea(RobotClass.Giant, 40, 64, 32));
-
-            int w = 5, l = 9, d = 3;
-            RobotCatalog.Clamp(RobotClass.Drill, ref w, ref l, ref d);
-            Assert.AreEqual((4, 8, 2), (w, l, d), "nearest option, ties to the smaller one");
-            w = 100; l = 0; d = 9;
-            RobotCatalog.Clamp(RobotClass.Sweeper, ref w, ref l, ref d);
-            Assert.AreEqual((32, 16, 3), (w, l, d));
-            w = 50; l = 33; d = 20;
-            RobotCatalog.Clamp(RobotClass.Giant, ref w, ref l, ref d);
-            Assert.AreEqual((48, 32, 16), (w, l, d));
-
-            // Every option builds a valid work area of its class.
-            foreach (var type in new[] { RobotClass.Drill, RobotClass.Sweeper, RobotClass.Giant })
+            foreach (var spec in new[] { RobotCatalog.Precision, RobotCatalog.Sweeper, RobotCatalog.Giant })
             {
-                var spec = RobotCatalog.Spec(type);
+                Assert.IsTrue(spec.IsValidSide(spec.DefaultSide) && spec.IsValidDepth(spec.DefaultDepth), spec.Class.ToString());
+                Assert.AreEqual(RobotSpec.Unlimited, spec.Depths[spec.Depths.Count - 1], "down to the core is the last choice");
                 foreach (int side in spec.Sides)
-                foreach (int depth in spec.Depths)
-                    Assert.DoesNotThrow(() => new RobotWorkArea(new UnityEngine.Vector3Int(0, 100, 0), side, side, depth, type),
-                        $"{type} {side}×{side}×{depth}");
+                {
+                    Assert.AreEqual(0, side & (side - 1), "tiles of any two sizes nest: powers of two");
+                    Assert.AreEqual(0, side % spec.Plan.PieceFields, "a zone divides into whole pieces");
+                }
+                foreach (int depth in spec.Depths) Assert.AreEqual(0, depth % spec.Plan.Thickness, "a depth ends on a whole shell");
             }
+            var sweeper = RobotCatalog.Sweeper;
+            Assert.AreEqual(4, sweeper.StepSide(8, -1));
+            Assert.AreEqual(4, sweeper.StepSide(4, -1), "stops at the end of the list");
+            Assert.AreEqual(8, sweeper.StepSide(8, 1));
+            Assert.AreEqual(8, sweeper.StepSide(5, 1), "an unknown size falls back to the default");
+            Assert.AreEqual(RobotSpec.Unlimited, sweeper.StepDepth(16, 1));
+            Assert.AreEqual(16, sweeper.StepDepth(RobotSpec.Unlimited, -1));
+            Assert.AreEqual(4, sweeper.StepDepth(4, -1));
+
+            // Depth below the stand on a whole shell; unlimited ends at the core shell.
+            Assert.AreEqual(308, RobotCatalog.Giant.FloorFor(340.6f, 32));
+            Assert.AreEqual(325, RobotCatalog.Precision.FloorFor(340.6f, 16));
+            Assert.AreEqual(0, RobotCatalog.Giant.FloorFor(340, RobotSpec.Unlimited));
+            Assert.AreEqual(0, RobotCatalog.Giant.FloorFor(40, 64));
         }
 
         [Test]
         public void LimitsFollowTheDepotLevel()
         {
-            Assert.AreEqual(new[] { 1, 3, 5 }, new[] { RobotCatalog.LimitFor(RobotClass.Drill, 0), RobotCatalog.LimitFor(RobotClass.Drill, 1),
-                RobotCatalog.LimitFor(RobotClass.Drill, 2) });
+            Assert.AreEqual(new[] { 1, 3, 5 }, new[] { RobotCatalog.LimitFor(RobotClass.Precision, 0), RobotCatalog.LimitFor(RobotClass.Precision, 1),
+                RobotCatalog.LimitFor(RobotClass.Precision, 2) });
             Assert.AreEqual(new[] { 0, 2, 4 }, new[] { RobotCatalog.LimitFor(RobotClass.Sweeper, 0), RobotCatalog.LimitFor(RobotClass.Sweeper, 1),
                 RobotCatalog.LimitFor(RobotClass.Sweeper, 2) });
             Assert.AreEqual(new[] { 6, 6, 6 }, new[] { RobotCatalog.LimitFor(RobotClass.Giant, 0), RobotCatalog.LimitFor(RobotClass.Giant, 1),
                 RobotCatalog.LimitFor(RobotClass.Giant, 2) });
-            Assert.AreEqual(1, RobotCatalog.LimitFor(RobotClass.Drill, -3), "levels are clamped");
-            Assert.AreEqual(5, RobotCatalog.LimitFor(RobotClass.Drill, 9));
+            Assert.AreEqual(1, RobotCatalog.LimitFor(RobotClass.Precision, -3), "levels are clamped");
+            Assert.AreEqual(5, RobotCatalog.LimitFor(RobotClass.Precision, 9));
             Assert.AreEqual(5, RobotCatalog.Precision.MaxLimit);
             Assert.AreEqual(4, RobotCatalog.Sweeper.MaxLimit);
-            Assert.AreEqual(GiantRobotSpec.FleetLimit, RobotCatalog.Giant.MaxLimit);
+            Assert.AreEqual(RobotCatalog.GiantLimit, RobotCatalog.Giant.MaxLimit);
         }
 
         [Test]
         public void HardnessFollowsDepotAndContractFloors()
         {
-            // Depot level 0: today's values.
-            Assert.AreEqual(DrillRobot.Hardness, RobotCatalog.HardnessFor(RobotClass.Drill, 0, 20));
-            Assert.AreEqual(GiantRobotSpec.Hardness, RobotCatalog.HardnessFor(RobotClass.Giant, 0, 20));
-            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 20), "the sweeper never cuts more than H2");
-            // Depot stage 2 adds a class, never before the floors of decision #143 (H3 from 5, H4 from 9).
-            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Drill, 2, 4));
-            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Drill, 2, 5));
-            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Drill, 1, 20), "depot stage 1 gives no class");
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 0, 20));
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Sweeper, 0, 20));
+            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 0, 20));
+            // Depot stage 2 opens every layer above the core shell, never before the floors of decision #143 (H3 from 5, H4 from 9).
+            Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Precision, 2, 9));
+            Assert.AreEqual((2, 3, 4), (RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 4), RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 5),
+                RobotCatalog.HardnessFor(RobotClass.Sweeper, 2, 9)));
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 2, 4));
+            Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Precision, 2, 5));
+            Assert.AreEqual(2, RobotCatalog.HardnessFor(RobotClass.Precision, 1, 20), "depot stage 1 gives no class");
             Assert.AreEqual(3, RobotCatalog.HardnessFor(RobotClass.Giant, 2, 8));
             Assert.AreEqual(4, RobotCatalog.HardnessFor(RobotClass.Giant, 2, 9));
             for (int contracts = 0; contracts <= 16; contracts++)
             for (int depot = 0; depot <= 2; depot++)
-            foreach (var type in new[] { RobotClass.Drill, RobotClass.Sweeper, RobotClass.Giant })
+            foreach (var type in new[] { RobotClass.Precision, RobotClass.Sweeper, RobotClass.Giant })
             {
                 int hardness = RobotCatalog.HardnessFor(type, depot, contracts);
                 if (hardness > RobotCatalog.Spec(type).Hardness)

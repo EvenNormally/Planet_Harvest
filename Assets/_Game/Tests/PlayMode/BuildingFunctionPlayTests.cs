@@ -485,45 +485,37 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Fn03_ARobotPlacedFromTheBuildPlanDigsAfterEAndKeepsTheBalance([Values("robot", "giant")] string id)
+        public IEnumerator Fn03_ARobotPlacedFromTheBuildPlanDigsAtOnceAndKeepsTheBalance([Values("robot", "giant")] string id)
         {
             using var game = new GameDriver();
             yield return game.Load();
             yield return Prepare(game, "end");
             var miner = game.Miner;
-            RobotFleet fleet = id == "giant" ? RobotFleet.Giant : RobotFleet.Drill;
-            int Count() => miner.RobotCount(RobotFleet.Drill) + miner.RobotCount(RobotFleet.Precision) + miner.RobotCount(RobotFleet.Giant);
-            int precision = miner.RobotCount(RobotFleet.Precision), giants = miner.RobotCount(RobotFleet.Giant), drill = miner.RobotCount(RobotFleet.Drill);
+            RobotFleet fleet = id == "giant" ? RobotFleet.Giant : RobotFleet.Precision;
+            int Count() => miner.RobotCount(fleet);
+            int robots = Count();
             long credits = miner.Elevator.Freight.Credits;
-            yield return Build(game, id, null, 4, Count, id == "giant" ? 14 : 35);
-            Assert.Less(miner.Elevator.Freight.Credits, credits, "the robot costs credits");
-            if (id == "robot")
-            {
-                bool isDrill = miner.RobotCount(RobotFleet.Drill) == drill + 1, isPrecision = miner.RobotCount(RobotFleet.Precision) == precision + 1;
-                Assert.IsTrue(isDrill ^ isPrecision, "exactly one robot of one type was placed");
-                fleet = isDrill ? RobotFleet.Drill : RobotFleet.Precision;
-            }
-            else Assert.AreEqual(giants + 1, miner.RobotCount(RobotFleet.Giant), "one giant robot more");
-            int index = miner.RobotCount(fleet) - 1;
-            Assert.IsTrue(miner.TryRobotStand(fleet, index, out Vector3 stand));
-            Transform body = fleet == RobotFleet.Drill ? Object.FindFirstObjectByType<Machines.DrillRobotMarker>().transform : miner.FleetOf(fleet).Body(index);
-
             var before = BalanceProbe.Take(game);
             int cells = RemovedCells(game);
-            // E at the robot starts it.
-            yield return AimAtRobot(game, body);
-            yield return game.Press(Key.E);
-            yield return null;
-            var status = fleet == RobotFleet.Drill ? miner.Robot.Robot.Status : miner.FleetOf(fleet).Robot(index).Status;
-            Assert.IsTrue(status == Machines.RobotStatus.Working || status == Machines.RobotStatus.Backlog || status == Machines.RobotStatus.NoTaker,
-                $"E starts the robot: {status}, {miner.BuildMessage} (sees {Seen(game)}; body at {body.position})");
+            yield return Build(game, id, null, 4, Count, id == "giant" ? 14 : 35);
+            Assert.Less(miner.Elevator.Freight.Credits, credits, "the robot costs credits");
+            Assert.AreEqual(robots + 1, Count(), "exactly one robot more");
+            int index = Count() - 1;
+            Assert.IsTrue(miner.TryRobotStand(fleet, index, out _));
+            Transform body = miner.FleetOf(fleet).Body(index);
+            var robot = miner.FleetOf(fleet).Robot(index);
+            Assert.IsTrue(robot.State == Machines.RobotState.Working || robot.State == Machines.RobotState.Full, $"a placed robot starts at once: {robot.Status}");
             yield return WaitForDigging(game, cells, 25);
             int dug = RemovedCells(game) - cells;
             Assert.Greater(dug, 0, "the robot removed terrain");
-            // Stop it so the probe reads a quiet state, then recompute the balance.
+            // E at the robot stops it (or takes the load of a full one first), so the probe reads a quiet state.
             yield return AimAtRobot(game, body);
-            yield return game.Press(Key.E);
-            yield return new WaitForSeconds(.5f);
+            for (int press = 0; press < 3 && robot.State != Machines.RobotState.Stopped; press++)
+            {
+                yield return game.Press(Key.E);
+                yield return new WaitForSeconds(.3f);
+            }
+            Assert.AreEqual(Machines.RobotState.Stopped, robot.State, $"E stops the robot: {miner.BuildMessage} (sees {Seen(game)}; body at {body.position})");
             var after = BalanceProbe.Take(game);
             Assert.Greater(after.Cells - before.Cells, 0);
             after.AssertBalancedSince(before, game, id);
@@ -531,7 +523,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Fn04_TheDepotAllowsASweeperSetsItsAreaInTheDepotScreenAndTheSweeperDigs()
+        public IEnumerator Fn04_TheDepotAllowsASweeperSetsItsZoneInTheDepotScreenAndTheSweeperDigs()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -553,14 +545,16 @@ namespace PlanetHarvest.Tests
             var depot = new Ref<int>();
             yield return Build(game, "depot", depot);
             yield return game.EvidenceOfBuilding("modell_depot", miner.Buildings.RootOf(depot.Value));
+            var before = BalanceProbe.Take(game);
+            int cells = RemovedCells(game);
             yield return Build(game, "sweeper", null, 8, Sweepers);
             Assert.AreEqual(1, Sweepers(), "the depot allows the sweeper");
             var fleet = miner.FleetOf(RobotFleet.Sweeper);
             var robot = fleet.Robot(0);
-            var area = robot.Area;
-            Assert.IsNotNull(area, "placed with a work area");
+            var zone = robot.Zone;
+            Assert.IsTrue(zone.Valid, "placed with a zone");
 
-            // E at the depot opens its screen; the size button changes the sweeper's area.
+            // E at the depot opens its screen; the size button changes the sweeper's zone while it works.
             yield return Use(game, miner.Buildings.RootOf(depot.Value));
             yield return null;
             var screen = GameDriver.Require(UI.DepotScreen.ObjectName);
@@ -571,25 +565,19 @@ namespace PlanetHarvest.Tests
             yield return null;
             string changed = GameDriver.TextOf(size.transform.parent.gameObject, "Fläche");
             Assert.AreNotEqual(shown, changed, "the depot screen shows the new area");
-            var set = fleet.Robot(0).Area;
-            Assert.IsTrue(set.Width != area.Width || set.Length != area.Length, $"the robot's area changed ({area.Width} × {area.Length} → {set.Width} × {set.Length})");
+            Assert.AreNotEqual(zone.Side, fleet.Robot(0).Zone.Side, $"the robot's zone changed ({zone} → {fleet.Robot(0).Zone})");
             yield return game.Press(Key.Escape);
             Assert.IsNull(GameDriver.Find(UI.DepotScreen.ObjectName), "Esc closes the depot screen");
 
-            var before = BalanceProbe.Take(game);
-            int cells = RemovedCells(game);
-            yield return AimAtRobot(game, fleet.Body(0));
-            yield return game.Press(Key.E);
-            yield return null;
-            // The sweeper clears 15 m³ a second: its 80-m³ hopper may already be full a moment after the start.
-            var running = fleet.Robot(0).Status;
-            Assert.IsTrue(running == Machines.RobotStatus.Working || running == Machines.RobotStatus.Backlog || running == Machines.RobotStatus.NoTaker,
-                $"E starts the sweeper: {running}, {miner.BuildMessage} (sees {Seen(game)})");
             yield return WaitForDigging(game, cells, 25);
             Assert.Greater(RemovedCells(game) - cells, 0, "the sweeper removed terrain");
             yield return AimAtRobot(game, fleet.Body(0));
-            yield return game.Press(Key.E);
-            yield return new WaitForSeconds(.5f);
+            for (int press = 0; press < 3 && robot.State != Machines.RobotState.Stopped; press++)
+            {
+                yield return game.Press(Key.E);
+                yield return new WaitForSeconds(.3f);
+            }
+            Assert.AreEqual(Machines.RobotState.Stopped, robot.State, $"E stops the sweeper: {miner.BuildMessage} (sees {Seen(game)})");
             var after = BalanceProbe.Take(game);
             after.AssertBalancedSince(before, game, "sweeper");
             TestContext.WriteLine($"sweeper: {after.Cells - before.Cells} cells dug, balance holds");
@@ -985,6 +973,90 @@ namespace PlanetHarvest.Tests
             var after = BalanceProbe.Take(game);
             after.AssertBalancedSince(before, game, "sorter chain");
             TestContext.WriteLine($"sorter: coupled to reserve port {sorter.Link}; 3 m³ stone and 2 m³ soil sorted into their containers");
+
+            // A sorter that comes after its chain: E at it hangs the standing chain over, nothing is rebuilt.
+            Vector3 site = miner.Buildings.RootOf(id.Value).position;
+            int masts = line.MastCount, first0 = id.Value;
+            Assert.IsTrue(miner.Buildings.TryRemove(id.Value));
+            yield return null;
+            Assert.IsFalse(beams.IsConnected(line), "the chain lost its target");
+            yield return BuildAt(game, "sorter", site, ring, id, refused);
+            Assert.Greater(id.Value, 0, $"a new sorter at the same place: {refused.Value}");
+            Assert.AreNotEqual(first0, id.Value);
+            sorter = miner.Buildings.Ledger.Find(id.Value);
+            for (float end = Time.time + 3; Time.time < end && sorter.Link == 0;) yield return null;
+            Assert.Greater(sorter.Link, 0, "coupled");
+            Assert.IsFalse(beams.IsConnected(line), "not connected before E");
+            yield return Use(game, miner.Buildings.RootOf(id.Value));
+            yield return null;
+            Assert.AreEqual(id.Value, line.EndpointId, $"E at the sorter takes the chain over: {miner.BuildMessage}");
+            Assert.IsTrue(beams.IsConnected(line));
+            Assert.AreEqual(masts, line.MastCount, "the chain stands as it was");
+        }
+
+        [UnityTest]
+        public IEnumerator Fn11_TwoRobotZonesSnapFlushSideBySideAndShareNoCell()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game, "end");
+            var miner = game.Miner;
+            var fleet = miner.FleetOf(RobotFleet.Precision);
+            yield return Build(game, "depot");
+            var before = BalanceProbe.Take(game);
+            var untouched = new HashSet<Vector3Int>(miner.Planet.Data.Removed);
+            yield return Build(game, "robot", null, 10, () => fleet.Count);
+            var zone = fleet.Robot(0).Zone;
+
+            // The aim still rests on the first zone, half a metre inside its edge: the preview jumps to the free neighbour.
+            yield return game.Press(Key.V);
+            GameDriver.Require("Baupanel");
+            GameDriver.ChooseBuild("robot");
+            yield return null;
+            Assert.AreEqual(BuildChoice.Robot, miner.Planner.Active);
+            var planet = miner.Planet.transform;
+            var next = default(Machines.RobotZone);
+            string seen = "";
+            foreach (var step in new[] { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) })
+            {
+                var neighbour = fleet.Grid.Neighbour(in zone, step.x, step.y);
+                float radius = miner.Planet.Earth.Radius, inside = .5f - .5f / fleet.Grid.Width(in zone, radius);
+                Vector3 Ground(float u, float v) => GroundAt(miner, planet.TransformPoint(fleet.Grid.Direction(in zone, .5f + u, .5f + v) * radius));
+                // The player stands beside the zone and looks along its edge.
+                Vector3 aim = Ground(step.x * inside, step.y * inside);
+                Vector3 beside = Ground(step.x * inside + step.y * .9f, step.y * inside + step.x * .9f);
+                yield return AimAtPoint(game, beside + (beside - planet.position).normalized * 1.2f, aim);
+                miner.Planner.Refresh();
+                seen += $"{step}: {miner.Planner.RobotOrder.Zone} {miner.Planner.Status}; ";
+                if (miner.Planner.RobotOrder.Zone != neighbour || !miner.Planner.Preview.Valid) continue;
+                yield return game.Press(Key.E);
+                yield return null;
+                if (fleet.Count < 2) continue;
+                next = neighbour;
+                break;
+            }
+            Assert.IsTrue(next.Valid, $"the second zone beside {zone}: {seen}");
+            Assert.AreEqual(next, fleet.Robot(1).Zone);
+            Assert.IsFalse(next.Overlaps(in zone));
+            Assert.AreEqual(BuildChoice.Robot, miner.Planner.Active, "the mode stays open for the next robot");
+            miner.Planner.Cancel();
+
+            for (float end = Time.time + 25; Time.time < end && (fleet.Robot(0).Strokes < 2 || fleet.Robot(1).Strokes < 2);) yield return null;
+            for (int i = 0; i < 2; i++)
+                for (int use = 0; use < 4 && fleet.Robot(i).State != Machines.RobotState.Stopped; use++) fleet.Use(i, miner.Inventory);
+            yield return null;
+            int left = 0, right = 0;
+            foreach (var cell in miner.Planet.Data.Removed)
+            {
+                if (untouched.Contains(cell)) continue;
+                bool a = fleet.Grid.Contains(in zone, cell), b = fleet.Grid.Contains(in next, cell);
+                Assert.IsTrue(a ^ b, $"{cell} belongs to exactly one zone");
+                if (a) left++; else right++;
+            }
+            Assert.Greater(left, 0, "the first robot digs");
+            Assert.Greater(right, 0, "the second robot digs");
+            BalanceProbe.Take(game).AssertBalancedSince(before, game, "two robots");
+            TestContext.WriteLine($"zones {zone} and {next}: {left} and {right} cells");
         }
 
         // ------------------------------------------------------------------ demolish mode: chain parts and robots
@@ -1001,7 +1073,6 @@ namespace PlanetHarvest.Tests
             int port = FreePort(game, out _);
             Vector3 ring = beams.PortPoint(port);
             int lines = beams.Lines.Count;
-            int cells = RemovedCells(game);
 
             // A hopper with one mast (not connected) and a robot, all from the build plan.
             yield return ChooseBeam(game, "hopper");
@@ -1011,14 +1082,16 @@ namespace PlanetHarvest.Tests
             yield return PlaceBeamPart(game, BeyondPort(miner, port, 23), ring);
             Assert.AreEqual(1, line.MastCount);
             Vector3 mastFoot = beams.LastFoot;
-            int Robots() => miner.RobotCount(RobotFleet.Drill) + miner.RobotCount(RobotFleet.Precision);
-            int robots = Robots(), drills = miner.RobotCount(RobotFleet.Drill);
+            const RobotFleet fleet = RobotFleet.Precision;
+            int Robots() => miner.RobotCount(fleet);
+            int robots = Robots();
             yield return Build(game, "robot", null, 4, Robots);
             Assert.AreEqual(robots + 1, Robots());
-            RobotFleet fleet = miner.RobotCount(RobotFleet.Drill) > drills ? RobotFleet.Drill : RobotFleet.Precision;
-            Transform body = fleet == RobotFleet.Drill
-                ? Object.FindFirstObjectByType<Machines.DrillRobotMarker>().transform
-                : miner.FleetOf(fleet).Body(miner.RobotCount(fleet) - 1);
+            // A placed robot digs at once: stopped here, so no terrain changes below.
+            miner.FleetOf(fleet).Robot(robots).Toggle();
+            yield return new WaitForSeconds(1);
+            int cells = RemovedCells(game);
+            Transform body = miner.FleetOf(fleet).Body(robots);
             long credits = freight.Credits;
 
             // N on foot starts the mode.

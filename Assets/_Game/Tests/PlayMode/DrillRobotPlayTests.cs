@@ -6,6 +6,7 @@ using NUnit.Framework;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
+using PlanetHarvest.Voxel;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -19,7 +20,7 @@ namespace PlanetHarvest.Tests
 
         /// <summary>
         /// Fulfils the first <paramref name="contracts"/> contracts through the real mining ledger (real terrain, so the
-        /// save balance holds), in pack-sized portions. The drill robot is sold from the third contract on.
+        /// save balance holds), in pack-sized portions. The precision robot is sold from the third contract on.
         /// </summary>
         internal static void FulfilContracts(EarthMining miner, int contracts)
         {
@@ -44,60 +45,82 @@ namespace PlanetHarvest.Tests
             Assert.GreaterOrEqual(freight.CompletedContracts, contracts);
         }
 
+        /// <summary>The planned order of a fleet in the zone under a ground point (what the build mode sends).</summary>
+        internal static RobotOrder OrderAt(MiningRobotFleet fleet, VoxelPlanet moon, Vector3 ground)
+        {
+            var zone = ZoneSnap.Under(fleet.Grid, fleet.Spec, moon.transform.InverseTransformPoint(ground), fleet.PlannedSide);
+            return fleet.Planned(in zone);
+        }
+
+        /// <summary>Ground on the far side of the planet, away from the base (loads the streamed terrain there first).</summary>
+        internal static RaycastHit FarGround(VoxelPlanet moon)
+        {
+            Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
+            moon.EnsureLoadedAround(moon.transform.position + down * moon.Earth.Radius, 24);
+            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, moon.Earth.Extent));
+            return ground;
+        }
+
         [UnityTest]
-        public IEnumerator RobotDigsOnlyItsAreaRespectsTheBaseAndSurvivesSaveLoad()
+        public IEnumerator RobotDigsOnlyItsZoneRespectsTheBaseAndSurvivesSaveLoad()
         {
             yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
             yield return null;
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var freight = miner.Elevator.Freight;
-            var unit = miner.Robot;
+            var fleet = miner.Precision;
             var moon = miner.Planet;
             // The robot is sold from the third contract on (Plan 3.4).
-            FulfilContracts(miner, unit.Settings.UnlockAfterContracts);
-            Assert.IsTrue(unit.Unlocked);
-            Assert.IsFalse(unit.TryPlace(miner.Elevator.transform.position + miner.Elevator.transform.forward * 3, out var reason));
+            FulfilContracts(miner, fleet.Spec.UnlockAfterContracts);
+            Assert.IsTrue(fleet.Unlocked);
+            Vector3 atBase = miner.Elevator.transform.position + miner.Elevator.transform.forward * 3;
+            Assert.IsFalse(fleet.TryPlace(OrderAt(fleet, moon, atBase), atBase, out var reason));
             CollectionAssert.Contains(new[] { UI.Localization.Text("place.protected"), UI.Localization.Text("place.robotBase"),
                 UI.Localization.Text("place.blocked") }, reason, "Base zone refuses the robot");
 
-            Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
-            // Streamed world: load the far side before probing it with physics (the game streams round the player).
-            moon.EnsureLoadedAround(moon.transform.position + down * moon.Earth.Radius, 24);
-            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, moon.Earth.Extent));
+            var ground = FarGround(moon);
             long credits = freight.Credits;
-            Assert.IsTrue(unit.TryPlace(ground.point, out reason), reason);
-            Assert.AreEqual(credits - unit.Settings.Price, freight.Credits);
-            Assert.AreEqual(RobotState.Stopped, unit.Robot.State);
             var before = moon.Data.Removed.ToHashSet();
-            Assert.AreEqual(UI.Localization.Text("robot.started"), unit.Use(miner.Inventory));
-            yield return new WaitForSeconds(unit.Settings.StrokeSeconds * 6.5f);
-            Assert.Greater(unit.Robot.Strokes, 0, "The robot cut terrain.");
-            var dug = moon.Data.Removed.Where(c => !before.Contains(c)).ToArray();
-            Assert.IsNotEmpty(dug);
-            foreach (var cell in dug) Assert.IsTrue(unit.Robot.Area.Contains(cell), $"{cell} outside the work area");
-            Assert.AreEqual(dug.Length * Unit, unit.Robot.Hopper.Amount, "Every robot cell is booked in its hopper.");
+            var order = OrderAt(fleet, moon, ground.point);
+            Assert.IsTrue(fleet.TryPlace(in order, ground.point, out reason, 0, ground.normal), reason);
+            Assert.AreEqual(credits - fleet.Spec.Price, freight.Credits);
+            Assert.IsFalse(fleet.TryPlace(in order, ground.point, out _, 0, ground.normal), "one robot without a depot");
+            var robot = fleet.Robot(0);
+            Assert.AreEqual(RobotState.Working, robot.State, "a placed robot starts at once");
+            for (float end = Time.time + 15; Time.time < end && robot.Hopper.Amount < 10 * Unit;) yield return null;
+            Assert.Greater(robot.Strokes, 0, "The robot cut terrain.");
+            var dug = moon.Data.Removed.Where(cell => !before.Contains(cell)).ToArray();
+            Assert.GreaterOrEqual(dug.Length, 10);
+            foreach (var cell in dug) Assert.IsTrue(fleet.Grid.Contains(in order.Zone, cell), $"{cell} outside the zone");
+            Assert.AreEqual(dug.Length * Unit, robot.Hopper.Amount, "Every robot cell is booked in its hopper.");
 
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
             {
                 miner.Crew.Save(path);
                 Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
-                int cursor = unit.Robot.Cursor;
-                long load = unit.Robot.Hopper.Amount;
-                var savedState = unit.Robot.State;
-                yield return new WaitForSeconds(unit.Settings.StrokeSeconds * 3);
+                var saved = robot.Capture();
+                long load = robot.Hopper.Amount;
+                yield return new WaitForSeconds(2);
                 miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
-                Assert.AreEqual(cursor, unit.Robot.Cursor);
-                Assert.AreEqual(load, unit.Robot.Hopper.Amount);
-                Assert.AreEqual(savedState, unit.Robot.State);
+                Assert.AreEqual(1, fleet.Count);
+                robot = fleet.Robot(0);
+                Assert.AreEqual((saved.Zone, saved.shell, saved.piece, saved.floor, saved.state),
+                    (robot.Zone, robot.Shell, robot.CurrentPiece, robot.Floor, robot.State));
+                Assert.AreEqual(load, robot.Hopper.Amount);
 
-                StringAssert.Contains(UI.Localization.Format("robot.taken", "").Trim(), unit.Use(miner.Inventory));
-                Assert.AreEqual(load, miner.Inventory.Amount);
-                unit.Use(miner.Inventory);
-                Assert.AreEqual(RobotState.Stopped, unit.Robot.State);
-                Assert.IsTrue(unit.TryRemove());
-                Assert.IsFalse(unit.Robot.Placed);
+                // E stops it, hands over the load, and it can be removed for its price.
+                if (robot.State == RobotState.Working) Assert.AreEqual(UI.Localization.Text("robot.halted"), fleet.Use(0, miner.Inventory));
+                Assert.AreNotEqual(RobotState.Working, robot.State);
+                long held = robot.Hopper.Amount, pack = miner.Inventory.Amount;
+                fleet.Use(0, miner.Inventory);
+                Assert.Greater(miner.Inventory.Amount, pack, "E takes the load of a stopped robot");
+                Assert.AreEqual(held + pack, miner.Inventory.Amount + robot.Hopper.Amount, "nothing lost");
+                credits = freight.Credits;
+                Assert.IsTrue(fleet.TryRemove(0, new HarvestInventory(1000 * Unit)));
+                Assert.AreEqual(0, fleet.Count);
+                Assert.AreEqual(credits + fleet.Spec.Price, freight.Credits);
             }
             finally
             {

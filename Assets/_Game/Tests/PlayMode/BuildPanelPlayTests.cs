@@ -179,7 +179,7 @@ namespace PlanetHarvest.Tests
             yield return game.Press(Key.Digit1);
             Assert.IsTrue(game.Miner.Equipment.HoldsTool);
             Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits);
-            Assert.IsFalse(game.Miner.Robot.Robot.Placed);
+            Assert.AreEqual(0, game.Miner.Precision.Count);
         }
 
         [UnityTest]
@@ -200,9 +200,9 @@ namespace PlanetHarvest.Tests
             Assert.IsNull(GameDriver.Find("Baupanel"));
             Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits, "choosing is free");
             yield return AimAndBuild(game);
-            Assert.IsTrue(game.Miner.Robot.Robot.Placed);
-            Assert.AreEqual(credits - game.Miner.Robot.Settings.Price, game.Miner.Elevator.Freight.Credits);
-            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active);
+            Assert.AreEqual(1, game.Miner.Precision.Count);
+            Assert.AreEqual(credits - game.Miner.Precision.Spec.Price, game.Miner.Elevator.Freight.Credits);
+            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active, "without a depot one robot is the limit: the mode ends");
         }
 
         [UnityTest]

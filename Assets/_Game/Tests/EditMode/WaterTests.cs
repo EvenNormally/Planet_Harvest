@@ -89,7 +89,7 @@ namespace PlanetHarvest.Tests
                 version = 3, host = new MinerSnapshot { amounts = new long[7] }, guest = new MinerSnapshot { amounts = new long[7] },
                 freight = new FreightSnapshot { deliveredByMaterial = new long[7], loadsByMaterial = new long[7] },
                 logistics = new BeamNetworkSnapshot { chain = new BeamChainSnapshot { hopper = new long[7], slots = new MaterialId[0] } },
-                robot = new Machines.RobotSnapshot { hopper = new long[7] }
+                fleet = new[] { new Machines.RobotSnapshot { hopper = new long[7] } }
             };
             state.freight.deliveredByMaterial[(int)MaterialId.Quartz] = 3 * Unit;
             state.host.amounts[(int)MaterialId.Stone] = Unit;
@@ -100,7 +100,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.freight.loadsByMaterial.Length);
             // Version 10 turns the (hopper-less) single chain into an empty chain list.
             Assert.IsEmpty(state.logistics.lines, "No hopper, no chain");
-            Assert.AreEqual(HarvestInventory.MaterialSlots, state.robot.hopper.Length);
+            Assert.IsNull(state.fleet, "robots before version 21 had other work areas and are not carried over");
             Assert.AreEqual(3 * Unit, state.freight.deliveredByMaterial[(int)MaterialId.Quartz]);
             Assert.AreEqual(Unit, state.host.amounts[(int)MaterialId.Stone]);
             Assert.IsNull(state.water);

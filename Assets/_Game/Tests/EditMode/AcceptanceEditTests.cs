@@ -19,7 +19,7 @@ namespace PlanetHarvest.Tests
     /// Acceptance tests of the build-mode and logistics plan (§10, T01-T12), pure part. Only the expectations that the
     /// existing EditMode tests do not cover yet are here:
     /// T02 (guest preview and host decision on two separate replicas), T05 (field B through a Mk II chain) and T12
-    /// (a version-17 save with chain, robot and vehicles). Everything else is covered elsewhere or in
+    /// (a version-17 save with chain and vehicles). Everything else is covered elsewhere or in
     /// <c>AcceptancePlayTests</c>.
     /// </summary>
     public class AcceptanceEditTests
@@ -148,28 +148,25 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void T05_FieldBThroughAMkTwoChainTakesAboutFourPointThreeMinutesAndPrecisionIsClearlySlower()
+        public void T05_AMkTwoChainLimitsTheSweeperAndThePrecisionRobotIsClearlySlower()
         {
-            // Plan 5.2, field B: 32 × 32 × 2 m = 2 048 m³. The sweeper digs 900 m³/min; the Mk II chain (480 m³/min) is
-            // the bottleneck: 2 048 / 480 min = 4.3 min ± 10 % until everything arrived at the target.
+            // Plan 5.2: the sweeper digs 900 m³/min, the Mk II chain carries 480 m³/min and is the bottleneck until
+            // everything arrived at the target (± 10 %).
             var chain = Chain(BeamTiers.MkII, BeamTiers.MkII, BeamTiers.MkII);
             // BeamChain.CubicMetresPerMinute is the measured delivery (0 before the first step); the capacity is the tier's.
             Assert.AreEqual(480f, BeamTiers.CubicMetresPerMinute(BeamTiers.MkII, .5f), .01f, "precondition: a Mk II chain carries 480 m³/min");
-            var terrain = new VoxelData(1000);
-            var sweeper = new GiantRobot(RobotCatalog.Sweeper, null);
-            sweeper.Place(new RobotWorkArea(new Vector3Int(0, 999, 0), 32, 32, 2, RobotClass.Sweeper));
-            sweeper.Toggle();
+            // Field B of the plan was 32 × 32 × 2 m; a sweeper zone of 8 fields with 4 m depth holds about the same per metre.
+            var terrain = new VoxelData(200);
+            var grid = RobotRun.Grid();
+            var sweeper = RobotRun.Place(RobotCatalog.Sweeper, grid, terrain, Vector3.up, 8, 4);
+            int field = RobotRun.Cells(grid, sweeper.Zone, 196, 300, terrain.IsSolid).Count;
             var sink = new Sink();
             var mined = new List<Vector3Int>();
             float seconds = 0;
             bool sawBacklog = false;
-            while (sink.Store.Amount < 2048 * Unit && seconds < 1200)
+            while (sink.Store.Amount < field * Unit && seconds < 3600)
             {
-                sweeper.Advance(Tick, job =>
-                {
-                    while (job.Running) job.Step(terrain, int.MaxValue, mined);
-                    return true;
-                });
+                RobotRun.Step(sweeper, terrain, mined, Tick);
                 Unload(sweeper.Hopper, chain);
                 chain.Advance(Tick, sink);
                 seconds += Tick;
@@ -177,34 +174,31 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(terrain.RemovedCount * Unit, sweeper.Hopper.Amount + chain.Hopper.Amount + chain.Lane.Amount + sink.Store.Amount,
                     $"{seconds:F2} s: every removed cubic metre is booked once");
             }
-            Assert.AreEqual(2048, terrain.RemovedCount, "field B holds 2 048 m³");
-            Assert.AreEqual(2048 * Unit, sink.Store.Amount, "everything arrived at the target");
-            float target = 2048f / 480f * 60f;
-            Assert.AreEqual(target, seconds, target * .1f, $"sweeper with Mk II: {seconds / 60:F2} min, plan 4.3 min ± 10 %");
+            Assert.AreEqual(field, terrain.RemovedCount, "the whole field is dug");
+            Assert.AreEqual(field * Unit, sink.Store.Amount, "everything arrived at the target");
+            float target = field / 480f * 60f;
+            Assert.AreEqual(target, seconds, target * .1f, $"sweeper with Mk II: {seconds / 60:F2} min, chain limit {target / 60:F2} min ± 10 %");
             Assert.IsTrue(sawBacklog, "the chain is slower than the sweeper: its hopper backs up");
 
-            // Precision robot: one of the 16 areas of 8 × 8 × 2 through the same chain, plus 20 s moving per area
-            // (plan 5.2: 8.5 + 5.3 = 13.8 min for the whole field).
+            // Precision robot through the same chain: its own rate (240 m³/min) is the limit, half as fast as the chain.
             var precisionChain = Chain(BeamTiers.MkII, BeamTiers.MkII, BeamTiers.MkII);
             var precisionSink = new Sink();
             var unitTerrain = new VoxelData(200);
-            var unit = new DrillRobot(RobotCatalog.Precision.HopperCubicMetres, 3, null) { StrokeCells = 12 };
-            var cutter = new PrecisionCutter(unit, unitTerrain);
-            unit.Place(new RobotWorkArea(new Vector3Int(0, 199, 0), 8, 8, 2));
-            unit.Toggle();
+            var unit = RobotRun.Place(RobotCatalog.Precision, grid, unitTerrain, Vector3.up, 2, 8);
+            int zone = RobotRun.Cells(grid, unit.Zone, 192, 300, unitTerrain.IsSolid).Count;
             float area = 0;
-            while (precisionSink.Store.Amount < 128 * Unit && area < 1200)
+            while (precisionSink.Store.Amount < zone * Unit && area < 3600)
             {
-                unit.Advance(Tick, cutter.Cutter);
+                RobotRun.Step(unit, unitTerrain, mined, Tick);
                 Unload(unit.Hopper, precisionChain);
                 precisionChain.Advance(Tick, precisionSink);
                 area += Tick;
             }
-            Assert.AreEqual(128 * Unit, precisionSink.Store.Amount, "one precision area arrived completely");
-            float precisionField = 16 * (area + 20);
-            Assert.AreEqual(13.8f * 60, precisionField, 13.8f * 60 * .15f, $"precision on field B: {precisionField / 60:F1} min, plan 13.8 min");
-            Assert.Greater(precisionField, 2.5f * seconds, "the precision robot is clearly slower on field B");
-            Debug.Log($"[QA] T05 Feld B mit Mk II: Flächenräumer {seconds / 60:F2} min (Soll 4.3), Präzision {precisionField / 60:F1} min (Soll 13.8)");
+            Assert.AreEqual(zone * Unit, precisionSink.Store.Amount, "one precision zone arrived completely");
+            float own = zone / RobotCatalog.PrecisionRate * 60;
+            Assert.AreEqual(own, area, own * .1f + 6, $"precision zone: {area / 60:F2} min at its own rate {own / 60:F2} min");
+            Assert.Greater(area / zone, 1.8f * seconds / field, "the precision robot is clearly slower per cubic metre");
+            Debug.Log($"[QA] T05 mit Mk II: Flächenräumer {field} m³ in {seconds / 60:F2} min (Kette {target / 60:F2}), Präzision {zone} m³ in {area / 60:F2} min");
         }
 
         // ------------------------------------------------------------------ T12
@@ -216,7 +210,7 @@ namespace PlanetHarvest.Tests
             return content;
         }
 
-        /// <summary>A version-17 save: two contracts, a chain with packets and hopper load, a robot with load, two vehicles.</summary>
+        /// <summary>A version-17 save: two contracts, a chain with packets and hopper load, two vehicles.</summary>
         private static ExpeditionSnapshot Version17WithEquipment(FreightProgram program)
         {
             var freight = new EarthFreight(program).Capture();
@@ -242,19 +236,12 @@ namespace PlanetHarvest.Tests
                 }
             };
 
-            var drill = new DrillRobot(12, 3, null) { StrokeCells = 12 };
-            drill.Place(new RobotWorkArea(new Vector3Int(0, 499, 0), 8, 8, 4));
-            var robot = drill.Capture();
-            robot.hopper[(int)MaterialId.IronOre] = 2 * Unit;
-            robot.hopper[(int)MaterialId.Soil] = 1 * Unit;
-
             var host = new MinerSnapshot();
             host.amounts[(int)MaterialId.Stone] = 5 * Unit;
             return new ExpeditionSnapshot
             {
                 version = 17, host = host, guest = new MinerSnapshot(), freight = freight,
                 logistics = new BeamNetworkSnapshot { lines = new[] { line }, active = -1, license = 0 },
-                robot = robot,
                 vehicles = new[]
                 {
                     new VehicleSnapshot { owned = true, position = new Vector3(3, 500, 3), cargo = Content((MaterialId.Stone, 6), (MaterialId.CopperOre, 1)), level = 1 },
@@ -264,7 +251,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void T12_AVersion17SaveWithChainRobotAndVehiclesLoadsAsVersion18WithoutLossAndWithTheWorkshopGrant()
+        public void T12_AVersion17SaveWithChainAndVehiclesLoadsWithoutLossAndWithTheWorkshopGrant()
         {
             var program = TestFreight.Act1();
             var state = Version17WithEquipment(program);
@@ -277,7 +264,7 @@ namespace PlanetHarvest.Tests
 
             state.Upgrade(program);
 
-            Assert.AreEqual(20, state.version, "17 → 18 → 19 → 20");
+            Assert.AreEqual(21, state.version, "17 → 18 → 19 → 20 → 21");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsTrue(state.workshopGrant, "two contracts: the workshop grant is paid");
             Assert.AreEqual(ExpeditionSnapshot.WorkshopGrantCredits, state.migrationGrant);
@@ -310,11 +297,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Unit, restored.Lane.AmountOf(MaterialId.Soil));
             Assert.AreEqual(3, restored.LumpCount);
 
-            // Robot: area and hopper.
-            Assert.DoesNotThrow(() => DrillRobot.Validate(copy.robot, 12 * Unit, 3));
-            Assert.IsTrue(copy.robot.placed);
-            Assert.AreEqual(new Vector3Int(0, 499, 0), copy.robot.centre);
-            Assert.AreEqual(2 * Unit, copy.robot.hopper[(int)MaterialId.IronOre]);
+            // Robots: worlds of these versions are refused by their world id anyway; their old work areas are not carried over.
+            Assert.IsTrue(copy.fleet == null || copy.fleet.Length == 0);
+            Assert.IsTrue(copy.precision == null || copy.precision.Length == 0);
 
             // Vehicles: ownership, level and cargo.
             Assert.AreEqual(2, copy.vehicles.Length);

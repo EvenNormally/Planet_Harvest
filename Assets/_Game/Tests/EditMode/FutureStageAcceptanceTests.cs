@@ -18,16 +18,18 @@ namespace PlanetHarvest.Tests
         private const long Unit = HarvestInventory.CubicMetre;
 
         [Test]
-        public void Bld11_ARobotSaveWithAnInvalidCentreIsRejectedBeforeAnythingIsApplied()
+        public void Bld11_ARobotSaveWithAnInvalidZoneIsRejectedBeforeAnythingIsApplied()
         {
-            // The cell (-1,-1,-1) has no usable "up": RobotWorkArea throws on it during Apply, after other state was applied.
+            // A tile outside the cube face: digging there would read past the grid's border table after other state was applied.
+            var grid = new ZoneGrid(61);
             var state = new RobotSnapshot
             {
-                placed = true, centre = new Vector3Int(-1, -1, -1), state = RobotState.Stopped,
-                hopper = new long[HarvestInventory.MaterialSlots]
+                kind = (int)RobotClass.Precision, face = 0, band = 2, side = 2, u = 64, v = 0, shell = 300, state = RobotState.Stopped,
+                stand = Vector3.right * 300, facing = Vector3.up, hopper = new long[HarvestInventory.MaterialSlots]
             };
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => new RobotWorkArea(state.centre, 8, 8, 4));
-            Assert.Throws<System.IO.InvalidDataException>(() => DrillRobot.Validate(state, 100 * Unit, 1));
+            Assert.Throws<System.IO.InvalidDataException>(() => MiningRobot.Validate(state, RobotCatalog.Precision, grid));
+            state.u = 63;
+            Assert.DoesNotThrow(() => MiningRobot.Validate(state, RobotCatalog.Precision, grid), "the last tile of the face is valid");
         }
 
         [Test]

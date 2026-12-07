@@ -98,13 +98,13 @@ namespace PlanetHarvest.Tests
                 {
                     price = robot.Price;
                     contracts = robot.UnlockAfterContracts;
-                    hardness = brittle = DrillRobot.Hardness;
+                    hardness = brittle = RobotCatalog.Precision.Hardness;
                 }
                 else if (path.Name == "Großroboter")
                 {
-                    price = GiantRobotSpec.Price;
-                    contracts = GiantRobotSpec.UnlockAfterContracts;
-                    hardness = brittle = GiantRobotSpec.Hardness;
+                    price = RobotCatalog.Giant.Price;
+                    contracts = RobotCatalog.Giant.UnlockAfterContracts;
+                    hardness = brittle = RobotCatalog.Giant.Hardness;
                 }
                 else if (path.Name == "Dynamit")
                 {
@@ -182,8 +182,8 @@ namespace PlanetHarvest.Tests
                     if (contracts < ProgressionBalance.MinimumContracts(hardness)) early.Add($"{kind} St. {stage}: H{hardness} from {contracts}");
                 }
             }
-            Assert.LessOrEqual(ProgressionBalance.MinimumContracts(GiantRobotSpec.Hardness), GiantRobotSpec.UnlockAfterContracts);
-            Assert.LessOrEqual(ProgressionBalance.MinimumContracts(DrillRobot.Hardness), DrillRobotAsset().UnlockAfterContracts);
+            Assert.LessOrEqual(ProgressionBalance.MinimumContracts(RobotCatalog.Giant.Hardness), RobotCatalog.Giant.UnlockAfterContracts);
+            Assert.LessOrEqual(ProgressionBalance.MinimumContracts(RobotCatalog.Precision.Hardness), DrillRobotAsset().UnlockAfterContracts);
             Assert.IsEmpty(early, "hardness on sale before its floor:\n" + string.Join("\n", early));
         }
 

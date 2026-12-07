@@ -144,7 +144,7 @@ namespace PlanetHarvest.Tests
             Levels("pump", new[] { 60 }, new[] { 1 });
             Levels("pumphub", new[] { 300, 1200 }, new[] { 4, 7 });
             Levels("sweeper", new[] { 600 }, new[] { 5 });
-            Levels("sorter", new[] { 600 }, new[] { 5 });
+            Levels("sorter", new[] { 600 }, new[] { 3 });
             Levels("giant", new[] { 1200 }, new[] { 6 });
             Levels("hangar", new[] { 6000, 40000, 150000 }, new[] { 10, 13, 15 });
             Assert.IsTrue(BuildingCatalog.TryGet("sweeper", out var sweeper));
@@ -154,7 +154,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1600 * HarvestInventory.CubicMetre, buffer.StorageVolume(1));
             Assert.AreEqual(6400 * HarvestInventory.CubicMetre, buffer.StorageVolume(2));
             Assert.AreEqual(250 + 1500, buffer.Invested(1));
-            Assert.IsFalse(BuildingCatalog.Get(BuildingKind.Sorter).HasStorage, "the sorter passes everything on");
+            Assert.AreEqual(SorterRules.StorageCubicMetres * HarvestInventory.CubicMetre, BuildingCatalog.Get(BuildingKind.Sorter).StorageVolume(0),
+                "waiting room for every material at once");
         }
 
         [Test]
@@ -193,12 +194,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, BuildingCatalog.MaxLimit(BuildingCatalog.Get(BuildingKind.Teleporter)));
             Assert.AreEqual(1, BuildingCatalog.MaxLimit(BuildingCatalog.Get(BuildingKind.PumpHub)));
 
-            Assert.AreEqual(0, DepotRules.HardnessBonus(DepotRobot.Precision, 0));
-            Assert.AreEqual(1, DepotRules.HardnessBonus(DepotRobot.Precision, 1), "depot level 2: H2 → H3");
-            Assert.AreEqual(1, DepotRules.HardnessBonus(DepotRobot.Giant, 1), "depot level 2: H3 → H4");
-            Assert.AreEqual(0, DepotRules.HardnessBonus(DepotRobot.Sweeper, 1), "the sweeper never gets more than H2");
-            Assert.IsFalse(DepotRules.ReturnsWhenFinished(-1));
-            Assert.IsTrue(DepotRules.ReturnsWhenFinished(0));
             Assert.AreEqual(-1, DepotRules.LevelOf(new BuildingLedger()));
         }
 

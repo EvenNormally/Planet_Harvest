@@ -103,9 +103,15 @@ namespace PlanetHarvest.Tests
             public readonly MaterialId Accepts;
             public int Fed;
             public CountingTaker(MaterialId accepts) => Accepts = accepts;
-            public bool Takes(MaterialId material, Vector3 world, float range) => material == Accepts;
+            public bool Takes(MaterialId material, in RobotReach reach) => material == Accepts;
 
-            public long Feed(HarvestInventory source, Vector3 world, float range)
+            public bool TryNearest(in RobotReach reach, out Vector3 world)
+            {
+                world = Vector3.one * (int)Accepts;
+                return true;
+            }
+
+            public long Feed(HarvestInventory source, in RobotReach reach)
             {
                 Fed++;
                 var into = new HarvestInventory(1000 * Unit);
@@ -126,23 +132,26 @@ namespace PlanetHarvest.Tests
             takers.Add(soil);
             Assert.AreEqual(2, takers.Count, "repeats, null and itself are ignored");
 
-            Assert.IsTrue(takers.Takes(MaterialId.Soil, Vector3.zero, 5));
-            Assert.IsFalse(takers.Takes(MaterialId.IronOre, Vector3.zero, 5));
+            var here = new RobotReach(Vector3.zero, 5);
+            Assert.IsTrue(takers.Takes(MaterialId.Soil, in here));
+            Assert.IsFalse(takers.Takes(MaterialId.IronOre, in here));
+            Assert.IsTrue(takers.TryNearest(in here, out var nearest));
+            Assert.AreEqual(Vector3.one * (int)MaterialId.Stone, nearest, "the first taker in reach");
 
             var hopper = new HarvestInventory(100 * Unit);
             Assert.IsTrue(hopper.TryAdd(MaterialId.Stone, 3 * Unit));
             Assert.IsTrue(hopper.TryAdd(MaterialId.Soil, 2 * Unit));
-            Assert.AreEqual(5 * Unit, takers.Feed(hopper, Vector3.zero, 5));
+            Assert.AreEqual(5 * Unit, takers.Feed(hopper, in here));
             Assert.AreEqual(0, hopper.Amount);
 
             Assert.IsTrue(hopper.TryAdd(MaterialId.Stone, Unit));
-            Assert.AreEqual(Unit, takers.Feed(hopper, Vector3.zero, 5));
+            Assert.AreEqual(Unit, takers.Feed(hopper, in here));
             Assert.AreEqual(2, stone.Fed);
             Assert.AreEqual(1, soil.Fed, "an empty source is not offered to the next taker");
-            Assert.AreEqual(0, takers.Feed(null, Vector3.zero, 5));
+            Assert.AreEqual(0, takers.Feed(null, in here));
 
             Assert.IsTrue(takers.Remove(stone));
-            Assert.IsFalse(takers.Takes(MaterialId.Stone, Vector3.zero, 5));
+            Assert.IsFalse(takers.Takes(MaterialId.Stone, in here));
         }
 
         // ------------------------------------------------------------------ buffer store as a chain source
@@ -160,13 +169,14 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(source.Holds(MaterialId.Soil), "nothing of it stored");
 
             var hopper = new HarvestInventory(10 * Unit);
-            Assert.AreEqual(10 * Unit, source.Supply(hopper, MaterialId.Stone), "what fits");
+            Assert.AreEqual(10 * Unit, source.Supply(hopper, MaterialId.Stone, long.MaxValue), "what fits");
             Assert.AreEqual(20 * Unit, ledger.Find(1).Content.AmountOf(MaterialId.Stone));
             Assert.AreEqual(10 * Unit, hopper.AmountOf(MaterialId.Stone), "moved, never copied");
+            Assert.AreEqual(2 * Unit, source.Supply(new HarvestInventory(10 * Unit), MaterialId.Stone, 2 * Unit), "no more than the target has room for");
 
             Assert.IsTrue(ledger.SetSwitchedOff(1, true));
             Assert.IsFalse(source.Available, "paused stores feed nothing");
-            Assert.AreEqual(0, source.Supply(new HarvestInventory(10 * Unit), MaterialId.Stone));
+            Assert.AreEqual(0, source.Supply(new HarvestInventory(10 * Unit), MaterialId.Stone, long.MaxValue));
             Assert.IsTrue(ledger.SetSwitchedOff(1, false));
             Assert.IsTrue(source.Available);
 
@@ -176,7 +186,7 @@ namespace PlanetHarvest.Tests
 
             ledger.Restore(new BuildingsSnapshot { nextId = 3 }, BuildingFixture.Sites().Capture(), BuildingFixture.Program());
             Assert.IsNull(source.Current, "gone with its building");
-            Assert.AreEqual(0, source.Supply(new HarvestInventory(10 * Unit), MaterialId.IronOre));
+            Assert.AreEqual(0, source.Supply(new HarvestInventory(10 * Unit), MaterialId.IronOre, long.MaxValue));
         }
 
         // ------------------------------------------------------------------ replica updates

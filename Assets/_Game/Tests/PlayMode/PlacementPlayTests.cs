@@ -142,13 +142,17 @@ namespace PlanetHarvest.Tests
             Vector3 normal = site.Up;
             const float yaw = 45;
             // Guest preview.
-            var guest = miner.Robot.Plan(target, yaw, normal);
+            var fleet = miner.Precision;
+            var order = DrillRobotPlayTests.OrderAt(fleet, miner.Planet, target);
+            var guest = fleet.Plan(in order, target, yaw, normal);
             // Wire format of RequestPlacement: planet-local target and normal through JSON.
             var wire = JsonUtility.FromJson<Wire>(JsonUtility.ToJson(new Wire
             {
-                target = planet.InverseTransformPoint(target), normal = planet.InverseTransformDirection(normal), yaw = yaw
+                target = planet.InverseTransformPoint(target), normal = planet.InverseTransformDirection(normal), yaw = yaw,
+                zone = order.Zone.Packed, depth = order.Depth, filter = order.Filter
             }));
-            var host = miner.Robot.Plan(planet.TransformPoint(wire.target), wire.yaw, planet.TransformDirection(wire.normal));
+            var received = new Machines.RobotOrder(Machines.RobotZone.Unpack(wire.zone), wire.depth, wire.filter);
+            var host = fleet.Plan(in received, planet.TransformPoint(wire.target), wire.yaw, planet.TransformDirection(wire.normal));
             Assert.AreEqual(guest.Valid, host.Valid);
             Assert.AreEqual(guest.Reason, host.Reason);
             Assert.Less(Vector3.Distance(guest.Pose.position, host.Pose.position), 1e-3f);
@@ -156,7 +160,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator RobotWorkAreaNeverReachesUnderTheBridge()
+        public IEnumerator NoRobotIsPlacedBesideTheBridge()
         {
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
@@ -165,18 +169,19 @@ namespace PlanetHarvest.Tests
             Vector3 up = (foot - miner.Planet.transform.position).normalized;
             Vector3 along = Vector3.ProjectOnPlane(foot - miner.Elevator.transform.position, up).normalized;
             Vector3 side = Vector3.Cross(up, along);
-            // Beside the ramp foot: the robot body would stand on free ground, but its 8 x 8 area overlaps the ramp.
+            // Beside the ramp foot: free ground, but within the distance robots keep from the elevator.
             foreach (float offset in new[] { 4f, -4f })
             {
                 Vector3 probe = foot + side * offset + along * 1.5f;
                 Assert.IsTrue(miner.Placement.Surface(miner.Planet.transform.InverseTransformDirection(probe - miner.Planet.transform.position),
                     out var point, out var normal));
-                var plan = miner.Robot.Plan(point, 0, normal);
-                Assert.IsFalse(plan.Valid, $"Robot area beside the bridge at {offset} m");
+                var fleet = miner.Precision;
+                var plan = fleet.Plan(DrillRobotPlayTests.OrderAt(fleet, miner.Planet, point), point, 0, normal);
+                Assert.IsFalse(plan.Valid, $"Robot beside the bridge at {offset} m");
             }
         }
 
-        [System.Serializable] private struct Wire { public Vector3 target, normal; public float yaw; }
+        [System.Serializable] private struct Wire { public Vector3 target, normal; public float yaw; public int zone, depth, filter; }
 
         /// <summary>First valid site of a kind on the hills beside the base (outside the protected zones).</summary>
         private static PlacementResult FindOpenSite(PlanetPlacement placement, PlaceableKind kind, EarthMining miner)

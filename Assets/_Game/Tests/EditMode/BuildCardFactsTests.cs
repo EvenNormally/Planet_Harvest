@@ -129,11 +129,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(BeamTiers.PortRange(beam, 2), Find(facts, count, BuildCardFacts.LabelPortRange).Value);
 
             count = BuildCardFacts.Fill("robot", context, facts);
-            Assert.AreEqual(RobotCatalog.Precision.DefaultWidth, Find(facts, count, BuildCardFacts.LabelArea).Value);
+            Assert.AreEqual(8, Find(facts, count, BuildCardFacts.LabelArea).Value, "typical zone width at the surface");
             Assert.AreEqual(RobotCatalog.Precision.CubicMetresPerMinute, Find(facts, count, BuildCardFacts.LabelRate).Value);
             count = BuildCardFacts.Fill("sweeper", context, facts);
-            Assert.AreEqual(3, count, "the sweeper shows its depth");
-            Assert.AreEqual(RobotCatalog.Sweeper.Depths[RobotCatalog.Sweeper.Depths.Count - 1], Find(facts, count, BuildCardFacts.LabelDepth).Value);
+            Assert.AreEqual(31, Find(facts, count, BuildCardFacts.LabelArea).Value);
+            Assert.AreEqual(RobotCatalog.Sweeper.HopperCubicMetres, Find(facts, count, BuildCardFacts.LabelHopper).Value);
 
             count = BuildCardFacts.Fill("pump", context, facts);
             Assert.AreEqual(PumpHubRules.CubicMetresPerMinute(water.PumpSeconds), Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f);

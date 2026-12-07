@@ -51,7 +51,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void RobotRatesComeFromTheCatalog()
         {
-            Assert.AreEqual(240, LogisticsBalance.RobotRate(RobotClass.Drill), 1e-3);
+            Assert.AreEqual(240, LogisticsBalance.RobotRate(RobotClass.Precision), 1e-3);
             Assert.AreEqual(900, LogisticsBalance.RobotRate(RobotClass.Sweeper), 1e-3);
             Assert.AreEqual(6100, LogisticsBalance.RobotRate(RobotClass.Giant), 1e-3);
         }
@@ -79,12 +79,12 @@ namespace PlanetHarvest.Tests
             int relocations = LogisticsBalance.Areas(FieldB, PrecisionArea);
             Assert.AreEqual(16, relocations, "2 048 m³ in 8 × 8 × 2 areas");
 
-            var mk2 = LogisticsBalance.Clear(FieldB, RobotClass.Drill, BeamTiers.MkII, NoCabin, relocations);
+            var mk2 = LogisticsBalance.Clear(FieldB, RobotClass.Precision, BeamTiers.MkII, NoCabin, relocations);
             AssertWithin(13.8, mk2.Minutes, "Präzision Mk II inkl. 16-mal Umsetzen");
             Assert.AreEqual(16 * 20 / 60.0, mk2.RelocationMinutes, 1e-9, "16 × 20 s");
             Assert.AreEqual(LogisticsLimit.Robot, mk2.Limit);
 
-            var mk1 = LogisticsBalance.Clear(FieldB, RobotClass.Drill, BeamTiers.MkI, NoCabin, relocations);
+            var mk1 = LogisticsBalance.Clear(FieldB, RobotClass.Precision, BeamTiers.MkI, NoCabin, relocations);
             AssertWithin(22.4, mk1.Minutes, "Präzision Mk I inkl. 16-mal Umsetzen");
             Assert.AreEqual(LogisticsLimit.Chain, mk1.Limit);
         }

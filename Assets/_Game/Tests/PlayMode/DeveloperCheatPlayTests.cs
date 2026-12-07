@@ -130,7 +130,7 @@ namespace PlanetHarvest.Tests
             // Fixed hotbar (ENTSCHEIDUNGEN.md #174): unlocked buildings get no hotbar tile by themselves any more; they are
             // unlocked in the build plan (the panel's catalogue entries are no longer locked).
             Assert.IsTrue(miner.Beams.Unlocked, "hopper and mast unlocked");
-            Assert.IsTrue(miner.Robot.Unlocked, "precision robot unlocked");
+            Assert.IsTrue(miner.Precision.Unlocked, "precision robot unlocked");
             foreach (var id in new[] { "hopper", "mast", "robot" })
             {
                 Assert.IsTrue(PlanetHarvest.Buildings.BuildingCatalog.TryGet(id, out var entry), id);
