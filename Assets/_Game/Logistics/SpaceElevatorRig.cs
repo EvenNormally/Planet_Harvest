@@ -55,8 +55,14 @@ namespace PlanetHarvest.Logistics
         public Vector3 Hinge;
         /// <summary>Frame point to world (elevator model frame turned by the yaw).</summary>
         public Vector3 ToWorld(Vector3 frame) => owner.TransformPoint(Quaternion.Euler(0, Yaw, 0) * frame);
+        /// <summary>World point to the ramp frame.</summary>
+        public Vector3 ToFrame(Vector3 world) => Quaternion.Euler(0, -Yaw, 0) * owner.InverseTransformPoint(world);
+        /// <summary>The platform's up axis (world).</summary>
+        public Vector3 Up => owner.up;
         internal Transform owner;
         internal Func<Vector3, float?> frameProbe;
+        /// <summary>First ground from the sky along a line (frame point and direction), see <see cref="BridgePlanner.FindLanding"/>.</summary>
+        internal Func<Vector3, Vector3, Vector3?> skyGround;
     }
 
     /// <summary>
@@ -511,17 +517,16 @@ namespace PlanetHarvest.Logistics
         /// Telescopic legs: each inner tube (pivot at its top) is stretched along the platform's down axis to the ground
         /// below its foot; the pad follows. Returns the share of legs that reach solid ground within their travel.
         /// </summary>
-        public float StandLegs(Vector3 planetCentre, Func<Vector3, Vector3?> groundBelow, float maxLength = 60)
+        public float StandLegs(Func<Vector3, float?> depthBelow, float maxLength = 60)
         {
             if (legs.Count == 0) return 1;
             int grounded = 0;
             foreach (var (sleeve, inner, foot, length) in legs)
             {
                 if (!inner) continue;
-                Vector3 top = inner.position;
-                var ground = groundBelow(top);
-                float needed = ground != null ? Vector3.Distance(top, ground.Value) + .3f : length;
-                if (ground != null && needed <= maxLength) grounded++;
+                float? depth = depthBelow(inner.position);
+                float needed = depth != null ? Mathf.Max(0, depth.Value) + .3f : length;
+                if (depth != null && needed <= maxLength) grounded++;
                 float stretch = Mathf.Clamp(needed, .3f, maxLength) / Mathf.Max(.01f, length);
                 inner.localScale = new Vector3(1, stretch, 1);
                 if (foot)

@@ -1276,7 +1276,8 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// Host and solo: starts the finale once when 99.5 % of the minable planet is gone (ENTSCHEIDUNGEN.md #104).
+        /// Host and solo: starts the finale once when 99.5 % of the minable planet is gone (ENTSCHEIDUNGEN.md #104) and the
+        /// elevator rests on the heart (#200).
         /// A guest never decides; it plays the cutscene when the host's "finale" packet arrives.
         /// </summary>
         private void CheckEnding()
@@ -1284,8 +1285,12 @@ namespace PlanetHarvest.Mining
             if (FinaleDone || Finale == null || Finale.Playing || Time.time < nextEndingCheck || Elevator == null) return;
             if (Crew != null && Crew.IsGuest) return;
             nextEndingCheck = Time.time + 1;
-            if (Progression.ExpeditionEnding.IsComplete(MeasureProgress(Inventory.Amount))) StartFinale();
+            if (Progression.ExpeditionEnding.CanStart(MeasureProgress(Inventory.Amount), Elevator.OnHeart)) StartFinale();
         }
+
+        /// <summary>Enough is mined for the finale, but the elevator does not rest on the heart yet (HUD, scanner).</summary>
+        public bool FinaleWaitsForElevator => !FinaleDone && Elevator && planet.Earth != null &&
+            Progression.ExpeditionEnding.WaitsForElevator(MinedFraction, Elevator.OnHeart);
 
         /// <summary>Host/solo: the heart is collected. Marks the expedition as finished, tells the guest, plays the cutscene.</summary>
         public void StartFinale()
@@ -1347,6 +1352,16 @@ namespace PlanetHarvest.Mining
             ScanFound = false;
             if (!ScannerUnlocked)
                 return Say(UI.Localization.Text("finale.scannerLocked"));
+            // Only the elevator is missing: point at the rock that stops its platform, not at any crumb.
+            if (FinaleWaitsForElevator && Elevator.RockUnderPlatform() is Vector3 rock)
+            {
+                residueSearch.Cancel();
+                Vector3 mark = PlaceScanPing(0, Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(rock - Elevator.transform.up * .3f)));
+                scanPingCount = 1;
+                scanPingUntil = Time.time + 6;
+                ScanFound = true;
+                return Say(UI.Localization.Format("scanner.platform", Vector3.Distance(mark, view.transform.position)));
+            }
             Vector3Int origin = Vector3Int.FloorToInt(planet.transform.InverseTransformPoint(view.transform.position));
             int searchRadius = Progression.ResidueScanner.SearchRadius(Elevator.Freight, MinedFraction, planet.Data.Radius);
             int level = Equipment.Tools.ScannerLevel;
@@ -2553,9 +2568,12 @@ namespace PlanetHarvest.Mining
             if (lift == null) return;
             if (Location != Station.CrewLocation.Planet || !player) { EndLift(false); return; }
             if (lift.Active) liftTo = liftFromDeck ? lift.GroundEnd : lift.DeckEnd;
-            liftDistance += Logistics.GravLiftPath.Speed * Time.deltaTime;
             Vector3 centre = planet.transform.position;
-            Vector3 p = Logistics.GravLiftPath.At(liftFrom, liftTo, centre, liftDistance, out bool done);
+            // The deck end rises and falls along the shaft of the platform, the ground end radially.
+            Vector3 fromUp = liftFromDeck ? lift.Ramp.Up : Vector3.zero, toUp = liftFromDeck ? Vector3.zero : lift.Ramp.Up;
+            liftDistance += Time.deltaTime *
+                Logistics.GravLiftPath.SpeedFor(Logistics.GravLiftPath.Length(liftFrom, liftTo, centre, fromUp, toUp));
+            Vector3 p = Logistics.GravLiftPath.At(liftFrom, liftTo, centre, liftDistance, out bool done, fromUp, toUp);
             Vector3 up = (p - centre).normalized;
             Vector3 forward = Vector3.ProjectOnPlane(transform.forward, up);
             if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(liftTo - liftFrom, up);

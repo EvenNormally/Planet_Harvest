@@ -83,7 +83,7 @@ namespace PlanetHarvest.Logistics
             Vector3 orb = core ? core.position : foot + up * OrbHeight;
             // The beam traces the ride (never through the pit wall): a column over the deck end, the span across at the
             // ride height, and down to the mast's orb.
-            GravLiftPath.Corners(DeckEnd, GroundEnd, planetCentre, out var overDeck, out var overGround);
+            GravLiftPath.Corners(DeckEnd, GroundEnd, planetCentre, out var overDeck, out var overGround, Ramp.Up);
             Span(beam, deck + (deck - planetCentre).normalized * .3f, overDeck);
             Span(span, overDeck, overGround);
             Span(drop, overGround, orb);

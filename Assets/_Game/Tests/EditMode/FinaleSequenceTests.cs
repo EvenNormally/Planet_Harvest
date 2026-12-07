@@ -76,6 +76,14 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 1000, 975, 20)));
             Assert.IsTrue(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 1000, 976, 20)));
             Assert.IsFalse(ExpeditionEnding.IsComplete(new PlanetProgress(0, 0, 0, 0, 0, 0, 0, 0)), "An empty measurement never ends the game.");
+            // #200: the elevator must rest on the heart as well.
+            var enough = new PlanetProgress(0, 0, 0, 0, 0, 1000, 976, 20);
+            Assert.IsFalse(ExpeditionEnding.CanStart(enough, false), "the platform still hangs above the heart");
+            Assert.IsTrue(ExpeditionEnding.CanStart(enough, true));
+            Assert.IsFalse(ExpeditionEnding.CanStart(new PlanetProgress(0, 0, 0, 0, 0, 1000, 900, 20), true));
+            Assert.IsTrue(ExpeditionEnding.WaitsForElevator(enough.MinedFraction, false), "the HUD says what is missing");
+            Assert.IsFalse(ExpeditionEnding.WaitsForElevator(enough.MinedFraction, true));
+            Assert.IsFalse(ExpeditionEnding.WaitsForElevator(.9, false), "not before the share is reached");
         }
 
         [Test]

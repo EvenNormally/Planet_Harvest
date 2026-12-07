@@ -197,11 +197,16 @@ namespace PlanetHarvest.Logistics
                 Physics.SyncTransforms();
                 placementRef = placement;
                 planetRef = planet;
-                groundProbe = world => GroundBelow(placementRef, planetRef, world);
+                legProbe = LegDepth;
                 heightProbe = HeightAboveGround;
-                foreach (var ramp in Rig.Ramps) lifts.Add(new GravLift(ramp, transform, models, hardware));
+                foreach (var ramp in Rig.Ramps)
+                {
+                    var set = ramp;
+                    set.skyGround = (through, down) => SkyGround(set, through, down);
+                    lifts.Add(new GravLift(set, transform, models, hardware));
+                }
                 LayBridge();
-                Rig.StandLegs(planet.transform.position, groundProbe);
+                Rig.StandLegs(legProbe);
                 landingPose = new Pose(transform.position, transform.rotation);
                 placed = true;
                 // Ground under every leg at landing: the reference for "lost contact".
@@ -240,10 +245,11 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        private static Vector3? GroundBelow(PlanetPlacement placement, VoxelPlanet planet, Vector3 world)
+        /// <summary>Distance from a leg top down to the ground along the platform axis (the legs stretch along it).</summary>
+        private float? LegDepth(Vector3 world)
         {
-            Vector3 up = (world - planet.transform.position).normalized;
-            return placement.Ground.Cast(world + up * 6, -up, 40, out float distance, out _) ? world + up * 6 - up * distance : (Vector3?)null;
+            float? ground = GroundHeight(world);
+            return ground == null ? (float?)null : Vector3.Dot(world - transform.position, transform.up) - ground.Value;
         }
 
         /// <summary>How far the probe climbs out of rock (m) and how far below a free point it looks for ground.</summary>
@@ -277,7 +283,7 @@ namespace PlanetHarvest.Logistics
         private bool Solid(Vector3 world) =>
             planetRef.Data.IsSolid(Vector3Int.FloorToInt(planetRef.transform.InverseTransformPoint(world) / planetRef.CellSize));
 
-        private System.Func<Vector3, Vector3?> groundProbe;
+        private System.Func<Vector3, float?> legProbe;
         private System.Func<Vector3, float?> heightProbe;
         private readonly System.Collections.Generic.List<GravLift> lifts = new System.Collections.Generic.List<GravLift>();
         /// <summary>One grav lift per ramp; active while its ramp is retracted.</summary>
@@ -303,6 +309,31 @@ namespace PlanetHarvest.Logistics
             if (withLifts) UpdateLifts();
         }
 
+        /// <summary>
+        /// First ground a line meets when it comes from the sky (ramp frame in and out): marches through the voxel data from
+        /// outside the planet, so the rim is found from any depth, then takes the rendered surface there.
+        /// </summary>
+        private Vector3? SkyGround(RampSet ramp, Vector3 through, Vector3 down)
+        {
+            Vector3 world = ramp.ToWorld(through), direction = (ramp.ToWorld(through + down) - world).normalized;
+            var frame = planetRef.transform;
+            Vector3 o = frame.InverseTransformPoint(world), d = frame.InverseTransformDirection(direction);
+            float top = (planetRef.Earth != null ? planetRef.Earth.Extent : planetRef.Data.Radius) * planetRef.CellSize;
+            float b = Vector3.Dot(o, d), disc = b * b - o.sqrMagnitude + top * top;
+            if (disc <= 0) return null;
+            float half = Mathf.Sqrt(disc);
+            for (float t = -b - half; t <= -b + half; t += 1)
+            {
+                if (!planetRef.Data.IsSolid(Vector3Int.FloorToInt((o + d * t) / planetRef.CellSize))) continue;
+                Vector3 start = world + direction * (t - SkyLead);
+                return ramp.ToFrame(placementRef.Ground.Cast(start, direction, 2 * SkyLead, out float distance, out _)
+                    ? start + direction * distance : world + direction * (t - .5f));
+            }
+            return null;
+        }
+
+        private const float SkyLead = 2.5f;
+
         private void UpdateLifts()
         {
             nextLiftUpdate = Time.time + LiftSinkingSeconds;
@@ -311,7 +342,7 @@ namespace PlanetHarvest.Logistics
             {
                 var ramp = lift.Ramp;
                 Vector3? landing = ramp.Laid ? null
-                    : BridgePlanner.FindLanding(ramp.Geometry, ramp.Geometry.Hinge.y, LiftRimBelowDeck, ramp.frameProbe);
+                    : BridgePlanner.FindLanding(ramp.Geometry, ramp.Geometry.Hinge.y, LiftRimBelowDeck, ramp.skyGround);
                 bool was = lift.Active;
                 if (landing is Vector3 frame) lift.Show(frame, PlatformRadius - LiftDeckInset, centre, forward, ramp.frameProbe);
                 else lift.Hide();
@@ -423,13 +454,19 @@ namespace PlanetHarvest.Logistics
         private void OnDestroy() => Destroy(hardware);
 
         // ------------------------------------------------------------------ sinking platform (Paket 4)
-        /// <summary>Ground below a world point, radially, as height along the platform up axis relative to its origin.</summary>
+        /// <summary>
+        /// Ground below a world point along the platform axis, as height relative to the platform origin. The platform
+        /// moves along this axis, not towards the planet centre: near the core the two differ by up to 45° at the rim, and
+        /// a radial ray would miss the rock the slab runs into.
+        /// </summary>
         private float? GroundHeight(Vector3 world)
         {
             if (placementRef == null || planetRef == null) return null;
-            Vector3 up = (world - planetRef.transform.position).normalized;
+            Vector3 up = transform.up;
             // Start above the leg top: on flat ground the top sits inside the rock, where a ray finds no surface.
             Vector3 origin = world + up * 6;
+            // Rock up to the start: a ray from inside would report a hole and let the platform sink into it.
+            if (Solid(origin)) return Vector3.Dot(origin - transform.position, up);
             if (!placementRef.Ground.Cast(origin, -up, 406, out float distance, out _)) return null;
             Vector3 ground = origin - up * distance;
             return Vector3.Dot(ground - transform.position, transform.up);
@@ -439,6 +476,8 @@ namespace PlanetHarvest.Logistics
         private void SampleFootprint()
         {
             footprintGround.Clear();
+            highestRock = null;
+            float highest = float.NegativeInfinity;
             float spacing = PlatformSettings.SampleSpacing, radius = PlatformRadius - .3f;
             float pillar = (Rig != null ? Rig.KeepoutRadius : 3) + .6f;
             float slab = Rig != null ? Rig.SlabBottom : .2f;
@@ -447,7 +486,9 @@ namespace PlanetHarvest.Logistics
             {
                 float r = Mathf.Sqrt(x * x + z * z);
                 if (r > radius || r < pillar) continue;
-                footprintGround.Add(GroundHeight(transform.TransformPoint(new Vector3(x, slab, z))));
+                float? ground = GroundHeight(transform.TransformPoint(new Vector3(x, slab, z)));
+                footprintGround.Add(ground);
+                Note(x, ground, 0, z);
             }
             if (Rig == null || Rig.BalconyRadius <= 0) return;
             // v5 teleporter balcony: it sinks with the platform, so its underside must stay above the ground as well.
@@ -460,18 +501,46 @@ namespace PlanetHarvest.Logistics
                 if (x * x + z * z > reach * reach) continue;
                 float? ground = GroundHeight(transform.TransformPoint(new Vector3(c.x + x, Rig.BalconyBottom, c.z + z)));
                 footprintGround.Add(ground - lift);
+                Note(c.x + x, ground - lift, lift, c.z + z);
+            }
+
+            void Note(float x, float? height, float offset, float z)
+            {
+                if (height == null || height.Value <= highest) return;
+                highest = height.Value;
+                highestRock = new Vector3(x, height.Value + offset, z);
             }
         }
 
-        /// <summary>Deepest the origin may go: keeps it the core margin above the core-material ball.</summary>
+        /// <summary>Highest ground of the last <see cref="SampleFootprint"/> (platform space): the rock that stops the slab.</summary>
+        private Vector3? highestRock;
+
+        /// <summary>Deepest the origin may go: the slab rests on the indestructible planet heart (ENTSCHEIDUNGEN.md #200).</summary>
         private float MaximumDrop
         {
             get
             {
-                if (planetRef == null || planetRef.Earth == null) return 0;
+                if (planetRef == null || planetRef.Earth == null || Rig == null) return 0;
                 float radius = Vector3.Distance(landingPose.position, planetRef.transform.position);
-                return Mathf.Max(0, radius - planetRef.Earth.CoreRadius - PlatformSettings.CoreMargin);
+                return PlatformLowering.DropToHeart(radius, planetRef.Earth.PlanetHeartRadius, Rig.SlabBottom);
             }
+        }
+
+        /// <summary>Metres the platform still has to sink until it rests on the planet heart.</summary>
+        public float DropToHeart => Mathf.Max(0, MaximumDrop - PlatformDrop);
+        /// <summary>The platform stands on the planet heart (condition of the finale). Without a model there is nothing to sink.</summary>
+        public bool OnHeart => Rig == null || planetRef == null || planetRef.Earth == null ||
+            Platform == PlatformState.Standing && DropToHeart <= PlatformLowering.HeartTolerance;
+
+        /// <summary>
+        /// World point of the highest rock under the platform and its balcony, which keeps it from sinking further; null
+        /// when nothing is there or the platform already rests on the heart (residue scanner, late game).
+        /// </summary>
+        public Vector3? RockUnderPlatform()
+        {
+            if (Rig == null || planetRef == null || OnHeart) return null;
+            SampleFootprint();
+            return highestRock is Vector3 rock ? transform.TransformPoint(rock) : (Vector3?)null;
         }
 
         /// <summary>Host: checks the ground every few seconds; warns, then sinks smoothly to the new level.</summary>
@@ -504,13 +573,15 @@ namespace PlanetHarvest.Logistics
                     // Legs hang more than the threshold above the ground they were placed on.
                     if (legRestNow == null || legRestNow.Length != legRest.Length) legRestNow = new float[legRest.Length];
                     for (int i = 0; i < legRestNow.Length; i++) legRestNow[i] = legRest[i] - (PlatformDrop - landingDropAtRest);
-                    float drop = 0;
-                    if (PlatformLowering.LegsLostGround(legGround, legRestNow, settings.LostLegShare, settings.MinimumDrop))
+                    float drop = 0, remaining = DropToHeart;
+                    // The last metres above the heart no longer wait for a whole step (the legs already stand on the heart).
+                    if (PlatformLowering.FinalApproach(remaining, settings.MinimumDrop) ||
+                        PlatformLowering.LegsLostGround(legGround, legRestNow, settings.LostLegShare, settings.MinimumDrop))
                     {
                         SampleFootprint();
-                        drop = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, MaximumDrop - PlatformDrop);
+                        drop = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, remaining);
                     }
-                    if (drop < settings.MinimumDrop)
+                    if (!PlatformLowering.WorthSinking(drop, remaining, settings.MinimumDrop))
                     {
                         // The ground came back (or was never lost): a held queue runs again.
                         if (heldForSink) { heldForSink = false; Freight.Hold = false; }
@@ -621,7 +692,7 @@ namespace PlanetHarvest.Logistics
             transform.position = landingPose.position - landingPose.rotation * Vector3.up * drop;
             Physics.SyncTransforms();
             if (Rig == null || planetRef == null) return;
-            Rig.StandLegs(planetRef.transform.position, groundProbe);
+            Rig.StandLegs(legProbe);
             // The bridge follows the terrain at every step (B-01); the lift landing search is heavier and runs less often.
             LayBridge(Time.time >= nextLiftUpdate);
             Vector3 delta = transform.position - before;
@@ -680,7 +751,7 @@ namespace PlanetHarvest.Logistics
             if (Rig == null || planetRef == null) return;
             Physics.SyncTransforms();
             LayBridge();
-            Rig.StandLegs(planetRef.transform.position, groundProbe);
+            Rig.StandLegs(legProbe);
             Rig.LegTops(legTops);
             for (int i = 0; i < legTops.Count && i < legRest.Length; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
             landingDropAtRest = PlatformDrop;

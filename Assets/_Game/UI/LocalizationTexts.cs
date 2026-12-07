@@ -23,6 +23,9 @@ namespace PlanetHarvest.UI
             ["hud.orbit"] = ("Planet im Orbit  {0:F4} %", "Planet in orbit  {0:F4} %"),
             ["hud.planet"] = ("Planet {0:F2} %", "Planet {0:F2} %"),
             ["hud.nextStep"] = ("NÄCHSTER SCHRITT", "NEXT STEP"),
+            ["hud.heartElevator"] = ("Der Elevator muss noch {0:0} m bis aufs Planetenherz sinken. Räumt den Fels unter der Plattform weg, der Restscanner [Z] zeigt darauf.",
+                "The elevator still has to sink {0:0} m onto the planet heart. Clear the rock under its platform, the residue scanner [Z] points at it."),
+            ["scanner.platform"] = ("Fels unter der Plattform  ·  {0:0} m", "Rock under the platform  ·  {0:0} m"),
             // HUD: info box bottom left
             ["hud.keysLine"] = ("[Tab] Inventar & Crew   [R] Bohrform   [Shift] Sprinten   [F10] Einstellungen", "[Tab] Inventory & crew   [R] Drill shape   [Shift] Sprint   [F10] Settings"),
             // Developer mode (F12)

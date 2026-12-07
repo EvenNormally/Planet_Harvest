@@ -362,7 +362,7 @@ namespace PlanetHarvest.UI
             if (showPerformance) text.Append("   ·   ").Append(Localization.Format("hud.fps", fps));
             info.text = text.Append("</color>").ToString();
             orbit.text = Localization.Format("hud.orbit", planet.OrbitFraction * 100);
-            string step = Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
+            string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
                 UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper));
             tipPanel.gameObject.SetActive(step != null);

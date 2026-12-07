@@ -19,9 +19,10 @@ namespace PlanetHarvest.Tests
 
         /// <summary>
         /// Mines every unprotected cell under the platform (and a ring around it) and under the teleporter balcony
-        /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) down to a depth below the origin.
+        /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) down to a depth below the origin, and up to
+        /// <paramref name="above"/> m over the slab bottom (a platform set into solid rock by the test).
         /// </summary>
-        internal static int DigUnder(EarthMining miner, float depth)
+        internal static int DigUnder(EarthMining miner, float depth, float above = 0)
         {
             var elevator = miner.Elevator;
             var planet = miner.Planet;
@@ -42,8 +43,8 @@ namespace PlanetHarvest.Tests
                     var cell = new Vector3Int(x, y, z);
                     Vector3 local = root.InverseTransformPoint(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
                     if (local.y < -depth) continue;
-                    bool underSlab = new Vector2(local.x, local.z).magnitude <= radius && local.y <= rig.SlabBottom;
-                    bool underBalcony = rig.OnBalcony(local, 1.5f) && local.y <= rig.BalconyBottom;
+                    bool underSlab = new Vector2(local.x, local.z).magnitude <= radius && local.y <= rig.SlabBottom + above;
+                    bool underBalcony = rig.OnBalcony(local, 1.5f) && local.y <= rig.BalconyBottom + above;
                     if (!underSlab && !underBalcony) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
@@ -178,6 +179,61 @@ namespace PlanetHarvest.Tests
             body.position = miner.Elevator.transform.TransformPoint(Vector3.forward * (rig.TowerFoot + 2.5f) + Vector3.up * (rig.DeckHeight + 1.15f));
             body.linearVelocity = Vector3.zero;
             yield return new WaitForSeconds(.5f);
+        }
+
+        /// <summary>
+        /// ENTSCHEIDUNGEN.md #200: the platform ends on the planet heart. The test starts 10 m above it (a restored depth,
+        /// the shaft above is not part of the question), clears the core shell under the slab and waits for the sink.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThePlatformEndsOnTheHeartAndStaysReachable()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var body = miner.GetComponent<Rigidbody>();
+            Vector3 centre = miner.Planet.transform.position;
+            float heart = miner.Planet.Earth.PlanetHeartRadius;
+            Assert.IsFalse(elevator.OnHeart);
+            elevator.RestorePlatform(elevator.PlatformDrop + elevator.DropToHeart - 10, true);
+            Assert.AreEqual(10, elevator.DropToHeart, .05f);
+            Assert.IsFalse(elevator.OnHeart);
+            Assert.IsNotNull(elevator.RockUnderPlatform(), "the scanner finds what stops the platform");
+            yield return new WaitForSeconds(elevator.PlatformSettings.CheckSeconds * 2);
+            Assert.AreEqual(10, elevator.DropToHeart, .05f, "surrounded by rock it never sinks");
+            Assert.Greater(DigUnder(miner, 34, 12), 3000, "core shell under the slab and the balcony");
+            yield return BackOnDeck(miner, body);
+            yield return WaitForSink(miner, 1, body, rig.DeckHeight, 60);
+            // The sink may come in two steps when the first ground check runs while chunks still rebuild.
+            float deadline = Time.time + 30;
+            while (!elevator.OnHeart && Time.time < deadline) yield return null;
+            Assert.IsTrue(elevator.OnHeart, $"still {elevator.DropToHeart:F2} m to go");
+            Assert.IsNull(elevator.RockUnderPlatform());
+            float slab = Vector3.Distance(elevator.transform.TransformPoint(Vector3.up * rig.SlabBottom), centre);
+            Assert.That(slab, Is.InRange(heart, heart + .7f), "the slab rests on the heart");
+            Assert.AreEqual(0, miner.Planet.Data.IsSolid(Vector3Int.zero) ? 0 : 1, "the heart is untouched");
+            // Every ramp is either laid or replaced by a lift that stands on solid ground.
+            yield return new WaitForSeconds(EarthElevator.BridgeCheckSeconds + .5f);
+            for (int i = 0; i < rig.Ramps.Count; i++)
+            {
+                var lift = elevator.Lifts[i];
+                TestContext.Out.WriteLine($"{rig.Ramps[i].Prefix}: {rig.Ramps[i].Fit}, lift {lift.Active}, " +
+                    $"landing {(lift.Active ? Vector3.Distance(lift.GroundEnd, centre) : 0):F2} m from the centre");
+                Assert.IsTrue(rig.Ramps[i].Laid || lift.Active, $"{rig.Ramps[i].Prefix}: the deck stays reachable");
+                if (!lift.Active) continue;
+                Assert.That(Gap(miner, lift.GroundEnd), Is.InRange(GravLift.BodyHeight - .6f, GravLift.BodyHeight + .6f), "lift lands on the ground");
+                body.position = lift.GroundEnd;
+                body.linearVelocity = Vector3.zero;
+                yield return new WaitForFixedUpdate();
+                miner.StartLift(lift, false);
+                float rideEnd = Time.time + 30;
+                while (miner.OnLift && Time.time < rideEnd) yield return null;
+                Assert.IsFalse(miner.OnLift, "ride up ends");
+                yield return new WaitForSeconds(.5f);
+                Assert.Greater(elevator.transform.InverseTransformPoint(body.position).y, rig.DeckHeight - .3f, "arrived on the deck");
+            }
         }
 
         [UnityTest]
