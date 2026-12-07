@@ -81,6 +81,20 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void LegsOverAHoleKeepCountingAsLostAfterASink()
+        {
+            const float slab = .4f, minimum = 2;
+            Assert.AreEqual(.9f, PlatformLowering.LegReference(.9f, slab), 1e-5f, "a leg on the ground is measured against it");
+            // The slab rests on a stump, every leg hangs 8 m above the heart: nothing under them can be dug any more.
+            var ground = new float?[] { -8, -8, -8, null };
+            var rest = new float[ground.Length];
+            for (int i = 0; i < rest.Length; i++) rest[i] = PlatformLowering.LegReference(ground[i], slab);
+            Assert.IsTrue(PlatformLowering.LegsLostGround(ground, rest, .5f, minimum), "the footprint stays under observation");
+            Assert.AreEqual(0, PlatformLowering.TargetDrop(new float?[] { -8, .35f }, slab, 8), 1e-4f, "the stump still carries");
+            Assert.AreEqual(8, PlatformLowering.TargetDrop(new float?[] { -8, -8 }, slab, 8), "without it the way is free");
+        }
+
+        [Test]
         public void ThePlatformSinksAllTheWayOntoTheHeart()
         {
             const float slab = .4f, heart = 20, minimum = 2;

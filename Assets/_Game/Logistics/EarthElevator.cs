@@ -62,7 +62,7 @@ namespace PlanetHarvest.Logistics
         /// <summary>Localization key + argument of platform messages for the HUD toast (EarthMining shows them).</summary>
         public event System.Action<string, object> PlatformNotice;
         private Pose landingPose;
-        private float[] legRest;
+        private float[] legRest, legLanding;
         private float warningUntil, nextGroundCheck;
         private PlanetPlacement placementRef;
         private readonly System.Collections.Generic.List<Vector3> legTops = new System.Collections.Generic.List<Vector3>();
@@ -213,6 +213,7 @@ namespace PlanetHarvest.Logistics
                 Rig.LegTops(legTops);
                 legRest = new float[legTops.Count];
                 for (int i = 0; i < legTops.Count; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
+                legLanding = (float[])legRest.Clone();
             }
             Physics.SyncTransforms();
             planetRef = planet;
@@ -753,7 +754,9 @@ namespace PlanetHarvest.Logistics
             LayBridge();
             Rig.StandLegs(legProbe);
             Rig.LegTops(legTops);
-            for (int i = 0; i < legTops.Count && i < legRest.Length; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
+            // Not sunk yet (a loaded game): the ground of the landing stays the reference, whatever was dug since.
+            for (int i = 0; i < legTops.Count && i < legRest.Length; i++)
+                legRest[i] = PlatformDrop > 0 ? PlatformLowering.LegReference(GroundHeight(legTops[i]), Rig.SlabBottom) : legLanding[i];
             landingDropAtRest = PlatformDrop;
             Physics.SyncTransforms();
             // The ports moved with the deck: every chain's hand-over is judged again (Plan 8, E1).

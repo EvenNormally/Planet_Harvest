@@ -270,6 +270,8 @@ namespace PlanetHarvest.Machines
         {
             if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
             if ((uint)index >= (uint)units.Count) { reason = UI.Localization.Text("place.blocked"); return false; }
+            // Before the zone is looked up: the size may come from a guest's message.
+            if (!Spec.IsValidSide(side)) { reason = UI.Localization.Text("robot.areaInvalid"); return false; }
             var robot = units[index].Robot;
             var order = OrderFor(robot, side, depth, filter);
             string problem = ZoneProblem(in order, robot);
@@ -450,6 +452,9 @@ namespace PlanetHarvest.Machines
             for (int i = 0; i < units.Count; i++) Ledger.Track(units[i].Robot, units[i].Robot.Zone, units[i].Robot.Reserves);
             if (Time.time < nextCheck) return;
             nextCheck = Time.time + CheckSeconds;
+            if (!Replica)
+                for (int i = 0; i < units.Count; i++)
+                    if (units[i].Robot.ContinueBelow()) Ledger.Reserve(units[i].Robot, units[i].Robot.Zone);
             var toPlanet = planet.transform.worldToLocalMatrix;
             for (int i = 0; i < units.Count; i++) Unload(units[i].Robot, in toPlanet);
         }

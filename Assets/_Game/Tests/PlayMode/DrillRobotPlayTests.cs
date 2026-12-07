@@ -61,6 +61,65 @@ namespace PlanetHarvest.Tests
             return ground;
         }
 
+        /// <summary>Runs the host's side of a guest's robot message (the packet type is internal to the game).</summary>
+        private static void GuestIntent(EarthMining miner, string kind, int index, Vector3 eye, int zone, int depth, int filter,
+            Vector3 target = default, Vector3 normal = default)
+        {
+            var type = typeof(Core.ExpeditionCrew).Assembly.GetType("PlanetHarvest.Core.CrewPacket", true);
+            object packet = Activator.CreateInstance(type, true);
+            void Set(string field, object value) => type.GetField(field).SetValue(packet, value);
+            Set("kind", kind);
+            Set("choice", index);
+            Set("contact", new Vector3Int(0, (int)RobotFleet.Precision, 0));
+            Set("position", eye);
+            Set("eye", eye);
+            Set("zone", zone);
+            Set("depth", depth);
+            Set("filter", filter);
+            Set("target", miner.Planet.transform.InverseTransformPoint(target));
+            Set("normal", miner.Planet.transform.InverseTransformDirection(normal));
+            typeof(Core.ExpeditionCrew).GetMethod("HandleRobotIntent", System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance).Invoke(miner.Crew, new[] { packet });
+        }
+
+        [UnityTest]
+        public IEnumerator AGuestMovesARobotToAZoneFarFromItsOldStand()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var fleet = miner.Precision;
+            var moon = miner.Planet;
+            FulfilContracts(miner, fleet.Spec.UnlockAfterContracts);
+            var ground = FarGround(moon);
+            Assert.IsTrue(fleet.TryPlace(OrderAt(fleet, moon, ground.point), ground.point, out var reason, 0, ground.normal), reason);
+            var robot = fleet.Robot(0);
+
+            // A size no robot has (a broken message) is refused and does not break the connection.
+            var before = robot.Zone;
+            GuestIntent(miner, "robot_config", 0, ground.point + ground.normal * 2, 0, 16, 0);
+            Assert.AreEqual(before, robot.Zone);
+
+            Vector3 centre = moon.transform.position, up = (ground.point - centre).normalized;
+            Vector3 side = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            bool moved = false;
+            for (int turn = 0; turn < 8 && !moved; turn++)
+            {
+                Vector3 far = ground.point + Quaternion.AngleAxis(turn * 45, up) * side * 24;
+                moon.EnsureLoadedAround(far, 24);
+                Vector3 down = (centre - far).normalized;
+                if (!Physics.Raycast(far - down * 40, down, out var hit, 100)) continue;
+                var order = OrderAt(fleet, moon, hit.point);
+                Vector3 eye = hit.point - down * 2;
+                if (!fleet.PlanMove(0, in order, hit.point, 0, hit.normal, eye, EarthMining.BuildReach).Valid) continue;
+                Assert.Greater(Vector3.Distance(eye, moon.transform.TransformPoint(robot.Stand)), 16);
+                GuestIntent(miner, "robot_move", 0, eye, order.Zone.Packed, order.Depth, order.Filter, hit.point, hit.normal);
+                Assert.AreEqual(order.Zone, robot.Zone, "the host carries out what the preview allowed");
+                moved = true;
+            }
+            Assert.IsTrue(moved, "a free place 24 m away");
+        }
+
         [UnityTest]
         public IEnumerator RobotDigsOnlyItsZoneRespectsTheBaseAndSurvivesSaveLoad()
         {

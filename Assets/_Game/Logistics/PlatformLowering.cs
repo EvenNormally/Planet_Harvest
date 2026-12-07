@@ -53,6 +53,13 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
+        /// Ground a leg is measured against after a sink: what it stands on, but never less than the slab bottom. The slab
+        /// came to rest on the highest rock, so a leg may hang over a hole (at the end over the indestructible heart); with
+        /// that hole as reference it could never lose ground again and the platform would stay up for ever.
+        /// </summary>
+        public static float LegReference(float? ground, float slabBottom) => Mathf.Max(ground ?? slabBottom, slabBottom);
+
+        /// <summary>
         /// How far the platform may sink: until its slab bottom (<paramref name="slabBottom"/> above the origin) rests
         /// just above the highest ground left under the footprint – never into a hill, a ledge or a pillar of rock,
         /// never below <paramref name="maximumDrop"/> (planet heart). Samples without ground are holes and ignored; with

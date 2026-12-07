@@ -22,7 +22,7 @@ namespace PlanetHarvest.Tests
         /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) down to a depth below the origin, and up to
         /// <paramref name="above"/> m over the slab bottom (a platform set into solid rock by the test).
         /// </summary>
-        internal static int DigUnder(EarthMining miner, float depth, float above = 0)
+        internal static int DigUnder(EarthMining miner, float depth, float above = 0, System.Predicate<Vector3> keep = null)
         {
             var elevator = miner.Elevator;
             var planet = miner.Planet;
@@ -45,7 +45,7 @@ namespace PlanetHarvest.Tests
                     if (local.y < -depth) continue;
                     bool underSlab = new Vector2(local.x, local.z).magnitude <= radius && local.y <= rig.SlabBottom + above;
                     bool underBalcony = rig.OnBalcony(local, 1.5f) && local.y <= rig.BalconyBottom + above;
-                    if (!underSlab && !underBalcony) continue;
+                    if (!underSlab && !underBalcony || keep != null && keep(local)) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
                 }
@@ -234,6 +234,37 @@ namespace PlanetHarvest.Tests
                 yield return new WaitForSeconds(.5f);
                 Assert.Greater(elevator.transform.InverseTransformPoint(body.position).y, rig.DeckHeight - .3f, "arrived on the deck");
             }
+        }
+
+        /// <summary>
+        /// The slab first comes to rest on a stump while every leg already hangs above the indestructible heart. Taking the
+        /// stump away later (also after loading) must bring it down, otherwise the finale could never start.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStumpUnderThePlatformHoldsItOnlyUntilItIsGone()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var body = miner.GetComponent<Rigidbody>();
+            elevator.RestorePlatform(elevator.PlatformDrop + elevator.DropToHeart - 14, true);
+            float inner = rig.KeepoutRadius + 2, top = rig.SlabBottom - 4;
+            bool Stump(Vector3 local) => local.x > inner && local.x < inner + 4 && Mathf.Abs(local.z) < 2 && local.y < top;
+            Assert.Greater(DigUnder(miner, 34, 12, Stump), 3000);
+            yield return BackOnDeck(miner, body);
+            yield return WaitForSink(miner, 1, body, rig.DeckHeight, 60);
+            yield return new WaitForSeconds(elevator.PlatformSettings.CheckSeconds * 3);
+            Assert.AreEqual(EarthElevator.PlatformState.Standing, elevator.Platform);
+            Assert.That(elevator.DropToHeart, Is.InRange(7f, 12f), "the stump carries the platform");
+            Assert.IsNotNull(elevator.RockUnderPlatform());
+            elevator.RestorePlatform(elevator.PlatformSavedDrop, true);
+            Assert.Greater(DigUnder(miner, 34), 20, "the rest of the stump");
+            yield return BackOnDeck(miner, body);
+            float deadline = Time.time + 60;
+            while (!elevator.OnHeart && Time.time < deadline) yield return null;
+            Assert.IsTrue(elevator.OnHeart, $"still {elevator.DropToHeart:F2} m to go");
         }
 
         [UnityTest]

@@ -103,7 +103,8 @@ namespace PlanetHarvest.Machines
 
         /// <summary>
         /// Whether <paramref name="owner"/> may continue in <paramref name="below"/>, the wider zone under its own: nobody
-        /// else works in it or still digs above it. So of up to four robots that share the zone below, the last one goes on.
+        /// else works in it, and no robot above it is still on its way down there. So of up to four robots that share the zone
+        /// below, the last one goes on; a stopped one and one that ends above the border do not hold the others up.
         /// </summary>
         public bool MayDescend(object owner, in RobotZone below)
         {
@@ -111,7 +112,9 @@ namespace PlanetHarvest.Machines
             {
                 var entry = entries[i];
                 if (ReferenceEquals(entry.Owner, owner) || entry.Zone.Band < below.Band) continue;
-                if (entry.Zone.SharesColumn(in below)) return false;
+                if (!entry.Zone.SharesColumn(in below)) continue;
+                if (entry.Zone.Band > below.Band && entry.Owner is MiningRobot robot && !robot.DigsInto(below.Band)) continue;
+                return false;
             }
             return true;
         }

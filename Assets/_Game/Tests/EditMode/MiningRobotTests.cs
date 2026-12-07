@@ -215,6 +215,91 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(mined.Count * Unit, sink.Amount + slow.Hopper.Amount + fast.Hopper.Amount);
         }
 
+        /// <summary>Two neighbouring precision zones over one wider zone, both robots a few metres above the border at 120 m.</summary>
+        private static (MiningRobot first, MiningRobot second, RobotZone below, ZoneLedger ledger, VoxelData terrain) Pair(int firstDepth, int secondDepth)
+        {
+            var grid = RobotRun.Grid();
+            var terrain = new VoxelData(200);
+            var ledger = new ZoneLedger();
+            var zone = grid.ZoneAt(Place.normalized * 130, 2);
+            var below = grid.Below(in zone);
+            var other = zone;
+            for (int u = -1; u <= 1 && other == zone; u++)
+            for (int v = -1; v <= 1 && other == zone; v++)
+            {
+                var next = grid.Neighbour(in zone, u, v);
+                if (next != zone && grid.Below(in next) == below) other = next;
+            }
+            Assert.AreNotEqual(zone, other);
+            MiningRobot Robot(RobotZone where, int depth)
+            {
+                foreach (var cell in RobotRun.Cells(grid, in where, 124, 300, terrain.IsSolid)) RobotRun.Remove(terrain, cell);
+                var robot = new MiningRobot(RobotCatalog.Precision, grid, terrain) { MayDescend = (r, next) => ledger.MayDescend(r, in next) };
+                robot.Place(in where, depth, grid.Centre(in where) * 124, Vector3.forward);
+                Assert.IsTrue(ledger.TryReserve(robot, in where));
+                return robot;
+            }
+            return (Robot(zone, firstDepth), Robot(other, secondDepth), below, ledger, terrain);
+        }
+
+        [Test]
+        public void ANeighbourThatWillNotGoBelowDoesNotHoldARobotUp()
+        {
+            foreach (bool stopped in new[] { true, false })
+            {
+                var (robot, neighbour, below, ledger, terrain) = Pair(16, 16);
+                if (stopped) neighbour.Toggle();
+                else Assert.IsTrue(neighbour.Configure(neighbour.Zone, 4, 0), "ends at the border");
+                Assert.AreEqual(!stopped, neighbour.State == RobotState.Working);
+                Assert.IsFalse(neighbour.DigsInto(below.Band));
+                RobotRun.Until(terrain, RobotRun.Sink(), new List<Vector3Int>(), () =>
+                {
+                    ledger.Track(robot, robot.Zone, robot.Reserves);
+                    return robot.State == RobotState.Finished;
+                }, robot);
+                Assert.AreEqual((RobotEnd.Depth, below), (robot.End, robot.Zone), stopped ? "neighbour stopped" : "neighbour ends above");
+            }
+        }
+
+        [Test]
+        public void ARobotThatWaitedGoesOnWhenTheOtherOneLeaves()
+        {
+            var (robot, neighbour, below, ledger, terrain) = Pair(16, 16);
+            var sink = RobotRun.Sink();
+            var mined = new List<Vector3Int>();
+            RobotRun.UntilFinished(terrain, sink, mined, robot);
+            ledger.Track(robot, robot.Zone, robot.Reserves);
+            Assert.AreEqual(RobotEnd.Shared, robot.End);
+            Assert.IsFalse(robot.ContinueBelow(), "the neighbour is still on its way");
+            ledger.Release(neighbour);
+            Assert.IsTrue(robot.ContinueBelow());
+            Assert.IsTrue(ledger.TryReserve(robot, robot.Zone));
+            Assert.AreEqual((RobotState.Working, RobotEnd.None, below), (robot.State, robot.End, robot.Zone));
+            Assert.IsFalse(robot.ContinueBelow(), "only once");
+            RobotRun.UntilFinished(terrain, sink, mined, robot);
+            Assert.AreEqual(RobotEnd.Depth, robot.End);
+            Assert.IsEmpty(RobotRun.Cells(robot.Grid, in below, 108, 120, terrain.IsSolid), "cleared down to its depth");
+            Assert.IsTrue(robot.Recall() == false && !robot.ContinueBelow(), "an order that reached its depth stays ended");
+        }
+
+        [Test]
+        public void AThickShellAcrossTheBorderIsClearedOnBothSides()
+        {
+            // Borders at 62 and 124 m as on the real planet (61, 122): the giant's 4 m shells do not end there.
+            var grid = new ZoneGrid(31);
+            var terrain = new VoxelData(200);
+            var spec = RobotCatalog.Giant;
+            var zone = grid.ZoneAt(Place.normalized * 70, spec.Sides[0]);
+            var below = grid.Below(in zone);
+            foreach (var cell in RobotRun.Cells(grid, in zone, 76, 300, terrain.IsSolid)) RobotRun.Remove(terrain, cell);
+            var robot = new MiningRobot(spec, grid, terrain);
+            robot.Place(in zone, 16, grid.Centre(in zone) * 76, Vector3.forward);
+            Assert.AreEqual(60, robot.Floor);
+            RobotRun.UntilFinished(terrain, RobotRun.Sink(), new List<Vector3Int>(), robot);
+            Assert.AreEqual((RobotEnd.Depth, below), (robot.End, robot.Zone));
+            Assert.IsEmpty(RobotRun.Cells(grid, in below, 60, 62, terrain.IsSolid), "the last two metres are gone as well");
+        }
+
         [Test]
         public void UnlimitedDepthEndsAtTheCoreShell()
         {

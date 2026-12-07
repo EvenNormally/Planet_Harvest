@@ -1617,7 +1617,8 @@ namespace PlanetHarvest.Core
         /// <summary>
         /// Host side of the guest's robot intents for every robot type (contact.y = <see cref="RobotFleet"/>), with the same
         /// calls as the host's own. Actions on a standing robot need the guest within 16 m of its body (up to 9 m wide);
-        /// recall and a new order also work from a robot depot (its list).
+        /// recall and a new order also work from a robot depot (its list). Placing and moving need the new stand in build
+        /// reach instead (zones are up to 67 m wide, the next one is far from the old stand).
         /// </summary>
         private void HandleRobotIntent(CrewPacket p)
         {
@@ -1632,7 +1633,7 @@ namespace PlanetHarvest.Core
                 // Zone, depth and filter are checked by the fleet like the host's own (grid address, catalog values, reservation).
                 var order = new Machines.RobotOrder(Machines.RobotZone.Unpack(p.zone), p.depth, p.filter);
                 if (p.kind == "robot_place") miner.PlaceRobot(fleet, in order, world, p.yaw, normal, p.eye, 1);
-                else if (InRobotReach(fleet, p.choice, p.position)) miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, 1);
+                else miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, 1);
                 return;
             }
             bool listed = p.kind == "robot_config" || p.kind == "robot_recall";

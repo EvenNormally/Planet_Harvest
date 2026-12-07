@@ -67,8 +67,8 @@ namespace PlanetHarvest.Machines
         /// <summary>The robot holds a reservation: placed and its order not ended.</summary>
         public bool Reserves => Placed && State != RobotState.Finished;
         /// <summary>
-        /// Asked once when the column continues in the wider zone below: whether this robot may go on there
-        /// (<see cref="ZoneLedger.MayDescend"/>). Null lets it go on.
+        /// Asked when the column continues in the wider zone below, and again while others hold it: whether this robot may go
+        /// on there (<see cref="ZoneLedger.MayDescend"/>). Null lets it go on.
         /// </summary>
         public Func<MiningRobot, RobotZone, bool> MayDescend { get; set; }
         /// <summary>Free room a full robot waits for before it digs again (no stop-and-go for single cubic metres).</summary>
@@ -339,15 +339,45 @@ namespace PlanetHarvest.Machines
             }
         }
 
+        /// <summary>Floors are whole metres, band borders are computed: a difference below this is rounding (m).</summary>
+        private const float BorderTolerance = .01f;
+
+        /// <summary>The running order leads down into a depth band (not stopped, not finished, not ending above it).</summary>
+        public bool DigsInto(int band) =>
+            Reserves && State != RobotState.Stopped && (Floor <= 0 || Floor < Grid.Top(band) - BorderTolerance);
+
+        /// <summary>
+        /// Host: a robot that left the wider zone below to others (<see cref="RobotEnd.Shared"/>) goes on there once nobody
+        /// else does. The caller reserves the new zone at once. False if nothing changed.
+        /// </summary>
+        public bool ContinueBelow()
+        {
+            if (!Placed || State != RobotState.Finished || End != RobotEnd.Shared || zone.Band == 0) return false;
+            var below = Grid.Below(in zone);
+            if (MayDescend != null && !MayDescend(this, below)) return false;
+            State = RobotState.Working;
+            End = RobotEnd.None;
+            Descend(in below);
+            return true;
+        }
+
+        private void Descend(in RobotZone below)
+        {
+            float border = Grid.Bottom(zone.Band);
+            zone = below;
+            EnterShell(Spec.Plan.ShellBelow(border));
+            Revision++;
+        }
+
         /// <summary>Goes on to the shell below, or into the zone below the band; false when the order ended here.</summary>
         private bool NextShell()
         {
             // Rock gets harder with depth: a closed shell without anything to cut ends the order. With air in the shell
             // there can still be softer ground below it (slopes, caves).
             if (shellRefused && !shellCut && !shellOpen) { Finish(RobotEnd.TooHard); return false; }
-            float bottom = Spec.Plan.Bottom(Shell);
-            if (Floor > 0 && bottom <= Floor) { Finish(RobotEnd.Depth); return false; }
-            float border = Grid.Bottom(zone.Band);
+            float bottom = Spec.Plan.Bottom(Shell), border = Grid.Bottom(zone.Band);
+            // A thick shell may reach over the border of the band: its lower part belongs to the zone below.
+            if (Floor > 0 && Mathf.Max(bottom, border) <= Floor + BorderTolerance) { Finish(RobotEnd.Depth); return false; }
             if (bottom > border)
             {
                 EnterShell(Shell - 1);
@@ -357,9 +387,7 @@ namespace PlanetHarvest.Machines
             if (zone.Band == 0) { Finish(RobotEnd.Core); return false; }
             var below = Grid.Below(in zone);
             if (MayDescend != null && !MayDescend(this, below)) { Finish(RobotEnd.Shared); return false; }
-            zone = below;
-            EnterShell(Spec.Plan.ShellBelow(border));
-            Revision++;
+            Descend(in below);
             return true;
         }
 
@@ -465,7 +493,7 @@ namespace PlanetHarvest.Machines
             if (state == null || state.kind != (int)spec.Class) throw new InvalidDataException("Ungültiger Roboter in der Flotte.");
             var zone = state.Zone;
             var plan = spec.Plan;
-            if (!grid.IsValid(in zone)) throw new InvalidDataException("Ungültige Roboterzone.");
+            if (!grid.IsValid(in zone) || !spec.IsValidSide(zone.Side)) throw new InvalidDataException("Ungültige Roboterzone.");
             if (state.piece < 0 || state.piece > plan.Pieces(in zone) || plan.Top(state.shell) <= grid.Bottom(zone.Band) ||
                 plan.Bottom(state.shell) >= grid.Top(zone.Band) || state.floor < 0 || state.floor > 1000 ||
                 state.roof < 0 || state.roof > 1000)
