@@ -355,7 +355,8 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   - `MiningRobot`: ein Auftrag (Zone, Tiefe, Filter), Schale für Schale von oben, jedes Stück ein `ZoneJob` im
     `ExcavationScheduler`. Ende mit `RobotEnd` (Tiefe, zu hart, Kern, gemeinsames Feld). `RobotStatus` ist abgeleitet.
   - `ZoneLedger` reserviert die Säulen aller Flotten (`EarthMining.RobotZones`), `ZoneSnap` wählt die Zone unter dem Ziel und
-    das bündige Nachbarfeld. `RobotReach` misst die Entladereichweite seitlich ab Zonenrand. `RobotHopper` findet Material
+    das bündige Nachbarfeld. An einer Stufengrenze wartet ein Roboter nur auf Nachbarn, die selbst noch hinunter arbeiten
+    (`MiningRobot.DigsInto`); fallen sie weg, übernimmt er das gemeinsame Feld (`ContinueBelow`, #207). `RobotReach` misst die Entladereichweite seitlich ab Zonenrand. `RobotHopper` findet Material
     ohne Abnehmer und gibt es in eine Frachtkapsel.
   Szene: `MiningRobotFleet` (`EarthMining.Precision`, `Sweepers`, `Fleet`; Wähler `EarthMining.RobotFleet`) platziert, entlädt
   und zeigt die Körper. Baumodus: `Mining/BuildPlannerRobots`.
