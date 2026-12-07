@@ -210,7 +210,7 @@ Prüfung: `EarlyMidLateThroughput_SoloAndFour` (Toleranz ±15 % gegen die Planwe
 | Zu viert (Modell) [Sim] | 134,4 > 120: Kabine | 1 395,5 > 1 200: Kabine | 5 280 + Bagger 5 600 = 10 880 < 12 000 |
 | Nächster Kauf [Ziel] | Stufe 2 (40 Cr) | Rucksack 400 (4 000 Cr) | U5 / Rucksack 2 000 über Prämien |
 
-## 7. Kampagne Küstenwelt (r 340 m, 171,6 Mio m³ [Code]) [Sim]
+## 7. Kampagne Küstenwelt (r 340 m, 170,8 Mio m³ [Code]; Tabelle mit 171,6 Mio m³ gerechnet) [Sim]
 
 Solo, Leviathan wie geplant (450 000 m³/min):
 

@@ -75,8 +75,9 @@ Rohrate Riesenbohrer ≈ π · 4² · 2,5 · 60 ≈ 7 500 m³/min, Schaufelradba
 
 | Gerät | Status | Preis | ab Auftrag | Kennwerte | effektiv |
 |---|---|---|---|---|---|
-| Bohrroboter (`ScriptableObjects/DrillRobot.asset`) | spielbar | 80 | 1 (Ziel: 3) | Bereich 8×8×4, Scheibe Faktor 1,2 je 0,8 s, Trichter 12 m³, Schutzradius 11 m, Entladen ≤ 7 m | ≤ 120 m³/min (Kette) |
-| Großroboter (`Machines/GiantRobotSpec`, Code) | spielbar (Baumodus H) | 1 200 | 6 | Bereich bis 64×64×32, Kapsel r 3 m, Raster 4 m, 1,2 s Pause, Trichter 600 m³, bis 6 Stück | ≤ 120 m³/min je Kette |
+| Präzisionsroboter (`ScriptableObjects/DrillRobot.asset`) | spielbar | 80 | 3 | Zone 2×2 Felder (6–8 m), Tiefe 8/16/32 m oder bis zum Kern, Schale 1 m, Trichter 48 m³, Entladen ≤ 7 m ab Zonenrand, H2 (Depot 2: bis H4) | 240 m³/min roh, ≤ 120 m³/min je Kette Mk I |
+| Flächenräumer (`Machines/RobotCatalog`) | spielbar (mit Depot) | 600 | 5 | Zone 4×4 oder 8×8 Felder (12–33 m), Schale 2 m, Trichter 80 m³, Entladen ≤ 12 m, H2 (Depot 2: bis H4) | 900 m³/min roh |
+| Großroboter (`Machines/RobotCatalog`) | spielbar (Baumodus H) | 1 200 | 6 | Zone 8×8 oder 16×16 Felder (24–67 m), Tiefe 16/32/64 m oder bis zum Kern, Schale 4 m, Trichter 600 m³, Entladen ≤ 16 m, bis 6 Stück | 6 100 m³/min roh, begrenzt durch die Kette |
 | Traktorstrahl-Kette | spielbar | – | Akt 2 | 1 m³ je 0,5 s, Port in 10 m Reichweite | 120 m³/min |
 | Pumpe | spielbar | – | Akt 3 | 1 m³ je 1,5 s, Tank 10 m³ | 40 m³/min |
 | Kabine | spielbar | – | – | eine Containerladung je Fahrt (2 × 3 s) | 20–200 m³/min je Material |

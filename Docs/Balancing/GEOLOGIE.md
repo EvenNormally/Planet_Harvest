@@ -10,19 +10,19 @@ Code: `Assets/_Game/Planets/Strata.cs` (`StrataProfile`, `StrataMap`), `Assets/_
 ## 1. Schichten
 
 Die Schicht einer Zelle hängt nur an ihrer radialen Tiefe unter der **ursprünglichen** Oberfläche und am Abstand vom
-Kern, nie am Abbauzustand. Der Generator bleibt unverändert; Weltkennung und alte Welten bleiben gültig [Code].
+Kern, nie am Abbauzustand. Seit Generator 8 sind Herz und Kernschale größer (#200); ältere Welten werden abgelehnt [Code].
 
 | Schicht | Härte | Lokale Tiefe [Code] | Anteil r 340 [Sim] | Anteil r 120 [Sim] | Typische Materialien [Code] |
 |---|---|---|---|---|---|
 | S1 Lockerboden (`Topsoil`) | H1 | 0–4 m | 3,5 % (5,7 Mio m³) | 9,7 % | Erde bis ≈ 2,5–3 m, Stein, Kupfer ab 2,5 m, Ausbisse Kupfer/Eisen/Quarz |
 | S2 Sedimentfels (`Sediment`) | H2 | 4–13 m | 7,5 % (12,4 Mio m³) | 19,4 % | Kupfer, Quarz, Eisen ab 7 m, Quarz an Galeriewänden ab 4 m, Decke der Kristallhöhle |
 | S3 Basalt (`Basalt`) | H3 | 13–40 m | 20,3 % (33,4 Mio m³) | 41,3 % | Eisen doppelt häufig ab 13 m, Titan ab 28 m, Kristallkavernen |
-| S4 Tiefengestein (`Deep`) | H4 | 40 m bis Kernschale | 68,4 % (112,5 Mio m³) | 29,3 % | Gold ab 42 m, Alien-Legierung ab 55 m, Höhlensysteme 40–90 m, Dome 100–220 m |
-| K Kernschale (`CoreShell`) | H5 | r < 0,15 · R (51 m bei r 340) | 0,33 % | 0,28 % | Kernmaterial |
-| Herz (`Heart`) | – | r < min(10 m, 0,6 · Kernradius) | – | – | nie abbaubar |
+| S4 Tiefengestein (`Deep`) | H4 | 40 m bis Kernschale | 68,1 % (112,1 Mio m³) [Rechnung] | 29,3 % | Gold ab 42 m, Alien-Legierung ab 55 m, Höhlensysteme 40–90 m, Dome 100–220 m |
+| K Kernschale (`CoreShell`) | H5 | r < 61 m bei r 340 | 0,56 % (0,92 Mio m³) [Rechnung] | 0,28 % | Kernmaterial |
+| Herz (`Heart`) | – | r < min(20 m, 0,6 · Kernradius) | – | – | nie abbaubar |
 
 - Grenzen [Code `StrataProfile.For`]: ab r ≈ 120 m absolut 4 / 13 / 40 m, darunter 4 % / 13 % / 40 % der Krustendicke
-  (Radius minus Kernradius). Kernradius = max(6,5 m, 0,15 · R), Herz = min(10 m, 0,6 · Kernradius) [Code
+  (Radius minus Kernradius). Kernradius = max(6,5 m, 0,15 · R, R − 279 m), Herz = min(20 m, 0,6 · Kernradius) [Code
   `EarthPlanetField.CoreRadiusFor`/`HeartRadiusFor`].
 - Tiefenbänder der Erze [Code `EarthPlanetField`]: `TitaniumDepth` 28 m, `GoldDepth` 42 m, `AlienDepth` 55 m,
   Erzklumpen ab `oreDepth` 7 m, Felszone ab 13 m, Kristallhöhle Mitte 15 m, Radius 4,6 m.

@@ -53,7 +53,7 @@ der Abbau (nah an der Basis) bzw. der Weg (fern), in der Mitte Abbau, Weg und Up
 | Abladen am Trichter | E halten 0,35 s + 1,2 s × Füllung | |
 | Traktorstrahl-Kette | 1 Klumpen = 1 m³ je Schritt 0,5 s, unabhängig von der Länge (Fließband) | **120 m³/min** je Kette |
 | Sammeltrichter | 6 m³ Puffer, muss per E bzw. Roboter/Pumpe befüllt werden | |
-| Bohrroboter | Scheibe Faktor 1,2 = 13 m³ je 0,8 s (975 m³/min roh), Trichter 12 m³, Bereich 8×8×(2+4) ≈ 384 m³ je Aufstellung, entlädt automatisch in einen Sammeltrichter ≤ 7 m | effektiv durch die Kette begrenzt: ≤ 120 m³/min, 384 m³ je Umsetzen |
+| Präzisionsroboter | 240 m³/min roh, Trichter 48 m³, Zone 6–8 m breit und bis zur gewählten Tiefe (8 m bis Kern), entlädt automatisch in Trichter oder Pufferlager ≤ 7 m ab Zonenrand | effektiv durch die Kette begrenzt: ≤ 120 m³/min mit Mk I |
 | Pumpe | 1 m³ je 1,5 s in 10-m³-Tank, See 60 m³ | 40 m³/min, insgesamt 60 m³ |
 | Kabine | eine Containerladung je Fahrt, 2 × 3 s | Erde 20 m³ → 200 m³/min, Stein 12 → 120, Wasser 10 → 100, Biomasse/Titan 6 → 60, Kupfer 5 → 50, Eisen/Kristall/Gold 4 → 40, Quarz 3 → 30, Alien/Kern 2 → 20 m³/min (nur ein Material je Fahrt) |
 
