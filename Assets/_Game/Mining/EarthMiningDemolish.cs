@@ -149,7 +149,7 @@ namespace PlanetHarvest.Mining
             int signature = 0;
             DemolishKind kind = DemolishKind.None;
             int building = 0, node = -1, robot = -1, module = 0;
-            RobotFleet fleet = RobotFleet.Drill;
+            RobotFleet fleet = RobotFleet.Precision;
             string protectedKey = null;
             bool hitSomething = BuildHit(out var hit);
             if (hitSomething)
@@ -184,9 +184,7 @@ namespace PlanetHarvest.Mining
                     else
                     {
                         kind = DemolishKind.Robot;
-                        root = fleet == RobotFleet.Drill
-                            ? (Robot ? collider.GetComponentInParent<Machines.DrillRobotMarker>()?.transform : null)
-                            : FleetOf(fleet) is Machines.GiantRobotFleet f && f && robot < f.Count ? f.Body(robot) : null;
+                        root = TryFleet(fleet, robot, out var f) ? f.Body(robot) : null;
                         signature = 4000000 + (int)fleet * 4096 + robot;
                     }
                 }
@@ -264,13 +262,7 @@ namespace PlanetHarvest.Mining
                 }
                 case DemolishKind.Robot:
                 {
-                    if (fleet == RobotFleet.Drill)
-                    {
-                        if (!Robot || !Robot.Robot.Placed) return default;
-                        return DemolishRules.ForRobot((int)fleet, 0, 1, Robot.Spec.NameKey, Robot.Spec.Price, Robot.Robot.Hopper.Amount, room);
-                    }
-                    var f = FleetOf(fleet);
-                    if (!f || (uint)robot >= (uint)f.Count) return default;
+                    if (!TryFleet(fleet, robot, out var f)) return default;
                     return DemolishRules.ForRobot((int)fleet, robot, f.Count, f.Spec.NameKey, f.Spec.Price, f.Robot(robot).Hopper.Amount, room);
                 }
                 default:
@@ -283,7 +275,7 @@ namespace PlanetHarvest.Mining
         {
             int count = 0;
             for (var fleet = RobotFleet.Precision; fleet <= RobotFleet.Giant; fleet++)
-                if (FleetOf(fleet) is Machines.GiantRobotFleet f && f && f.Spec.NeedsDepot) count += f.Count;
+                if (FleetOf(fleet) is Machines.MiningRobotFleet f && f && f.Spec.NeedsDepot) count += f.Count;
             return count;
         }
 

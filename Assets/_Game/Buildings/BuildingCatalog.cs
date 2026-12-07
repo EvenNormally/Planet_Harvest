@@ -231,7 +231,7 @@ namespace PlanetHarvest.Buildings
                     Vector2Int.zero, new Vector2(3, 3), Vector2Int.zero, null, PlaceableKind.Sweeper, GroundLoss.Floats, true,
                     new[] { 600 }, new[] { 5 }),
                 Grid("sorter", BuildingKind.Sorter, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 600 }, new[] { 5 }),
+                    22, 1.6f, 4, new[] { 600 }, new[] { 3 }, new[] { SorterRules.StorageCubicMetres }),
                 Device("giant", BuildingCategory.Robots, new Vector2(7, 7), PlaceableKind.GiantRobot, GroundLoss.Floats,
                     new[] { 1200 }, new[] { 6 }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,

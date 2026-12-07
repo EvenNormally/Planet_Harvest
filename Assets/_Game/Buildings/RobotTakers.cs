@@ -25,18 +25,26 @@ namespace PlanetHarvest.Buildings
 
         public bool Remove(IRobotTaker taker) => taker != null && takers.Remove(taker);
 
-        public bool Takes(MaterialId material, Vector3 world, float range)
+        public bool Takes(MaterialId material, in RobotReach reach)
         {
             for (int i = 0; i < takers.Count; i++)
-                if (takers[i].Takes(material, world, range)) return true;
+                if (takers[i].Takes(material, in reach)) return true;
             return false;
         }
 
-        public long Feed(HarvestInventory source, Vector3 world, float range)
+        public bool TryNearest(in RobotReach reach, out Vector3 world)
+        {
+            for (int i = 0; i < takers.Count; i++)
+                if (takers[i].TryNearest(in reach, out world)) return true;
+            world = default;
+            return false;
+        }
+
+        public long Feed(HarvestInventory source, in RobotReach reach)
         {
             if (source == null) return 0;
             long moved = 0;
-            for (int i = 0; i < takers.Count && source.Amount > 0; i++) moved += takers[i].Feed(source, world, range);
+            for (int i = 0; i < takers.Count && source.Amount > 0; i++) moved += takers[i].Feed(source, in reach);
             return moved;
         }
     }

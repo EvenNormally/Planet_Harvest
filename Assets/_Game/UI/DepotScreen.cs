@@ -9,18 +9,17 @@ namespace PlanetHarvest.UI
 {
     /// <summary>
     /// Robot list of a robot depot (FieldMenu.Depot, plan §5.3): E at the depot opens it
-    /// (<see cref="Buildings.BuildingRegistry.DepotOpened"/>). One row per robot on the planet (drill robot, further
-    /// precision robots, area sweepers, giant robots): type, state, progress, work area and filter. "Area" and "Depth" step
-    /// through the type's options (<see cref="RobotCatalog"/>), "Filter" through the program's terrain materials (precision
-    /// robots only), "Recall" ends its order; changes go through <see cref="EarthMining.ConfigureRobot(RobotFleet,int,int,int,int,int)"/>
-    /// and <see cref="EarthMining.RecallRobot(RobotFleet,int)"/> (a guest sends the same intents; area and filter only while
-    /// the robot is stopped). Esc/B close it. Rows are a fixed pool; texts are rebuilt only when a robot changed.
+    /// (<see cref="Buildings.BuildingRegistry.DepotOpened"/>). One row per robot on the planet (precision robots, area
+    /// sweepers, giant robots): type, state, progress, zone and filter. "Zone" and "Depth" step through the type's options
+    /// (<see cref="RobotCatalog"/>), "Filter" through the program's terrain materials (precision robots only), "Recall" ends
+    /// its order; changes go through <see cref="EarthMining.ConfigureRobot(RobotFleet,int,int,int,int)"/> and
+    /// <see cref="EarthMining.RecallRobot(RobotFleet,int)"/> at any time (a guest sends the same intents). Esc/B close it. Rows are a fixed pool; texts are rebuilt only when a robot changed.
     /// </summary>
     public sealed class DepotScreen : MonoBehaviour
     {
         public const string ObjectName = "Roboterdepot";
-        public const int MaxRows = 14;
-        private const float Width = 1080, Height = 680, RowHeight = 38, RowGap = 4, ListY = 100;
+        public const int MaxRows = 15;
+        private const float Width = 1080, Height = 720, RowHeight = 34, RowGap = 4, ListY = 100;
 
         private sealed class Row
         {
@@ -110,102 +109,48 @@ namespace PlanetHarvest.UI
 
         // ------------------------------------------------------------------ robots
 
-        private RobotSpec SpecOf(RobotFleet fleet)
-        {
-            if (fleet == RobotFleet.Drill) return RobotCatalog.From(mining.Robot ? mining.Robot.Settings : null);
-            var f = mining.FleetOf(fleet);
-            return f ? f.Spec : RobotCatalog.Precision;
-        }
+        private MiningRobot RobotOf(Row row) => mining && mining.Menu == FieldMenu.Depot && mining.FleetOf(row.Fleet) is MiningRobotFleet f && f
+            ? f.RobotOrNull(row.Index) : null;
 
-        /// <summary>Area, state, progress and filter of a listed robot (false when it is gone).</summary>
-        private bool Read(RobotFleet fleet, int index, out RobotWorkArea area, out RobotStatus status, out float progress,
-            out int filter, out bool configurable)
-        {
-            area = null;
-            status = RobotStatus.Stopped;
-            progress = 0;
-            filter = MaterialFilter.All;
-            configurable = false;
-            if (fleet == RobotFleet.Drill)
-            {
-                var robot = mining.Robot ? mining.Robot.Robot : null;
-                if (robot == null || !robot.Placed) return false;
-                area = robot.Area;
-                status = robot.Status;
-                progress = robot.Progress;
-                filter = robot.Filter;
-                configurable = robot.Configurable;
-                return true;
-            }
-            var f = mining.FleetOf(fleet);
-            var unit = f ? f.RobotOrNull(index) : null;
-            if (unit == null) return false;
-            area = unit.Area;
-            status = unit.Status;
-            progress = unit.Progress;
-            filter = unit.Filter;
-            configurable = unit.Configurable;
-            return true;
-        }
-
+        /// <summary>The option after <paramref name="value"/>, from the last one back to the first.</summary>
         private static int Next(System.Collections.Generic.IReadOnlyList<int> options, int value)
         {
-            for (int i = 0; i < options.Count; i++)
-                if (options[i] > value) return options[i];
+            for (int i = 0; i < options.Count - 1; i++)
+                if (options[i] == value) return options[i + 1];
             return options[0];
         }
 
         private void ChangeSize(Row row)
         {
-            if (!Usable(row, out var area)) return;
-            int side = Next(SpecOf(row.Fleet).Sides, Mathf.Max(area.Width, area.Length));
-            mining.ConfigureRobot(row.Fleet, row.Index, side, side, area.Depth, CurrentFilter(row));
-            shownSignature = int.MinValue;
+            var robot = RobotOf(row);
+            if (robot != null) Configure(row, Next(robot.Spec.Sides, robot.Zone.Side), robot.ChosenDepth, robot.Filter);
         }
 
         private void ChangeDepth(Row row)
         {
-            if (!Usable(row, out var area)) return;
-            int depth = Next(SpecOf(row.Fleet).Depths, area.Depth);
-            mining.ConfigureRobot(row.Fleet, row.Index, area.Width, area.Length, depth, CurrentFilter(row));
-            shownSignature = int.MinValue;
+            var robot = RobotOf(row);
+            if (robot != null) Configure(row, robot.Zone.Side, Next(robot.Spec.Depths, robot.ChosenDepth), robot.Filter);
         }
 
-        /// <summary>Precision robots: all materials → each terrain material of the program in turn → all materials.</summary>
         private void ChangeFilter(Row row)
         {
-            if (!SpecOf(row.Fleet).Filter || !Usable(row, out var area)) return;
-            int filter = CurrentFilter(row);
-            var materials = mining.Elevator.Freight.Program.Materials;
-            int next = MaterialFilter.All;
-            bool passed = filter == MaterialFilter.All;
-            for (int i = 0; i < materials.Count; i++)
-            {
-                int only = MaterialFilter.Only(materials[i].Id);
-                if (only == 0) continue;
-                if (passed) { next = only; break; }
-                if (only == filter) passed = true;
-            }
-            mining.ConfigureRobot(row.Fleet, row.Index, area.Width, area.Length, area.Depth, next);
+            var robot = RobotOf(row);
+            if (robot != null && robot.Spec.Filter)
+                Configure(row, robot.Zone.Side, robot.ChosenDepth, RobotText.NextFilter(mining.Elevator.Freight.Program, robot.Filter));
+        }
+
+        private void Configure(Row row, int side, int depth, int filter)
+        {
+            mining.ConfigureRobot(row.Fleet, row.Index, side, depth, filter);
             shownSignature = int.MinValue;
         }
 
         private void Recall(Row row)
         {
-            if (!mining || mining.Menu != FieldMenu.Depot) return;
+            if (RobotOf(row) == null) return;
             mining.RecallRobot(row.Fleet, row.Index);
             shownSignature = int.MinValue;
         }
-
-        private bool Usable(Row row, out RobotWorkArea area)
-        {
-            area = null;
-            if (!mining || mining.Menu != FieldMenu.Depot) return false;
-            return Read(row.Fleet, row.Index, out area, out _, out _, out _, out _) && area != null;
-        }
-
-        private int CurrentFilter(Row row) =>
-            Read(row.Fleet, row.Index, out _, out _, out _, out int filter, out _) ? filter : MaterialFilter.All;
 
         // ------------------------------------------------------------------ frame
 
@@ -241,9 +186,6 @@ namespace PlanetHarvest.UI
             unchecked
             {
                 int hash = Localization.Revision;
-                var drill = mining.Robot ? mining.Robot.Robot : null;
-                hash = hash * 31 + (drill != null && drill.Placed ? drill.Revision + 1 : 0);
-                hash = hash * 31 + (drill != null ? Mathf.RoundToInt(drill.Progress * 100) : 0);
                 for (int f = (int)RobotFleet.Precision; f <= (int)RobotFleet.Giant; f++)
                 {
                     var fleet = mining.FleetOf((RobotFleet)f);
@@ -272,12 +214,11 @@ namespace PlanetHarvest.UI
                 mining.RobotCount(RobotFleet.Precision), mining.Precision ? mining.Precision.Limit : 0,
                 mining.RobotCount(RobotFleet.Sweeper), mining.Sweepers ? mining.Sweepers.Limit : 0);
             int used = 0;
-            if (mining.Robot && mining.Robot.Robot != null && mining.Robot.Robot.Placed) Fill(ref used, RobotFleet.Drill, 0);
             for (int f = (int)RobotFleet.Precision; f <= (int)RobotFleet.Giant; f++)
             {
                 var fleet = mining.FleetOf((RobotFleet)f);
                 if (!fleet) continue;
-                for (int i = 0; i < fleet.Count; i++) Fill(ref used, (RobotFleet)f, i);
+                for (int i = 0; i < fleet.Count; i++) Fill(ref used, fleet, (RobotFleet)f, i);
             }
             for (int i = used; i < MaxRows; i++) rows[i].Root.gameObject.SetActive(false);
             shownRows = used;
@@ -285,23 +226,24 @@ namespace PlanetHarvest.UI
             empty.text = Localization.Text("depot.none");
         }
 
-        private void Fill(ref int used, RobotFleet fleet, int index)
+        private void Fill(ref int used, MiningRobotFleet robots, RobotFleet fleet, int index)
         {
             if (used >= MaxRows) return;
-            if (!Read(fleet, index, out var area, out var status, out float progress, out int filter, out bool configurable)) return;
+            var robot = robots.Robot(index);
+            var spec = robots.Spec;
+            var zone = robot.Zone;
             var row = rows[used++];
             row.Fleet = fleet;
             row.Index = index;
             row.Root.gameObject.SetActive(true);
-            var spec = SpecOf(fleet);
-            row.Label.text = Localization.Format("depot.row", Localization.Text(spec.NameKey), index + 1,
-                Localization.Text(MachineStatusText.RobotKey(status)), progress * 100);
-            row.Area.text = area != null ? Localization.Format("depot.area", area.Width, area.Length, area.Depth) : string.Empty;
-            row.Filter.text = !spec.Filter ? string.Empty
-                : filter == MaterialFilter.All ? Localization.Text("depot.filterAll") : Localization.Format("depot.filter", FilterName(filter));
-            row.Size.interactable = row.Depth.interactable = configurable;
+            row.Label.text = Localization.Format("depot.row", Localization.Text(spec.NameKey), index + 1, MachineStatusText.Robot(robot),
+                robot.Progress * 100);
+            row.Area.text = Localization.Format("robot.zone", Mathf.RoundToInt(robots.Grid.Width(in zone, robot.Stand.magnitude)),
+                RobotText.Depth(robot.ChosenDepth));
+            row.Filter.text = spec.Filter ? RobotText.Filter(mining.Elevator.Freight.Program, robot.Filter) : string.Empty;
+            row.Size.interactable = spec.Sides.Count > 1;
             row.NextFilter.gameObject.SetActive(spec.Filter);
-            row.NextFilter.interactable = configurable;
+            row.Recall.interactable = robot.State != RobotState.Finished;
             SetLabel(row.Size, "depot.size");
             SetLabel(row.Depth, "depot.depth");
             SetLabel(row.NextFilter, "depot.nextFilter");
@@ -312,15 +254,6 @@ namespace PlanetHarvest.UI
         {
             var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
             if (label) label.text = Localization.Text(key);
-        }
-
-        /// <summary>Name of the first material a filter names (filters set here name exactly one).</summary>
-        private string FilterName(int filter)
-        {
-            var materials = mining.Elevator.Freight.Program.Materials;
-            for (int i = 0; i < materials.Count; i++)
-                if ((filter & MaterialFilter.Bit(materials[i].Id)) != 0) return materials[i].Name;
-            return Localization.Text("depot.filterAll");
         }
     }
 }

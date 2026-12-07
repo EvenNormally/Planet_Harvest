@@ -33,8 +33,8 @@ namespace PlanetHarvest.Planets.Placement
         [SerializeField] private PlacementFootprint tractorMast = new PlacementFootprint("Traktormast", FootprintShape.Rectangle,
             new Vector2(1f, 1f), maxSlope: 30, maxFoundation: 1.4f, clearance: 30, bodyHeight: 2.6f);
         [SerializeField] private PlacementFootprint drillRobot = new PlacementFootprint("Bohrroboter", FootprintShape.Rectangle,
-            new Vector2(1.4f, 1.6f), maxSlope: 28, maxFoundation: .6f, foundation: false, clearance: 30,
-            bodyHeight: 1.3f, underground: UndergroundRule.Remove);
+            new Vector2(1.4f, 1.6f), maxSlope: 45, maxFoundation: 2, foundation: false, clearance: 3,
+            bodyHeight: 1.9f, underground: UndergroundRule.Remove);
         [SerializeField] private PlacementFootprint vehicle = new PlacementFootprint("Fahrzeug", FootprintShape.Rectangle,
             new Vector2(1.6f, 2.6f), maxSlope: 30, maxFoundation: 1.2f, foundation: false, align: PlacementAlign.SurfaceNormal,
             clearance: 1.6f, sink: .05f, bodyHeight: 1.2f, underground: UndergroundRule.Hover);
@@ -46,9 +46,12 @@ namespace PlanetHarvest.Planets.Placement
             new Vector2(1.6f, 1.5f), maxSlope: 32, maxFoundation: 5, clearance: 0, sink: .08f, bodyHeight: 1.5f,
             underground: UndergroundRule.KeepWithSupports);
 
-        // Giant mining robot (Großmaschinen): large body, no foundation, the ground under it is dug away later.
-        [SerializeField] private PlacementFootprint giantRobot = new PlacementFootprint("Großroboter", FootprintShape.Rectangle,
-            new Vector2(7f, 7f), maxSlope: 30, maxFoundation: 2.5f, foundation: false, clearance: 30, sink: .15f,
+        // Robots walk to their work themselves and level their zone: only the stand needs ground (slope up to 45°, steps the
+        // legs reach over) and room for the body, so they also start in pits and caves.
+        [SerializeField] private PlacementFootprint giantRobot = GiantRobotDefault();
+
+        private static PlacementFootprint GiantRobotDefault() => new PlacementFootprint("Großroboter", FootprintShape.Rectangle,
+            new Vector2(7f, 7f), maxSlope: 45, maxFoundation: 6, foundation: false, clearance: 10, sink: .15f,
             bodyHeight: 8, underground: UndergroundRule.Remove);
 
         // Heavy vehicles (parking): track or body footprint; the excavator needs a level site (its bench rule).
@@ -61,8 +64,8 @@ namespace PlanetHarvest.Planets.Placement
         [SerializeField] private PlacementFootprint sweeper = SweeperDefault();
 
         private static PlacementFootprint SweeperDefault() => new PlacementFootprint("Flächenräumer", FootprintShape.Rectangle,
-            new Vector2(3f, 3f), maxSlope: 30, maxFoundation: 2f, foundation: false, clearance: 30, sink: .15f,
-            bodyHeight: 3.5f, underground: UndergroundRule.Remove);
+            new Vector2(3f, 3f), maxSlope: 45, maxFoundation: 4, foundation: false, clearance: 5, sink: .15f,
+            bodyHeight: 2.6f, underground: UndergroundRule.Remove);
 
         private static PlacementFootprint TunnelBorerDefault() => new PlacementFootprint("Riesenbohrer", FootprintShape.Rectangle,
             new Vector2(5f, 9f), maxSlope: 25, maxFoundation: 1.2f, foundation: false, clearance: 4, sink: .1f,
@@ -86,9 +89,7 @@ namespace PlanetHarvest.Planets.Placement
             PlaceableKind.TractorMast => tractorMast,
             PlaceableKind.DrillRobot => drillRobot,
             PlaceableKind.Vehicle => vehicle,
-            PlaceableKind.GiantRobot => giantRobot ?? new PlacementFootprint("Großroboter", FootprintShape.Rectangle,
-                new Vector2(7f, 7f), maxSlope: 30, maxFoundation: 2.5f, foundation: false, clearance: 30, sink: .15f,
-                bodyHeight: 8, underground: UndergroundRule.Remove),
+            PlaceableKind.GiantRobot => giantRobot ?? GiantRobotDefault(),
             PlaceableKind.Container => container ?? new PlacementFootprint("Materialcontainer", FootprintShape.Rectangle,
                 new Vector2(1.6f, 1.5f), maxSlope: 32, maxFoundation: 5, clearance: 0, sink: .08f, bodyHeight: 1.5f,
                 underground: UndergroundRule.KeepWithSupports),

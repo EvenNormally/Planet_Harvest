@@ -855,7 +855,6 @@ namespace PlanetHarvest.UI
                     hash = hash * 31 + beams.License;
                     hash = hash * 31 + beams.BuildTier;
                 }
-                hash = hash * 31 + mining.RobotCount(RobotFleet.Drill);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Precision);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Sweeper);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Giant);

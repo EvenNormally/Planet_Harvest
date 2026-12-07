@@ -538,7 +538,7 @@ namespace PlanetHarvest.UI
             cardsHeading.text = Localization.Text("inv.tabBlueprints").ToUpperInvariant();
             cardsHint.text = Localization.Text("inv.blueprintsHint");
             var beams = mining.Beams;
-            var robot = mining.Robot;
+            var robots = mining.Precision;
             bool onPlanet = mining.Location == Station.CrewLocation.Planet;
             buildPanelLabel.text = Localization.Text("inv.openBuildPanel");
             buildPanel.interactable = CanOpenBuildPanel;
@@ -588,11 +588,11 @@ namespace PlanetHarvest.UI
                         view.Icon.sprite = GameIcons.Building(BuildChoice.Robot, false);
                         view.Name.text = Localization.Text("build.robot");
                         view.Line1.text = Localization.Text("inv.bpRobot");
-                        view.Line2.text = Localization.Format("bank.price", robot.Settings.Price);
-                        unlocked = robot.Unlocked;
-                        buildable = unlocked && !robot.Robot.Placed;
-                        view.Status.text = robot.Robot.Placed ? Localization.Text("inv.bpPlaced") : unlocked ? Localization.Text("inv.bpReady")
-                            : Localization.Format("bank.lockedAfter", robot.Settings.UnlockAfterContracts);
+                        view.Line2.text = Localization.Format("bank.price", robots.Spec.Price);
+                        unlocked = robots.Unlocked;
+                        buildable = unlocked && !robots.AtLimit;
+                        view.Status.text = unlocked && robots.AtLimit ? Localization.Text("inv.bpPlaced") : unlocked ? Localization.Text("inv.bpReady")
+                            : Localization.Format("bank.lockedAfter", robots.Spec.UnlockAfterContracts);
                         choice = BuildChoice.Robot;
                         entryId = "robot";
                         break;

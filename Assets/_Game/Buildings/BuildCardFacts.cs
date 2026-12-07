@@ -137,9 +137,9 @@ namespace PlanetHarvest.Buildings
             UnitSpeed = "unit.ms";
 
         public const string LabelSize = "fact.size", LabelRate = "fact.rate", LabelRange = "fact.range",
-            LabelPortRange = "fact.portRange", LabelHopper = "fact.hopper", LabelCapacity = "fact.capacity",
+            LabelPortRange = "fact.portRange", LabelWaiting = "fact.waiting", LabelHopper = "fact.hopper", LabelCapacity = "fact.capacity",
             LabelIntake = "fact.intake", LabelExit = "fact.exit", LabelBay = "fact.bay", LabelArea = "fact.area",
-            LabelDepth = "fact.depth", LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
+            LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
             LabelCoupling = "fact.coupling", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
             LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
@@ -249,13 +249,13 @@ namespace PlanetHarvest.Buildings
                         WorkshopLayout.BayZMax - WorkshopLayout.BayZMin, UnitMetre, LabelBay);
                     break;
                 case "robot":
-                    PutRobot(into, ref n, c.Precision ?? RobotCatalog.Precision, false);
+                    PutRobot(into, ref n, c.Precision ?? RobotCatalog.Precision);
                     break;
                 case "sweeper":
-                    PutRobot(into, ref n, RobotCatalog.Sweeper, true);
+                    PutRobot(into, ref n, RobotCatalog.Sweeper);
                     break;
                 case "giant":
-                    PutRobot(into, ref n, RobotCatalog.Giant, false);
+                    PutRobot(into, ref n, RobotCatalog.Giant);
                     break;
                 case "survey":
                     Put(into, ref n, FactKind.Radius, SurveyRadius(0), 0, UnitMetre, LabelRadius);
@@ -287,6 +287,7 @@ namespace PlanetHarvest.Buildings
                     PutSize(into, ref n, entry);
                     Put(into, ref n, FactKind.Range, c.Beam != null ? BeamTiers.PortRange(c.Beam, tier) : SorterRules.CouplingRange, 0,
                         UnitMetre, LabelCoupling);
+                    Put(into, ref n, FactKind.Capacity, SorterRules.BufferCubicMetres, 0, UnitCubicMetre, LabelWaiting);
                     break;
                 case "hangar":
                 {
@@ -400,15 +401,12 @@ namespace PlanetHarvest.Buildings
 
         private static float CubicMetres(long volume) => (float)((double)volume / HarvestInventory.CubicMetre);
 
-        private static void PutRobot(CardFact[] into, ref int n, RobotSpec spec, bool depth)
+        private static void PutRobot(CardFact[] into, ref int n, RobotSpec spec)
         {
-            Put(into, ref n, FactKind.Area, spec.DefaultWidth, spec.DefaultLength, UnitMetre, LabelArea);
+            float side = spec.SurfaceMetres(spec.DefaultSide);
+            Put(into, ref n, FactKind.Area, side, side, UnitMetre, LabelArea);
             Put(into, ref n, FactKind.Rate, spec.CubicMetresPerMinute, 0, UnitRate, LabelRate);
-            if (!depth) return;
-            int deepest = spec.DefaultDepth;
-            var depths = spec.Depths;
-            for (int i = 0; i < depths.Count; i++) deepest = Math.Max(deepest, depths[i]);
-            Put(into, ref n, FactKind.Depth, deepest, 0, UnitMetre, LabelDepth);
+            Put(into, ref n, FactKind.Capacity, spec.HopperCubicMetres, 0, UnitCubicMetre, LabelHopper);
         }
 
         private static void PutSize(CardFact[] into, ref int n, BuildingEntry entry) =>

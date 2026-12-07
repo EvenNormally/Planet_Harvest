@@ -37,8 +37,8 @@ namespace PlanetHarvest.Editor
         /// <summary>Card of the beam licence in the build panel (no catalogue entry; pictured with the tractor mast).</summary>
         public const string LicenceId = "beam";
         private const int Size = 256;
-        /// <summary>Grid buildings face +z: turned so the front with its door, lamp and console faces the camera.</summary>
-        private const float BuildingYaw = 145, ModuleYaw = 35, DeviceYaw = -30;
+        /// <summary>Grid buildings and robots face +z: turned so the front with its door, lamp and console faces the camera.</summary>
+        private const float BuildingYaw = 145, ModuleYaw = 35, DeviceYaw = -30, RobotYaw = 145;
         private static readonly Color32 Outline = new Color32(20, 18, 48, 255);
 
         private static readonly GameModel[] ToolModels =
@@ -74,7 +74,7 @@ namespace PlanetHarvest.Editor
             jobs.Add(PrefabJob("Scanner", models.Prefab(GameModel.ResidueScanner), models, 200));
             jobs.Add(PrefabJob("Hopper", models.Prefab(GameModel.BeamHopper), models, -30));
             jobs.Add(PrefabJob("Mast", models.Prefab(GameModel.TractorMast), models, -30));
-            jobs.Add(PrefabJob("Robot", models.Prefab(GameModel.DrillRobot), models, -40));
+            jobs.Add(PrefabJob("Robot", models.Prefab(GameModel.DrillRobot), models, RobotYaw));
             jobs.Add(PrefabJob("Pump", models.Prefab(GameModel.Pump), models, -30));
             var buildIds = new List<string>();
             AddBuildJobs(models, jobs, buildIds);
@@ -172,7 +172,7 @@ namespace PlanetHarvest.Editor
                 }
                 var device = model.Value;
                 jobs.Add(new Job(BuildPrefix + entry.Id, root => models.Spawn(device, root, finishMaterial) != null,
-                    entry.Id == "robot" || entry.Id == "sweeper" || entry.Id == "giant" ? -40 : DeviceYaw));
+                    entry.Id == "robot" || entry.Id == "sweeper" || entry.Id == "giant" ? RobotYaw : DeviceYaw));
             }
             ids.Add(LicenceId);
             jobs.Add(new Job(BuildPrefix + LicenceId, root => models.Spawn(GameModel.TractorMast, root, finishMaterial) != null, 30));

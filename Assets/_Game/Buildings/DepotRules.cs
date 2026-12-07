@@ -2,18 +2,18 @@ using System;
 
 namespace PlanetHarvest.Buildings
 {
-    /// <summary>Robot types whose limits and hardness depend on the robot depot (plan §5.1).</summary>
+    /// <summary>Robot types whose limits depend on the robot depot (plan §5.1).</summary>
     public enum DepotRobot
     {
-        /// <summary>Precision robot (the former drill robot).</summary>
+        /// <summary>Precision robot.</summary>
         Precision = 0,
-        /// <summary>Area sweeper: needs a depot, never more than H2.</summary>
+        /// <summary>Area sweeper: needs a depot.</summary>
         Sweeper = 1,
         Giant = 2
     }
 
     /// <summary>
-    /// Robot depot rules as pure queries (plan §5.1). The depot level is the highest level of any standing depot:
+    /// Robot depot rules as pure queries (plan §5.1; hardness: <see cref="Machines.RobotSpec.HardnessAt"/>). The depot level is the highest level of any standing depot:
     /// -1 = no depot, 0 = level 1, 1 = level 2.
     /// </summary>
     public static class DepotRules
@@ -40,16 +40,6 @@ namespace PlanetHarvest.Buildings
                 default: return 0;
             }
         }
-
-        /// <summary>
-        /// Extra hardness class from depot level 2 (precision H2 → H3, giant H3 → H4). The sweeper never gets one. The
-        /// contract floors of decision #143 (H4 only from contract 9) stay with the hardness gate of the robot.
-        /// </summary>
-        public static int HardnessBonus(DepotRobot robot, int depotLevel) =>
-            robot != DepotRobot.Sweeper && depotLevel >= 1 ? 1 : 0;
-
-        /// <summary>With a depot a finished robot returns by itself and waits to be moved; without one it waits on site.</summary>
-        public static bool ReturnsWhenFinished(int depotLevel) => depotLevel >= 0;
 
         /// <summary>The depot level of a ledger: highest level of its depots, -1 without one.</summary>
         public static int LevelOf(BuildingLedger ledger) => ledger != null ? ledger.HighestLevel(BuildingKind.Depot) : -1;

@@ -379,7 +379,7 @@ namespace PlanetHarvest.Core
         {
             if (!CanCheat) return false;
             int needed = Mathf.Max(miner.Beams.Settings.UnlockAfterContracts,
-                Mathf.Max(miner.Robot.Settings.UnlockAfterContracts, miner.Pump.Settings.UnlockAfterContracts));
+                Mathf.Max(miner.Precision.Spec.UnlockAfterContracts, miner.Pump.Settings.UnlockAfterContracts));
             needed = Mathf.Max(needed, HighestBuildingUnlock());
             needed = Mathf.Min(needed, miner.Elevator.Freight.Program.Contracts.Count);
             return SetCampaignStage(Mathf.Max(needed, miner.Elevator.Freight.CompletedContracts));
@@ -427,9 +427,8 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Presets start from an empty build state: no grid buildings, site 0 only, no further precision robots or area
-        /// sweepers, no salvage capsules (capsule ids keep counting up). The drill robot, giant robots and beam chains
-        /// stay as before (their own cheats and removals).
+        /// Presets start from an empty build state: no grid buildings, site 0 only, no precision robots or area
+        /// sweepers, no salvage capsules (capsule ids keep counting up). Giant robots and beam chains stay as before (their own cheats and removals).
         /// </summary>
         private void ClearPlacedObjects()
         {

@@ -25,6 +25,11 @@ namespace PlanetHarvest.Core
         /// <summary>Placement requests: aimed ground point (planet-local), its normal (planet-local) and yaw in degrees.</summary>
         public Vector3 target, normal;
         public float yaw;
+        /// <summary>
+        /// Robot orders: "robot_place" and "robot_move" carry the zone address (<see cref="Machines.RobotZone.Packed"/>),
+        /// "robot_config" the zone size in <see cref="zone"/>; all three the depth (m, 0 = unlimited) and the material filter.
+        /// </summary>
+        public int zone, depth, filter;
         /// <summary>Host → guest notice: localization key in <see cref="world"/>, argument here.</summary>
         public string text;
         /// <summary>"hello": the guest's save version (<see cref="ExpeditionSnapshot.CurrentVersion"/>); "reject": the host's.</summary>
@@ -241,7 +246,6 @@ namespace PlanetHarvest.Core
                 Application.runInBackground = true;
                 miner.Elevator.Replica = true;
                 miner.Beams.Replica = true;
-                miner.Robot.Replica = true;
                 miner.Fleet.Replica = true;
                 miner.Precision.Replica = true;
                 miner.Sweepers.Replica = true;
@@ -267,7 +271,6 @@ namespace PlanetHarvest.Core
             priorSolo = null;
             miner.Elevator.Replica = false;
             miner.Beams.Replica = false;
-            miner.Robot.Replica = false;
             miner.Fleet.Replica = false;
             miner.Precision.Replica = false;
             miner.Sweepers.Replica = false;
@@ -396,7 +399,6 @@ namespace PlanetHarvest.Core
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
-                robot = miner.Robot.Capture(),
                 fleet = miner.Fleet.Capture(),
                 water = miner.Pump.Pump.Capture(),
                 plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
@@ -486,7 +488,6 @@ namespace PlanetHarvest.Core
             if (full) miner.RestoreFinale(state.finaleDone);
             if (full) miner.RestorePlayTime(state.playSeconds);
             miner.Beams.Restore(state.logistics);
-            miner.Robot.Restore(state.robot);
             miner.Fleet.Restore(state.fleet);
             miner.Precision.Restore(state.precision);
             miner.Sweepers.Restore(state.sweepers);
@@ -804,7 +805,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Guest: an action on one robot ("robot_toggle", "robot_remove", "robot_recall"); choice = robot index in its fleet,
-        /// contact.y = <see cref="RobotFleet"/> (0 = the drill robot, the former meaning of these intents).
+        /// contact.y = <see cref="RobotFleet"/>.
         /// </summary>
         public void RequestRobot(string kind, RobotFleet fleet, int index) => Request(kind, index, new Vector3Int(0, (int)fleet, 0));
 
@@ -817,27 +818,33 @@ namespace PlanetHarvest.Core
             Request(kind, index, new Vector3Int(Mathf.Max(0, expectedCount) + 1, (int)fleet, 0));
 
         /// <summary>
-        /// Guest: place ("robot_place") or move ("robot_move") a robot of a type with the previewed pose; choice = robot index
-        /// (move), contact.y = <see cref="RobotFleet"/>, target/normal planet-local, yaw in degrees.
+        /// Guest: place ("robot_place") or move ("robot_move") a robot of a type with the previewed pose and order; choice =
+        /// robot index (move), contact.y = <see cref="RobotFleet"/>, target/normal planet-local, yaw in degrees.
         /// </summary>
-        public void RequestRobotPlacement(string kind, RobotFleet fleet, int index, Vector3 worldTarget, float yaw, Vector3 worldNormal)
+        public void RequestRobotPlacement(string kind, RobotFleet fleet, int index, in Machines.RobotOrder order, Vector3 worldTarget,
+            float yaw, Vector3 worldNormal)
         {
             if (!link.Joined || !ready) return;
             var command = Pose(kind, index);
             command.contact = new Vector3Int(0, (int)fleet, 0);
+            command.zone = order.Zone.Packed;
+            command.depth = order.Depth;
+            command.filter = order.Filter;
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
             Send(command);
         }
 
-        /// <summary>Guest: new work area and filter ("robot_config"); choice = index, contact = (filter, fleet, 0), target = (w, l, d).</summary>
-        public void RequestRobotConfig(RobotFleet fleet, int index, int width, int length, int depth, int filter)
+        /// <summary>Guest: new zone size, depth and filter ("robot_config"); choice = index, contact.y = <see cref="RobotFleet"/>.</summary>
+        public void RequestRobotConfig(RobotFleet fleet, int index, int side, int depth, int filter)
         {
             if (!link.Joined || !ready) return;
             var command = Pose("robot_config", index);
-            command.contact = new Vector3Int(filter, (int)fleet, 0);
-            command.target = new Vector3(width, length, depth);
+            command.contact = new Vector3Int(0, (int)fleet, 0);
+            command.zone = side;
+            command.depth = depth;
+            command.filter = filter;
             Send(command);
         }
 
@@ -1177,14 +1184,6 @@ namespace PlanetHarvest.Core
                 if (driver != null && driver.ToggleRamp()) NoticeGuest(driver.RampMode ? "heavy.rampOn" : "heavy.rampOff");
                 return;
             }
-            if (p.kind == "giant_robot_toggle")
-            {
-                // Same reach as aiming with E at the big body (the body is up to 9 m wide).
-                if (otherLocation == Station.CrewLocation.Planet && (uint)p.choice < (uint)miner.Fleet.Count &&
-                    Vector3.Distance(p.position, miner.Fleet.Body(p.choice).position) < 16)
-                    SendText(miner.Fleet.Use(p.choice));
-                return;
-            }
             if (p.kind == "teleport")
             {
                 bool onPad = otherLocation == Station.CrewLocation.Station ? Station.SpaceStationHub.OnPad(p.position)
@@ -1231,16 +1230,9 @@ namespace PlanetHarvest.Core
                 miner.RemovePump(otherLocation == Station.CrewLocation.Planet ? otherPack : null, 1);
                 return;
             }
-            if (p.kind == "robot_remove" && p.contact.x > 0 && miner.RobotCount((RobotFleet)Mathf.Clamp(p.contact.y, 0, (int)RobotFleet.Giant)) != p.contact.x - 1)
+            if (p.kind == "robot_remove" && p.contact.x > 0 && miner.RobotCount((RobotFleet)p.contact.y) != p.contact.x - 1)
             {
                 Notice("place.gridChanged");
-                return;
-            }
-            if (p.kind == "robot_remove" && p.contact.y == (int)RobotFleet.Drill)
-            {
-                // Plan 3.4: also with load; the hopper goes into the guest's backpack (only while it is on the planet),
-                // the rest into a capsule.
-                miner.RemoveDrillRobot(otherLocation == Station.CrewLocation.Planet ? otherPack : null, 1);
                 return;
             }
             if (p.kind == "unbuild")
@@ -1319,13 +1311,6 @@ namespace PlanetHarvest.Core
                 if (miner.InCapsuleReach(p.choice, p.position, GuestReachSlack)) miner.TakeCapsule(p.choice, otherPack, 1);
                 return;
             }
-            if (p.kind == "giant_robot_remove")
-            {
-                // Same reach as the toggle intent (the body is up to 9 m wide).
-                if ((uint)p.choice < (uint)miner.Fleet.Count && Vector3.Distance(p.position, miner.Fleet.Body(p.choice).position) < 16)
-                    miner.RemoveGiantRobot(p.choice, otherPack, 1);
-                return;
-            }
             if (p.kind != null && p.kind.StartsWith("building_", StringComparison.Ordinal))
             {
                 HandleBuildingIntent(p);
@@ -1337,7 +1322,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (p.kind == "robot_toggle" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
-                p.kind == "robot_move" || (p.kind == "robot_place" && p.contact.y != (int)RobotFleet.Drill))
+                p.kind == "robot_move" || p.kind == "robot_place")
             {
                 HandleRobotIntent(p);
                 return;
@@ -1395,19 +1380,9 @@ namespace PlanetHarvest.Core
                 guestChargeBegan = Time.unscaledTime;
                 return;
             }
-            if (p.kind == "build" || p.kind == "build_air" || p.kind == "robot_place")
+            if (p.kind == "build" || p.kind == "build_air")
             {
                 HandlePlacement(p);
-                return;
-            }
-            if (p.kind == "giant_robot_place")
-            {
-                // Same placement call as the host's build mode, the guest's eye for the reach test.
-                if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
-                var planetTransform = miner.Planet.transform;
-                Notice(miner.Fleet.TryPlace(planetTransform.TransformPoint(p.target), out var refused, p.yaw,
-                    planetTransform.TransformDirection(p.normal), p.eye, EarthMining.BuildReach) ? "giant.placed" : "msg.raw",
-                    refused ?? string.Empty);
                 return;
             }
             if (p.kind == "cut" && HandToolCatalog.Input(guestTool) == ToolInput.Plan)
@@ -1419,7 +1394,6 @@ namespace PlanetHarvest.Core
             float reach = p.kind == "cut" ? stage.Reach : EarthMining.InteractReach;
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore)) return;
             if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(otherPack, hopper.Line);
-            if (p.kind == "robot" && hit.collider.TryGetComponent(out Machines.DrillRobotMarker marker)) marker.Unit.Use(otherPack);
             if (p.kind == "pump" && hit.collider.TryGetComponent(out PumpStation pump)) pump.Use(otherPack);
 
             if (p.kind == "load" && hit.collider.TryGetComponent(out EarthCargoBin bin) && (int)bin.Material == p.choice)
@@ -1642,35 +1616,44 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Host side of the guest's robot intents for every robot type (contact.y = <see cref="RobotFleet"/>), with the same
-        /// calls as the host's own. Actions on a standing robot need the guest within 16 m of its stand (the bodies are up
-        /// to 9 m wide), like the giant robot intents.
+        /// calls as the host's own. Actions on a standing robot need the guest within 16 m of its body (up to 9 m wide);
+        /// recall and a new order also work from a robot depot (its list).
         /// </summary>
         private void HandleRobotIntent(CrewPacket p)
         {
-            if ((uint)p.contact.y > (uint)RobotFleet.Giant) return;
             var fleet = (RobotFleet)p.contact.y;
+            if (!miner.FleetOf(fleet)) return;
             var planetTransform = miner.Planet.transform;
             if (p.kind == "robot_place" || p.kind == "robot_move")
             {
                 if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
                 Vector3 world = planetTransform.TransformPoint(p.target);
                 Vector3 normal = planetTransform.TransformDirection(p.normal);
-                if (p.kind == "robot_place") miner.PlaceRobot(fleet, world, p.yaw, normal, p.eye, 1);
-                else if (InRobotReach(fleet, p.choice, p.position)) miner.MoveRobot(fleet, p.choice, world, p.yaw, normal, p.eye, 1);
+                // Zone, depth and filter are checked by the fleet like the host's own (grid address, catalog values, reservation).
+                var order = new Machines.RobotOrder(Machines.RobotZone.Unpack(p.zone), p.depth, p.filter);
+                if (p.kind == "robot_place") miner.PlaceRobot(fleet, in order, world, p.yaw, normal, p.eye, 1);
+                else if (InRobotReach(fleet, p.choice, p.position)) miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, 1);
                 return;
             }
-            if (!InRobotReach(fleet, p.choice, p.position)) return;
+            bool listed = p.kind == "robot_config" || p.kind == "robot_recall";
+            if (!InRobotReach(fleet, p.choice, p.position) && !(listed && AtDepot(p.eye))) return;
             switch (p.kind)
             {
                 case "robot_toggle": miner.ToggleRobot(fleet, p.choice, otherPack, 1); break;
                 case "robot_remove": miner.RemoveRobot(fleet, p.choice, otherPack, 1); break;
                 case "robot_recall": miner.RecallRobot(fleet, p.choice, 1); break;
-                case "robot_config":
-                    if (!(Mathf.Abs(p.target.x) < 1000 && Mathf.Abs(p.target.y) < 1000 && Mathf.Abs(p.target.z) < 1000)) return;
-                    miner.ConfigureRobot(fleet, p.choice, Mathf.RoundToInt(p.target.x), Mathf.RoundToInt(p.target.y),
-                        Mathf.RoundToInt(p.target.z), p.contact.x, 1);
-                    break;
+                case "robot_config": miner.ConfigureRobot(fleet, p.choice, p.zone, p.depth, p.filter, 1); break;
             }
+        }
+
+        /// <summary>The guest's eye is at a robot depot (its list configures robots anywhere on the planet).</summary>
+        private bool AtDepot(Vector3 eye)
+        {
+            var buildings = miner.Buildings;
+            for (int i = 0; buildings && i < buildings.Ledger.Count; i++)
+                if (buildings.Ledger[i].Kind == Buildings.BuildingKind.Depot &&
+                    buildings.InReach(buildings.Ledger[i].Id, eye, EarthMining.BuildReach + GuestReachSlack)) return true;
+            return false;
         }
 
         private bool InRobotReach(RobotFleet fleet, int index, Vector3 position) =>
@@ -1683,32 +1666,27 @@ namespace PlanetHarvest.Core
             var planet = miner.Planet.transform;
             Vector3 world = planet.TransformPoint(p.target);
             Vector3 normal = planet.TransformDirection(p.normal);
-            bool robot = p.kind == "robot_place";
             // Hopper and mast are built with the guest's tier (contact.x, clamped to the licence); the host's own build
             // tier is restored afterwards, whatever happens.
             int ownTier = miner.Beams.BuildTier;
-            if (!robot) miner.Beams.BuildTier = p.contact.x;
+            miner.Beams.BuildTier = p.contact.x;
             try
             {
-                var plan = robot ? miner.Robot.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                    : miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
+                var plan = miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
                 if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
                 int mast = miner.Beams.MastCount + 1;
                 bool hopper = !miner.Beams.HasHopper;
                 var line = miner.Beams.Active;
                 // choice = port the guest aimed at (0 = none): the host connects to it when the mast reaches it.
-                string refused;
-                bool built = robot ? miner.Robot.TryPlace(world, out refused, p.yaw, normal, p.eye, EarthMining.BuildReach)
-                    : miner.Beams.TryBuild(world, miner.Elevator.Freight, out refused, p.yaw, normal, p.eye, EarthMining.BuildReach,
-                        p.kind == "build_air", p.choice);
+                bool built = miner.Beams.TryBuild(world, miner.Elevator.Freight, out string refused, p.yaw, normal, p.eye,
+                    EarthMining.BuildReach, p.kind == "build_air", p.choice);
                 // The real reason of a refusal (credits, a rule that changed since the plan …), already localized.
                 if (!built) SendText(string.IsNullOrEmpty(refused) ? UI.Localization.Text("place.blocked") : refused);
-                else if (robot) Notice("build.robotPlaced");
                 else if (line != null && line.Port > 0 && miner.Beams.IsConnected(line))
                     Notice("build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
                 else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
             }
-            finally { if (!robot) miner.Beams.BuildTier = ownTier; }
+            finally { miner.Beams.BuildTier = ownTier; }
         }
 
         /// <summary>The partner's avatar (rides vehicles on this machine), or null before pairing.</summary>

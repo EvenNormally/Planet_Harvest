@@ -63,13 +63,14 @@ namespace PlanetHarvest.Editor
         public static ToolEntry Find(string name) => Load().FirstOrDefault(t => t.name == name);
 
         /// <summary>
-        /// Tool models from the werkzeug kit are exported in Blender's Z-up space; Unity bakes the axis conversion
-        /// (ModelImporter.bakeAxisConversion) so every part and clip ends up in the game's axes.
+        /// Models from the werkzeug kit and from the robot kit (<see cref="RobotModelImport"/>) are exported in Blender's Z-up
+        /// space; Unity bakes the axis conversion (ModelImporter.bakeAxisConversion) so every part and clip ends up in the
+        /// game's axes.
         /// </summary>
         public static bool IsKitModel(string path)
         {
             path = path.Replace('\\', '/');
-            return Load().Any(t => t.fbx.Replace('\\', '/') == path);
+            return RobotModelImport.IsRobotModel(path) || Load().Any(t => t.fbx.Replace('\\', '/') == path);
         }
 
         private static bool SetClips(ToolEntry tool)

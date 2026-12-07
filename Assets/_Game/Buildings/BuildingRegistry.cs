@@ -30,6 +30,8 @@ namespace PlanetHarvest.Buildings
         public BuildingLamp Lamp;
         /// <summary>Stored volume and capacity (cm³ units of <see cref="HarvestInventory"/>); 0 for kinds without storage.</summary>
         public long Stored, Capacity;
+        /// <summary>Sorter: the material that waits most for room in its container.</summary>
+        public MaterialId Waiting;
         /// <summary>Sorter: coupled reserve port (0 = none).</summary>
         public int Link;
         /// <summary>Localization key of what E does here (<c>building.use.&lt;id&gt;</c>), or <c>building.paused</c>.</summary>
@@ -314,13 +316,15 @@ namespace PlanetHarvest.Buildings
         {
             // The robots count depot levels 0–2 (0 = none); the ledger -1–1.
             int level = DepotRules.LevelOf(Ledger) + 1;
-            if (miner.Robot) miner.Robot.DepotLevel = level;
             if (miner.Fleet) miner.Fleet.DepotLevel = level;
             if (miner.Precision) miner.Precision.DepotLevel = level;
             if (miner.Sweepers) miner.Sweepers.DepotLevel = level;
         }
 
-        /// <summary>Host: couples every sorter to the nearest reserve port within port range (saved as its link).</summary>
+        /// <summary>
+        /// Host: couples every sorter to the nearest reserve port within port range (saved as its link) and moves what waits
+        /// in it into containers with room again.
+        /// </summary>
         private void CoupleSorters()
         {
             var beams = miner.Beams;
@@ -344,6 +348,7 @@ namespace PlanetHarvest.Buildings
                     Ledger.SetLink(building.Id, link);
                     linksDirty = true;
                 }
+                if (endpoints[i].Available) SorterRules.Drain(Wallet, building.Content);
             }
         }
 
@@ -611,6 +616,7 @@ namespace PlanetHarvest.Buildings
                 Tiers = building.Entry.Tiers, Support = building.Support, SupportShare = building.SupportShare, Paused = building.Paused,
                 SwitchedOff = building.SwitchedOff, Moving = building.Moving, Lamp = LampOf(building),
                 Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0, Link = building.Link,
+                Waiting = building.Kind == BuildingKind.Sorter ? Machines.RobotHopper.Largest(building.Content) : MaterialId.None,
                 UseKey = building.Support == SupportState.Lost && !building.Moving ? "building.use.lower"
                     : building.Kind == BuildingKind.Hangar && !building.Moving ? (building.SwitchedOff ? "building.use.hangarOn" : "building.use.hangarOff")
                     : building.Paused ? "building.paused"
@@ -656,7 +662,7 @@ namespace PlanetHarvest.Buildings
                 case "hopper": return miner.Beams ? miner.Beams.Lines.Count : 0;
                 case "mast": return miner.Beams ? miner.Beams.TotalMasts : 0;
                 case "hovernode": return miner.Beams ? miner.Beams.HoveringNodes : 0;
-                case "robot": return (miner.Robot && miner.Robot.Robot.Placed ? 1 : 0) + (miner.Precision ? miner.Precision.Count : 0);
+                case "robot": return miner.Precision ? miner.Precision.Count : 0;
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Count : 0;
                 case "giant": return miner.Fleet ? miner.Fleet.Count : 0;
                 case "pump": return miner.Pump && miner.Pump.Pump != null && miner.Pump.Pump.Built ? 1 : 0;
@@ -680,7 +686,7 @@ namespace PlanetHarvest.Buildings
                 case "hovernode":
                     return miner.Beams ? (miner.Beams.HasHopper ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV)
                         : miner.Beams.HopperPriceOf(Logistics.BeamTiers.MkIV)) : entry.Price(0);
-                case "robot": return miner.Robot ? miner.Robot.Settings.Price : entry.Price(0);
+                case "robot": return miner.Precision ? miner.Precision.Spec.Price : entry.Price(0);
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Spec.Price : entry.Price(0);
                 case "giant": return miner.Fleet ? miner.Fleet.Spec.Price : entry.Price(0);
                 case "pump": return miner.Pump ? miner.Pump.Settings.PumpPrice : entry.Price(0);
@@ -722,8 +728,7 @@ namespace PlanetHarvest.Buildings
                     }
                     break;
                 case "robot":
-                    if (miner.Robot && !miner.Robot.Unlocked) { argument = miner.Robot.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
-                    if (miner.Robot && CountOf(entry) >= miner.Robot.Limit) { argument = miner.Robot.Limit; return "place.limit"; }
+                    problem = FleetProblem(miner.Precision, out argument);
                     break;
                 case "sweeper":
                     problem = FleetProblem(miner.Sweepers, out argument);
@@ -741,7 +746,7 @@ namespace PlanetHarvest.Buildings
             return null;
         }
 
-        private static string FleetProblem(Machines.GiantRobotFleet fleet, out object argument)
+        private static string FleetProblem(Machines.MiningRobotFleet fleet, out object argument)
         {
             argument = null;
             if (!fleet) return "place.invalid";
@@ -1118,7 +1123,11 @@ namespace PlanetHarvest.Buildings
             if (building.Paused) return Refuse(owner, "building.paused", UI.Localization.Text(building.Entry.NameKey));
             if (building.Kind == BuildingKind.Sorter)
             {
-                miner.ReportText(owner, miner.UnloadAt(pack));
+                bool empty = pack.Amount == 0;
+                string done = miner.UnloadAt(pack);
+                if (miner.Beams && miner.Beams.TakeOver(id) != null)
+                    done = empty ? UI.Localization.Text("sorter.connected") : done + "  ·  " + UI.Localization.Text("sorter.connected");
+                miner.ReportText(owner, done);
                 return Accept(owner);
             }
             if (building.Kind != BuildingKind.Buffer) return Refuse(owner, "place.invalid", null);

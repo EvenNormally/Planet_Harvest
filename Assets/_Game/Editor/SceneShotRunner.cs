@@ -95,9 +95,8 @@ namespace PlanetHarvest.Editor
             Add(.3f, () => { mining.Planner.Cancel(); hud.CanvasRoot.gameObject.SetActive(false); PlaceRobot(); });
             Shot("roboter_kraterrand", () =>
             {
-                var marker = UnityEngine.Object.FindFirstObjectByType<Machines.DrillRobotMarker>();
-                if (!marker) return;
-                var robot = marker.transform;
+                if (mining.Precision.Count == 0) return;
+                var robot = mining.Precision.Body(0);
                 Vector3 up = Up(robot.position);
                 Vector3 side = Vector3.Cross(up, robot.forward).normalized;
                 Look(robot.position + side * 9 + robot.forward * 5 + up * 6, robot.position);
@@ -216,14 +215,16 @@ namespace PlanetHarvest.Editor
         private static void PlaceRobot()
         {
             // Rim of the cave-mouth crater beside the landing site first, then the open hills around the base.
-            var robot = mining.Robot;
+            var fleet = mining.Precision;
             Vector3 pole = mining.Planet.transform.position + mining.Planet.transform.up * mining.Planet.Earth.Radius;
             Vector3 up = Up(pole);
             Vector3 forward = Vector3.ProjectOnPlane(mining.Planet.transform.right, up).normalized;
             for (int i = 0; i < 96; i++)
             {
                 Vector3 probe = pole + Quaternion.AngleAxis(i * 15, up) * forward * (6 + i / 24 * 4f);
-                if (robot.TryPlace(Ground(probe), out _)) { Report += $"Roboter platziert ({i})\n"; return; }
+                Vector3 ground = Ground(probe);
+                var zone = Machines.ZoneSnap.Under(fleet.Grid, fleet.Spec, mining.Planet.transform.InverseTransformPoint(ground), fleet.PlannedSide);
+                if (fleet.TryPlace(fleet.Planned(in zone), ground, out _)) { Report += $"Roboter platziert ({i})\n"; return; }
             }
             Report += "Roboter: kein gültiger Platz gefunden\n";
         }

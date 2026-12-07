@@ -755,14 +755,14 @@ namespace PlanetHarvest.Drones
             {
                 for (int i = 0; i < mins.Count; i++)
                     if (Overlap(island.Min, island.Max, mins[i], maxs[i])) return true;
-                var areas = miner.RobotAreas;
-                if (areas == null) return false;
-                for (int i = 0; i < areas.Count; i++)
+                // Rock a robot still digs itself.
+                Vector3 centre = (Vector3)(island.Min + island.Max + Vector3Int.one) * .5f;
+                float radius = ((Vector3)(island.Max - island.Min + Vector3Int.one)).magnitude * .5f;
+                for (var type = RobotFleet.Precision; type <= RobotFleet.Giant; type++)
                 {
-                    var area = areas.Area(i);
-                    if (area == null) continue;
-                    area.CellBounds(out var min, out var max);
-                    if (Overlap(island.Min, island.Max, min, max)) return true;
+                    var fleet = miner.FleetOf(type);
+                    for (int i = 0; fleet && i < fleet.Count; i++)
+                        if (fleet.Robot(i).ClaimsNear(centre, radius)) return true;
                 }
                 return false;
             }
@@ -770,15 +770,11 @@ namespace PlanetHarvest.Drones
             private bool Protected(Vector3Int cell)
             {
                 if (miner.IsFoundation(cell)) return true;
-                var areas = miner.RobotAreas;
-                if (areas == null) return false;
-                for (int i = 0; i < areas.Count; i++)
+                for (var type = RobotFleet.Precision; type <= RobotFleet.Giant; type++)
                 {
-                    var area = areas.Area(i);
-                    if (area == null) continue;
-                    area.CellBounds(out var min, out var max);
-                    if (cell.x < min.x || cell.y < min.y || cell.z < min.z || cell.x > max.x || cell.y > max.y || cell.z > max.z) continue;
-                    if (area.Contains(cell)) return true;
+                    var fleet = miner.FleetOf(type);
+                    for (int i = 0; fleet && i < fleet.Count; i++)
+                        if (fleet.Robot(i).Claims(cell)) return true;
                 }
                 return false;
             }

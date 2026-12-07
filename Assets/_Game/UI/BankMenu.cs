@@ -506,8 +506,8 @@ namespace PlanetHarvest.UI
                 bool giantOpen = mining.Fleet != null && mining.Fleet.Unlocked;
                 giant.Icon.sprite = IconKit.Get(giantOpen ? Icon.Machine : Icon.Lock);
                 giant.Name.text = Localization.Text("bank.giantRobot");
-                giant.Level.text = giantOpen ? UiText.Keys(Localization.Format("bank.giantRobotPrice", Machines.GiantRobotSpec.Price))
-                    : Localization.Format("bank.lockedAfter", Machines.GiantRobotSpec.UnlockAfterContracts);
+                giant.Level.text = giantOpen ? UiText.Keys(Localization.Format("bank.giantRobotPrice", Machines.RobotCatalog.Giant.Price))
+                    : Localization.Format("bank.lockedAfter", Machines.RobotCatalog.Giant.UnlockAfterContracts);
                 giant.Effect.text = Localization.Text("bank.giantRobotHint");
                 giant.Action.text = Localization.Text("bank.onPlanet");
                 giant.Buy.interactable = false;

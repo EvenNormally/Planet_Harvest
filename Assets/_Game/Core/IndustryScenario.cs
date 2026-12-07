@@ -324,7 +324,7 @@ namespace PlanetHarvest.Core
         {
             var fleet = miner.Fleet;
             if (!fleet) { Notes.Add("Großroboter-Flotte fehlt"); return; }
-            fleet.Choose(32, 32, 16, MaterialFilter.All);
+            fleet.Choose(8, 16, MaterialFilter.All);
             float[] radii = { GiantRho, GiantRho - 1, GiantRho + 1, GiantRho - 2 };
             float[] turns = { 0, 2, -2 };
             for (int k = 0; k < GiantAngles.Length; k++)
@@ -335,7 +335,7 @@ namespace PlanetHarvest.Core
                     foreach (float turn in turns)
                     {
                         if (!miner.Placement.Surface(PitPoint(rho, GiantAngles[k] + turn).normalized, out var world, out var normal)) continue;
-                        if (fleet.TryPlace(world, out reason, 0, normal))
+                        if (TryPlace(fleet, world, normal, out reason))
                         {
                             giantRobot[k] = fleet.Count - 1;
                             break;
@@ -346,9 +346,9 @@ namespace PlanetHarvest.Core
                 if (giantRobot[k] < 0) { Notes.Add($"Großroboter {k + 1}: nicht platziert ({reason ?? "kein Boden"})"); continue; }
                 if (k < BufferedGiants && giantBuffer[k] > 0 && buildingPoses.TryGetValue(giantBuffer[k], out var buffer))
                 {
-                    float distance = Vector3.Distance(fleet.StandPoint(giantRobot[k]), buffer);
+                    float distance = Aside(fleet, giantRobot[k], buffer);
                     if (!BufferRules.InReach(distance, fleet.Spec.UnloadRange))
-                        Notes.Add($"Großroboter {k + 1}: Pufferlager {distance:F1} m vom Standplatz, außer Reichweite {fleet.Spec.UnloadRange:F0} m");
+                        Notes.Add($"Großroboter {k + 1}: Pufferlager {distance:F1} m vom Zonenrand, außer Reichweite {fleet.Spec.UnloadRange:F0} m");
                 }
             }
             if (fleet.Count < TargetGiants) Deviations.Add($"Großroboter: {fleet.Count} von {TargetGiants} platziert.");
@@ -362,17 +362,13 @@ namespace PlanetHarvest.Core
             var soil = ChainOf(MaterialId.Soil, null);
             if (sweepers && soil != null)
             {
-                // Sweepers have no material filter and the soil hopper takes soil only: the deepest catalog depth whose
-                // area is (almost) pure soil, so the robots keep working instead of waiting with stone in the hopper.
+                // Sweepers have no material filter and the soil hopper takes soil only: the rest goes into salvage capsules.
                 Vector3 hopper = HopperFoot(soil.Line);
                 Vector3 side = Vector3.Cross(Up(hopper), soil.Outward).normalized;
                 for (int i = 0; i < TargetSweepers; i++)
                 {
                     Vector3 site = hopper + side * (i == 0 ? SweeperOffset : -SweeperOffset);
-                    int depth = 1;
-                    for (int d = 3; d > 1; d--)
-                        if (Share(site, 8, d, MaterialId.Soil) >= .9f) { depth = d; break; }
-                    sweepers.Choose(16, 16, depth, MaterialFilter.All);
+                    sweepers.Choose(4, sweepers.Spec.Depths[0], MaterialFilter.All);
                     PlaceRobotNear(sweepers, site, side, "Flächenräumer", soil.Line);
                 }
             }
@@ -396,7 +392,7 @@ namespace PlanetHarvest.Core
                 }
                 if (chain == null) { Notes.Add($"Präzisionsroboter {i + 1}: keine Kette, deren Material vor dem Trichter ansteht"); break; }
                 used.Add(chain);
-                precision.Choose(8, 8, 8, MaterialFilter.Only(chain.Material));
+                precision.Choose(2, 8, MaterialFilter.Only(chain.Material));
                 Vector3 hopper = HopperFoot(chain.Line);
                 PlaceRobotNear(precision, hopper + chain.Outward * PrecisionOffset, Vector3.Cross(Up(hopper), chain.Outward).normalized,
                     $"Präzisionsroboter {chain.Material} ({best:P0} im Feld)", chain.Line);
@@ -429,7 +425,21 @@ namespace PlanetHarvest.Core
             return solid > 0 ? hits / (float)solid : 0;
         }
 
-        private void PlaceRobotNear(GiantRobotFleet fleet, Vector3 world, Vector3 lateral, string name, BeamLine feeds)
+        /// <summary>Places a robot with the planned order in the zone under a ground point.</summary>
+        private bool TryPlace(MiningRobotFleet fleet, Vector3 ground, Vector3 normal, out string reason)
+        {
+            var zone = ZoneSnap.Under(fleet.Grid, fleet.Spec, planet.transform.InverseTransformPoint(ground), fleet.PlannedSide);
+            return fleet.TryPlace(fleet.Planned(in zone), ground, out reason, 0, normal);
+        }
+
+        /// <summary>Sideways distance from a robot's zone to a world point (what its unload range measures).</summary>
+        private float Aside(MiningRobotFleet fleet, int index, Vector3 world)
+        {
+            var zone = fleet.Robot(index).Zone;
+            return fleet.Grid.Distance(in zone, planet.transform.InverseTransformPoint(world));
+        }
+
+        private void PlaceRobotNear(MiningRobotFleet fleet, Vector3 world, Vector3 lateral, string name, BeamLine feeds)
         {
             float[] shifts = { 0, 1.2f, -1.2f };
             string reason = null;
@@ -437,10 +447,10 @@ namespace PlanetHarvest.Core
             {
                 Vector3 local = planet.transform.InverseTransformPoint(world + lateral * shift);
                 if (!miner.Placement.Surface(local.normalized, out var ground, out var normal)) continue;
-                if (!fleet.TryPlace(ground, out reason, 0, normal)) continue;
-                float distance = Vector3.Distance(fleet.StandPoint(fleet.Count - 1), miner.Beams.Orb(feeds, 0));
+                if (!TryPlace(fleet, ground, normal, out reason)) continue;
+                float distance = Aside(fleet, fleet.Count - 1, miner.Beams.Orb(feeds, 0));
                 if (distance > fleet.Spec.UnloadRange)
-                    Notes.Add($"{name}: Trichter {distance:F1} m vom Standplatz, außer Reichweite {fleet.Spec.UnloadRange:F0} m");
+                    Notes.Add($"{name}: Trichter {distance:F1} m vom Zonenrand, außer Reichweite {fleet.Spec.UnloadRange:F0} m");
                 return;
             }
             Notes.Add($"{name}: nicht platziert ({reason ?? "kein Boden"})");
@@ -465,7 +475,7 @@ namespace PlanetHarvest.Core
             Start(RobotFleet.Sweeper, miner.Sweepers);
         }
 
-        private void Start(RobotFleet type, GiantRobotFleet fleet)
+        private void Start(RobotFleet type, MiningRobotFleet fleet)
         {
             if (!fleet) return;
             for (int i = 0; i < fleet.Count; i++)
@@ -655,7 +665,7 @@ namespace PlanetHarvest.Core
             return text.ToString();
         }
 
-        private static void Summarise(StringBuilder text, string name, GiantRobotFleet fleet)
+        private static void Summarise(StringBuilder text, string name, MiningRobotFleet fleet)
         {
             if (text.Length > 0) text.Append(" · ");
             if (!fleet) { text.Append(name).Append(": –"); return; }
@@ -669,7 +679,9 @@ namespace PlanetHarvest.Core
                     case RobotStatus.Backlog: backlog++; break;
                     case RobotStatus.NoTaker: noTaker++; break;
                     case RobotStatus.Finished:
-                    case RobotStatus.FinishedWithRest: finished++; break;
+                    case RobotStatus.FinishedWithRest:
+                    case RobotStatus.Shared:
+                    case RobotStatus.AtCore: finished++; break;
                     default: stopped++; break;
                 }
             }
@@ -740,7 +752,7 @@ namespace PlanetHarvest.Core
             return "–";
         }
 
-        private static int Count(GiantRobotFleet fleet) => fleet ? fleet.Count : 0;
+        private static int Count(MiningRobotFleet fleet) => fleet ? fleet.Count : 0;
 
         private static string BuildingList(BuildingLedger ledger)
         {
@@ -901,9 +913,9 @@ namespace PlanetHarvest.Core
             Bind("Inselindex + Drohnen", "DroneFleet", miner.Drones);
             Bind("Strahlnetz", "BeamNetwork", miner.Beams);
             Bind("Halt-Prüfung / Gebäude", "BuildingRegistry", miner.Buildings);
-            Bind("Großroboter", "GiantRobotFleet (Groß)", miner.Fleet);
-            Bind("Präzisionsroboter", "GiantRobotFleet (Präzision)", miner.Precision);
-            Bind("Flächenräumer", "GiantRobotFleet (Räumer)", miner.Sweepers);
+            Bind("Großroboter", "MiningRobotFleet (Groß)", miner.Fleet);
+            Bind("Präzisionsroboter", "MiningRobotFleet (Präzision)", miner.Precision);
+            Bind("Flächenräumer", "MiningRobotFleet (Räumer)", miner.Sweepers);
             gcStart = GC.CollectionCount(0);
             totalStart = Profiler.GetTotalAllocatedMemoryLong();
             reservedStart = Profiler.GetTotalReservedMemoryLong();

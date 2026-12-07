@@ -145,6 +145,133 @@ Shader "Planet Harvest/Earth Terrain"
                 return lerp(lit, tint, (half)alpha);
             }
 
+            // Robot zones of the build mode (Planets/Placement/GridOverlay.ShowZones, Machines/ZoneGrid.cs). Planet-local, so
+            // the display is radial like the zones: pit walls show the column borders as vertical lines. Entry 0 is the own
+            // zone, the others are zones of active robots. Edges: tan of the tile's borders (u0, u1, v0, v1). Every border is
+            // a plane through the planet's centre, so distances need no trigonometry and have no seam at cube edges.
+            // Info: x = face axis (0 x, 1 y, 2 z), y = sign of the face normal, z = strength.
+            // Grid: x = fields per face edge, y = tiles per face edge, z = entries (0 = nothing shown), w = own zone valid.
+            // Focus: xyz = focus point, w = sight radius of the grid lines.
+            #define PH_ZONE_ENTRIES 17
+            float4 _PHZoneEdges[PH_ZONE_ENTRIES], _PHZoneInfo[PH_ZONE_ENTRIES];
+            float4 _PHZoneGrid, _PHZoneFocus;
+
+            // Face of a point (ZoneGrid.FaceOf): dominant axis, ties x, y, z; and the sign of its normal.
+            float2 ZoneFace(float3 p)
+            {
+                float3 a = abs(p);
+                if (a.x >= a.y && a.x >= a.z) return float2(0, p.x >= 0 ? 1 : -1);
+                if (a.y >= a.z) return float2(1, p.y >= 0 ? 1 : -1);
+                return float2(2, p.z >= 0 ? 1 : -1);
+            }
+
+            // Part of a vector along the face normal (x) and the two face axes (yz), see ZoneGrid.Split.
+            float3 ZoneSplit(float3 p, float2 face)
+            {
+                float3 q = face.x < 0.5 ? p.xyz : (face.x < 1.5 ? p.yzx : p.zxy);
+                return float3(q.x * face.y, q.yz);
+            }
+
+            // Robots cut their pits along zone borders, the walls there wind around the border plane. Such a wall (wall = 1,
+            // tilt = cosine between its normal and the plane's) belongs to the rock behind it: metres to look into the rock.
+            float4 ZoneBehind(float4 tilt, float wall) { return 0.7 * wall * tilt * smoothstep(0.35, 0.75, abs(tilt)); }
+
+            // Sine of the angle between the surface and a border plane.
+            float2 ZoneAcross(float2 tilt) { return sqrt(saturate(1 - tilt * tilt)); }
+
+            // Whether a line shows: not on walls that run along the border, where every bump would draw a loop. Slopes and walls
+            // across the border keep their lines.
+            float2 ZoneCrossing(float2 across, float wall) { return lerp(smoothstep(0.12, 0.4, across), smoothstep(0.65, 0.92, across), wall); }
+
+            // Coverage of a line `width` metres wide on the surface. Distances and pixel sizes are measured across the border
+            // plane. Never thinner than a pixel but paler instead, so it does not shimmer in the distance.
+            float2 ZoneLine(float2 away, float2 pixel, float2 across, float wall, float width)
+            {
+                float2 wide = width * across;
+                float2 drawn = max(wide, pixel);
+                return saturate((0.5 * drawn - abs(away)) / pixel + 0.5) * lerp(0.45, 1, wide / drawn) * ZoneCrossing(across, wall);
+            }
+
+            // Lines at the borders of `tiles` equal angles per face edge. Pixel sizes come from the derivatives of the
+            // position (dx, dy), not of the tile coordinates: those jump at cube edges. All arguments split by the face.
+            float ZoneLines(float3 q, float3 dx, float3 dy, float3 n, float wall, float tiles, float width)
+            {
+                float2 arm = sqrt(q.yz * q.yz + q.x * q.x);
+                float2 at = (atan(q.yz / q.x) * (2 * INV_PI) + 0.5) * tiles;
+                float2 spacing = HALF_PI / tiles * arm;
+                float2 tilt = (q.x * n.yz - q.yz * n.x) / arm;
+                at -= ZoneBehind(tilt.xyxy, wall).xy / spacing;
+                float2 away = (at - round(at)) * spacing;
+                float2 stepX = (q.x * dx.yz - q.yz * dx.x) / arm, stepY = (q.x * dy.yz - q.yz * dy.x) / arm;
+                float2 pixel = max(sqrt(stepX * stepX + stepY * stepY), 1e-5);
+                // Lines only a few pixels apart fade out instead of turning into moire.
+                float2 cover = ZoneLine(away, pixel, ZoneAcross(tilt), wall, width) * (1 - smoothstep(0.12, 0.3, pixel / spacing));
+                return max(cover.x, cover.y);
+            }
+
+            // One zone: x = fill, y = border line, z = metres outside the tile (negative inside).
+            float3 ZoneTile(int entry, float3 p, float3 dx, float3 dy, float3 n, float wall, float width)
+            {
+                float2 face = _PHZoneInfo[entry].xy;
+                float4 edges = _PHZoneEdges[entry];
+                // Signed distance to the four border planes, positive outside. Linear: derivatives and the surface normal go
+                // through the same expression. On the far side of the planet opposite borders exclude each other.
+                float4 scale = float4(-1, 1, -1, 1) * rsqrt(1 + edges * edges);
+                float3 q = ZoneSplit(p, face), qn = ZoneSplit(n, face);
+                float4 tilt = (qn.yyzz - edges * qn.x) * scale;
+                float4 away = (q.yyzz - edges * q.x) * scale - ZoneBehind(tilt, wall);
+                float outside = max(max(away.x, away.y), max(away.z, away.w));
+                float3 tile = float3(0, 0, outside);
+                UNITY_BRANCH
+                if (outside < 1 + length(dx) + length(dy))
+                {
+                    // Continue with the border nearest to the pixel (the mean of two at a corner).
+                    float4 nearest = step(outside, away);
+                    nearest /= dot(nearest, 1);
+                    float3 qx = ZoneSplit(dx, face), qy = ZoneSplit(dy, face);
+                    float4 stepX = (qx.yyzz - edges * qx.x) * scale, stepY = (qy.yyzz - edges * qy.x) * scale;
+                    float pixel = max(dot(nearest, sqrt(stepX * stepX + stepY * stepY)), 1e-5);
+                    float across = ZoneAcross(dot(nearest, abs(tilt))).x;
+                    // The fill ends sharply on the ground and softly on walls that run along the border.
+                    tile.x = saturate(0.5 - outside / max(pixel, 0.8 * (1 - ZoneCrossing(across, wall).x)));
+                    tile.y = ZoneLine(outside, pixel, across, wall, width).x;
+                }
+                return tile;
+            }
+
+            // Tints the ground by its brightness, so red and orange stay red and orange on green turf and the relief shows.
+            half3 ZoneFill(half3 lit, half3 tint, float alpha) { return lerp(lit, tint * (0.3 + Luminance(lit)), (half)alpha); }
+
+            // Grid lines around the focus, the zones of other robots (orange), the own zone (green, red = not allowed).
+            half3 ZoneOverlay(half3 lit, float3 p, float3 dx, float3 dy, float3 n)
+            {
+                float wall = 1 - smoothstep(0.35, 0.65, abs(dot(n, normalize(p))));
+                float2 face = ZoneFace(p);
+                float3 q = ZoneSplit(p, face), qx = ZoneSplit(dx, face), qy = ZoneSplit(dy, face), qn = ZoneSplit(n, face);
+                float sight = max(_PHZoneFocus.w, 0.01);
+                float fade = 1 - smoothstep(sight * 0.6, sight, distance(p, _PHZoneFocus.xyz));
+                float grid = max(ZoneLines(q, qx, qy, qn, wall, _PHZoneGrid.x, 0.04) * 0.22,
+                    ZoneLines(q, qx, qy, qn, wall, _PHZoneGrid.y, 0.06) * 0.6);
+                lit = lerp(lit, SRGBToLinear(half3(0.45, 1.0, 0.85)), (half)(grid * fade));
+
+                float2 others = 0;
+                int entries = min((int)_PHZoneGrid.z, PH_ZONE_ENTRIES);
+                UNITY_LOOP
+                for (int k = 1; k < entries; k++)
+                    others = max(others, ZoneTile(k, p, dx, dy, n, wall, 0.08).xy * _PHZoneInfo[k].z);
+                half3 orange = SRGBToLinear(half3(1.0, 0.52, 0.08));
+                lit = ZoneFill(lit, orange, others.x * 0.6);
+                lit = lerp(lit, orange, (half)(others.y * 0.9));
+
+                float3 own = ZoneTile(0, p, dx, dy, n, wall, 0.1) * float3(_PHZoneInfo[0].zz, 1);
+                bool valid = _PHZoneGrid.w > 0.5;
+                half3 tint = SRGBToLinear(valid ? half3(0.30, 1.0, 0.55) : half3(1.0, 0.16, 0.18));
+                // Soft glow along the inner side of the border; the border itself is brighter and pulses slowly.
+                float glow = saturate(1 + own.z / 1.5);
+                lit = ZoneFill(lit, tint, own.x * ((valid ? 0.42 : 0.62) + 0.25 * glow * glow));
+                return lerp(lit, lerp(tint, 1, valid ? 0.3 : 0.08), (half)(own.y * (0.86 + 0.14 * sin(_Time.y * 4))));
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 p = i.p;
@@ -207,6 +334,9 @@ Shader "Planet Harvest/Earth Terrain"
                 // inside stay valid) and at strength 0 the image is exactly as before.
                 UNITY_BRANCH
                 if (_PHGridStrength > 0) lit = BuildGrid(lit, i.positionWS, normalWS);
+                // Robot zones, the same way: a uniform branch, nothing is computed while no zone is shown.
+                UNITY_BRANCH
+                if (_PHZoneGrid.z > 0) lit = ZoneOverlay(lit, p, ddx(p), ddy(p), TransformWorldToObjectDir(normalWS));
                 return half4(MixFog(lit, i.fog), 1);
             }
             ENDHLSL

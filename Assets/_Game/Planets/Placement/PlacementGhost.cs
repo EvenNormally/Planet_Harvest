@@ -1,4 +1,5 @@
 using PlanetHarvest.Art;
+using PlanetHarvest.Machines;
 using UnityEngine;
 
 namespace PlanetHarvest.Planets.Placement
@@ -6,19 +7,18 @@ namespace PlanetHarvest.Planets.Placement
     /// <summary>
     /// Build preview: a see-through copy of the model (green = valid, red = invalid; the model stays visible for a
     /// rejected site too), the foundation it would get, and optional guide lines (beam range or robot unload circle,
-    /// link to the previous node, robot work area). Lines use preallocated buffers, so following the cursor allocates
-    /// nothing per frame.
+    /// link to the previous node, outline of a robot zone). Lines use preallocated buffers, so following the cursor
+    /// allocates nothing per frame.
     /// </summary>
     public sealed class PlacementGhost : MonoBehaviour
     {
         public static readonly Color ValidColor = new Color(.3f, 1f, .55f, .38f), InvalidColor = new Color(1f, .32f, .3f, .42f);
         private const int CircleSegments = 48;
-        private static readonly int[] AreaOrder = { 0, 1, 2, 3, 0, 4, 5, 1, 5, 6, 2, 6, 7, 3, 7, 4 };
         private Material material;
         private Transform model, foundation;
-        private LineRenderer circle, link, area;
+        private LineRenderer circle, link;
+        private ZoneOutline outline;
         private readonly Vector3[] circlePoints = new Vector3[CircleSegments];
-        private readonly Vector3[] areaPoints = new Vector3[16];
         private GameModel? shown;
         private int shownTemplate = int.MinValue;
         private Color lastColor;
@@ -31,7 +31,6 @@ namespace PlanetHarvest.Planets.Placement
             ghost.material = new Material(shader ? shader : Shader.Find("Sprites/Default")) { name = "Bauvorschau (Laufzeit)" };
             ghost.circle = ghost.Line("Reichweite", true);
             ghost.link = ghost.Line("Strahlverbindung", false);
-            ghost.area = ghost.Line("Arbeitsbereich", false);
             ghost.gameObject.SetActive(false);
             return ghost;
         }
@@ -108,7 +107,8 @@ namespace PlanetHarvest.Planets.Placement
         public void Hide()
         {
             gameObject.SetActive(false);
-            circle.enabled = link.enabled = area.enabled = false;
+            circle.enabled = link.enabled = false;
+            HideArea();
         }
 
         /// <summary>
@@ -181,20 +181,27 @@ namespace PlanetHarvest.Planets.Placement
 
         public void HideLink() => link.enabled = false;
 
-        /// <summary>Box outline from eight corners (four top, four bottom) as one continuous line.</summary>
-        public void Area(Vector3[] corners)
+        /// <summary>
+        /// Outline of a robot zone from the ground (<paramref name="topRadius"/>) down to the floor of the order (planet-local
+        /// radii in metres, floor 0 = core shell), also visible through the terrain. The mesh is only rebuilt when the zone
+        /// or a radius changes.
+        /// </summary>
+        public void Zone(ZoneGrid grid, in RobotZone zone, Transform planet, float topRadius, float floorRadius, bool valid)
         {
-            area.enabled = true;
-            for (int i = 0; i < AreaOrder.Length; i++) areaPoints[i] = corners[AreaOrder[i]];
-            area.positionCount = AreaOrder.Length;
-            area.SetPositions(areaPoints);
+            if (!outline) outline = ZoneOutline.Create(transform.parent);
+            outline.Show(grid, in zone, planet, topRadius, floorRadius, valid ? ValidColor : InvalidColor);
         }
 
-        public void HideArea() => area.enabled = false;
+        /// <summary>Hides the outline of the robot zone.</summary>
+        public void HideArea()
+        {
+            if (outline) outline.Hide();
+        }
 
         private void OnDestroy()
         {
             if (material) Destroy(material);
+            if (outline) Destroy(outline.gameObject);
         }
     }
 }
