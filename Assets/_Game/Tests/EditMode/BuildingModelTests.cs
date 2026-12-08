@@ -97,12 +97,36 @@ namespace PlanetHarvest.Tests
                     }
                 Assert.AreEqual(kind == BuildingKind.Workshop, points.Exit != null, kind + " exit");
                 Assert.AreEqual(kind == BuildingKind.Workshop, points.Bay != null, kind + " bay");
-                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter, points.PortIn != null, kind + " inlet");
-                Assert.AreEqual(kind == BuildingKind.Buffer, points.PortOut != null, kind + " outlet");
+                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.BallTank, points.PortIn != null,
+                    kind + " inlet");
+                Assert.AreEqual(kind == BuildingKind.Buffer || PumpRules.HoldsWater(kind), points.PortOut != null, kind + " outlet");
                 Assert.AreEqual(kind == BuildingKind.Teleporter, points.Arrival != null, kind + " arrival");
                 Assert.AreEqual(kind == BuildingKind.Hangar, points.Launch != null, kind + " launch");
                 Object.DestroyImmediate(root.gameObject);
             }
+        }
+
+        /// <summary>The parts the pump rig moves (contract: Tools/Blender/pumpen/pump_kit.py), in three levels of detail.</summary>
+        [TestCase(BuildingKind.ShorePump, "Schwungrad0,Kolben0,Kolben1,Pleuel0,Pleuel1,Ventilrad0,Zeiger0,Fuellstand,Saugarm")]
+        [TestCase(BuildingKind.FloatPump, "Turbine0,Kolben0,Kolben1,Kolben2,Schlauchtrommel,Warnleuchte,Stelze0,Stelze1,Stelze2,Stelze3,Zeiger0,Ventilrad0,Fuellstand,Emitter")]
+        [TestCase(BuildingKind.SuctionTower, "Schwungrad0,Kolben0,Kolben3,Pleuel0,Pleuel3,Turbine0,Kuehlluefter0,Ventilrad0,Ventilrad1,Zeiger0,Zeiger1,Fuellstand,Ausleger,Saugrohr0,Saugrohr1,Saugrohr2,Saugkopf")]
+        [TestCase(BuildingKind.BallTank, "Fuellstand,Schwimmer,Zeiger0,Ventilrad0")]
+        [TestCase(BuildingKind.PumpHub, "Schwungrad0,Kolben0,Kolben3,Pleuel0,Pleuel3,Regler,Reglerarm0,Reglerarm1,Ventilrad0,Zeiger0,Zeiger1,Zeiger2")]
+        public void WaterBuildingsCarryTheirMovingPartsAndThreeLevelsOfDetail(BuildingKind kind, string parts)
+        {
+            var prefab = Library().Buildings.Find(BuildingModels.ModelName(kind));
+            Assert.NotNull(prefab, kind.ToString());
+            var levels = prefab.GetComponent<LODGroup>();
+            Assert.NotNull(levels, kind + " has a LODGroup (Planet Harvest > Modelle > Roboter importieren)");
+            Assert.AreEqual(3, levels.lodCount);
+            foreach (string part in parts.Split(','))
+            {
+                var found = ModelLibrary.Find(prefab.transform, part);
+                Assert.NotNull(found, kind + " part " + part);
+                Assert.AreEqual(Quaternion.identity, found.localRotation, kind + " " + part + " rests without rotation, so the rig can set angles directly");
+            }
+            for (int i = 0; ModelLibrary.Find(prefab.transform, "Pleuel" + i); i++)
+                Assert.AreEqual("Kolben" + i, ModelLibrary.Find(prefab.transform, "Pleuel" + i).parent.name, "a rod hangs below its piston");
         }
 
         [Test]

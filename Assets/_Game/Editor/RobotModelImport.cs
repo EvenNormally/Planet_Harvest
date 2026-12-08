@@ -19,6 +19,11 @@ namespace PlanetHarvest.Editor
     public sealed class RobotModelImport : AssetPostprocessor
     {
         public const string ManifestFolder = "Tools/Blender/roboter/manifest";
+        /// <summary>
+        /// The water buildings (Tools/Blender/pumpen) are built with the same kit: nested moving parts, three levels of detail,
+        /// Z-up export. They get the rules of this import on top of the colliders of <see cref="BuildingModelImport"/>.
+        /// </summary>
+        public const string PumpManifestFolder = "Tools/Blender/pumpen/manifest";
         /// <summary>Endings of the simpler parts.</summary>
         public const string FirstSuffix = "__L1", SecondSuffix = "__L2";
         /// <summary>Share of the screen height a level is shown down to (lodBias 1); below the last one the robot disappears.</summary>
@@ -43,9 +48,9 @@ namespace PlanetHarvest.Editor
 
         public static List<RobotEntry> Load()
         {
-            string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), ManifestFolder);
-            if (!Directory.Exists(folder)) return new List<RobotEntry>();
-            return Directory.GetFiles(folder, "*.json").OrderBy(p => p, StringComparer.Ordinal)
+            string root = Path.GetDirectoryName(Application.dataPath);
+            return new[] { ManifestFolder, PumpManifestFolder }.Select(f => Path.Combine(root, f)).Where(Directory.Exists)
+                .SelectMany(f => Directory.GetFiles(f, "*.json").OrderBy(p => p, StringComparer.Ordinal))
                 .Select(p => JsonUtility.FromJson<RobotEntry>(File.ReadAllText(p))).Where(r => r != null && !string.IsNullOrEmpty(r.fbx)).ToList();
         }
 

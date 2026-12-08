@@ -1,0 +1,224 @@
+{
+ "name": "Building_FloatPump",
+ "description": "Schwimmpumpe: Pumpfloss auf zwei Pontons mit Turbine, drei Tauchkolben, Schlauchtrommel, Saugkorb, Strahl-Emitter und vier Stelzen. Bewegte Teile siehe pump_kit (MOTION CONTRACT).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_FloatPump.fbx",
+ "module": "p02_schwimmpumpe",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Turbine0": {
+   "pivot": [
+    0.0,
+    2.6,
+    -0.45
+   ],
+   "parent": "Rumpf"
+  },
+  "Kolben0": {
+   "pivot": [
+    -1.75,
+    2.51,
+    -1.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Kolben1": {
+   "pivot": [
+    -1.75,
+    2.23,
+    -0.5
+   ],
+   "parent": "Rumpf"
+  },
+  "Kolben2": {
+   "pivot": [
+    -1.75,
+    2.51,
+    0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    1.35,
+    1.54,
+    1.08
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad0": {
+   "pivot": [
+    1.85,
+    2.02,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Schlauchtrommel": {
+   "pivot": [
+    -0.15,
+    2.0,
+    -2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Emitter": {
+   "pivot": [
+    -2.15,
+    3.05,
+    1.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    2.25,
+    3.07,
+    -2.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Stelze0": {
+   "pivot": [
+    -1.15,
+    1.3,
+    2.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Stelze1": {
+   "pivot": [
+    1.15,
+    1.3,
+    2.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Stelze2": {
+   "pivot": [
+    -1.15,
+    1.3,
+    -2.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Stelze3": {
+   "pivot": [
+    1.15,
+    1.3,
+    -2.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -0.15,
+    1.75,
+    2.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    0.15,
+    1.75,
+    2.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    0.0,
+    2.02,
+    0.57
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    2.3,
+    3.45,
+    2.1
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_Out": {
+   "point": [
+    3.3,
+    1.8,
+    1.55
+   ],
+   "parent": "Rumpf"
+  },
+  "Saugpunkt": {
+   "point": [
+    0.0,
+    0.1,
+    -0.45
+   ],
+   "parent": "Rumpf"
+  },
+  "Emitter": {
+   "point": [
+    -2.15,
+    3.45,
+    1.85
+   ],
+   "parent": "Emitter"
+  },
+  "Bedienpult": {
+   "point": [
+    0,
+    2.35,
+    2.25
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  5.569,
+  3.665,
+  5.668
+ ],
+ "lo": [
+  -2.785,
+  -0.035,
+  -2.834
+ ],
+ "hi": [
+  2.785,
+  3.63,
+  2.834
+ ],
+ "triangles": [
+  25504,
+  7936,
+  4752
+ ],
+ "footprint": [
+  6.0,
+  6.0
+ ],
+ "height": 3.8,
+ "rig": {
+  "crank": 0.14,
+  "rod": 0.6
+ },
+ "colliders": [
+  "COL_Box_PontonL",
+  "COL_Box_PontonR",
+  "COL_Box_Deck",
+  "COL_Box_Turbine",
+  "COL_Box_Tank",
+  "COL_Box_Kolben",
+  "COL_Box_Trommel"
+ ]
+}

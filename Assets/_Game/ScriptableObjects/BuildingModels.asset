@@ -13,11 +13,15 @@ MonoBehaviour:
   m_Name: BuildingModels
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.BuildingModelSet
   models:
+  - {fileID: 919132149155446097, guid: 9d54bcb5174aac04f994031acf5e7fcf, type: 3}
   - {fileID: 919132149155446097, guid: b1e2fe2853c6e1548b8dc95274f1a714, type: 3}
   - {fileID: 919132149155446097, guid: 3fa31880276f67c478ff1b74d5cadf5a, type: 3}
+  - {fileID: 919132149155446097, guid: bd75be19b2b5d6c41a030a402a0ccb16, type: 3}
   - {fileID: 919132149155446097, guid: 4a68c9a5ba9b8cf43bd9850bdc7c06d8, type: 3}
   - {fileID: 919132149155446097, guid: 77f78201671adbf40b9b1f631b9005ed, type: 3}
+  - {fileID: 919132149155446097, guid: 75f879449a98b97448070eee2d2d5547, type: 3}
   - {fileID: 919132149155446097, guid: fbc250e4869989e4bb9eb42fdc25cf94, type: 3}
+  - {fileID: 919132149155446097, guid: 619154428d86e4643bc8afdf89e1c098, type: 3}
   - {fileID: 919132149155446097, guid: f624fa580879e704cbf7680ee581a059, type: 3}
   - {fileID: 919132149155446097, guid: d33b61683ae0e7c43b7888402b77bea1, type: 3}
   - {fileID: 919132149155446097, guid: d44f1acd989b8934893375a6657cfb25, type: 3}

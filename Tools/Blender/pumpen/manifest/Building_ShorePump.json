@@ -1,0 +1,166 @@
+{
+ "name": "Building_ShorePump",
+ "description": "Uferpumpe: offene Zweizylinder-Pumpe mit Schwungrad, stehender Tank mit Schauglas, Saugarm ueber der Wasserseite (-z). Bewegte Teile siehe pump_kit (MOTION CONTRACT).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_ShorePump.fbx",
+ "module": "p01_uferpumpe",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Kolben0": {
+   "pivot": [
+    -0.95,
+    1.64,
+    -0.35
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel0": {
+   "pivot": [
+    -0.95,
+    1.64,
+    -0.35
+   ],
+   "parent": "Kolben0"
+  },
+  "Kolben1": {
+   "pivot": [
+    -0.4,
+    1.32,
+    -0.35
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel1": {
+   "pivot": [
+    -0.4,
+    1.32,
+    -0.35
+   ],
+   "parent": "Kolben1"
+  },
+  "Schwungrad0": {
+   "pivot": [
+    -1.62,
+    0.86,
+    -0.35
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    1.02,
+    0.74,
+    0.39
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad0": {
+   "pivot": [
+    0.1,
+    0.9,
+    0.98
+   ],
+   "parent": "Rumpf"
+  },
+  "Saugarm": {
+   "pivot": [
+    -0.55,
+    2.35,
+    -1.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    0.75,
+    1.72,
+    1.59
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    0.75,
+    1.22,
+    1.56
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    1.6,
+    3.0,
+    1.6
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_Out": {
+   "point": [
+    2.3,
+    1.1,
+    0.75
+   ],
+   "parent": "Rumpf"
+  },
+  "Saugpunkt": {
+   "point": [
+    -0.55,
+    2.15,
+    -1.81
+   ],
+   "parent": "Saugarm"
+  },
+  "Bedienpult": {
+   "point": [
+    -0.6,
+    1.05,
+    1.65
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  3.9,
+  3.18,
+  3.912
+ ],
+ "lo": [
+  -1.95,
+  0.0,
+  -1.95
+ ],
+ "hi": [
+  1.95,
+  3.18,
+  1.962
+ ],
+ "triangles": [
+  19704,
+  4272,
+  2808
+ ],
+ "footprint": [
+  4.0,
+  4.0
+ ],
+ "height": 3.4,
+ "rig": {
+  "crank": 0.16,
+  "rod": 0.62
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Pumpe",
+  "COL_Box_Tank",
+  "COL_Box_Saugturm",
+  "COL_Box_Pult"
+ ]
+}
