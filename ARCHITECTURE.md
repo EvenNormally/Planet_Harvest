@@ -143,7 +143,9 @@ Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl 
   Vorab-Sampling im Hintergrund; jenseits von +24 m werden Meshes, jenseits von +48 m unveränderte Samples freigegeben.
   `EnsureLoadedAround` lädt synchron (Start, `EarthMining.Place` bei Teleport/Laden, Pumpe). Die Fernansicht ist eine
   Kachelhülle aus der Höhenkarte (≈ 3,3-m-Raster, 0,45 m tiefer, ohne Collider); Kacheln innerhalb des fertig geladenen
-  Nahbereichs werden ausgeblendet. Abbau fern aller Spieler erscheint in der Fernansicht erst beim Näherkommen.
+  Nahbereichs werden ausgeblendet, angeschnittene Kacheln pixelgenau ausgeschnitten (`VoxelPlanet.ReadySpheres` je Fokuspunkt,
+  `PlanetFarCut.hlsl`, Schlüsselwort `_PH_FAR_SHELL`), damit ihre groben Schrägen nicht vor echten Grubenwänden stehen.
+  Abbau fern aller Spieler erscheint in der Fernansicht erst beim Näherkommen.
 - Deko und Bäume suchen ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
   erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt).
 - **Städte** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus

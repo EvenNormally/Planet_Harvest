@@ -5,6 +5,7 @@
 #define PLANET_HARVEST_DEPTH_INCLUDED
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "Assets/_Game/Art/Shaders/PlanetFarCut.hlsl"
 
 struct PlanetDepthAttributes
 {
@@ -17,6 +18,9 @@ struct PlanetDepthVaryings
 {
     float4 positionCS : SV_POSITION;
     half3 normalWS : TEXCOORD0;
+#if defined(_PH_FAR_SHELL)
+    float3 positionOS : TEXCOORD1;
+#endif
 };
 
 PlanetDepthVaryings PlanetDepthVert(PlanetDepthAttributes v)
@@ -25,16 +29,25 @@ PlanetDepthVaryings PlanetDepthVert(PlanetDepthAttributes v)
     PlanetDepthVaryings o;
     o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
     o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+#if defined(_PH_FAR_SHELL)
+    o.positionOS = v.positionOS.xyz;
+#endif
     return o;
 }
 
 half PlanetDepthFrag(PlanetDepthVaryings i) : SV_Target
 {
+#if defined(_PH_FAR_SHELL)
+    PlanetFarCut(i.positionOS);
+#endif
     return i.positionCS.z;
 }
 
 half4 PlanetDepthNormalsFrag(PlanetDepthVaryings i) : SV_Target
 {
+#if defined(_PH_FAR_SHELL)
+    PlanetFarCut(i.positionOS);
+#endif
     return half4(NormalizeNormalPerPixel(i.normalWS), 0.0);
 }
 

@@ -8,7 +8,8 @@ namespace PlanetHarvest.Voxel
     /// <summary>
     /// Low-detail far view of a baked world (ENTSCHEIDUNGEN.md #96): the cube-sphere height map as 6 x 16 x 16 tiles of
     /// about 3.3-m quads, drawn slightly below the true surface and without colliders. Tiles completely inside the meshed
-    /// near range of the camera are switched off, so near voxel chunks (with mined holes) are never covered.
+    /// near range of the camera are switched off; the rest is cut out per pixel inside the meshed spheres of all focus
+    /// points (PlanetFarCut.hlsl), so its coarse slopes never stand in front of the real walls of a pit.
     /// B-15: mined cells mark their tile; up to <see cref="TilesPerFrame"/> dirty tiles a frame lower their samples to the
     /// first solid cell of the column (craters, pits and finally the shrinking planet show from afar; tunnels do not).
     /// </summary>
@@ -28,6 +29,13 @@ namespace PlanetHarvest.Voxel
         private bool[] queued;
         private int faceSize, perTile;
         private VoxelPlanet planet;
+        /// <summary>Cut-out spheres; same number as PH_FAR_SPHERES in PlanetFarCut.hlsl.</summary>
+        private const int MaxSpheres = 8;
+        /// <summary>Metres the far view reaches into the meshed range, so no gap opens at the border.</summary>
+        private const float Overlap = 1;
+        private static readonly int SpheresId = Shader.PropertyToID("_PHFarNear"), SphereCountId = Shader.PropertyToID("_PHFarNearCount");
+        private readonly Vector4[] spheres = new Vector4[MaxSpheres];
+        private Material shellMaterial;
         /// <summary>Tiles rebuilt from the voxel data since the start (diagnostics, tests).</summary>
         public int Refreshes { get; private set; }
         public int PendingTiles => pending.Count;
@@ -37,6 +45,8 @@ namespace PlanetHarvest.Voxel
         public void Build(VoxelPlanet owner, Material material)
         {
             planet = owner;
+            shellMaterial = new Material(material) { name = material.name + " (Fernansicht)" };
+            shellMaterial.EnableKeyword("_PH_FAR_SHELL");
             var field = owner.Earth;
             var world = field.Baked;
             int n = world.FaceSize;
@@ -109,7 +119,7 @@ namespace PlanetHarvest.Voxel
                 tile.transform.SetParent(transform, false);
                 tile.GetComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = tile.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = material;
+                renderer.sharedMaterial = shellMaterial;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 tiles.Add((renderer, mesh.bounds.center, mesh.bounds.extents.magnitude));
             }
@@ -174,8 +184,11 @@ namespace PlanetHarvest.Voxel
                 while (r > 0 && !data.IsSolid(Vector3Int.FloorToInt(d * (r / cell)))) r -= step;
                 // Within 1.5 cells of the baked surface counts as untouched (surface nets put the boundary inside that band).
                 float target = r >= top - 1.5f * cell ? radii[k] : Mathf.Max(0, r - Sink);
-                var tint = target < radii[k] - .5f ? new Color32(0, 0, source[k].b, 255) : source[k];
-                if (Mathf.Abs(points[k].magnitude - target) < .01f && colors[k].r == tint.r) continue;
+                // Dug samples: no turf, and the burial depth in green (as in VoxelPlanet) for the colour of their stratum.
+                float depth = radii[k] - target;
+                var tint = depth > .5f
+                    ? new Color32(0, (byte)Mathf.RoundToInt(255 * Mathf.Sqrt(Mathf.Clamp01(depth / 220f))), source[k].b, 255) : source[k];
+                if (Mathf.Abs(points[k].magnitude - target) < .01f && colors[k].r == tint.r && colors[k].g == tint.g) continue;
                 points[k] = d * target;
                 colors[k] = tint;
                 changed = true;
@@ -196,6 +209,7 @@ namespace PlanetHarvest.Voxel
             if (!planet) return;
             for (int k = 0; k < TilesPerFrame && pending.Count > 0; k++) Refresh(pending.Dequeue());
             transform.SetPositionAndRotation(planet.transform.position, planet.transform.rotation);
+            CutOutNearRange();
             var view = Camera.main;
             if (!view) return;
             Vector3 eye = transform.InverseTransformPoint(view.transform.position);
@@ -211,8 +225,24 @@ namespace PlanetHarvest.Voxel
             VisibleTiles = visible;
         }
 
+        private void CutOutNearRange()
+        {
+            var ready = planet.ReadySpheres;
+            int count = 0;
+            for (int i = 0; i < ready.Count && count < MaxSpheres; i++)
+            {
+                Vector4 sphere = ready[i];
+                sphere.w -= Overlap;
+                if (sphere.w > 0) spheres[count++] = sphere;
+            }
+            Shader.SetGlobalVectorArray(SpheresId, spheres);
+            Shader.SetGlobalFloat(SphereCountId, count);
+        }
+
         private void OnDestroy()
         {
+            Shader.SetGlobalFloat(SphereCountId, 0);
+            if (shellMaterial) Destroy(shellMaterial);
             if (planet) { planet.CellMined -= Touch; planet.CellRestored -= Touch; }
             foreach (var mesh in meshes) if (mesh) Destroy(mesh);
         }

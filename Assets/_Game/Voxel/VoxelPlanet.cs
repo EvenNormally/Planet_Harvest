@@ -501,6 +501,11 @@ namespace PlanetHarvest.Voxel
         private float nextStreamingCheck;
         /// <summary>Radius (m) round the camera inside which every wanted chunk is meshed (far shell hides inside it).</summary>
         public float ReadyRadius { get; private set; }
+        // Completely meshed spheres: focus point (planet-local) and radius, both from the same streaming check. The point
+        // is kept with its radius because the focus moves on between two checks.
+        private readonly List<Vector4> readySpheres = new List<Vector4>(8);
+        /// <summary>Spheres (planet-local centre, w = radius in metres) in which every wanted chunk is meshed, camera first.</summary>
+        public IReadOnlyList<Vector4> ReadySpheres => readySpheres;
         public int MeshedChunks => chunks.Count;
         public int PendingChunks => pending.Count;
 
@@ -678,15 +683,19 @@ namespace PlanetHarvest.Voxel
 
         private void UpdateReadyRadius()
         {
-            if (focusLocal.Count == 0) { ReadyRadius = 0; return; }
-            Vector3 eye = focusLocal[0];
-            float nearestPending = MeshRadius;
-            foreach (var (_, key) in pending)
+            // The points the pending list was made for, not the current ones: those may have moved on since the check.
+            readySpheres.Clear();
+            foreach (var focus in lastFocus)
             {
-                Vector3 centre = ((Vector3)key + Vector3.one * .5f) * Data.CellsPerChunk;
-                nearestPending = Mathf.Min(nearestPending, (centre - eye).magnitude - Data.CellsPerChunk);
+                float nearestPending = MeshRadius;
+                foreach (var (_, key) in pending)
+                {
+                    Vector3 centre = ((Vector3)key + Vector3.one * .5f) * Data.CellsPerChunk;
+                    nearestPending = Mathf.Min(nearestPending, (centre - focus).magnitude - Data.CellsPerChunk);
+                }
+                readySpheres.Add(new Vector4(focus.x, focus.y, focus.z, Mathf.Max(0, nearestPending)));
             }
-            ReadyRadius = Mathf.Max(0, nearestPending);
+            ReadyRadius = readySpheres.Count > 0 ? readySpheres[0].w : 0;
         }
 
         private void BuildPending()
