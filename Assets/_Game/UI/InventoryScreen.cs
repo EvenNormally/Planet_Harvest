@@ -542,7 +542,7 @@ namespace PlanetHarvest.UI
             bool onPlanet = mining.Location == Station.CrewLocation.Planet;
             buildPanelLabel.text = Localization.Text("inv.openBuildPanel");
             buildPanel.interactable = CanOpenBuildPanel;
-            // Hopper, mast, robot (placeable with the build mode), pump (fixed site at the lake).
+            // Hopper, mast, robot and shore pump (all placed with the build mode).
             for (int i = 0; i < CardCount; i++)
             {
                 var view = cardViews[i];
@@ -554,7 +554,7 @@ namespace PlanetHarvest.UI
                 bool unlocked;
                 bool buildable;
                 BuildChoice choice = BuildChoice.None;
-                // Catalogue entry the card's "Build" starts (EarthMining.ChooseBuilding), null for the pump.
+                // Catalogue entry the card's "Build" starts (EarthMining.ChooseBuilding).
                 string entryId = null;
                 switch (i)
                 {
@@ -600,11 +600,20 @@ namespace PlanetHarvest.UI
                         view.Icon.sprite = GameIcons.Library && GameIcons.Library.Pump ? GameIcons.Library.Pump : IconKit.Get(Icon.Machine);
                         view.Name.text = Localization.Text("inv.bpPump");
                         view.Line1.text = Localization.Text("inv.bpPumpText");
-                        view.Line2.text = Localization.Format("bank.price", mining.Pump.Settings.PumpPrice);
-                        unlocked = mining.Pump.Pump.Built;
-                        buildable = false;
-                        view.Status.text = Localization.Text(mining.Pump.Pump.Built ? "inv.bpBuilt" : "inv.bpPumpWhere");
+                    {
+                        // The shore pump: a grid building like the others, placed at any shore with the build mode.
+                        var pumpEntry = Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump);
+                        var registry = mining.Buildings;
+                        int standing = registry ? registry.CountOf(pumpEntry) : 0;
+                        view.Line2.text = Localization.Format("bank.price", pumpEntry.Price(0));
+                        unlocked = mining.Elevator.Freight.CompletedContracts >= pumpEntry.UnlockContracts(0);
+                        buildable = unlocked && registry && standing < registry.LimitOf(pumpEntry);
+                        view.Status.text = !unlocked ? Localization.Format("bank.lockedAfter", pumpEntry.UnlockContracts(0))
+                            : standing > 0 ? Localization.Text("inv.bpBuilt") : Localization.Text("inv.bpPumpWhere");
+                        choice = BuildChoice.Pump;
+                        entryId = "pump";
                         break;
+                    }
                 }
                 view.Status.color = unlocked ? (Color)UiKit.Mint : UiKit.Muted;
                 view.Icon.color = unlocked || buildable ? Color.white : new Color(1, 1, 1, .45f);

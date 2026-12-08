@@ -17,7 +17,7 @@ namespace PlanetHarvest.Mining
     public enum BuildChoice
     {
         None, Beam, Robot, GiantRobot,
-        /// <summary>The water pump on its fixed site at the lake (built there, nowhere else).</summary>
+        /// <summary>The shore pump (grid building <see cref="BuildingKind.ShorePump"/>; once the pump on a fixed site).</summary>
         Pump,
         /// <summary>Field teleporter (grid building <see cref="BuildingKind.Teleporter"/>).</summary>
         TeleportPad,
@@ -29,7 +29,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Area sweeper (robot fleet, needs a depot).</summary>
         Sweeper,
         /// <summary>A part of the construction kit (<see cref="BuildPlanner.ModulePart"/> names which; plan §6).</summary>
-        Module
+        Module,
+        FloatPump, SuctionTower, BallTank
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>
@@ -346,8 +347,6 @@ namespace PlanetHarvest.Mining
                 }
                 switch (Active)
                 {
-                    case BuildChoice.Pump:
-                        return Localization.Format("build.price", Localization.Text("building.pump"), miner.Pump ? miner.Pump.Settings.PumpPrice : 0);
                     case BuildChoice.ElevatorBase:
                         return Localization.Text("building.elevatorBase");
                 }
@@ -388,7 +387,6 @@ namespace PlanetHarvest.Mining
                 if (moving != BuildMove.None) return Localization.Text("panel.hintMove");
                 if (Active == BuildChoice.Module) return Localization.Text("panel.hintModule");
                 if (IsGrid) return Localization.Text("panel.hintGrid");
-                if (Active == BuildChoice.Pump) return Localization.Text("panel.hintSite");
                 bool beam = Active == BuildChoice.Beam;
                 string hint = Localization.Format(beam && miner.Beams.HasHopper ? "build.hintMast" : "build.hint",
                     Localization.Text(Snap ? "settings.on" : "settings.off"));
@@ -768,7 +766,6 @@ namespace PlanetHarvest.Mining
             airTarget = false;
             if (miner.Beams) miner.Beams.PreviewPort = 0;
             if (Active == BuildChoice.ElevatorBase) { Preview = PlacementResult.Invalid("panel.displayOnly"); return; }
-            if (Active == BuildChoice.Pump) { EvaluatePump(); return; }
             if (Active == BuildChoice.Module) { EvaluateModule(); return; }
             if (IsGrid) { EvaluateGrid(); return; }
             var view = miner.View.transform;
@@ -847,24 +844,6 @@ namespace PlanetHarvest.Mining
             result.Reason = gridCheck.Reason;
             result.Argument = gridCheck.Argument;
             result.Pose = gridCheck.HasPose ? gridCheck.Pose : default;
-            Preview = result;
-        }
-
-        /// <summary>The pump stands on its fixed site at the lake: the preview shows it there and says what is missing.</summary>
-        private void EvaluatePump()
-        {
-            var pump = miner.Pump;
-            if (!pump || pump.Pump == null) { Preview = PlacementResult.Invalid("place.invalid"); return; }
-            var site = pump.transform;
-            Target = site.position;
-            TargetNormal = site.up;
-            HasTarget = true;
-            var result = new PlacementResult { Valid = true, Pose = new Pose(site.position, site.rotation), Contacts = 1 };
-            float distance = Vector3.Distance(miner.View.transform.position, site.position);
-            if (pump.Pump.Built) result = Reject(result, "place.limit", 1);
-            else if (!pump.Unlocked) result = Reject(result, "place.lockedAfter", pump.Settings.UnlockAfterContracts);
-            else if (miner.Elevator.Freight.Credits < pump.Settings.PumpPrice) result = Reject(result, "place.credits", pump.Settings.PumpPrice);
-            else if (distance > EarthMining.InteractReach + 2) result = Reject(result, "panel.pumpWalk", Mathf.RoundToInt(distance));
             Preview = result;
         }
 
@@ -974,7 +953,10 @@ namespace PlanetHarvest.Mining
                 templateKind = kind;
                 ghost.ShowTemplate((int)kind, templateBuilder, models);
                 ghost.Pose(ShownResult(), BuildingCatalog.Get(kind).Footprint);
-                ghost.HideCircle();
+                // Pumps show how far their intake reaches.
+                if (PumpRules.IsPump(kind) && hasGridCheck && gridCheck.HasPose)
+                    ghost.Circle(gridCheck.Pose.position, PumpRules.Reach(kind), miner.Planet.transform.position);
+                else ghost.HideCircle();
                 ghost.HideLink();
                 ghost.HideArea();
                 if (hasGridCheck && gridCheck.HasSite) ShowGrid(gridCheck.Site, miner.Planet.transform.localToWorldMatrix);
@@ -982,15 +964,6 @@ namespace PlanetHarvest.Mining
                 return;
             }
             HideGrid();
-            if (Active == BuildChoice.Pump)
-            {
-                ghost.Show(Art.GameModel.Pump, models);
-                ghost.Pose(ShownResult(), catalog.Footprint(PlaceableKind.Pump));
-                ghost.HideLink();
-                ghost.HideArea();
-                ghost.Circle(Target, miner.Pump.Settings.UnloadRange, centre);
-                return;
-            }
             var shown = ShownResult();
             Vector3 foot = shown.Pose.position;
             if (Active == BuildChoice.Beam)
@@ -1028,15 +1001,6 @@ namespace PlanetHarvest.Mining
             if (IsGrid) { ConfirmGrid(); return; }
             switch (Active)
             {
-                case BuildChoice.Pump:
-                    if (miner.Crew.IsGuest)
-                    {
-                        miner.Crew.Request("pump", 0);
-                        miner.Notify(Localization.Text("place.sentToHost"));
-                    }
-                    else miner.Notify(miner.Pump.Use(miner.Inventory));
-                    Cancel();
-                    return;
                 case BuildChoice.ElevatorBase:
                     return;
             }

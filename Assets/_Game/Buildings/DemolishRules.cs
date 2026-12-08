@@ -14,7 +14,7 @@ namespace PlanetHarvest.Buildings
         Robot = 3,
         /// <summary>Construction module (<see cref="DemolishTarget.Id"/>).</summary>
         Module = 4,
-        /// <summary>The water pump at the lake.</summary>
+        /// <summary>Unused since version 22 (the pump is a grid building); the number stays.</summary>
         Pump = 5,
         /// <summary>Something that can never be demolished (elevator, base pad): shown with its name and the lock.</summary>
         Protected = 6
@@ -186,17 +186,6 @@ namespace PlanetHarvest.Buildings
                 Refund = Math.Max(0, refund),
                 LockReason = lockReason,
                 LockArgument = lockReason != null ? lockArgument : null
-            };
-
-        /// <summary>The water pump with its tank.</summary>
-        public static DemolishTarget ForPump(int refund, long tank, long packRoom) =>
-            new DemolishTarget
-            {
-                Kind = DemolishKind.Pump,
-                NameKey = NameKey("pump"),
-                Refund = Math.Max(0, refund),
-                Content = Math.Max(0, tank),
-                Destination = Destination(tank, packRoom)
             };
 
         /// <summary>An object that is never demolished (elevator, base pad): name and the lock <c>demolish.protected</c>.</summary>

@@ -249,7 +249,6 @@ namespace PlanetHarvest.Core
                 miner.Fleet.Replica = true;
                 miner.Precision.Replica = true;
                 miner.Sweepers.Replica = true;
-                miner.Pump.Replica = true;
                 // The bay already counts a guest session as replica (Crew.IsGuest); the flag makes it explicit.
                 miner.Vehicles.Replica = true;
                 Status = "crew.connecting";
@@ -274,7 +273,6 @@ namespace PlanetHarvest.Core
             miner.Fleet.Replica = false;
             miner.Precision.Replica = false;
             miner.Sweepers.Replica = false;
-            miner.Pump.Replica = false;
             miner.Hub.Replica = false;
             miner.Vehicles.Replica = false;
             Apply(saved, true, false);
@@ -400,7 +398,7 @@ namespace PlanetHarvest.Core
                 freight = miner.Elevator.Freight.Capture(),
                 logistics = miner.Beams.Capture(),
                 fleet = miner.Fleet.Capture(),
-                water = miner.Pump.Pump.Capture(),
+                waterWorks = miner.Water.Capture(),
                 plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
             };
         }
@@ -447,7 +445,7 @@ namespace PlanetHarvest.Core
         private void Apply(ExpeditionSnapshot state, bool full, bool guest)
         {
             var program = miner.Elevator.Freight.Program;
-            state.Upgrade(program, miner.Rules.Upgrades);
+            state.Upgrade(program, miner.Rules.Upgrades, miner.Rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre);
             // Buildings and modules of an update that leaves the unchanged sites out are checked against the sites this side has.
             if (!full && miner.Sites != null && ((state.buildings != null && state.buildings.nextId > 0) || state.nextModule > 0) &&
                 (state.sites == null || state.sites.Length == 0))
@@ -491,8 +489,8 @@ namespace PlanetHarvest.Core
             miner.Fleet.Restore(state.fleet);
             miner.Precision.Restore(state.precision);
             miner.Sweepers.Restore(state.sweepers);
-            miner.Pump.Pump.Restore(state.water);
-            miner.Pump.SyncLevel();
+            miner.Water.Restore(state.waterWorks);
+            miner.Buildings.RefreshWater();
             // A loaded or joined game shows its water lines at once; updates let the surfaces follow smoothly.
             if (full && miner.Landscape) miner.Landscape.SnapWater();
             miner.Vehicles.Restore(state.vehicles, full);
@@ -1223,16 +1221,6 @@ namespace PlanetHarvest.Core
                 else if (!otherPins.TrySet(p.choice, p.text, otherTools, out string pinRefused)) NoticeGuest(pinRefused);
                 return;
             }
-            if (p.kind == "pump_remove")
-            {
-                // Demolish mode (plan §7): the guest's eye within build reach of the pump; price back, the tank into the
-                // guest's backpack (only while it is on the planet), the rest into a capsule. A second request finds no pump.
-                var station = miner.Pump;
-                if (!station || !station.Pump.Built) { Notice("place.gridChanged"); return; }
-                if (Vector3.Distance(station.transform.position, p.eye) > EarthMining.BuildReach + GuestReachSlack + 2) { Notice("place.reach"); return; }
-                miner.RemovePump(otherLocation == Station.CrewLocation.Planet ? otherPack : null, 1);
-                return;
-            }
             if (p.kind == "robot_remove" && p.contact.x > 0 && miner.RobotCount((RobotFleet)p.contact.y) != p.contact.x - 1)
             {
                 Notice("place.gridChanged");
@@ -1397,7 +1385,6 @@ namespace PlanetHarvest.Core
             float reach = p.kind == "cut" ? stage.Reach : EarthMining.InteractReach;
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore)) return;
             if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(otherPack, hopper.Line);
-            if (p.kind == "pump" && hit.collider.TryGetComponent(out PumpStation pump)) pump.Use(otherPack);
 
             if (p.kind == "load" && hit.collider.TryGetComponent(out EarthCargoBin bin) && (int)bin.Material == p.choice)
                 miner.Elevator.Freight.Load(otherPack, bin.Material);

@@ -133,6 +133,17 @@ namespace PlanetHarvest.Core
                 TeleportToDirection((lake.Direction * miner.Planet.Earth.Radius + side * (lake.Radius + 4)).normalized, 2);
                 lakeIndex = (lakeIndex + 1) % lakes.Count;
             }
+            // Fill of every water body (host only): sets the drawn volume directly, so the save is marked.
+            if (host && miner.Water != null)
+                for (int body = 0; body < miner.Water.Count && body < lakes.Count; body++)
+                {
+                    float fill = (float)miner.Water.Fill(body);
+                    GUILayout.Label(Localization.Format("dev.waterFill", lakes[body].Name ?? (body + 1).ToString(), fill * 100));
+                    float chosen = GUILayout.HorizontalSlider(fill, 0, 1);
+                    if (Mathf.Abs(chosen - fill) < .002f) continue;
+                    miner.Water.DeveloperSetFill(body, chosen);
+                    Tainted = true;
+                }
             if (GUILayout.Button(Localization.Format("dev.toBiome", Localization.Text("biome." + (SurfaceBiome)biomeIndex))))
             {
                 TeleportToBiome((SurfaceBiome)biomeIndex);
@@ -379,7 +390,7 @@ namespace PlanetHarvest.Core
         {
             if (!CanCheat) return false;
             int needed = Mathf.Max(miner.Beams.Settings.UnlockAfterContracts,
-                Mathf.Max(miner.Precision.Spec.UnlockAfterContracts, miner.Pump.Settings.UnlockAfterContracts));
+                Mathf.Max(miner.Precision.Spec.UnlockAfterContracts, Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump).UnlockContracts(0)));
             needed = Mathf.Max(needed, HighestBuildingUnlock());
             needed = Mathf.Min(needed, miner.Elevator.Freight.Program.Contracts.Count);
             return SetCampaignStage(Mathf.Max(needed, miner.Elevator.Freight.CompletedContracts));

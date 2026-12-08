@@ -34,7 +34,6 @@ namespace PlanetHarvest.Mining
         private readonly List<Color> demolishColours = new List<Color>(64);
         private readonly List<bool> demolishHadBlock = new List<bool>(64);
         private MaterialPropertyBlock demolishBlock;
-        private System.Func<HarvestInventory, bool> pumpRemover;
 
         /// <summary>True while the demolish mode runs.</summary>
         public bool Demolishing => demolishing;
@@ -136,7 +135,6 @@ namespace PlanetHarvest.Mining
                 case DemolishKind.Module: return Modules && Modules.TryRemove(target.Id);
                 case DemolishKind.BeamNode: return line != null && target.Node < line.NodeCount && RemoveBeamNode(line, target.Node);
                 case DemolishKind.Robot: return RemoveRobot((RobotFleet)target.Fleet, target.Index, target.ExpectedCount);
-                case DemolishKind.Pump: return RemovePump();
                 default: return false;
             }
         }
@@ -155,11 +153,7 @@ namespace PlanetHarvest.Mining
             if (hitSomething)
             {
                 var collider = hit.collider;
-                if (Pump && collider.transform.IsChildOf(Pump.transform))
-                {
-                    if (Pump.Pump.Built) { kind = DemolishKind.Pump; root = Pump.transform; signature = 5; }
-                }
-                else if (BasePad && collider.transform.IsChildOf(BasePad.transform))
+                if (BasePad && collider.transform.IsChildOf(BasePad.transform))
                 {
                     kind = DemolishKind.Protected;
                     protectedKey = "teleport.basePad";
@@ -238,8 +232,6 @@ namespace PlanetHarvest.Mining
             {
                 case DemolishKind.Protected:
                     return DemolishRules.Protected(protectedKey);
-                case DemolishKind.Pump:
-                    return DemolishRules.ForPump(Pump.Settings.PumpPrice, Pump.Pump.Tank.Amount, room);
                 case DemolishKind.Building:
                 {
                     var standing = Buildings.Ledger.Find(building);
@@ -356,34 +348,6 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest) { Crew.RequestRobot("robot_remove", fleet, index, expectedCount); return true; }
             if (RobotCount(fleet) != expectedCount) { NoticeTo(RiderId, "place.gridChanged"); return false; }
             return RemoveRobot(fleet, index, Inventory, RiderId);
-        }
-
-        /// <summary>Local player: dismantles the water pump (a guest asks the host).</summary>
-        public bool RemovePump()
-        {
-            if (Crew.IsGuest) { Crew.Request("pump_remove", 0); return true; }
-            return RemovePump(Inventory, RiderId);
-        }
-
-        /// <summary>
-        /// Dismantles the water pump (host and solo): its price back, the tank into <paramref name="pack"/>, the rest into a
-        /// salvage capsule at the pump. The lake keeps what was drawn; every cubic metre of water stays booked.
-        /// </summary>
-        public bool RemovePump(HarvestInventory pack, int owner)
-        {
-            if (!Pump || !Pump.Pump.Built) { NoticeTo(owner, "place.gridChanged"); return false; }
-            pumpRemover ??= into =>
-            {
-                var tank = Pump.Pump.Tank;
-                if (tank.Amount > 0 && tank.TransferTo(into, MaterialId.Water) <= 0) return false;
-                if (tank.Amount > 0) return false;
-                Pump.Pump.Unbuild();
-                Elevator.Freight.Refund(Pump.Settings.PumpPrice);
-                return true;
-            };
-            Vector3 drop = planet.transform.InverseTransformPoint(Pump.transform.position);
-            var outcome = RemoveWithLoad(LoadOf(Pump.Pump.Tank), drop, pack, pumpRemover, out long toPack, out long toCapsule);
-            return ReportRemoval(outcome, owner, toPack, toCapsule, "pump.removed", "pump.removedLoad", null);
         }
     }
 }

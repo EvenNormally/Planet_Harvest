@@ -243,16 +243,14 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(game.Player.IsSwimming, name + ": swimming");
                 Assert.AreEqual(-.4f, height, .9f, name + ": floats at its own level");
             }
-            // The pump stands at the mountain lake and draws from it; the sea stays where it is meanwhile.
-            var pump = game.Miner.Pump;
-            Assert.AreEqual(0, pump.Basin, "the pump's intake reaches the mountain lake");
-            Assert.AreEqual(CoastWorldGenerator.MountainLakeName, field.Lakes[pump.Basin].Name);
+            // Water drawn from the mountain lake lowers the lake; the sea stays where it is meanwhile.
+            Assert.AreEqual(CoastWorldGenerator.MountainLakeName, field.Lakes[0].Name);
             int sea = field.SeaIndex;
             var seaPoint = (field.Lakes[sea].Direction);
             float seaBefore = field.LevelOf(sea);
             Vector3 seaProbe = planet.transform.TransformPoint(seaPoint * (seaBefore - 2));
             Assert.IsTrue(landscape.TryWaterDepth(seaProbe, out float seaDepthBefore));
-            pump.Pump.Reservoir.Restore(pump.Pump.Reservoir.Capacity / 4);
+            game.Miner.Water.DeveloperSetFill(0, .25);
             yield return new WaitForSeconds(.5f);
             Assert.Less(landscape.LakeSurface.localScale.x, 1, "the mountain lake sank");
             Assert.AreEqual(1, landscape.WaterBodies[sea].localScale.x, 1e-5f, "the sea surface did not move");
@@ -260,11 +258,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(seaDepthBefore, seaDepthAfter, 1e-4f, "the sea level is untouched by the lake's pump");
             Assert.AreEqual(seaBefore, field.LevelOf(sea));
             // The sea has its own fill: lowering it moves its surface and leaves the lake alone (#208).
-            landscape.Water.SetFill(sea, .9f);
+            game.Miner.Water.DeveloperSetFill(sea, .9);
             yield return new WaitForSeconds(2.5f);
             float lakeScale = landscape.LakeSurface.localScale.x;
             Assert.AreEqual(landscape.Water.Level(0) / field.LevelOf(0), lakeScale, 1e-4f, "the lake surface has settled at its own level");
-            landscape.Water.SetFill(sea, .8f);
+            game.Miner.Water.DeveloperSetFill(sea, .8);
             yield return new WaitForSeconds(2.5f);
             Assert.Less(landscape.WaterBodies[sea].localScale.x, 1, "the sea surface sank");
             Assert.IsTrue(landscape.TryWaterDepth(seaProbe, out float seaDepthLowered));

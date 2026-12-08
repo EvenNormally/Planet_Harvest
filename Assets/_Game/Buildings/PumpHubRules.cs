@@ -3,24 +3,16 @@ using System;
 namespace PlanetHarvest.Buildings
 {
     /// <summary>
-    /// Pump hub (plan §4): the pump's interval drops from its base (1.5 s, 40 m³/min) to 1.0 s (60 m³/min) with a hub of
-    /// level 1 and 0.6 s (100 m³/min) with level 2. Never slower than the base. The scene applies the result with
-    /// <c>PumpStation.ApplyPumpHub</c> whenever the highest hub level changes (build, upgrade, removal, load).
+    /// Pump hub (plan §4): every pump of the planet delivers 1.5 times its rate with a working hub of level 1 and 2.5
+    /// times with level 2 (the shore pump: 40 → 60 → 100 m³/min, the former intervals of 1.5 → 1.0 → 0.6 s). The
+    /// registry reads the level whenever a hub is built, upgraded, moved, paused or removed.
     /// </summary>
     public static class PumpHubRules
     {
-        private static readonly float[] Seconds = { 1.0f, 0.6f };
+        private static readonly float[] Factors = { 1.5f, 2.5f };
 
-        /// <summary>Pump interval for the highest hub level (-1 = no hub) and the pump's base interval.</summary>
-        public static float Interval(int hubLevel, float baseSeconds)
-        {
-            if (hubLevel < 0) return baseSeconds;
-            float hub = Seconds[Math.Min(hubLevel, Seconds.Length - 1)];
-            return Math.Min(baseSeconds, hub);
-        }
-
-        /// <summary>Pumped m³ per minute at an interval (one cubic metre per pump stroke).</summary>
-        public static float CubicMetresPerMinute(float intervalSeconds) => intervalSeconds > 0 ? 60f / intervalSeconds : 0;
+        /// <summary>Rate factor for the highest working hub level (-1 = no hub = 1).</summary>
+        public static float Factor(int hubLevel) => hubLevel < 0 ? 1 : Factors[Math.Min(hubLevel, Factors.Length - 1)];
 
         /// <summary>The hub level of a ledger: highest level of its pump hubs, -1 without one (paused hubs do not count).</summary>
         public static int LevelOf(BuildingLedger ledger)

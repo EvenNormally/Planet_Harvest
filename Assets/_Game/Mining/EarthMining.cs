@@ -171,8 +171,11 @@ namespace PlanetHarvest.Mining
         public global::PlanetHarvest.Construction.ModuleRegistry Modules { get; private set; }
         /// <summary>Island index, hangars and salvage drones of this world (plan §7). The host simulates, a guest shows.</summary>
         public global::PlanetHarvest.Drones.DroneFleet Drones { get; private set; }
-        public PumpStation Pump { get; private set; }
-        public bool AtPump { get; private set; }
+        /// <summary>
+        /// The finite water bodies of this world (mountain lake, further lakes, sea): what the pumps have drawn. Host
+        /// state, replicated to guests; the water lines follow it (<see cref="EarthLandscape.Water"/>).
+        /// </summary>
+        public WaterWorks Water { get; private set; }
         public bool AimingAtPlant { get; private set; }
         public EarthLandscape Landscape => landscape;
         private ExpeditionRules rules;
@@ -713,9 +716,7 @@ namespace PlanetHarvest.Mining
             landscape.transform.SetParent(planet.transform.parent, false);
             landscape.Populate(planet, view, Elevator.Models, Placement);
             Placement.Water = landscape.InLake;
-            Pump = new GameObject("Pumpstation").AddComponent<PumpStation>();
-            Pump.transform.SetParent(planet.transform.parent, false);
-            Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.Water, Placement, Elevator.Models);
+            Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
             player.Water = landscape.TryWaterDepth;
             // Construction modules (plan §6) before the buildings: their decks are ground for buildings, hoppers and masts
             // (Placement.BuildGround) and their volumes block buildings.
@@ -780,7 +781,6 @@ namespace PlanetHarvest.Mining
             if (Buildings) Destroy(Buildings.gameObject);
             if (Modules) Destroy(Modules.gameObject);
             if (capsuleView) Destroy(capsuleView.gameObject);
-            if (Pump) Destroy(Pump.gameObject);
             foreach (var ping in scanPings) if (ping) Destroy(ping.gameObject);
             if (bearingPing) Destroy(bearingPing.gameObject);
             if (landscape) Destroy(landscape.gameObject);
@@ -2542,7 +2542,6 @@ namespace PlanetHarvest.Mining
             AtTerminal = false;
             AimedRobot = -1;
             if (Buildings) Buildings.ClearAim();
-            AtPump = false;
             AimingAtPlant = false;
             AimedCapsule = -1;
             AimedMast = null;
@@ -2850,8 +2849,10 @@ namespace PlanetHarvest.Mining
                 Equipment.Strike();
                 return;
             }
+            // A plant in or behind the face of an aimed building (reeds under a shore pump) never takes E from the building.
+            bool aimsBuilding = hitSomething && Buildings && hit.collider.GetComponentInParent<BuildingMarker>();
             if (holdsTool && landscape.TryFindPlant(view.transform.position, view.transform.forward,
-                hitSomething ? hit.distance + .3f : toolReach, out var plant))
+                !hitSomething ? toolReach : aimsBuilding ? hit.distance - .05f : hit.distance + .3f, out var plant))
             {
                 AimingAtPlant = true;
                 // One plant per press with every tool (the continuous tools too).
@@ -2888,18 +2889,6 @@ namespace PlanetHarvest.Mining
                 if (hit.distance > InteractReach) return;
                 AtTerminal = true;
                 if (player.InteractPressed) SetMenu(FieldMenu.Shipping);
-                return;
-            }
-            if (hit.collider.TryGetComponent(out PumpStation pump))
-            {
-                if (hit.distance > InteractReach) return;
-                AtPump = true;
-                if (player.InteractPressed)
-                {
-                    if (Crew.IsGuest) Crew.Request("pump", 0);
-                    else Notify(pump.Use(Inventory));
-                    Equipment.Select(Equipment.Slot, Inventory);
-                }
                 return;
             }
             if (hit.collider.TryGetComponent(out Station.UpgradeBank bank))

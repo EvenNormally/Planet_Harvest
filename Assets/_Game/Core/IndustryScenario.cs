@@ -836,7 +836,7 @@ namespace PlanetHarvest.Core
             var water = miner.Elevator.WaterSettings;
             if (water)
             {
-                extracted[(int)MaterialId.Water] += WaterPump.Drawn(state.water, water.LakeCubicMetres * Unit);
+                extracted[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
                 extracted[(int)MaterialId.Biomass] += (state.plants != null ? state.plants.Length : 0) * (long)water.BiomassPerPlant * Unit;
             }
             var differences = new StringBuilder();

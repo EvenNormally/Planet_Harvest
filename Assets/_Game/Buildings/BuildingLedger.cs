@@ -332,7 +332,7 @@ namespace PlanetHarvest.Buildings
             int deckLevel)
         {
             var entry = BuildingCatalog.Get(kind) ?? throw new ArgumentOutOfRangeException(nameof(kind));
-            var content = entry.HasStorage ? new HarvestInventory(entry.StorageVolume(0)) : null;
+            var content = NewContent(entry, 0);
             var building = new Building(NextId++, kind, content)
             {
                 Address = address, Foot = foot, Foundation = foundation, Baseline = baseline, OnDeck = onDeck,
@@ -341,6 +341,14 @@ namespace PlanetHarvest.Buildings
             buildings.Add(building);
             Revision++;
             return building;
+        }
+
+        /// <summary>Empty content of an entry at a level: null without storage, water only for pumps and ball tanks.</summary>
+        private static HarvestInventory NewContent(BuildingEntry entry, int level)
+        {
+            if (!entry.HasStorage) return null;
+            return PumpRules.HoldsWater(entry.Kind) ? new HarvestInventory(entry.StorageVolume(level), MaterialId.Water)
+                : new HarvestInventory(entry.StorageVolume(level));
         }
 
         internal bool Remove(int id)
@@ -442,10 +450,9 @@ namespace PlanetHarvest.Buildings
                 {
                     var kind = (BuildingKind)saved.kind;
                     var entry = BuildingCatalog.Get(kind);
-                    HarvestInventory content = null;
-                    if (entry.HasStorage)
+                    HarvestInventory content = NewContent(entry, saved.level);
+                    if (content != null)
                     {
-                        content = new HarvestInventory(entry.StorageVolume(saved.level));
                         if (saved.content != null)
                             for (int m = 1; m < saved.content.Length; m++)
                                 if (saved.content[m] > 0) content.TryAdd((MaterialId)m, saved.content[m]);
@@ -518,7 +525,8 @@ namespace PlanetHarvest.Buildings
         /// exit then use the old geometry), a link only on sorters, a deck level in the module range only on buildings on a
         /// deck, no overlapping building volumes (the same cells in different storeys are fine, see
         /// <see cref="BuildVolumes"/>) and no building in another's kept-free cells at any height, content only on storage
-        /// kinds with the slot count, never negative, only materials of the freight program (null: any resource) and within
+        /// kinds with the slot count, never negative, only materials of the freight program (null: any resource; pumps and
+        /// ball tanks: water only) and within
         /// the level's capacity, and the type limits (their highest value). Null and empty are valid. Whether a deck carries
         /// a building is checked against the modules by <c>ExpeditionSnapshot.ValidateBuildState</c>.
         /// </summary>
@@ -608,6 +616,7 @@ namespace PlanetHarvest.Buildings
             {
                 long amount = b.content[m];
                 bool allowed = program != null ? program.Contains((MaterialId)m) : HarvestInventory.IsResource((MaterialId)m);
+                if (PumpRules.HoldsWater(entry.Kind)) allowed &= (MaterialId)m == MaterialId.Water;
                 if (amount < 0 || (amount > 0 && !allowed) || amount > capacity - total)
                 { error = $"building {b.id} has an invalid content"; return false; }
                 total += amount;

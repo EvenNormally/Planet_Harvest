@@ -1,4 +1,3 @@
-using System.IO;
 using NUnit.Framework;
 using PlanetHarvest.Core;
 using PlanetHarvest.Logistics;
@@ -11,52 +10,6 @@ namespace PlanetHarvest.Tests
     public class WaterTests
     {
         private const long Unit = HarvestInventory.CubicMetre;
-
-        [Test]
-        public void ReservoirIsFiniteAndPumpConservesWater()
-        {
-            var lake = new WaterReservoir(5);
-            var pump = new WaterPump(lake, 3, 1);
-            pump.Advance(10);
-            Assert.AreEqual(0, pump.Tank.Amount, "A pump that is not built does nothing.");
-            pump.Build();
-            pump.Toggle();
-            Assert.AreEqual(PumpState.Pumping, pump.State);
-            pump.Advance(2.5f);
-            Assert.AreEqual(2 * Unit, pump.Tank.Amount);
-            pump.Advance(10);
-            Assert.AreEqual(PumpState.Full, pump.State);
-            Assert.AreEqual(3 * Unit, pump.Tank.Amount);
-            var pack = new HarvestInventory(10 * Unit);
-            Assert.AreEqual(3 * Unit, pump.Tank.TransferTo(pack, MaterialId.Water));
-            pump.Advance(10);
-            Assert.AreEqual(PumpState.Dry, pump.State);
-            Assert.AreEqual(0, lake.Remaining);
-            Assert.AreEqual(lake.Capacity, pack.Amount + pump.Tank.Amount, "Nothing is created or lost.");
-            Assert.AreEqual(0, lake.Draw(Unit));
-        }
-
-        [Test]
-        public void PumpSnapshotRoundtripAndValidation()
-        {
-            var pump = new WaterPump(new WaterReservoir(20), 10, 1.5f);
-            pump.Build();
-            pump.Toggle();
-            pump.Advance(4);
-            var state = JsonUtility.FromJson<WaterSnapshot>(JsonUtility.ToJson(pump.Capture()));
-            WaterPump.Validate(state, 20 * Unit, 10 * Unit, 1.5f);
-            var copy = new WaterPump(new WaterReservoir(20), 10, 1.5f);
-            copy.Restore(state);
-            Assert.AreEqual(pump.Tank.Amount, copy.Tank.Amount);
-            Assert.AreEqual(pump.Reservoir.Remaining, copy.Reservoir.Remaining);
-            Assert.AreEqual(PumpState.Pumping, copy.State);
-            Assert.AreEqual(pump.Reservoir.Drawn, WaterPump.Drawn(state, 20 * Unit));
-            copy.Restore(null);
-            Assert.IsFalse(copy.Built);
-            Assert.AreEqual(copy.Reservoir.Capacity, copy.Reservoir.Remaining);
-            state.tank = 11 * Unit;
-            Assert.Throws<InvalidDataException>(() => WaterPump.Validate(state, 20 * Unit, 10 * Unit, 1.5f));
-        }
 
         [Test]
         public void WaterIsDeliveredButDoesNotCountAsSolidPlanet()

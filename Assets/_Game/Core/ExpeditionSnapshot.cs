@@ -131,8 +131,16 @@ namespace PlanetHarvest.Core
         public FreightSnapshot freight;
         /// <summary>Tractor-beam chain. Absent before version 3, which means no chain.</summary>
         public BeamNetworkSnapshot logistics;
-        /// <summary>Lake and pump; absent before version 4, which means a full lake and no pump.</summary>
+        /// <summary>
+        /// Versions 4–21 only: the mountain lake and its one pump. Version 22 converts it (<see cref="Upgrade(FreightProgram, UpgradeCatalog, long)"/>)
+        /// and leaves it empty; nothing reads it afterwards.
+        /// </summary>
         public WaterSnapshot water;
+        /// <summary>
+        /// Version 22: volume drawn from every water body (mountain lake, further lakes, sea). Absent = untouched water.
+        /// Pump tanks are building content (<see cref="buildings"/>).
+        /// </summary>
+        public WaterWorksSnapshot waterWorks;
         /// <summary>Keys of harvested plants; absent before version 4.</summary>
         public Vector3Int[] plants;
         /// <summary>Orbit phase of the hub station (0..1); absent before version 6.</summary>
@@ -200,7 +208,9 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 21;
+        public const int CurrentVersion = 22;
+        /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
+        public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
         /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
         public const int WorkshopGrantContracts = 2;
@@ -287,7 +297,13 @@ namespace PlanetHarvest.Core
         /// Migrates older save layouts in place to <see cref="CurrentVersion"/>. <paramref name="upgrades"/> is the bank
         /// catalog of the running game (backpack sizes for the version 17 step); null uses the shipped version 17 table.
         /// </summary>
-        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades)
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades) => Upgrade(program, upgrades, LegacyLakeVolume);
+
+        /// <summary>
+        /// As above; <paramref name="lakeVolume"/> is the mountain lake's volume (cm³) of the running game, which the
+        /// version 22 step needs to turn the lake's saved rest into the drawn volume.
+        /// </summary>
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades, long lakeVolume)
         {
             if (version == 1)
             {
@@ -534,6 +550,21 @@ namespace PlanetHarvest.Core
                 fleet = precision = sweepers = null;
                 version = 21;
             }
+            if (version == 21)
+            {
+                // Pumps are grid buildings and every water body has a reservoir (ENTSCHEIDUNGEN.md #208, #209). The one
+                // pump of older saves stood on a fixed site that is no building address: it is refunded, and what its tank
+                // held counts as never drawn (it flows back into the lake), so the material balance stays exact.
+                if (water != null && water.reservoirRemaining >= 0)
+                {
+                    long rest = Math.Min(lakeVolume, water.reservoirRemaining + Math.Max(0, water.tank));
+                    waterWorks = new WaterWorksSnapshot { drawn = new[] { Math.Max(0, lakeVolume - rest) } };
+                    if (water.pump != PumpState.NotBuilt && freight != null)
+                        freight.credits += Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump).Price(0);
+                }
+                water = null;
+                version = 22;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -560,7 +591,6 @@ namespace PlanetHarvest.Core
             var upgrades = rules.Upgrades;
             var beams = rules.Beams;
             var robots = rules.Robots;
-            long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
             if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
                 throw new LocalizedException("save.prototypeWorld", "Spielstand der Prototyp-Welt.");
             // Saves of another (older) base world keep their file; the menu shows why they do not load.
@@ -589,7 +619,7 @@ namespace PlanetHarvest.Core
             Machines.MiningRobot.ValidateFleet(precision, Machines.RobotCatalog.From(robots), grid);
             Machines.MiningRobot.ValidateFleet(sweepers, Machines.RobotCatalog.Sweeper, grid);
             Machines.MiningRobot.ValidateZones(fleet, precision, sweepers);
-            WaterPump.Validate(water, lake, rules.Water.TankCubicMetres * HarvestInventory.CubicMetre, rules.Water.PumpSeconds);
+            WaterWorks.Validate(waterWorks, rules.WaterCapacities(moon.Earth));
             ValidateBuildState(moon.Data.Radius, program, full);
             plants ??= Array.Empty<Vector3Int>();
             if (plants.Length > 0)
@@ -648,8 +678,8 @@ namespace PlanetHarvest.Core
                 quantities[(int)moon.Data.OriginalMaterial(cell)] += HarvestInventory.CubicMetre;
             }
             if (!full || developer) return;
-            // Extracted per material: mined cells, water drawn from the lake, harvested plants.
-            quantities[(int)MaterialId.Water] += WaterPump.Drawn(water, lake);
+            // Extracted per material: mined cells, water drawn from the lakes and the sea, harvested plants.
+            quantities[(int)MaterialId.Water] += WaterWorks.Drawn(waterWorks);
             quantities[(int)MaterialId.Biomass] += plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre;
             ValidateBalance(program, quantities);
         }
@@ -739,8 +769,8 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Volume of a material booked in this state: backpacks, containers, deliveries, cabin, beam chains, robots (every
-        /// fleet), vehicle holds, salvage capsules, building stores, drone buffers and the water tank (one line per
-        /// container of the material balance).
+        /// fleet), vehicle holds, salvage capsules, building stores (pump tanks and ball tanks among them) and drone
+        /// buffers (one line per container of the material balance).
         /// </summary>
         public long Booked(MaterialId material)
         {
@@ -750,8 +780,7 @@ namespace PlanetHarvest.Core
                 + BeamNetwork.Holding(logistics, material) + Machines.MiningRobot.Holding(fleet, material)
                 + Machines.MiningRobot.Holding(precision, material) + Machines.MiningRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
                 + SalvageCapsules.Holding(capsules, material) + Buildings.BuildingLedger.Holding(buildings, material)
-                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material)
-                + (material == MaterialId.Water ? water?.tank ?? 0 : 0);
+                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
         }
 
         private static long At(long[] values, int index) => values != null && index >= 0 && index < values.Length ? values[index] : 0;

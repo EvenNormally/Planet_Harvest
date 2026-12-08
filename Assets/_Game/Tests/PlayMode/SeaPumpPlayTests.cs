@@ -1,5 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
+using PlanetHarvest.Buildings;
+using PlanetHarvest.Core;
 using PlanetHarvest.Planets;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -10,7 +12,7 @@ namespace PlanetHarvest.Tests
     public class SeaPumpPlayTests
     {
         /// <summary>Sets the remaining share of a water body (the scene shows it within a few seconds).</summary>
-        private static void SetFill(GameDriver game, int body, float fill) => game.Miner.Landscape.Water.SetFill(body, fill);
+        private static void SetFill(GameDriver game, int body, float fill) => game.Miner.Water.DeveloperSetFill(body, fill);
 
         /// <summary>A direction of a body whose original ground lies between two depths below its full level.</summary>
         private static Vector3 Spot(EarthPlanetField field, int body, float minDepth, float maxDepth)
@@ -98,6 +100,125 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(game.Player.IsSwimming, "swims in the lowered sea");
             Assert.AreEqual(-.4f, height, .9f, "floats at the lowered surface, not at the old sea level");
             Assert.IsFalse(game.Player.IsGrounded);
+        }
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Sea02_AFloatingPumpRidesTheSinkingSeaToItsBedAndAShorePumpFallsDryAboveItsIntake()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var developer = game.Miner.GetComponent<DeveloperMode>();
+            Assert.IsTrue(developer.ApplyPreset("end"), "the end preset unlocks the floating pump");
+            Assert.IsTrue(developer.SetCredits(1000000));
+            yield return null;
+            var miner = game.Miner;
+            var registry = miner.Buildings;
+            var planet = miner.Planet.transform;
+            var levels = miner.Landscape.Water;
+            int sea = miner.Planet.Earth.SeaIndex;
+
+            yield return PumpDriver.Place(game, BuildingKind.ShorePump, sea);
+            int shoreId = PumpDriver.Built;
+            Assert.Greater(shoreId, 0, $"a shore pump at the sea: {PumpDriver.Refused}");
+            var shoreSpot = registry.IntakeOf(shoreId);
+            Assert.AreEqual(sea, shoreSpot.Body);
+            Assert.Greater(shoreSpot.FloorFill, 0, "six metres of lift do not reach the bed of the sea");
+
+            yield return PumpDriver.Place(game, BuildingKind.FloatPump, sea, 3);
+            int floatId = PumpDriver.Built;
+            Assert.Greater(floatId, 0, $"a floating pump on the sea: {PumpDriver.Refused}");
+            var floating = registry.Ledger.Find(floatId);
+            var root = registry.RootOf(floatId);
+            float Height() => planet.InverseTransformPoint(root.position).magnitude;
+            yield return new WaitForSeconds(1);
+            float bed = Height() - (levels.Shown(sea) - PumpRules.FloatDraft - Height());
+            Assert.AreEqual(levels.Shown(sea) - PumpRules.FloatDraft, Height(), .5f, "rides on the full water line");
+            long drawn = miner.Water.Drawn(sea);
+            yield return new WaitForSeconds(3);
+            Assert.Greater(miner.Water.Drawn(sea), drawn, "both pumps draw from the sea");
+            Assert.AreEqual(PumpStatus.Pumping, registry.PumpStatusOf(floatId));
+            Assert.Greater(floating.Content.Amount, 0);
+
+            // Half empty: the floating pump sank with the line; the shore pump still reaches or not, by its own floor.
+            float full = Height();
+            SetFill(game, sea, .5f);
+            yield return new WaitForSeconds(4);
+            Assert.Less(Height(), full - .5f, "the floating pump sank with the sea");
+            Assert.AreEqual(Mathf.Max(levels.Shown(sea) - PumpRules.FloatDraft, Height()), Height(), .5f, "still on the line");
+
+            // Below the shore pump's floor: it falls dry, the floating pump goes on.
+            SetFill(game, sea, shoreSpot.FloorFill * .5f);
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual(PumpStatus.OutOfReach, registry.PumpStatusOf(shoreId), "the line is below the shore pump's intake");
+            long shoreTank = registry.Ledger.Find(shoreId).Content.Amount;
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual(shoreTank, registry.Ledger.Find(shoreId).Content.Amount, "a dry pump draws nothing");
+
+            // Empty: it stands on the bed, where its saved foot is.
+            SetFill(game, sea, 0);
+            yield return new WaitForSeconds(5);
+            Assert.AreEqual(PumpStatus.Empty, registry.PumpStatusOf(floatId));
+            float low = Height();
+            Assert.Less(low, full - 2, "it came down with the sea");
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual(low, Height(), .02f, "and rests on the bed");
+            TestContext.WriteLine($"floating pump: {full - miner.Planet.Earth.Radius:F1} m → {low - miner.Planet.Earth.Radius:F1} m; shore pump floor fill {shoreSpot.FloorFill:P0}");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Sea03_AGuestReceivesThePumpAndTheFallingWaterOfTheHost()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var developer = game.Miner.GetComponent<DeveloperMode>();
+            Assert.IsTrue(developer.ApplyPreset("mid"));
+            yield return null;
+            var miner = game.Miner;
+            var crew = miner.Crew;
+            yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
+            int id = PumpDriver.Built;
+            Assert.Greater(id, 0, $"a shore pump at the mountain lake: {PumpDriver.Refused}");
+            yield return new WaitForSeconds(2);
+            Assert.Greater(miner.Water.Drawn(0), 0);
+
+            var link = new CrewConnection();
+            var seen = new System.Collections.Generic.List<long>();
+            bool pumpSeen = false;
+            var pattern = new System.Text.RegularExpressions.Regex("\"waterWorks\":\\{\"drawn\":\\[(\\d+)");
+            try
+            {
+                crew.Host();
+                string hello = "{\"kind\":\"hello\",\"world\":\"" + miner.Planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") +
+                    "\",\"version\":" + ExpeditionSnapshot.CurrentVersion + "}";
+                link.Opened += () => link.Send(hello);
+                link.Received += json =>
+                {
+                    var match = pattern.Match(json);
+                    if (match.Success) seen.Add(long.Parse(match.Groups[1].Value));
+                    pumpSeen |= json.Contains("\"kind\":" + (int)BuildingKind.ShorePump);
+                };
+                link.Join("127.0.0.1", ExpeditionCrew.Port, Time.unscaledTime);
+                for (float limit = Time.realtimeSinceStartup + 30; !crew.Paired && Time.realtimeSinceStartup < limit;)
+                {
+                    link.Tick(Time.unscaledTime);
+                    yield return null;
+                }
+                Assert.IsTrue(crew.Paired, crew.Status);
+                for (float limit = Time.realtimeSinceStartup + 8; Time.realtimeSinceStartup < limit;)
+                {
+                    link.Tick(Time.unscaledTime);
+                    yield return null;
+                }
+                Assert.IsTrue(pumpSeen, "the guest was told about the pump building");
+                Assert.GreaterOrEqual(seen.Count, 2, "the drawn volume is part of the snapshot and of the updates");
+                Assert.Greater(seen[0], 0);
+                Assert.Greater(seen[seen.Count - 1], seen[0], "the guest sees the lake fall while the host pumps");
+                Assert.LessOrEqual(seen[seen.Count - 1], miner.Water.Drawn(0));
+            }
+            finally
+            {
+                link.Dispose();
+                if (miner && miner.Crew) miner.Crew.StopSession();
+            }
         }
     }
 }

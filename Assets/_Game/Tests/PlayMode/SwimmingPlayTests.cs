@@ -148,8 +148,7 @@ namespace PlanetHarvest.Tests
         {
             using var game = new GameDriver();
             yield return game.Load();
-            var pump = game.Miner.Pump.Pump;
-            pump.Reservoir.Restore(pump.Reservoir.Capacity / 2);
+            game.Miner.Water.DeveloperSetFill(0, .5);
             yield return new WaitForSeconds(.5f);
             var surface = game.Miner.Landscape.LakeSurface;
             yield return IntoLake(game, 0, 1);

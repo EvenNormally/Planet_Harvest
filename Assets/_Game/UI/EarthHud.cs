@@ -419,7 +419,7 @@ namespace PlanetHarvest.UI
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
                 mining.Equipment.Upgrades.Revision,
                 AimSignature(mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
-                    : mining.AtPump ? -100000 - mining.Pump.Pump.Revision : mining.AimingAtPlant ? -3 : -1), Localization.Revision, place,
+                    : mining.AimingAtPlant ? -3 : -1), Localization.Revision, place,
                 ToolSignature(), InputHints.Revision);
             if (initialized && last.Equals(state)) return;
             last = state;
@@ -466,13 +466,6 @@ namespace PlanetHarvest.UI
             if (mining.AtLift != 0) return Localization.Text(mining.AtLift == 1 ? "hint.liftToRim" : "hint.liftToDeck");
             if (last.shop) return Localization.Text("hint.openBank");
             if (mining.AimingAtPlant) return Localization.Text(pack.Free < unit ? "hint.packFull" : "hint.harvestPlant");
-            if (mining.AtPump)
-            {
-                var pump = mining.Pump.Pump;
-                return !pump.Built ? Localization.Format("hint.buildPump", mining.Pump.Settings.PumpPrice)
-                    : pump.Tank.Amount > 0 ? Localization.Format("hint.takeWater", pump.Tank.Amount / unit)
-                    : pump.State == Logistics.PumpState.Dry ? Localization.Text("hint.lakeEmpty") : Localization.Text("hint.pumpToggle");
-            }
             if (mining.AtHopper)
             {
                 var line = mining.AimedHopper;
@@ -892,6 +885,8 @@ namespace PlanetHarvest.UI
                     text.Append("  ·  ").Append(Localization.Format("aim.sorterWaiting", aimed.Stored / unit, aimed.Waiting.Name()));
             }
             else if (aimed.Capacity > 0) text.Append("  ·  ").Append(Localization.Format("aim.stored", aimed.Stored / unit, aimed.Capacity / unit));
+            if (aimed.IsPump)
+                text.Append('\n').Append(Localization.Format(PumpKey(aimed.Pump), Mathf.RoundToInt(aimed.PumpRate), aimed.BodyRemaining / unit));
             if (aimed.Kind == Buildings.BuildingKind.Sorter && aimed.Link == 0) text.Append("  ·  ").Append(Localization.Text("aim.sorterUncoupled"));
             if (aimed.Kind == Buildings.BuildingKind.Hangar && mining.Drones != null)
             {
@@ -917,6 +912,20 @@ namespace PlanetHarvest.UI
             return text.ToString();
         }
 
+        /// <summary>Status line of a pump: {0} = rate in m³/min, {1} = m³ left in its water body.</summary>
+        private static string PumpKey(Buildings.PumpStatus status)
+        {
+            switch (status)
+            {
+                case Buildings.PumpStatus.Pumping: return "pump.status.pumping";
+                case Buildings.PumpStatus.Full: return "pump.status.full";
+                case Buildings.PumpStatus.OutOfReach: return "pump.status.outOfReach";
+                case Buildings.PumpStatus.Empty: return "pump.status.empty";
+                case Buildings.PumpStatus.NoWater: return "pump.status.noWater";
+                default: return "pump.status.paused";
+            }
+        }
+
         /// <summary>
         /// Signature of what the action hint describes: the machine part of the old HUD plus the aimed building (level, lamp,
         /// support, store, coupling; hangars once a second, workshops with their open orders), capsule, robot and mast.
@@ -939,6 +948,7 @@ namespace PlanetHarvest.UI
                     hash = hash * 31 + Mathf.RoundToInt(aimed.SupportShare * 100);
                     hash = hash * 31 + (aimed.SwitchedOff ? 1 : 0) + (aimed.Moving ? 2 : 0) + (aimed.Paused ? 4 : 0);
                     hash = hash * 31 + (int)(aimed.Stored / unit);
+                    if (aimed.IsPump) hash = (hash * 31 + (int)aimed.Pump) * 31 + (int)(aimed.BodyRemaining / unit) + Mathf.RoundToInt(aimed.PumpRate) * 7;
                     hash = hash * 31 + aimed.Link;
                     hash = hash * 31 + (int)aimed.Waiting;
                     if (aimed.Kind == Buildings.BuildingKind.Hangar) hash = hash * 31 + (int)Time.unscaledTime;

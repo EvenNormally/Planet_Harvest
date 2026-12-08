@@ -36,6 +36,12 @@ namespace PlanetHarvest.Buildings
         public int Link;
         /// <summary>Localization key of what E does here (<c>building.use.&lt;id&gt;</c>), or <c>building.paused</c>.</summary>
         public string UseKey;
+        /// <summary>Pumps: what the pump does now, and its rate with the pump hub (m³ per minute). Else default.</summary>
+        public bool IsPump;
+        public PumpStatus Pump;
+        public float PumpRate;
+        /// <summary>Pumps: remaining volume of the body it draws from (cm³); 0 without one.</summary>
+        public long BodyRemaining;
         public bool Valid => Id > 0;
     }
 
@@ -86,7 +92,25 @@ namespace PlanetHarvest.Buildings
             public readonly SurveyFinds Finds = new SurveyFinds();
         }
 
+        /// <summary>A pump's place seen from the water: what its intake reaches (recomputed when it moves) and its stroke fraction.</summary>
+        private sealed class PumpSlot
+        {
+            public int Id;
+            public BuildingKind Kind;
+            public GridAddress Address;
+            public float Foot = float.NaN;
+            public WaterIntakeSpot Spot;
+            public double Carry;
+            public PumpStatus Status = PumpStatus.Paused;
+            /// <summary>0..1: how hard the pump works right now (moved share of the last steps; animation and sound).</summary>
+            public float Effort;
+        }
+
         private readonly List<View> views = new List<View>(16);
+        private readonly List<PumpSlot> pumps = new List<PumpSlot>(8);
+        private readonly List<WaterSource> waterSources = new List<WaterSource>(8);
+        private int shownWater = -1, hubLevel = -1;
+        private int shownFloat = -1;
         private readonly List<BuildingEndpoint> endpoints = new List<BuildingEndpoint>(8);
         private readonly List<BufferSource> sources = new List<BufferSource>(8);
         private readonly List<SurveySlot> surveys = new List<SurveySlot>(2);
@@ -142,6 +166,10 @@ namespace PlanetHarvest.Buildings
         /// <summary>Id of the depot whose list was asked for last (0 = none).</summary>
         public int OpenedDepot { get; private set; }
 
+        /// <summary>Highest working pump hub level (-1 = none): every pump's rate factor (<see cref="PumpHubRules.Factor"/>).</summary>
+        public int HubLevel => hubLevel;
+        private WaterWorks Works => miner.Water;
+        private Planets.WaterLevels Levels => miner.Landscape ? miner.Landscape.Water : null;
         private EarthFreight Wallet => miner.Elevator.Freight;
         private BuildSites Sites => miner.Sites;
         /// <summary>Standing construction modules (decks, volumes, sites they keep), or null without the module registry.</summary>
@@ -177,6 +205,7 @@ namespace PlanetHarvest.Buildings
             {
                 foreach (var endpoint in endpoints) miner.Beams.UnregisterEndpoint(endpoint);
                 foreach (var source in sources) miner.Beams.UnregisterSource(source);
+                foreach (var source in waterSources) miner.Beams.UnregisterSource(source);
             }
             foreach (var view in views) DestroyView(view);
             views.Clear();
@@ -236,6 +265,8 @@ namespace PlanetHarvest.Buildings
             AnimateLowering();
             UpdateLamps();
             StepSurvey();
+            if (hubDirty) ApplyHub();
+            StepPumps(Time.deltaTime);
             if (!Guest && Time.time >= nextCoupling)
             {
                 nextCoupling = Time.time + CouplingInterval;
@@ -288,6 +319,13 @@ namespace PlanetHarvest.Buildings
                 var building = Ledger.Find(view.Id);
                 if (building == null) continue;
                 var lamp = LampOf(building);
+                // Pumps: amber while the tank is full, red when the water is gone or out of reach.
+                if (lamp == BuildingLamp.Works && PumpRules.IsPump(building.Kind))
+                {
+                    var status = PumpStatusOf(building.Id);
+                    lamp = status == PumpStatus.Pumping ? BuildingLamp.Works : status == PumpStatus.Full ? BuildingLamp.AtRisk
+                        : BuildingLamp.Stopped;
+                }
                 if (lamp == view.Lamp) continue;
                 view.Lamp = lamp;
                 BuildingModels.SetLamp(view.Points.Lamp, lamp, lampBlock);
@@ -309,7 +347,143 @@ namespace PlanetHarvest.Buildings
         private void ApplyHub()
         {
             hubDirty = false;
-            if (miner.Pump) miner.Pump.ApplyPumpHub(PumpHubRules.LevelOf(Ledger));
+            hubLevel = PumpHubRules.LevelOf(Ledger);
+        }
+
+        /// <summary>
+        /// The pumps (host: draws water into the tanks and hands it on to ball tanks; everyone: status, water lines and
+        /// the floating pumps riding on them). No allocation.
+        /// </summary>
+        private void StepPumps(float seconds)
+        {
+            var works = Works;
+            if (works == null) return;
+            bool host = !Guest;
+            for (int i = 0; i < pumps.Count; i++)
+            {
+                var slot = pumps[i];
+                var building = Ledger.Find(slot.Id);
+                if (building == null) continue;
+                long moved = 0;
+                double rate = PumpRules.Rate(building.Kind, building.Level, hubLevel);
+                if (host && !building.Paused && slot.Spot.Found)
+                    moved = PumpRules.Advance(works, slot.Spot.Body, slot.Spot.FloorFill, building.Content, rate, seconds, ref slot.Carry);
+                slot.Status = PumpRules.StatusOf(building, works, slot.Spot);
+                // Effort: the host knows what moved; a guest reads the status (a full tank that drains keeps pumping).
+                float target = host ? (rate * seconds > 0 ? Mathf.Clamp01((float)(moved / (rate * seconds))) : 0)
+                    : slot.Status == PumpStatus.Pumping ? 1 : 0;
+                slot.Effort = Mathf.MoveTowards(slot.Effort, target, seconds * (target > slot.Effort ? 1 / 1.2f : 1 / 2.5f));
+                if (host && building.Content.Amount > 0 && !building.Moving && building.Support != SupportState.Lost) HandOver(building, i);
+            }
+            if (works.Revision != shownWater) SyncWaterLines();
+            var levels = Levels;
+            if (levels != null && levels.ShownRevision != shownFloat)
+            {
+                shownFloat = levels.ShownRevision;
+                FloatViews(levels);
+            }
+        }
+
+        /// <summary>Host: a pump's tank into the nearest working ball tank with room within its hand-over range.</summary>
+        private void HandOver(Building pump, int slotIndex)
+        {
+            var from = ViewOf(pump.Id);
+            if (from == null) return;
+            Vector3 outlet = PointOrTop(from, from.Points.PortOut);
+            float best = PumpRules.HandoverRangeOf(pump.Kind);
+            Building target = null;
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var tank = Ledger[i];
+                if (tank.Kind != BuildingKind.BallTank || tank.Paused || tank.Content.FreeFor(MaterialId.Water) <= 0) continue;
+                var view = ViewOf(tank.Id);
+                if (view == null) continue;
+                float distance = Vector3.Distance(outlet, PointOrTop(view, view.Points.PortIn));
+                if (distance > best) continue;
+                best = distance;
+                target = tank;
+            }
+            if (target != null) PumpRules.Handover(pump.Content, target.Content);
+        }
+
+        /// <summary>The water lines follow the reservoirs (rules at once, the picture smoothly; <c>WaterLevels</c>).</summary>
+        private void SyncWaterLines()
+        {
+            var works = Works;
+            var levels = Levels;
+            if (works == null || levels == null) return;
+            shownWater = works.Revision;
+            for (int body = 0; body < works.Count && body < levels.Count; body++) levels.SetFill(body, (float)works.Fill(body));
+        }
+
+        /// <summary>Applies the reservoirs to the water lines now (after loading and joining, before the first frame).</summary>
+        public void RefreshWater() => SyncWaterLines();
+
+        /// <summary>Floating buildings ride on the shown water line and settle on the bed when it is gone.</summary>
+        private void FloatViews(Planets.WaterLevels levels)
+        {
+            Matrix4x4 matrix = PlanetToWorld;
+            for (int i = 0; i < views.Count; i++)
+            {
+                var view = views[i];
+                if (!PumpRules.Floats(view.Kind) || !view.Root) continue;
+                var building = Ledger.Find(view.Id);
+                if (building == null || !BuildRules.TryPose(building, Sites, matrix, out Pose pose)) continue;
+                Vector2 size = BuildingModels.Size(view.Kind);
+                view.Target = FloatPosition(building, pose, levels) + pose.rotation * Vector3.forward * (size.y * .5f);
+                view.Root.position = view.Target;
+            }
+        }
+
+        /// <summary>Footprint centre of a floating building on the shown water line (its bed pose lifted along its up).</summary>
+        private Vector3 FloatPosition(Building building, Pose bedPose, Planets.WaterLevels levels)
+        {
+            var slot = SlotOf(building.Id);
+            if (levels == null || slot == null || !slot.Spot.Found || levels.Empty(slot.Spot.Body)) return bedPose.position;
+            float footRadius = planet.transform.InverseTransformPoint(bedPose.position).magnitude;
+            return bedPose.position + bedPose.rotation * Vector3.up * PumpRules.FloatLift(levels.Shown(slot.Spot.Body), footRadius);
+        }
+
+        private PumpSlot SlotOf(int id)
+        {
+            for (int i = 0; i < pumps.Count; i++) if (pumps[i].Id == id) return pumps[i];
+            return null;
+        }
+
+        /// <summary>What pump <paramref name="id"/> does now (Paused for unknown ids and other kinds).</summary>
+        public PumpStatus PumpStatusOf(int id) => SlotOf(id)?.Status ?? PumpStatus.Paused;
+
+        /// <summary>0..1: how hard pump <paramref name="id"/> works right now (animation, sound).</summary>
+        public float PumpEffort(int id) => SlotOf(id)?.Effort ?? 0;
+
+        /// <summary>What the intake of pump <paramref name="id"/> reaches (Body -1 for unknown ids).</summary>
+        public WaterIntakeSpot IntakeOf(int id) => SlotOf(id)?.Spot ?? new WaterIntakeSpot { Body = -1 };
+
+        /// <summary>Recomputes the intakes of the pumps that are new or stand somewhere else (layout changes only).</summary>
+        private void SyncPumps()
+        {
+            for (int i = pumps.Count - 1; i >= 0; i--)
+                if (Ledger.Find(pumps[i].Id) == null) pumps.RemoveAt(i);
+            var levels = Levels;
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var building = Ledger[i];
+                if (!PumpRules.IsPump(building.Kind)) continue;
+                var slot = SlotOf(building.Id);
+                if (slot == null)
+                {
+                    slot = new PumpSlot { Id = building.Id, Kind = building.Kind };
+                    pumps.Add(slot);
+                }
+                if (slot.Address == building.Address && slot.Foot == building.Foot) continue;
+                slot.Address = building.Address;
+                slot.Foot = building.Foot;
+                slot.Carry = 0;
+                slot.Spot = new WaterIntakeSpot { Body = -1 };
+                if (levels == null || !Sites.TryGet(building.Address.Site, out var site)) continue;
+                slot.Spot = WaterIntake.Probe(levels, SurfaceGrid.Centre(site, building.Address, building.Cells, building.Foot),
+                    PumpRules.Reach(building.Kind), PumpRules.Lift(building.Kind));
+            }
         }
 
         private void ApplyDepot()
@@ -401,6 +575,7 @@ namespace PlanetHarvest.Buildings
                 DestroyView(views[i]);
                 views.RemoveAt(i);
             }
+            SyncPumps();
             SyncEndpoints();
             SyncSurveys();
             SyncWatch(matrix);
@@ -457,7 +632,8 @@ namespace PlanetHarvest.Buildings
             }
             view.Root.gameObject.SetActive(true);
             Vector2 size = BuildingModels.Size(building.Kind);
-            view.Target = pose.position + pose.rotation * Vector3.forward * (size.y * .5f);
+            Vector3 centre = PumpRules.Floats(building.Kind) ? FloatPosition(building, pose, Levels) : pose.position;
+            view.Target = centre + pose.rotation * Vector3.forward * (size.y * .5f);
             // The old and the new place: grass does not grow through a hall floor and returns where a building left.
             RefreshGrass(view.Root.position, size);
             view.Root.SetPositionAndRotation(view.Target, pose.rotation);
@@ -492,6 +668,27 @@ namespace PlanetHarvest.Buildings
                 if (sources[i].Current != null) continue;
                 if (beams) beams.UnregisterSource(sources[i]);
                 sources.RemoveAt(i);
+            }
+            for (int i = waterSources.Count - 1; i >= 0; i--)
+            {
+                if (waterSources[i].Current != null) continue;
+                if (beams) beams.UnregisterSource(waterSources[i]);
+                waterSources.RemoveAt(i);
+            }
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var building = Ledger[i];
+                if (!PumpRules.HoldsWater(building.Kind)) continue;
+                var view = ViewOf(building.Id);
+                WaterSource source = null;
+                for (int s = 0; s < waterSources.Count; s++) if (waterSources[s].SourceId == building.Id) source = waterSources[s];
+                if (source == null)
+                {
+                    source = new WaterSource(Ledger, building.Id);
+                    waterSources.Add(source);
+                }
+                source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
+                if (beams) beams.RegisterSource(source);
             }
             for (int i = 0; i < Ledger.Count; i++)
             {
@@ -575,8 +772,8 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < Ledger.Count; i++)
             {
                 var building = Ledger[i];
-                // A deck carries for good: nothing to watch (BuildRules.Support keeps it Carries).
-                if (building.OnDeck) continue;
+                // A deck carries for good and a floating pump rides on the water: nothing to watch.
+                if (building.OnDeck || PumpRules.Floats(building.Kind)) continue;
                 if (!BuildRules.TryPose(building, Sites, matrix, out Pose pose)) continue;
                 Vector2 half = BuildingModels.Size(building.Kind) * .5f;
                 float above = SupportCheck.ProbeLift, below = SupportCheck.Reach(building.Entry.Footprint) - SupportCheck.ProbeLift;
@@ -610,8 +807,13 @@ namespace PlanetHarvest.Buildings
         {
             var building = id > 0 ? Ledger.Find(id) : null;
             if (building == null) return default;
+            bool isPump = PumpRules.IsPump(building.Kind);
+            var slot = isPump ? SlotOf(building.Id) : null;
             return new BuildingHint
             {
+                IsPump = isPump, Pump = slot?.Status ?? PumpStatus.Paused,
+                PumpRate = isPump ? PumpRules.CubicMetresPerMinute(building.Kind, building.Level, hubLevel) : 0,
+                BodyRemaining = slot != null && slot.Spot.Found && Works != null ? Works.Remaining(slot.Spot.Body) : 0,
                 Id = building.Id, Kind = building.Kind, NameKey = building.Entry.NameKey, Level = building.Level,
                 Tiers = building.Entry.Tiers, Support = building.Support, SupportShare = building.SupportShare, Paused = building.Paused,
                 SwitchedOff = building.SwitchedOff, Moving = building.Moving, Lamp = LampOf(building),
@@ -619,6 +821,8 @@ namespace PlanetHarvest.Buildings
                 Waiting = building.Kind == BuildingKind.Sorter ? Machines.RobotHopper.Largest(building.Content) : MaterialId.None,
                 UseKey = building.Support == SupportState.Lost && !building.Moving ? "building.use.lower"
                     : building.Kind == BuildingKind.Hangar && !building.Moving ? (building.SwitchedOff ? "building.use.hangarOn" : "building.use.hangarOff")
+                    : isPump && !building.Moving ? (building.Content.Amount >= HarvestInventory.CubicMetre ? "building.use.pumpTake"
+                        : building.SwitchedOff ? "building.use.pumpOn" : "building.use.pumpOff")
                     : building.Paused ? "building.paused"
                     : building.Kind == BuildingKind.Workshop && WorkshopAt(miner.CrewPosition) != building.Id ? "building.use.workshopConsole"
                     : UseKeyOf(building.Kind)
@@ -635,6 +839,7 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Buffer: return "building.use.buffer";
                 case BuildingKind.Teleporter: return "building.use.teleporter";
                 case BuildingKind.Sorter: return "building.use.sorter";
+                case BuildingKind.BallTank: return "building.use.balltank";
                 default: return "building.use.info";
             }
         }
@@ -665,7 +870,6 @@ namespace PlanetHarvest.Buildings
                 case "robot": return miner.Precision ? miner.Precision.Count : 0;
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Count : 0;
                 case "giant": return miner.Fleet ? miner.Fleet.Count : 0;
-                case "pump": return miner.Pump && miner.Pump.Pump != null && miner.Pump.Pump.Built ? 1 : 0;
                 case "elevatorBase": return 1;
                 default: return 0;
             }
@@ -689,7 +893,6 @@ namespace PlanetHarvest.Buildings
                 case "robot": return miner.Precision ? miner.Precision.Spec.Price : entry.Price(0);
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Spec.Price : entry.Price(0);
                 case "giant": return miner.Fleet ? miner.Fleet.Spec.Price : entry.Price(0);
-                case "pump": return miner.Pump ? miner.Pump.Settings.PumpPrice : entry.Price(0);
                 default: return entry.Price(0);
             }
         }
@@ -735,10 +938,6 @@ namespace PlanetHarvest.Buildings
                     break;
                 case "giant":
                     problem = FleetProblem(miner.Fleet, out argument);
-                    break;
-                case "pump":
-                    if (miner.Pump && !miner.Pump.Unlocked) { argument = miner.Pump.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
-                    if (CountOf(entry) >= 1) { argument = 1; return "place.limit"; }
                     break;
             }
             if (problem != null) return problem;
@@ -946,6 +1145,16 @@ namespace PlanetHarvest.Buildings
             if (building.Support == SupportState.Lost && !building.Moving) return TryLower(id);
             // E at a hangar switches it on or off (a switched-off hangar is paused, so this comes first).
             if (building.Kind == BuildingKind.Hangar && !building.Moving) return TrySwitch(id, !building.SwitchedOff);
+            // E at a pump: its tank into the backpack, else on/off (a switched-off pump is paused, so this comes first).
+            if (PumpRules.IsPump(building.Kind) && !building.Moving)
+            {
+                if (Guest)
+                {
+                    miner.Crew.RequestBuildingAction("building_use", id);
+                    return Accept();
+                }
+                return UseFor(id, miner.Inventory, miner.RiderId);
+            }
             if (building.Paused)
                 return Refuse(miner.RiderId, "building.paused", UI.Localization.Text(building.Entry.NameKey));
             switch (building.Kind)
@@ -967,6 +1176,7 @@ namespace PlanetHarvest.Buildings
                     return miner.TeleportToBase();
                 case BuildingKind.Buffer:
                 case BuildingKind.Sorter:
+                case BuildingKind.BallTank:
                     if (Guest)
                     {
                         miner.Crew.RequestBuildingAction("building_use", id);
@@ -989,6 +1199,7 @@ namespace PlanetHarvest.Buildings
         private BuildWorld World(Vector3 viewer, float reach) => new BuildWorld
         {
             PlanetToWorld = PlanetToWorld, Ground = miner.Placement.Ground, Viewer = viewer, MaxReach = reach, Modules = Modules,
+            Water = Levels,
             TopRadius = miner.Elevator ? miner.Elevator.TopRadius : 0, DeckCheck = deckCheck
         };
 
@@ -1120,7 +1331,25 @@ namespace PlanetHarvest.Buildings
         {
             var building = Ledger.Find(id);
             if (building == null || pack == null) return Refuse(owner, "place.invalid", null);
+            if (PumpRules.IsPump(building.Kind) && !building.Moving && building.Support != SupportState.Lost)
+            {
+                long taken = PumpRules.Use(building, pack);
+                if (taken > 0)
+                {
+                    Report(owner, "pump.taken", Cubic(taken));
+                    return Accept(owner);
+                }
+                return SwitchFor(id, !building.SwitchedOff, owner);
+            }
             if (building.Paused) return Refuse(owner, "building.paused", UI.Localization.Text(building.Entry.NameKey));
+            if (building.Kind == BuildingKind.BallTank)
+            {
+                long water = PumpRules.Use(building, pack);
+                if (water > 0) Report(owner, "pump.taken", Cubic(water));
+                else if (water < 0) Report(owner, "balltank.stored", Cubic(-water), Cubic(building.Content.Amount));
+                else Report(owner, "buffer.nothing");
+                return Accept(owner);
+            }
             if (building.Kind == BuildingKind.Sorter)
             {
                 bool empty = pack.Amount == 0;

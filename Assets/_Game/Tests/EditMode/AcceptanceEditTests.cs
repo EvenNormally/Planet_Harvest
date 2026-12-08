@@ -264,7 +264,7 @@ namespace PlanetHarvest.Tests
 
             state.Upgrade(program);
 
-            Assert.AreEqual(21, state.version, "17 → 18 → 19 → 20 → 21");
+            Assert.AreEqual(22, state.version, "17 → 18 → 19 → 20 → 21 → 22 (water bodies)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsTrue(state.workshopGrant, "two contracts: the workshop grant is paid");
             Assert.AreEqual(ExpeditionSnapshot.WorkshopGrantCredits, state.migrationGrant);

@@ -4,6 +4,29 @@ using System.IO;
 
 namespace PlanetHarvest.Logistics
 {
+    /// <summary>State of the one pump of saves before version 22 (read for the migration only).</summary>
+    public enum PumpState
+    {
+        NotBuilt = 0,
+        Stopped = 1,
+        Pumping = 2,
+        Full = 3,
+        Dry = 4
+    }
+
+    /// <summary>
+    /// Lake and pump of saves before version 22 (read for the migration only): the lake's rest (-1 = untouched), the
+    /// pump's state and what its tank held.
+    /// </summary>
+    [Serializable]
+    public sealed class WaterSnapshot
+    {
+        public long reservoirRemaining = -1;
+        public PumpState pump;
+        public long tank;
+        public float timer;
+    }
+
     /// <summary>Saved water state: the volume (cm³) drawn from every water body, in the order of the field's lakes.</summary>
     [Serializable]
     public sealed class WaterWorksSnapshot
@@ -67,6 +90,20 @@ namespace PlanetHarvest.Logistics
             drawn[body] += taken;
             Revision++;
             return taken;
+        }
+
+        /// <summary>
+        /// Developer mode only: sets the remaining share of a body directly. Water appears or vanishes without a booking,
+        /// so the caller marks the save (<c>DeveloperMode.Tainted</c>).
+        /// </summary>
+        public void DeveloperSetFill(int body, double fill)
+        {
+            if (!Has(body)) return;
+            fill = Math.Max(0, Math.Min(1, fill));
+            long value = capacity[body] - (long)Math.Round(capacity[body] * fill);
+            if (value == drawn[body]) return;
+            drawn[body] = value;
+            Revision++;
         }
 
         public WaterWorksSnapshot Capture() => new WaterWorksSnapshot { drawn = (long[])drawn.Clone() };

@@ -4,6 +4,26 @@ using UnityEngine;
 namespace PlanetHarvest.Planets
 {
     /// <summary>
+    /// What the pump rules need to know about the water of a planet (planet-local, radii from the centre). The scene
+    /// answers with <see cref="WaterLevels"/>, tests with a few lines.
+    /// </summary>
+    public interface IWaterBodies
+    {
+        /// <summary>The body whose basin lies in a direction (unit vector), or -1.</summary>
+        int BodyAt(Vector3 direction);
+        /// <summary>Ground radius in a direction (the bed under water).</summary>
+        float GroundRadius(Vector3 direction);
+        /// <summary>Full water line of a body.</summary>
+        float Top(int body);
+        /// <summary>Deepest point of a body.</summary>
+        float Bed(int body);
+        /// <summary>Current water line of a body (rules; follows the fill at once).</summary>
+        float Level(int body);
+        /// <summary>Fill (0..1) at which a body's water line stands at <paramref name="waterLine"/>.</summary>
+        float FillAt(int body, float waterLine);
+    }
+
+    /// <summary>
     /// The current water line of every water body of a field (planet-local, radius from the centre). The fill of a body
     /// (1 = untouched, 0 = empty) comes from the reservoirs (<c>Logistics.WaterWorks</c>); its level follows the basin
     /// shape (<see cref="WaterBasins"/>). Two levels per body: the <see cref="Level"/> the rules use (placement, pump
@@ -11,7 +31,7 @@ namespace PlanetHarvest.Planets
     /// surface does not step with every network update. Plain class without scene objects; the landscape owns it and
     /// moves the surfaces.
     /// </summary>
-    public sealed class WaterLevels
+    public sealed class WaterLevels : IWaterBodies
     {
         /// <summary>Share of the remaining level difference the shown surface covers per second (smoothing).</summary>
         private const float Follow = 4;
@@ -127,6 +147,15 @@ namespace PlanetHarvest.Planets
             int body = BodyAt(dir, radius);
             return body >= 0 && fill[body] > 0 && field.SurfaceRadius(dir) < level[body] && radius < level[body] + ShoreMargin;
         }
+
+        // ------------------------------------------------------------------ IWaterBodies (pump intake, placement on water)
+
+        /// <summary>The body whose basin lies in a direction (planet-local unit vector), or -1.</summary>
+        public int BodyAt(Vector3 direction) => field.WaterBodyAt(direction);
+        public float GroundRadius(Vector3 direction) => field.SurfaceRadius(direction);
+        public float Top(int body) => Basins.Top(body);
+        public float Bed(int body) => Basins.Bed(body);
+        public float FillAt(int body, float waterLine) => Basins.FillAt(body, waterLine);
 
         /// <summary>The body over a direction, or -1. Baked worlds: the water map; procedural fields: the nearest basin.</summary>
         private int BodyAt(Vector3 dir, float radius)

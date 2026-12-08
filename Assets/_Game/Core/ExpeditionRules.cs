@@ -28,5 +28,24 @@ namespace PlanetHarvest.Core
             Water = water ? water : throw new ArgumentNullException(nameof(water));
             IsPlant = isPlant ?? (_ => false);
         }
+
+        private static readonly long[] NoWater = new long[0];
+        private Planets.EarthPlanetField capacitiesOf;
+        private long[] capacities;
+
+        /// <summary>
+        /// Nominal volume (cm³) of every water body of a field in the order of its lakes (cached per field; empty without
+        /// a field). The state check of saves and network updates reads it.
+        /// </summary>
+        public long[] WaterCapacities(Planets.EarthPlanetField field)
+        {
+            if (field == null) return NoWater;
+            if (capacities == null || !ReferenceEquals(capacitiesOf, field))
+            {
+                capacities = Water.Capacities(field);
+                capacitiesOf = field;
+            }
+            return capacities;
+        }
     }
 }
