@@ -131,17 +131,22 @@ namespace PlanetHarvest.Art
             lowPass.enabled = false;
             rumbleClip = Rumble();
             splashClip = Splash();
-            rumble = gameObject.AddComponent<AudioSource>();
+            // Set up while inactive: a new source plays on awake before it has a clip (warning in the log).
+            var host = new GameObject("Unterwasser-Ton");
+            host.SetActive(false);
+            host.transform.SetParent(transform, false);
+            rumble = host.AddComponent<AudioSource>();
             rumble.clip = rumbleClip;
             rumble.loop = true;
             rumble.playOnAwake = false;
             rumble.spatialBlend = 0;
             rumble.volume = 0;
-            cue = gameObject.AddComponent<AudioSource>();
+            cue = host.AddComponent<AudioSource>();
             cue.playOnAwake = false;
             cue.spatialBlend = 0;
             // The splash is heard as it is, also with the head under water.
             cue.bypassListenerEffects = true;
+            host.SetActive(true);
         }
 
         private void LateUpdate() => Show(transform.position, false);

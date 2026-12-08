@@ -51,7 +51,10 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(mining.Equipment.ShowingTool);
                 yield return Press(pad, GamepadButton.West);
                 Assert.GreaterOrEqual(mining.Inventory.AmountOf(MaterialId.Soil), HarvestInventory.CubicMetre);
-                Assert.Greater(mining.GetComponentInChildren<ParticleSystem>().particleCount, 0);
+                // By name: the camera below the player carries other particle systems (motes under water).
+                var debris = Art.ModelLibrary.Find(mining.transform, "Abbausplitter");
+                Assert.NotNull(debris);
+                Assert.Greater(debris.GetComponent<ParticleSystem>().particleCount, 0);
                 foreach (var entry in mining.Equipment.Entries) Assert.AreNotEqual(HotbarKind.Building, entry.Kind);
             }
             finally { InputSystem.RemoveDevice(pad); }

@@ -86,6 +86,8 @@ namespace PlanetHarvest.Buildings
             public PumpRig Rig;
             /// <summary>Seconds not shown yet (far rigs are stepped every third frame).</summary>
             public float RigTime;
+            /// <summary>Where the hand-over beam of a floating pump starts (null for the other kinds).</summary>
+            public Transform Emitter;
         }
 
         private sealed class SurveySlot
@@ -110,6 +112,8 @@ namespace PlanetHarvest.Buildings
             public float Effort;
             /// <summary>Time of the next ring on the water at the intake.</summary>
             public float NextRipple;
+            /// <summary>A floating pump stands on the bed: judged at the calm line, so the swell never moves its legs.</summary>
+            public bool Aground = true;
             /// <summary>The thin beam that carries the tank over to a ball tank (created on first use).</summary>
             public LineRenderer Beam;
             /// <summary>Ball tank the beam points at (-1 = none) and the time of the next search.</summary>
@@ -470,9 +474,7 @@ namespace PlanetHarvest.Buildings
                         float foot = planet.transform.InverseTransformPoint(view.Model.position).magnitude;
                         input.Drop = Mathf.Max(0, foot - line);
                         input.Intake = view.Model.InverseTransformDirection(planet.transform.TransformPoint(slot.Spot.Point) - view.Model.position);
-                        // Afloat the origin sits its draught below the line; on the bed the line has fallen further.
-                        input.Settled = PumpRules.Floats(building.Kind) && (levels.Empty(slot.Spot.Body) ||
-                            foot > line - PumpRules.FloatDraft + .03f);
+                        input.Settled = PumpRules.Floats(building.Kind) && slot.Aground;
                     }
                     else input.Settled = PumpRules.Floats(building.Kind);
                 }
@@ -532,9 +534,10 @@ namespace PlanetHarvest.Buildings
                 {
                     if (slot.Beam && slot.Beam.enabled) slot.Beam.enabled = false;
                     slot.Tank = -1;
+                    slot.NextTank = 0;
                     continue;
                 }
-                if (now >= slot.NextTank || slot.Tank < 0)
+                if (now >= slot.NextTank)
                 {
                     slot.NextTank = now + .5f;
                     var target = TankFor(pump, out _, out _);
@@ -548,25 +551,40 @@ namespace PlanetHarvest.Buildings
                     continue;
                 }
                 if (!slot.Beam) slot.Beam = WaterBeam(from.Root);
-                var emitter = from.Model ? Art.ModelLibrary.Find(from.Model, "Emitter") : null;
-                slot.Beam.SetPosition(0, emitter && slot.Kind == BuildingKind.FloatPump ? emitter.position : PointOrTop(from, from.Points.PortOut));
-                slot.Beam.SetPosition(1, PointOrTop(to, to.Points.PortIn));
-                slot.Beam.widthMultiplier = .16f + .05f * Mathf.Sin(now * 9 + slot.Id);
+                // The ports lie a little outside the flange and above the dish (aiming points of the beam chain).
+                Vector3 start = from.Emitter ? from.Emitter.position : PointOrTop(from, from.Points.PortOut);
+                if (!from.Emitter && from.Points.PortOut) start -= from.Points.PortOut.forward * .45f;
+                Arc(slot.Beam, start, PointOrTop(to, to.Points.PortIn) - to.Root.up * .4f, from.Root.up);
+                slot.Beam.widthMultiplier = .3f + .04f * Mathf.Sin(now * 9 + slot.Id);
                 if (!slot.Beam.enabled) slot.Beam.enabled = true;
+            }
+        }
+
+        private const int BeamPoints = 20;
+
+        /// <summary>A jet that rises over the rim of the tank and falls into its dish from above (no line through the sphere).</summary>
+        private static void Arc(LineRenderer line, Vector3 from, Vector3 to, Vector3 up)
+        {
+            float rise = Mathf.Max(0, Vector3.Dot(to - from, up));
+            Vector3 control = Vector3.Lerp(from, to, .45f) + up * (1.5f + rise * .9f + .12f * Vector3.Distance(from, to));
+            for (int i = 0; i < BeamPoints; i++)
+            {
+                float t = i / (float)(BeamPoints - 1), u = 1 - t;
+                line.SetPosition(i, u * u * from + 2 * u * t * control + t * t * to);
             }
         }
 
         private LineRenderer WaterBeam(Transform parent)
         {
-            if (!beamMaterial) beamMaterial = new Material(Resources.Load<Shader>("WaterMote")) { name = "Wasserstrahl (Laufzeit)" };
+            if (!beamMaterial) beamMaterial = new Material(Resources.Load<Shader>("WaterBeam")) { name = "Wasserstrahl (Laufzeit)" };
             var line = new GameObject("Wasserstrahl").AddComponent<LineRenderer>();
             line.transform.SetParent(parent, false);
             line.sharedMaterial = beamMaterial;
             line.useWorldSpace = true;
-            line.positionCount = 2;
+            line.positionCount = BeamPoints;
             line.textureMode = LineTextureMode.Stretch;
-            line.startColor = new Color(.45f, .95f, 1f, .85f);
-            line.endColor = new Color(.65f, 1f, 1f, .6f);
+            line.startColor = new Color(.16f, .62f, .95f, .9f);
+            line.endColor = new Color(.30f, .80f, 1f, .85f);
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             line.enabled = false;
@@ -642,9 +660,11 @@ namespace PlanetHarvest.Buildings
         private Vector3 FloatPosition(Building building, Pose bedPose, Planets.WaterLevels levels)
         {
             var slot = SlotOf(building.Id);
+            if (slot != null) slot.Aground = true;
             if (levels == null || slot == null || !slot.Spot.Found || levels.Empty(slot.Spot.Body)) return bedPose.position;
             Vector3 local = planet.transform.InverseTransformPoint(bedPose.position);
             float footRadius = local.magnitude;
+            slot.Aground = PumpRules.FloatLift(levels.Shown(slot.Spot.Body), footRadius) <= 0;
             // The raft is six metres wide: it follows the swell at its centre only half.
             float line = levels.Shown(slot.Spot.Body) + levels.WaveAt(slot.Spot.Body, local / footRadius, footRadius) * .5f;
             return bedPose.position + bedPose.rotation * Vector3.up * PumpRules.FloatLift(line, footRadius);
@@ -843,6 +863,7 @@ namespace PlanetHarvest.Buildings
             view.Lamp = (BuildingLamp)(-1);
             view.Rig = null;
             view.RigTime = 0;
+            view.Emitter = building.Kind == BuildingKind.FloatPump ? Art.ModelLibrary.Find(view.Model, "Emitter") : null;
             if (PumpRig.Has(building.Kind))
             {
                 var rig = new PumpRig(building.Kind, view.Model);

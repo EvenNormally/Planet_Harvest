@@ -7,3 +7,4 @@ Helligkeit: Anteil ausgebrannter Pixel (L* > 97), 5-%-Perzentil von L*, Mittel v
 | --- | --- | --- | --- | --- | --- |
 | Referenz | – | 0.01 % | 33.1 | 57.6 | 40.1 |
 | vorher | 31.7 | 0.00 % | 25.2 | 51.1 | 58.9 |
+| nachher | 25.6 | 0.00 % | 30.6 | 54.0 | 49.4 |

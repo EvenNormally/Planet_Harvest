@@ -295,7 +295,7 @@ namespace PlanetHarvest.Core
         private void OnClose()
         {
             bool wasHost = ready && priorSolo == null;
-            if (wasHost) Save(AutoPath);
+            if (wasHost) SaveAutomatically();
             ready = false;
             rejectDropAt = -1;
             pendingCells.Clear();
@@ -576,6 +576,18 @@ namespace PlanetHarvest.Core
         private int seenContracts = -1;
         private UI.EarthHud hud;
 
+        private bool AutosaveBlockedByTests => AutosaveSuspended || (startedSuspended && string.IsNullOrEmpty(AutosavePathOverride));
+
+        /// <summary>
+        /// Every write to the autosave slot goes through here (interval, contract, guest left, host quits), so a test run
+        /// never touches the real file.
+        /// </summary>
+        private void SaveAutomatically()
+        {
+            if (AutosaveBlockedByTests) return;
+            Save(string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride);
+        }
+
         /// <summary>Solo and host: saves through the atomic save path when the policy says so.</summary>
         private void TickAutosave()
         {
@@ -585,13 +597,13 @@ namespace PlanetHarvest.Core
             int contracts = miner.Elevator.Freight.CompletedContracts;
             if (seenContracts >= 0 && contracts > seenContracts) Autosave.ContractCompleted();
             seenContracts = contracts;
-            if (AutosaveSuspended || (startedSuspended && string.IsNullOrEmpty(AutosavePathOverride))) return;
+            if (AutosaveBlockedByTests) return;
             bool blocked = AutosavePolicy.Blocked(IsGuest, miner.Elevator.PlatformAlarm,
                 miner.Finale && miner.Finale.Playing,
                 miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || (link.Connected && !ready),
                 Mining.DynamiteCharge.ActiveCount > 0 || Mining.SingularityCharge.ActiveCount > 0);
             if (!Autosave.Tick(Time.deltaTime, blocked)) return;
-            Save(string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride);
+            SaveAutomatically();
             if (status == "crew.saved") Status = "crew.autosaved";
         }
 
@@ -1725,7 +1737,7 @@ namespace PlanetHarvest.Core
 
         private void OnApplicationQuit()
         {
-            if (Hosting && ready) Save(AutoPath);
+            if (Hosting && ready) SaveAutomatically();
         }
 
         private void OnDestroy()
