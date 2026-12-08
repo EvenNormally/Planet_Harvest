@@ -415,19 +415,25 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ThePumpSiteDrawsFromTheMountainLakeAndTheSeaKeepsItsLevel()
+        public void ThePumpSiteLiesAtTheMountainLakeAndEveryBodySinksOnItsOwn()
         {
             var pump = Site("pump");
             Vector3 intake = (pump.Position + pump.Rotation * new Vector3(0, 0, 6)).normalized;
             Assert.IsTrue(Field.InLakeBasin(intake, out int basin), "water in front of the pump");
             Assert.AreEqual(CoastWorldGenerator.MountainLakeName, Field.Lakes[basin].Name);
-            Assert.AreEqual(0, basin, "the pumped reservoir (lake 0) is the basin in front of the pump");
+            Assert.AreEqual(0, basin, "the mountain lake (lake 0) is the basin in front of the pump site");
             int sea = Lake(CoastWorldGenerator.SeaName);
-            Assert.AreEqual(WaterKind.Sea, Field.Lakes[sea].Kind, "the sea is never pumped");
-            Assert.AreEqual(Field.Radius, Field.LevelOf(sea), .01f, "sea level");
-            float pumped = EarthLandscape.PumpedLevel(Field, .25f);
-            Assert.Less(pumped, Field.LevelOf(0));
-            Assert.Greater(pumped, Field.LevelOf(0) - Field.Lakes[0].Depth - .01f);
+            Assert.AreEqual(WaterKind.Sea, Field.Lakes[sea].Kind);
+            Assert.AreEqual(Field.Radius, Field.LevelOf(sea), .01f, "full sea level");
+            // Every body has its own water line that follows its own fill (ENTSCHEIDUNGEN.md #208).
+            var levels = new WaterLevels(Field);
+            levels.SetFill(0, .25f);
+            Assert.Less(levels.Level(0), Field.LevelOf(0), "the pumped lake sinks");
+            Assert.Greater(levels.Level(0), levels.Basins.Bed(0), "towards its bed");
+            Assert.AreEqual(Field.LevelOf(sea), levels.Level(sea), "the sea keeps its level while the lake is pumped");
+            levels.SetFill(sea, .5f);
+            Assert.Less(levels.Level(sea), Field.LevelOf(sea) - 1, "the sea sinks with its own fill");
+            Assert.AreEqual(levels.Basins.Level(0, .25f), levels.Level(0), "and leaves the lake alone");
         }
 
         // ------------------------------------------------------------------ streaming storage

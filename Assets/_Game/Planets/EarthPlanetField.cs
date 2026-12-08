@@ -127,8 +127,9 @@ namespace PlanetHarvest.Planets
         public int Extent => baked != null ? Mathf.CeilToInt(radius + baked.GlobalMax + 2)
             : Mathf.CeilToInt(radius + amplitude + mountainHeight + 1);
         public Vector3 SpawnDirection => baked != null ? spawnDirection : new Vector3(0, radius, -7).normalized;
-        /// <summary>Sea level (baked) or the common lake level (procedural).</summary>
-        public float WaterRadius => baked != null ? lakes[0].Level : radius - 1.2f;
+        /// <summary>Full water line of the mountain lake (index 0 of <see cref="Lakes"/>). Not the sea: see <see cref="WaterLevel"/>.</summary>
+        [System.Obsolete("Misleading name: this is the mountain lake's level. Use LevelOf(0), or WaterLevels for the current level.")]
+        public float WaterRadius => LevelOf(0);
         /// <summary>Direction of the pump lake (index 0 of <see cref="Lakes"/>).</summary>
         public Vector3 PumpLakeDirection => lakes[0].Direction;
         /// <summary>Up direction of the crystal cave (the confetti mushroom stands on its floor).</summary>

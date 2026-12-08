@@ -18,8 +18,8 @@ namespace PlanetHarvest.Logistics
             Water = new Color(.33f, .62f, .95f), Amber = new Color(1f, .72f, .2f);
         private EarthFreight wallet;
         private BeamNetwork beams;
-        private Transform lake, waterColumn, pumpHead, built;
-        private Vector3 lakeScale, lakePosition;
+        private Transform waterColumn, pumpHead, built;
+        private Planets.WaterLevels levels;
         private Renderer lamp;
         private TextMeshPro sign;
         private Material finish;
@@ -37,7 +37,7 @@ namespace PlanetHarvest.Logistics
 
         private Planets.EarthPlanetField field;
 
-        public void Initialize(VoxelPlanet planet, EarthFreight wallet, BeamNetwork beams, WaterSettings settings, Transform lakeSurface,
+        public void Initialize(VoxelPlanet planet, EarthFreight wallet, BeamNetwork beams, WaterSettings settings, Planets.WaterLevels levels,
             Planets.Placement.PlanetPlacement placement, ModelLibrary models = null)
         {
             this.placement = placement ?? throw new System.ArgumentNullException(nameof(placement));
@@ -47,8 +47,7 @@ namespace PlanetHarvest.Logistics
             Settings = settings ? settings : throw new MissingReferenceException("Wassereinstellungen fehlen.");
             Pump = new WaterPump(new WaterReservoir(settings.LakeCubicMetres), settings.TankCubicMetres, settings.PumpSeconds);
             field = planet.Earth;
-            lake = lakeSurface;
-            if (lake) { lakeScale = lake.localScale; lakePosition = lake.localPosition; }
+            this.levels = levels;
             finish = FieldProps.Finish();
             tint = new MaterialPropertyBlock();
             Place(planet);
@@ -196,12 +195,13 @@ namespace PlanetHarvest.Logistics
                 _ => new Color(.55f, .55f, .55f)
             });
             lamp.SetPropertyBlock(tint);
-            if (!lake || Basin > 0) return;
-            float level = (float)Pump.Reservoir.Fill;
-            lake.gameObject.SetActive(level > 0);
-            // The lake sinks towards the planet centre and shrinks as it is drained; swimming follows this surface.
-            lake.localScale = lakeScale * (Planets.EarthLandscape.PumpedLevel(field, level) / field.WaterRadius);
-            lake.localPosition = lakePosition;
+            SyncLevel();
+        }
+
+        /// <summary>The lake's level follows the reservoir (the landscape moves the surface; swimming follows it).</summary>
+        public void SyncLevel()
+        {
+            if (levels != null && Pump != null && Basin <= 0) levels.SetFill(0, (float)Pump.Reservoir.Fill);
         }
 
         private void OnDestroy()

@@ -143,6 +143,89 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(.25f, bowl.FillAt(0, bed + (top - bed) * .5f), .01f);
         }
 
+        // ------------------------------------------------------------------ current levels
+
+        /// <summary>A direction of the sea whose original ground lies between two depths below the full level.</summary>
+        private static Vector3 SeaSpot(float minDepth, float maxDepth)
+        {
+            int sea = Field.SeaIndex;
+            for (int i = 0; i < 20000; i++)
+            {
+                Vector3 d = ShippedWorld.Fibonacci(i, 20000);
+                if (Field.WaterBodyAt(d) != sea) continue;
+                float depth = Field.LevelOf(sea) - Field.SurfaceRadius(d);
+                if (depth > minDepth && depth < maxDepth) return d;
+            }
+            Assert.Fail($"no sea ground between {minDepth} and {maxDepth} m");
+            return default;
+        }
+
+        [Test]
+        public void RuleLevelsFollowTheFillAtOnceAndShownLevelsSmoothly()
+        {
+            var levels = new WaterLevels(Field);
+            int sea = Field.SeaIndex;
+            Assert.AreEqual(Field.Lakes.Count, levels.Count);
+            Assert.AreEqual(1, levels.Scale(sea), 1e-6f);
+            Assert.IsFalse(levels.Step(1), "nothing to move at the start");
+            int revision = levels.Revision, shown = levels.ShownRevision;
+            levels.SetFill(sea, .5f);
+            Assert.AreNotEqual(revision, levels.Revision);
+            Assert.AreEqual(levels.Basins.Level(sea, .5f), levels.Level(sea), "rules see the new level at once");
+            Assert.AreEqual(Field.LevelOf(sea), levels.Shown(sea), "the picture has not moved yet");
+            Assert.AreEqual(shown, levels.ShownRevision);
+            Assert.IsTrue(levels.Step(.1f));
+            Assert.Less(levels.Shown(sea), Field.LevelOf(sea));
+            Assert.Greater(levels.Shown(sea), levels.Level(sea), "on its way");
+            for (int i = 0; i < 200; i++) levels.Step(.05f);
+            Assert.AreEqual(levels.Level(sea), levels.Shown(sea), "arrived");
+            Assert.IsFalse(levels.Step(1));
+            Assert.Less(levels.Scale(sea), 1);
+            revision = levels.Revision;
+            levels.SetFill(sea, .5f);
+            Assert.AreEqual(revision, levels.Revision, "no change, no revision");
+            levels.SetFill(sea, 1);
+            levels.Snap();
+            Assert.AreEqual(Field.LevelOf(sea), levels.Shown(sea), "loading snaps");
+            for (int body = 0; body < levels.Count; body++)
+                if (body != sea) Assert.AreEqual(Field.LevelOf(body), levels.Level(body), Field.Lakes[body].Name + " untouched");
+        }
+
+        [Test]
+        public void DepthAndTheWaterRuleFollowTheSinkingLevel()
+        {
+            var levels = new WaterLevels(Field);
+            int sea = Field.SeaIndex;
+            float full = Field.LevelOf(sea);
+            Vector3 shallow = SeaSpot(1.5f, 3f), deep = SeaSpot(15, 24);
+            float shallowGround = Field.SurfaceRadius(shallow), deepGround = Field.SurfaceRadius(deep);
+            Assert.IsTrue(levels.TryDepth(shallow * (full - 1), out float depth));
+            Assert.AreEqual(1, depth, 1e-3f);
+            Assert.IsTrue(levels.TryDepth(shallow * (full + 1), out depth), "just above the surface");
+            Assert.AreEqual(-1, depth, 1e-3f);
+            Assert.IsFalse(levels.TryDepth(shallow * (full + 3), out _), "high above the water");
+            Assert.IsTrue(levels.InWater(shallow * (shallowGround + .1f)), "the full sea covers the shallows");
+            Assert.IsFalse(levels.InWater(shallow * (full + 1)), "air above the water is not water");
+            // Half the sea is gone: the shallows are dry land, the deep still carries.
+            levels.SetFill(sea, .5f);
+            levels.Snap();
+            float half = levels.Level(sea);
+            Assert.Less(half, shallowGround, "the level fell below the shallows");
+            Assert.IsFalse(levels.TryDepth(shallow * (shallowGround + .1f), out _), "no swimming over dry ground");
+            Assert.IsFalse(levels.InWater(shallow * (shallowGround + .1f)), "dry ground can be built on");
+            Assert.IsTrue(levels.TryDepth(deep * (deepGround + 1), out depth));
+            Assert.AreEqual(half - deepGround - 1, depth, 1e-2f, "depth below the lowered surface");
+            Assert.IsTrue(levels.InWater(deep * (deepGround + .1f)));
+            // Empty: no water anywhere in the body.
+            levels.SetFill(sea, 0);
+            levels.Snap();
+            Assert.IsTrue(levels.Empty(sea));
+            Assert.IsFalse(levels.TryDepth(deep * (deepGround + .2f), out _));
+            Assert.IsFalse(levels.InWater(deep * (deepGround + .1f)));
+            Assert.IsFalse(levels.InWater(Vector3.zero), "the centre is no direction");
+            Assert.IsFalse(levels.Empty(0), "the mountain lake is still full");
+        }
+
         // ------------------------------------------------------------------ swell
 
         [Test]

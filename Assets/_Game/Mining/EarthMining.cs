@@ -715,7 +715,7 @@ namespace PlanetHarvest.Mining
             Placement.Water = landscape.InLake;
             Pump = new GameObject("Pumpstation").AddComponent<PumpStation>();
             Pump.transform.SetParent(planet.transform.parent, false);
-            Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.LakeSurface, Placement, Elevator.Models);
+            Pump.Initialize(planet, Elevator.Freight, Beams, Elevator.WaterSettings, landscape.Water, Placement, Elevator.Models);
             player.Water = landscape.TryWaterDepth;
             // Construction modules (plan §6) before the buildings: their decks are ground for buildings, hoppers and masts
             // (Placement.BuildGround) and their volumes block buildings.

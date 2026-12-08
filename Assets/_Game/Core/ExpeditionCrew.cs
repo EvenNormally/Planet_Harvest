@@ -492,6 +492,9 @@ namespace PlanetHarvest.Core
             miner.Precision.Restore(state.precision);
             miner.Sweepers.Restore(state.sweepers);
             miner.Pump.Pump.Restore(state.water);
+            miner.Pump.SyncLevel();
+            // A loaded or joined game shows its water lines at once; updates let the surfaces follow smoothly.
+            if (full && miner.Landscape) miner.Landscape.SnapWater();
             miner.Vehicles.Restore(state.vehicles, full);
             // Version 18: sites (none = site 0 at the elevator), capsules and the grant. Updates without sites or capsules
             // (unchanged on the host) keep the current copy; a capsule state always has nextId ≥ 1 when it was sent.

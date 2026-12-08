@@ -30,8 +30,40 @@ namespace PlanetHarvest.Planets
         public GrassRenderer Grass { get; private set; }
         /// <summary>The three cities of the coast planet (baked worlds only).</summary>
         public CoastSettlements Settlements { get; private set; }
-        /// <summary>Water surface parents per entry of <see cref="EarthPlanetField.Lakes"/> (baked worlds).</summary>
+        /// <summary>
+        /// Water surface parents per entry of <see cref="EarthPlanetField.Lakes"/>. Each sits at the planet centre and is
+        /// scaled uniformly, which moves its surface along the radial as the body is pumped (<see cref="Water"/>).
+        /// </summary>
         public readonly List<Transform> WaterBodies = new List<Transform>();
+        /// <summary>Current water line of every body: the one source for swimming, placement and the surfaces.</summary>
+        public WaterLevels Water { get; private set; }
+        private int shownRevision = -1;
+
+        /// <summary>Lotus and lily pads: they ride on their body's surface and settle on the bed when it runs dry there.</summary>
+        private readonly struct Floater
+        {
+            public readonly Transform Body;
+            public readonly Vector3 Direction;
+            public readonly float Ground;
+            public readonly int Lake;
+
+            public Floater(Transform body, Vector3 direction, float ground, int lake)
+            {
+                Body = body;
+                Direction = direction;
+                Ground = ground;
+                Lake = lake;
+            }
+        }
+
+        private readonly List<Floater> floaters = new List<Floater>();
+        private const float FloatLift = .02f;
+
+        private void Float(Transform pad, Vector3 local, int lake)
+        {
+            Vector3 direction = local.normalized;
+            floaters.Add(new Floater(pad, direction, planet.Earth.SurfaceRadius(direction), lake));
+        }
 
         /// <summary>Sea, mountain lake (pumpable: <see cref="LakeSurface"/>) and spore lake from the baked water map.</summary>
         private void BuildBakedWater(EarthPlanetField field, GameObject lotus)
@@ -57,8 +89,9 @@ namespace PlanetHarvest.Planets
                     float r = 60 * Mathf.Sqrt((i + .5f) / 40);
                     Vector3 local = (basin.Direction * basin.Level + turn * new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * r).normalized;
                     if (field.WaterBodyAt(local) != l || field.SurfaceRadius(local) > basin.Level - .4f) continue;
-                    local *= basin.Level + .02f;
+                    local *= basin.Level + FloatLift;
                     var pad = ModelLibrary.Spawn(lotus, parent, foliage);
+                    Float(pad, local, l);
                     pad.localPosition = local;
                     pad.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 47, 0);
                     pad.localScale = Vector3.one * (.9f + .25f * (i % 3));
@@ -91,11 +124,13 @@ namespace PlanetHarvest.Planets
             backdrop.material = sky;
             view.clearFlags = CameraClearFlags.Skybox;
             var lotus = models ? models.Prop(PropModel.AlienLakeLotus) : null;
+            Water = new WaterLevels(moon.Earth);
             if (moon.Earth.Baked != null) BuildBakedWater(moon.Earth, lotus);
             else
             {
                 lakeMesh = Lake(moon.Earth, moon.Earth.Lakes[0]);
                 LakeSurface = Model("Bergsee", lakeMesh, water).transform;
+                WaterBodies.Add(LakeSurface);
             }
             // Generator 6: large lakes with their own water surface and floating alien lotus.
             for (int l = 1; l < moon.Earth.Lakes.Count && moon.Earth.Baked == null; l++)
@@ -104,6 +139,7 @@ namespace PlanetHarvest.Planets
                 var mesh = Lake(moon.Earth, basin);
                 lakeMeshes.Add(mesh);
                 var surface = Model($"Großsee {l}", mesh, water).transform;
+                WaterBodies.Add(surface);
                 if (!lotus) continue;
                 var turn = Quaternion.FromToRotation(Vector3.up, basin.Direction);
                 int count = Mathf.RoundToInt(basin.Radius * .6f);
@@ -112,8 +148,9 @@ namespace PlanetHarvest.Planets
                     float angle = i * 2.399963f + l;
                     float r = basin.Radius * .55f * Mathf.Sqrt((i + .5f) / count);
                     var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * r;
-                    Vector3 local = (basin.Direction * moon.Earth.WaterLevel + turn * offset).normalized * (moon.Earth.WaterLevel + .02f);
+                    Vector3 local = (basin.Direction * moon.Earth.WaterLevel + turn * offset).normalized * (moon.Earth.WaterLevel + FloatLift);
                     var pad = ModelLibrary.Spawn(lotus, surface, foliage);
+                    Float(pad, local, l);
                     pad.localPosition = local;
                     pad.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 47, 0);
                     pad.localScale = Vector3.one * (.9f + .25f * (i % 3));
@@ -276,8 +313,9 @@ namespace PlanetHarvest.Planets
             {
                 float angle = i * 2.399963f;
                 var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (1.6f + (i % 4) * 1.1f);
-                Vector3 local = (up * level + turn * offset).normalized * (level + .02f);
+                Vector3 local = (up * level + turn * offset).normalized * (level + FloatLift);
                 var lily = ModelLibrary.Spawn(pad, LakeSurface, foliage);
+                Float(lily, local, 0);
                 lily.localPosition = local;
                 lily.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized) * Quaternion.Euler(0, i * 53, 0);
                 lily.localScale = Vector3.one * (.8f + .1f * (i % 3));
@@ -305,7 +343,46 @@ namespace PlanetHarvest.Planets
                 float bounce = Mathf.Sin(squash * Mathf.PI * 4) * squash * .35f;
                 Mushroom.localScale = new Vector3(1 + bounce, 1 - bounce, 1 + bounce);
             }
+            if (Water != null)
+            {
+                Water.Step(Time.deltaTime);
+                if (Water.ShownRevision != shownRevision) ShowWater();
+            }
             if (view) RefreshView(view.transform.position);
+        }
+
+        /// <summary>
+        /// Moves every water surface to its shown level: the body's parent sits at the planet centre, so a uniform scale
+        /// lowers the surface along the radial. An empty body has no surface. Floating plants stay on the surface and
+        /// settle on the bed where it falls dry.
+        /// </summary>
+        private void ShowWater()
+        {
+            shownRevision = Water.ShownRevision;
+            for (int l = 0; l < WaterBodies.Count && l < Water.Count; l++)
+            {
+                var body = WaterBodies[l];
+                if (!body) continue;
+                bool wet = !Water.Empty(l);
+                if (body.gameObject.activeSelf != wet) body.gameObject.SetActive(wet);
+                body.localScale = Vector3.one * Water.Scale(l);
+            }
+            for (int i = 0; i < floaters.Count; i++)
+            {
+                var floater = floaters[i];
+                if (!floater.Body) continue;
+                float radius = Mathf.Max(Water.Shown(floater.Lake), floater.Ground) + FloatLift;
+                // The parent is scaled; the pad's local position is given in its unscaled space.
+                floater.Body.localPosition = floater.Direction * (radius / Water.Scale(floater.Lake));
+            }
+        }
+
+        /// <summary>Applies the shown levels at once (after loading), without waiting for the next frame.</summary>
+        public void SnapWater()
+        {
+            if (Water == null) return;
+            Water.Snap();
+            ShowWater();
         }
 
         /// <summary>Sky up vector and the local afternoon sun for a viewer position (visual only, see PlanetAtmosphere).</summary>
@@ -367,69 +444,21 @@ namespace PlanetHarvest.Planets
                 (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
         }
 
-        /// <summary>Radius of the mountain lake's surface for a fill of 0..1: the bowl empties towards its bed.</summary>
-        public static float PumpedLevel(EarthPlanetField field, float fill)
-        {
-            float bed = field.Baked != null ? field.LevelOf(0) - field.Lakes[0].Depth : field.SurfaceRadius(EarthPlanetField.LakeDirection);
-            return bed + (field.WaterRadius - bed) * Mathf.Sqrt(Mathf.Clamp01(fill));
-        }
-
         /// <summary>
-        /// Metres of water above a world point (negative above the surface). False outside every lake. The pumped
-        /// mountain lake uses the level of its visible surface, so swimming and picture always agree (host and guest).
+        /// Metres of water above a world point (negative above the surface). False outside every water body. Every body
+        /// uses the level of its visible surface, so swimming and picture always agree (host and guest).
         /// </summary>
         public bool TryWaterDepth(Vector3 world, out float depth)
         {
             depth = 0;
-            if (!planet) return false;
-            Vector3 local = transform.InverseTransformPoint(world);
-            var field = planet.Earth;
-            float radius = local.magnitude;
-            if (field.Baked != null)
-            {
-                // Baked worlds: the basin a direction drains into decides; each body has its own level, the mountain
-                // lake follows its pumped surface, the sea never changes.
-                Vector3 dir = local / Mathf.Max(radius, 1e-3f);
-                int body = field.WaterBodyAt(dir);
-                if (body < 0) return false;
-                float bodyLevel = field.LevelOf(body);
-                if (body == 0 && LakeSurface)
-                {
-                    if (!LakeSurface.gameObject.activeSelf) return false;
-                    bodyLevel *= LakeSurface.localScale.x;
-                }
-                if (radius > bodyLevel + 2 || field.SurfaceRadius(dir) >= bodyLevel) return false;
-                depth = bodyLevel - radius;
-                return true;
-            }
-            // Cheap rejection far above the water, then the basin of the direction.
-            if (radius > field.WaterLevel + 2 || radius < field.WaterLevel - 14) return false;
-            Vector3 n = local / radius;
-            var lakes = field.Lakes;
-            for (int i = 0; i < lakes.Count; i++)
-            {
-                if ((n - lakes[i].Direction).magnitude * field.Radius > lakes[i].Radius * 1.6f) continue;
-                float level = field.WaterLevel;
-                if (i == 0 && LakeSurface)
-                {
-                    if (!LakeSurface.gameObject.activeSelf) return false;
-                    level = field.WaterRadius * LakeSurface.localScale.x;
-                }
-                if (field.SurfaceRadius(n) >= level) return false;
-                depth = level - radius;
-                return true;
-            }
-            return false;
+            return planet && Water != null && Water.TryDepth(transform.InverseTransformPoint(world), out depth);
         }
 
-        /// <summary>True if a world point lies in the lake basin below its water line (placement rule).</summary>
-        public bool InLake(Vector3 world)
-        {
-            if (!planet) return false;
-            Vector3 local = transform.InverseTransformPoint(world);
-            var field = planet.Earth;
-            return field.InLakeBasin(local, out int basin) && local.magnitude < field.LevelOf(basin) + .3f;
-        }
+        /// <summary>
+        /// True if a world point lies in a water body below its current water line (placement rule). Ground laid dry by
+        /// pumping is land.
+        /// </summary>
+        public bool InLake(Vector3 world) => planet && Water != null && Water.InWater(transform.InverseTransformPoint(world));
 
         public bool IsPlant(Vector3Int key) => trees.ContainsKey(key);
 
@@ -506,14 +535,14 @@ namespace PlanetHarvest.Planets
             var vertices = new Vector3[1 + sides * rings];
             var uv = new Vector2[vertices.Length];
             var triangles = new List<int>();
-            vertices[0] = up * field.WaterRadius;
+            vertices[0] = up * field.WaterLevel;
             for (int ring = 0; ring < rings; ring++)
             for (int j = 0; j < sides; j++)
             {
                 float angle = j * 2 * Mathf.PI / sides;
                 var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * ((ring + 1) * spacing);
                 int a = 1 + ring * sides + j, b = 1 + ring * sides + (j + 1) % sides;
-                vertices[a] = (up * field.WaterRadius + rotation * offset).normalized * field.WaterRadius;
+                vertices[a] = (up * field.WaterLevel + rotation * offset).normalized * field.WaterLevel;
                 uv[a] = new Vector2(offset.x, offset.z);
                 int inner = ring == 0 ? 0 : a - sides;
                 triangles.Add(inner); triangles.Add(b); triangles.Add(a);
