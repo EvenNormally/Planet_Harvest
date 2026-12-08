@@ -110,7 +110,14 @@ namespace PlanetHarvest.Buildings
             public float Effort;
             /// <summary>Time of the next ring on the water at the intake.</summary>
             public float NextRipple;
+            /// <summary>The thin beam that carries the tank over to a ball tank (created on first use).</summary>
+            public LineRenderer Beam;
+            /// <summary>Ball tank the beam points at (-1 = none) and the time of the next search.</summary>
+            public int Tank = -1;
+            public float NextTank;
         }
+
+        private Material beamMaterial;
 
         private readonly List<View> views = new List<View>(16);
         private readonly List<PumpSlot> pumps = new List<PumpSlot>(8);
@@ -214,6 +221,7 @@ namespace PlanetHarvest.Buildings
                 foreach (var source in waterSources) miner.Beams.UnregisterSource(source);
             }
             foreach (var view in views) DestroyView(view);
+            if (beamMaterial) Destroy(beamMaterial);
             views.Clear();
             if (finish) Destroy(finish);
         }
@@ -274,6 +282,7 @@ namespace PlanetHarvest.Buildings
             if (hubDirty) ApplyHub();
             StepPumps(Time.deltaTime);
             StepRigs(Time.deltaTime);
+            ShowHandovers();
             if (!Guest && Time.time >= nextCoupling)
             {
                 nextCoupling = Time.time + CouplingInterval;
@@ -478,9 +487,17 @@ namespace PlanetHarvest.Buildings
         /// <summary>Host: a pump's tank into the nearest working ball tank with room within its hand-over range.</summary>
         private void HandOver(Building pump, int slotIndex)
         {
+            var target = TankFor(pump, out _, out _);
+            if (target != null) PumpRules.Handover(pump.Content, target.Content);
+        }
+
+        /// <summary>The nearest working ball tank with room within a pump's hand-over range, with both ends of the beam.</summary>
+        private Building TankFor(Building pump, out Vector3 outlet, out Vector3 inlet)
+        {
+            outlet = inlet = default;
             var from = ViewOf(pump.Id);
-            if (from == null) return;
-            Vector3 outlet = PointOrTop(from, from.Points.PortOut);
+            if (from == null) return null;
+            outlet = PointOrTop(from, from.Points.PortOut);
             float best = PumpRules.HandoverRangeOf(pump.Kind);
             Building target = null;
             for (int i = 0; i < Ledger.Count; i++)
@@ -489,12 +506,107 @@ namespace PlanetHarvest.Buildings
                 if (tank.Kind != BuildingKind.BallTank || tank.Paused || tank.Content.FreeFor(MaterialId.Water) <= 0) continue;
                 var view = ViewOf(tank.Id);
                 if (view == null) continue;
-                float distance = Vector3.Distance(outlet, PointOrTop(view, view.Points.PortIn));
+                Vector3 point = PointOrTop(view, view.Points.PortIn);
+                float distance = Vector3.Distance(outlet, point);
                 if (distance > best) continue;
                 best = distance;
                 target = tank;
+                inlet = point;
             }
-            if (target != null) PumpRules.Handover(pump.Content, target.Content);
+            return target;
+        }
+
+        /// <summary>
+        /// Shows the hand-over as a thin water beam from a pump to its ball tank while water moves (host and guest
+        /// derive it from the same state). The target is looked up twice a second. No allocation after the first beam.
+        /// </summary>
+        private void ShowHandovers()
+        {
+            float now = Time.time;
+            for (int i = 0; i < pumps.Count; i++)
+            {
+                var slot = pumps[i];
+                var pump = Ledger.Find(slot.Id);
+                bool flowing = pump != null && !pump.Paused && !pump.Moving && (slot.Effort > .05f || pump.Content.Amount > 0);
+                if (!flowing)
+                {
+                    if (slot.Beam && slot.Beam.enabled) slot.Beam.enabled = false;
+                    slot.Tank = -1;
+                    continue;
+                }
+                if (now >= slot.NextTank || slot.Tank < 0)
+                {
+                    slot.NextTank = now + .5f;
+                    var target = TankFor(pump, out _, out _);
+                    slot.Tank = target != null ? target.Id : -1;
+                }
+                var from = ViewOf(slot.Id);
+                var to = slot.Tank >= 0 ? ViewOf(slot.Tank) : null;
+                if (from == null || to == null)
+                {
+                    if (slot.Beam && slot.Beam.enabled) slot.Beam.enabled = false;
+                    continue;
+                }
+                if (!slot.Beam) slot.Beam = WaterBeam(from.Root);
+                var emitter = from.Model ? Art.ModelLibrary.Find(from.Model, "Emitter") : null;
+                slot.Beam.SetPosition(0, emitter && slot.Kind == BuildingKind.FloatPump ? emitter.position : PointOrTop(from, from.Points.PortOut));
+                slot.Beam.SetPosition(1, PointOrTop(to, to.Points.PortIn));
+                slot.Beam.widthMultiplier = .16f + .05f * Mathf.Sin(now * 9 + slot.Id);
+                if (!slot.Beam.enabled) slot.Beam.enabled = true;
+            }
+        }
+
+        private LineRenderer WaterBeam(Transform parent)
+        {
+            if (!beamMaterial) beamMaterial = new Material(Resources.Load<Shader>("WaterMote")) { name = "Wasserstrahl (Laufzeit)" };
+            var line = new GameObject("Wasserstrahl").AddComponent<LineRenderer>();
+            line.transform.SetParent(parent, false);
+            line.sharedMaterial = beamMaterial;
+            line.useWorldSpace = true;
+            line.positionCount = 2;
+            line.textureMode = LineTextureMode.Stretch;
+            line.startColor = new Color(.45f, .95f, 1f, .85f);
+            line.endColor = new Color(.65f, 1f, 1f, .6f);
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.enabled = false;
+            return line;
+        }
+
+        /// <summary>True while pump <paramref name="id"/> shows its hand-over beam (tests).</summary>
+        public bool HandoverShown(int id)
+        {
+            var slot = SlotOf(id);
+            return slot != null && slot.Beam && slot.Beam.enabled;
+        }
+
+        /// <summary>
+        /// The working pumps nearest to a listener: fills positions and efforts (0..1) of up to the buffers' length and
+        /// returns the count. For the pump sound; no allocation.
+        /// </summary>
+        public int WorkingPumps(Vector3 listener, Vector3[] positions, float[] efforts, float reach)
+        {
+            int count = 0;
+            for (int i = 0; i < pumps.Count; i++)
+            {
+                var slot = pumps[i];
+                if (slot.Effort < .05f) continue;
+                var view = ViewOf(slot.Id);
+                if (view == null || !view.Root) continue;
+                Vector3 position = view.Root.position;
+                float distance = (position - listener).sqrMagnitude;
+                if (distance > reach * reach) continue;
+                // Insert by distance; the farthest falls out when the buffers are full.
+                int at = count;
+                while (at > 0 && (positions[at - 1] - listener).sqrMagnitude > distance) at--;
+                if (at >= positions.Length) continue;
+                int last = Mathf.Min(count, positions.Length - 1);
+                for (int k = last; k > at; k--) { positions[k] = positions[k - 1]; efforts[k] = efforts[k - 1]; }
+                positions[at] = position;
+                efforts[at] = slot.Effort;
+                if (count < positions.Length) count++;
+            }
+            return count;
         }
 
         /// <summary>The water lines follow the reservoirs (rules at once, the picture smoothly; <c>WaterLevels</c>).</summary>
@@ -557,7 +669,11 @@ namespace PlanetHarvest.Buildings
         private void SyncPumps()
         {
             for (int i = pumps.Count - 1; i >= 0; i--)
-                if (Ledger.Find(pumps[i].Id) == null) pumps.RemoveAt(i);
+                if (Ledger.Find(pumps[i].Id) == null)
+                {
+                    if (pumps[i].Beam) Destroy(pumps[i].Beam.gameObject);
+                    pumps.RemoveAt(i);
+                }
             var levels = Levels;
             floating = 0;
             for (int i = 0; i < Ledger.Count; i++)

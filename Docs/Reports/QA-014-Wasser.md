@@ -30,3 +30,32 @@ Neue Ansichten in `Docs/Art/Vergleich/ansichten.json`, Bilder unter `Docs/Art/Ve
 | `bergsee_pumpe` | Pumpenplatz am Bergsee | Bauplatz-Platte, glatte Seefläche |
 | `schwimmpumpe` | Wasser vor dem unteren Kai | Noch ohne Gebäude |
 | `hafen_wasser` (`vorher_wasser.png`) | Kaitreppe von oben | Stand nach der Grafik-Überarbeitung vom 01.12. |
+
+## Nach der Überarbeitung (08.12.2026, Commit `cbac8de` + Effekte)
+
+Gleiche Methode, gleicher Rechner, **ein Lauf**. Editorwerte, nur mit der Messbasis oben vergleichbar.
+
+| Ansicht | Frames | Mittel | Median | P95 | P99 | Gegenüber Basis (P95) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `meer_ufer` | 1 115 | 13,36 ms | 9,17 ms | 11,23 ms | 13,38 ms | −2,74 ms |
+
+Der neue Oberflächen-Shader ist an diesem Standort nicht teurer als der alte (Rauschen aus einer Textur statt je Pixel
+berechnet). Ein einzelner Lauf im Editor ist keine belastbare Aussage über die Größe des Gewinns.
+
+**Nicht gemessen:** `meer_halb` nach der Überarbeitung, ein Standort unter Wasser (Kosten des Unterwasser-Passes; das
+Planziel ≤ 0,5 ms ist damit unbelegt), arbeitende Pumpen in Sichtweite, Windows-Build (`-ph-benchmark-harbor`).
+
+## Nachher-Bilder
+
+`Docs/Art/Vergleich/<ansicht>/nachher.png`, Streifen `<ansicht>_vergleich.jpg`.
+
+| Ansicht | Befund nachher |
+| --- | --- |
+| `meer_ufer` | Bewegte Fläche mit Dünung, Himmelsspiegelung, Schaumlinien am Ufer, Tiefenverlauf |
+| `hafen_wasser`, `hafen_treppe` | Klares flaches Wasser am Kai, Grund sichtbar, weiche Wasserkante |
+| `meer_unterwasser` | Blaugrüner Nebel, Sicht nimmt mit der Entfernung ab, Wasseroberfläche von unten; Kaustik im Standbild nur schwach zu sehen |
+| `meer_wasserlinie` | Wasserlinie quer über die Linse, darüber Himmel, darunter Unterwasserbild |
+
+Nicht neu aufgenommen: `meer_halb`, `meer_leer`, `bergsee_pumpe`, `schwimmpumpe` (die beiden letzten bräuchten eine
+gebaute Pumpe im Bild; die Modelle sind über die Blender-Renderbilder und die Bauplan-Bilder geprüft).
+

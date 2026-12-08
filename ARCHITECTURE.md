@@ -553,6 +553,32 @@ mit Generator 8 (#200) passt keine ältere Küstenwelt mehr.
   `Schale_LOD0..2`, Teile `Ring`, `Strahlkern`, `Feld`). Ein Stufenwechsel auf oder von Mk IV baut die Knotenmodelle neu,
   auch beim Gast (`HoveringMask` im Replikvergleich).
 
+## Wasser, Unterwasser und Pumpen (Stand 08.12.2026, Spielstand v22)
+
+Ältere Abschnitte nennen noch `PumpStation`, `WaterPump` und ein festes Meer; maßgeblich ist dieser Abschnitt (#208–#218).
+
+- **Reservoir und Pegel:** `Logistics/WaterWorks` hält je Wasserkörper (Reihenfolge von `EarthPlanetField.Lakes`) das
+  entnommene Volumen; das ist der einzige gespeicherte Wasserzustand (`waterWorks.drawn[]`). `Planets/WaterBasins`
+  berechnet beim Laden je Becken eine Volumen-Pegel-Kurve aus der gebackenen Oberfläche, `Planets/WaterLevels` macht
+  daraus Logikpegel (Regeln) und geglätteten Anzeigepegel (Bild, Schwimmen). `EarthLandscape.TryWaterDepth` bleibt die
+  einzige Wasserabfrage. Keine Fluidsimulation.
+- **Pumpen:** Rastergebäude in `BuildingCatalog` (Uferpumpe, Schwimmpumpe, Saugturm, Kugeltank; Pumpwerk als Faktor).
+  `Buildings/PumpRules` (Rate, Status, Übergabe) und `Buildings/WaterIntake` (Reichweite, Saughöhe, Mindesttiefe) sind
+  reine Logik; `BuildingRegistry.StepPumps` läuft nur beim Host. Der Tank ist der Gebäudeinhalt und damit Teil der
+  Materialbilanz; `WaterSource` speist Strahlketten. Der Gast leitet Status und Bewegung aus dem synchronisierten Zustand ab.
+- **Wellen:** `Planets/WaterWaves` ist die einzige Quelle (vier Sinuswellen entlang der Radialen). `Art/Shaders/WaterWaves.hlsl`
+  rechnet dasselbe mit Globals, die `EarthLandscape` setzt (`_PH_WaveVectors`, `_PH_WaveAmplitudes`, `_PH_WaterTime`).
+  Wer eine Seite ändert, ändert beide.
+- **Oberfläche:** `Resources/LakeWater.shader`, ein Material je Körper, Rauschen aus `Art/WaterTextures` (Laufzeit-Textur),
+  Störringe aus `Art/WaterRipples` (Ringpuffer mit acht Einträgen, ohne Allokation).
+- **Unterwasser:** `Art/UnderwaterState` (rein) bestimmt Körper, Tauchtiefe und Blend der Linse. `Art/UnderwaterView`
+  (an der Kamera) steuert Volume, Schwebeteilchen, Tiefpass und Ton und setzt `UnderwaterFeature.Blend`; der Pass
+  (`Resources/Underwater.shader`) wird nur bei Blend > 0 eingereiht. Den Renderer-Eintrag setzt ausschließlich
+  `Editor/UnderwaterFeatureSetup`.
+- **Modelle und Bewegung:** `Tools/Blender/pumpen` erzeugt die fünf Modelle mit Manifest; `Buildings/PumpRig` bewegt
+  die benannten Teile aus dem Gebäudezustand (kein Animator, keine Netzdaten). Geometriewerte stehen im Manifest und
+  in `PumpRig.GeometryOf`; `PumpRigTests` hält beide gleich.
+
 ## Szenen und Zusammenarbeit
 
 Die Erd-Szene ist die einzige vorhandene Spiel- und Build-Szene. Künftig getrennte Bootstrap-, Planet-
