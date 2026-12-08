@@ -33,7 +33,10 @@ Shader "Planet Harvest/Earth Terrain"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
+            // Far view only. Not shader_feature: its material is made at runtime, a build would strip the variant.
+            #pragma multi_compile_local_fragment _ _PH_FAR_SHELL
             #include "Assets/_Game/Art/Shaders/PlanetToon.hlsl"
+            #include "Assets/_Game/Art/Shaders/PlanetFarCut.hlsl"
 
             struct Attributes { float4 p : POSITION; float3 n : NORMAL; float4 color : COLOR; };
             struct Varyings
@@ -275,6 +278,7 @@ Shader "Planet Harvest/Earth Terrain"
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 p = i.p;
+                PlanetFarCut(p);
                 float radius = length(p);
                 float patch = Noise(p * 0.18) * 0.65 + Noise(p * 0.55) * 0.35;
                 float fine = Noise(p * 3.7);
@@ -362,6 +366,7 @@ Shader "Planet Harvest/Earth Terrain"
             HLSLPROGRAM
             #pragma vertex PlanetDepthVert
             #pragma fragment PlanetDepthFrag
+            #pragma multi_compile_local _ _PH_FAR_SHELL
             #include "Assets/_Game/Art/Shaders/PlanetDepth.hlsl"
             ENDHLSL
         }
@@ -374,6 +379,7 @@ Shader "Planet Harvest/Earth Terrain"
             HLSLPROGRAM
             #pragma vertex PlanetDepthVert
             #pragma fragment PlanetDepthNormalsFrag
+            #pragma multi_compile_local _ _PH_FAR_SHELL
             #include "Assets/_Game/Art/Shaders/PlanetDepth.hlsl"
             ENDHLSL
         }
