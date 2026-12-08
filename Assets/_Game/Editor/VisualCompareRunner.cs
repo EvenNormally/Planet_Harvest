@@ -100,6 +100,9 @@ namespace PlanetHarvest.Editor
             planet.EnsureLoadedAround(eye, 104);
             planet.FlushAllNow();
             if (landscape) landscape.RefreshView(eye);
+            // Under water the picture depends on where the lens is: evaluate it for this eye (the next frame resets it).
+            var diving = Camera.main ? Camera.main.GetComponent<PlanetHarvest.Art.UnderwaterView>() : null;
+            if (diving) diving.Show(eye, true);
             // Instanced layers are queued per frame; queue them again for this off-frame render.
             if (landscape && landscape.Grass) landscape.Grass.DrawFor(eye);
             string dir = Path.Combine(Folder, preset.name);

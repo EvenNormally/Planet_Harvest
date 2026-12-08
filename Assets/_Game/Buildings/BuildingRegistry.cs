@@ -82,6 +82,10 @@ namespace PlanetHarvest.Buildings
             public bool Seen;
             public Vector3 Target, LowerFrom;
             public float LowerStart = -1;
+            /// <summary>Moving parts of a water building (null for other kinds and for models without parts).</summary>
+            public PumpRig Rig;
+            /// <summary>Seconds not shown yet (far rigs are stepped every third frame).</summary>
+            public float RigTime;
         }
 
         private sealed class SurveySlot
@@ -104,13 +108,15 @@ namespace PlanetHarvest.Buildings
             public PumpStatus Status = PumpStatus.Paused;
             /// <summary>0..1: how hard the pump works right now (moved share of the last steps; animation and sound).</summary>
             public float Effort;
+            /// <summary>Time of the next ring on the water at the intake.</summary>
+            public float NextRipple;
         }
 
         private readonly List<View> views = new List<View>(16);
         private readonly List<PumpSlot> pumps = new List<PumpSlot>(8);
         private readonly List<WaterSource> waterSources = new List<WaterSource>(8);
         private int shownWater = -1, hubLevel = -1;
-        private int shownFloat = -1;
+        private int shownFloat = -1, floating;
         private readonly List<BuildingEndpoint> endpoints = new List<BuildingEndpoint>(8);
         private readonly List<BufferSource> sources = new List<BufferSource>(8);
         private readonly List<SurveySlot> surveys = new List<SurveySlot>(2);
@@ -267,6 +273,7 @@ namespace PlanetHarvest.Buildings
             StepSurvey();
             if (hubDirty) ApplyHub();
             StepPumps(Time.deltaTime);
+            StepRigs(Time.deltaTime);
             if (!Guest && Time.time >= nextCoupling)
             {
                 nextCoupling = Time.time + CouplingInterval;
@@ -377,12 +384,96 @@ namespace PlanetHarvest.Buildings
             }
             if (works.Revision != shownWater) SyncWaterLines();
             var levels = Levels;
-            if (levels != null && levels.ShownRevision != shownFloat)
+            if (levels == null) return;
+            // Floating pumps ride on the swell: every frame while there are waves, otherwise when a level moved.
+            if (levels.ShownRevision != shownFloat || (levels.Swell > 0 && floating > 0))
             {
                 shownFloat = levels.ShownRevision;
                 FloatViews(levels);
             }
+            RippleIntakes(levels);
         }
+
+        /// <summary>Rings on the water where a working pump draws (visual only).</summary>
+        private void RippleIntakes(Planets.WaterLevels levels)
+        {
+            float now = Time.time;
+            for (int i = 0; i < pumps.Count; i++)
+            {
+                var slot = pumps[i];
+                if (slot.Effort < .3f || !slot.Spot.Found || now < slot.NextRipple || levels.Empty(slot.Spot.Body)) continue;
+                slot.NextRipple = now + .9f + (slot.Id % 5) * .07f;
+                Vector3 direction;
+                if (PumpRules.Floats(slot.Kind))
+                {
+                    var view = ViewOf(slot.Id);
+                    if (view == null || !view.Model) continue;
+                    direction = planet.transform.InverseTransformPoint(view.Model.position).normalized;
+                }
+                else direction = slot.Spot.Point.normalized;
+                Art.WaterRipples.Add(planet.transform.TransformPoint(direction * levels.Surface(slot.Spot.Body, direction)), 1.4f);
+            }
+        }
+
+        /// <summary>
+        /// Moves the parts of the water buildings near the camera (<see cref="PumpRig"/>): fully within
+        /// <see cref="PumpRig.FullDistance"/>, every third frame up to <see cref="PumpRig.ReducedDistance"/>. Host and guest
+        /// derive the same picture from the pump status. No allocation.
+        /// </summary>
+        private void StepRigs(float seconds)
+        {
+            Vector3 eye = miner.View ? miner.View.transform.position : miner.transform.position;
+            var levels = Levels;
+            int frame = Time.frameCount;
+            float hubEffort = -1;
+            for (int i = 0; i < views.Count; i++)
+            {
+                var view = views[i];
+                if (view.Rig == null || !view.Model) continue;
+                float distance = (view.Model.position - eye).sqrMagnitude;
+                if (distance > PumpRig.ReducedDistance * PumpRig.ReducedDistance) { view.RigTime = 0; continue; }
+                view.RigTime += seconds;
+                if (distance > PumpRig.FullDistance * PumpRig.FullDistance && (frame + view.Id) % 3 != 0) continue;
+                var building = Ledger.Find(view.Id);
+                if (building == null) continue;
+                var input = new PumpRigInput { Drop = -1 };
+                if (building.Content != null && building.Content.Capacity > 0)
+                    input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
+                if (building.Kind == BuildingKind.PumpHub)
+                {
+                    // The hub turns as hard as the busiest pump it drives.
+                    if (hubEffort < 0)
+                    {
+                        hubEffort = 0;
+                        for (int n = 0; n < pumps.Count; n++) hubEffort = Mathf.Max(hubEffort, pumps[n].Effort);
+                    }
+                    input.Effort = building.Paused || building.Support == SupportState.Lost ? 0 : hubEffort;
+                    input.Speed = PumpHubRules.Factor(building.Level);
+                }
+                else if (PumpRules.IsPump(building.Kind))
+                {
+                    var slot = SlotOf(building.Id);
+                    input.Effort = slot != null ? slot.Effort : 0;
+                    input.Speed = PumpHubRules.Factor(hubLevel) * (1 + .3f * building.Level);
+                    if (slot != null && slot.Spot.Found && levels != null)
+                    {
+                        float line = levels.Shown(slot.Spot.Body);
+                        float foot = planet.transform.InverseTransformPoint(view.Model.position).magnitude;
+                        input.Drop = Mathf.Max(0, foot - line);
+                        input.Intake = view.Model.InverseTransformDirection(planet.transform.TransformPoint(slot.Spot.Point) - view.Model.position);
+                        // Afloat the origin sits its draught below the line; on the bed the line has fallen further.
+                        input.Settled = PumpRules.Floats(building.Kind) && (levels.Empty(slot.Spot.Body) ||
+                            foot > line - PumpRules.FloatDraft + .03f);
+                    }
+                    else input.Settled = PumpRules.Floats(building.Kind);
+                }
+                view.Rig.Step(view.RigTime, input);
+                view.RigTime = 0;
+            }
+        }
+
+        /// <summary>Crank angle of the rig of building <paramref name="id"/> in degrees; -1 without a rig (tests, sound).</summary>
+        public float RigAngle(int id) => ViewOf(id)?.Rig?.CrankAngle ?? -1;
 
         /// <summary>Host: a pump's tank into the nearest working ball tank with room within its hand-over range.</summary>
         private void HandOver(Building pump, int slotIndex)
@@ -440,8 +531,11 @@ namespace PlanetHarvest.Buildings
         {
             var slot = SlotOf(building.Id);
             if (levels == null || slot == null || !slot.Spot.Found || levels.Empty(slot.Spot.Body)) return bedPose.position;
-            float footRadius = planet.transform.InverseTransformPoint(bedPose.position).magnitude;
-            return bedPose.position + bedPose.rotation * Vector3.up * PumpRules.FloatLift(levels.Shown(slot.Spot.Body), footRadius);
+            Vector3 local = planet.transform.InverseTransformPoint(bedPose.position);
+            float footRadius = local.magnitude;
+            // The raft is six metres wide: it follows the swell at its centre only half.
+            float line = levels.Shown(slot.Spot.Body) + levels.WaveAt(slot.Spot.Body, local / footRadius, footRadius) * .5f;
+            return bedPose.position + bedPose.rotation * Vector3.up * PumpRules.FloatLift(line, footRadius);
         }
 
         private PumpSlot SlotOf(int id)
@@ -465,10 +559,12 @@ namespace PlanetHarvest.Buildings
             for (int i = pumps.Count - 1; i >= 0; i--)
                 if (Ledger.Find(pumps[i].Id) == null) pumps.RemoveAt(i);
             var levels = Levels;
+            floating = 0;
             for (int i = 0; i < Ledger.Count; i++)
             {
                 var building = Ledger[i];
                 if (!PumpRules.IsPump(building.Kind)) continue;
+                if (PumpRules.Floats(building.Kind)) floating++;
                 var slot = SlotOf(building.Id);
                 if (slot == null)
                 {
@@ -619,7 +715,23 @@ namespace PlanetHarvest.Buildings
             // A Blender model brings its own colliders (walk-in hall, pipes, arms): no solid box over it then. The parts
             // are children of this root, so aiming, using and removing find the BuildingMarker through the parent.
             view.Box.enabled = !view.Points.OwnColliders;
+            // The open machines of the water buildings have gaps between pipes and frames: a low solid core keeps them
+            // easy to aim at (E, removing) from every side.
+            if (view.Points.OwnColliders && PumpRig.Has(building.Kind))
+            {
+                float core = Mathf.Min(height, 2f);
+                view.Box.size = new Vector3(Mathf.Max(.2f, size.x - .6f), core, Mathf.Max(.2f, size.y - .6f));
+                view.Box.center = new Vector3(0, core * .5f + .05f, -size.y * .5f);
+                view.Box.enabled = true;
+            }
             view.Lamp = (BuildingLamp)(-1);
+            view.Rig = null;
+            view.RigTime = 0;
+            if (PumpRig.Has(building.Kind))
+            {
+                var rig = new PumpRig(building.Kind, view.Model);
+                if (rig.Any) view.Rig = rig;
+            }
         }
 
         /// <summary>Root at the middle of the front edge (foot height), rotation of the canonical grid pose.</summary>

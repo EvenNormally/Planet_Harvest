@@ -418,6 +418,15 @@ namespace PlanetHarvest.Player
             }
             Vector3 change = frameVelocity + wanted - body.linearVelocity;
             body.AddForce(Vector3.ClampMagnitude(change, 18 * Time.fixedDeltaTime), ForceMode.VelocityChange);
+            // Rings on the surface: every stroke while moving, a slow pulse while treading water.
+            if (!under && Time.time >= nextRipple)
+            {
+                bool moving = ahead.sqrMagnitude > .5f;
+                nextRipple = Time.time + (moving ? .42f : 1.5f);
+                Art.WaterRipples.Add(body.position + up * depth, moving ? 1 : .55f);
+            }
         }
+
+        private float nextRipple;
     }
 }

@@ -38,6 +38,55 @@ namespace PlanetHarvest.Planets
         /// <summary>Current water line of every body: the one source for swimming, placement and the surfaces.</summary>
         public WaterLevels Water { get; private set; }
         private int shownRevision = -1;
+        /// <summary>One material per water body (colours, swell, level), in the order of <see cref="WaterBodies"/>.</summary>
+        private readonly List<Material> waterMaterials = new List<Material>();
+        private static readonly int LevelId = Shader.PropertyToID("_Level"), WaterTimeId = Shader.PropertyToID("_PH_WaterTime"),
+            WorldToPlanetId = Shader.PropertyToID("_PH_WorldToPlanet");
+
+        /// <summary>
+        /// Material of a water body: the shared shader with the body's colours, swell scale and texture axes (the tangent
+        /// plane at its centre, so the small ripples have no seam). <paramref name="shell"/>: the mesh is a planet shell
+        /// with ground radii in UV1 (baked worlds) and gets the real swell.
+        /// </summary>
+        private Material WaterMaterial(LakeBasin basin, int body, float top, bool shell)
+        {
+            var material = new Material(water) { name = "Wasser " + (basin.Name ?? body.ToString()) };
+            Vector3 up = basin.Direction;
+            Vector3 u = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            material.SetVector("_AxisU", u);
+            material.SetVector("_AxisV", Vector3.Cross(up, u));
+            material.SetTexture("_Detail", WaterTextures.Detail);
+            material.SetFloat("_Top", top);
+            material.SetFloat(LevelId, top);
+            material.SetFloat("_Radial", shell ? 1 : 0);
+            material.SetFloat("_WaveScale", WaterWaves.ScaleOf(basin.Kind));
+            if (basin.Kind == WaterKind.Sea)
+            {
+                material.SetColor("_Shallow", new Color(.30f, .90f, .84f));
+                material.SetColor("_Deep", new Color(.04f, .30f, .86f));
+                material.SetFloat("_Clarity", .26f);
+            }
+            else if (body == 0)
+            {
+                // Mountain lake: cold and clear, one sees the bed for a long way.
+                material.SetColor("_Shallow", new Color(.42f, .92f, .90f));
+                material.SetColor("_Deep", new Color(.06f, .40f, .78f));
+                material.SetFloat("_Clarity", .16f);
+                material.SetVector("_Absorb", new Vector4(.34f, .10f, .08f, 0));
+                material.SetFloat("_Foam", .7f);
+            }
+            else
+            {
+                // Spore lake: milky jade over violet depth.
+                material.SetColor("_Shallow", new Color(.46f, .92f, .70f));
+                material.SetColor("_Deep", new Color(.20f, .26f, .74f));
+                material.SetFloat("_Clarity", .42f);
+                material.SetVector("_Absorb", new Vector4(.36f, .16f, .20f, 0));
+                material.SetFloat("_Foam", .6f);
+            }
+            waterMaterials.Add(material);
+            return material;
+        }
 
         /// <summary>Lotus and lily pads: they ride on their body's surface and settle on the bed when it runs dry there.</summary>
         private readonly struct Floater
@@ -72,10 +121,15 @@ namespace PlanetHarvest.Planets
             {
                 var parent = new GameObject(field.Lakes[l].Name ?? $"Wasser {l}").transform;
                 parent.SetParent(transform, false);
+                var material = WaterMaterial(field.Lakes[l], l, field.LevelOf(l), true);
                 foreach (var mesh in WaterSurfaces.Build(field, l))
                 {
                     lakeMeshes.Add(mesh);
-                    Model(mesh.name, mesh, water).transform.SetParent(parent, false);
+                    // The swell lifts the vertices out of the still mesh's bounds.
+                    var bounds = mesh.bounds;
+                    bounds.Expand(2);
+                    mesh.bounds = bounds;
+                    Model(mesh.name, mesh, material).transform.SetParent(parent, false);
                 }
                 WaterBodies.Add(parent);
                 if (l == 0) LakeSurface = parent;
@@ -124,12 +178,17 @@ namespace PlanetHarvest.Planets
             backdrop.material = sky;
             view.clearFlags = CameraClearFlags.Skybox;
             var lotus = models ? models.Prop(PropModel.AlienLakeLotus) : null;
-            Water = new WaterLevels(moon.Earth);
+            Water = new WaterLevels(moon.Earth) { Swell = 1 };
+            if (camera && !camera.GetComponent<UnderwaterView>()) camera.gameObject.AddComponent<UnderwaterView>().Initialize(this);
+            Shader.SetGlobalVectorArray("_PH_WaveVectors", Water.Waves.Vectors);
+            var amplitudes = Water.Waves.Amplitudes;
+            Shader.SetGlobalVector("_PH_WaveAmplitudes", new Vector4(amplitudes[0], amplitudes[1], amplitudes[2], amplitudes[3]));
+            Shader.SetGlobalFloat("_PH_WaveRadius", Water.Waves.Radius);
             if (moon.Earth.Baked != null) BuildBakedWater(moon.Earth, lotus);
             else
             {
                 lakeMesh = Lake(moon.Earth, moon.Earth.Lakes[0]);
-                LakeSurface = Model("Bergsee", lakeMesh, water).transform;
+                LakeSurface = Model("Bergsee", lakeMesh, WaterMaterial(moon.Earth.Lakes[0], 0, moon.Earth.LevelOf(0), false)).transform;
                 WaterBodies.Add(LakeSurface);
             }
             // Generator 6: large lakes with their own water surface and floating alien lotus.
@@ -138,7 +197,7 @@ namespace PlanetHarvest.Planets
                 var basin = moon.Earth.Lakes[l];
                 var mesh = Lake(moon.Earth, basin);
                 lakeMeshes.Add(mesh);
-                var surface = Model($"Großsee {l}", mesh, water).transform;
+                var surface = Model($"Großsee {l}", mesh, WaterMaterial(basin, l, moon.Earth.LevelOf(l), false)).transform;
                 WaterBodies.Add(surface);
                 if (!lotus) continue;
                 var turn = Quaternion.FromToRotation(Vector3.up, basin.Direction);
@@ -345,8 +404,13 @@ namespace PlanetHarvest.Planets
             }
             if (Water != null)
             {
+                Water.WaveTime = Time.time;
+                Shader.SetGlobalFloat(WaterTimeId, Water.WaveTime);
+                Shader.SetGlobalMatrix(WorldToPlanetId, transform.worldToLocalMatrix);
+                WaterRipples.Publish(Water.WaveTime);
                 Water.Step(Time.deltaTime);
                 if (Water.ShownRevision != shownRevision) ShowWater();
+                FloatPads();
             }
             if (view) RefreshView(view.transform.position);
         }
@@ -366,12 +430,23 @@ namespace PlanetHarvest.Planets
                 bool wet = !Water.Empty(l);
                 if (body.gameObject.activeSelf != wet) body.gameObject.SetActive(wet);
                 body.localScale = Vector3.one * Water.Scale(l);
+                if (l < waterMaterials.Count) waterMaterials[l].SetFloat(LevelId, Water.Shown(l));
             }
+            FloatPads();
+        }
+
+        /// <summary>Material of a water body (colours and texture axes; the underwater view reads them). Null for unknown bodies.</summary>
+        public Material WaterMaterialOf(int body) => body >= 0 && body < waterMaterials.Count ? waterMaterials[body] : null;
+
+        /// <summary>Lotus and lily pads ride on the swell of their body and lie on the bed where it has fallen dry. No allocation.</summary>
+        private void FloatPads()
+        {
             for (int i = 0; i < floaters.Count; i++)
             {
                 var floater = floaters[i];
                 if (!floater.Body) continue;
-                float radius = Mathf.Max(Water.Shown(floater.Lake), floater.Ground) + FloatLift;
+                float line = Water.Shown(floater.Lake) + Water.WaveAt(floater.Lake, floater.Direction, floater.Ground);
+                float radius = Mathf.Max(line, floater.Ground) + FloatLift;
                 // The parent is scaled; the pad's local position is given in its unscaled space.
                 floater.Body.localPosition = floater.Direction * (radius / Water.Scale(floater.Lake));
             }
@@ -594,6 +669,7 @@ namespace PlanetHarvest.Planets
             Destroy(treeMesh); Destroy(lakeMesh);
             foreach (var mesh in lakeMeshes) Destroy(mesh);
             Destroy(foliage); Destroy(water); Destroy(sky);
+            foreach (var material in waterMaterials) Destroy(material);
         }
     }
 }

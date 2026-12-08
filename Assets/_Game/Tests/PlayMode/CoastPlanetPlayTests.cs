@@ -255,7 +255,9 @@ namespace PlanetHarvest.Tests
             Assert.Less(landscape.LakeSurface.localScale.x, 1, "the mountain lake sank");
             Assert.AreEqual(1, landscape.WaterBodies[sea].localScale.x, 1e-5f, "the sea surface did not move");
             Assert.IsTrue(landscape.TryWaterDepth(seaProbe, out float seaDepthAfter));
-            Assert.AreEqual(seaDepthBefore, seaDepthAfter, 1e-4f, "the sea level is untouched by the lake's pump");
+            // The swell moves the surface between the two readings (WaterWaves.MaxHeight).
+            Assert.AreEqual(seaDepthBefore, seaDepthAfter, .25f, "the sea level is untouched by the lake's pump");
+            Assert.AreEqual(seaBefore, landscape.Water.Level(sea), 1e-4f);
             Assert.AreEqual(seaBefore, field.LevelOf(sea));
             // The sea has its own fill: lowering it moves its surface and leaves the lake alone (#208).
             game.Miner.Water.DeveloperSetFill(sea, .9);

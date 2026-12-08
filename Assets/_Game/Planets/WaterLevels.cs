@@ -67,6 +67,29 @@ namespace PlanetHarvest.Planets
 
         private bool Has(int body) => (uint)body < (uint)fill.Length;
 
+        /// <summary>The time the swell is evaluated at (the landscape sets it every frame, the shader gets the same).</summary>
+        public float WaveTime { get; set; }
+        /// <summary>
+        /// Share of the swell that moves the surface (0 = still water: rules, edit mode; 1 = the scene). The rules never
+        /// see the swell: <see cref="Level"/> and <see cref="InWater"/> use the still line.
+        /// </summary>
+        public float Swell { get; set; }
+
+        /// <summary>
+        /// Height of the swell (m, ± around the shown line) of a body over a planet-local unit direction whose ground has
+        /// radius <paramref name="ground"/>: none at the shore and over dry ground, less on lakes than on the sea.
+        /// </summary>
+        public float WaveAt(int body, Vector3 direction, float ground)
+        {
+            if (Swell <= 0 || !Has(body) || fill[body] <= 0) return 0;
+            float depth = shown[body] - ground;
+            if (depth <= 0) return 0;
+            return Waves.Height(direction, WaveTime) * WaterWaves.ScaleOf(field.Lakes[body].Kind) * WaterWaves.ShoreFade(depth) * Swell;
+        }
+
+        /// <summary>Radius of the visible surface of a body over a direction (shown line plus swell).</summary>
+        public float Surface(int body, Vector3 direction) => shown[body] + WaveAt(body, direction, field.SurfaceRadius(direction));
+
         /// <summary>Remaining share of a body (0..1).</summary>
         public float Fill(int body) => Has(body) ? fill[body] : 0;
         /// <summary>True once a body holds no water at all: it has no surface any more.</summary>
@@ -129,9 +152,9 @@ namespace PlanetHarvest.Planets
             Vector3 dir = local / radius;
             int body = BodyAt(dir, radius);
             if (body < 0 || fill[body] <= 0) return false;
-            float line = shown[body];
-            if (radius > line + 2 || field.SurfaceRadius(dir) >= line) return false;
-            depth = line - radius;
+            float line = shown[body], ground = field.SurfaceRadius(dir);
+            if (radius > line + 2 || ground >= line) return false;
+            depth = line + WaveAt(body, dir, ground) - radius;
             return true;
         }
 

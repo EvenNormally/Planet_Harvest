@@ -26,14 +26,16 @@ Unity space: metres, x right, y up, z forward. All parts are optional; i counts 
   Regler             flyball governor, spins about y; Reglerarm{i} = its arms (children), swing out about z
   Schlauchtrommel    hose reel, turns about x
   Ventilrad{i}       hand wheel facing +z, turns about z
-  Zeiger{i}          gauge needle facing +z, turns about z (0 = idle, negative = clockwise seen from the front)
+  Zeiger{i}          gauge needle facing +z, turns about z. Rest pose = middle of the scale (pointing up);
+                     +120 degrees = zero, -120 degrees = full
   Fuellstand         column in the sight glass, pivot at its foot, scaled along y by the tank's fill
   Schwimmer          float on the level rail, slides up along y by fill x RIG["float"]
-  Stelze{i}          outrigger of the floating pump, pivot at the deck edge; swings about z by 180 degrees to stand on
-                     the bed (legs with x < 0 turn the other way)
+  Stelze{i}          outrigger of the floating pump, pivot at the deck edge; swings about x by 180 degrees to stand on
+                     the bed (outward: +180 for legs with z > 0, -180 for the others)
   Saugrohr{i}        telescopic suction pipe of the tower, children of each other, each slides down along y by up to
                      RIG["telescope"]; Saugkopf = the nozzle (child of the last one)
-  Saugarm            suction spout of the shore pump, pitches about x
+  Saugarm            suction spout of the shore pump, pitches about x (positive = down to the water)
+  Ausleger           jib of the suction tower, yaws about y towards the intake (rest pose: pointing along -z)
 
 RIG numbers go into the manifest; PumpRig carries the same table and an EditMode test compares both.
 """
