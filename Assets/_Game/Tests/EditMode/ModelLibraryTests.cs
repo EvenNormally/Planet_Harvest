@@ -146,10 +146,45 @@ namespace PlanetHarvest.Tests
             Assert.Greater(Bounds(spindle.gameObject).center.z + drill.InverseTransformPoint(spindle.position).z, .1f, "Drill bit points along +Z.");
             var mast = library.Prefab(GameModel.TractorMast).transform;
             Assert.AreEqual(3.2f, mast.InverseTransformPoint(ModelLibrary.Find(mast, "Strahlkern").position).y, .05f);
-            var robot = library.Prefab(GameModel.DrillRobot).transform;
-            foreach (var part in new[] { "Bein0", "Bein1", "Bein2", "Bein3", "Bohrkopf", "Statusleuchte" })
-                Assert.NotNull(ModelLibrary.Find(robot, part), part);
             Assert.NotNull(ModelLibrary.Find(library.Prefab(GameModel.Pump).transform, "Pumpenkopf"));
+        }
+
+        /// <summary>The joints <see cref="Machines.RobotRig"/> moves (contract: Tools/Blender/roboter/robot_kit.py), three levels of detail.</summary>
+        [TestCase(GameModel.DrillRobot, 6)]
+        [TestCase(GameModel.MiningMech, 4)]
+        [TestCase(GameModel.AreaSweeper, 0)]
+        public void RobotsCarryTheirJointsLevelsAndRealSize(GameModel model, int legs)
+        {
+            var robot = Library().Prefab(model).transform;
+            var parts = new System.Collections.Generic.List<string> { "Rumpf", "Statusleuchte", "Sensorkopf", "Klappe", "Luefter0", "Antenne0", "Spitze", "Auswurf" };
+            for (int i = 0; i < legs; i++) parts.AddRange(new[] { "Huefte" + i, "Oberschenkel" + i, "Unterschenkel" + i, "Fuss" + i });
+            if (legs > 0) parts.AddRange(new[] { "Drehkranz", "Arm0", "Arm1", "Kopf", "Bohrkopf", "Zylinder0", "Stange0" });
+            else
+                foreach (string side in new[] { "L", "R" })
+                    parts.AddRange(new[] { "Rad_" + side + "0", "Rad_" + side + "4", "KetteUnten_" + side, "KetteOben_" + side, "KetteVorn_" + side, "KetteHinten_" + side });
+            if (legs == 0) parts.AddRange(new[] { "Schild", "Walzenarm", "Walze" });
+            foreach (string name in parts)
+            {
+                var part = ModelLibrary.Find(robot, name);
+                Assert.NotNull(part, $"{model}/{name}");
+                Assert.Less(Quaternion.Angle(Quaternion.Inverse(robot.rotation) * part.rotation, Quaternion.identity), .1f, $"{model}/{name}: no turn at rest");
+            }
+            for (int i = 0; i < legs; i++) Assert.AreEqual("Unterschenkel" + i, ModelLibrary.Find(robot, "Fuss" + i).parent.name);
+            var lods = robot.GetComponent<LODGroup>();
+            Assert.NotNull(lods, $"{model}: LODGroup (Planet Harvest/Modelle/Roboter importieren)");
+            Assert.AreEqual(3, lods.lodCount);
+            var body = ModelLibrary.Find(robot, "Rumpf");
+            Assert.AreEqual(body, ModelLibrary.Find(robot, "Rumpf__L1").parent, "Simpler parts move with their part.");
+            int renderers = 0;
+            foreach (var lod in lods.GetLODs()) renderers += lod.renderers.Length;
+            Assert.AreEqual(robot.GetComponentsInChildren<Renderer>(true).Length, renderers, "Every renderer belongs to one level.");
+            Assert.IsNull(robot.GetComponent<Animator>(), "Robots move by code.");
+            var bounds = Bounds(robot.gameObject);
+            Vector3 size = Machines.RobotCatalog.Spec(model == GameModel.MiningMech ? Machines.RobotClass.Giant
+                : model == GameModel.AreaSweeper ? Machines.RobotClass.Sweeper : Machines.RobotClass.Precision).BodySize;
+            Assert.That(bounds.min.y, Is.InRange(-.15f, .1f), "Origin on the ground.");
+            Assert.AreEqual(size.x, bounds.size.x, size.x * .12f, "Real width, not scaled in the game.");
+            Assert.AreEqual(size.z, bounds.size.z, size.z * .12f, "Real length, not scaled in the game.");
         }
 
         [Test]

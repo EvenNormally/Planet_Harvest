@@ -14,12 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Machines.RobotSettings
   price: 80
   unlockAfterContracts: 3
-  width: 8
-  length: 8
-  depth: 4
-  hopperCubicMetres: 12
-  strokeSeconds: 3
-  strokeCubicMetres: 12
-  cutScale: 1.2
+  hopperCubicMetres: 48
+  cubicMetresPerMinute: 240
   protectedRadius: 11
   unloadRange: 7

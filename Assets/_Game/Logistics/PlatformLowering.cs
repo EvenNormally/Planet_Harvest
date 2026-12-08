@@ -12,6 +12,33 @@ namespace PlanetHarvest.Logistics
     /// </summary>
     public static class PlatformLowering
     {
+        /// <summary>The slab ends this far above the ideal heart sphere (m).</summary>
+        public const float HeartClearance = .05f;
+        /// <summary>
+        /// The platform counts as resting on the heart within this distance (m): the voxel surface of the heart may stand
+        /// a few decimetres above the ideal sphere.
+        /// </summary>
+        public const float HeartTolerance = .6f;
+        /// <summary>Smallest sink of the final approach (m).</summary>
+        public const float FinalStep = .1f;
+
+        /// <summary>
+        /// How far an origin that landed <paramref name="landingRadius"/> m from the planet centre may sink until the slab
+        /// bottom (<paramref name="slabBottom"/> above the origin) rests on the heart.
+        /// </summary>
+        public static float DropToHeart(float landingRadius, float heartRadius, float slabBottom) =>
+            Mathf.Max(0, landingRadius + slabBottom - heartRadius - HeartClearance);
+
+        /// <summary>True in the last metres above the heart: the platform then checks its footprint without lost legs.</summary>
+        public static bool FinalApproach(float remaining, float minimumDrop) =>
+            remaining > HeartTolerance && remaining < 2 * minimumDrop;
+
+        /// <summary>
+        /// Is a possible sink worth the alarm? At least the minimum drop, or anything that ends on the heart.
+        /// </summary>
+        public static bool WorthSinking(float drop, float remaining, float minimumDrop) =>
+            drop >= minimumDrop || drop >= FinalStep && remaining > HeartTolerance && remaining - drop <= HeartTolerance;
+
         /// <summary>
         /// True when at least <paramref name="lostShare"/> of the legs stand more than <paramref name="minimumDrop"/>
         /// above the ground they were placed on (the ground under them was mined away). Legs without ground count as lost.
@@ -26,9 +53,16 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
+        /// Ground a leg is measured against after a sink: what it stands on, but never less than the slab bottom. The slab
+        /// came to rest on the highest rock, so a leg may hang over a hole (at the end over the indestructible heart); with
+        /// that hole as reference it could never lose ground again and the platform would stay up for ever.
+        /// </summary>
+        public static float LegReference(float? ground, float slabBottom) => Mathf.Max(ground ?? slabBottom, slabBottom);
+
+        /// <summary>
         /// How far the platform may sink: until its slab bottom (<paramref name="slabBottom"/> above the origin) rests
         /// just above the highest ground left under the footprint – never into a hill, a ledge or a pillar of rock,
-        /// never below <paramref name="maximumDrop"/> (core margin). Samples without ground are holes and ignored; with
+        /// never below <paramref name="maximumDrop"/> (planet heart). Samples without ground are holes and ignored; with
         /// no ground at all the platform may sink to the limit.
         /// </summary>
         public static float TargetDrop(IReadOnlyList<float?> footprintGround, float slabBottom, float maximumDrop, float clearance = .05f)

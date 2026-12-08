@@ -54,8 +54,6 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Physics.Raycast(pad.position + pad.up, -pad.up, out var padGround, 2, ~(1 << 2), QueryTriggerInteraction.Ignore)
                 && padGround.collider.name.StartsWith("COL_Teleporter"), "Teleporter an der Basis: Balkonboden darunter");
             Assert.Less(padGround.distance, 1.1f, "Standfläche bündig mit dem Pad");
-            AssertGrounded(placement, mining.Pump.transform, catalog.Footprint(PlaceableKind.Pump).Size * .5f,
-                catalog.Footprint(PlaceableKind.Pump).Sink, "Pumpe");
             // Containers stand on their deck plots (v4, ENTSCHEIDUNGEN.md #71): every plot (also the hidden ones) lies on
             // the deck surface, and each container stands on it.
             var elevator = mining.Elevator;

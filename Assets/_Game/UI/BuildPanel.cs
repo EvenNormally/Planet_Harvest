@@ -855,11 +855,9 @@ namespace PlanetHarvest.UI
                     hash = hash * 31 + beams.License;
                     hash = hash * 31 + beams.BuildTier;
                 }
-                hash = hash * 31 + mining.RobotCount(RobotFleet.Drill);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Precision);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Sweeper);
                 hash = hash * 31 + mining.RobotCount(RobotFleet.Giant);
-                if (mining.Pump && mining.Pump.Pump != null) hash = hash * 31 + (mining.Pump.Pump.Built ? 1 : 0);
                 var pins = mining.Pins;
                 if (pins != null) hash = hash * 31 + pins.Revision;
                 if (mining.Equipment) hash = hash * 31 + mining.Equipment.EntriesRevision;
@@ -879,7 +877,7 @@ namespace PlanetHarvest.UI
             context.BeamTier = mining.Beams ? mining.Beams.License : 0;
             context.CompletedContracts = freight.CompletedContracts;
             context.Beam = mining.Beams ? mining.Beams.Settings : null;
-            context.Water = mining.Pump ? mining.Pump.Settings : null;
+            context.Water = mining.Elevator ? mining.Elevator.WaterSettings : null;
             context.Precision = mining.Precision ? mining.Precision.Spec : null;
             if (!picturesSet || pictureSource != GameIcons.Library) SetPictures();
 

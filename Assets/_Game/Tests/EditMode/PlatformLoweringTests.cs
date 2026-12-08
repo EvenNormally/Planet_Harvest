@@ -81,6 +81,52 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void LegsOverAHoleKeepCountingAsLostAfterASink()
+        {
+            const float slab = .4f, minimum = 2;
+            Assert.AreEqual(.9f, PlatformLowering.LegReference(.9f, slab), 1e-5f, "a leg on the ground is measured against it");
+            // The slab rests on a stump, every leg hangs 8 m above the heart: nothing under them can be dug any more.
+            var ground = new float?[] { -8, -8, -8, null };
+            var rest = new float[ground.Length];
+            for (int i = 0; i < rest.Length; i++) rest[i] = PlatformLowering.LegReference(ground[i], slab);
+            Assert.IsTrue(PlatformLowering.LegsLostGround(ground, rest, .5f, minimum), "the footprint stays under observation");
+            Assert.AreEqual(0, PlatformLowering.TargetDrop(new float?[] { -8, .35f }, slab, 8), 1e-4f, "the stump still carries");
+            Assert.AreEqual(8, PlatformLowering.TargetDrop(new float?[] { -8, -8 }, slab, 8), "without it the way is free");
+        }
+
+        [Test]
+        public void ThePlatformSinksAllTheWayOntoTheHeart()
+        {
+            const float slab = .4f, heart = 20, minimum = 2;
+            float total = PlatformLowering.DropToHeart(344, heart, slab);
+            Assert.AreEqual(heart + PlatformLowering.HeartClearance, 344 - total + slab, 1e-3f, "the slab rests on the heart");
+            Assert.AreEqual(0, PlatformLowering.DropToHeart(10, heart, slab), "never upwards");
+
+            Assert.IsFalse(PlatformLowering.FinalApproach(50, minimum), "far above, the legs decide");
+            Assert.IsTrue(PlatformLowering.FinalApproach(3.9f, minimum));
+            Assert.IsFalse(PlatformLowering.FinalApproach(.5f, minimum), "already there");
+
+            Assert.IsTrue(PlatformLowering.WorthSinking(2, 50, minimum));
+            Assert.IsFalse(PlatformLowering.WorthSinking(1.9f, 50, minimum), "small hollows trigger nothing");
+            Assert.IsFalse(PlatformLowering.WorthSinking(1, 3, minimum), "rock is still left above the heart");
+            Assert.IsTrue(PlatformLowering.WorthSinking(1.2f, 1.2f, minimum), "the last metre has no minimum");
+            Assert.IsTrue(PlatformLowering.WorthSinking(.8f, 1.2f, minimum), "voxel bumps on the heart do not block the end");
+            Assert.IsFalse(PlatformLowering.WorthSinking(.4f, .4f, minimum), "it already rests on the heart");
+
+            // Whatever the order of the steps: once everything is clear the platform reaches the heart.
+            for (float step = .3f; step < 9; step += .37f)
+            {
+                float drop = 0;
+                for (int i = 0; i < 2000 && total - drop > PlatformLowering.HeartTolerance; i++)
+                {
+                    float cleared = Mathf.Min(total, (i + 1) * step), possible = cleared - drop, remaining = total - drop;
+                    if (PlatformLowering.WorthSinking(possible, remaining, minimum)) drop += possible;
+                }
+                Assert.LessOrEqual(total - drop, PlatformLowering.HeartTolerance, $"dug in steps of {step:F2} m");
+            }
+        }
+
+        [Test]
         public void DirectDeliveryCountsForContractsAndCreditsLikeACabin()
         {
             var freight = new EarthFreight(TestFreight.Act1());

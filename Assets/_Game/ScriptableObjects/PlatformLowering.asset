@@ -17,5 +17,4 @@ MonoBehaviour:
   speed: 1.5
   warningSeconds: 3
   checkSeconds: 1.5
-  coreMargin: 12
   sampleSpacing: 1.5

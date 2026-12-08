@@ -60,19 +60,29 @@ namespace PlanetHarvest.Buildings
             return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight, material) : BufferRules.Takes(freight.Program, material);
         }
 
+        public bool Sorts => Current?.Kind == BuildingKind.Sorter;
+
+        public long Room(MaterialId material)
+        {
+            var building = Current;
+            if (building == null) return 0;
+            // A full buffer store stops every material alike: nothing to hold back there.
+            return building.Kind == BuildingKind.Sorter ? SorterRules.Room(freight, building.Content, material) : long.MaxValue;
+        }
+
         /// <summary>Takes up to <paramref name="volume"/> of an arriving packet (partly when full); 0 while unavailable.</summary>
         public long Accept(HarvestInventory source, MaterialId material, long volume)
         {
             var building = Current;
             if (building == null || !Available) return 0;
             return building.Kind == BuildingKind.Sorter
-                ? SorterRules.Accept(freight, source, material, volume)
+                ? SorterRules.Accept(freight, building.Content, source, material, volume)
                 : BufferRules.Accept(building.Content, freight.Program, source, material, volume);
         }
     }
 
     /// <summary>
-    /// Robot taker for every buffer store of a ledger (pure, <see cref="IRobotTaker"/>): a robot unloads from its stand
+    /// Robot taker for every buffer store of a ledger (pure, <see cref="IRobotTaker"/>): a robot unloads from the edge of its zone
     /// into each working buffer within <see cref="BufferRules.InReach"/>. Positions are the buffers' canonical poses in
     /// world space through <see cref="PlanetToWorld"/> (the scene sets it to the planet's localToWorldMatrix). Register it
     /// next to the beam network with the robots. No allocation.
@@ -92,31 +102,46 @@ namespace PlanetHarvest.Buildings
 
         public Matrix4x4 PlanetToWorld { get; set; } = Matrix4x4.identity;
 
-        public bool Takes(MaterialId material, Vector3 world, float range)
+        public bool Takes(MaterialId material, in RobotReach reach)
         {
             if (!BufferRules.Takes(program, material)) return false;
             for (int i = 0; i < ledger.Count; i++)
-                if (InReach(ledger[i], world, range)) return true;
+                if (InReach(ledger[i], in reach)) return true;
             return false;
         }
 
-        public long Feed(HarvestInventory source, Vector3 world, float range)
+        public long Feed(HarvestInventory source, in RobotReach reach)
         {
             if (source == null || source.Amount == 0) return 0;
             long moved = 0;
             for (int i = 0; i < ledger.Count && source.Amount > 0; i++)
             {
                 var building = ledger[i];
-                if (InReach(building, world, range)) moved += BufferRules.Feed(building.Content, program, source);
+                if (InReach(building, in reach)) moved += BufferRules.Feed(building.Content, program, source);
             }
             return moved;
         }
 
-        private bool InReach(Building building, Vector3 world, float range)
+        public bool TryNearest(in RobotReach reach, out Vector3 world)
+        {
+            world = default;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < ledger.Count; i++)
+            {
+                if (!InReach(ledger[i], in reach) || !BuildRules.TryPose(ledger[i], sites, PlanetToWorld, out Pose pose)) continue;
+                float distance = reach.Distance(pose.position);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                world = pose.position;
+            }
+            return nearest < float.MaxValue;
+        }
+
+        private bool InReach(Building building, in RobotReach reach)
         {
             if (building.Kind != BuildingKind.Buffer || building.Paused || building.Content == null) return false;
             if (!BuildRules.TryPose(building, sites, PlanetToWorld, out Pose pose)) return false;
-            return BufferRules.InReach(Vector3.Distance(pose.position, world), range);
+            return BufferRules.InReach(reach.Distance(pose.position), reach.Range);
         }
     }
 }

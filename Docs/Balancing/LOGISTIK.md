@@ -68,7 +68,8 @@ Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II–IV aus den Tabellen
   „Schwebeknoten“. Mit **U** wechselt man nur zwischen Mk I–III. [Code `BeamNetwork.TryBuyLicense`, `BuildPlanner.CycleTier`]
 
 - Ketten: eine je Port bzw. Endpunkt (Sortierer, Pufferlager). Ein Trichter nimmt nur das Material seines Ports;
-  Endpunkt-Ketten nehmen jedes Programm-Material. [Code `BeamNetwork`]
+  Endpunkt-Ketten nehmen jedes Programm-Material. In eine Kette zum Sortierer kommt von jedem Material nur so viel, wie er
+  unterbringt (freier Container + Warteraum 200 m³, `BeamIntake`, `SorterRules.Room`). [Code `BeamNetwork`]
 - Ein Mk-I-Mast direkt auf Mk III kostet am Objekt + 600 Cr (640 − 40), nicht + 480. [Code `UpgradePrice`]
 
 ## 3. Trichtergrößen
@@ -89,15 +90,15 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 
 | | Präzisionsroboter | Flächenräumer | Großroboter |
 |---|---|---|---|
-| Fläche Standard (B × L × T) | 8 × 8 × 4 m [Code] | 24 × 24 × 2 m [Code] | 64 × 64 × 32 m [Code `GiantRobotSpec`] |
-| Seiten wählbar | 4 / 6 / 8 m [Code] | 16 / 24 / 32 m [Code] | 32 / 48 / 64 m [Code] |
-| Tiefen wählbar | 2 / 4 / 8 m [Code] | 1 / 2 / 3 m [Code] | 16 / 24 / 32 m [Code] |
-| Schlag / Takt | 12 m³ je 3 s (`DrillRobot.asset strokeCubicMetres`, `strokeSeconds`) [Code] | Wartezeit 60/900 s je m³, keine Schlagpause [Code] | Kapseln r 3 m, Abstand 4 m, Segment 8 m, Pause 1,2 s je Schlag (`GiantRobotSpec`) [Code] |
+| Zone Standard (Breite an der Oberfläche, Tiefe) | rund 8 m, 16 m tief (2 × 2 Felder) [Code] | rund 31 m, 8 m tief (8 × 8 Felder) [Code] | rund 61 m, 32 m tief (16 × 16 Felder) [Code] |
+| Größen wählbar | eine [Code] | rund 15 / 31 m (4 / 8 Felder) [Code] | rund 31 / 61 m (8 / 16 Felder) [Code] |
+| Tiefen wählbar | 8 / 16 / 32 m / unbegrenzt [Code] | 4 / 8 / 16 m / unbegrenzt [Code] | 16 / 32 / 64 m / unbegrenzt [Code] |
+| Schalen / Takt | 1 m dick; Arbeitszeit nach Volumen (`SecondsPerCubicMetre`), leere Stücke ohne Pause [Code] | 2 m dick, Takt ebenso [Code] | 4 m dick, Takt ebenso [Code] |
 | Rohleistung (gleiche Härte) | 240 m³/min (`PrecisionRate`) [Code] | 900 m³/min (`SweeperRate`) [Code] | 6 100 m³/min (`GiantRate`, Rechenwert, im Spiel nicht gemessen) [Code] |
-| Puffer | 12 m³ [Code] | 80 m³ [Code] | 600 m³ [Code] |
-| Weiterarbeiten ab freiem Platz | 3 m³ [Code] | 20 m³ [Code] | 16 m³ [Code] |
-| Entladereichweite (ab Standplatz = Flächenmitte) | 7 m [Code] | 12 m [Code] | 16 m [Code] |
-| Härte ohne / mit Depot St. 2 | H2 / H3 [Code] | H2 / H2 [Code] | H3 / H4 (Untergrenzen #143 bleiben) [Code] |
+| Puffer | 48 m³ [Code] | 80 m³ [Code] | 600 m³ [Code] |
+| Weiterarbeiten ab freiem Platz | 12 m³ [Code] | 20 m³ [Code] | 200 m³ [Code] |
+| Entladereichweite (seitlich ab Zonenrand) | 7 m [Code] | 12 m [Code] | 16 m [Code] |
+| Härte ohne / mit Depot St. 2 | H2 / H4 [Code] | H2 / H4 [Code] | H3 / H4; Untergrenzen #143 gelten für alle: H3 ab Auftrag 5, H4 ab 9 [Code] |
 | Materialfilter | ja [Code] | nein [Code] | nein [Code] |
 | Preis | 80 Cr [Code] | 600 Cr [Code] | 1 200 Cr [Code] |
 | Freischaltung | Auftrag 3 [Code] | Auftrag 5, braucht Depot [Code] | Auftrag 6 [Code] |
@@ -105,8 +106,8 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 
 - Abnehmer: Trichter der Kette (nur Port-Material), Pufferlager (jedes Programm-Material, Reichweite
   max(Roboterreichweite, 12 m), `BufferRules.IntakeRadius`), Sortierer. [Code]
-- Abweichung vom Plan 5.1: Der Plan nennt für den Präzisionsroboter „Takt 0,8 → 3,25 s“ (13 m³). Umgesetzt sind
-  12 m³ alle 3 s; die Rohleistung ist dieselbe (240 m³/min). [Code `DrillRobot.asset`]
+- Material ohne Abnehmer: ab halb vollem Trichter geht nur dieser Teil in eine Frachtkapsel am Zonenrand.
+  [Code `RobotHopper.MustSpill`/`TrySpill`]
 
 ## 5. Gebäudekatalog
 
@@ -121,7 +122,7 @@ getrennt durch „/“. Alle Werte [Code].
 | Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
 | Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
 | Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
-| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 5 | 5 | koppelt an Reserveport in max(10 m, Port-Reichweite) |
+| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 5 | koppelt an Reserveport in max(10 m, Port-Reichweite); Warteraum 200 m³ je Material |
 | Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 10 / 13 / 15 | 2 | Abschnitt 7 |
 
 Geräte (kein Raster): Trichter 1,8 × 1,8 m (30 / 120 / 480 Cr, ab 1 / 4 / 9), Mast 1 × 1 m (40 / 160 / 640 Cr,

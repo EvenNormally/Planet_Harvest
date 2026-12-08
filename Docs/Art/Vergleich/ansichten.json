@@ -132,6 +132,139 @@
    },
    "fov": 60,
    "eyeHeight": 0
+  },
+  {
+   "name": "meer_ufer",
+   "title": "Wasser · Meer vom unteren Kai (Uferkante, Wellen, Horizont)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.lowerQuay",
+   "eye": {
+    "x": 0,
+    "y": 3.4,
+    "z": -1
+   },
+   "target": {
+    "x": 2,
+    "y": -2,
+    "z": 40
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "meer_halb",
+   "title": "Wasser · Hafenbecken von den Türmen (Pegelstufen: voll, halb)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.towers",
+   "eye": {
+    "x": 0,
+    "y": 5,
+    "z": 16
+   },
+   "target": {
+    "x": 0,
+    "y": -10,
+    "z": 60
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "meer_unterwasser",
+   "title": "Wasser · unter Wasser im Hafenbecken (Nebel, Kaustik, Lichtstrahlen)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.lowerQuay",
+   "eye": {
+    "x": 0,
+    "y": -2.5,
+    "z": 12
+   },
+   "target": {
+    "x": 6,
+    "y": -3.5,
+    "z": 40
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "meer_wasserlinie",
+   "title": "Wasser · Kamera halb eingetaucht (Wasserlinie)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.lowerQuay",
+   "eye": {
+    "x": 0,
+    "y": 1.5,
+    "z": 10
+   },
+   "target": {
+    "x": 0,
+    "y": 1.5,
+    "z": 40
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "meer_leer",
+   "title": "Wasser · Meer von der Bucht (Pegelstufe leer: trockener Grund)",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "sea.beach",
+   "eye": {
+    "x": 0,
+    "y": 4,
+    "z": -6
+   },
+   "target": {
+    "x": 20,
+    "y": -8,
+    "z": 40
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "bergsee_pumpe",
+   "title": "Pumpen · Uferpumpe am Bergsee",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "pump",
+   "eye": {
+    "x": 5,
+    "y": 2.6,
+    "z": 3
+   },
+   "target": {
+    "x": -1,
+    "y": 0.3,
+    "z": 4
+   },
+   "fov": 60,
+   "eyeHeight": 0
+  },
+  {
+   "name": "schwimmpumpe",
+   "title": "Pumpen · Schwimmpumpe vor dem unteren Kai",
+   "reference": "Docs/Art/Kuestenplanet/02-Hafenstadt.png",
+   "frame": "site",
+   "site": "harbour.lowerQuay",
+   "eye": {
+    "x": 7,
+    "y": 3.2,
+    "z": 1
+   },
+   "target": {
+    "x": 0,
+    "y": -0.5,
+    "z": 22
+   },
+   "fov": 60,
+   "eyeHeight": 0
   }
  ]
 }

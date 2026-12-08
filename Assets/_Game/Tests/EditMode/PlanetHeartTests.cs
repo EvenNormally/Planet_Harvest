@@ -38,9 +38,10 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(HarvestInventory.IsResource(MaterialId.PlanetHeart));
             Assert.IsFalse(MaterialId.PlanetHeart.IsTerrain(), "not part of the extraction quota");
             Assert.AreEqual("Planetenherz", MaterialId.PlanetHeart.GermanName());
-            Assert.AreEqual(10f, EarthPlanetField.HeartRadius);
+            Assert.AreEqual(20f, EarthPlanetField.HeartRadius, "40 m across");
+            Assert.AreEqual(61f, EarthPlanetField.CoreRadiusFor(340), 1e-3f, "the shell moved out with the heart");
             Assert.AreEqual(EarthPlanetField.HeartRadius, EarthPlanetField.HeartRadiusFor(340), "the live world");
-            Assert.AreEqual(EarthPlanetField.HeartRadius, new EarthPlanetField(7219).PlanetHeartRadius);
+            Assert.AreEqual(13.5f, new EarthPlanetField(7219).PlanetHeartRadius, 1e-3f, "60 % of the 22.5-m core of the 150-m planet");
             Assert.Less(Small().PlanetHeartRadius, Small().CoreRadius, "small planets keep a core shell");
         }
 
@@ -63,6 +64,25 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(data.IsSolid(centre));
             Assert.AreEqual(0, data.RemovedCount);
             Assert.AreEqual(data.InitialCount, data.SolidCount);
+        }
+
+        [Test]
+        public void SamplingTheFieldAllocatesNothing()
+        {
+            // Survey stations and support checks ask for thousands of cells per frame (QA-013).
+            var field = new EarthPlanetField(7219);
+            int Sweep()
+            {
+                int solid = 0;
+                for (int i = 0; i < 4000; i++)
+                    if (field.MaterialAt(new Vector3(i % 97 - 48, i / 7 % 89 - 44, i % 31 * 3 - 46)) != MaterialId.None) solid++;
+                return solid;
+            }
+            Assert.Greater(Sweep(), 0);
+            var probe = AllocationProbe.Begin();
+            Sweep();
+            int allocated = AllocationProbe.End(probe);
+            Assert.AreEqual(0, allocated);
         }
 
         [Test]

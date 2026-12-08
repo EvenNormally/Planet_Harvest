@@ -100,7 +100,7 @@ Code: `CampaignModel.CoastWorld()`, Test: `LogisticsTierTests.TheCoastWorldCampa
 
 Neu gegenüber `Default()`:
 
-- **Planetenvolumen** 171,6 Mio m³ (gebackene Zellzahl von `StarterEarth`, nicht die Kugelformel).
+- **Planetenvolumen** 170,8 Mio m³ (gebackene Zellzahl von `StarterEarth`, nicht die Kugelformel).
 - **Kabine aus den Logistikstufen** (`LogisticsTiers`): eine Containerladung je 6-s-Rundfahrt, Stein-Container
   12 × Faktor 1 / 4 / 10 / 25 / 100 / 250 → 120 / 480 / 1 200 / 3 000 / 12 000 / 30 000 m³/min.
 - **Orbit-direkt-Durchsatz** (Singularitäts-Werfer, Leviathan) läuft an der Kabine vorbei, begrenzt nur durch das

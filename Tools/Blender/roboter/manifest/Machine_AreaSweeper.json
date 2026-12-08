@@ -1,0 +1,342 @@
+{
+ "name": "Machine_AreaSweeper",
+ "description": "Flaechenraeumer: Raupenfahrzeug mit Raeumschild und Fraeswalze. Ketten laufen ueber KetteUnten/Oben (z) und KetteVorn/Hinten (x), Schild und Walzenarm kippen um x, Walze und Raeder drehen um x.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Machine_AreaSweeper.fbx",
+ "module": "r02_raeumer",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "KetteUnten_L": {
+   "pivot": [
+    -1.01,
+    0.075,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteOben_L": {
+   "pivot": [
+    -1.01,
+    0.788,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteVorn_L": {
+   "pivot": [
+    -1.01,
+    0.4315,
+    0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteHinten_L": {
+   "pivot": [
+    -1.01,
+    0.4315,
+    -0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_L0": {
+   "pivot": [
+    -1.01,
+    0.4315,
+    -0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_L1": {
+   "pivot": [
+    -1.01,
+    0.265,
+    -0.342
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_L2": {
+   "pivot": [
+    -1.01,
+    0.265,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_L3": {
+   "pivot": [
+    -1.01,
+    0.265,
+    0.342
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_L4": {
+   "pivot": [
+    -1.01,
+    0.4315,
+    0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteUnten_R": {
+   "pivot": [
+    1.01,
+    0.075,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteOben_R": {
+   "pivot": [
+    1.01,
+    0.788,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteVorn_R": {
+   "pivot": [
+    1.01,
+    0.4315,
+    0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "KetteHinten_R": {
+   "pivot": [
+    1.01,
+    0.4315,
+    -0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_R0": {
+   "pivot": [
+    1.01,
+    0.4315,
+    -0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_R1": {
+   "pivot": [
+    1.01,
+    0.265,
+    -0.342
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_R2": {
+   "pivot": [
+    1.01,
+    0.265,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_R3": {
+   "pivot": [
+    1.01,
+    0.265,
+    0.342
+   ],
+   "parent": "Rumpf"
+  },
+  "Rad_R4": {
+   "pivot": [
+    1.01,
+    0.4315,
+    0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Statusleuchte": {
+   "pivot": [
+    0.0,
+    2.256,
+    -0.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Sensorkopf": {
+   "pivot": [
+    0.0,
+    1.975,
+    0.36
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe": {
+   "pivot": [
+    0.0,
+    1.035,
+    -1.245
+   ],
+   "parent": "Rumpf"
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.29,
+    1.862,
+    -0.075
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne0": {
+   "pivot": [
+    -0.9,
+    1.685,
+    -0.46
+   ],
+   "parent": "Rumpf"
+  },
+  "Luefter1": {
+   "pivot": [
+    0.29,
+    1.862,
+    -0.075
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne1": {
+   "pivot": [
+    0.9,
+    1.685,
+    -0.46
+   ],
+   "parent": "Rumpf"
+  },
+  "Schild": {
+   "pivot": [
+    0.0,
+    0.42,
+    0.45
+   ],
+   "parent": "Rumpf"
+  },
+  "Walzenarm": {
+   "pivot": [
+    0.0,
+    0.62,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Walze": {
+   "pivot": [
+    0.0,
+    0.35,
+    1.92
+   ],
+   "parent": "Walzenarm"
+  },
+  "Zylinder0": {
+   "pivot": [
+    -0.36,
+    1.33,
+    0.69
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange0": {
+   "pivot": [
+    -0.36,
+    0.64,
+    1.245
+   ],
+   "parent": "Schild"
+  },
+  "Zylinder1": {
+   "pivot": [
+    0.36,
+    1.33,
+    0.69
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange1": {
+   "pivot": [
+    0.36,
+    0.64,
+    1.245
+   ],
+   "parent": "Schild"
+  },
+  "Zylinder2": {
+   "pivot": [
+    -1.4,
+    1.15,
+    -0.66
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange2": {
+   "pivot": [
+    -1.4,
+    1.105,
+    0.34
+   ],
+   "parent": "Walzenarm"
+  },
+  "Zylinder3": {
+   "pivot": [
+    1.4,
+    1.15,
+    -0.66
+   ],
+   "parent": "Rumpf"
+  },
+  "Stange3": {
+   "pivot": [
+    1.4,
+    1.105,
+    0.34
+   ],
+   "parent": "Walzenarm"
+  }
+ },
+ "anchors": {
+  "Auswurf": {
+   "point": [
+    0.0,
+    0.8,
+    -1.75
+   ],
+   "parent": "Rumpf"
+  },
+  "Spitze": {
+   "point": [
+    0.0,
+    0.0573,
+    2.089
+   ],
+   "parent": "Walzenarm"
+  }
+ },
+ "size": [
+  2.998,
+  2.86,
+  3.597
+ ],
+ "lo": [
+  -1.499,
+  0.0,
+  -1.335
+ ],
+ "hi": [
+  1.499,
+  2.86,
+  2.262
+ ],
+ "triangles": [
+  79232,
+  18868,
+  4880
+ ]
+}

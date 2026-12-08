@@ -771,25 +771,22 @@ namespace PlanetHarvest.Tests
             EarthEquipmentTests.Harvest(moon, leftover, MaterialId.Soil, 15);
             Assert.GreaterOrEqual(miner.Capsules.Drop(moon.transform.InverseTransformPoint(game.Player.transform.position), leftover), 1, "capsule dropped");
             Assert.AreEqual(0, leftover.Amount);
-            // The drill robot digs on the far side.
-            var unit = miner.Robot;
-            Assert.IsTrue(unit.Unlocked, "the robot is sold from the third contract on");
-            Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
-            moon.EnsureLoadedAround(moon.transform.position + down * moon.Earth.Radius, 24);
-            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, moon.Earth.Extent));
-            Assert.IsTrue(unit.TryPlace(ground.point, out var reason), reason);
-            Assert.AreEqual(UI.Localization.Text("robot.started"), unit.Use(miner.Inventory));
-            yield return new WaitForSeconds(unit.Settings.StrokeSeconds * 2.5f);
-            // Far from any taker the first stroke (12 m³) fills the 12 m³ hopper: switched on means working or full.
-            Assert.That(unit.Robot.State, Is.EqualTo(RobotState.Working).Or.EqualTo(RobotState.Full), "precondition: the fleet is active");
-            Assert.Greater(unit.Robot.Strokes, 0, "precondition: the robot cut terrain");
+            // A precision robot digs on the far side.
+            var robots = miner.Precision;
+            Assert.IsTrue(robots.Unlocked, "the robot is sold from the third contract on");
+            var ground = DrillRobotPlayTests.FarGround(moon);
+            Assert.IsTrue(robots.TryPlace(DrillRobotPlayTests.OrderAt(robots, moon, ground.point), ground.point, out var reason, 0, ground.normal), reason);
+            var robot = robots.Robot(0);
+            for (float end = Time.time + 15; Time.time < end && robot.Strokes == 0;) yield return null;
+            Assert.That(robot.State, Is.EqualTo(RobotState.Working).Or.EqualTo(RobotState.Full), "precondition: the fleet is active");
+            Assert.Greater(robot.Strokes, 0, "precondition: the robot cut terrain");
 
             // Everything that waits in a buffer, measured in the frame of the finale.
             long buffered = 0, atElevator = 0;
             foreach (var spec in program.Materials)
             {
                 var m = spec.Id;
-                buffered += line.Chain.Hopper.AmountOf(m) + line.Chain.Lane.AmountOf(m) + unit.Robot.Hopper.AmountOf(m)
+                buffered += line.Chain.Hopper.AmountOf(m) + line.Chain.Lane.AmountOf(m) + robot.Hopper.AmountOf(m)
                     + buffer.Content.AmountOf(m) + miner.Capsules.Holding(m);
                 atElevator += AtElevator(freight, m);
             }
@@ -797,23 +794,22 @@ namespace PlanetHarvest.Tests
             miner.StartFinale();
             Assert.IsTrue(miner.FinaleDone);
 
-            Assert.AreNotEqual(RobotState.Working, unit.Robot.State, "the robot stopped");
-            Assert.AreEqual(0, unit.Robot.Hopper.Amount, "robot hopper settled");
+            Assert.AreNotEqual(RobotState.Working, robot.State, "the robot stopped");
+            Assert.AreEqual(0, robot.Hopper.Amount, "robot hopper settled");
             Assert.AreEqual(0, line.Chain.Hopper.Amount + line.Chain.Lane.Amount, "chain settled");
             Assert.AreEqual(0, registry.Ledger.Find(spot.Id).Content.Amount, "buffer store settled");
             foreach (var spec in program.Materials) Assert.AreEqual(0, miner.Capsules.Holding(spec.Id), $"capsules settled ({spec.Id})");
             long settled = 0;
             foreach (var spec in program.Materials) settled += AtElevator(freight, spec.Id);
-            // A stroke running at the finale completes and is booked once (it was cut already).
-            long strokeAllowance = unit.Robot.StrokeCells * Unit;
-            Assert.That(settled - atElevator - buffered, Is.InRange(0L, strokeAllowance),
+            // The running job of the robot is cancelled at the finale: nothing is cut or booked after the measurement.
+            Assert.AreEqual(0, settled - atElevator - buffered,
                 $"end statistics = sum of all buffers (difference {(settled - atElevator - buffered) / (float)Unit:F1} m³)");
 
             yield return new WaitForSeconds(1);
             long later = 0;
             foreach (var spec in program.Materials) later += AtElevator(freight, spec.Id);
             Assert.AreEqual(settled, later, "nothing is settled a second time");
-            Assert.AreNotEqual(RobotState.Working, unit.Robot.State, "the robot stays stopped");
+            Assert.AreNotEqual(RobotState.Working, robot.State, "the robot stays stopped");
 
             string path = TempSave();
             try

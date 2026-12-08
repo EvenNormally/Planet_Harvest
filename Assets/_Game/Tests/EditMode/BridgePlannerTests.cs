@@ -29,6 +29,18 @@ namespace PlanetHarvest.Tests
         /// <summary>The platform sank <paramref name="drop"/> m into a pit of radius 19 m (floor under the slab).</summary>
         private static Func<Vector3, float?> Pit(float drop) => Terrain(z => z < 19 ? .2f : drop);
 
+        /// <summary>First ground from the sky along a line, marched through a radial height function (planet centre given).</summary>
+        private static Func<Vector3, Vector3, Vector3?> Sky(Func<Vector3, float?> terrain, Vector3 centre, float top) => (through, down) =>
+        {
+            Vector3 o = through - centre;
+            float b = Vector3.Dot(o, down), disc = b * b - o.sqrMagnitude + top * top;
+            if (disc <= 0) return null;
+            for (float t = -b - Mathf.Sqrt(disc); t < -b + Mathf.Sqrt(disc); t += .05f)
+                if (terrain(through + down * t) is float h && h <= 0) return through + down * t;
+            return null;
+        };
+        private static Func<Vector3, Vector3, Vector3?> Sky(Func<Vector3, float?> terrain) => Sky(terrain, Centre, Radius + 60);
+
         private static float Height(Func<Vector3, float?> terrain, Vector3 p) => terrain(p) ?? float.PositiveInfinity;
 
         private static void AssertWalkable(BridgeLayout layout, Func<Vector3, float?> terrain, string context)
@@ -115,7 +127,7 @@ namespace PlanetHarvest.Tests
         [Test]
         public void TheLiftLandsOnTheRimOfThePitNotOnItsFloor()
         {
-            var landing = BridgePlanner.FindLanding(Geometry, Deck, 1.5f, Pit(6));
+            var landing = BridgePlanner.FindLanding(Geometry, Deck, 1.5f, Sky(Pit(6)));
             Assert.IsNotNull(landing);
             float height = Vector3.Distance(landing.Value, Centre) - Radius;
             Assert.AreEqual(6, height, .3f, "on the rim");
@@ -127,11 +139,65 @@ namespace PlanetHarvest.Tests
         {
             // No drop, but a 6 m deep trench from 24 to 36 m around the ramp.
             var trench = Terrain(z => z > 24 && z < 36 ? -6 : 0);
-            var landing = BridgePlanner.FindLanding(Geometry, Deck, 1.5f, trench);
+            var landing = BridgePlanner.FindLanding(Geometry, Deck, 1.5f, Sky(trench));
             Assert.IsNotNull(landing);
             Assert.GreaterOrEqual(landing.Value.z, 36);
             Assert.AreEqual(0, Vector3.Distance(landing.Value, Centre) - Radius, .3f);
-            Assert.IsNull(BridgePlanner.FindLanding(Geometry, Deck, 1.5f, Terrain(_ => null)), "nothing to land on");
+            Assert.IsNull(BridgePlanner.FindLanding(Geometry, Deck, 1.5f, Sky(Terrain(_ => null))), "nothing to land on");
+        }
+
+        [Test]
+        public void OnTheHeartTheLiftLandsBesideTheDeck()
+        {
+            // The slab rests on the 20-m heart and everything else is gone.
+            const float radius = 19.65f, heart = 20;
+            var g = new BridgeGeometry(Geometry.Hinge, Geometry.StraightLength, Geometry.RampVector, radius, Geometry.Lip);
+            var centre = new Vector3(0, -radius, 0);
+            var landing = BridgePlanner.FindLanding(g, Deck, 1.5f, Sky(p => Vector3.Distance(p, centre) - heart, centre, 400));
+            Assert.IsNotNull(landing);
+            Assert.AreEqual(heart, Vector3.Distance(landing.Value, centre), .05f, "on the heart");
+            // The ride goes straight up from there: the radial must pass the deck plane beyond the first hinge.
+            Vector3 up = (landing.Value - centre).normalized;
+            float atDeck = up.y > .05f ? up.z / up.y * (radius + Deck) : float.PositiveInfinity;
+            Assert.Greater(atDeck, g.Hinge.z, "clear of the platform");
+            Vector3 body = landing.Value + up * 1.15f, deckEnd = new Vector3(0, Deck, 16), axis = Vector3.up;
+            deckEnd += (deckEnd - centre).normalized * 1.15f;
+            float length = GravLiftPath.Length(body, deckEnd, centre, default, axis);
+            for (float d = 0; d <= length; d += .25f)
+            {
+                Vector3 p = GravLiftPath.At(body, deckEnd, centre, d, out _, default, axis);
+                // Slab of the platform: 17.5 m radius, from 0.4 m up to the deck; the rider needs a metre around.
+                bool inSlab = p.z < 18.5f && p.y > -.8f && p.y < Deck + .5f;
+                Assert.IsFalse(inSlab, $"the ride never passes through the deck ({p})");
+            }
+            // Core shell left standing beside the platform: the lift takes that rim first.
+            var rim = BridgePlanner.FindLanding(g, Deck, 1.5f, Sky(p =>
+                Vector3.Distance(p, centre) - (Mathf.Atan2(p.z, p.y + radius) > 50 * Mathf.Deg2Rad ? 40 : heart), centre, 400));
+            Assert.AreEqual(40, Vector3.Distance(rim.Value, centre), .1f, "on the rim");
+        }
+
+        [Test]
+        public void FromADeepShaftTheLiftReachesTheRimAndStaysInsideTheShaft()
+        {
+            // 20-m shaft along the tower axis from the surface (340 m) down to the platform 60 m above the centre.
+            const float radius = 60, surface = 340, shaft = 20;
+            var g = new BridgeGeometry(Geometry.Hinge, Geometry.StraightLength, Geometry.RampVector, radius, Geometry.Lip);
+            var centre = new Vector3(0, -radius, 0);
+            Func<Vector3, float?> planet = p => p.y > 0 && Mathf.Abs(p.z) < shaft ? 5 : Vector3.Distance(p, centre) - surface;
+            var landing = BridgePlanner.FindLanding(g, Deck, 1.5f, Sky(planet, centre, 400));
+            Assert.IsNotNull(landing);
+            Assert.AreEqual(surface, Vector3.Distance(landing.Value, centre), .1f, "on the planet surface, not in the rock");
+            Assert.Less(landing.Value.z, g.Hinge.z + 3, "right beside the shaft");
+            Vector3 up = (landing.Value - centre).normalized, body = landing.Value + up * 1.15f;
+            var deckEnd = new Vector3(0, Deck + 1.15f, 16);
+            float length = GravLiftPath.Length(deckEnd, body, centre, Vector3.up);
+            for (float d = 0; d <= length; d += .5f)
+            {
+                Vector3 p = GravLiftPath.At(deckEnd, body, centre, d, out _, Vector3.up);
+                Assert.Greater(planet(p).Value, .5f, $"the ride never touches rock ({p})");
+            }
+            Assert.LessOrEqual(length / GravLiftPath.SpeedFor(length), GravLiftPath.LongestRide + .01f, "long rides go faster");
+            Assert.AreEqual(GravLiftPath.Speed, GravLiftPath.SpeedFor(30), "short ones keep their pace");
         }
 
         [Test]

@@ -1,0 +1,273 @@
+{
+ "name": "Building_SuctionTower",
+ "description": "Saugturm: Maschinenhaus mit offener Vierzylinder-Maschine und Schwungrad auf dem Dach, Gitterturm mit Ausleger und dreiteiligem Teleskop-Saugrohr, Turbine, Kuehler, Tank. Bewegte Teile siehe pump_kit.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_SuctionTower.fbx",
+ "module": "p03_saugturm",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Kolben0": {
+   "pivot": [
+    -2.0,
+    4.24,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel0": {
+   "pivot": [
+    -2.0,
+    4.24,
+    0.85
+   ],
+   "parent": "Kolben0"
+  },
+  "Kolben1": {
+   "pivot": [
+    -1.4,
+    3.88,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel1": {
+   "pivot": [
+    -1.4,
+    3.88,
+    0.85
+   ],
+   "parent": "Kolben1"
+  },
+  "Kolben2": {
+   "pivot": [
+    -0.8,
+    4.24,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel2": {
+   "pivot": [
+    -0.8,
+    4.24,
+    0.85
+   ],
+   "parent": "Kolben2"
+  },
+  "Kolben3": {
+   "pivot": [
+    -0.2,
+    3.88,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel3": {
+   "pivot": [
+    -0.2,
+    3.88,
+    0.85
+   ],
+   "parent": "Kolben3"
+  },
+  "Schwungrad0": {
+   "pivot": [
+    0.86,
+    3.36,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    1.95,
+    0.8,
+    2.46
+   ],
+   "parent": "Rumpf"
+  },
+  "Ausleger": {
+   "pivot": [
+    0.0,
+    9.35,
+    -1.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Saugrohr0": {
+   "pivot": [
+    0,
+    8.95,
+    -2.68
+   ],
+   "parent": "Ausleger"
+  },
+  "Saugrohr1": {
+   "pivot": [
+    0,
+    8.95,
+    -2.68
+   ],
+   "parent": "Saugrohr0"
+  },
+  "Saugrohr2": {
+   "pivot": [
+    0,
+    8.95,
+    -2.68
+   ],
+   "parent": "Saugrohr1"
+  },
+  "Saugkopf": {
+   "pivot": [
+    0,
+    6.31,
+    -2.68
+   ],
+   "parent": "Saugrohr2"
+  },
+  "Turbine0": {
+   "pivot": [
+    2.05,
+    1.6,
+    -1.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlluefter0": {
+   "pivot": [
+    -2.1,
+    1.5,
+    -1.65
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    -2.0,
+    1.25,
+    2.39
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger1": {
+   "pivot": [
+    -1.2,
+    1.25,
+    2.39
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad0": {
+   "pivot": [
+    -1.6,
+    0.62,
+    2.75
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad1": {
+   "pivot": [
+    -0.75,
+    0.62,
+    2.75
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -1.75,
+    2.45,
+    2.36
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -1.45,
+    2.45,
+    2.36
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    2.72,
+    4.2,
+    0.55
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_Out": {
+   "point": [
+    3.3,
+    1.2,
+    2.72
+   ],
+   "parent": "Rumpf"
+  },
+  "Saugpunkt": {
+   "point": [
+    0,
+    5.99,
+    -2.68
+   ],
+   "parent": "Saugkopf"
+  },
+  "Bedienpult": {
+   "point": [
+    0.95,
+    1.05,
+    2.7
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  5.9,
+  10.5,
+  5.967
+ ],
+ "lo": [
+  -2.95,
+  0.0,
+  -3.005
+ ],
+ "hi": [
+  2.95,
+  10.5,
+  2.962
+ ],
+ "triangles": [
+  38284,
+  10226,
+  6706
+ ],
+ "footprint": [
+  6.0,
+  6.0
+ ],
+ "height": 10.5,
+ "rig": {
+  "crank": 0.18,
+  "rod": 0.7,
+  "telescope": 2.1
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Haus",
+  "COL_Box_Maschine",
+  "COL_Box_Tank",
+  "COL_Box_Turm",
+  "COL_Box_Turbine",
+  "COL_Box_Kuehler"
+ ]
+}

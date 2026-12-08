@@ -1,0 +1,366 @@
+{
+ "name": "DrillRobot",
+ "description": "Praezisionsroboter: sechsbeiniger Laeufer mit faltbarem Bohrarm, Sensorkopf, Trichter mit Klappe. Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/DrillRobot.fbx",
+ "module": "r01_praezision",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0.655,
+    0
+   ],
+   "parent": null
+  },
+  "Klappe": {
+   "pivot": [
+    0.0,
+    0.748,
+    -0.52
+   ],
+   "parent": "Rumpf"
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.19,
+    0.886,
+    0.012
+   ],
+   "parent": "Rumpf"
+  },
+  "Luefter1": {
+   "pivot": [
+    0.19,
+    0.886,
+    0.012
+   ],
+   "parent": "Rumpf"
+  },
+  "Sensorkopf": {
+   "pivot": [
+    0.315,
+    1.045,
+    0.262
+   ],
+   "parent": "Rumpf"
+  },
+  "Statusleuchte": {
+   "pivot": [
+    -0.315,
+    1.48,
+    0.262
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne0": {
+   "pivot": [
+    0.38,
+    0.85,
+    -0.425
+   ],
+   "parent": "Rumpf"
+  },
+  "Huefte0": {
+   "pivot": [
+    -0.336,
+    0.55,
+    0.345
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel0": {
+   "pivot": [
+    -0.4187,
+    0.55,
+    0.4096
+   ],
+   "parent": "Huefte0"
+  },
+  "Unterschenkel0": {
+   "pivot": [
+    -0.6853,
+    0.6731,
+    0.6179
+   ],
+   "parent": "Oberschenkel0"
+  },
+  "Fuss0": {
+   "pivot": [
+    -0.7872,
+    0.1129,
+    0.6976
+   ],
+   "parent": "Unterschenkel0"
+  },
+  "Huefte1": {
+   "pivot": [
+    0.336,
+    0.55,
+    0.345
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel1": {
+   "pivot": [
+    0.4187,
+    0.55,
+    0.4096
+   ],
+   "parent": "Huefte1"
+  },
+  "Unterschenkel1": {
+   "pivot": [
+    0.6853,
+    0.6731,
+    0.6179
+   ],
+   "parent": "Oberschenkel1"
+  },
+  "Fuss1": {
+   "pivot": [
+    0.7872,
+    0.1129,
+    0.6976
+   ],
+   "parent": "Unterschenkel1"
+  },
+  "Huefte2": {
+   "pivot": [
+    -0.28,
+    0.55,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel2": {
+   "pivot": [
+    -0.385,
+    0.55,
+    0.0
+   ],
+   "parent": "Huefte2"
+  },
+  "Unterschenkel2": {
+   "pivot": [
+    -0.7233,
+    0.6731,
+    0.0
+   ],
+   "parent": "Oberschenkel2"
+  },
+  "Fuss2": {
+   "pivot": [
+    -0.8526,
+    0.1129,
+    0.0
+   ],
+   "parent": "Unterschenkel2"
+  },
+  "Huefte3": {
+   "pivot": [
+    0.28,
+    0.55,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel3": {
+   "pivot": [
+    0.385,
+    0.55,
+    0.0
+   ],
+   "parent": "Huefte3"
+  },
+  "Unterschenkel3": {
+   "pivot": [
+    0.7233,
+    0.6731,
+    0.0
+   ],
+   "parent": "Oberschenkel3"
+  },
+  "Fuss3": {
+   "pivot": [
+    0.8526,
+    0.1129,
+    0.0
+   ],
+   "parent": "Unterschenkel3"
+  },
+  "Huefte4": {
+   "pivot": [
+    -0.336,
+    0.55,
+    -0.345
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel4": {
+   "pivot": [
+    -0.4187,
+    0.55,
+    -0.4096
+   ],
+   "parent": "Huefte4"
+  },
+  "Unterschenkel4": {
+   "pivot": [
+    -0.6853,
+    0.6731,
+    -0.6179
+   ],
+   "parent": "Oberschenkel4"
+  },
+  "Fuss4": {
+   "pivot": [
+    -0.7872,
+    0.1129,
+    -0.6976
+   ],
+   "parent": "Unterschenkel4"
+  },
+  "Huefte5": {
+   "pivot": [
+    0.336,
+    0.55,
+    -0.345
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel5": {
+   "pivot": [
+    0.4187,
+    0.55,
+    -0.4096
+   ],
+   "parent": "Huefte5"
+  },
+  "Unterschenkel5": {
+   "pivot": [
+    0.6853,
+    0.6731,
+    -0.6179
+   ],
+   "parent": "Oberschenkel5"
+  },
+  "Fuss5": {
+   "pivot": [
+    0.7872,
+    0.1129,
+    -0.6976
+   ],
+   "parent": "Unterschenkel5"
+  },
+  "Drehkranz": {
+   "pivot": [
+    0.0,
+    0.9,
+    0.29
+   ],
+   "parent": "Rumpf"
+  },
+  "Arm0": {
+   "pivot": [
+    0.0,
+    1.08,
+    0.33
+   ],
+   "parent": "Drehkranz"
+  },
+  "Arm1": {
+   "pivot": [
+    0.0,
+    1.3535,
+    -0.3144
+   ],
+   "parent": "Arm0"
+  },
+  "Kopf": {
+   "pivot": [
+    0.0,
+    1.3765,
+    0.3452
+   ],
+   "parent": "Arm1"
+  },
+  "Bohrkopf": {
+   "pivot": [
+    0.0,
+    1.3765,
+    0.6152
+   ],
+   "parent": "Kopf"
+  },
+  "Zylinder0": {
+   "pivot": [
+    0.0,
+    0.97,
+    0.33
+   ],
+   "parent": "Drehkranz"
+  },
+  "Stange0": {
+   "pivot": [
+    0.0,
+    1.152,
+    0.0835
+   ],
+   "parent": "Arm0"
+  },
+  "Zylinder1": {
+   "pivot": [
+    0.0,
+    1.174,
+    0.0114
+   ],
+   "parent": "Arm0"
+  },
+  "Stange1": {
+   "pivot": [
+    0.0,
+    1.3762,
+    -0.4092
+   ],
+   "parent": "Arm1"
+  }
+ },
+ "anchors": {
+  "Auswurf": {
+   "point": [
+    0,
+    0.7,
+    -0.74
+   ],
+   "parent": "Rumpf"
+  },
+  "Spitze": {
+   "point": [
+    0.0,
+    1.3765,
+    0.8112
+   ],
+   "parent": "Kopf"
+  }
+ },
+ "size": [
+  1.898,
+  1.885,
+  1.587
+ ],
+ "lo": [
+  -0.949,
+  0.0,
+  -0.776
+ ],
+ "hi": [
+  0.949,
+  1.885,
+  0.812
+ ],
+ "triangles": [
+  59094,
+  12377,
+  2704
+ ]
+}

@@ -3,6 +3,7 @@ using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Planets;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression;
 using UnityEngine;
@@ -56,6 +57,12 @@ namespace PlanetHarvest.Buildings
         /// themselves are decided by the ledger): a localization key or null. Null = no such check (tests).
         /// </summary>
         public Func<Pose, BuildingEntry, string> DeckCheck;
+        /// <summary>
+        /// The planet's water (scene: <c>EarthLandscape.Water</c>). Pumps need it: without water in reach they are refused
+        /// (<c>place.needsWater</c>, <c>place.waterTooDeep</c>), the floating pump stands on it (<c>place.needsDeepWater</c>).
+        /// Null = a world without water (pumps cannot be built).
+        /// </summary>
+        public IWaterBodies Water;
     }
 
     /// <summary>Outcome of <see cref="BuildRules.Check"/>; the geometry is filled also when the check fails (ghost).</summary>
@@ -88,6 +95,10 @@ namespace PlanetHarvest.Buildings
         public bool OnDeck;
         /// <summary>Level of that deck's top (<see cref="Foot"/> = level × <see cref="ConstructionCatalog.LevelStep"/>).</summary>
         public int DeckLevel;
+        /// <summary>Pumps: what the intake reaches at this place (also when the check fails).</summary>
+        public WaterIntakeSpot Intake;
+        /// <summary>Floating pump: metres it rides above <see cref="Foot"/> (the bed); <see cref="Pose"/> already includes it.</summary>
+        public float FloatLift;
     }
 
     /// <summary>
@@ -237,10 +248,21 @@ namespace PlanetHarvest.Buildings
             float aimHeight = SurfaceGrid.HeightAbovePlane(site, query.Aim);
             string groundReason;
             object groundArgument = null;
-            if (!check.FoundsSite && AimedDeck(world.Modules, site, address, entry.Cells, query.Aim, aimHeight, out int deckLevel))
+            if (PumpRules.Floats(entry.Kind))
+                groundReason = EvaluateFloat(entry, site, address, aimHeight, world, ref check);
+            else if (!check.FoundsSite && AimedDeck(world.Modules, site, address, entry.Cells, query.Aim, aimHeight, out int deckLevel))
                 groundReason = EvaluateDeck(entry, site, address, deckLevel, world, ref check);
             else
                 groundReason = EvaluateGround(entry, site, address, aimHeight, world, evaluate, ref check, out groundArgument);
+            // Pumps on the ground: water within reach of the intake, and its line not below the pump's lift.
+            if (PumpRules.IsPump(entry.Kind) && !PumpRules.Floats(entry.Kind) && check.HasPose)
+            {
+                check.Intake = WaterIntake.Probe(world.Water, SurfaceGrid.Centre(site, address, entry.Cells, check.Foot),
+                    PumpRules.Reach(entry.Kind), PumpRules.Lift(entry.Kind));
+                if (groundReason == null)
+                    groundReason = !check.Intake.Found ? "place.needsWater"
+                        : !WaterIntake.Reaches(world.Water, check.Intake) ? "place.waterTooDeep" : null;
+            }
 
             // Cells, now that the foot is known: other buildings by volume and their kept-free areas (a full column); then
             // the own exit (other buildings in it at any height); then the construction modules (a deck the building stands
@@ -348,6 +370,36 @@ namespace PlanetHarvest.Buildings
             if (world.MaxReach > 0 && Vector3.Distance(world.Viewer, check.Pose.position) > world.MaxReach + entry.Footprint.Reach * .5f)
                 return "place.reach";
             return world.DeckCheck?.Invoke(check.Pose, entry);
+        }
+
+        /// <summary>
+        /// The floating pump: every corner over the same body with <see cref="PumpRules.FloatMinDepth"/> of water. The
+        /// saved foot is the bed under the centre; the pose rides on the water line (<see cref="BuildCheck.FloatLift"/>).
+        /// Returns <c>place.needsDeepWater</c>, <c>place.reach</c> or null.
+        /// </summary>
+        private static string EvaluateFloat(BuildingEntry entry, in BuildSite site, GridAddress address, float aimHeight,
+            in BuildWorld world, ref BuildCheck check)
+        {
+            Vector3 centre = SurfaceGrid.Centre(site, address, entry.Cells, aimHeight);
+            float radius = centre.magnitude;
+            Vector3 up = radius > 1e-3f ? centre / radius : site.Up;
+            float bed = world.Water != null ? world.Water.GroundRadius(up) : radius;
+            // Foot = the bed under the centre, measured in the site frame like every other foot.
+            check.Foot = aimHeight + (bed - radius);
+            Vector3 forward = SurfaceGrid.Forward(site, address.Turns);
+            Vector3 right = Vector3.Cross(up, forward).normalized;
+            float halfX = entry.Cells.x * SurfaceGrid.CellSize * .5f, halfZ = entry.Cells.y * SurfaceGrid.CellSize * .5f;
+            Vector3 foot = SurfaceGrid.Centre(site, address, entry.Cells, check.Foot);
+            int body = WaterIntake.FloatBody(world.Water, foot, right, forward, halfX, halfZ, PumpRules.FloatMinDepth);
+            check.FloatLift = body >= 0 ? PumpRules.FloatLift(world.Water.Level(body), foot.magnitude) : 0;
+            check.Pose = GridPose(site, address, entry.Cells, check.Foot + check.FloatLift, world.PlanetToWorld);
+            check.HasPose = true;
+            check.FoundationDepth = 0;
+            if (body < 0) return "place.needsDeepWater";
+            check.Intake = WaterIntake.Probe(world.Water, foot, PumpRules.Reach(entry.Kind), PumpRules.Lift(entry.Kind));
+            if (world.MaxReach > 0 && Vector3.Distance(world.Viewer, check.Pose.position) > world.MaxReach + entry.Footprint.Reach * .5f)
+                return "place.reach";
+            return null;
         }
 
         private static BuildCheck Fail(BuildCheck check, string reason, object argument = null)
@@ -649,7 +701,8 @@ namespace PlanetHarvest.Buildings
             }
             var entry = BuildingCatalog.Get(query.Kind);
             // A deck carries for good (no support baseline); natural ground keeps its baseline as before.
-            ulong baseline = support != null && !check.OnDeck ? SupportCheck.Baseline(entry.Footprint, check.Pose, support) : 0;
+            ulong baseline = support != null && !check.OnDeck && !PumpRules.Floats(entry.Kind)
+                ? SupportCheck.Baseline(entry.Footprint, check.Pose, support) : 0;
             return ledger.Add(query.Kind, check.Address, check.Foot, check.FoundationDepth, baseline, check.OnDeck, check.DeckLevel).Id;
         }
 
@@ -694,7 +747,8 @@ namespace PlanetHarvest.Buildings
                 return false;
             }
             int oldSite = building.Address.Site;
-            ulong baseline = support != null && !check.OnDeck ? SupportCheck.Baseline(building.Entry.Footprint, check.Pose, support) : 0;
+            ulong baseline = support != null && !check.OnDeck && !PumpRules.Floats(building.Kind)
+                ? SupportCheck.Baseline(building.Entry.Footprint, check.Pose, support) : 0;
             // Check placed the catalogue footprint on the ground or a deck: the legacy flag and the old deck state go with
             // the old place, the new deck state comes from the check.
             ledger.Relocate(building, check.Address, check.Foot, check.FoundationDepth, baseline, check.OnDeck, check.DeckLevel, true);
@@ -830,8 +884,8 @@ namespace PlanetHarvest.Buildings
                 reason = "place.invalid";
                 return false;
             }
-            // A building on a deck never loses support, so there is nothing to lower it to.
-            if (building.OnDeck)
+            // A building on a deck never loses support, so there is nothing to lower it to; a floating one follows the water.
+            if (building.OnDeck || PumpRules.Floats(building.Kind))
             {
                 reason = "building.lowerNone";
                 return false;
@@ -878,7 +932,7 @@ namespace PlanetHarvest.Buildings
             share = 1;
             var building = ledger.Find(id);
             // A deck carries what stands on it for good (rule 5): never paused for lost support, never sinking.
-            if (building != null && building.OnDeck)
+            if (building != null && (building.OnDeck || PumpRules.Floats(building.Kind)))
             {
                 ledger.SetSupport(building, SupportState.Carries, 1);
                 return SupportState.Carries;

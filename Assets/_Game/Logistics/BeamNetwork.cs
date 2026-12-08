@@ -59,6 +59,13 @@ namespace PlanetHarvest.Logistics
         bool Available { get; }
         /// <summary>Materials the endpoint takes; the chain's hopper takes exactly these.</summary>
         bool Takes(MaterialId material);
+        /// <summary>
+        /// Volume of a material the endpoint can take right now, including its own waiting room. The hopper lets no more of
+        /// it into the chain, so a material without room never stands in the way of the others (long.MaxValue = no limit).
+        /// </summary>
+        long Room(MaterialId material);
+        /// <summary>The endpoint separates mixtures (sorter): a chain in reach prefers it to a nearer port of one material.</summary>
+        bool Sorts { get; }
     }
 
     /// <summary>
@@ -78,8 +85,8 @@ namespace PlanetHarvest.Logistics
         bool Available { get; }
         /// <summary>Whether the source holds any of a material.</summary>
         bool Holds(MaterialId material);
-        /// <summary>Moves what fits of one material into a chain hopper (a whole booking per material); returns the moved volume.</summary>
-        long Supply(HarvestInventory hopper, MaterialId material);
+        /// <summary>Moves up to <paramref name="limit"/> of one material into a chain hopper (what fits); returns the moved volume.</summary>
+        long Supply(HarvestInventory hopper, MaterialId material, long limit);
     }
 
     /// <summary>Feeds packets arriving at a port into the container of that port's material (and nothing else).</summary>
@@ -94,6 +101,36 @@ namespace PlanetHarvest.Logistics
         /// <summary>Takes as much of the offered volume as the container holds (also fractions of a cubic metre).</summary>
         public long Accept(HarvestInventory source, MaterialId material, long volume) =>
             Takes(material) ? freight.Load(source, material, volume) : 0;
+    }
+
+    /// <summary>
+    /// What may enter a chain that ends at an endpoint (pure, EditMode-tested): only materials the endpoint takes, and of
+    /// each no more than it has room for beyond what is already under way.
+    /// </summary>
+    public static class BeamIntake
+    {
+        /// <summary>How much more of a material the chain may take in (long.MaxValue = no limit); never negative.</summary>
+        public static long Room(BeamChain chain, IBeamEndpoint endpoint, MaterialId material)
+        {
+            if (endpoint == null || !endpoint.Takes(material)) return 0;
+            long room = endpoint.Room(material);
+            return room == long.MaxValue ? room : Math.Max(0, room - chain.Hopper.AmountOf(material) - chain.Lane.AmountOf(material));
+        }
+
+        /// <summary>Moves what may enter from a source into the hopper; returns the moved volume. No allocation.</summary>
+        public static long Fill(HarvestInventory source, BeamChain chain, IBeamEndpoint endpoint)
+        {
+            if (source == null || endpoint == null) return 0;
+            long moved = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                if (source.AmountOf(material) == 0) continue;
+                long room = Room(chain, endpoint, material);
+                if (room > 0) moved += source.TransferTo(chain.Hopper, material, room);
+            }
+            return moved;
+        }
     }
 
     /// <summary>One tractor-beam chain: a hopper, a row of masts and the port or endpoint it is connected to.</summary>
@@ -540,7 +577,9 @@ namespace PlanetHarvest.Logistics
                     for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
                     {
                         var material = (MaterialId)m;
-                        if (source.Holds(material) && Takes(line, material)) source.Supply(hopper, material);
+                        if (!source.Holds(material) || !Takes(line, material)) continue;
+                        long room = line.Port > 0 ? long.MaxValue : BeamIntake.Room(line.Chain, line.Endpoint, material);
+                        if (room > 0) source.Supply(hopper, material, room);
                     }
                 }
             }
@@ -581,20 +620,73 @@ namespace PlanetHarvest.Logistics
             return false;
         }
 
-        /// <summary>Nearest usable endpoint a mast of <paramref name="tier"/> at <paramref name="foot"/> reaches; 0 = none.</summary>
+        /// <summary>
+        /// Usable endpoint a mast of <paramref name="tier"/> at <paramref name="foot"/> reaches; 0 = none. A sorter comes
+        /// first, then the nearest.
+        /// </summary>
         public int BestEndpoint(Vector3 foot, BeamLine line, int tier, out float distance)
         {
             distance = float.MaxValue;
             int best = 0;
+            bool sorts = false;
             Vector3 emitter = MastEmitter(foot);
             float range = PortRangeOf(tier);
             foreach (var endpoint in endpoints)
             {
                 float d = Vector3.Distance(emitter, endpoint.InletPosition);
-                if (d > range || d >= distance || EndpointProblem(line, endpoint) != null) continue;
+                if (d > range || (sorts && !endpoint.Sorts) || (sorts == endpoint.Sorts && d >= distance) ||
+                    EndpointProblem(line, endpoint) != null) continue;
                 distance = d;
                 best = endpoint.EndpointId;
+                sorts = endpoint.Sorts;
             }
+            return best;
+        }
+
+        /// <summary>
+        /// What a mast of <paramref name="tier"/> at <paramref name="foot"/> would connect to (preview and building use the
+        /// same call): the aimed port if it is usable, else a sorter in reach, else the nearest port or store. At most one
+        /// of <paramref name="port"/> and <paramref name="endpoint"/> is set; <paramref name="problem"/> and
+        /// <paramref name="portDistance"/> are those of <see cref="BestPort(Vector3, BeamLine, int, out string, out float, int)"/>.
+        /// </summary>
+        public bool BestTarget(Vector3 foot, BeamLine line, int aimedPort, int tier, out int port, out int endpoint, out string problem,
+            out float portDistance)
+        {
+            port = BestPort(foot, line, aimedPort, out problem, out portDistance, tier);
+            endpoint = 0;
+            if (port > 0 && port == aimedPort) return true;
+            int store = BestEndpoint(foot, line, tier, out float distance);
+            if (store == 0) return port > 0;
+            if (port > 0 && !FindEndpoint(store).Sorts && distance >= Vector3.Distance(MastEmitter(foot), PortPoint(port))) return true;
+            endpoint = store;
+            port = 0;
+            return true;
+        }
+
+        /// <summary>
+        /// Hangs a chain onto a sorter that has none (E at the sorter): of the chains whose last mast reaches it an
+        /// unconnected one first, then the nearest. A sorter takes every material, so nothing in the chain is refused.
+        /// Null if no chain was changed.
+        /// </summary>
+        public BeamLine TakeOver(int endpointId)
+        {
+            var endpoint = FindEndpoint(endpointId);
+            if (Replica || endpoint == null || !endpoint.Sorts || !endpoint.Available || LineAtEndpoint(endpointId) != null) return null;
+            BeamLine best = null;
+            bool bestOpen = false;
+            float nearest = float.MaxValue;
+            foreach (var line in lines)
+            {
+                if (line.MastCount == 0 || (line.Endpoint != null && line.Endpoint.Sorts) || EndpointProblem(line, endpoint) != null) continue;
+                float distance = Vector3.Distance(MastEmitter(Foot(line, line.MastCount)), endpoint.InletPosition);
+                if (distance > PortRangeOf(line.Tier(line.MastCount))) continue;
+                bool open = !IsConnected(line);
+                if (best != null && (bestOpen && !open || bestOpen == open && distance >= nearest)) continue;
+                best = line;
+                bestOpen = open;
+                nearest = distance;
+            }
+            if (best != null) Bind(best, 0, endpoint);
             return best;
         }
 
@@ -648,17 +740,19 @@ namespace PlanetHarvest.Logistics
             if (Active == line) active = -1;
         }
 
-        /// <summary>Connects a chain's last mast at <paramref name="foot"/> to the aimed port, else the nearest port or endpoint.</summary>
+        /// <summary>Connects a chain's last mast at <paramref name="foot"/> to its best target (<see cref="BestTarget"/>).</summary>
         private void Connect(BeamLine line, Vector3 foot, int aimedPort)
         {
-            int tier = line.Tier(line.MastCount);
-            int port = BestPort(foot, line, aimedPort, out _, out _, tier);
-            float portDistance = port > 0 ? Vector3.Distance(MastEmitter(foot), PortPoint(port)) : float.MaxValue;
-            float endpointDistance = float.MaxValue;
-            int endpoint = 0;
-            if (port == 0 || port != aimedPort) endpoint = BestEndpoint(foot, line, tier, out endpointDistance);
-            if (endpoint > 0 && endpointDistance < portDistance) Bind(line, 0, FindEndpoint(endpoint));
-            else if (port > 0) Bind(line, port, null);
+            if (BestTarget(foot, line, aimedPort, line.Tier(line.MastCount), out int port, out int endpoint, out _, out _))
+                Bind(line, port, FindEndpoint(endpoint));
+        }
+
+        /// <summary>The last mast of a chain at one material's port was moved next to a free sorter: the chain changes over.</summary>
+        private bool SorterNear(BeamLine line, Vector3 foot)
+        {
+            if (line.Endpoint != null && line.Endpoint.Sorts) return false;
+            var endpoint = FindEndpoint(BestEndpoint(foot, line, line.Tier(line.MastCount), out _));
+            return endpoint != null && endpoint.Sorts;
         }
 
         // ------------------------------------------------------------------ building
@@ -992,7 +1086,8 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Moves a node to a checked pose, free of charge. Its packets stay in their slots; both neighbouring links are
-        /// judged by range afterwards. A moved last mast connects if it now reaches a target. The reason is localized.
+        /// judged by range afterwards. A moved last mast connects if it now reaches a target, and changes over to a free sorter
+        /// in reach. The reason is localized.
         /// </summary>
         public bool TryMoveNode(BeamLine line, int node, Vector3 worldTarget, out string reason, float yaw = 0, Vector3 normal = default,
             Vector3 viewer = default, float reach = 0)
@@ -1006,7 +1101,7 @@ namespace PlanetHarvest.Logistics
             line.FallSpeeds[node] = 0;
             line.CheckedTerrain = -1;
             line.LinksDirty = true;
-            if (node > 0 && node == line.MastCount && !IsConnected(line)) Connect(line, plan.Pose.position, 0);
+            if (node > 0 && node == line.MastCount && (!IsConnected(line) || SorterNear(line, plan.Pose.position))) Connect(line, plan.Pose.position, 0);
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;
@@ -1074,19 +1169,11 @@ namespace PlanetHarvest.Logistics
             return marker != null ? marker.Line : null;
         }
 
-        /// <summary>Moves what the chain's target takes from a source into its hopper.</summary>
+        /// <summary>Moves what the chain's target takes (and has room for) from a source into its hopper.</summary>
         private long FillHopper(HarvestInventory source, BeamLine line)
         {
             if (line.Port > 0) return source.TransferTo(line.Chain.Hopper, PortMaterial(line.Port));
-            var endpoint = line.Endpoint;
-            if (line.EndpointId <= 0 || endpoint == null) return 0;
-            long moved = 0;
-            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
-            {
-                var material = (MaterialId)m;
-                if (source.AmountOf(material) > 0 && endpoint.Takes(material)) moved += source.TransferTo(line.Chain.Hopper, material);
-            }
-            return moved;
+            return line.EndpointId > 0 ? BeamIntake.Fill(source, line.Chain, line.Endpoint) : 0;
         }
 
         /// <summary>Moves the chain's material from a backpack into its hopper (nothing before the chain has a target).</summary>
@@ -1098,27 +1185,34 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>Nearest hopper within <paramref name="range"/> of a world point whose chain takes the material.</summary>
-        public BeamLine NearestHopper(Vector3 world, float range, MaterialId material = MaterialId.None)
+        public BeamLine NearestHopper(Vector3 world, float range, MaterialId material = MaterialId.None) =>
+            NearestHopper(new Machines.RobotReach(world, range), material);
+
+        /// <summary>Nearest hopper in reach of a robot zone (or point) whose chain takes the material.</summary>
+        public BeamLine NearestHopper(in Machines.RobotReach reach, MaterialId material = MaterialId.None)
         {
             BeamLine best = null;
-            float bestDistance = range;
+            float bestDistance = reach.Range;
             foreach (var line in lines)
             {
                 if (line.Nodes.Count == 0 || !line.HasTarget) continue;
                 if (material != MaterialId.None && !Takes(line, material)) continue;
-                float d = Vector3.Distance(world, Orb(line, 0));
+                float d = reach.Distance(Orb(line, 0));
                 if (d <= bestDistance) { bestDistance = d; best = line; }
             }
             return best;
         }
 
-        /// <summary>Unloads a source (robot, pump tank) into the nearest suitable hopper; returns the moved volume.</summary>
-        public long Feed(HarvestInventory source, Vector3 world, float range)
+        /// <summary>Unloads a source (pump tank, vehicle hold) into every suitable hopper in range; returns the moved volume.</summary>
+        public long Feed(HarvestInventory source, Vector3 world, float range) => Feed(source, new Machines.RobotReach(world, range));
+
+        /// <summary>Unloads a robot into every suitable hopper in reach of its zone; returns the moved volume.</summary>
+        public long Feed(HarvestInventory source, in Machines.RobotReach reach)
         {
             long moved = 0;
             foreach (var line in lines)
             {
-                if (line.Nodes.Count == 0 || !line.HasTarget || Vector3.Distance(world, Orb(line, 0)) > range) continue;
+                if (line.Nodes.Count == 0 || !line.HasTarget || reach.Distance(Orb(line, 0)) > reach.Range) continue;
                 moved += FillHopper(source, line);
             }
             return moved;

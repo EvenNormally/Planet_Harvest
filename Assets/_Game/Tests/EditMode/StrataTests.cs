@@ -34,8 +34,8 @@ namespace PlanetHarvest.Tests
             var live = StrataProfile.For(340);
             Assert.AreEqual(EarthPlanetField.CoreRadiusFor(340), live.CoreRadius, "same core rule as the generator");
             Assert.AreEqual(EarthPlanetField.HeartRadiusFor(340), live.HeartRadius, "same heart rule as the generator");
-            Assert.AreEqual(10f, live.HeartRadius);
-            Assert.AreEqual(51f, live.CoreRadius, 1e-3f);
+            Assert.AreEqual(20f, live.HeartRadius);
+            Assert.AreEqual(61f, live.CoreRadius, 1e-3f);
 
             var previous = StrataProfile.For(20);
             for (float r = 20.5f; r <= 400; r += .5f)
@@ -62,10 +62,10 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Stratum.Basalt, p.Classify(13, 320));
             Assert.AreEqual(Stratum.Basalt, p.Classify(39.99f, 300));
             Assert.AreEqual(Stratum.Deep, p.Classify(40, 300));
-            Assert.AreEqual(Stratum.Deep, p.Classify(288, 51.1f));
-            Assert.AreEqual(Stratum.CoreShell, p.Classify(289, 50.9f));
-            Assert.AreEqual(Stratum.CoreShell, p.Classify(0, 10), "the core goes by radius, whatever the depth");
-            Assert.AreEqual(Stratum.Heart, p.Classify(330, 9.99f));
+            Assert.AreEqual(Stratum.Deep, p.Classify(278, 61.1f));
+            Assert.AreEqual(Stratum.CoreShell, p.Classify(279, 60.9f));
+            Assert.AreEqual(Stratum.CoreShell, p.Classify(0, 20), "the core goes by radius, whatever the depth");
+            Assert.AreEqual(Stratum.Heart, p.Classify(320, 19.99f));
 
             Assert.AreEqual(0, (int)Stratum.None);
             Assert.AreEqual(6, (int)Stratum.Heart, "stable values (append only)");
@@ -186,7 +186,7 @@ namespace PlanetHarvest.Tests
             var field = ShippedWorld.Field;
             var map = new StrataMap(field);
             Assert.AreEqual(Stratum.Heart, map.At(Vector3Int.zero));
-            Assert.AreEqual(Stratum.CoreShell, map.At(new Vector3Int(0, 30, 0)), "core radius 51 m");
+            Assert.AreEqual(Stratum.CoreShell, map.At(new Vector3Int(0, 30, 0)), "core radius 61 m");
             Vector3 up = field.SpawnDirection;
             float surface = field.SurfaceRadius(up);
             Assert.AreEqual(Stratum.Topsoil, map.At(Vector3Int.FloorToInt(up * (surface - 1.5f))));
@@ -227,10 +227,10 @@ namespace PlanetHarvest.Tests
             {
                 // The first sweep warms every path up (JIT, type initialisers); the second one is measured.
                 int sum = Sweep(map);
-                long before = System.GC.GetAllocatedBytesForCurrentThread();
+                var probe = AllocationProbe.Begin();
                 sum += Sweep(map);
-                long after = System.GC.GetAllocatedBytesForCurrentThread();
-                Assert.AreEqual(before, after, "At and RangeOf allocate nothing");
+                int allocated = AllocationProbe.End(probe);
+                Assert.AreEqual(0, allocated, "At and RangeOf allocate nothing");
                 Assert.Greater(sum, 0);
             }
         }

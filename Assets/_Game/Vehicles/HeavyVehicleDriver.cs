@@ -44,7 +44,7 @@ namespace PlanetHarvest.Vehicles
         /// Leviathan: radial rise and sink speed on Space / C (m/s), how far above the surface it may swim, the lowest
         /// distance from the centre, and the visual nose pitch while rising or sinking.
         /// </summary>
-        public const float SwimRise = 6, SwimCeiling = 30, SwimFloor = 25, SwimPitch = 14;
+        public const float SwimRise = 6, SwimCeiling = 30, SwimFloor = 35, SwimPitch = 14;
         /// <summary>Leviathan maw rumble (finale feeling, ENTSCHEIDUNGEN.md #126): interval, reach from the body (m), peak (m).</summary>
         public const float RumbleInterval = .3f, RumbleReach = 90, RumblePeak = .1f;
         private float nextRumble;

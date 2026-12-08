@@ -129,18 +129,23 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(BeamTiers.PortRange(beam, 2), Find(facts, count, BuildCardFacts.LabelPortRange).Value);
 
             count = BuildCardFacts.Fill("robot", context, facts);
-            Assert.AreEqual(RobotCatalog.Precision.DefaultWidth, Find(facts, count, BuildCardFacts.LabelArea).Value);
+            Assert.AreEqual(8, Find(facts, count, BuildCardFacts.LabelArea).Value, "typical zone width at the surface");
             Assert.AreEqual(RobotCatalog.Precision.CubicMetresPerMinute, Find(facts, count, BuildCardFacts.LabelRate).Value);
             count = BuildCardFacts.Fill("sweeper", context, facts);
-            Assert.AreEqual(3, count, "the sweeper shows its depth");
-            Assert.AreEqual(RobotCatalog.Sweeper.Depths[RobotCatalog.Sweeper.Depths.Count - 1], Find(facts, count, BuildCardFacts.LabelDepth).Value);
+            Assert.AreEqual(31, Find(facts, count, BuildCardFacts.LabelArea).Value);
+            Assert.AreEqual(RobotCatalog.Sweeper.HopperCubicMetres, Find(facts, count, BuildCardFacts.LabelHopper).Value);
 
             count = BuildCardFacts.Fill("pump", context, facts);
-            Assert.AreEqual(PumpHubRules.CubicMetresPerMinute(water.PumpSeconds), Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f);
-            Assert.AreEqual(water.TankCubicMetres, Find(facts, count, BuildCardFacts.LabelTank).Value);
+            Assert.AreEqual(40, Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f);
+            Assert.AreEqual(10, Find(facts, count, BuildCardFacts.LabelTank).Value);
+            Assert.AreEqual(PumpRules.Reach(BuildingKind.ShorePump), Find(facts, count, BuildCardFacts.LabelIntake).Value);
             count = BuildCardFacts.Fill("pumphub", context, facts);
-            Assert.AreEqual(PumpHubRules.CubicMetresPerMinute(PumpHubRules.Interval(0, water.PumpSeconds)),
-                Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f);
+            Assert.AreEqual(60, Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f, "the shore pump with a hub of level 1");
+            count = BuildCardFacts.Fill("suctiontower", context, facts);
+            Assert.AreEqual(240, Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f);
+            Assert.AreEqual(120, Find(facts, count, BuildCardFacts.LabelTank).Value);
+            count = BuildCardFacts.Fill("balltank", context, facts);
+            Assert.AreEqual(500, Find(facts, count, BuildCardFacts.LabelCapacity).Value);
 
             count = BuildCardFacts.Fill("hangar", context, facts);
             var tier = HangarTiers.Tier(0);
@@ -168,11 +173,11 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(0, facts[i].Value);
                 Assert.AreEqual(0, facts[i].Share);
             }
+            // The pump numbers come from the rules and the catalogue: known without any settings.
             count = BuildCardFacts.Fill("pump", default, facts);
-            Assert.AreEqual(0, Find(facts, count, BuildCardFacts.LabelRate).Value);
+            Assert.AreEqual(40, Find(facts, count, BuildCardFacts.LabelRate).Value);
             count = BuildCardFacts.Fill("pumphub", default, facts);
-            Assert.AreEqual(PumpHubRules.CubicMetresPerMinute(PumpHubRules.Interval(0, float.PositiveInfinity)),
-                Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f, "the hub's own rate is known without settings");
+            Assert.AreEqual(60, Find(facts, count, BuildCardFacts.LabelRate).Value, 1e-3f);
         }
 
         [Test]
@@ -236,7 +241,15 @@ namespace PlanetHarvest.Tests
 
             count = BuildCardFacts.Upgrade("pumphub", 0, context, facts);
             Assert.AreEqual(1, count);
-            Assert.AreEqual(PumpHubRules.CubicMetresPerMinute(PumpHubRules.Interval(1, water.PumpSeconds)), facts[0].Next, 1e-3f);
+            Assert.AreEqual(60, facts[0].Now, 1e-3f);
+            Assert.AreEqual(100, facts[0].Next, 1e-3f);
+            count = BuildCardFacts.Upgrade("floatpump", 0, context, facts);
+            Assert.AreEqual(2, count);
+            Assert.AreEqual(160, facts[0].Next, 1e-3f);
+            Assert.AreEqual(80, facts[1].Next, 1e-3f);
+            count = BuildCardFacts.Upgrade("balltank", 0, context, facts);
+            Assert.AreEqual(1, count);
+            Assert.AreEqual(2500, facts[0].Next, 1e-3f);
 
             count = BuildCardFacts.Upgrade("hangar", 1, context, facts);
             Assert.AreEqual(4, count);

@@ -62,7 +62,7 @@ namespace PlanetHarvest.Tests
             Assert.Greater(caveAir, 0);
             Assert.Greater(copper, 0);
             Assert.Greater(quartz, 0);
-            Assert.Less(field.SurfaceRadius(EarthPlanetField.LakeDirection), field.WaterRadius);
+            Assert.Less(field.SurfaceRadius(EarthPlanetField.LakeDirection), field.LevelOf(0));
             Assert.That(iron, Is.InRange(1, stone / 20));
         }
     }

@@ -16,6 +16,15 @@ namespace PlanetHarvest.Audio
         private MaterialId lastFlight;
         private bool returning;
         private EarthMining miner;
+        /// <summary>Pump sound: up to three 3D loops at the nearest working pumps.</summary>
+        public const int PumpVoices = 3;
+        public const float PumpReach = 70;
+        private readonly AudioSource[] pumpVoices = new AudioSource[PumpVoices];
+        private readonly Vector3[] pumpPositions = new Vector3[PumpVoices];
+        private readonly float[] pumpEfforts = new float[PumpVoices];
+        private AudioClip pumpLoop;
+        /// <summary>Pump voices sounding right now (tests).</summary>
+        public int PumpsHeard { get; private set; }
 
         public void Initialize(EarthMining owner)
         {
@@ -33,6 +42,22 @@ namespace PlanetHarvest.Audio
             alien[4] = Tone("Nanitschwarm", .6f, 2200, 1800, .7f);
             alien[5] = Tone("Singularitaetswurf", .4f, 600, 150, .05f);
             implosion = Tone("Implosion", 1.1f, 180, 35, .3f);
+            pumpLoop = PumpLoop();
+            for (int i = 0; i < PumpVoices; i++)
+            {
+                var voice = new GameObject("Pumpenton " + i).AddComponent<AudioSource>();
+                voice.transform.SetParent(transform, false);
+                voice.clip = pumpLoop;
+                voice.loop = true;
+                voice.playOnAwake = false;
+                voice.spatialBlend = 1;
+                voice.rolloffMode = AudioRolloffMode.Linear;
+                voice.minDistance = 4;
+                voice.maxDistance = PumpReach;
+                voice.dopplerLevel = 0;
+                voice.volume = 0;
+                pumpVoices[i] = voice;
+            }
         }
 
         /// <summary>The cue of an alien tool when it is used (no cue for the classic tools).</summary>
@@ -59,8 +84,56 @@ namespace PlanetHarvest.Audio
             source.PlayOneShot(drill, .24f);
         }
 
+        /// <summary>Moves the pump voices to the nearest working pumps; pitch and volume follow their effort.</summary>
+        private void PumpSound()
+        {
+            int count = 0;
+            if (miner.Buildings)
+            {
+                var listener = Camera.main ? Camera.main.transform.position : miner.transform.position;
+                count = miner.Buildings.WorkingPumps(listener, pumpPositions, pumpEfforts, PumpReach);
+            }
+            PumpsHeard = count;
+            for (int i = 0; i < PumpVoices; i++)
+            {
+                var voice = pumpVoices[i];
+                float target = i < count ? .22f * pumpEfforts[i] : 0;
+                voice.volume = Mathf.MoveTowards(voice.volume, target, Time.deltaTime * .5f);
+                if (i < count)
+                {
+                    voice.transform.position = pumpPositions[i];
+                    voice.pitch = .8f + .35f * pumpEfforts[i] + i * .04f;
+                    if (!voice.isPlaying) voice.Play();
+                }
+                else if (voice.isPlaying && voice.volume <= 0) voice.Stop();
+            }
+        }
+
+        /// <summary>One second of machine: two piston thumps on a low hum with a hiss of water, looping without a click.</summary>
+        private static AudioClip PumpLoop()
+        {
+            const int rate = 22050;
+            var data = new float[rate];
+            var noise = new System.Random(5);
+            float hiss = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)rate;
+                float beat = (t * 2) % 1;
+                float thump = Mathf.Exp(-beat * 14) * Mathf.Sin(2 * Mathf.PI * (60 + 50 * Mathf.Exp(-beat * 20)) * beat * .5f);
+                float hum = .16f * Mathf.Sin(2 * Mathf.PI * 55 * t) + .08f * Mathf.Sin(2 * Mathf.PI * 110 * t);
+                hiss += ((float)noise.NextDouble() * 2 - 1 - hiss) * .3f;
+                float wash = hiss * .1f * (.5f + .5f * Mathf.Sin(2 * Mathf.PI * 2 * t - 1.2f));
+                data[i] = Mathf.Clamp(thump * .55f + hum + wash, -1, 1);
+            }
+            var clip = AudioClip.Create("Pumpe", data.Length, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         private void Update()
         {
+            PumpSound();
             var freight = miner.Elevator.Freight;
             if (freight.Flying != MaterialId.None && freight.Flying != lastFlight && !freight.Returning)
             {
@@ -109,6 +182,7 @@ namespace PlanetHarvest.Audio
             Destroy(arrival);
             Destroy(siren);
             Destroy(implosion);
+            Destroy(pumpLoop);
             foreach (var clip in alien) Destroy(clip);
         }
     }

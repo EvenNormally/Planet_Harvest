@@ -179,7 +179,7 @@ namespace PlanetHarvest.Tests
             yield return game.Press(Key.Digit1);
             Assert.IsTrue(game.Miner.Equipment.HoldsTool);
             Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits);
-            Assert.IsFalse(game.Miner.Robot.Robot.Placed);
+            Assert.AreEqual(0, game.Miner.Precision.Count);
         }
 
         [UnityTest]
@@ -200,9 +200,9 @@ namespace PlanetHarvest.Tests
             Assert.IsNull(GameDriver.Find("Baupanel"));
             Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits, "choosing is free");
             yield return AimAndBuild(game);
-            Assert.IsTrue(game.Miner.Robot.Robot.Placed);
-            Assert.AreEqual(credits - game.Miner.Robot.Settings.Price, game.Miner.Elevator.Freight.Credits);
-            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active);
+            Assert.AreEqual(1, game.Miner.Precision.Count);
+            Assert.AreEqual(credits - game.Miner.Precision.Spec.Price, game.Miner.Elevator.Freight.Credits);
+            Assert.AreEqual(BuildChoice.None, game.Miner.Planner.Active, "without a depot one robot is the limit: the mode ends");
         }
 
         [UnityTest]
@@ -386,9 +386,10 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
-            float interval = game.Miner.Pump.Pump.IntervalSeconds;
+            Assert.AreEqual(-1, game.Miner.Buildings.HubLevel);
             yield return Build(game, "pumphub");
-            Assert.Less(game.Miner.Pump.Pump.IntervalSeconds, interval * .9f);
+            yield return null;
+            Assert.AreEqual(0, game.Miner.Buildings.HubLevel, "every pump runs faster");
             yield return Build(game, "survey");
             yield return UseBuilding(game, "survey");
             var names = game.Miner.Elevator.Freight.Program.Materials.Select(m => m.Id.Name()).ToArray();
@@ -402,7 +403,8 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             yield return Rich(game);
             yield return Build(game, "pumphub");
-            float interval = game.Miner.Pump.Pump.IntervalSeconds;
+            yield return null;
+            Assert.AreEqual(0, game.Miner.Buildings.HubLevel);
             long credits = game.Miner.Elevator.Freight.Credits;
             yield return OpenPanel(game);
             // The upgrade sits in the detail view of its card (plan §2).
@@ -411,7 +413,8 @@ namespace PlanetHarvest.Tests
             GameDriver.Click("BuildingUpgrade:pumphub");
             yield return null;
             Assert.Less(game.Miner.Elevator.Freight.Credits, credits);
-            Assert.Less(game.Miner.Pump.Pump.IntervalSeconds, interval, "level 2 pumps faster");
+            yield return null;
+            Assert.AreEqual(1, game.Miner.Buildings.HubLevel, "level 2 pumps faster");
         }
 
         [UnityTest]
@@ -942,54 +945,56 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             yield return Rich(game);
             var miner = game.Miner;
-            var station = miner.Pump;
-            var pump = station.Pump;
-            var seat = station.transform;
-            miner.Planet.EnsureLoadedAround(seat.position, 24);
-            Vector3 eye = seat.position - seat.forward * 2.4f + seat.up * 1.3f;
-            miner.Place(Station.CrewLocation.Planet, eye, Quaternion.LookRotation(seat.forward, seat.up));
-            game.Look(12);
-            yield return new WaitForSeconds(1);
-            if (!pump.Built) yield return game.Press(Key.E);
-            Assert.IsTrue(pump.Built, $"E builds the pump: {miner.BuildMessage}");
-            // Two real pump strokes: the water comes out of the lake's reservoir.
-            if (pump.State != PumpState.Pumping) pump.Toggle();
-            pump.Advance(pump.IntervalSeconds * 2 + .01f);
-            long tank = pump.Tank.Amount;
-            Assert.GreaterOrEqual(tank, 2 * GameDriver.Unit, "two cubic metres in the tank");
-            long drawn = pump.Reservoir.Drawn;
+            var registry = miner.Buildings;
+            var works = miner.Water;
+            yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
+            int id = PumpDriver.Built;
+            Assert.Greater(id, 0, $"a shore pump at the mountain lake: {PumpDriver.Refused}");
+            var pump = registry.Ledger.Find(id);
+            var root = registry.RootOf(id);
+            // Real pumping: the water comes out of the lake's reservoir.
+            yield return new WaitForSeconds(4);
+            Assert.GreaterOrEqual(pump.Content.Amount, 2 * GameDriver.Unit, "two cubic metres in the tank");
+            Assert.IsTrue(registry.TrySwitch(id, true), "switched off: the numbers stand still");
+            long tank = pump.Content.Amount;
+            long drawn = works.Drawn(0);
+            Assert.AreEqual(tank, drawn, "what left the lake is in the tank");
             miner.Inventory.Resize(100 * GameDriver.Unit);
             long water = miner.Inventory.AmountOf(MaterialId.Water);
             long credits = miner.Elevator.Freight.Credits;
-            int price = station.Settings.PumpPrice;
+            int price = pump.Entry.Invested(pump.Level);
+            Assert.AreEqual(60, price);
 
+            Vector3 up = root.up;
+            Vector3 eye = root.position + root.forward * 2.6f + up * 1.2f;
+            miner.Place(Station.CrewLocation.Planet, eye, Quaternion.LookRotation(Vector3.ProjectOnPlane(root.position - eye, up).normalized, up));
+            game.Look(8);
+            yield return new WaitForSeconds(.4f);
             yield return game.Press(Key.N);
             Assert.IsTrue(miner.Demolishing);
             yield return null;
             var aim = miner.DemolishAim;
-            Assert.AreEqual(DemolishKind.Pump, aim.Kind, "the pump is the target");
+            Assert.AreEqual(DemolishKind.Building, aim.Kind, "the pump is a building like the others");
+            Assert.AreEqual(id, aim.Id);
+            Assert.AreEqual("building.pump", aim.NameKey);
             Assert.AreEqual(price, aim.Refund);
-            Assert.AreEqual(pump.Tank.Amount, aim.Content);
-            Assert.AreSame(seat, miner.DemolishMarked);
-            Assert.Greater(RedRenderers(seat), 0, "marked red");
-            tank = pump.Tank.Amount;
-            drawn = pump.Reservoir.Drawn;
-            yield return game.PressMouse(MouseButton.Left);
-            Assert.IsFalse(pump.Built, "the pump is dismantled");
+            Assert.AreEqual(tank, aim.Content);
+            Assert.AreSame(root, miner.DemolishMarked);
+            Assert.Greater(RedRenderers(root), 0, "marked red");
+            Assert.IsTrue(miner.DemolishAimed(), "removed");
+            Assert.IsNull(registry.Ledger.Find(id), "the pump is dismantled");
             Assert.AreEqual(credits + price, miner.Elevator.Freight.Credits, "its price back");
-            Assert.AreEqual(0, pump.Tank.Amount);
             Assert.AreEqual(water + tank, miner.Inventory.AmountOf(MaterialId.Water), "the tank is in the backpack");
-            Assert.AreEqual(drawn, pump.Reservoir.Drawn, "the lake keeps what was drawn: every cubic metre stays booked");
-            yield return game.PressMouse(MouseButton.Left);
+            Assert.AreEqual(drawn, works.Drawn(0), "the lake keeps what was drawn: every cubic metre stays booked");
+            Assert.IsFalse(miner.DemolishAimed(), "one refund");
             yield return new WaitForSeconds(.3f);
             Assert.AreEqual(credits + price, miner.Elevator.Freight.Credits, "one refund");
-            Assert.AreEqual(DemolishKind.None, miner.DemolishAim.Kind, "an unbuilt pump is no target");
 
-            // After the mode E builds it again for the same price.
+            // After the mode it is built again for the same price.
             yield return game.PressMouse(MouseButton.Right);
             Assert.IsFalse(miner.Demolishing);
-            yield return game.Press(Key.E);
-            Assert.IsTrue(pump.Built, "built again");
+            yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
+            Assert.Greater(PumpDriver.Built, 0, $"built again: {PumpDriver.Refused}");
             Assert.AreEqual(credits, miner.Elevator.Freight.Credits);
         }
 

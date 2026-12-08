@@ -52,25 +52,26 @@ namespace PlanetHarvest.Planets
     }
 
     /// <summary>
-    /// The planet as an immutable density field in planet-local metres (positive = solid), generator 7: a 120-m world
+    /// The planet as an immutable density field in planet-local metres (positive = solid), generator 8: a 120-m world
     /// (ENTSCHEIDUNGEN.md #67/#69) with meadows, hills and mountain ridges, mushroom forests, rock fields, the lake,
     /// a network of galleries with chambers, deep crystal caverns and ores layered by depth in act order (copper near
     /// the surface, iron in the rock zone, titanium, gold and alien alloy deeper, core material at the centre). The
     /// landing gallery, the lake and the crystal cave with its shaft keep their places from the prototype planet.
     /// Generator 7 adds the underworld (<see cref="UnderworldPlan"/>): mid-depth cave systems, giant domes, alien ruins,
     /// ore nests, a chamber with a window down to the indestructible planet heart (<see cref="HeartRadius"/>).
+    /// Generator 8 doubles the heart of large planets and moves the core shell outwards (the elevator ends on the heart).
     /// Carved volumes are capsules kept in a coarse bucket grid so a sample only tests the caves near it.
     /// The field has no mutable random state; every value depends on the seed and the position only.
     /// </summary>
     public sealed class EarthPlanetField
     {
-        public const int GeneratorVersion = 7;
+        public const int GeneratorVersion = 8;
         /// <summary>
         /// Radius (m) of the indestructible planet heart at the centre, inside the minable core-material shell. Exact on
-        /// every planet whose core is large enough (radius from 112 m, so the live world); smaller test planets shrink it
+        /// every planet whose core is large enough (radius from 222 m, so the live world); smaller test planets shrink it
         /// to 60 % of their core radius, see <see cref="PlanetHeartRadius"/>.
         /// </summary>
-        public const float HeartRadius = 10f;
+        public const float HeartRadius = 20f;
         /// <summary>Depth bands (m below the local surface) of the underworld tiers on the coast planet.</summary>
         public const float MidCaveMinDepth = 40, MidCaveMaxDepth = 90, DomeMinDepth = 100, DomeMaxDepth = 220;
         /// <summary>Direction of the crystal cave, far from the landing site.</summary>
@@ -126,8 +127,9 @@ namespace PlanetHarvest.Planets
         public int Extent => baked != null ? Mathf.CeilToInt(radius + baked.GlobalMax + 2)
             : Mathf.CeilToInt(radius + amplitude + mountainHeight + 1);
         public Vector3 SpawnDirection => baked != null ? spawnDirection : new Vector3(0, radius, -7).normalized;
-        /// <summary>Sea level (baked) or the common lake level (procedural).</summary>
-        public float WaterRadius => baked != null ? lakes[0].Level : radius - 1.2f;
+        /// <summary>Full water line of the mountain lake (index 0 of <see cref="Lakes"/>). Not the sea: see <see cref="WaterLevel"/>.</summary>
+        [System.Obsolete("Misleading name: this is the mountain lake's level. Use LevelOf(0), or WaterLevels for the current level.")]
+        public float WaterRadius => LevelOf(0);
         /// <summary>Direction of the pump lake (index 0 of <see cref="Lakes"/>).</summary>
         public Vector3 PumpLakeDirection => lakes[0].Direction;
         /// <summary>Up direction of the crystal cave (the confetti mushroom stands on its floor).</summary>
@@ -137,12 +139,19 @@ namespace PlanetHarvest.Planets
         public float Radius => radius;
         /// <summary>Radius of the glowing core-material ball at the planet centre.</summary>
         public float CoreRadius => CoreRadiusFor(radius);
-        /// <summary>Core radius of a planet of the given mean radius (same rule for bakes and procedural planets).</summary>
-        public static float CoreRadiusFor(float planetRadius) => Mathf.Max(6.5f, planetRadius * .15f);
+        /// <summary>
+        /// Core radius of a planet of the given mean radius (same rule for bakes and procedural planets): 15 % of the radius,
+        /// on large planets so much that 279 m of crust remain (61 m at the live world's 340 m, around the 20-m heart).
+        /// Planets up to 328 m keep the 15 % rule.
+        /// </summary>
+        // Nested on purpose: Mathf.Max with three values allocates an array, and this runs for every sampled cell.
+        public static float CoreRadiusFor(float planetRadius) => Mathf.Max(Mathf.Max(6.5f, planetRadius * .15f), planetRadius - MaxCrust);
+        /// <summary>Thickest crust (m) between surface and core shell.</summary>
+        public const float MaxCrust = 279f;
         /// <summary>Heart radius of a planet: <see cref="HeartRadius"/>, at most 60 % of the core radius.</summary>
         public static float HeartRadiusFor(float planetRadius) => Mathf.Min(HeartRadius, CoreRadiusFor(planetRadius) * .6f);
         private readonly float heartRadius;
-        /// <summary>Radius of this planet's indestructible heart (10 m on the live world).</summary>
+        /// <summary>Radius of this planet's indestructible heart (20 m on the live world).</summary>
         public float PlanetHeartRadius => heartRadius;
         /// <summary>True for a planet-local point inside the indestructible heart (cells: test the cell centre).</summary>
         public bool IsHeart(Vector3 p) => p.sqrMagnitude < heartRadius * heartRadius;

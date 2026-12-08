@@ -22,8 +22,11 @@ namespace PlanetHarvest.Planets
     /// </summary>
     public static class CoastWorldGenerator
     {
-        /// <summary>2: twice the galleries, the underworld tiers and the indestructible planet heart (generator 7).</summary>
-        public const int Version = 2;
+        /// <summary>
+        /// 2: twice the galleries, the underworld tiers and the indestructible planet heart (generator 7).
+        /// 3: heart 20 m, core shell 61 m, the heart-view chamber moved out with them (generator 8).
+        /// </summary>
+        public const int Version = 3;
         public const int DefaultSeed = 7219, DefaultRadius = 340, DefaultFaceSize = 640;
         public const string SeaName = "Meer", MountainLakeName = "Bergsee", SporeLakeName = "Sporensee";
 

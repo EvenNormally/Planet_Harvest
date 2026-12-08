@@ -1,0 +1,214 @@
+{
+ "name": "Building_PumpHub",
+ "description": "Pumpwerk: offene Vierzylinder-Maschine mit Schwungrad, Fliehkraftregler, Druckkessel, Tafel mit drei Manometern. Bewegte Teile siehe pump_kit (MOTION CONTRACT).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_PumpHub.fbx",
+ "module": "p05_pumpwerk",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Kolben0": {
+   "pivot": [
+    -0.95,
+    1.63,
+    -0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel0": {
+   "pivot": [
+    -0.95,
+    1.63,
+    -0.25
+   ],
+   "parent": "Kolben0"
+  },
+  "Kolben1": {
+   "pivot": [
+    -0.4,
+    1.33,
+    -0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel1": {
+   "pivot": [
+    -0.4,
+    1.33,
+    -0.25
+   ],
+   "parent": "Kolben1"
+  },
+  "Kolben2": {
+   "pivot": [
+    0.15,
+    1.63,
+    -0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel2": {
+   "pivot": [
+    0.15,
+    1.63,
+    -0.25
+   ],
+   "parent": "Kolben2"
+  },
+  "Kolben3": {
+   "pivot": [
+    0.7,
+    1.33,
+    -0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Pleuel3": {
+   "pivot": [
+    0.7,
+    1.33,
+    -0.25
+   ],
+   "parent": "Kolben3"
+  },
+  "Schwungrad0": {
+   "pivot": [
+    -1.6,
+    0.9,
+    -0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Regler": {
+   "pivot": [
+    1.5,
+    2.25,
+    -0.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Reglerarm0": {
+   "pivot": [
+    1.4,
+    3.15,
+    -0.25
+   ],
+   "parent": "Regler"
+  },
+  "Reglerarm1": {
+   "pivot": [
+    1.6,
+    3.15,
+    -0.25
+   ],
+   "parent": "Regler"
+  },
+  "Zeiger0": {
+   "pivot": [
+    -0.32,
+    1.72,
+    1.38
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger1": {
+   "pivot": [
+    0.35,
+    1.72,
+    1.38
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger2": {
+   "pivot": [
+    1.02,
+    1.72,
+    1.38
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad0": {
+   "pivot": [
+    0.35,
+    0.78,
+    1.38
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -1.35,
+    0.5,
+    1.74
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -1.05,
+    0.5,
+    1.74
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    1.65,
+    3.05,
+    1.65
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Bedienpult": {
+   "point": [
+    -1.2,
+    1.05,
+    1.68
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  3.9,
+  3.54,
+  3.912
+ ],
+ "lo": [
+  -1.95,
+  0.0,
+  -1.95
+ ],
+ "hi": [
+  1.95,
+  3.54,
+  1.962
+ ],
+ "triangles": [
+  25020,
+  5876,
+  3876
+ ],
+ "footprint": [
+  4.0,
+  4.0
+ ],
+ "height": 3.6,
+ "rig": {
+  "crank": 0.15,
+  "rod": 0.58
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Maschine",
+  "COL_Box_Kessel",
+  "COL_Box_Regler",
+  "COL_Box_Tafel"
+ ]
+}

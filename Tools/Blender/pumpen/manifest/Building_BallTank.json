@@ -1,0 +1,132 @@
+{
+ "name": "Building_BallTank",
+ "description": "Kugeltank: Kugel auf sechs Beinen mit Standrohr (Fuellstand), Schwimmer an der Pegelschiene, Einlassschale fuer den Uebergabestrahl und Auslass mit Ventilrad. Bewegte Teile siehe pump_kit (MOTION CONTRACT).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_BallTank.fbx",
+ "module": "p04_kugeltank",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Fuellstand": {
+   "pivot": [
+    -0.72,
+    1.18,
+    1.74
+   ],
+   "parent": "Rumpf"
+  },
+  "Schwimmer": {
+   "pivot": [
+    0.78,
+    1.12,
+    1.76
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilrad0": {
+   "pivot": [
+    0.6,
+    1.42,
+    0.84
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    -1.5,
+    1.6,
+    1.81
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -1.65,
+    1.08,
+    1.78
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -1.35,
+    1.08,
+    1.78
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    1.62,
+    2.7,
+    1.68
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_In": {
+   "point": [
+    0.0,
+    5.39,
+    -0.12
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out": {
+   "point": [
+    2.3,
+    1.1,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Bedienpult": {
+   "point": [
+    0.0,
+    1.05,
+    1.72
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  3.9,
+  5.07,
+  3.912
+ ],
+ "lo": [
+  -1.95,
+  0.0,
+  -1.95
+ ],
+ "hi": [
+  1.95,
+  5.07,
+  1.962
+ ],
+ "triangles": [
+  10504,
+  3272,
+  2080
+ ],
+ "footprint": [
+  4.0,
+  4.0
+ ],
+ "height": 5.2,
+ "rig": {
+  "float": 2.6
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Kugel",
+  "COL_Box_Beine",
+  "COL_Box_Pult"
+ ]
+}

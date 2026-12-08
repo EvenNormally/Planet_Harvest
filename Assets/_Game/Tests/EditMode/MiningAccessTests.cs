@@ -465,10 +465,10 @@ namespace PlanetHarvest.Tests
             {
                 // The first sweep warms every path up (JIT, type initialisers); the second one is measured.
                 int allowed = Sweep(gate, terrain);
-                long before = System.GC.GetAllocatedBytesForCurrentThread();
+                var probe = AllocationProbe.Begin();
                 allowed += Sweep(gate, terrain);
-                long after = System.GC.GetAllocatedBytesForCurrentThread();
-                Assert.AreEqual(before, after, "Check allocates nothing");
+                int allocated = AllocationProbe.End(probe);
+                Assert.AreEqual(0, allocated, "Check allocates nothing");
                 Assert.Greater(allowed, 0);
             }
         }

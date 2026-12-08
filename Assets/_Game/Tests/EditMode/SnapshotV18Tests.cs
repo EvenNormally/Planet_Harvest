@@ -6,6 +6,7 @@ using PlanetHarvest.Drones;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Planets;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression;
 using UnityEngine;
@@ -48,7 +49,7 @@ namespace PlanetHarvest.Tests
             state.capsules = new SalvageCapsulesSnapshot { nextId = 2, capsules = new[] { Capsule(1, Vector3.up * Radius, MaterialId.Stone, 1) } };
             state.Upgrade(TestFreight.Act1());
 
-            Assert.AreEqual(20, state.version, "17 → 18 → 19 → 20");
+            Assert.AreEqual(22, state.version, "17 → 18 → 19 → 20 → 21 → 22 (water bodies)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsNull(state.sites, "site 0 is created at the elevator on load");
             Assert.IsNull(state.capsules, "no capsules before version 18");
@@ -206,11 +207,20 @@ namespace PlanetHarvest.Tests
             return entry;
         }
 
+        private static readonly ZoneGrid Zones = new ZoneGrid(EarthPlanetField.CoreRadiusFor(Radius));
+
         private static RobotSnapshot FleetRobot(RobotClass kind, MaterialId material, long cubicMetres)
         {
             var hopper = new long[HarvestInventory.MaterialSlots];
             hopper[(int)material] = cubicMetres * Unit;
-            return new RobotSnapshot { placed = true, centre = new Vector3Int(0, (int)Radius, 0), kind = (int)kind, hopper = hopper };
+            var spec = RobotCatalog.Spec(kind);
+            Vector3 stand = new Vector3(kind == RobotClass.Sweeper ? 60 : 0, Radius, 0).normalized * Radius;
+            var zone = ZoneSnap.Under(Zones, spec, stand, spec.DefaultSide);
+            return new RobotSnapshot
+            {
+                kind = (int)kind, face = zone.Face, band = zone.Band, side = zone.Side, u = zone.U, v = zone.V,
+                shell = spec.Plan.ShellAt(Radius), stand = stand, facing = Vector3.forward, hopper = hopper
+            };
         }
 
         /// <summary>A version 18 state with a filled buffer store, a sorter, one more precision robot and one sweeper.</summary>
@@ -224,7 +234,7 @@ namespace PlanetHarvest.Tests
             buffer.content[(int)MaterialId.Stone] = 30 * Unit;
             buffer.content[(int)MaterialId.IronOre] = 5 * Unit;
             state.buildings = new BuildingsSnapshot { nextId = 3, buildings = new[] { buffer, GridBuilding(2, BuildingKind.Sorter, -6, 4) } };
-            state.precision = new[] { FleetRobot(RobotClass.Drill, MaterialId.Stone, 4) };
+            state.precision = new[] { FleetRobot(RobotClass.Precision, MaterialId.Stone, 4) };
             state.sweepers = new[] { FleetRobot(RobotClass.Sweeper, MaterialId.Soil, 20) };
             return state;
         }
@@ -235,8 +245,8 @@ namespace PlanetHarvest.Tests
             var program = TestFreight.Act1();
             var state = WithBuildings(program);
             Assert.DoesNotThrow(() => state.ValidateBuildState(Radius, program), "valid reference state");
-            Assert.DoesNotThrow(() => GiantRobot.ValidateFleet(state.precision, RobotCatalog.Precision));
-            Assert.DoesNotThrow(() => GiantRobot.ValidateFleet(state.sweepers, RobotCatalog.Sweeper));
+            Assert.DoesNotThrow(() => MiningRobot.ValidateFleet(state.precision, RobotCatalog.Precision, Zones));
+            Assert.DoesNotThrow(() => MiningRobot.ValidateFleet(state.sweepers, RobotCatalog.Sweeper, Zones));
 
             // Save file and network use JsonUtility.
             var copy = JsonUtility.FromJson<ExpeditionSnapshot>(JsonUtility.ToJson(state));
@@ -277,7 +287,7 @@ namespace PlanetHarvest.Tests
             var program = TestFreight.Act1();
             var state = Version17(0);
             state.buildings = new BuildingsSnapshot { nextId = 2, buildings = new[] { GridBuilding(1, BuildingKind.Survey, 0, 0) } };
-            state.precision = new[] { FleetRobot(RobotClass.Drill, MaterialId.Stone, 1) };
+            state.precision = new[] { FleetRobot(RobotClass.Precision, MaterialId.Stone, 1) };
             state.sweepers = new[] { FleetRobot(RobotClass.Sweeper, MaterialId.Stone, 1) };
             state.nextSite = 7;
             state.Upgrade(program);
@@ -322,9 +332,9 @@ namespace PlanetHarvest.Tests
             Rejects("material outside the freight program");
             var stored = GridBuilding(1, BuildingKind.Sorter, 0, 0);
             stored.content = new long[HarvestInventory.MaterialSlots];
-            stored.content[(int)MaterialId.Stone] = Unit;
+            stored.content[(int)MaterialId.Stone] = BuildingCatalog.Get(BuildingKind.Sorter).StorageVolume(0) + Unit;
             state.buildings = Single(stored);
-            Rejects("a sorter stores nothing");
+            Rejects("more than the waiting rooms of a sorter");
             var unknown = GridBuilding(1, BuildingKind.Sorter, 0, 0);
             unknown.kind = 999;
             state.buildings = Single(unknown);

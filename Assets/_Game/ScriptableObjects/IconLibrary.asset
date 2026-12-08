@@ -51,6 +51,9 @@ MonoBehaviour:
   - depot
   - pump
   - pumphub
+  - floatpump
+  - suctiontower
+  - balltank
   - sweeper
   - sorter
   - giant
@@ -77,6 +80,9 @@ MonoBehaviour:
   - {fileID: 21300000, guid: d4d533b4b64a7534aa2a04cd3e3f77a8, type: 3}
   - {fileID: 21300000, guid: 872c1434df5a3c447b9fd160a4a0aa67, type: 3}
   - {fileID: 21300000, guid: 1603506772ae249448bc327ffe9f1de4, type: 3}
+  - {fileID: 21300000, guid: ce521c55d026edc47a423b8f715f8098, type: 3}
+  - {fileID: 21300000, guid: 2daee8dcd699f1f4fb3a68f8ed5cf9a5, type: 3}
+  - {fileID: 21300000, guid: d5dad7ed451475341bd663c582e76ef1, type: 3}
   - {fileID: 21300000, guid: dbd15a0c55a467944b1c50eb24c7df87, type: 3}
   - {fileID: 21300000, guid: dce9f756a55887a4a9689ccc0d28862e, type: 3}
   - {fileID: 21300000, guid: 6b900c7d329bfe64a96c0840c5aa3ab5, type: 3}

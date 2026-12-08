@@ -131,10 +131,16 @@ namespace PlanetHarvest.Core
         public FreightSnapshot freight;
         /// <summary>Tractor-beam chain. Absent before version 3, which means no chain.</summary>
         public BeamNetworkSnapshot logistics;
-        /// <summary>Drill robot; absent in older saves, which means no robot.</summary>
-        public Machines.RobotSnapshot robot;
-        /// <summary>Lake and pump; absent before version 4, which means a full lake and no pump.</summary>
+        /// <summary>
+        /// Versions 4–21 only: the mountain lake and its one pump. Version 22 converts it (<see cref="Upgrade(FreightProgram, UpgradeCatalog, long)"/>)
+        /// and leaves it empty; nothing reads it afterwards.
+        /// </summary>
         public WaterSnapshot water;
+        /// <summary>
+        /// Version 22: volume drawn from every water body (mountain lake, further lakes, sea). Absent = untouched water.
+        /// Pump tanks are building content (<see cref="buildings"/>).
+        /// </summary>
+        public WaterWorksSnapshot waterWorks;
         /// <summary>Keys of harvested plants; absent before version 4.</summary>
         public Vector3Int[] plants;
         /// <summary>Orbit phase of the hub station (0..1); absent before version 6.</summary>
@@ -145,7 +151,7 @@ namespace PlanetHarvest.Core
         public bool developer;
         /// <summary>Crew vehicles indexed by VehicleKind; absent before version 6 (none owned).</summary>
         public Vehicles.VehicleSnapshot[] vehicles;
-        /// <summary>Version 15: additional robots (giant mining robots …) beyond <see cref="robot"/>; empty before.</summary>
+        /// <summary>Giant mining robots; null = none. Entries hold zones of the planet grid since version 21.</summary>
         public Machines.RobotSnapshot[] fleet;
         /// <summary>Version 15: the core was collected in the finale (the expedition is over).</summary>
         public bool finaleDone;
@@ -173,9 +179,9 @@ namespace PlanetHarvest.Core
         /// Null, or <c>nextId</c> 0 after JSON, = none in a save; in network updates = unchanged since the last update.
         /// </summary>
         public Buildings.BuildingsSnapshot buildings;
-        /// <summary>Version 18 (optional): further precision robots beyond <see cref="robot"/> (Plan 5.1); null = none.</summary>
+        /// <summary>Precision robots; null = none (zones like <see cref="fleet"/>).</summary>
         public Machines.RobotSnapshot[] precision;
-        /// <summary>Version 18 (optional): area sweepers (Plan 5.1); null = none.</summary>
+        /// <summary>Area sweepers; null = none (zones like <see cref="fleet"/>).</summary>
         public Machines.RobotSnapshot[] sweepers;
         /// <summary>
         /// Version 18 (optional): salvage drones of the hangars (Plan §7) with their buffers (a line of the material
@@ -202,7 +208,9 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 20;
+        public const int CurrentVersion = 22;
+        /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
+        public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
         /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
         public const int WorkshopGrantContracts = 2;
@@ -289,7 +297,13 @@ namespace PlanetHarvest.Core
         /// Migrates older save layouts in place to <see cref="CurrentVersion"/>. <paramref name="upgrades"/> is the bank
         /// catalog of the running game (backpack sizes for the version 17 step); null uses the shipped version 17 table.
         /// </summary>
-        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades)
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades) => Upgrade(program, upgrades, LegacyLakeVolume);
+
+        /// <summary>
+        /// As above; <paramref name="lakeVolume"/> is the mountain lake's volume (cm³) of the running game, which the
+        /// version 22 step needs to turn the lake's saved rest into the drawn volume.
+        /// </summary>
+        public void Upgrade(FreightProgram program, UpgradeCatalog upgrades, long lakeVolume)
         {
             if (version == 1)
             {
@@ -313,7 +327,6 @@ namespace PlanetHarvest.Core
                     freight.loadsByMaterial = Pad(freight.loadsByMaterial);
                 }
                 if (logistics?.chain != null) logistics.chain.hopper = Pad(logistics.chain.hopper);
-                if (robot != null) robot.hopper = Pad(robot.hopper);
                 water = null;
                 plants = null;
                 version = 4;
@@ -329,7 +342,6 @@ namespace PlanetHarvest.Core
                     freight.loadsByMaterial = Pad(freight.loadsByMaterial);
                 }
                 if (logistics?.chain != null) logistics.chain.hopper = Pad(logistics.chain.hopper);
-                if (robot != null) robot.hopper = Pad(robot.hopper);
                 version = 5;
             }
             if (version == 5)
@@ -346,7 +358,6 @@ namespace PlanetHarvest.Core
                     freight.loadsByMaterial = Pad(freight.loadsByMaterial);
                 }
                 if (logistics?.chain != null) logistics.chain.hopper = Pad(logistics.chain.hopper);
-                if (robot != null) robot.hopper = Pad(robot.hopper);
                 stationPhase = 0;
                 version = 6;
             }
@@ -383,7 +394,7 @@ namespace PlanetHarvest.Core
                     freight.lastVolume = freight.lastCredits = 0;
                     int completed = ContractLedger.CountCompleted(program, freight.deliveredByMaterial);
                     freight.unlocked = MaterialUnlocks.Migrate(program, freight.deliveredByMaterial, stored, completed,
-                        host?.amounts, guest?.amounts, logistics?.chain?.hopper, robot?.hopper);
+                        host?.amounts, guest?.amounts, logistics?.chain?.hopper);
                 }
                 version = 8;
             }
@@ -427,8 +438,7 @@ namespace PlanetHarvest.Core
             }
             if (version == 12)
             {
-                // The robot stores its confirmed facing; older robots keep facing along their work area.
-                if (robot != null) robot.facing = Vector3.zero;
+                // The single robot stored its confirmed facing here; robots start anew in version 21.
                 version = 13;
             }
             if (version == 13)
@@ -531,6 +541,30 @@ namespace PlanetHarvest.Core
                 // Older saves never hold them, so nothing changes; the step only marks that a v19 build must refuse v20.
                 version = 20;
             }
+            if (version == 20)
+            {
+                // Robots work in zones of the planet grid instead of free boxes, and every robot is an entry of a fleet
+                // (ENTSCHEIDUNGEN.md #201, #202). The larger core came with a new world id before this step, so no save of
+                // this world holds an older robot: there is nothing to convert. A save that still held a loaded one would
+                // fail the material balance instead of losing material silently.
+                fleet = precision = sweepers = null;
+                version = 21;
+            }
+            if (version == 21)
+            {
+                // Pumps are grid buildings and every water body has a reservoir (ENTSCHEIDUNGEN.md #208, #209). The one
+                // pump of older saves stood on a fixed site that is no building address: it is refunded, and what its tank
+                // held counts as never drawn (it flows back into the lake), so the material balance stays exact.
+                if (water != null && water.reservoirRemaining >= 0)
+                {
+                    long rest = Math.Min(lakeVolume, water.reservoirRemaining + Math.Max(0, water.tank));
+                    waterWorks = new WaterWorksSnapshot { drawn = new[] { Math.Max(0, lakeVolume - rest) } };
+                    if (water.pump != PumpState.NotBuilt && freight != null)
+                        freight.credits += Buildings.BuildingCatalog.Get(Buildings.BuildingKind.ShorePump).Price(0);
+                }
+                water = null;
+                version = 22;
+            }
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -557,7 +591,6 @@ namespace PlanetHarvest.Core
             var upgrades = rules.Upgrades;
             var beams = rules.Beams;
             var robots = rules.Robots;
-            long lake = rules.Water.LakeCubicMetres * HarvestInventory.CubicMetre;
             if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
                 throw new LocalizedException("save.prototypeWorld", "Spielstand der Prototyp-Welt.");
             // Saves of another (older) base world keep their file; the menu shows why they do not load.
@@ -576,19 +609,17 @@ namespace PlanetHarvest.Core
             Vehicles.VehicleBay.Validate(vehicles);
             if (logistics != null && logistics.nodes == null && logistics.chain == null && logistics.lines == null) logistics = null;
             BeamNetwork.Validate(logistics, beams, moon.Data.Radius, program.Materials.Count + 8);
-            if (robot != null && robot.hopper == null && !robot.placed) robot = null;
-            Machines.DrillRobot.Validate(robot, robots.HopperCubicMetres * HarvestInventory.CubicMetre, robots.StrokeSeconds);
-            // Version 15: giant robots of the fleet (code-defined hopper, Machines.GiantRobotSpec).
+            // Robots of every type: type limits, zone addresses of this planet's grid, and no zone held twice.
             fleet ??= Array.Empty<Machines.RobotSnapshot>();
-            Machines.GiantRobot.ValidateFleet(fleet, Machines.GiantRobotSpec.HopperCapacity);
-            // Version 18 (optional): further precision robots (tuning of the drill robot asset) and area sweepers.
             precision ??= Array.Empty<Machines.RobotSnapshot>();
             sweepers ??= Array.Empty<Machines.RobotSnapshot>();
-            Machines.GiantRobot.ValidateFleet(precision, Machines.RobotCatalog.From(robots));
-            Machines.GiantRobot.ValidateFleet(sweepers, Machines.RobotCatalog.Sweeper);
-            if (precision.Length + (robot != null && robot.placed ? 1 : 0) > Machines.RobotCatalog.From(robots).MaxLimit)
-                throw new InvalidDataException("Zu viele Präzisionsroboter.");
-            WaterPump.Validate(water, lake, rules.Water.TankCubicMetres * HarvestInventory.CubicMetre, rules.Water.PumpSeconds);
+            var grid = new Machines.ZoneGrid(moon.Earth != null ? moon.Earth.CoreRadius
+                : Planets.EarthPlanetField.CoreRadiusFor(moon.Data.Radius));
+            Machines.MiningRobot.ValidateFleet(fleet, Machines.RobotCatalog.Giant, grid);
+            Machines.MiningRobot.ValidateFleet(precision, Machines.RobotCatalog.From(robots), grid);
+            Machines.MiningRobot.ValidateFleet(sweepers, Machines.RobotCatalog.Sweeper, grid);
+            Machines.MiningRobot.ValidateZones(fleet, precision, sweepers);
+            WaterWorks.Validate(waterWorks, rules.WaterCapacities(moon.Earth));
             ValidateBuildState(moon.Data.Radius, program, full);
             plants ??= Array.Empty<Vector3Int>();
             if (plants.Length > 0)
@@ -647,8 +678,8 @@ namespace PlanetHarvest.Core
                 quantities[(int)moon.Data.OriginalMaterial(cell)] += HarvestInventory.CubicMetre;
             }
             if (!full || developer) return;
-            // Extracted per material: mined cells, water drawn from the lake, harvested plants.
-            quantities[(int)MaterialId.Water] += WaterPump.Drawn(water, lake);
+            // Extracted per material: mined cells, water drawn from the lakes and the sea, harvested plants.
+            quantities[(int)MaterialId.Water] += WaterWorks.Drawn(waterWorks);
             quantities[(int)MaterialId.Biomass] += plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre;
             ValidateBalance(program, quantities);
         }
@@ -737,21 +768,19 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Volume of a material booked in this state: backpacks, containers, deliveries, cabin, beam chains, robots (drill
-        /// robot and every fleet), vehicle holds, salvage capsules, building stores, drone buffers and the water tank (one line per
-        /// container of the material balance).
+        /// Volume of a material booked in this state: backpacks, containers, deliveries, cabin, beam chains, robots (every
+        /// fleet), vehicle holds, salvage capsules, building stores (pump tanks and ball tanks among them) and drone
+        /// buffers (one line per container of the material balance).
         /// </summary>
         public long Booked(MaterialId material)
         {
             int id = (int)material;
             return At(host?.amounts, id) + At(guest?.amounts, id) + At(freight?.loadsByMaterial, id) + At(freight?.deliveredByMaterial, id)
                 + (freight != null && freight.flying == material ? freight.cabinLoad : 0)
-                + BeamNetwork.Holding(logistics, material) + Machines.DrillRobot.Holding(robot, material)
-                + Machines.GiantRobot.Holding(fleet, material) + Machines.GiantRobot.Holding(precision, material)
-                + Machines.GiantRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
+                + BeamNetwork.Holding(logistics, material) + Machines.MiningRobot.Holding(fleet, material)
+                + Machines.MiningRobot.Holding(precision, material) + Machines.MiningRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
                 + SalvageCapsules.Holding(capsules, material) + Buildings.BuildingLedger.Holding(buildings, material)
-                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material)
-                + (material == MaterialId.Water ? water?.tank ?? 0 : 0);
+                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
         }
 
         private static long At(long[] values, int index) => values != null && index >= 0 && index < values.Length ? values[index] : 0;

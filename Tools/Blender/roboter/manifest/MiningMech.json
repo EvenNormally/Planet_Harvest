@@ -1,0 +1,406 @@
+{
+ "name": "MiningMech",
+ "description": "Grossroboter: vierbeiniger Schreitbagger mit Schaufelrad, Ursprung am Boden unter dem Rumpf, +Z = Arbeitsrichtung. Beine 0..3, Drehkranz, Arm0, Arm1, Kopf, Bohrkopf (dreht negativ um x), Zylinder/Stange 0..7.",
+ "fbx": "Assets/_Game/Art/Models/Vehicles/MiningMech.fbx",
+ "module": "r03_grossroboter",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Klappe": {
+   "pivot": [
+    0,
+    2.49,
+    -2.27
+   ],
+   "parent": "Rumpf"
+  },
+  "Huefte0": {
+   "pivot": [
+    -1.3,
+    2.85,
+    1.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel0": {
+   "pivot": [
+    -1.7243,
+    2.85,
+    1.7243
+   ],
+   "parent": "Huefte0"
+  },
+  "Unterschenkel0": {
+   "pivot": [
+    -3.1255,
+    3.1199,
+    3.1255
+   ],
+   "parent": "Oberschenkel0"
+  },
+  "Fuss0": {
+   "pivot": [
+    -3.1385,
+    0.62,
+    3.1385
+   ],
+   "parent": "Unterschenkel0"
+  },
+  "Zylinder4": {
+   "pivot": [
+    -2.1634,
+    2.8841,
+    2.1634
+   ],
+   "parent": "Oberschenkel0"
+  },
+  "Stange4": {
+   "pivot": [
+    -3.0944,
+    2.2996,
+    3.0944
+   ],
+   "parent": "Unterschenkel0"
+  },
+  "Huefte1": {
+   "pivot": [
+    1.3,
+    2.85,
+    1.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel1": {
+   "pivot": [
+    1.7243,
+    2.85,
+    1.7243
+   ],
+   "parent": "Huefte1"
+  },
+  "Unterschenkel1": {
+   "pivot": [
+    3.1255,
+    3.1199,
+    3.1255
+   ],
+   "parent": "Oberschenkel1"
+  },
+  "Fuss1": {
+   "pivot": [
+    3.1385,
+    0.62,
+    3.1385
+   ],
+   "parent": "Unterschenkel1"
+  },
+  "Zylinder5": {
+   "pivot": [
+    2.1634,
+    2.8841,
+    2.1634
+   ],
+   "parent": "Oberschenkel1"
+  },
+  "Stange5": {
+   "pivot": [
+    3.0944,
+    2.2996,
+    3.0944
+   ],
+   "parent": "Unterschenkel1"
+  },
+  "Huefte2": {
+   "pivot": [
+    -1.3,
+    2.85,
+    -1.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel2": {
+   "pivot": [
+    -1.7243,
+    2.85,
+    -1.7243
+   ],
+   "parent": "Huefte2"
+  },
+  "Unterschenkel2": {
+   "pivot": [
+    -3.1255,
+    3.1199,
+    -3.1255
+   ],
+   "parent": "Oberschenkel2"
+  },
+  "Fuss2": {
+   "pivot": [
+    -3.1385,
+    0.62,
+    -3.1385
+   ],
+   "parent": "Unterschenkel2"
+  },
+  "Zylinder6": {
+   "pivot": [
+    -2.1634,
+    2.8841,
+    -2.1634
+   ],
+   "parent": "Oberschenkel2"
+  },
+  "Stange6": {
+   "pivot": [
+    -3.0944,
+    2.2996,
+    -3.0944
+   ],
+   "parent": "Unterschenkel2"
+  },
+  "Huefte3": {
+   "pivot": [
+    1.3,
+    2.85,
+    -1.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Oberschenkel3": {
+   "pivot": [
+    1.7243,
+    2.85,
+    -1.7243
+   ],
+   "parent": "Huefte3"
+  },
+  "Unterschenkel3": {
+   "pivot": [
+    3.1255,
+    3.1199,
+    -3.1255
+   ],
+   "parent": "Oberschenkel3"
+  },
+  "Fuss3": {
+   "pivot": [
+    3.1385,
+    0.62,
+    -3.1385
+   ],
+   "parent": "Unterschenkel3"
+  },
+  "Zylinder7": {
+   "pivot": [
+    2.1634,
+    2.8841,
+    -2.1634
+   ],
+   "parent": "Oberschenkel3"
+  },
+  "Stange7": {
+   "pivot": [
+    3.0944,
+    2.2996,
+    -3.0944
+   ],
+   "parent": "Unterschenkel3"
+  },
+  "Drehkranz": {
+   "pivot": [
+    0,
+    3.86,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.86,
+    6.05,
+    -1.86
+   ],
+   "parent": "Drehkranz"
+  },
+  "Luefter1": {
+   "pivot": [
+    0.86,
+    6.05,
+    -1.86
+   ],
+   "parent": "Drehkranz"
+  },
+  "Antenne0": {
+   "pivot": [
+    -1.96,
+    6.14,
+    -0.18
+   ],
+   "parent": "Drehkranz"
+  },
+  "Statusleuchte": {
+   "pivot": [
+    -1.66,
+    8.31,
+    -1.96
+   ],
+   "parent": "Drehkranz"
+  },
+  "Antenne1": {
+   "pivot": [
+    1.1,
+    5.28,
+    -2.72
+   ],
+   "parent": "Drehkranz"
+  },
+  "Sensorkopf": {
+   "pivot": [
+    1.5,
+    5.53,
+    0.76
+   ],
+   "parent": "Drehkranz"
+  },
+  "Arm0": {
+   "pivot": [
+    0,
+    5.1,
+    0.85
+   ],
+   "parent": "Drehkranz"
+  },
+  "Arm1": {
+   "pivot": [
+    0,
+    7.9284,
+    -1.9784
+   ],
+   "parent": "Arm0"
+  },
+  "Kopf": {
+   "pivot": [
+    0,
+    8.0907,
+    1.1173
+   ],
+   "parent": "Arm1"
+  },
+  "Bohrkopf": {
+   "pivot": [
+    0,
+    6.7118,
+    2.4962
+   ],
+   "parent": "Kopf"
+  },
+  "Zylinder0": {
+   "pivot": [
+    -0.82,
+    4.4,
+    0.85
+   ],
+   "parent": "Drehkranz"
+  },
+  "Stange0": {
+   "pivot": [
+    -0.82,
+    6.3374,
+    -0.1753
+   ],
+   "parent": "Arm0"
+  },
+  "Zylinder1": {
+   "pivot": [
+    0.82,
+    4.4,
+    0.85
+   ],
+   "parent": "Drehkranz"
+  },
+  "Stange1": {
+   "pivot": [
+    0.82,
+    6.3374,
+    -0.1753
+   ],
+   "parent": "Arm0"
+  },
+  "Zylinder2": {
+   "pivot": [
+    0.0,
+    5.7081,
+    -0.6632
+   ],
+   "parent": "Arm0"
+  },
+  "Stange2": {
+   "pivot": [
+    0.0,
+    8.126,
+    -2.908
+   ],
+   "parent": "Arm1"
+  },
+  "Zylinder3": {
+   "pivot": [
+    0.0,
+    8.5956,
+    -0.7116
+   ],
+   "parent": "Arm1"
+  },
+  "Stange3": {
+   "pivot": [
+    0.0,
+    8.5432,
+    1.4285
+   ],
+   "parent": "Kopf"
+  }
+ },
+ "anchors": {
+  "Auswurf": {
+   "point": [
+    0,
+    2.1,
+    -2.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Spitze": {
+   "point": [
+    0,
+    5.5687,
+    3.1562
+   ],
+   "parent": "Kopf"
+  }
+ },
+ "size": [
+  8.143,
+  8.96,
+  8.143
+ ],
+ "lo": [
+  -4.071,
+  -0.0,
+  -4.071
+ ],
+ "hi": [
+  4.071,
+  8.96,
+  4.071
+ ],
+ "triangles": [
+  141676,
+  34372,
+  7920
+ ]
+}

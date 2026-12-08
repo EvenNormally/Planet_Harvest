@@ -84,11 +84,11 @@ namespace PlanetHarvest.Tests
         public void GeneratorFiveLayersTheResourcesByDepthInActOrder()
         {
             var field = new EarthPlanetField(7219);
-            Assert.AreEqual(7, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(8, EarthPlanetField.GeneratorVersion);
             Assert.AreEqual(150, field.Radius);
-            // Generator 7: the indestructible heart (10 m) sits inside the minable core-material shell.
+            // The indestructible heart (60 % of this planet's core) sits inside the minable core-material shell.
             Assert.AreEqual(MaterialId.PlanetHeart, field.MaterialAt(Vector3.zero));
-            Assert.AreEqual(EarthPlanetField.HeartRadius, field.PlanetHeartRadius);
+            Assert.AreEqual(EarthPlanetField.HeartRadiusFor(150), field.PlanetHeartRadius);
             int shell = 0;
             foreach (var axis in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back })
                 if (field.MaterialAt(axis * (field.PlanetHeartRadius + field.CoreRadius) * .5f) == MaterialId.CoreMaterial) shell++;

@@ -136,48 +136,65 @@ namespace PlanetHarvest.Logistics
             foot = secondHinge + Quaternion.Euler(rampPitch * Mathf.Rad2Deg, 0, 0) * g.RampVector;
         }
 
-        /// <summary>How far beyond the first hinge the grav lift looks for a landing (m) and its probe height above the deck.</summary>
-        public const float LandingSearch = 60, LandingProbeHeight = 30;
+        /// <summary>How far beyond the first hinge the grav lift looks for a landing (m).</summary>
+        public const float LandingSearch = 60;
         /// <summary>Largest height change over the 3 m in front of a landing point (m): the player must be able to stand.</summary>
         public const float LandingFlatness = .8f;
+        /// <summary>Largest angle from the tower axis of a landing on the planet heart (degrees).</summary>
+        public const float MaxLandingAngle = 100;
 
         /// <summary>
-        /// Landing of the grav lift that replaces a retracted ramp (frame coordinates): walking outward along the ramp
-        /// axis, the first level ground that is no lower than <paramref name="rimBelowDeck"/> under the deck (the rim of
-        /// the pit the platform sank into, not its floor). Without such a rim, the first level ground beyond the
-        /// planned foot (a trench around the ramp). Null if there is no level ground within <see cref="LandingSearch"/>.
+        /// Landing of the grav lift that replaces a retracted ramp (frame coordinates). <paramref name="skyGround"/> returns
+        /// the first ground that a line through a point meets when it comes from the sky in the given direction, however
+        /// deep the platform stands in its shaft (null = the line misses the planet). Walking outward along the ramp axis
+        /// the lift takes the first level ground that is no lower than <paramref name="rimBelowDeck"/> under the deck (the
+        /// rim of the pit, not its floor). Without such a rim, the first level ground beyond the planned foot (a trench
+        /// around the ramp). Where nothing beside the platform is left, the first level ground beside the deck by angle
+        /// (the planet heart). Null if there is no level ground at all.
         /// </summary>
-        public static Vector3? FindLanding(in BridgeGeometry g, float deckHeight, float rimBelowDeck, Func<Vector3, float?> heightAboveGround)
+        public static Vector3? FindLanding(in BridgeGeometry g, float deckHeight, float rimBelowDeck, Func<Vector3, Vector3, Vector3?> skyGround)
         {
-            if (heightAboveGround == null) throw new ArgumentNullException(nameof(heightAboveGround));
+            if (skyGround == null) throw new ArgumentNullException(nameof(skyGround));
             var centre = new Vector3(0, -g.PlanetRadius, 0);
             float deckRadius = Vector3.Distance(new Vector3(0, deckHeight, g.Hinge.z), centre);
             float plannedFoot = g.Hinge.z + g.StraightLength + g.RampVector.z;
             for (int pass = 0; pass < 2; pass++)
-            {
                 for (float z = g.Hinge.z + 1; z <= g.Hinge.z + LandingSearch; z += 1)
                 {
                     if (pass == 1 && z < plannedFoot) continue;
-                    if (!Surface(z, out float radius, out Vector3 point)) continue;
+                    if (!Beside(z, out float radius, out _)) continue;
                     if (pass == 0 && radius < deckRadius - rimBelowDeck) continue;
-                    if (!Surface(z + 1.5f, out float next, out _) || !Surface(z + 3, out float far, out _)) continue;
+                    // Level before and behind: the landing lies in the middle of 3 m, never on the very edge.
+                    if (!Beside(z + 1.5f, out float next, out Vector3 point) || !Beside(z + 3, out float far, out _)) continue;
                     if (Mathf.Abs(next - radius) > LandingFlatness || Mathf.Abs(far - radius) > LandingFlatness) continue;
                     return point;
                 }
+            // By angle: the radial above the landing passes the deck plane beyond the first hinge.
+            float deck = g.PlanetRadius + deckHeight;
+            for (float angle = Mathf.Atan2(g.Hinge.z + 1, deck); angle <= MaxLandingAngle * Mathf.Deg2Rad; angle += 1 / deck)
+            {
+                if (!Below(angle, out float radius, out _) || radius < 1) continue;
+                if (!Below(angle + 1.5f / radius, out float next, out Vector3 point) || !Below(angle + 3 / radius, out float far, out _)) continue;
+                if (Mathf.Abs(next - radius) > LandingFlatness || Mathf.Abs(far - radius) > LandingFlatness) continue;
+                return point;
             }
             return null;
 
-            bool Surface(float z, out float radius, out Vector3 point)
+            bool Beside(float z, out float radius, out Vector3 point) =>
+                Ground(new Vector3(0, deckHeight, z), Vector3.down, out radius, out point);
+
+            bool Below(float angle, out float radius, out Vector3 point)
             {
-                var probe = new Vector3(0, deckHeight + LandingProbeHeight, z);
-                float? h = heightAboveGround(probe);
-                radius = 0;
-                point = default;
-                if (h == null) return false;
-                Vector3 up = (probe - centre).normalized;
-                point = probe - up * h.Value;
-                radius = Vector3.Distance(point, centre);
-                return true;
+                var up = new Vector3(0, Mathf.Cos(angle), Mathf.Sin(angle));
+                return Ground(centre + up, -up, out radius, out point);
+            }
+
+            bool Ground(Vector3 through, Vector3 down, out float radius, out Vector3 point)
+            {
+                var hit = skyGround(through, down);
+                point = hit ?? default;
+                radius = hit == null ? 0 : Vector3.Distance(point, centre);
+                return hit != null;
             }
         }
 
@@ -195,27 +212,31 @@ namespace PlanetHarvest.Logistics
     }
 
     /// <summary>
-    /// Path of a grav lift ride (pure): up along the radial at the start to a common height above both ends, across,
-    /// and down along the radial at the end. Ends are the rider's body centre; the path is evaluated by distance.
+    /// Path of a grav lift ride (pure): up at the start to a common height above both ends, across, and down at the end.
+    /// Ends are the rider's body centre; the path is evaluated by distance. An end on the deck rises along the platform
+    /// axis (its shaft), an end on the ground radially: a zero up vector means radial.
     /// </summary>
     public static class GravLiftPath
     {
         /// <summary>The ride passes this far above the higher of the two ends (m).</summary>
         public const float Clearance = 2.5f;
-        /// <summary>Ride speed (m/s).</summary>
-        public const float Speed = 7;
+        /// <summary>Ride speed (m/s); long rides out of a deep shaft go faster so none takes longer than <see cref="LongestRide"/> s.</summary>
+        public const float Speed = 7, LongestRide = 14;
 
-        public static float Length(Vector3 from, Vector3 to, Vector3 centre)
+        public static float SpeedFor(float length) => Mathf.Max(Speed, length / LongestRide);
+
+        public static float Length(Vector3 from, Vector3 to, Vector3 centre, Vector3 fromUp = default, Vector3 toUp = default)
         {
-            Corners(from, to, centre, out var a, out var b);
-            return Vector3.Distance(from, a) + Vector3.Distance(a, b) + Vector3.Distance(b, to);
+            Corners(from, to, centre, out var a, out var b, fromUp, toUp);
+            return Vector3.Distance(from, a) + Across(a, b, centre) + Vector3.Distance(b, to);
         }
 
         /// <summary>Point after <paramref name="distance"/> metres; <paramref name="done"/> once the end is reached.</summary>
-        public static Vector3 At(Vector3 from, Vector3 to, Vector3 centre, float distance, out bool done)
+        public static Vector3 At(Vector3 from, Vector3 to, Vector3 centre, float distance, out bool done,
+            Vector3 fromUp = default, Vector3 toUp = default)
         {
-            Corners(from, to, centre, out var a, out var b);
-            float rise = Vector3.Distance(from, a), across = Vector3.Distance(a, b), fall = Vector3.Distance(b, to);
+            Corners(from, to, centre, out var a, out var b, fromUp, toUp);
+            float rise = Vector3.Distance(from, a), across = Across(a, b, centre), fall = Vector3.Distance(b, to);
             done = distance >= rise + across + fall;
             if (distance <= rise) return Vector3.MoveTowards(from, a, distance);
             distance -= rise;
@@ -230,12 +251,26 @@ namespace PlanetHarvest.Logistics
             return Vector3.MoveTowards(b, to, Mathf.Min(distance, fall));
         }
 
+        private static float Across(Vector3 a, Vector3 b, Vector3 centre) =>
+            Vector3.Angle(a - centre, b - centre) * Mathf.Deg2Rad * Vector3.Distance(a, centre);
+
         /// <summary>Top corners of the ride: above the start and above the end, at the common height.</summary>
-        public static void Corners(Vector3 from, Vector3 to, Vector3 centre, out Vector3 a, out Vector3 b)
+        public static void Corners(Vector3 from, Vector3 to, Vector3 centre, out Vector3 a, out Vector3 b,
+            Vector3 fromUp = default, Vector3 toUp = default)
         {
             float top = Mathf.Max(Vector3.Distance(from, centre), Vector3.Distance(to, centre)) + Clearance;
-            a = centre + (from - centre).normalized * top;
-            b = centre + (to - centre).normalized * top;
+            a = Rise(from, fromUp, centre, top);
+            b = Rise(to, toUp, centre, top);
+        }
+
+        /// <summary>Where a line from <paramref name="point"/> along <paramref name="up"/> reaches the height <paramref name="top"/>.</summary>
+        private static Vector3 Rise(Vector3 point, Vector3 up, Vector3 centre, float top)
+        {
+            Vector3 offset = point - centre;
+            if (up.sqrMagnitude < 1e-6f) return centre + offset.normalized * top;
+            up.Normalize();
+            float b = Vector3.Dot(offset, up);
+            return point + up * (-b + Mathf.Sqrt(Mathf.Max(0, b * b - offset.sqrMagnitude + top * top)));
         }
     }
 }

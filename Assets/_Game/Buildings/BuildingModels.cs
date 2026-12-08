@@ -20,9 +20,9 @@ namespace PlanetHarvest.Buildings
     {
         /// <summary>Workshop: middle of the exit at foot height, forward out of the exit. Null for other kinds.</summary>
         public Transform Exit;
-        /// <summary>Buffer and sorter: beam inlet. Null for other kinds.</summary>
+        /// <summary>Buffer and sorter: beam inlet; ball tank: where the pumps' hand-over beam ends. Null for other kinds.</summary>
         public Transform PortIn;
-        /// <summary>Buffer: outlet that feeds nearby chain hoppers. Null for other kinds.</summary>
+        /// <summary>Buffer, pumps and ball tank: outlet that feeds nearby chain hoppers. Null for other kinds.</summary>
         public Transform PortOut;
         /// <summary>Status lamp renderer.</summary>
         public Renderer Lamp;
@@ -83,6 +83,11 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.PumpHub: return 3.6f;
                 case BuildingKind.Sorter: return 3.8f;
                 case BuildingKind.Hangar: return 3.1f;
+                // Tools/Blender/pumpen.
+                case BuildingKind.ShorePump: return 3.4f;
+                case BuildingKind.FloatPump: return 3.8f;
+                case BuildingKind.SuctionTower: return 10.5f;
+                case BuildingKind.BallTank: return 5.2f;
                 default: return 3f;
             }
         }
@@ -100,6 +105,10 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.PumpHub: return "Building_PumpHub";
                 case BuildingKind.Sorter: return "Building_Sorter";
                 case BuildingKind.Hangar: return "Building_Hangar";
+                case BuildingKind.ShorePump: return "Building_ShorePump";
+                case BuildingKind.FloatPump: return "Building_FloatPump";
+                case BuildingKind.SuctionTower: return "Building_SuctionTower";
+                case BuildingKind.BallTank: return "Building_BallTank";
                 default: return null;
             }
         }
@@ -126,6 +135,10 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.PumpHub: return new Color(.25f, .5f, .88f);
                 case BuildingKind.Sorter: return new Color(.38f, .8f, .64f);
                 case BuildingKind.Hangar: return new Color(.5f, .55f, .66f);
+                case BuildingKind.ShorePump: return new Color(.98f, .6f, .16f);
+                case BuildingKind.FloatPump: return new Color(.95f, .78f, .2f);
+                case BuildingKind.SuctionTower: return new Color(.82f, .4f, .16f);
+                case BuildingKind.BallTank: return new Color(.3f, .58f, .9f);
                 default: return Steel;
             }
         }
@@ -230,6 +243,36 @@ namespace PlanetHarvest.Buildings
                     FieldProps.Part(root, "Kuppel", PrimitiveType.Sphere, new Vector3(0, h, 0), new Vector3(w * .9f, 3.2f, d * .9f), body * 1.1f, finish);
                     FieldProps.Part(root, "Landelicht", PrimitiveType.Sphere, new Vector3(0, h + 1.65f, 0), Vector3.one * .4f, Glow, finish);
                     break;
+                case BuildingKind.ShorePump:
+                    FieldProps.Part(root, "Sockelplatte", PrimitiveType.Cube, new Vector3(0, .1f, 0), new Vector3(w * .95f, .2f, d * .95f), Console, finish);
+                    FieldProps.Part(root, "Gehäuse", PrimitiveType.Cylinder, new Vector3(.6f, 1f, -.3f), new Vector3(1.3f, .8f, 1.3f), body, finish);
+                    FieldProps.Part(root, "Glastank", PrimitiveType.Sphere, new Vector3(-.9f, 1.4f, -.3f), Vector3.one * 1.7f, new Color(.75f, .9f, 1f, .35f), finish);
+                    var intake = FieldProps.Part(root, "Saugrohr", PrimitiveType.Cylinder, new Vector3(.6f, .8f, -d * .5f - .4f), new Vector3(.3f, 1.1f, .3f), Steel, finish);
+                    intake.transform.localRotation = Quaternion.Euler(-65, 0, 0);
+                    break;
+                case BuildingKind.FloatPump:
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        var pontoon = FieldProps.Part(root, "Ponton", PrimitiveType.Cylinder, new Vector3(side * w * .36f, .45f, 0), new Vector3(1.1f, d * .46f, 1.1f), body, finish);
+                        pontoon.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    }
+                    FieldProps.Part(root, "Deck", PrimitiveType.Cube, new Vector3(0, 1.05f, 0), new Vector3(w * .92f, .2f, d * .92f), Console, finish);
+                    FieldProps.Part(root, "Turbine", PrimitiveType.Cylinder, new Vector3(0, 1.9f, -.4f), new Vector3(1.6f, .8f, 1.6f), Steel, finish);
+                    FieldProps.Part(root, "Glastank", PrimitiveType.Sphere, new Vector3(-1.4f, 2.1f, 1f), Vector3.one * 1.8f, new Color(.75f, .9f, 1f, .35f), finish);
+                    break;
+                case BuildingKind.SuctionTower:
+                    FieldProps.Part(root, "Maschinenhaus", PrimitiveType.Cube, new Vector3(0, 1.6f, .4f), new Vector3(w * .8f, 3.2f, d * .6f), body, finish);
+                    FieldProps.Part(root, "Turm", PrimitiveType.Cylinder, new Vector3(0, h * .5f, -d * .22f), new Vector3(1.6f, h * .5f, 1.6f), Steel, finish);
+                    var boom = FieldProps.Part(root, "Ausleger", PrimitiveType.Cube, new Vector3(0, h - .6f, -d * .5f - 1.6f), new Vector3(.7f, .7f, 6f), body, finish);
+                    boom.transform.localRotation = Quaternion.Euler(12, 0, 0);
+                    FieldProps.Part(root, "Kessel", PrimitiveType.Sphere, new Vector3(-w * .28f, 4.1f, .6f), Vector3.one * 2.2f, new Color(.75f, .9f, 1f, .35f), finish);
+                    break;
+                case BuildingKind.BallTank:
+                    for (int leg = 0; leg < 4; leg++)
+                        FieldProps.Part(root, "Bein", PrimitiveType.Cube, new Vector3((leg & 1) == 0 ? -1.2f : 1.2f, .9f, (leg & 2) == 0 ? -1.2f : 1.2f), new Vector3(.25f, 1.8f, .25f), Steel, finish);
+                    FieldProps.Part(root, "Kugel", PrimitiveType.Sphere, new Vector3(0, 2.9f, 0), Vector3.one * 3.6f, new Color(.7f, .88f, 1f, .4f), finish);
+                    FieldProps.Part(root, "Ring", PrimitiveType.Cylinder, new Vector3(0, 2.9f, 0), new Vector3(3.75f, .12f, 3.75f), body, finish);
+                    break;
                 default:
                     FieldProps.Part(root, "Körper", PrimitiveType.Cube, new Vector3(0, h * .5f, 0), new Vector3(w * .9f, h, d * .9f), body, finish);
                     break;
@@ -256,6 +299,10 @@ namespace PlanetHarvest.Buildings
                 points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(0, h + .8f, -d * .2f), Quaternion.identity);
             if (kind == BuildingKind.Buffer)
                 points.PortOut = Point(root, pointPrefix + PortOutName, new Vector3(w * .5f + .3f, 1f, 0), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            if (PumpRules.HoldsWater(kind))
+                points.PortOut = Point(root, pointPrefix + PortOutName, new Vector3(w * .5f + .3f, 1.2f, 0), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            if (kind == BuildingKind.BallTank)
+                points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(0, h + .3f, 0), Quaternion.identity);
             return root;
         }
 

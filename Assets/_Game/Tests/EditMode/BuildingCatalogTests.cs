@@ -15,8 +15,8 @@ namespace PlanetHarvest.Tests
             { "hopper", "robot", "pump", "teleporter", "elevatorBase", "workshop", "sorter", "buffer", "pumphub", "survey" };
         private static readonly string[] PlanIds =
         {
-            "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "sweeper",
-            "sorter", "giant", "hangar", "elevatorBase"
+            "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "floatpump",
+            "suctiontower", "balltank", "sweeper", "sorter", "giant", "hangar", "elevatorBase"
         };
 
         [Test]
@@ -48,11 +48,16 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(6, (int)BuildingKind.PumpHub);
             Assert.AreEqual(7, (int)BuildingKind.Sorter);
             Assert.AreEqual(8, (int)BuildingKind.Hangar);
+            Assert.AreEqual(9, (int)BuildingKind.ShorePump);
+            Assert.AreEqual(10, (int)BuildingKind.FloatPump);
+            Assert.AreEqual(11, (int)BuildingKind.SuctionTower);
+            Assert.AreEqual(12, (int)BuildingKind.BallTank);
             var cells = new Dictionary<string, Vector2Int>
             {
                 ["workshop"] = new Vector2Int(7, 6), ["survey"] = new Vector2Int(2, 2), ["buffer"] = new Vector2Int(2, 2),
                 ["teleporter"] = new Vector2Int(2, 2), ["depot"] = new Vector2Int(3, 3), ["pumphub"] = new Vector2Int(2, 2),
-                ["sorter"] = new Vector2Int(2, 2), ["hangar"] = new Vector2Int(3, 3)
+                ["sorter"] = new Vector2Int(2, 2), ["hangar"] = new Vector2Int(3, 3), ["pump"] = new Vector2Int(2, 2),
+                ["floatpump"] = new Vector2Int(3, 3), ["suctiontower"] = new Vector2Int(3, 3), ["balltank"] = new Vector2Int(2, 2)
             };
             foreach (var entry in BuildingCatalog.Entries)
             {
@@ -70,7 +75,8 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(FootprintShape.Rectangle, entry.Footprint.Shape);
                 Assert.AreEqual(PlacementAlign.PlanetUp, entry.Footprint.Align);
                 Assert.AreEqual(UndergroundRule.KeepWithSupports, entry.Footprint.Underground, "grid buildings wait for the player");
-                Assert.AreEqual(GroundLoss.Pauses, entry.GroundLoss);
+                Assert.AreEqual(entry.Kind == BuildingKind.FloatPump ? GroundLoss.Floats : GroundLoss.Pauses, entry.GroundLoss, entry.Id);
+                if (entry.Kind == BuildingKind.FloatPump) continue; // stands on the water: no slope, no foundation
                 Assert.That(entry.Footprint.MaxSlope, Is.InRange(10f, 30f));
                 Assert.That(entry.Footprint.MaxFoundation, Is.InRange(1f, 3f));
             }
@@ -143,8 +149,11 @@ namespace PlanetHarvest.Tests
             Levels("depot", new[] { 400, 4000 }, new[] { 4, 8 });
             Levels("pump", new[] { 60 }, new[] { 1 });
             Levels("pumphub", new[] { 300, 1200 }, new[] { 4, 7 });
+            Levels("floatpump", new[] { 1500, 8000 }, new[] { 6, 10 });
+            Levels("suctiontower", new[] { 12000, 45000 }, new[] { 9, 12 });
+            Levels("balltank", new[] { 200, 1500 }, new[] { 2, 6 });
             Levels("sweeper", new[] { 600 }, new[] { 5 });
-            Levels("sorter", new[] { 600 }, new[] { 5 });
+            Levels("sorter", new[] { 600 }, new[] { 3 });
             Levels("giant", new[] { 1200 }, new[] { 6 });
             Levels("hangar", new[] { 6000, 40000, 150000 }, new[] { 10, 13, 15 });
             Assert.IsTrue(BuildingCatalog.TryGet("sweeper", out var sweeper));
@@ -154,7 +163,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1600 * HarvestInventory.CubicMetre, buffer.StorageVolume(1));
             Assert.AreEqual(6400 * HarvestInventory.CubicMetre, buffer.StorageVolume(2));
             Assert.AreEqual(250 + 1500, buffer.Invested(1));
-            Assert.IsFalse(BuildingCatalog.Get(BuildingKind.Sorter).HasStorage, "the sorter passes everything on");
+            Assert.AreEqual(SorterRules.StorageCubicMetres * HarvestInventory.CubicMetre, BuildingCatalog.Get(BuildingKind.Sorter).StorageVolume(0),
+                "waiting room for every material at once");
         }
 
         [Test]
@@ -193,12 +203,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2, BuildingCatalog.MaxLimit(BuildingCatalog.Get(BuildingKind.Teleporter)));
             Assert.AreEqual(1, BuildingCatalog.MaxLimit(BuildingCatalog.Get(BuildingKind.PumpHub)));
 
-            Assert.AreEqual(0, DepotRules.HardnessBonus(DepotRobot.Precision, 0));
-            Assert.AreEqual(1, DepotRules.HardnessBonus(DepotRobot.Precision, 1), "depot level 2: H2 → H3");
-            Assert.AreEqual(1, DepotRules.HardnessBonus(DepotRobot.Giant, 1), "depot level 2: H3 → H4");
-            Assert.AreEqual(0, DepotRules.HardnessBonus(DepotRobot.Sweeper, 1), "the sweeper never gets more than H2");
-            Assert.IsFalse(DepotRules.ReturnsWhenFinished(-1));
-            Assert.IsTrue(DepotRules.ReturnsWhenFinished(0));
             Assert.AreEqual(-1, DepotRules.LevelOf(new BuildingLedger()));
         }
 

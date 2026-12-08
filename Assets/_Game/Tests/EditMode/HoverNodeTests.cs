@@ -112,7 +112,7 @@ namespace PlanetHarvest.Tests
                 logistics = new BeamNetworkSnapshot { lines = Array.Empty<BeamLineSnapshot>(), active = -1, license = BeamTiers.MkIII }
             };
             state.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(20, ExpeditionSnapshot.CurrentVersion);
+            Assert.GreaterOrEqual(ExpeditionSnapshot.CurrentVersion, 21);
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(BeamTiers.MkIII, state.logistics.license, "The licence stays; Mk IV is bought, never granted");
         }

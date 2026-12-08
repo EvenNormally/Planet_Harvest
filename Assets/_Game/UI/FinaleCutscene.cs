@@ -17,14 +17,14 @@ namespace PlanetHarvest.UI
     /// The timeline is the pure <see cref="FinaleSequence"/>; this component only poses the camera, ship, heart, beam and
     /// light from it. While it plays the field menu is <see cref="FieldMenu.Cutscene"/> (input and HUD rest), Esc skips.
     /// The player camera is borrowed (Camera.main stays valid for streaming and the far shell) and restored afterwards.
-    /// The voxel heart is never edited: a slightly larger glowing sphere covers it during the scene, afterwards a dark
+    /// The elevator, which ends on the heart, is hidden meanwhile. The voxel heart is never edited: a slightly larger glowing sphere covers it during the scene, afterwards a dark
     /// sphere of the same size stays as the empty heart chamber (<see cref="SetAftermath"/>, also after loading).
     /// </summary>
     [DefaultExecutionOrder(200)]
     public sealed class FinaleCutscene : MonoBehaviour
     {
-        /// <summary>Hover height of the ship above the heart surface (m).</summary>
-        public const float HoverAboveHeart = 16;
+        /// <summary>Hover distance of the ship from the planet centre, in heart radii (the saucer is 3.4 radii wide).</summary>
+        public const float HoverRadii = 2.6f;
         /// <summary>Visual heart radius relative to the voxel heart: covers the voxel surface completely.</summary>
         public const float CoverScale = 1.08f;
 
@@ -96,11 +96,12 @@ namespace PlanetHarvest.UI
             if (side.sqrMagnitude < .01f) side = Vector3.Cross(up, planet.transform.right);
             side.Normalize();
             float extent = planet.Data.Radius;
-            hover = centre + up * (heartRadius + HoverAboveHeart);
+            hover = centre + up * (heartRadius * HoverRadii);
             high = centre + up * (extent + 260);
             orbitDistance = extent * 2.4f + 80;
             departDistance = extent + 700;
             BuildStage();
+            ShowElevator(false);
             BorrowCamera(extent);
             SetAftermath(false);
             overlay.SetActive(true);
@@ -145,7 +146,7 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>Camera spot inside the mined shaft: above and beside the heart, looking down at it.</summary>
-        private Vector3 ShaftPoint => centre + up * (heartRadius + 24) + side * (heartRadius + 18);
+        private Vector3 ShaftPoint => centre + (up * 3.4f + side * 2.8f) * heartRadius;
 
         private void Pose()
         {
@@ -296,6 +297,7 @@ namespace PlanetHarvest.UI
         {
             Playing = false;
             RestoreCamera();
+            ShowElevator(true);
             if (focus) VoxelPlanet.RemoveFocus(focus);
             if (stage) Destroy(stage.gameObject);
             if (shipFinish) Destroy(shipFinish);
@@ -310,6 +312,19 @@ namespace PlanetHarvest.UI
             caption.text = skipHint.text = string.Empty;
             mining.ShowEnding();
         }
+
+        /// <summary>
+        /// The elevator stands on the heart by now (#200) and would be in the ship's way: it is not drawn during the scene.
+        /// Colliders, containers and their state stay untouched.
+        /// </summary>
+        private void ShowElevator(bool shown)
+        {
+            if (!shown && mining.Elevator) mining.Elevator.GetComponentsInChildren(true, hidden);
+            foreach (var part in hidden) if (part) part.forceRenderingOff = !shown;
+            if (shown) hidden.Clear();
+        }
+
+        private readonly System.Collections.Generic.List<Renderer> hidden = new System.Collections.Generic.List<Renderer>();
 
         private void FadeOverlayOut()
         {

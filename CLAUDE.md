@@ -35,6 +35,8 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Ist der Editor offen: `Tools/Invoke-UnityPipeline.ps1 -Command <cmd>` spricht die lokale Unity-Pipeline an
   (Token aus `Library/Pipeline/.unity-pipeline-port`). Im Paketmanifest ist außerdem CoplayDev Unity MCP eingetragen.
 - CI (`.github/workflows/repository-integrity.yml`) führt nur `Validate-Repository.ps1` aus. Unity-Tests laufen ausschließlich lokal.
+- Roboter und Wassergebäude haben eigene Skript-Kits mit Manifest (`Tools/Blender/roboter`, `Tools/Blender/pumpen`:
+  `build_pump.py -- <modul>` exportiert direkt nach `Art/Models/Buildings`, Import über `RobotModelImport` + `BuildingModelImport`).
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
   (`Editor/ModelImportTool`, `Editor/SpaceElevatorImport`, `Editor/IconBaker`) importiert.
@@ -60,7 +62,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Koop:** `Core/ExpeditionCrew` betreibt Solo und Host mit denselben Regeln. Der Gast sendet nur Absichten
   (`unload`, `load`, `ship`, `upgrade`, Platzierungsziel …); der Host prüft sie mit denselben reinen Funktionen und
   synchronisiert den Zustand (TCP, Port 24781, Beitritts-Snapshot + Deltas). Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v20), atomar geschrieben mit Sicherung. Schemaänderungen
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v22), atomar geschrieben mit Sicherung. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden.
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
@@ -68,6 +70,10 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
 - **Platzierung:** Alles, was auf dem Planeten steht (Elevator, Trichter, Masten, Roboter, Fahrzeuge, Deko), läuft über
   `Planets/Placement` (`PlacementService`, `PlacementCatalog`, Ghost im Baumodus `Mining/BuildPlanner`).
+- **Wasser:** Jeder Wasserkörper hat ein Reservoir (`Logistics/WaterWorks`) und einen Pegel (`Planets/WaterLevels`,
+  Kurve aus `WaterBasins`). Pumpen sind Rastergebäude (`Buildings/PumpRules`, `WaterIntake`). Die Wellen kommen aus
+  `Planets/WaterWaves` und müssen in C# und `Art/Shaders/WaterWaves.hlsl` gleich bleiben. Unterwasser: `Art/UnderwaterView`
+  + `UnderwaterFeature` (Renderer-Eintrag nur über `Editor/UnderwaterFeatureSetup`).
 - **Space Elevator:** `SpaceElevatorRig` liest alle Maße, Plätze (`SE_Slot_XX`), Ports (`SE_Port_XX`) und Beine aus dem
   importierten Blender-Modell; nicht hart codieren. Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`)
   zu Ports, **keine Förderbänder** (Designentscheidung).

@@ -262,9 +262,9 @@ eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu` (Terminal), `Ban
   (gepoolt, radiale Ballistik, Lunte, Sprengauftrag in den Rucksack des Werfers).
 - **Unterwelt:** `UnderworldPlan` (gemeinsam für Bake und prozedurales Feld) legt Höhlensysteme, Dome, Ruinen und die
   Herzkammer an; Deko über `PlanetDecoration.ScatterUnderground`.
-- **Planetenherz:** `MaterialId.PlanetHeart` (14), Radius `EarthPlanetField.PlanetHeartRadius` (10 m): fest, nicht
+- **Planetenherz:** `MaterialId.PlanetHeart` (14), Radius `EarthPlanetField.PlanetHeartRadius` (20 m, #200): fest, nicht
   abbaubar (`VoxelData.TryRemove`), nicht in `InitialCount`. Eigene leuchtende Terrainschicht.
-- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) → `EarthMining.StartFinale` → Paket
+- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) **und** der Elevator steht auf dem Herz (#200) → `EarthMining.StartFinale` → Paket
   `finale` an den Gast, `UI/FinaleCutscene` nach `Progression/FinaleSequence`, danach `EndingScreen`. Flag `finaleDone`
   im Spielstand verhindert eine Wiederholung beim Laden.
 - **Weg zum Finale (#126):** `Progression/FinaleCommentary` (rein) legt Quotenschwellen (25 … 99,49 %), die fehlende
@@ -288,11 +288,7 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Kettenhöhe), Schaufelradbagger = liegender Zylinder r 7 m quer zur Fahrt auf einer festen Abbausohle (Kugelradius).
   Der Fahrer sitzt kinematisch auf dem Dach (`RadialPlayer.Seated`), Third-Person-Kamera; Fahrzeug ist Streaming-Fokus.
   Koop: Gast sendet `vehicle_drive` (Achsen + Grabflag), der Host simuliert; Pose und Laderaum kommen über den Snapshot.
-- **Großroboter** (`Machines/GiantRobot` rein, `GiantRobotFleet` Szene, bis 6): Arbeitsbereich bis 64 × 64 × 32
-  (`RobotWorkArea` mit `RobotClass`, Grenzen je Klasse), Abbau in Kapsel-Strichen (r 3 m, Raster 4 m) schichtweise von oben,
-  ein Strich = ein Job; voller Trichter wartet, derselbe Strich läuft nach dem Entladen weiter. Werte in `GiantRobotSpec`
-  (Code statt Asset). Platzierung im Baumodus (H, `BuildChoice.GiantRobot`, `PlaceableKind.GiantRobot`); Koop-Absichten
-  `giant_robot_place`, `giant_robot_toggle`.
+- **Großroboter** (bis 6) sind eine der drei Roboterflotten, siehe „Roboter“ im Abschnitt „Baumodus, Gebäude und Logistik“.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
 - **Fahrzeugstufen (Plan 3.4, Spielstand v17):** `Vehicles/VehicleUpgrades` (rein) hält je Typ eine Stufentabelle
@@ -323,7 +319,8 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Radius; Zellmaß 2 m, orthografische Projektion auf die Tangentialebene). `BuildSites` verwaltet die Baufelder (Feld 0
   am Elevatorfuß, Gründen, Überlappungsverbot, Aufräumen) und ihren Spielstand. `GridAddress` (Feld, Zelle,
   Vierteldrehung) ist Save- und Netzformat; die Pose wird daraus immer neu berechnet. `GridOverlay` setzt nur
-  Shader-Globals (`_PHGrid*`), die Linien zeichnet `EarthTerrain.shader` (keine Raycasts, keine Allokationen).
+  Shader-Globals (`_PHGrid*`, Roboterzonen `_PHZone*`), die Linien zeichnet `EarthTerrain.shader` (keine Raycasts, keine
+  Allokationen). `ZoneOutline` baut den gewölbten Umriss einer Roboterzone bis zur gewählten Tiefe als ein Mesh.
 - **Halt:** `SupportCheck` (rein) bewertet eine Stellfläche gegen `IPlacementGround`; `VoxelGround` liefert den Boden
   direkt aus den Voxeldaten (eigene DDA-Traversierung, auch fern vom Spieler). `Buildings/SupportWatch` merkt sich je
   Gebäude die betroffenen Chunks und prüft nur nach `VoxelPlanet.CellMined` dort (höchstens wenige Stellflächen je Frame).
@@ -334,7 +331,7 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   (MonoBehaviour, `EarthMining.Buildings`: Szeneobjekte `Gebäude:<id>` mit Punkten `Ausgabe`/`Port_In`/`Port_Out`,
   Statuslampe, Bedienung per E, Panel-API `Preview/TryPlace/TryMove/TryRemove/TryUpgrade/TryLower/Use`,
   `TryUpgradeLine`, Werkstatt- und Depot-Ereignisse). Verhalten je Typ in kleinen reinen Klassen: `BufferRules`,
-  `SorterRules`, `SurveyFinds`, `PumpHubRules` (stellt `WaterPump.SetInterval`), `DepotRules` (Roboterlimits, Härtebonus),
+  `SorterRules` (Warteraum 200 m³ je Material, #204), `SurveyFinds`, `PumpHubRules` (stellt `WaterPump.SetInterval`), `DepotRules` (Roboterlimits),
   `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `RobotTakers` macht Pufferlager zu Abnehmern der Roboter
   (`IRobotTaker`), `BuildingEndpoint`/`BufferSource` zu Kettenendpunkt und -quelle.
 - **Baumodus (`Mining/`):** `BuildChoices` ordnet Katalogeintrag ↔ `BuildChoice` ↔ `BuildingKind` zu; `BuildPlanner`
@@ -348,13 +345,27 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
-  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
+  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget` und Umhängen `TakeOver` (#204), `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
   `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
-- **Roboter (`Machines/`):** `RobotCatalog` (`RobotSpec` für Präzision, Flächenräumer, Großroboter; Flächenoptionen,
-  Limits je Depotstufe, `MaterialFilter`), `WorkAreaLedger` (Reservierung, gemeinsam für alle vier Systeme über
-  `EarthMining.RobotAreas`), `PrecisionCutter`. `DrillRobotUnit` bleibt der erste Präzisionsroboter; weitere laufen als
-  `GiantRobotFleet`-Instanzen (`EarthMining.Precision`, `Sweepers`, `Fleet`; Wähler `EarthMining.RobotFleet`).
-  `RobotStatus` ist abgeleitet (gestoppt, arbeitet, Rückstau, kein Abnehmer, fertig, fertig mit Rest).
+- **Roboter (`Machines/`, #201–#205):** Ein Robotertyp ist ein `RobotSpec` im `RobotCatalog`, alle drei nutzen dieselbe
+  Klasse. Reine Logik:
+  - `ZoneGrid`: planetenfestes Würfelkugel-Raster, `RobotZone` = Adresse (Fläche, Tiefenstufe, Größe, Lage). Jede Voxelzelle
+    gehört zu genau einem Feld, also keine Überschneidung und keine Lücke. Drei Tiefenstufen (61–122 m, 122–244 m, darüber)
+    verdoppeln nach innen die Feldwinkel, damit Säulen nicht spitz zulaufen. `ZoneBlock` zählt die Zellen eines Stücks.
+  - `MiningRobot`: ein Auftrag (Zone, Tiefe, Filter), Schale für Schale von oben, jedes Stück ein `ZoneJob` im
+    `ExcavationScheduler`. Ende mit `RobotEnd` (Tiefe, zu hart, Kern, gemeinsames Feld). `RobotStatus` ist abgeleitet.
+  - `ZoneLedger` reserviert die Säulen aller Flotten (`EarthMining.RobotZones`), `ZoneSnap` wählt die Zone unter dem Ziel und
+    das bündige Nachbarfeld. An einer Stufengrenze wartet ein Roboter nur auf Nachbarn, die selbst noch hinunter arbeiten
+    (`MiningRobot.DigsInto`); fallen sie weg, übernimmt er das gemeinsame Feld (`ContinueBelow`, #207). `RobotReach` misst die Entladereichweite seitlich ab Zonenrand. `RobotHopper` findet Material
+    ohne Abnehmer und gibt es in eine Frachtkapsel.
+  Szene: `MiningRobotFleet` (`EarthMining.Precision`, `Sweepers`, `Fleet`; Wähler `EarthMining.RobotFleet`) platziert, entlädt
+  und zeigt die Körper. Baumodus: `Mining/BuildPlannerRobots`.
+  Körper (#206): `RobotMotion` (rein) rechnet aus dem replizierten Zustand von `MiningRobot` Standplatz, Weg, Füße oder Ketten
+  (`RobotStands`, `RobotDrive`, `RobotGait`, `RobotGround`), Werkzeug am Stück, Blicke und Abläufe zu Gelenkwinkeln; die Mathematik
+  steht in `RobotIk`, der Charakter je Typ in `RobotStyle`. `RobotRig` überträgt sie auf das Modell und zeigt Lampe und Staub.
+  Bis 80 m laufen alle Gelenke in jedem Frame, bis 250 m seltener und ohne Fußtastung, dahinter nur die Position. Die Anzeige ändert nie den Abbau.
+  Modelle: `Tools/Blender/roboter` (Skripte, `.blend`, Manifest), Import über `Editor/RobotModelImport`
+  („Planet Harvest/Modelle/Roboter importieren“): verschachtelte Gelenke, Teile `__L1`/`__L2` in einer LODGroup, keine Clips.
 - **Fahrzeugaufträge:** `Vehicles/VehicleOrders` (rein: Dauer, Wartezustand, Storno) im `VehicleSnapshot`;
   `VehicleBay.TryOrder/Cancel/CompleteOrders`. Seit v19 hat ein Werkstattauftrag einen gespeicherten Platz (Bucht in
   der Halle bzw. Montagezone davor, `VehicleBay.OrderPlace`); Aufträge der Stationsbank und alter Stände enden am
@@ -516,13 +527,14 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v20 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
+Aktuell Spielstand v21 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
 (Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
 und den Platz laufender Werkstattaufträge (Abschnitt „Baupanel, Werkstatt und Konstruktion“); v20 macht Strahlstufe und
-Lizenz 3 (Mk IV, Schwebeknoten) gültig, ohne Daten zu ändern (Abschnitt „Schwebeknoten Mk IV“). Ältere Stände werden
-migriert.
+Lizenz 3 (Mk IV, Schwebeknoten) gültig, ohne Daten zu ändern (Abschnitt „Schwebeknoten Mk IV“); v21 speichert Roboter mit
+Zonenadresse, Schale und Standplatz statt Quader (#205). Ältere Stände werden migriert, sofern ihre Weltkennung noch passt;
+mit Generator 8 (#200) passt keine ältere Küstenwelt mehr.
 
 ## Schwebeknoten Mk IV (Stand 05.12.2026, Spielstand v20)
 
@@ -540,6 +552,32 @@ migriert.
 - **Modelle:** `GameModel.HoverNode`/`HoverHopper` (`Tools/Blender/logistics/models_hover_node.py`, LOD0–2 über
   `Schale_LOD0..2`, Teile `Ring`, `Strahlkern`, `Feld`). Ein Stufenwechsel auf oder von Mk IV baut die Knotenmodelle neu,
   auch beim Gast (`HoveringMask` im Replikvergleich).
+
+## Wasser, Unterwasser und Pumpen (Stand 08.12.2026, Spielstand v22)
+
+Ältere Abschnitte nennen noch `PumpStation`, `WaterPump` und ein festes Meer; maßgeblich ist dieser Abschnitt (#208–#218).
+
+- **Reservoir und Pegel:** `Logistics/WaterWorks` hält je Wasserkörper (Reihenfolge von `EarthPlanetField.Lakes`) das
+  entnommene Volumen; das ist der einzige gespeicherte Wasserzustand (`waterWorks.drawn[]`). `Planets/WaterBasins`
+  berechnet beim Laden je Becken eine Volumen-Pegel-Kurve aus der gebackenen Oberfläche, `Planets/WaterLevels` macht
+  daraus Logikpegel (Regeln) und geglätteten Anzeigepegel (Bild, Schwimmen). `EarthLandscape.TryWaterDepth` bleibt die
+  einzige Wasserabfrage. Keine Fluidsimulation.
+- **Pumpen:** Rastergebäude in `BuildingCatalog` (Uferpumpe, Schwimmpumpe, Saugturm, Kugeltank; Pumpwerk als Faktor).
+  `Buildings/PumpRules` (Rate, Status, Übergabe) und `Buildings/WaterIntake` (Reichweite, Saughöhe, Mindesttiefe) sind
+  reine Logik; `BuildingRegistry.StepPumps` läuft nur beim Host. Der Tank ist der Gebäudeinhalt und damit Teil der
+  Materialbilanz; `WaterSource` speist Strahlketten. Der Gast leitet Status und Bewegung aus dem synchronisierten Zustand ab.
+- **Wellen:** `Planets/WaterWaves` ist die einzige Quelle (vier Sinuswellen entlang der Radialen). `Art/Shaders/WaterWaves.hlsl`
+  rechnet dasselbe mit Globals, die `EarthLandscape` setzt (`_PH_WaveVectors`, `_PH_WaveAmplitudes`, `_PH_WaterTime`).
+  Wer eine Seite ändert, ändert beide.
+- **Oberfläche:** `Resources/LakeWater.shader`, ein Material je Körper, Rauschen aus `Art/WaterTextures` (Laufzeit-Textur),
+  Störringe aus `Art/WaterRipples` (Ringpuffer mit acht Einträgen, ohne Allokation).
+- **Unterwasser:** `Art/UnderwaterState` (rein) bestimmt Körper, Tauchtiefe und Blend der Linse. `Art/UnderwaterView`
+  (an der Kamera) steuert Volume, Schwebeteilchen, Tiefpass und Ton und setzt `UnderwaterFeature.Blend`; der Pass
+  (`Resources/Underwater.shader`) wird nur bei Blend > 0 eingereiht. Den Renderer-Eintrag setzt ausschließlich
+  `Editor/UnderwaterFeatureSetup`.
+- **Modelle und Bewegung:** `Tools/Blender/pumpen` erzeugt die fünf Modelle mit Manifest; `Buildings/PumpRig` bewegt
+  die benannten Teile aus dem Gebäudezustand (kein Animator, keine Netzdaten). Geometriewerte stehen im Manifest und
+  in `PumpRig.GeometryOf`; `PumpRigTests` hält beide gleich.
 
 ## Szenen und Zusammenarbeit
 

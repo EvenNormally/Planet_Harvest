@@ -17,7 +17,7 @@ namespace PlanetHarvest.Mining
     public enum BuildChoice
     {
         None, Beam, Robot, GiantRobot,
-        /// <summary>The water pump on its fixed site at the lake (built there, nowhere else).</summary>
+        /// <summary>The shore pump (grid building <see cref="BuildingKind.ShorePump"/>; once the pump on a fixed site).</summary>
         Pump,
         /// <summary>Field teleporter (grid building <see cref="BuildingKind.Teleporter"/>).</summary>
         TeleportPad,
@@ -29,7 +29,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Area sweeper (robot fleet, needs a depot).</summary>
         Sweeper,
         /// <summary>A part of the construction kit (<see cref="BuildPlanner.ModulePart"/> names which; plan §6).</summary>
-        Module
+        Module,
+        FloatPump, SuctionTower, BallTank
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>
@@ -45,15 +46,14 @@ namespace PlanetHarvest.Mining
     /// site, the elevator is display only. A see-through ghost of the real
     /// model follows the aim: green = valid, red = invalid with exactly one reason in the HUD. Controls come from
     /// <see cref="BuildInput"/> (action map "Build"): LMB/E/RT/A confirm, RMB/Esc/B cancel, wheel, R/Q or the shoulder
-    /// buttons turn, G snapping, U the beam tier. Credits are spent only on confirm; a guest sends its request to the
+    /// buttons turn, G snapping, U the beam tier; robots are in <c>BuildPlannerRobots.cs</c>. Credits are spent only on confirm; a guest sends its request to the
     /// host, which checks it with the same calls. M on an existing object moves it with the same preview.
     /// </summary>
     [RequireComponent(typeof(EarthMining))]
-    public sealed class BuildPlanner : MonoBehaviour
+    public sealed partial class BuildPlanner : MonoBehaviour
     {
         public const float YawStep = 15;
         private const int RayHits = 64;
-        private readonly Vector3[] corners = new Vector3[8];
         private readonly RaycastHit[] hits = new RaycastHit[RayHits];
         private EarthMining miner;
         private RadialPlayer player;
@@ -66,7 +66,7 @@ namespace PlanetHarvest.Mining
         public float HoverHeight { get; private set; }
         public const float HoverStorey = 4;
         // Mast preview: port it would link to, why the nearest port in range is unusable, distance to the nearest port.
-        private int statusPort;
+        private int statusPort, statusEndpoint;
         private string statusProblem;
         private float statusDistance = float.MaxValue;
         // Build tier the player picked with U (-1 = follow the network's default) and the licence it was picked under.
@@ -143,21 +143,6 @@ namespace PlanetHarvest.Mining
         public ModuleCheck ModuleCheck => moduleCheck;
         /// <summary>The query the last part evaluation used (confirm sends the same).</summary>
         public ModuleQuery ModuleQuery => moduleQuery;
-
-        /// <summary>Robot type the current robot choice places or moves (drill first, then further precision robots).</summary>
-        public RobotFleet RobotTarget
-        {
-            get
-            {
-                if (moving == BuildMove.Robot) return movingFleet;
-                switch (Active)
-                {
-                    case BuildChoice.GiantRobot: return RobotFleet.Giant;
-                    case BuildChoice.Sweeper: return RobotFleet.Sweeper;
-                    default: return miner && miner.Robot && miner.Robot.Robot.Placed ? RobotFleet.Precision : RobotFleet.Drill;
-                }
-            }
-        }
 
         private void Awake()
         {
@@ -261,6 +246,7 @@ namespace PlanetHarvest.Mining
                 return false;
             }
             if (moving != BuildMove.None) Cancel();
+            heldZone = default;
             armedFrame = Time.frameCount;
             // The controls are live at once (a key pressed right after selecting must count).
             Input.Sync(true);
@@ -281,6 +267,7 @@ namespace PlanetHarvest.Mining
             movingBuilding = 0;
             movingLine = null;
             movingRoot = null;
+            heldZone = default;
             Active = BuildChoice.None;
             HasTarget = false;
             AimedPort = 0;
@@ -321,21 +308,6 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>Moves a robot of a type with its load (only while it does not dig; the host decides).</summary>
-        public bool BeginMoveRobot(RobotFleet fleet, int index)
-        {
-            if (!miner || index < 0 || index >= miner.RobotCount(fleet) && fleet != RobotFleet.Drill) return false;
-            if (fleet == RobotFleet.Drill && (!miner.Robot || !miner.Robot.Robot.Placed)) return false;
-            Cancel();
-            var choice = fleet == RobotFleet.Giant ? BuildChoice.GiantRobot : fleet == RobotFleet.Sweeper ? BuildChoice.Sweeper : BuildChoice.Robot;
-            var f = miner.FleetOf(fleet);
-            StartMove(choice, BuildMove.Robot, f && index < f.Count ? f.Body(index) : null);
-            movingFleet = fleet;
-            movingRobot = index;
-            miner.Notify(Localization.Format("panel.moving", RobotName(fleet)));
-            return true;
-        }
-
         private void StartMove(BuildChoice choice, BuildMove what, Transform root)
         {
             Active = choice;
@@ -351,9 +323,6 @@ namespace PlanetHarvest.Mining
         private static string NodeName(int node) =>
             node == 0 ? Localization.Text("build.hopper") : Localization.Format("build.mast", node);
 
-        private string RobotName(RobotFleet fleet) => fleet == RobotFleet.Giant ? Localization.Text("giant.name")
-            : fleet == RobotFleet.Sweeper ? Localization.Text("sweeper.name") : Localization.Text("build.robot");
-
         // ------------------------------------------------------------------ texts
 
         /// <summary>Name, build tier (beam) and price of what would be built, for the HUD.</summary>
@@ -363,7 +332,7 @@ namespace PlanetHarvest.Mining
             {
                 if (moving == BuildMove.Building) return Localization.Format("panel.moveTitle", Localization.Text(miner.Buildings.Hint(movingBuilding).NameKey));
                 if (moving == BuildMove.Node) return Localization.Format("panel.moveTitle", NodeName(movingNode));
-                if (moving == BuildMove.Robot) return Localization.Format("panel.moveTitle", RobotName(movingFleet));
+                if (IsRobot(Active)) return RobotTitle();
                 if (Active == BuildChoice.Module)
                 {
                     var part = ConstructionCatalog.Get(modulePart);
@@ -378,15 +347,6 @@ namespace PlanetHarvest.Mining
                 }
                 switch (Active)
                 {
-                    case BuildChoice.GiantRobot:
-                        return Localization.Format("build.price", Localization.Text("giant.name"), Machines.GiantRobotSpec.Price);
-                    case BuildChoice.Sweeper:
-                        return Localization.Format("build.price", Localization.Text("sweeper.name"), miner.Sweepers ? miner.Sweepers.Spec.Price : 0);
-                    case BuildChoice.Robot:
-                        return Localization.Format("build.price", Localization.Text("build.robot"),
-                            RobotTarget == RobotFleet.Precision && miner.Precision ? miner.Precision.Spec.Price : miner.Robot.Settings.Price);
-                    case BuildChoice.Pump:
-                        return Localization.Format("build.price", Localization.Text("building.pump"), miner.Pump ? miner.Pump.Settings.PumpPrice : 0);
                     case BuildChoice.ElevatorBase:
                         return Localization.Text("building.elevatorBase");
                 }
@@ -405,9 +365,11 @@ namespace PlanetHarvest.Mining
                 if (Active == BuildChoice.ElevatorBase) return Localization.Text("panel.displayOnly");
                 if (!HasTarget) return Localization.Text("place.noGround");
                 if (!Preview.Valid) return Localization.Format(Preview.Reason ?? "place.blocked", Preview.Argument);
+                if (IsRobot(Active)) return Localization.Text(takerNear ? "robot.takerNear" : "robot.takerNone");
                 if (Active != BuildChoice.Beam || moving != BuildMove.None || !miner.Beams.HasHopper) return Localization.Text("place.ok");
                 var beams = miner.Beams;
                 if (statusPort > 0) return Localization.Format("build.portLink", beams.PortMaterial(statusPort).Name());
+                if (statusEndpoint > 0) return Localization.Text(StoreSorts(statusEndpoint) ? "build.sorterLink" : "build.storeLink");
                 if (statusProblem != null) return Localization.Format("build.portUnusable", Localization.Text(statusProblem));
                 return statusDistance < float.MaxValue
                     ? Localization.Format("build.portDistance", statusDistance, beams.PortRangeOf(beams.BuildTier))
@@ -419,10 +381,12 @@ namespace PlanetHarvest.Mining
         {
             get
             {
+                if (IsRobot(Active))
+                    return Localization.Format(RobotFleetShown is Machines.MiningRobotFleet shown && shown && shown.Spec.Filter
+                        ? "robot.hintFilter" : "robot.hintSize", Localization.Text(Snap ? "settings.on" : "settings.off"));
                 if (moving != BuildMove.None) return Localization.Text("panel.hintMove");
                 if (Active == BuildChoice.Module) return Localization.Text("panel.hintModule");
                 if (IsGrid) return Localization.Text("panel.hintGrid");
-                if (Active == BuildChoice.Pump) return Localization.Text("panel.hintSite");
                 bool beam = Active == BuildChoice.Beam;
                 string hint = Localization.Format(beam && miner.Beams.HasHopper ? "build.hintMast" : "build.hint",
                     Localization.Text(Snap ? "settings.on" : "settings.off"));
@@ -450,6 +414,7 @@ namespace PlanetHarvest.Mining
                     hash = hash * 31 + (Preview.Reason != null ? Preview.Reason.GetHashCode() : 0);
                     hash = hash * 31 + ArgumentSignature(Preview.Argument);
                     hash = hash * 31 + statusPort;
+                    hash = hash * 31 + statusEndpoint;
                     hash = hash * 31 + (statusProblem != null ? statusProblem.GetHashCode() : 0);
                     hash = hash * 31 + (statusDistance < 1e6f ? Mathf.RoundToInt(statusDistance * 10) : -1);
                     hash = hash * 31 + (Snap ? 1 : 0);
@@ -467,7 +432,7 @@ namespace PlanetHarvest.Mining
                         hash = hash * 31 + beams.BuildTier;
                         hash = hash * 31 + beams.License;
                     }
-                    if (miner && miner.Robot) hash = hash * 31 + (miner.Robot.Robot.Placed ? 1 : 0);
+                    if (IsRobot(Active)) hash = hash * 31 + RobotSignature();
                     return hash;
                 }
             }
@@ -513,7 +478,7 @@ namespace PlanetHarvest.Mining
             }
             float scroll = mouse?.scroll.ReadValue().y ?? 0;
             if (Active == BuildChoice.Module) ReadModuleInput(scroll);
-            else if (HoverPreview && ReadHoverInput(scroll)) { }
+            else if ((HoverPreview && ReadHoverInput(scroll)) || (IsRobot(Active) && ReadRobotInput(scroll))) { }
             else
             {
                 float step = BuildChoices.YawStep(Active);
@@ -794,14 +759,13 @@ namespace PlanetHarvest.Mining
         {
             HasTarget = false;
             AimedPort = 0;
-            statusPort = 0;
+            statusPort = statusEndpoint = 0;
             statusProblem = null;
             statusDistance = float.MaxValue;
             hasGridCheck = false;
             airTarget = false;
             if (miner.Beams) miner.Beams.PreviewPort = 0;
             if (Active == BuildChoice.ElevatorBase) { Preview = PlacementResult.Invalid("panel.displayOnly"); return; }
-            if (Active == BuildChoice.Pump) { EvaluatePump(); return; }
             if (Active == BuildChoice.Module) { EvaluateModule(); return; }
             if (IsGrid) { EvaluateGrid(); return; }
             var view = miner.View.transform;
@@ -836,6 +800,7 @@ namespace PlanetHarvest.Mining
                 Preview = PlacementResult.Invalid("place.deckOnly");
                 return;
             }
+            if (Active != BuildChoice.Beam) { EvaluateRobot(in hit, view); return; }
             Vector3 target = airTarget ? view.position + view.forward * (EarthMining.BuildReach * .65f) : hit.point;
             Vector3 normal = airTarget ? Vector3.zero : hit.normal;
             if (mast && Snap && !airTarget) SnapToRange(ref target, ref normal);
@@ -882,24 +847,6 @@ namespace PlanetHarvest.Mining
             Preview = result;
         }
 
-        /// <summary>The pump stands on its fixed site at the lake: the preview shows it there and says what is missing.</summary>
-        private void EvaluatePump()
-        {
-            var pump = miner.Pump;
-            if (!pump || pump.Pump == null) { Preview = PlacementResult.Invalid("place.invalid"); return; }
-            var site = pump.transform;
-            Target = site.position;
-            TargetNormal = site.up;
-            HasTarget = true;
-            var result = new PlacementResult { Valid = true, Pose = new Pose(site.position, site.rotation), Contacts = 1 };
-            float distance = Vector3.Distance(miner.View.transform.position, site.position);
-            if (pump.Pump.Built) result = Reject(result, "place.limit", 1);
-            else if (!pump.Unlocked) result = Reject(result, "place.lockedAfter", pump.Settings.UnlockAfterContracts);
-            else if (miner.Elevator.Freight.Credits < pump.Settings.PumpPrice) result = Reject(result, "place.credits", pump.Settings.PumpPrice);
-            else if (distance > EarthMining.InteractReach + 2) result = Reject(result, "panel.pumpWalk", Mathf.RoundToInt(distance));
-            Preview = result;
-        }
-
         private static PlacementResult Reject(PlacementResult result, string reason, object argument)
         {
             result.Valid = false;
@@ -908,12 +855,15 @@ namespace PlanetHarvest.Mining
             return result;
         }
 
-        /// <summary>For a valid mast preview: the port it would link to, or why not (status line); once per evaluation.</summary>
+        private bool StoreSorts(int endpoint) => miner.Beams.FindEndpoint(endpoint) is Logistics.IBeamEndpoint store && store.Sorts;
+
+        /// <summary>For a valid mast preview: the port, sorter or store it would link to, or why not; once per evaluation.</summary>
         private void EvaluatePortStatus()
         {
             if (!HasTarget || !Preview.Valid || Active != BuildChoice.Beam || moving != BuildMove.None || !miner.Beams.HasHopper) return;
             var beams = miner.Beams;
-            statusPort = beams.BestPort(Preview.Pose.position, beams.Active, AimedPort, out statusProblem, out statusDistance);
+            beams.BestTarget(Preview.Pose.position, beams.Active, AimedPort, beams.BuildTier, out statusPort, out statusEndpoint,
+                out statusProblem, out statusDistance);
         }
 
         /// <summary>How far the build ray looks for a beam port on the platform rim.</summary>
@@ -930,39 +880,11 @@ namespace PlanetHarvest.Mining
             return 0;
         }
 
-        /// <summary>Same evaluation the host runs for a guest request (free devices and moves).</summary>
+        /// <summary>Same evaluation the host runs for a guest request (hoppers, masts and their moves).</summary>
         internal PlacementResult Plan(Vector3 target, float yaw, Vector3 normal, Vector3 viewer, float reach)
         {
-            // Hoppers and masts check the height limit in the network's own rules; robots here (rule 7).
             if (moving == BuildMove.Node) return miner.Beams.PlanMove(movingLine, movingNode, target, yaw, normal, viewer, reach);
-            if (moving == BuildMove.Robot)
-            {
-                if (movingFleet == RobotFleet.Drill) return WithinHeight(miner.Robot.PlanMove(target, yaw, normal, viewer, reach));
-                var fleet = miner.FleetOf(movingFleet);
-                return fleet ? WithinHeight(fleet.PlanMove(movingRobot, target, yaw, normal, viewer, reach)) : PlacementResult.Invalid("place.blocked");
-            }
-            switch (Active)
-            {
-                case BuildChoice.GiantRobot: return WithinHeight(miner.Fleet.Plan(target, yaw, normal, viewer, reach));
-                case BuildChoice.Sweeper: return WithinHeight(miner.Sweepers.Plan(target, yaw, normal, viewer, reach));
-                case BuildChoice.Robot:
-                    return WithinHeight(RobotTarget == RobotFleet.Precision ? miner.Precision.Plan(target, yaw, normal, viewer, reach)
-                        : miner.Robot.Plan(target, yaw, normal, viewer, reach));
-                default: return miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
-            }
-        }
-
-        /// <summary>A valid robot placement refused with <c>place.tooHigh</c> when its box would reach above the height limit.</summary>
-        private PlacementResult WithinHeight(PlacementResult result)
-        {
-            if (!result.Valid) return result;
-            var robot = moving == BuildMove.Robot ? movingFleet
-                : Active == BuildChoice.GiantRobot ? RobotFleet.Giant
-                : Active == BuildChoice.Sweeper ? RobotFleet.Sweeper : RobotTarget;
-            var fleet = miner.FleetOf(robot);
-            var placeable = robot == RobotFleet.Giant ? PlaceableKind.GiantRobot : fleet ? fleet.Spec.Placeable : PlaceableKind.DrillRobot;
-            string reason = miner.HeightProblem(result, miner.Placement.Catalog.Footprint(placeable), out object argument);
-            return reason != null ? Reject(result, reason, argument) : result;
+            return miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
         }
 
         /// <summary>
@@ -1031,7 +953,10 @@ namespace PlanetHarvest.Mining
                 templateKind = kind;
                 ghost.ShowTemplate((int)kind, templateBuilder, models);
                 ghost.Pose(ShownResult(), BuildingCatalog.Get(kind).Footprint);
-                ghost.HideCircle();
+                // Pumps show how far their intake reaches.
+                if (PumpRules.IsPump(kind) && hasGridCheck && gridCheck.HasPose)
+                    ghost.Circle(gridCheck.Pose.position, PumpRules.Reach(kind), miner.Planet.transform.position);
+                else ghost.HideCircle();
                 ghost.HideLink();
                 ghost.HideArea();
                 if (hasGridCheck && gridCheck.HasSite) ShowGrid(gridCheck.Site, miner.Planet.transform.localToWorldMatrix);
@@ -1039,15 +964,6 @@ namespace PlanetHarvest.Mining
                 return;
             }
             HideGrid();
-            if (Active == BuildChoice.Pump)
-            {
-                ghost.Show(Art.GameModel.Pump, models);
-                ghost.Pose(ShownResult(), catalog.Footprint(PlaceableKind.Pump));
-                ghost.HideLink();
-                ghost.HideArea();
-                ghost.Circle(Target, miner.Pump.Settings.UnloadRange, centre);
-                return;
-            }
             var shown = ShownResult();
             Vector3 foot = shown.Pose.position;
             if (Active == BuildChoice.Beam)
@@ -1063,7 +979,9 @@ namespace PlanetHarvest.Mining
                 {
                     ghost.Circle(beams.LastFoot, beams.NextRange, centre);
                     int port = Preview.Valid ? statusPort : 0;
-                    ghost.Link(beams.Orb(beams.MastCount), beams.MastEmitter(foot), port > 0 ? beams.PortPoint(port) : (Vector3?)null);
+                    var store = Preview.Valid ? beams.FindEndpoint(statusEndpoint) : null;
+                    ghost.Link(beams.Orb(beams.MastCount), beams.MastEmitter(foot), port > 0 ? beams.PortPoint(port)
+                        : store != null ? store.InletPosition : (Vector3?)null);
                 }
                 else
                 {
@@ -1072,45 +990,17 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
-            // Robots: model, work area and the unload circle around the stand (robots unload from there).
-            var robot = RobotTarget;
-            var fleet = miner.FleetOf(robot);
-            var model = robot == RobotFleet.Giant ? Art.GameModel.MiningMech : fleet ? fleet.Spec.Model : Art.GameModel.DrillRobot;
-            var placeable = robot == RobotFleet.Giant ? PlaceableKind.GiantRobot : fleet ? fleet.Spec.Placeable : PlaceableKind.DrillRobot;
-            ghost.Show(model, models);
-            ghost.Pose(shown, catalog.Footprint(placeable));
-            ghost.HideLink();
-            if (fleet)
-            {
-                var cell = fleet.AreaCell(foot);
-                fleet.AreaCorners(cell, corners);
-                ghost.Circle(fleet.StandPoint(cell), fleet.Spec.UnloadRange, centre);
-            }
-            else
-            {
-                var cell = miner.Robot.AreaCell(foot);
-                miner.Robot.AreaCorners(cell, corners);
-                ghost.Circle(miner.Robot.StandPoint(cell), miner.Robot.Settings.UnloadRange, centre);
-            }
-            ghost.Area(corners);
+            ShowRobot(in shown);
         }
 
         private void Confirm()
         {
+            if (IsRobot(Active)) { ConfirmRobot(); return; }
             var view = miner.View.transform;
             if (Active == BuildChoice.Module) return; // Tick places parts itself (the preview stays).
             if (IsGrid) { ConfirmGrid(); return; }
             switch (Active)
             {
-                case BuildChoice.Pump:
-                    if (miner.Crew.IsGuest)
-                    {
-                        miner.Crew.Request("pump", 0);
-                        miner.Notify(Localization.Text("place.sentToHost"));
-                    }
-                    else miner.Notify(miner.Pump.Use(miner.Inventory));
-                    Cancel();
-                    return;
                 case BuildChoice.ElevatorBase:
                     return;
             }
@@ -1119,50 +1009,20 @@ namespace PlanetHarvest.Mining
                 if (miner.MoveBeamNode(movingLine, movingNode, Target, Yaw, TargetNormal)) Cancel();
                 return;
             }
-            if (moving == BuildMove.Robot)
-            {
-                if (miner.MoveRobot(movingFleet, movingRobot, Target, Yaw, TargetNormal)) Cancel();
-                return;
-            }
-            if (Active == BuildChoice.Sweeper || (Active == BuildChoice.Robot && RobotTarget == RobotFleet.Precision))
-            {
-                // Further precision robots and sweepers: one machine per placement (a guest asks the host).
-                if (miner.PlaceRobot(RobotTarget, Target, Yaw, TargetNormal)) Cancel();
-                return;
-            }
-            if (miner.Crew.IsGuest && Active == BuildChoice.GiantRobot)
-            {
-                miner.Crew.RequestPlacement("giant_robot_place", Target, Yaw, TargetNormal);
-                miner.Notify(Localization.Text("place.sentToHost"));
-                return;
-            }
-            if (Active == BuildChoice.GiantRobot)
-            {
-                // A giant robot is a single machine per placement: the mode closes after building.
-                if (!miner.Fleet.TryPlace(Target, out var refused, Yaw, TargetNormal, view.position, EarthMining.BuildReach)) { miner.Notify(refused); return; }
-                miner.Notify(Localization.Text("giant.placed"));
-                Cancel();
-                return;
-            }
             if (miner.Crew.IsGuest)
             {
-                miner.Crew.RequestPlacement(Active == BuildChoice.Robot ? "robot_place" : airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
+                miner.Crew.RequestPlacement(airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
                 miner.Notify(Localization.Text("place.sentToHost"));
                 return;
             }
-            string name = Active == BuildChoice.Robot ? Localization.Text("build.robot")
-                : miner.Beams.HasHopper ? Localization.Format("build.mast", miner.Beams.MastCount + 1) : Localization.Text("build.hopper");
-            bool built = Active == BuildChoice.Robot
-                ? miner.Robot.TryPlace(Target, out var reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach)
-                : miner.Beams.TryBuild(Target, miner.Elevator.Freight, out reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget, AimedPort);
+            string name = miner.Beams.HasHopper ? Localization.Format("build.mast", miner.Beams.MastCount + 1) : Localization.Text("build.hopper");
+            bool built = miner.Beams.TryBuild(Target, miner.Elevator.Freight, out var reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget, AimedPort);
             if (!built) { miner.Notify(reason); return; }
             var line = miner.Beams.StatusLine;
-            bool linked = Active == BuildChoice.Beam && line != null && line.MastCount > 0 && miner.Beams.IsConnected(line) && miner.Beams.Active == null;
-            miner.Notify(Active == BuildChoice.Robot ? Localization.Text("build.robotPlaced")
+            bool linked = line != null && line.MastCount > 0 && miner.Beams.IsConnected(line) && miner.Beams.Active == null;
+            miner.Notify(linked && line.Port == 0 ? Localization.Text(StoreSorts(line.EndpointId) ? "sorter.connected" : "build.storeConnected")
                 : linked ? Localization.Format("build.portConnected", miner.Beams.PortMaterial(line.Port).Name())
                 : Localization.Format("build.built", name));
-            // The robot is a single machine; the beam chain usually grows mast by mast, so its mode stays open.
-            if (Active == BuildChoice.Robot) Cancel();
         }
 
         /// <summary>Grid building: builds or moves through the registry (the host re-runs the same check); the mode closes.</summary>
@@ -1204,6 +1064,7 @@ namespace PlanetHarvest.Mining
         {
             if (!gridShown) return;
             GridOverlay.Hide();
+            GridOverlay.HideZones();
             gridShown = false;
         }
 

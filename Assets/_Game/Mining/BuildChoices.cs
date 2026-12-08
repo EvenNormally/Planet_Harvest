@@ -24,7 +24,6 @@ namespace PlanetHarvest.Mining
                 case "robot": return BuildChoice.Robot;
                 case "giant": return BuildChoice.GiantRobot;
                 case "sweeper": return BuildChoice.Sweeper;
-                case "pump": return BuildChoice.Pump;
                 default: return BuildChoice.None;
             }
         }
@@ -42,11 +41,15 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.PumpHub: return BuildChoice.PumpHub;
                 case BuildingKind.Sorter: return BuildChoice.Sorter;
                 case BuildingKind.Hangar: return BuildChoice.Hangar;
+                case BuildingKind.ShorePump: return BuildChoice.Pump;
+                case BuildingKind.FloatPump: return BuildChoice.FloatPump;
+                case BuildingKind.SuctionTower: return BuildChoice.SuctionTower;
+                case BuildingKind.BallTank: return BuildChoice.BallTank;
                 default: return BuildChoice.None;
             }
         }
 
-        /// <summary>Grid building type a choice places; None for devices, the pump, delivery fields and the elevator.</summary>
+        /// <summary>Grid building type a choice places; None for devices, delivery fields and the elevator.</summary>
         public static BuildingKind KindOf(BuildChoice choice)
         {
             switch (choice)
@@ -59,6 +62,10 @@ namespace PlanetHarvest.Mining
                 case BuildChoice.PumpHub: return BuildingKind.PumpHub;
                 case BuildChoice.Sorter: return BuildingKind.Sorter;
                 case BuildChoice.Hangar: return BuildingKind.Hangar;
+                case BuildChoice.Pump: return BuildingKind.ShorePump;
+                case BuildChoice.FloatPump: return BuildingKind.FloatPump;
+                case BuildChoice.SuctionTower: return BuildingKind.SuctionTower;
+                case BuildChoice.BallTank: return BuildingKind.BallTank;
                 default: return BuildingKind.None;
             }
         }
@@ -77,7 +84,6 @@ namespace PlanetHarvest.Mining
                 BuildChoice.Robot => "robot",
                 BuildChoice.GiantRobot => "giant",
                 BuildChoice.Sweeper => "sweeper",
-                BuildChoice.Pump => "pump",
                 BuildChoice.ElevatorBase => "elevatorBase",
                 _ => null
             };

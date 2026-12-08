@@ -102,12 +102,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual("construction.carries", carrying.LockReason);
             Assert.AreEqual(2, carrying.LockArgument);
 
-            var pump = DemolishRules.ForPump(60, 10 * Unit, 0);
-            Assert.AreEqual(DemolishKind.Pump, pump.Kind);
-            Assert.AreEqual("building.pump", pump.NameKey);
-            Assert.AreEqual(10 * Unit, pump.Content);
-            Assert.AreEqual(ContentDestination.BackpackAndCapsule, pump.Destination);
-            Assert.AreEqual(ContentDestination.None, DemolishRules.ForPump(60, 0, 0).Destination);
+            Assert.AreEqual(5, (int)DemolishKind.Pump, "the number of the former fixed pump stays reserved");
 
             var elevator = DemolishRules.Protected("building.elevatorBase");
             Assert.AreEqual(DemolishKind.Protected, elevator.Kind);

@@ -13,7 +13,6 @@ namespace PlanetHarvest.Logistics
         [SerializeField, Range(.2f, 6), Tooltip("Sinkgeschwindigkeit in m/s")] private float speed = 1.5f;
         [SerializeField, Range(0, 10), Tooltip("Warnung (Sirene, Leuchten, Toast) vor dem Absenken in s")] private float warningSeconds = 3f;
         [SerializeField, Range(.2f, 5), Tooltip("Abstand der Bodenprüfungen in s")] private float checkSeconds = 1.5f;
-        [SerializeField, Range(2, 40), Tooltip("Mindestabstand des Ursprungs über dem Kernradius in m")] private float coreMargin = 12f;
         [SerializeField, Range(.5f, 3), Tooltip("Rastermaß der Bodenproben unter der Plattform in m")] private float sampleSpacing = 1.5f;
 
         public float LostLegShare => lostLegShare;
@@ -21,7 +20,6 @@ namespace PlanetHarvest.Logistics
         public float Speed => speed;
         public float WarningSeconds => warningSeconds;
         public float CheckSeconds => checkSeconds;
-        public float CoreMargin => coreMargin;
         public float SampleSpacing => sampleSpacing;
 
         private static PlatformSettings defaults;

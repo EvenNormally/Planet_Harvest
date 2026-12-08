@@ -95,9 +95,8 @@ namespace PlanetHarvest.Editor
             Add(.3f, () => { mining.Planner.Cancel(); hud.CanvasRoot.gameObject.SetActive(false); PlaceRobot(); });
             Shot("roboter_kraterrand", () =>
             {
-                var marker = UnityEngine.Object.FindFirstObjectByType<Machines.DrillRobotMarker>();
-                if (!marker) return;
-                var robot = marker.transform;
+                if (mining.Precision.Count == 0) return;
+                var robot = mining.Precision.Body(0);
                 Vector3 up = Up(robot.position);
                 Vector3 side = Vector3.Cross(up, robot.forward).normalized;
                 Look(robot.position + side * 9 + robot.forward * 5 + up * 6, robot.position);
@@ -122,6 +121,137 @@ namespace PlanetHarvest.Editor
             });
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
+        }
+
+        /// <summary>
+        /// Images of the mining robots: each type at work (a series, so the movement can be judged) and the placement preview
+        /// with the zone grid beside a working robot. Same rules as <see cref="Run"/>.
+        /// </summary>
+        public static void RunRobots(string outputFolder)
+        {
+            if (Busy || !Application.isPlaying) return;
+            folder = outputFolder;
+            Report = string.Empty;
+            Directory.CreateDirectory(folder);
+            mining = UnityEngine.Object.FindFirstObjectByType<EarthMining>();
+            view = mining.GetComponentInChildren<Camera>();
+            body = mining.GetComponent<Rigidbody>();
+            controller = mining.GetComponent<Player.RadialPlayer>();
+            var hud = mining.GetComponent<UI.EarthHud>();
+            var fleets = new[] { mining.Precision, mining.Sweepers, mining.Fleet };
+            string[] names = { "praezision", "raeumer", "grossroboter" };
+            float[] distances = { 4.2f, 7, 17 };
+            Add(.2f, () =>
+            {
+                UiScreenshotRunner.SetGameViewSize(1920, 1080);
+                var developer = mining.GetComponent<Core.DeveloperMode>();
+                developer.ApplyPreset("end");
+                developer.SetCredits(100000);
+                developer.SetCampaignStage(12);
+                hud.CanvasRoot.gameObject.SetActive(false);
+                controller.enabled = false;
+                body.isKinematic = true;
+                // The camera follows a moving robot: interpolation would pull it back to the previous pose.
+                body.interpolation = RigidbodyInterpolation.None;
+                mining.Equipment.gameObject.SetActive(false);
+            });
+            Add(.3f, PlaceDepot);
+            for (int i = 0; i < fleets.Length; i++)
+            {
+                int type = i;
+                Add(.3f, () => PlaceWorking(fleets[type], 45 + type * 50));
+                for (int step = 0; step < 4; step++)
+                {
+                    float angle = 35 + step * 35;
+                    Shot($"{names[i]}_{step + 1}", () => LookAtRobot(fleets[type], distances[type], angle), step == 0 ? 7 : 1.1f);
+                }
+                Shot(names[i] + "_fern", () => LookAtRobot(fleets[type], distances[type] * 4, 60));
+            }
+            for (int i = 0; i < fleets.Length; i += 2)
+            {
+                int type = i;
+                Add(.3f, () =>
+                {
+                    hud.CanvasRoot.gameObject.SetActive(true);
+                    mining.Planner.Toggle(type == 0 ? BuildChoice.Robot : BuildChoice.GiantRobot);
+                });
+                Shot("raster_" + names[i], () => { LookAtZoneEdge(fleets[type]); mining.Planner.Refresh(); }, 1.4f);
+                Add(.2f, () => mining.Planner.Cancel());
+            }
+            Add(.2f, () =>
+            {
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.isKinematic = false;
+                controller.enabled = true;
+                view.transform.localPosition = new Vector3(0, view.transform.localPosition.y, 0);
+            });
+            EditorApplication.update -= Tick;
+            EditorApplication.update += Tick;
+        }
+
+        /// <summary>A robot depot near the base (sweepers have a limit of 0 without one).</summary>
+        private static void PlaceDepot()
+        {
+            Vector3 home = mining.Elevator.transform.position;
+            var planet = mining.Planet.transform;
+            string reason = null;
+            for (int i = 0; i < 72; i++)
+            {
+                Vector3 side = Quaternion.AngleAxis(i * 15, Up(home)) * -mining.Elevator.transform.forward;
+                Vector3 ground = Ground(home + side * (40 + i / 24 * 8f));
+                Vector3 aim = planet.InverseTransformPoint(ground);
+                var query = new Buildings.BuildQuery
+                {
+                    Kind = Buildings.BuildingKind.Depot, Aim = aim,
+                    Direction = Vector3.ProjectOnPlane(planet.InverseTransformDirection(side), aim.normalized).normalized
+                };
+                // The building rule measures the reach from the player.
+                Look(ground + Up(ground) * 1.6f + side * 3, ground);
+                if (mining.Buildings.TryPlace(query, out var check)) return;
+                reason = check.Reason;
+            }
+            Report += $"Depot: kein Platz ({reason})\n";
+        }
+
+        private static void PlaceWorking(Machines.MiningRobotFleet fleet, float away)
+        {
+            Vector3 home = mining.Elevator.transform.position;
+            Vector3 up = Up(home);
+            string reason = null;
+            for (int i = 0; i < 72; i++)
+            {
+                Vector3 side = Quaternion.AngleAxis(i * 15, up) * mining.Elevator.transform.forward;
+                Vector3 ground = Ground(home + side * (away + i / 24 * 8f));
+                var zone = Machines.ZoneSnap.Under(fleet.Grid, fleet.Spec, mining.Planet.transform.InverseTransformPoint(ground), fleet.PlannedSide);
+                if (!fleet.TryPlace(fleet.Planned(in zone), ground, out reason)) continue;
+                Report += $"{fleet.Spec.Class} platziert ({i}), Zone {zone}\n";
+                return;
+            }
+            Report += $"{fleet.Spec.Class}: kein Platz ({reason})\n";
+        }
+
+        private static void LookAtRobot(Machines.MiningRobotFleet fleet, float distance, float angle)
+        {
+            if (fleet.Count == 0) return;
+            var robot = fleet.Body(0);
+            Vector3 up = Up(robot.position);
+            Vector3 side = Quaternion.AngleAxis(angle, up) * Vector3.ProjectOnPlane(robot.forward, up).normalized;
+            Vector3 eye = robot.position + side * distance + up * (distance * .45f);
+            Vector3 ground = Ground(eye);
+            if (Vector3.Dot(eye - ground, up) < 1) eye = ground + up;
+            Look(eye, robot.position + up * fleet.Spec.BodySize.y * .4f);
+        }
+
+        /// <summary>First-person view from beside the first robot's zone onto the ground just inside its edge (the preview snaps beside it).</summary>
+        private static void LookAtZoneEdge(Machines.MiningRobotFleet fleet)
+        {
+            if (fleet.Count == 0) return;
+            var zone = fleet.Robot(0).Zone;
+            var planet = mining.Planet.transform;
+            float radius = mining.Planet.Earth.Radius, share = 1 / fleet.Grid.Width(in zone, radius);
+            Vector3 At(float u) => Ground(planet.TransformPoint(fleet.Grid.Direction(in zone, u, .5f) * radius));
+            Vector3 target = At(1 - .6f * share), feet = At(1 + 4 * share);
+            Look(feet + Up(feet) * 2.2f, target);
         }
 
         private static Vector3 Up(Vector3 world) => (world - mining.Planet.transform.position).normalized;
@@ -216,14 +346,16 @@ namespace PlanetHarvest.Editor
         private static void PlaceRobot()
         {
             // Rim of the cave-mouth crater beside the landing site first, then the open hills around the base.
-            var robot = mining.Robot;
+            var fleet = mining.Precision;
             Vector3 pole = mining.Planet.transform.position + mining.Planet.transform.up * mining.Planet.Earth.Radius;
             Vector3 up = Up(pole);
             Vector3 forward = Vector3.ProjectOnPlane(mining.Planet.transform.right, up).normalized;
             for (int i = 0; i < 96; i++)
             {
                 Vector3 probe = pole + Quaternion.AngleAxis(i * 15, up) * forward * (6 + i / 24 * 4f);
-                if (robot.TryPlace(Ground(probe), out _)) { Report += $"Roboter platziert ({i})\n"; return; }
+                Vector3 ground = Ground(probe);
+                var zone = Machines.ZoneSnap.Under(fleet.Grid, fleet.Spec, mining.Planet.transform.InverseTransformPoint(ground), fleet.PlannedSide);
+                if (fleet.TryPlace(fleet.Planned(in zone), ground, out _)) { Report += $"Roboter platziert ({i})\n"; return; }
             }
             Report += "Roboter: kein gültiger Platz gefunden\n";
         }

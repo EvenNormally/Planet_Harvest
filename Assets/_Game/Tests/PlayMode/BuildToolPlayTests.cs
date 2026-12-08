@@ -38,7 +38,7 @@ namespace PlanetHarvest.Tests
         /// the first) through the real mining ledger.
         /// </summary>
         private static void FinishLandingContract(EarthMining miner) =>
-            DrillRobotPlayTests.FulfilContracts(miner, Math.Max(1, miner.Robot.Settings.UnlockAfterContracts));
+            DrillRobotPlayTests.FulfilContracts(miner, Math.Max(1, miner.Precision.Spec.UnlockAfterContracts));
 
         [UnityTest]
         public IEnumerator Bld01_NewCampaignOwnsTheBuildToolBeforeTheFirstBuildingIsNeeded()
@@ -88,7 +88,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(credits, miner.Elevator.Freight.Credits, "Abbruch kostet nichts");
             Assert.AreEqual(0, miner.Beams.MastCount);
             Assert.IsFalse(miner.Beams.HasHopper);
-            Assert.IsFalse(miner.Robot.Robot.Placed);
+            Assert.AreEqual(0, miner.Precision.Count);
         }
 
         [UnityTest]
@@ -97,21 +97,20 @@ namespace PlanetHarvest.Tests
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
             FinishLandingContract(miner);
-            var unit = miner.Robot;
+            var fleet = miner.Precision;
             var moon = miner.Planet;
-            Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
-            // Streamed world: load the far side before probing it with physics (the game streams round the player).
-            moon.EnsureLoadedAround(moon.transform.position + down * moon.Earth.Radius, 24);
-            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, moon.Earth.Extent));
-            Assert.IsTrue(miner.Elevator.Freight.Credits >= unit.Settings.Price, "contract bonus pays for the robot");
+            var ground = DrillRobotPlayTests.FarGround(moon);
+            var order = DrillRobotPlayTests.OrderAt(fleet, moon, ground.point);
+            Assert.IsTrue(miner.Elevator.Freight.Credits >= fleet.Spec.Price, "contract bonus pays for the robot");
             const float yaw = 45;
-            var plan = unit.Plan(ground.point, yaw);
+            var plan = fleet.Plan(in order, ground.point, yaw, ground.normal);
             Assert.IsTrue(plan.Valid, plan.Reason);
-            Assert.IsTrue(unit.TryPlace(ground.point, out var reason, yaw), reason);
+            Assert.IsTrue(fleet.TryPlace(in order, ground.point, out var reason, yaw, ground.normal), reason);
+            // Stopped, so it keeps standing where it was put.
+            fleet.Robot(0).Toggle();
             yield return null;
-            var body = Object.FindFirstObjectByType<Machines.DrillRobotMarker>().transform;
-            Vector3 up = (body.position - moon.transform.position).normalized;
-            float Angle() => Vector3.Angle(Vector3.ProjectOnPlane(body.forward, up),
+            Vector3 up = (ground.point - moon.transform.position).normalized;
+            float Angle() => Vector3.Angle(Vector3.ProjectOnPlane(fleet.Body(0).forward, up),
                 Vector3.ProjectOnPlane(plan.Pose.rotation * Vector3.forward, up));
             Assert.Less(Angle(), 2f, "Roboter steht so, wie die Vorschau gedreht war");
             string path = System.IO.Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
@@ -136,20 +135,18 @@ namespace PlanetHarvest.Tests
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
             FinishLandingContract(miner);
-            var unit = miner.Robot;
+            var fleet = miner.Precision;
             var moon = miner.Planet;
-            Vector3 down = moon.transform.TransformDirection(-moon.Earth.SpawnDirection);
-            // Streamed world: load the far side before probing it with physics (the game streams round the player).
-            moon.EnsureLoadedAround(moon.transform.position + down * moon.Earth.Radius, 24);
-            Assert.IsTrue(Physics.Raycast(moon.transform.position + down * (moon.Earth.Extent + 10), -down, out var ground, moon.Earth.Extent));
+            var ground = DrillRobotPlayTests.FarGround(moon);
+            var order = DrillRobotPlayTests.OrderAt(fleet, moon, ground.point);
             long credits = miner.Elevator.Freight.Credits;
-            unit.Replica = true;
+            fleet.Replica = true;
             try
             {
-                Assert.IsFalse(unit.TryPlace(ground.point, out _), "Replikat baut nicht");
+                Assert.IsFalse(fleet.TryPlace(in order, ground.point, out _, 0, ground.normal), "Replikat baut nicht");
                 Assert.AreEqual(credits, miner.Elevator.Freight.Credits, "Replikat bucht nicht");
             }
-            finally { unit.Replica = false; }
+            finally { fleet.Replica = false; }
         }
     }
 }

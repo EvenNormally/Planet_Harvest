@@ -61,7 +61,7 @@ namespace PlanetHarvest.Mining
             if (miner.Crew != null && miner.Crew.IsGuest) return;
             var freight = miner.Elevator.Freight;
 
-            // 1. Stop: no new drone targets, robots halt (a halted giant robot cancels its stroke job).
+            // 1. Stop: no new drone targets, robots halt (a halted robot cancels its job).
             bool active = false;
             var drones = miner.Drones;
             if (drones)
@@ -69,7 +69,6 @@ namespace PlanetHarvest.Mining
                 active |= drones.Active;
                 drones.StopForFinale();
             }
-            if (miner.Robot && miner.Robot.Robot != null) active |= Halt(miner.Robot.Robot);
             active |= HaltFleet(miner.Fleet);
             active |= HaltFleet(miner.Precision);
             active |= HaltFleet(miner.Sweepers);
@@ -83,7 +82,6 @@ namespace PlanetHarvest.Mining
             var buffers = new List<HarvestInventory>(32);
             if (drones)
                 for (int i = 0; i < drones.State.Count; i++) buffers.Add(drones.State[i].Buffer);
-            if (miner.Robot && miner.Robot.Robot != null) buffers.Add(miner.Robot.Robot.Hopper);
             AddFleet(buffers, miner.Fleet);
             AddFleet(buffers, miner.Precision);
             AddFleet(buffers, miner.Sweepers);
@@ -101,15 +99,8 @@ namespace PlanetHarvest.Mining
             if (active) miner.Notify(UI.Localization.Text(global::PlanetHarvest.Drones.DroneSettings.FleetReturnsKey));
         }
 
-        /// <summary>Stops a working or waiting (full) robot; true if it was active.</summary>
-        private static bool Halt(DrillRobot robot)
-        {
-            if (robot == null || (robot.State != RobotState.Working && robot.State != RobotState.Full)) return false;
-            robot.Toggle();
-            return true;
-        }
-
-        private static bool HaltFleet(GiantRobotFleet fleet)
+        /// <summary>Stops the working and waiting (full) robots of a fleet; true if there was one.</summary>
+        private static bool HaltFleet(MiningRobotFleet fleet)
         {
             if (!fleet || fleet.Replica) return false;
             bool active = false;
@@ -123,7 +114,7 @@ namespace PlanetHarvest.Mining
             return active;
         }
 
-        private static void AddFleet(List<HarvestInventory> buffers, GiantRobotFleet fleet)
+        private static void AddFleet(List<HarvestInventory> buffers, MiningRobotFleet fleet)
         {
             if (!fleet) return;
             for (int i = 0; i < fleet.Count; i++)

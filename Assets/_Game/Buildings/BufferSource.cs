@@ -55,11 +55,11 @@ namespace PlanetHarvest.Buildings
             return building != null && building.Content.AmountOf(material) > 0 && BufferRules.Takes(program, material);
         }
 
-        public long Supply(HarvestInventory hopper, MaterialId material)
+        public long Supply(HarvestInventory hopper, MaterialId material, long limit)
         {
             var building = Current;
             if (building == null || building.Paused || hopper == null) return 0;
-            return BufferRules.Supply(building.Content, hopper, material);
+            return BufferRules.Supply(building.Content, hopper, material, limit);
         }
     }
 }

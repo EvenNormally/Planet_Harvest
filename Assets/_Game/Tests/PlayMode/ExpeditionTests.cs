@@ -20,7 +20,7 @@ namespace PlanetHarvest.Tests
     public class ExpeditionTests
     {
         /// <summary>Solid core shell above the planet heart, crossing chunk borders at x = 0 and z = 0.</summary>
-        private static readonly Vector3Int CoreShell = new Vector3Int(0, 24, 0);
+        private static readonly Vector3Int CoreShell = new Vector3Int(0, 34, 0);
 
         [UnityTest]
         public IEnumerator MidFlightSaveRestoresCraterPacksAndExactlyOnePayment()

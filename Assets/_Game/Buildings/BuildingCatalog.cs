@@ -20,7 +20,15 @@ namespace PlanetHarvest.Buildings
         Depot = 5,
         PumpHub = 6,
         Sorter = 7,
-        Hangar = 8
+        Hangar = 8,
+        /// <summary>Pump on the shore of any water body (entry id <c>pump</c>).</summary>
+        ShorePump = 9,
+        /// <summary>Pump on pontoons out on the water.</summary>
+        FloatPump = 10,
+        /// <summary>Large pump with a long suction pipe.</summary>
+        SuctionTower = 11,
+        /// <summary>Water store between pumps and beam chains.</summary>
+        BallTank = 12
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -42,7 +50,7 @@ namespace PlanetHarvest.Buildings
         Grid = 0,
         /// <summary>Free device of an existing system (hopper and masts, robots): 1 m sub-grid, own system and save data.</summary>
         Device = 1,
-        /// <summary>Built on a fixed site the world defines (pump at the lake).</summary>
+        /// <summary>Built on a fixed site the world defines (unused since the pump became a grid building; the number stays).</summary>
         FixedSite = 2,
         /// <summary>Shown in the panel, never selectable (the elevator stands from the start).</summary>
         DisplayOnly = 3
@@ -194,7 +202,8 @@ namespace PlanetHarvest.Buildings
 
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
-        private static readonly string[] upgradeLines = { "beam", "buffer", "survey", "depot", "pumphub", "hangar" };
+        private static readonly string[] upgradeLines =
+            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank" };
 
         static BuildingCatalog()
         {
@@ -221,17 +230,24 @@ namespace PlanetHarvest.Buildings
                     20, 1.8f, 30, new[] { 500 }, new[] { 4 }),
                 Grid("depot", BuildingKind.Depot, BuildingCategory.Robots, new Vector2Int(3, 3), Vector2Int.zero,
                     20, 2f, 4, new[] { 400, 4000 }, new[] { 4, 8 }),
-                new BuildingEntry("pump", BuildingKind.None, BuildingCategory.Resources, BuildingPlacement.FixedSite,
-                    Vector2Int.zero, new Vector2(2.2f, 2.2f), Vector2Int.zero, null, PlaceableKind.Pump, GroundLoss.Pauses,
-                    false, new[] { 60 }, new[] { 1 }),
+                // The pumps (ENTSCHEIDUNGEN.md #208 ff.): their tank is the building's content (water only). The shore
+                // pump and the suction tower stand on the ground near water (WaterIntake), the floating pump on the water.
+                Grid("pump", BuildingKind.ShorePump, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
+                    22, 1.6f, 4, new[] { 60 }, new[] { 1 }, new[] { 10 }),
                 Grid("pumphub", BuildingKind.PumpHub, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 4, new[] { 300, 1200 }, new[] { 4, 7 }),
+                Grid("floatpump", BuildingKind.FloatPump, BuildingCategory.Resources, new Vector2Int(3, 3), Vector2Int.zero,
+                    90, 0, 4, new[] { 1500, 8000 }, new[] { 6, 10 }, new[] { 40, 80 }, loss: GroundLoss.Floats),
+                Grid("suctiontower", BuildingKind.SuctionTower, BuildingCategory.Resources, new Vector2Int(3, 3), Vector2Int.zero,
+                    20, 2f, 12, new[] { 12000, 45000 }, new[] { 9, 12 }, new[] { 120, 200 }),
+                Grid("balltank", BuildingKind.BallTank, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
+                    22, 1.6f, 6, new[] { 200, 1500 }, new[] { 2, 6 }, new[] { 500, 2500 }),
                 // The area sweeper places with its own 3 × 3 m body (PlaceableKind.Sweeper).
                 new BuildingEntry("sweeper", BuildingKind.None, BuildingCategory.Robots, BuildingPlacement.Device,
                     Vector2Int.zero, new Vector2(3, 3), Vector2Int.zero, null, PlaceableKind.Sweeper, GroundLoss.Floats, true,
                     new[] { 600 }, new[] { 5 }),
                 Grid("sorter", BuildingKind.Sorter, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
-                    22, 1.6f, 4, new[] { 600 }, new[] { 5 }),
+                    22, 1.6f, 4, new[] { 600 }, new[] { 3 }, new[] { SorterRules.StorageCubicMetres }),
                 Device("giant", BuildingCategory.Robots, new Vector2(7, 7), PlaceableKind.GiantRobot, GroundLoss.Floats,
                     new[] { 1200 }, new[] { 6 }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,
@@ -258,14 +274,14 @@ namespace PlanetHarvest.Buildings
 
         private static BuildingEntry Grid(string id, BuildingKind kind, BuildingCategory category, Vector2Int cells,
             Vector2Int reserved, float maxSlope, float maxFoundation, float clearance, int[] prices, int[] unlocks,
-            int[] storage = null, float sink = .12f)
+            int[] storage = null, float sink = .12f, GroundLoss loss = GroundLoss.Pauses)
         {
             var size = new Vector2(cells.x * SurfaceGrid.CellSize, cells.y * SurfaceGrid.CellSize);
             var footprint = new PlacementFootprint(id, FootprintShape.Rectangle, size, maxSlope: maxSlope,
                 maxFoundation: maxFoundation, foundation: true, align: PlacementAlign.PlanetUp, clearance: clearance,
                 sink: sink, bodyHeight: 2.5f, underground: UndergroundRule.KeepWithSupports);
             return new BuildingEntry(id, kind, category, BuildingPlacement.Grid, cells, size, reserved, footprint, null,
-                GroundLoss.Pauses, false, prices, unlocks, storage);
+                loss, false, prices, unlocks, storage);
         }
 
         /// <summary>Every entry in panel order.</summary>
@@ -296,7 +312,7 @@ namespace PlanetHarvest.Buildings
         public static bool IsGridKind(BuildingKind kind) => Get(kind) != null;
 
         /// <summary>
-        /// How many of an entry may stand: <paramref name="completedContracts"/> for the field teleporter,
+        /// How many of an entry may stand: <paramref name="completedContracts"/> for the field teleporter and the shore pump,
         /// <paramref name="depotLevel"/> (-1 = no depot) for the robots.
         /// </summary>
         public static int Limit(BuildingEntry entry, int completedContracts, int depotLevel)
@@ -313,8 +329,11 @@ namespace PlanetHarvest.Buildings
                 case "buffer": return BufferLimit;
                 case "teleporter": return TeleporterRules.Limit(completedContracts);
                 case "depot": return DepotLimit;
-                case "pump": return 1;
+                case "pump": return PumpRules.ShoreLimit(completedContracts);
                 case "pumphub": return PumpHubLimit;
+                case "floatpump": return PumpRules.FloatPumpLimit;
+                case "suctiontower": return PumpRules.SuctionTowerLimit;
+                case "balltank": return PumpRules.BallTankLimit;
                 case "sweeper": return DepotRules.Limit(DepotRobot.Sweeper, depotLevel);
                 case "sorter": return SorterLimit;
                 case "giant": return DepotRules.Limit(DepotRobot.Giant, depotLevel);

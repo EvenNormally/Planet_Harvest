@@ -97,8 +97,7 @@ namespace PlanetHarvest.Buildings
     /// the numbers that need it (the fact stays in place, without a bar).
     /// <para>Filling it in the scene (UI step), once per panel open or when the source changes, never per frame:
     /// <c>BeamTier = miner.Beams.License</c>; <c>CompletedContracts = miner.Elevator.Freight.CompletedContracts</c>;
-    /// <c>Beam = miner.Beams.Settings</c> (or <c>miner.Elevator.BeamSettings</c>); <c>Water = miner.Pump.Settings</c> (or
-    /// <c>miner.Elevator.WaterSettings</c>); <c>Precision = miner.Precision.Spec</c> (the precision fleet's spec), or a
+    /// <c>Beam = miner.Beams.Settings</c> (or <c>miner.Elevator.BeamSettings</c>); <c>Water = miner.Elevator.WaterSettings</c>; <c>Precision = miner.Precision.Spec</c> (the precision fleet's spec), or a
     /// cached <c>RobotCatalog.From(miner.Elevator.RobotSettings)</c> – never call <c>From</c> per frame, it allocates.</para>
     /// </summary>
     public struct CardContext
@@ -109,7 +108,7 @@ namespace PlanetHarvest.Buildings
         public int CompletedContracts;
         /// <summary>Mk I beam values (range, port range, step seconds, hopper size).</summary>
         public BeamSettings Beam;
-        /// <summary>Pump base interval and tank size.</summary>
+        /// <summary>Water settings (nominal volumes); the pump numbers come from <see cref="PumpRules"/> and the catalogue.</summary>
         public WaterSettings Water;
         /// <summary>Precision robot with the asset's tuning; null = <see cref="RobotCatalog.Precision"/>.</summary>
         public RobotSpec Precision;
@@ -137,9 +136,9 @@ namespace PlanetHarvest.Buildings
             UnitSpeed = "unit.ms";
 
         public const string LabelSize = "fact.size", LabelRate = "fact.rate", LabelRange = "fact.range",
-            LabelPortRange = "fact.portRange", LabelHopper = "fact.hopper", LabelCapacity = "fact.capacity",
+            LabelPortRange = "fact.portRange", LabelWaiting = "fact.waiting", LabelHopper = "fact.hopper", LabelCapacity = "fact.capacity",
             LabelIntake = "fact.intake", LabelExit = "fact.exit", LabelBay = "fact.bay", LabelArea = "fact.area",
-            LabelDepth = "fact.depth", LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
+            LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
             LabelCoupling = "fact.coupling", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
             LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
@@ -249,13 +248,13 @@ namespace PlanetHarvest.Buildings
                         WorkshopLayout.BayZMax - WorkshopLayout.BayZMin, UnitMetre, LabelBay);
                     break;
                 case "robot":
-                    PutRobot(into, ref n, c.Precision ?? RobotCatalog.Precision, false);
+                    PutRobot(into, ref n, c.Precision ?? RobotCatalog.Precision);
                     break;
                 case "sweeper":
-                    PutRobot(into, ref n, RobotCatalog.Sweeper, true);
+                    PutRobot(into, ref n, RobotCatalog.Sweeper);
                     break;
                 case "giant":
-                    PutRobot(into, ref n, RobotCatalog.Giant, false);
+                    PutRobot(into, ref n, RobotCatalog.Giant);
                     break;
                 case "survey":
                     Put(into, ref n, FactKind.Radius, SurveyRadius(0), 0, UnitMetre, LabelRadius);
@@ -276,8 +275,16 @@ namespace PlanetHarvest.Buildings
                     PutSize(into, ref n, entry);
                     break;
                 case "pump":
-                    Put(into, ref n, FactKind.Rate, PumpRate(c, -1), 0, UnitRate, LabelRate);
-                    Put(into, ref n, FactKind.Capacity, c.Water != null ? c.Water.TankCubicMetres : 0, 0, UnitCubicMetre, LabelTank);
+                case "floatpump":
+                case "suctiontower":
+                    Put(into, ref n, FactKind.Rate, PumpRules.CubicMetresPerMinute(entry.Kind, 0), 0, UnitRate, LabelRate);
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelTank);
+                    Put(into, ref n, FactKind.Range, PumpRules.Reach(entry.Kind), 0, UnitMetre, LabelIntake);
+                    break;
+                case "balltank":
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Range, PumpRules.HandoverRange, 0, UnitMetre, LabelRange);
                     break;
                 case "pumphub":
                     Put(into, ref n, FactKind.Rate, PumpRate(c, 0), 0, UnitRate, LabelRate);
@@ -287,6 +294,7 @@ namespace PlanetHarvest.Buildings
                     PutSize(into, ref n, entry);
                     Put(into, ref n, FactKind.Range, c.Beam != null ? BeamTiers.PortRange(c.Beam, tier) : SorterRules.CouplingRange, 0,
                         UnitMetre, LabelCoupling);
+                    Put(into, ref n, FactKind.Capacity, SorterRules.BufferCubicMetres, 0, UnitCubicMetre, LabelWaiting);
                     break;
                 case "hangar":
                 {
@@ -359,6 +367,17 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.PumpHub:
                     Change(into, ref n, FactKind.Rate, PumpRate(context, level), PumpRate(context, next), UnitRate, LabelRate);
                     break;
+                case BuildingKind.FloatPump:
+                case BuildingKind.SuctionTower:
+                    Change(into, ref n, FactKind.Rate, PumpRules.CubicMetresPerMinute(entry.Kind, level),
+                        PumpRules.CubicMetresPerMinute(entry.Kind, next), UnitRate, LabelRate);
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
+                        UnitCubicMetre, LabelTank);
+                    break;
+                case BuildingKind.BallTank:
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
+                        UnitCubicMetre, LabelCapacity);
+                    break;
                 case BuildingKind.Hangar:
                 {
                     var now = HangarTiers.Tier(level);
@@ -391,24 +410,18 @@ namespace PlanetHarvest.Buildings
 
         private static float BeamHopper(in CardContext c, int tier) => c.Beam != null ? BeamTiers.HopperCubicMetres(c.Beam, tier) : 0;
 
-        /// <summary>Pump rate with the highest hub level (-1 = no hub). Without water settings only a hub's own rate is known.</summary>
-        private static float PumpRate(in CardContext c, int hubLevel)
-        {
-            float baseSeconds = c.Water != null ? c.Water.PumpSeconds : float.PositiveInfinity;
-            return PumpHubRules.CubicMetresPerMinute(PumpHubRules.Interval(hubLevel, baseSeconds));
-        }
+        /// <summary>Rate of the shore pump with the highest hub level (-1 = no hub): what a pump hub means in numbers.</summary>
+        private static float PumpRate(in CardContext c, int hubLevel) =>
+            PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, hubLevel);
 
         private static float CubicMetres(long volume) => (float)((double)volume / HarvestInventory.CubicMetre);
 
-        private static void PutRobot(CardFact[] into, ref int n, RobotSpec spec, bool depth)
+        private static void PutRobot(CardFact[] into, ref int n, RobotSpec spec)
         {
-            Put(into, ref n, FactKind.Area, spec.DefaultWidth, spec.DefaultLength, UnitMetre, LabelArea);
+            float side = spec.SurfaceMetres(spec.DefaultSide);
+            Put(into, ref n, FactKind.Area, side, side, UnitMetre, LabelArea);
             Put(into, ref n, FactKind.Rate, spec.CubicMetresPerMinute, 0, UnitRate, LabelRate);
-            if (!depth) return;
-            int deepest = spec.DefaultDepth;
-            var depths = spec.Depths;
-            for (int i = 0; i < depths.Count; i++) deepest = Math.Max(deepest, depths[i]);
-            Put(into, ref n, FactKind.Depth, deepest, 0, UnitMetre, LabelDepth);
+            Put(into, ref n, FactKind.Capacity, spec.HopperCubicMetres, 0, UnitCubicMetre, LabelHopper);
         }
 
         private static void PutSize(CardFact[] into, ref int n, BuildingEntry entry) =>

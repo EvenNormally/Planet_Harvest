@@ -145,6 +145,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual("robot.noTaker", MachineStatusText.RobotKey(RobotStatus.NoTaker));
             Assert.AreEqual("robot.finished", MachineStatusText.RobotKey(RobotStatus.Finished));
             Assert.AreEqual("robot.finishedRest", MachineStatusText.RobotKey(RobotStatus.FinishedWithRest));
+            Assert.AreEqual("robot.shared", MachineStatusText.RobotKey(RobotStatus.Shared));
+            Assert.AreEqual("robot.atCore", MachineStatusText.RobotKey(RobotStatus.AtCore));
+            foreach (RobotStatus status in System.Enum.GetValues(typeof(RobotStatus)))
+                Assert.AreNotEqual(MachineStatusText.RobotKey(status), Localization.Text(MachineStatusText.RobotKey(status)), $"{status} has no text");
+            StringAssert.Contains(MaterialId.Stone.Name(), MachineStatusText.Robot(RobotStatus.Backlog, MaterialId.Stone, 0, 0), "names what piles up");
             StringAssert.Contains(MaterialId.IronOre.Name(), MachineStatusText.Robot(RobotStatus.NoTaker, MaterialId.IronOre, 0, 0));
             Assert.AreEqual("Fertig · 12 Zellen zu hart (H3)", MachineStatusText.Robot(RobotStatus.FinishedWithRest, MaterialId.None, 12, 3));
             Assert.AreEqual(Localization.Text("robot.backlog"), MachineStatusText.Robot(RobotStatus.Backlog, MaterialId.None, 0, 0));
@@ -154,9 +159,9 @@ namespace PlanetHarvest.Tests
         [Test]
         public void FleetLineCountsRobotsWithoutTakerOnlyWhenThereAreAny()
         {
-            string calm = MachineStatusText.Fleet(3, 2, 1, 0, 40);
-            Assert.AreEqual(Localization.Format("giant.fleetStatus", 3, 2, 1, 40L), calm);
-            Assert.AreEqual(calm + " · 1 ohne Abnehmer", MachineStatusText.Fleet(3, 2, 1, 1, 40));
+            string calm = MachineStatusText.Fleet("Großroboter", 3, 2, 1, 0, 40);
+            Assert.AreEqual("Großroboter 3: 2 graben, 1 voll · 40 m³ in Trichtern", calm);
+            Assert.AreEqual(calm + " · 1 ohne Abnehmer", MachineStatusText.Fleet("Großroboter", 3, 2, 1, 1, 40));
         }
 
         [Test]
