@@ -484,6 +484,9 @@ namespace PlanetHarvest.Core
         /// </summary>
         private CrewMember Seat(int peer, string id, string name)
         {
+            // Steam vouches for the remote SteamID; a hello cannot claim someone else's seat there.
+            string vouched = link?.RemoteIdOf(peer);
+            if (!string.IsNullOrEmpty(vouched)) id = vouched;
             int seat = roster.Claim(id, name, out var claim);
             if (seat < 0) return null;
             var member = members[seat];

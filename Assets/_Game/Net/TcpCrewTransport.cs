@@ -158,6 +158,9 @@ namespace PlanetHarvest.Net
                 if (id == peer) { link.DropPeer(); return; }
         }
 
+        /// <summary>TCP knows no player identity; the hello's id stands.</summary>
+        public string RemoteIdOf(int peer) => null;
+
         public void Dispose()
         {
             listener?.Stop();

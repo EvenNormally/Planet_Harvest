@@ -32,6 +32,11 @@ namespace PlanetHarvest.Net
         /// <summary>Sends the same frame to every open peer.</summary>
         void Broadcast(string json);
         void DropPeer(int peer);
+        /// <summary>
+        /// The identity the transport itself vouches for (Steam: the SteamID of the remote end), or null when it has
+        /// none (TCP). The host prefers it over the id a guest claims in its hello.
+        /// </summary>
+        string RemoteIdOf(int peer);
     }
 
     public static class CrewPeers
