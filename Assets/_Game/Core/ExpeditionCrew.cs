@@ -99,6 +99,8 @@ namespace PlanetHarvest.Core
             public int Peer;
             public float Deadline, DropAt = -1;
             public string Message;
+            /// <summary>A guest still in the lobby room was told to load the planet (late join).</summary>
+            public bool Started;
         }
 
         public const float GuestSlack = .05f;
@@ -160,6 +162,9 @@ namespace PlanetHarvest.Core
                 return count;
             }
         }
+
+        /// <summary>Host: guests in the world right now (alias used by the acceptance tests).</summary>
+        public int GuestCount => ReadyGuests;
 
         /// <summary>Crew members in the world right now, this machine included.</summary>
         public int CrewCount
@@ -292,13 +297,26 @@ namespace PlanetHarvest.Core
             member.Location = Station.CrewLocation.Planet;
         }
 
+        /// <summary>The link belongs to a <see cref="CrewSession"/> (lobby → planet): ending it ends the session.</summary>
+        private bool sessionOwned, sessionLost;
+        public bool InSession => sessionOwned;
+
         private void Start()
         {
+            var session = CrewSession.Adopt();
+            if (session != null)
+            {
+                AdoptSession(session);
+                return;
+            }
             var args = Environment.GetCommandLineArgs();
+            int port = Port;
+            for (int i = 0; i + 1 < args.Length; i++)
+                if (args[i] == "-harvestPort" && int.TryParse(args[i + 1], out int custom) && custom > 0 && custom < 65536) port = custom;
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "-harvestHost") Host();
-                if (args[i] == "-harvestJoin" && i + 1 < args.Length) Join(args[++i]);
+                if (args[i] == "-harvestHost") Host(port);
+                if (args[i] == "-harvestJoin" && i + 1 < args.Length) Join(args[++i], port);
             }
         }
 
@@ -307,21 +325,68 @@ namespace PlanetHarvest.Core
             if (link.Hosting && ReadyGuests > 0) pendingCells.Add(cell);
         }
 
-        public void Host()
+        /// <summary>
+        /// Takes over the transport of the lobby session. The host applies its start choice, then waits up to
+        /// <see cref="SessionHandshakeSeconds"/> for every guest's hello; a guest greets the host once its planet is ready.
+        /// </summary>
+        private void AdoptSession(ICrewTransport transport)
+        {
+            if (CrewSession.Hosting)
+            {
+                if (CrewSession.LoadSave) Load();
+                Attach(transport);
+                sessionOwned = true;
+                Application.runInBackground = true;
+                foreach (int peer in CrewSession.OpenPeers) AddPending(peer, SessionHandshakeSeconds);
+                SetStatus("crew.hostCrew", CrewCount);
+                return;
+            }
+            BecomeGuest();
+            Attach(transport);
+            sessionOwned = true;
+            Status = "crew.connecting";
+            if (transport.Joined) GreetHost(SessionHandshakeSeconds);
+        }
+
+        /// <summary>Leaves the session's link: back to an idle TCP link, the session (and its Steam lobby) ends.</summary>
+        private void LeaveSession()
+        {
+            if (!sessionOwned) return;
+            sessionOwned = false;
+            sessionLost = false;
+            // Detach first, so closing the session raises no events here.
+            Attach(new TcpCrewTransport());
+            CrewSession.End();
+        }
+
+        /// <summary>An accepted Steam invite: save a solo or host game, then end any session of this scene.</summary>
+        public void LeaveForInvite()
+        {
+            if (!IsGuest) SaveAutomatically();
+            StopSession();
+        }
+
+        public void Host() => Host(Port);
+
+        /// <summary>Hosts on another TCP port (command line <c>-harvestPort</c>, tests).</summary>
+        public void Host(int port)
         {
             if (Hosting || IsGuest) return;
             try
             {
                 var tcp = new TcpCrewTransport();
-                tcp.Host(Port);
+                tcp.Host(port);
                 Attach(tcp);
                 Application.runInBackground = true;
-                SetStatus("crew.waiting", Port);
+                SetStatus("crew.waiting", port);
             }
             catch (Exception e) { SetFailure("crew.hostFailed", e, LoadErrorText.Context.Network); }
         }
 
-        public void Join(string address)
+        public void Join(string address) => Join(address, Port);
+
+        /// <summary>Joins a host on another TCP port (command line <c>-harvestPort</c>, tests).</summary>
+        public void Join(string address, int port)
         {
             if (Hosting || IsGuest || string.IsNullOrWhiteSpace(address)) return;
             try
@@ -329,7 +394,7 @@ namespace PlanetHarvest.Core
                 BecomeGuest();
                 var tcp = new TcpCrewTransport();
                 Attach(tcp);
-                tcp.Join(address.Trim(), Port, Time.unscaledTime);
+                tcp.Join(address.Trim(), port, Time.unscaledTime);
                 Status = "crew.connecting";
             }
             catch (Exception e) { StopSession(); SetFailure("crew.joinFailed", e, LoadErrorText.Context.Network); }
@@ -352,6 +417,7 @@ namespace PlanetHarvest.Core
         public void StopSession()
         {
             link.Dispose();
+            LeaveSession();
             if (priorSolo != null) RestoreSolo();
             for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++) Leave(members[seat]);
             pendingPeers.Clear();
@@ -395,13 +461,14 @@ namespace PlanetHarvest.Core
 
         private void OnOpen(int peer)
         {
+            float seconds = sessionOwned ? SessionHandshakeSeconds : HandshakeSeconds;
             if (link.Hosting)
             {
                 // The new link has no seat until its "hello" names it (id, name, version, world).
-                AddPending(peer, HandshakeSeconds);
+                AddPending(peer, seconds);
                 return;
             }
-            GreetHost(HandshakeSeconds);
+            GreetHost(seconds);
         }
 
         private void AddPending(int peer, float seconds)
@@ -444,6 +511,8 @@ namespace PlanetHarvest.Core
             // No uplink time carries over into the solo world.
             miner.ResetUplinks();
             if (priorSolo != null) RestoreSolo();
+            // Not here: this runs inside the transport's own close loop. Update ends the session.
+            sessionLost = sessionOwned;
             Application.runInBackground = previousBackground;
             Status = "crew.lost";
         }
@@ -1287,6 +1356,7 @@ namespace PlanetHarvest.Core
             if (keys?.f5Key.wasPressedThisFrame == true) Save();
             if (keys?.f9Key.wasPressedThisFrame == true) Load();
             TickAutosave();
+            if (sessionLost) LeaveSession();
             try
             {
                 link.Tick(Time.unscaledTime);
@@ -1296,6 +1366,11 @@ namespace PlanetHarvest.Core
             catch (Exception e)
             {
                 if (IsGuest) link.DropPeer(CrewPeers.HostPeer);
+                if (!link.Hosting && sessionOwned)
+                {
+                    if (priorSolo != null) RestoreSolo();
+                    LeaveSession();
+                }
                 SetFailure("crew.interrupted", e, LoadErrorText.Context.Network);
             }
         }
@@ -1401,10 +1476,20 @@ namespace PlanetHarvest.Core
                 if (packet.epoch == member.Epoch) HandleIntent(member, packet);
                 return;
             }
-            // Lobby traffic of a session that is still settling into the planet scene carries no intent.
-            if (packet.kind != null && packet.kind.StartsWith("lobby_", StringComparison.Ordinal)) return;
             PendingPeer waiting = null;
             foreach (var candidate in pendingPeers) if (candidate.Peer == peer) waiting = candidate;
+            // Lobby traffic carries no intent. A guest still in the lobby room (late join) is told to load the planet
+            // once and then gets the long handshake time for its hello.
+            if (packet.kind != null && packet.kind.StartsWith("lobby_", StringComparison.Ordinal))
+            {
+                if (packet.kind == CrewSession.PoseKind && waiting != null && waiting.DropAt < 0 && !waiting.Started)
+                {
+                    waiting.Started = true;
+                    waiting.Deadline = Time.unscaledTime + SessionHandshakeSeconds;
+                    link.Send(peer, JsonUtility.ToJson(new LobbyPacket { kind = CrewSession.StartKind }));
+                }
+                return;
+            }
             if (waiting != null && waiting.DropAt >= 0) return;
             var verdict = CheckHello(packet.kind, packet.world, packet.version, miner.Planet.WorldKey, ExpeditionSnapshot.CurrentVersion);
             if (verdict == HelloVerdict.OtherVersion)
@@ -2131,20 +2216,10 @@ namespace PlanetHarvest.Core
         {
             if (!member.Avatar)
             {
-                var avatar = member.Avatar = new GameObject("Alien · Crew " + (member.Seat + 1)).transform;
+                if (!suit) suit = FieldProps.Finish();
+                var avatar = member.Avatar = CrewAvatar.Create("Alien · Crew " + (member.Seat + 1), miner.Elevator.Models, suit);
                 // The host streams terrain round every member too (its intents are checked against colliders there).
                 Voxel.VoxelPlanet.AddFocus(avatar);
-                if (!suit) suit = FieldProps.Finish();
-                if (!miner.Elevator.Models || !miner.Elevator.Models.Spawn(GameModel.AlienCrew, avatar, suit))
-                {
-                    Color green = new Color(.47f,.88f,.62f);
-                    FieldProps.Part(avatar,"Anzug",PrimitiveType.Capsule,Vector3.down*.18f,new Vector3(.62f,.67f,.58f),new Color(.98f,.6f,.16f),suit);
-                    FieldProps.Part(avatar,"Kopf",PrimitiveType.Sphere,Vector3.up*.66f,new Vector3(.8f,.74f,.68f),green,suit);
-                    FieldProps.Part(avatar,"Rucksack",PrimitiveType.Cube,new Vector3(0,0,-.32f),new Vector3(.5f,.64f,.27f),new Color(.38f,.29f,.55f),suit);
-                    foreach (int side in new[] { -1,1 })
-                        FieldProps.Part(avatar,"Auge",PrimitiveType.Sphere,new Vector3(side*.18f,.73f,.26f),
-                            new Vector3(.16f,.22f,.12f),new Color(.11f,.14f,.20f),suit);
-                }
                 member.Tag = CrewNameTag.Create(avatar, 1.55f);
             }
             if (member.Tag) member.Tag.text = NameOf(member.Seat);
@@ -2185,7 +2260,9 @@ namespace PlanetHarvest.Core
                 link.PeerOpened -= OnOpen;
                 link.PeerClosed -= OnClose;
                 link.Received -= OnPacket;
-                link.Dispose();
+                // A session's link is closed by the session (a lobby scene load in between keeps it open).
+                if (!sessionOwned) link.Dispose();
+                else if (CrewSession.Current == CrewSession.Phase.Game) CrewSession.End();
             }
             if (miner && miner.Planet) miner.Planet.CellMined -= TrackEdit;
             foreach (var member in members)

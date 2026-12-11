@@ -302,10 +302,10 @@ namespace PlanetHarvest.Net
 
         public void Dispose()
         {
-            ticking.Clear();
-            ticking.AddRange(links);
-            if (hostLink != null) ticking.Add(hostLink);
-            foreach (var link in ticking)
+            // A local copy: a PeerClosed handler may dispose this transport again.
+            var closing = new List<Link>(links);
+            if (hostLink != null) closing.Add(hostLink);
+            foreach (var link in closing)
             {
                 bool wasOpen = link.Open;
                 if (SteamService.Ready) Forget(link);

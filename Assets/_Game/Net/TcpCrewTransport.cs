@@ -59,7 +59,9 @@ namespace PlanetHarvest.Net
             Dispose();
             var server = new TcpListener(IPAddress.Any, port);
             server.Start(MaxGuests);
+            SocketHandles.KeepPrivate(server.Server);
             listener = server;
+            Debug.Log($"[Crew] TCP host listens on port {port}");
         }
 
         public void Join(string address, int port, float now)
@@ -163,12 +165,21 @@ namespace PlanetHarvest.Net
 
         public void Dispose()
         {
-            listener?.Stop();
+            if (listener != null)
+            {
+                listener.Stop();
+                Debug.Log($"[Crew] TCP host closed ({links.Count} links)");
+            }
             listener = null;
-            ticking.Clear();
-            ticking.AddRange(links);
-            foreach (var (_, link) in ticking) link.Dispose();
+            // A local copy: a PeerClosed handler may dispose this transport again.
+            var closing = links.ToArray();
             links.Clear();
+            foreach (var (_, link) in closing)
+            {
+                link.Dispose();
+                sentClosed += link.BytesSent;
+                receivedClosed += link.BytesReceived;
+            }
             var guest = joinLink;
             joinLink = null;
             if (guest == null) return;

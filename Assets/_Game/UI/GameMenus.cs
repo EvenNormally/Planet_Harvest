@@ -46,7 +46,7 @@ namespace PlanetHarvest.UI
         private RectTransform BuildTitle(RectTransform screen)
         {
             var veil = Fullscreen(screen, "Titelbild", new Color32(20, 16, 52, 120));
-            var card = UiKit.Panel(veil, "Titelkarte", new Vector2(500, 456), UiKit.Navy);
+            var card = UiKit.Panel(veil, "Titelkarte", new Vector2(500, 508), UiKit.Navy);
             UiKit.Round(card.GetComponent<Image>(), 32);
             card.gameObject.AddComponent<FitToScreen>();
             var logo = UiKit.Label(card, font, 0, 26, 500, 60, 46, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
@@ -54,11 +54,20 @@ namespace PlanetHarvest.UI
             tagline = UiKit.Label(card, font, 20, 86, 460, 26, 15, UiKit.Mint, TextRole.Body, false, TextAlignmentOptions.Center);
             titleFirst = MenuButton(card, 128, "title.start", () => mining.CloseMenu(), 380);
             MenuButton(card, 180, "title.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 380);
-            MenuButton(card, 232, "title.settings", () => mining.OpenMenu(FieldMenu.Settings), 380);
-            MenuButton(card, 284, "title.quit", Application.Quit, 380);
-            titleStatus = UiKit.Label(card, font, 24, 340, 452, 96, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
+            MenuButton(card, 232, "title.multiplayer", StartMultiplayer, 380);
+            MenuButton(card, 284, "title.settings", () => mining.OpenMenu(FieldMenu.Settings), 380);
+            MenuButton(card, 336, "title.quit", Application.Quit, 380);
+            titleStatus = UiKit.Label(card, font, 24, 392, 452, 96, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
             veil.gameObject.SetActive(false);
             return veil;
+        }
+
+        /// <summary>Title "Multiplayer": a Steam lobby with this player as host (the lobby room loads once it exists).</summary>
+        private void StartMultiplayer()
+        {
+            if (Net.CrewSession.Current != Net.CrewSession.Phase.None) return;
+            titleStatus.text = Localization.Text(Net.CrewSession.HostSteam() ? "lobby.creating" : "lobby.noSteam");
+            Net.CrewSession.TakeNotice();
         }
 
         private RectTransform BuildPause(RectTransform screen)
@@ -160,6 +169,12 @@ namespace PlanetHarvest.UI
         private void LateUpdate()
         {
             Translate();
+            // Session messages (failed lobby, closed connection) show on the title card.
+            if (mining && mining.Menu == FieldMenu.Title)
+            {
+                string notice = Net.CrewSession.TakeNotice();
+                if (notice != null) titleStatus.text = notice;
+            }
             if (mining && mining.Menu == FieldMenu.Pause && Time.unscaledTime >= nextCrewRefresh && mining.Crew)
             {
                 nextCrewRefresh = Time.unscaledTime + .2f;

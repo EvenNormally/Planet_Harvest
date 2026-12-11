@@ -51,6 +51,7 @@ namespace PlanetHarvest.Core
             Dispose();
             var server = new TcpListener(IPAddress.Any, port);
             server.Start(1);
+            Net.SocketHandles.KeepPrivate(server.Server);
             listener = server;
         }
 
@@ -58,6 +59,7 @@ namespace PlanetHarvest.Core
         {
             Dispose();
             socket = new TcpClient();
+            Net.SocketHandles.KeepPrivate(socket.Client);
             connecting = socket.ConnectAsync(address, port);
             deadline = now + 8;
         }
@@ -124,6 +126,7 @@ namespace PlanetHarvest.Core
 
         private void Open()
         {
+            Net.SocketHandles.KeepPrivate(socket.Client);
             socket.NoDelay = true;
             stream = socket.GetStream();
             incoming = new ConcurrentQueue<string>();

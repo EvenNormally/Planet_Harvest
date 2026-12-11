@@ -19,6 +19,9 @@ namespace PlanetHarvest.Tests
 {
     public class ExpeditionTests
     {
+        /// <summary>Own crew port for the build-host tests: the game's port may be held by a running editor session.</summary>
+        private const int JoinPort = 24797;
+
         /// <summary>Solid core shell above the planet heart, crossing chunk borders at x = 0 and z = 0.</summary>
         private static readonly Vector3Int CoreShell = new Vector3Int(0, 34, 0);
 
@@ -120,7 +123,7 @@ namespace PlanetHarvest.Tests
             Assert.NotNull(miner.Crew);
             string log = Path.GetFullPath("Logs/coop-player.log");
             using var host = Process.Start(new ProcessStartInfo(exe,
-                $"-batchmode -nographics -harvestHost -logFile \"{log}\"") { UseShellExecute = false, CreateNoWindow = true });
+                $"-batchmode -nographics -harvestHost -harvestPort {JoinPort} -logFile \"{log}\"") { UseShellExecute = false, CreateNoWindow = true });
             var pad = InputSystem.AddDevice<Gamepad>();
             try
             {
@@ -128,7 +131,7 @@ namespace PlanetHarvest.Tests
                 while (!miner.Crew.Paired && Time.realtimeSinceStartup < limit)
                 {
                     Assert.IsFalse(host.HasExited, "Windows player exited. See " + log);
-                    if (!miner.Crew.IsGuest) miner.Crew.Join("127.0.0.1");
+                    if (!miner.Crew.IsGuest) miner.Crew.Join("127.0.0.1", JoinPort);
                     yield return new WaitForSecondsRealtime(.4f);
                 }
                 Assert.IsTrue(miner.Crew.Paired, miner.Crew.Status);
@@ -146,7 +149,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(0, miner.Inventory.Amount);
                 Assert.IsEmpty(miner.Planet.Data.Removed);
                 yield return new WaitForSecondsRealtime(.5f);
-                miner.Crew.Join("127.0.0.1");
+                miner.Crew.Join("127.0.0.1", JoinPort);
                 limit = Time.realtimeSinceStartup + 10;
                 while (!miner.Crew.Paired && Time.realtimeSinceStartup < limit) yield return null;
                 Assert.IsTrue(miner.Crew.Paired, miner.Crew.Status);
@@ -179,7 +182,7 @@ namespace PlanetHarvest.Tests
             var miner = Object.FindFirstObjectByType<EarthMining>();
             string log = Path.GetFullPath("Logs/coop-versand.log");
             using var host = Process.Start(new ProcessStartInfo(exe,
-                $"-batchmode -nographics -harvestHost -logFile \"{log}\"") { UseShellExecute = false, CreateNoWindow = true });
+                $"-batchmode -nographics -harvestHost -harvestPort {JoinPort} -logFile \"{log}\"") { UseShellExecute = false, CreateNoWindow = true });
             var pad = InputSystem.AddDevice<Gamepad>();
             try
             {
@@ -187,7 +190,7 @@ namespace PlanetHarvest.Tests
                 while (!miner.Crew.Paired && Time.realtimeSinceStartup < limit)
                 {
                     Assert.IsFalse(host.HasExited, "Windows player exited. See " + log);
-                    if (!miner.Crew.IsGuest) miner.Crew.Join("127.0.0.1");
+                    if (!miner.Crew.IsGuest) miner.Crew.Join("127.0.0.1", JoinPort);
                     yield return new WaitForSecondsRealtime(.4f);
                 }
                 Assert.IsTrue(miner.Crew.Paired, miner.Crew.Status);

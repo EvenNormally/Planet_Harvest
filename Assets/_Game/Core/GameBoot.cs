@@ -17,7 +17,9 @@ namespace PlanetHarvest.Core
         private void Start()
         {
             // Steam (invites, lobby, P2P) starts with the game; without a Steam client the game runs solo and on TCP.
-            Net.SteamService.Start();
+            if (Net.SteamService.Start()) Net.CrewSession.EnsurePump();
+            // LAN lobby test path (-harvestLobbyHost / -harvestLobbyJoin) or a Steam invite the game was started with.
+            if (Net.CrewSession.StartFromArguments(System.Environment.GetCommandLineArgs())) return;
             ShowTitle = true;
             SceneManager.LoadScene(PlanetScene);
         }
