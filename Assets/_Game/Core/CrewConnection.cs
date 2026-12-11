@@ -10,7 +10,11 @@ using System.Threading.Tasks;
 
 namespace PlanetHarvest.Core
 {
-    // Exactly one guest. TCP frames preserve the order of snapshots, edits and commands.
+    /// <summary>
+    /// One TCP link (host side or guest side). TCP frames preserve the order of snapshots, edits and commands.
+    /// <see cref="Host"/> accepts exactly one peer (tests, simple tools); <see cref="Net.TcpCrewTransport"/> keeps the
+    /// listener itself and hands every accepted socket to its own link through <see cref="Adopt"/>.
+    /// </summary>
     public sealed class CrewConnection : IDisposable
     {
         private const int MaxBytes = 48 * 1024 * 1024;
@@ -56,6 +60,14 @@ namespace PlanetHarvest.Core
             socket = new TcpClient();
             connecting = socket.ConnectAsync(address, port);
             deadline = now + 8;
+        }
+
+        /// <summary>Opens this link on a socket a listener accepted elsewhere (raises <see cref="Opened"/>).</summary>
+        public void Adopt(TcpClient accepted)
+        {
+            Dispose();
+            socket = accepted ?? throw new ArgumentNullException(nameof(accepted));
+            Open();
         }
 
         public void Tick(float now)

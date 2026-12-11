@@ -4,6 +4,7 @@ using System.IO;
 using PlanetHarvest.Art;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Net;
 using PlanetHarvest.Player;
 using PlanetHarvest.Voxel;
 using UnityEngine;
@@ -73,7 +74,10 @@ namespace PlanetHarvest.Core
         private string rejectMessage;
         public const int Port = 24781;
         private EarthMining miner;
-        private readonly CrewConnection link = new CrewConnection();
+        /// <summary>Crew transport (TCP for LAN and tests); never null after Initialize.</summary>
+        private ICrewTransport link;
+        /// <summary>Host: transport peer of the linked guest, -1 none.</summary>
+        private int guestPeer = -1;
         private readonly HarvestInventory otherPack = new HarvestInventory(EarthMining.PackCapacity);
         private readonly MiningTools otherTools = new MiningTools();
         private ToolUpgrades otherUpgrades;
@@ -135,7 +139,7 @@ namespace PlanetHarvest.Core
         private ExpeditionSnapshot priorSolo;
         private bool previousBackground;
         public bool IsGuest => priorSolo != null;
-        public bool Hosting => link.Hosting;
+        public bool Hosting => link != null && link.Hosting;
         public bool Paired => ready;
         public string LinkStatus => UI.Localization.Text(IsGuest ? "crew.guest" : Hosting ? "crew.host" : "crew.solo");
         private string status = "crew.solo", statusArgument;
@@ -202,9 +206,7 @@ namespace PlanetHarvest.Core
             Vector3 spawn = miner.Planet.SpawnPosition();
             otherPosition = spawn + miner.Planet.transform.right * 2;
             otherRotation = Quaternion.FromToRotation(Vector3.up, (spawn - miner.Planet.transform.position).normalized);
-            link.Opened += OnOpen;
-            link.Closed += OnClose;
-            link.Received += OnPacket;
+            Attach(new TcpCrewTransport());
             miner.Planet.CellMined += TrackEdit;
             previousBackground = Application.runInBackground;
         }
@@ -229,7 +231,9 @@ namespace PlanetHarvest.Core
             if (Hosting || IsGuest) return;
             try
             {
-                link.Host(Port);
+                var tcp = new TcpCrewTransport();
+                tcp.Host(Port);
+                Attach(tcp);
                 Application.runInBackground = true;
                 SetStatus("crew.waiting", Port);
             }
@@ -242,7 +246,9 @@ namespace PlanetHarvest.Core
             try
             {
                 priorSolo = Capture(true);
-                link.Join(address.Trim(), Port, Time.unscaledTime);
+                var tcp = new TcpCrewTransport();
+                Attach(tcp);
+                tcp.Join(address.Trim(), Port, Time.unscaledTime);
                 Application.runInBackground = true;
                 miner.Elevator.Replica = true;
                 miner.Beams.Replica = true;
@@ -278,8 +284,31 @@ namespace PlanetHarvest.Core
             Apply(saved, true, false);
         }
 
-        private void OnOpen()
+        /// <summary>Makes <paramref name="transport"/> the crew link; the previous one is closed without events.</summary>
+        private void Attach(ICrewTransport transport)
         {
+            if (link != null)
+            {
+                link.PeerOpened -= OnOpen;
+                link.PeerClosed -= OnClose;
+                link.Received -= OnPacket;
+                link.Dispose();
+            }
+            link = transport;
+            guestPeer = -1;
+            link.PeerOpened += OnOpen;
+            link.PeerClosed += OnClose;
+            link.Received += OnPacket;
+        }
+
+        private void OnOpen(int peer)
+        {
+            if (link.Hosting)
+            {
+                // Etappe 1 keeps one guest: a second connection is closed at once.
+                if (guestPeer >= 0) { link.DropPeer(peer); return; }
+                guestPeer = peer;
+            }
             ready = false;
             rejectDropAt = -1;
             sentSites = sentCapsules = -1;
@@ -292,8 +321,13 @@ namespace PlanetHarvest.Core
                 Send(new CrewPacket { kind = "hello", world = miner.Planet.WorldKey, version = ExpeditionSnapshot.CurrentVersion });
         }
 
-        private void OnClose()
+        private void OnClose(int peer)
         {
+            if (link.Hosting)
+            {
+                if (peer != guestPeer) return;
+                guestPeer = -1;
+            }
             bool wasHost = ready && priorSolo == null;
             if (wasHost) SaveAutomatically();
             ready = false;
@@ -600,7 +634,7 @@ namespace PlanetHarvest.Core
             if (AutosaveBlockedByTests) return;
             bool blocked = AutosavePolicy.Blocked(IsGuest, miner.Elevator.PlatformAlarm,
                 miner.Finale && miner.Finale.Playing,
-                miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || (link.Connected && !ready),
+                miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || (link.PeerCount > 0 && !ready),
                 Mining.DynamiteCharge.ActiveCount > 0 || Mining.SingularityCharge.ActiveCount > 0);
             if (!Autosave.Tick(Time.deltaTime, blocked)) return;
             SaveAutomatically();
@@ -932,7 +966,7 @@ namespace PlanetHarvest.Core
             forward = miner.View.transform.forward, eye = miner.View.transform.position, choice = choice
         };
 
-        private void Send(CrewPacket packet) => link.Send(JsonUtility.ToJson(packet));
+        private void Send(CrewPacket packet) => link.Send(link.Hosting ? guestPeer : CrewPeers.HostPeer, JsonUtility.ToJson(packet));
 
         private void Update()
         {
@@ -947,11 +981,11 @@ namespace PlanetHarvest.Core
                 {
                     // Host: the refused guest had time to read the "reject" packet.
                     rejectDropAt = -1;
-                    link.DropPeer();
+                    link.DropPeer(guestPeer);
                     SetStatus("crew.interrupted", rejectMessage);
                     return;
                 }
-                if (link.Connected && !ready && Time.unscaledTime > handshakeDeadline) throw new IOException("Keine Antwort der Crew.");
+                if (link.PeerCount > 0 && !ready && Time.unscaledTime > handshakeDeadline) throw new IOException("Keine Antwort der Crew.");
                 if (ready && link.Hosting) StepGuestCut();
                 if (!ready || Time.unscaledTime < nextTick) return;
                 nextTick = Time.unscaledTime + .1f;
@@ -968,7 +1002,7 @@ namespace PlanetHarvest.Core
             }
             catch (Exception e)
             {
-                link.DropPeer();
+                link.DropPeer(link.Hosting ? guestPeer : CrewPeers.HostPeer);
                 SetFailure("crew.interrupted", e, LoadErrorText.Context.Network);
             }
         }
@@ -999,8 +1033,9 @@ namespace PlanetHarvest.Core
                 has, cell, Time.deltaTime);
         }
 
-        private void OnPacket(string json)
+        private void OnPacket(int peer, string json)
         {
+            if (link.Hosting && peer != guestPeer) return;
             var packet = JsonUtility.FromJson<CrewPacket>(json);
             if (packet == null) throw new InvalidDataException("Leeres Paket.");
             if (link.Hosting)
@@ -1742,8 +1777,11 @@ namespace PlanetHarvest.Core
 
         private void OnDestroy()
         {
-            link.Closed -= OnClose;
-            link.Dispose();
+            if (link != null)
+            {
+                link.PeerClosed -= OnClose;
+                link.Dispose();
+            }
             if (miner && miner.Planet) miner.Planet.CellMined -= TrackEdit;
             if (avatar) Destroy(avatar.gameObject);
             if (suit) Destroy(suit);
