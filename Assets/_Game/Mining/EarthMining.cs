@@ -76,14 +76,14 @@ namespace PlanetHarvest.Mining
         private readonly ExcavationShape[] cutShapes = new ExcavationShape[AlienToolRules.ArcMaxPoints - 1];
         private readonly Vector3Int[] grabTargets = new Vector3Int[AlienToolRules.MaxGrabTargets];
         /// <summary>Last "pack full" notice per crew member: several cuts of one use end full together, one notice is enough.</summary>
-        private readonly float[] fullNoticeAt = { -10, -10 };
+        private readonly float[] fullNoticeAt = { -10, -10, -10, -10 };
         private float nextSuck, nextContinuousFx;
         private System.Predicate<Vector3Int> foundation;
         /// <summary>
         /// Backpack uplinks (Plan 3.2), host and solo only: one driver for this machine's pack, one for the guest's pack.
         /// They move material only through <see cref="PackUplinkDriver"/> (EarthFreight.Load), never credit anything.
         /// </summary>
-        private readonly PackUplinkDriver hostUplink = new PackUplinkDriver(), guestUplink = new PackUplinkDriver();
+        private readonly PackUplinkDriver hostUplink = new PackUplinkDriver();
         /// <summary>Contract preference of the ore bearing (stage 2), allocated once.</summary>
         private readonly MaterialId[] bearingPreferred = new MaterialId[HarvestInventory.MaterialSlots];
         private Transform bearingPing;
@@ -103,7 +103,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Parked vehicle within reach (HUD hint), or null.</summary>
         public global::PlanetHarvest.Vehicles.VehicleKind? NearVehicle { get; private set; }
         /// <summary>Rider id of this machine in host terms: 0 host/solo, 1 guest.</summary>
-        public int RiderId => Crew != null && Crew.IsGuest ? 1 : 0;
+        /// <summary>This machine's crew seat (0 host and solo, 1–3 a guest): owner and rider id of the local player.</summary>
+        public int RiderId => Crew != null ? Crew.LocalSeat : 0;
         public global::PlanetHarvest.Vehicles.VehicleKind? Riding => Vehicles ? Vehicles.RiddenBy(RiderId) : null;
         /// <summary>True while the player stands on the pad of the current location.</summary>
         public bool AtPad { get; private set; }
@@ -273,12 +274,12 @@ namespace PlanetHarvest.Mining
             return new CellGate(planet.Strata, IgnoresHardness(pack) ? Clearance.Unrestricted : clearance, foundation);
         }
 
-        /// <summary>Running nanite swarms per crew member (two slots each for the twin swarm); host side only.</summary>
-        private readonly VeinJob[] swarms = new VeinJob[4];
-        /// <summary>A running swarm of a crew member (0 host or solo, 1 guest), or null.</summary>
+        /// <summary>Running nanite swarms per crew seat (two slots each for the twin swarm); host side only.</summary>
+        private readonly VeinJob[] swarms = new VeinJob[2 * Core.CrewRoster.MaxPlayers];
+        /// <summary>A running swarm of a crew member (seat 0 host or solo, 1–3 guests), or null.</summary>
         public VeinJob Swarm(int owner)
         {
-            if ((uint)owner > 1) return null;
+            if ((uint)owner >= Core.CrewRoster.MaxPlayers) return null;
             for (int slot = 0; slot < 2; slot++)
             {
                 var job = swarms[owner * 2 + slot];
@@ -455,7 +456,7 @@ namespace PlanetHarvest.Mining
 
         private bool StartSwarm(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, int owner)
         {
-            if (!Excavations || (uint)owner > 1 || IsFoundation(cell)) return false;
+            if (!Excavations || (uint)owner >= Core.CrewRoster.MaxPlayers || IsFoundation(cell)) return false;
             var values = HandToolCatalog.Stage(tool, level);
             int slots = values.Has(ToolFeature.TwinSwarm) ? 2 : 1, free = -1;
             for (int slot = 0; slot < slots && free < 0; slot++)
@@ -518,7 +519,7 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>A notice for one crew member: shown here for the local player, sent to the guest otherwise.</summary>
+        /// <summary>A notice for one crew member: shown here for the local player, sent to that guest otherwise.</summary>
         private void NoticeTo(int owner, string key, string argument = null)
         {
             string[] parts = argument?.Split('|');
@@ -528,7 +529,7 @@ namespace PlanetHarvest.Mining
                 else if (parts.Length == 1) Notify(UI.Localization.Format(key, parts[0]));
                 else Notify(UI.Localization.Format(key, parts[0], parts[1]));
             }
-            else if (Crew) Crew.NoticeGuest(key, argument);
+            else if (Crew) Crew.NoticeTo(owner, key, argument);
         }
 
         /// <summary>Local look and sound of a singularity collapsing at <paramref name="world"/> (every client, also replicas).</summary>
@@ -679,7 +680,7 @@ namespace PlanetHarvest.Mining
             Vehicles = new GameObject("Fahrzeuge").AddComponent<global::PlanetHarvest.Vehicles.VehicleBay>();
             Vehicles.transform.SetParent(planet.transform.parent, false);
             Vehicles.Initialize(planet, ParkingAnchor, Elevator.Models, Placement);
-            Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.PartnerAvatar : null;
+            Vehicles.RiderTransform = id => id == RiderId ? transform : Crew ? Crew.AvatarOf(id) : null;
             Excavations = planet.gameObject.AddComponent<ExcavationScheduler>();
             Excavations.Initialize(planet);
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
@@ -694,7 +695,7 @@ namespace PlanetHarvest.Mining
                 // chains and the ways out (move the last mast, add a mast, a higher tier, a hover node).
                 if (cut <= 0 || (Crew != null && Crew.IsGuest)) return;
                 Notify(UI.Localization.Format("platform.chainsCut", cut));
-                if (Crew) Crew.NoticeGuest("platform.chainsCut", cut);
+                if (Crew) Crew.NoticeGuests("platform.chainsCut", cut);
             };
             // The workshop grant lands together with the bonus of the contract that earns it (Plan 4.1).
             Elevator.Freight.ContractsRewarded += _ => CheckWorkshopGrant();
@@ -1196,7 +1197,7 @@ namespace PlanetHarvest.Mining
         internal void ResetUplinks()
         {
             hostUplink.Reset();
-            guestUplink.Reset();
+            if (Crew) Crew.ResetMemberUplinks();
         }
 
         /// <summary>
@@ -1220,10 +1221,8 @@ namespace PlanetHarvest.Mining
                 UplinkStatus = hostUplink.Tick(dt, onPlanet, level, Inventory, freight);
                 if (hostUplink.LastShipped != MaterialId.None)
                     Notify(UI.Localization.Format("uplink.remainderSent", hostUplink.LastShipped.Name()));
-                var partner = Crew != null ? Crew.PartnerPackOnPlanet(out _) : null;
-                guestUplink.Tick(dt, partner != null, partner != null ? Crew.PartnerUplinkLevel : 0, partner, freight);
-                if (guestUplink.LastShipped != MaterialId.None && Crew != null)
-                    Crew.NoticeGuest("uplink.remainderSent", guestUplink.LastShipped.Name());
+                // Every guest's pack with its own stage (Plan 3.2); the host tells each one.
+                if (Crew != null) Crew.StepUplinks(dt, freight);
             }
             UplinkBlocked = UplinkStatus == Progression.UplinkStatus.Backlog ? FirstBlocked(Inventory, freight) : MaterialId.None;
         }
@@ -1492,7 +1491,7 @@ namespace PlanetHarvest.Mining
             WorkshopGrant = true;
             Elevator.Freight.Refund(ExpeditionSnapshot.WorkshopGrantCredits);
             Notify(UI.Localization.Format("workshop.grant", ExpeditionSnapshot.WorkshopGrantCredits));
-            Crew.NoticeGuest("workshop.grant", ExpeditionSnapshot.WorkshopGrantCredits);
+            Crew.NoticeGuests("workshop.grant", ExpeditionSnapshot.WorkshopGrantCredits);
         }
 
         // ------------------------------------------------------------------ removal with load (Plan 3.4)
@@ -1794,7 +1793,7 @@ namespace PlanetHarvest.Mining
                     : UI.Localization.Format(key, a, b, c));
             }
             else if (Crew)
-                Crew.NoticeGuest(key, a == null ? null : b == null ? a : c == null ? (object)(a + "|" + b) : a + "|" + b + "|" + c);
+                Crew.NoticeTo(owner, key, a == null ? null : b == null ? a : c == null ? (object)(a + "|" + b) : a + "|" + b + "|" + c);
         }
 
         /// <summary>An already localized message for one crew member.</summary>
@@ -1917,7 +1916,7 @@ namespace PlanetHarvest.Mining
             }
             if (names.Length > 0) text += ": " + names;
             Notify(MessageTime == Time.unscaledTime && !string.IsNullOrEmpty(BuildMessage) ? BuildMessage + "  ·  " + text : text);
-            if (Crew) Crew.NoticeGuest("platform.chainsAtRisk", count);
+            if (Crew) Crew.NoticeGuests("platform.chainsAtRisk", count);
         }
 
         /// <summary>Parts (construction modules and buildings) above the height limit once the platform has sunk by <paramref name="shift"/>.</summary>
@@ -1938,7 +1937,7 @@ namespace PlanetHarvest.Mining
             if (parts == 0) return;
             string text = UI.Localization.Format("platform.partsAbove", parts);
             Notify(MessageTime == Time.unscaledTime && !string.IsNullOrEmpty(BuildMessage) ? BuildMessage + "  ·  " + text : text);
-            if (Crew) Crew.NoticeGuest("platform.partsAbove", parts);
+            if (Crew) Crew.NoticeGuests("platform.partsAbove", parts);
         }
 
         /// <summary>
@@ -2197,7 +2196,7 @@ namespace PlanetHarvest.Mining
         {
             if (string.IsNullOrEmpty(message)) return;
             if (owner == RiderId) Notify(message);
-            else if (Crew) Crew.NoticeGuest("msg.raw", message);
+            else if (Crew) Crew.NoticeTo(owner, "msg.raw", message);
         }
 
         /// <summary>Volume in m³ for messages (one decimal).</summary>

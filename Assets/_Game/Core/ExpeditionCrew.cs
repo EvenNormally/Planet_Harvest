@@ -35,6 +35,10 @@ namespace PlanetHarvest.Core
         public string text;
         /// <summary>"hello": the guest's save version (<see cref="ExpeditionSnapshot.CurrentVersion"/>); "reject": the host's.</summary>
         public int version;
+        /// <summary>"world": the seat the host gave this guest (1–3, <see cref="CrewRoster"/>).</summary>
+        public int seat;
+        /// <summary>"hello": the guest's id (Steam id as text, empty on LAN) and display name.</summary>
+        public string id, name;
         public ExpeditionSnapshot state;
         /// <summary>
         /// "cut": planet-local cells of the use beyond contact and start, at most <see cref="AlienToolRules.ShotPoints"/>:
@@ -70,34 +74,36 @@ namespace PlanetHarvest.Core
 
         /// <summary>Seconds the host keeps a refused guest connected so the "reject" packet arrives before it drops.</summary>
         public const float RejectSeconds = 1;
-        private float rejectDropAt = -1;
-        private string rejectMessage;
         public const int Port = 24781;
+        /// <summary>
+        /// Seconds a new link may take until its "hello" (host) or its world (guest). Links of a session that changes scene
+        /// (lobby → planet) get <see cref="SessionHandshakeSeconds"/>: the planet loads first on both sides.
+        /// </summary>
+        public const float HandshakeSeconds = 15, SessionHandshakeSeconds = 60;
         private EarthMining miner;
-        /// <summary>Crew transport (TCP for LAN and tests); never null after Initialize.</summary>
+        /// <summary>Crew transport (TCP for LAN and tests, Steam P2P for sessions); never null after Initialize.</summary>
         private ICrewTransport link;
-        /// <summary>Host: transport peer of the linked guest, -1 none.</summary>
-        private int guestPeer = -1;
-        private readonly HarvestInventory otherPack = new HarvestInventory(EarthMining.PackCapacity);
-        private readonly MiningTools otherTools = new MiningTools();
-        private ToolUpgrades otherUpgrades;
-        /// <summary>The partner's consumables (dynamite stock, blast level), kept by the host.</summary>
-        private readonly Consumables otherConsumables = new Consumables();
-        /// <summary>The partner's hotbar pins, kept by the host for its save ("hotbar_pin"; personal UI state, nothing booked).</summary>
-        private readonly HotbarPins otherPins = new HotbarPins();
-        private float nextGuestThrow;
-        /// <summary>Host: the guest's tool recharge, checked with the same rules as the host's own (small link slack).</summary>
-        private readonly ToolCooldowns guestCooldowns = new ToolCooldowns();
+        /// <summary>Seat book (host and solo): who holds which guest seat, present or away.</summary>
+        private readonly CrewRoster roster = new CrewRoster();
+        /// <summary>
+        /// Every other crew member by seat (index = seat). The host keeps guest seats 1–3 here (index 0 unused); a guest
+        /// keeps the host (0) and its fellow guests (its own seat unused).
+        /// </summary>
+        private readonly CrewMember[] members = new CrewMember[CrewRoster.MaxPlayers];
+        /// <summary>Host: open links that did not say "hello" yet (or were refused and wait for their drop).</summary>
+        private readonly List<PendingPeer> pendingPeers = new List<PendingPeer>(CrewRoster.MaxPlayers);
+        private readonly List<int> peerScratch = new List<int>(CrewRoster.MaxPlayers);
+
+        private sealed class PendingPeer
+        {
+            public int Peer;
+            public float Deadline, DropAt = -1;
+            public string Message;
+        }
+
         public const float GuestSlack = .05f;
-        /// <summary>Host: the guest's continuous cut, stepped with the host's own clock while "suck" intents arrive.</summary>
-        private readonly ContinuousCut guestCut = new ContinuousCut();
-        private float guestSuckUntil = -1;
-        /// <summary>Host: when the guest's charge began (host clock, -1 none) and the heat it started from.</summary>
-        private float guestChargeBegan = -1, guestHeatStart;
-        /// <summary>Seconds a continuous cut of the guest keeps running after the last "suck" intent.</summary>
+        /// <summary>Seconds a continuous cut of a guest keeps running after the last "suck" intent.</summary>
         public const float SuckTimeout = .3f;
-        /// <summary>Host: checked arc bends or multi grab marks of the guest's last "cut" (reused buffer).</summary>
-        private readonly Vector3Int[] guestPoints = new Vector3Int[AlienToolRules.ShotPoints];
         private readonly List<Vector3Int> pendingCells = new List<Vector3Int>();
         /// <summary>Updates with more mined cells than this send them as a chunk delta.</summary>
         public const int BulkCells = 256;
@@ -108,13 +114,17 @@ namespace PlanetHarvest.Core
         public const int ChunksPerTerrainPacket = 256;
         /// <summary>Diagnostics: bytes of the last join snapshot (terrain packets plus world packet).</summary>
         public long LastWorldBytes { get; private set; }
-        /// <summary>Host: revisions of build sites and salvage capsules the guest has; updates carry them only when changed.</summary>
+        /// <summary>
+        /// Host: revisions of build sites and salvage capsules the guests have; updates carry them only when changed. All
+        /// guests get every update, so one set of revisions serves them all; a join leaves it alone while other guests are
+        /// linked (the next update may repeat unchanged parts, which a guest applies as they are).
+        /// </summary>
         private int sentSites = -1, sentCapsules = -1;
-        /// <summary>Host: layout and content revisions of the buildings the guest has (updates carry them only when changed).</summary>
+        /// <summary>Host: layout and content revisions of the buildings the guests have (updates carry them only when changed).</summary>
         private int sentBuildings = -1, sentContent = -1;
-        /// <summary>Host: revision of the construction modules the guest has (updates carry them only after a change).</summary>
+        /// <summary>Host: revision of the construction modules the guests have (updates carry them only after a change).</summary>
         private int sentModules = -1;
-        /// <summary>Host: drone views of this tick and the list the guest has (updates carry drones only after a change).</summary>
+        /// <summary>Host: drone views of this tick and the list the guests have (updates carry drones only after a change).</summary>
         private readonly List<global::PlanetHarvest.Drones.DroneView> droneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
         private readonly List<global::PlanetHarvest.Drones.DroneView> sentDroneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
         /// <summary>Host: running drone list number; next time a moving drone may be resent (state changes go at once).</summary>
@@ -122,17 +132,10 @@ namespace PlanetHarvest.Core
         private float nextDroneMove;
         /// <summary>Seconds between two drone lists that only carry movement (the guest interpolates in between).</summary>
         public const float DroneMoveSeconds = .2f;
-        private Transform avatar;
         private Material suit;
         private Rigidbody body;
-        private Vector3 otherPosition;
-        private Quaternion otherRotation = Quaternion.identity;
-        private Station.CrewLocation otherLocation;
-        /// <summary>Teleport the host granted the guest; stale pose packets from before it are ignored until it lands.</summary>
-        private int grantedLocation = -1;
-        private float grantedUntil;
-        private DrillProfile otherProfile;
-        private float nextTick, nextGuestCut;
+        private float nextTick;
+        /// <summary>Guest: the host's world arrived (this machine plays in the host's expedition).</summary>
         private bool ready;
         private int epoch;
         private float handshakeDeadline;
@@ -140,20 +143,88 @@ namespace PlanetHarvest.Core
         private bool previousBackground;
         public bool IsGuest => priorSolo != null;
         public bool Hosting => link != null && link.Hosting;
-        public bool Paired => ready;
+        /// <summary>Linked with a crew: a guest got the host's world, or a host has at least one guest in its world.</summary>
+        public bool Paired => IsGuest ? ready : ReadyGuests > 0;
+        /// <summary>This machine's crew seat: 0 for host and solo, the seat the host gave for a guest.</summary>
+        public int LocalSeat { get; private set; }
         public string LinkStatus => UI.Localization.Text(IsGuest ? "crew.guest" : Hosting ? "crew.host" : "crew.solo");
         private string status = "crew.solo", statusArgument;
-        public long PartnerLoad => otherPack.Amount;
 
-        /// <summary>Host: the guest's pack and world position while the guest is on the planet (drift collector), else null.</summary>
-        internal HarvestInventory PartnerPackOnPlanet(out Vector3 world)
+        /// <summary>Host: guests in the world right now.</summary>
+        public int ReadyGuests
         {
-            world = otherPosition;
-            return !IsGuest && ready && otherLocation == Station.CrewLocation.Planet ? otherPack : null;
+            get
+            {
+                int count = 0;
+                for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++) if (members[seat] != null && members[seat].Ready) count++;
+                return count;
+            }
         }
 
-        /// <summary>Host: the guest's backpack uplink stage (its own skill set, Plan 3.2).</summary>
-        internal int PartnerUplinkLevel => otherUpgrades != null ? otherUpgrades.Skills.UplinkLevel : 0;
+        /// <summary>Crew members in the world right now, this machine included.</summary>
+        public int CrewCount
+        {
+            get
+            {
+                int count = 1;
+                for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+                    if (seat != LocalSeat && members[seat] != null && members[seat].Ready) count++;
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Material in every other crew member's backpack, also of members who are away (their packs stay in the
+        /// expedition; seats nobody holds are empty). HUD, menus.
+        /// </summary>
+        public long PartnerLoad
+        {
+            get
+            {
+                long sum = 0;
+                for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+                    if (seat != LocalSeat && members[seat] != null) sum += members[seat].Pack.Amount;
+                return sum;
+            }
+        }
+
+        /// <summary>Another seat (not this machine's) with a linked member, for crew lists.</summary>
+        public bool IsLinked(int seat) => seat != LocalSeat && (uint)seat < CrewRoster.MaxPlayers && members[seat] != null && members[seat].Ready;
+
+        /// <summary>Display name of a seat: the member's name, else "Crew n".</summary>
+        public string NameOf(int seat)
+        {
+            string name = seat == LocalSeat ? CrewIdentity.Name : (uint)seat < CrewRoster.MaxPlayers ? members[seat]?.Name : null;
+            return string.IsNullOrEmpty(name) ? UI.Localization.Format("crew.seatName", seat + 1) : name;
+        }
+
+        /// <summary>Names of the other linked crew members, comma separated (pause menu).</summary>
+        public string CrewNames()
+        {
+            var names = new System.Text.StringBuilder();
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                if (!IsLinked(seat)) continue;
+                if (names.Length > 0) names.Append(", ");
+                names.Append(NameOf(seat));
+            }
+            return names.ToString();
+        }
+
+        /// <summary>
+        /// Host: the pack and world position of the guest at <paramref name="seat"/> while it is linked and on the planet
+        /// (drift collector, uplink, workshop bay), else null.
+        /// </summary>
+        internal HarvestInventory PackOnPlanet(int seat, out Vector3 world)
+        {
+            world = default;
+            if (IsGuest || !CrewRoster.IsGuestSeat(seat)) return null;
+            var member = members[seat];
+            if (member == null || !member.Ready || member.Location != Station.CrewLocation.Planet) return null;
+            world = member.Position;
+            return member.Pack;
+        }
+
         /// <summary>Diagnostics for profiling: bytes this side has sent and received on the crew link.</summary>
         public long NetworkBytesSent => link.BytesSent;
         public long NetworkBytesReceived => link.BytesReceived;
@@ -200,15 +271,25 @@ namespace PlanetHarvest.Core
             // A world started during a test run never writes the real autosave, also after the run lifts the switch while
             // the scene still runs for a frame (only a test's own path override can write).
             startedSuspended = AutosaveSuspended;
-            otherUpgrades = new ToolUpgrades(miner.Equipment.UpgradeCatalog);
-            otherPack.Resize(otherUpgrades.Capacity);
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat] = new CrewMember(seat, miner.Equipment.UpgradeCatalog);
+                PlaceAtSpawn(member);
+            }
+            roster.SetHost(CrewIdentity.Id, CrewIdentity.Name);
             body = GetComponent<Rigidbody>();
-            Vector3 spawn = miner.Planet.SpawnPosition();
-            otherPosition = spawn + miner.Planet.transform.right * 2;
-            otherRotation = Quaternion.FromToRotation(Vector3.up, (spawn - miner.Planet.transform.position).normalized);
             Attach(new TcpCrewTransport());
             miner.Planet.CellMined += TrackEdit;
             previousBackground = Application.runInBackground;
+        }
+
+        /// <summary>A fresh member's pose: beside the spawn point, one step further per seat.</summary>
+        private void PlaceAtSpawn(CrewMember member)
+        {
+            Vector3 spawn = miner.Planet.SpawnPosition();
+            member.Position = spawn + miner.Planet.transform.right * (2 * Mathf.Max(1, member.Seat));
+            member.Rotation = Quaternion.FromToRotation(Vector3.up, (spawn - miner.Planet.transform.position).normalized);
+            member.Location = Station.CrewLocation.Planet;
         }
 
         private void Start()
@@ -223,7 +304,7 @@ namespace PlanetHarvest.Core
 
         private void TrackEdit(Vector3Int cell)
         {
-            if (ready && link.Hosting) pendingCells.Add(cell);
+            if (link.Hosting && ReadyGuests > 0) pendingCells.Add(cell);
         }
 
         public void Host()
@@ -245,27 +326,35 @@ namespace PlanetHarvest.Core
             if (Hosting || IsGuest || string.IsNullOrWhiteSpace(address)) return;
             try
             {
-                priorSolo = Capture(true);
+                BecomeGuest();
                 var tcp = new TcpCrewTransport();
                 Attach(tcp);
                 tcp.Join(address.Trim(), Port, Time.unscaledTime);
-                Application.runInBackground = true;
-                miner.Elevator.Replica = true;
-                miner.Beams.Replica = true;
-                miner.Fleet.Replica = true;
-                miner.Precision.Replica = true;
-                miner.Sweepers.Replica = true;
-                // The bay already counts a guest session as replica (Crew.IsGuest); the flag makes it explicit.
-                miner.Vehicles.Replica = true;
                 Status = "crew.connecting";
             }
             catch (Exception e) { StopSession(); SetFailure("crew.joinFailed", e, LoadErrorText.Context.Network); }
+        }
+
+        /// <summary>Keeps the solo world for the way back and turns the shared systems into replicas of the host.</summary>
+        private void BecomeGuest()
+        {
+            priorSolo = Capture(true);
+            Application.runInBackground = true;
+            miner.Elevator.Replica = true;
+            miner.Beams.Replica = true;
+            miner.Fleet.Replica = true;
+            miner.Precision.Replica = true;
+            miner.Sweepers.Replica = true;
+            // The bay already counts a guest session as replica (Crew.IsGuest); the flag makes it explicit.
+            miner.Vehicles.Replica = true;
         }
 
         public void StopSession()
         {
             link.Dispose();
             if (priorSolo != null) RestoreSolo();
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++) Leave(members[seat]);
+            pendingPeers.Clear();
             Application.runInBackground = previousBackground;
             Status = "crew.solo";
         }
@@ -274,6 +363,8 @@ namespace PlanetHarvest.Core
         {
             var saved = priorSolo;
             priorSolo = null;
+            ready = false;
+            LocalSeat = CrewRoster.HostSeat;
             miner.Elevator.Replica = false;
             miner.Beams.Replica = false;
             miner.Fleet.Replica = false;
@@ -281,6 +372,7 @@ namespace PlanetHarvest.Core
             miner.Sweepers.Replica = false;
             miner.Hub.Replica = false;
             miner.Vehicles.Replica = false;
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++) Leave(members[seat]);
             Apply(saved, true, false);
         }
 
@@ -292,10 +384,10 @@ namespace PlanetHarvest.Core
                 link.PeerOpened -= OnOpen;
                 link.PeerClosed -= OnClose;
                 link.Received -= OnPacket;
-                link.Dispose();
+                if (link != transport) link.Dispose();
             }
             link = transport;
-            guestPeer = -1;
+            pendingPeers.Clear();
             link.PeerOpened += OnOpen;
             link.PeerClosed += OnClose;
             link.Received += OnPacket;
@@ -305,70 +397,146 @@ namespace PlanetHarvest.Core
         {
             if (link.Hosting)
             {
-                // Etappe 1 keeps one guest: a second connection is closed at once.
-                if (guestPeer >= 0) { link.DropPeer(peer); return; }
-                guestPeer = peer;
+                // The new link has no seat until its "hello" names it (id, name, version, world).
+                AddPending(peer, HandshakeSeconds);
+                return;
             }
+            GreetHost(HandshakeSeconds);
+        }
+
+        private void AddPending(int peer, float seconds)
+        {
+            foreach (var waiting in pendingPeers) if (waiting.Peer == peer) return;
+            pendingPeers.Add(new PendingPeer { Peer = peer, Deadline = Time.unscaledTime + seconds });
+        }
+
+        /// <summary>Guest: the link to the host is open; ask for the world with this build's version and identity.</summary>
+        private void GreetHost(float seconds)
+        {
             ready = false;
-            rejectDropAt = -1;
-            sentSites = sentCapsules = -1;
-            sentBuildings = sentContent = -1;
-            sentModules = -1;
-            sentDroneViews.Clear();
-            nextDroneMove = 0;
-            handshakeDeadline = Time.unscaledTime + 15;
-            if (link.Joined)
-                Send(new CrewPacket { kind = "hello", world = miner.Planet.WorldKey, version = ExpeditionSnapshot.CurrentVersion });
+            handshakeDeadline = Time.unscaledTime + seconds;
+            Send(new CrewPacket
+            {
+                kind = "hello", world = miner.Planet.WorldKey, version = ExpeditionSnapshot.CurrentVersion,
+                id = CrewIdentity.Id, name = CrewIdentity.Name
+            });
         }
 
         private void OnClose(int peer)
         {
-            if (link.Hosting)
+            if (!IsGuest)
             {
-                if (peer != guestPeer) return;
-                guestPeer = -1;
+                // Host (or a host that is just stopping): a guest's link ended.
+                RemovePending(peer);
+                var member = MemberOfPeer(peer);
+                if (member == null) return;
+                bool wasLinked = member.Ready;
+                Leave(member);
+                if (wasLinked) SaveAutomatically();
+                if (!Hosting) return;
+                if (ReadyGuests > 0) SetStatus("crew.hostCrew", CrewCount);
+                else Status = "crew.rejoin";
+                return;
             }
-            bool wasHost = ready && priorSolo == null;
-            if (wasHost) SaveAutomatically();
+            // Guest: the host left (or this machine is back to its own world).
             ready = false;
-            rejectDropAt = -1;
             pendingCells.Clear();
-            // The guest's pack left (or this machine is back to its own world): no uplink time carries over.
+            // No uplink time carries over into the solo world.
             miner.ResetUplinks();
-            if (avatar) avatar.gameObject.SetActive(false);
             if (priorSolo != null) RestoreSolo();
-            if (!Hosting) Application.runInBackground = previousBackground;
-            Status = Hosting ? "crew.rejoin" : "crew.lost";
+            Application.runInBackground = previousBackground;
+            Status = "crew.lost";
+        }
+
+        private CrewMember MemberOfPeer(int peer)
+        {
+            if (peer < 0) return null;
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat] != null && members[seat].Peer == peer) return members[seat];
+            return null;
+        }
+
+        private void RemovePending(int peer)
+        {
+            for (int i = pendingPeers.Count - 1; i >= 0; i--) if (pendingPeers[i].Peer == peer) pendingPeers.RemoveAt(i);
         }
 
         /// <summary>
-        /// Sends a full world: the mined cells as chunk-group packets of the same epoch, then the world packet with
-        /// everything else (save version 9 layout, terrain left out).
+        /// A member leaves this world: off its vehicle, holds and recharges end, its avatar hides. On the host its seat
+        /// stays held with backpack and tools (saved, counted in the balance) until it returns.
         /// </summary>
-        private void SendWorld(ExpeditionSnapshot state)
+        private void Leave(CrewMember member)
+        {
+            if (member == null) return;
+            bool host = !IsGuest && CrewRoster.IsGuestSeat(member.Seat);
+            if (host && member.Ready && miner.Vehicles && miner.Vehicles.RiddenBy(member.Seat) != null)
+                miner.Vehicles.Dismount(member.Seat, member.Position, member.Rotation);
+            if (host) roster.Release(member.Seat);
+            member.Ready = false;
+            member.Peer = -1;
+            member.ResetActions();
+            if (member.Avatar) member.Avatar.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Host: seats a guest that said a valid "hello" (<see cref="CrewRoster.Claim"/>): its own seat back, a seat
+        /// without id, or a fresh seat with starter equipment. False when the crew is full.
+        /// </summary>
+        private CrewMember Seat(int peer, string id, string name)
+        {
+            int seat = roster.Claim(id, name, out var claim);
+            if (seat < 0) return null;
+            var member = members[seat];
+            if (claim == SeatClaim.Fresh)
+            {
+                member.ResetToStarter(miner.Equipment.UpgradeCatalog);
+                PlaceAtSpawn(member);
+            }
+            member.Id = roster.IdOf(seat);
+            member.Name = roster.NameOf(seat);
+            member.Peer = peer;
+            member.Ready = true;
+            member.ResetActions();
+            return member;
+        }
+
+        /// <summary>
+        /// Sends a full world to one member: the mined cells as chunk-group packets of a new epoch, then the world packet
+        /// with everything else (save version 9 layout, terrain left out) and the member's seat.
+        /// </summary>
+        private void SendWorld(CrewMember member, ExpeditionSnapshot state)
         {
             int next = ++epoch;
+            member.Epoch = next;
             var parts = ChunkDeltaCodec.EncodeParts(miner.Planet.Data.CellsPerChunk, miner.Planet.Data.Removed, ChunksPerTerrainPacket);
             long bytes = 0;
             foreach (var part in parts)
             {
                 var packet = new CrewPacket { kind = "terrain", epoch = next, text = Convert.ToBase64String(part) };
                 bytes += packet.text.Length;
-                Send(packet);
+                SendTo(member, packet);
             }
             state.terrain = null;
             state.terrainParts = parts.Count;
-            // The world carries every site and capsule; updates send them again only after a change.
-            sentSites = miner.Sites != null ? miner.Sites.Revision : -1;
-            sentCapsules = miner.Capsules.Revision;
-            sentBuildings = miner.Buildings.Ledger.Revision;
-            sentContent = miner.Buildings.Ledger.ContentRevision;
-            sentModules = miner.Modules ? miner.Modules.Revision : -1;
-            var world = new CrewPacket { kind = "world", epoch = next, state = state };
-            AttachDrones(world, true);
-            bytes += JsonUtility.ToJson(world).Length;
+            // The world carries every site and capsule. With nobody else linked, updates send them again only after a
+            // change; guests already linked keep the shared revisions (they have not seen every change yet).
+            bool alone = true;
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat] != member && members[seat].Ready) alone = false;
+            if (alone)
+            {
+                sentSites = miner.Sites != null ? miner.Sites.Revision : -1;
+                sentCapsules = miner.Capsules.Revision;
+                sentBuildings = miner.Buildings.Ledger.Revision;
+                sentContent = miner.Buildings.Ledger.ContentRevision;
+                sentModules = miner.Modules ? miner.Modules.Revision : -1;
+            }
+            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat };
+            AttachDrones(world, true, alone);
+            string json = JsonUtility.ToJson(world);
+            bytes += json.Length;
             LastWorldBytes = bytes;
-            Send(world);
+            link.Send(member.Peer, json);
         }
 
         private ExpeditionSnapshot Capture(bool full)
@@ -396,6 +564,12 @@ namespace PlanetHarvest.Core
                 sentContent = ledger.ContentRevision;
                 if (parts != null) sentModules = parts.Revision;
             }
+            var host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
+                miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location, miner.Equipment.Consumables, miner.Equipment.Pins);
+            host.seat = CrewRoster.HostSeat;
+            host.id = CrewIdentity.Id;
+            host.name = CrewIdentity.Name;
+            host.online = true;
             return new ExpeditionSnapshot
             {
                 sites = sitesChanged && miner.Sites != null ? miner.Sites.Capture() : Array.Empty<Planets.Placement.BuildSiteSnapshot>(),
@@ -416,11 +590,9 @@ namespace PlanetHarvest.Core
                 terrain = full ? Convert.ToBase64String(miner.Planet.Data.EncodeRemoved())
                     : pendingCells.Count > BulkCells
                         ? Convert.ToBase64String(ChunkDeltaCodec.Encode(miner.Planet.Data.CellsPerChunk, pendingCells)) : null,
-                host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
-                    miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location, miner.Equipment.Consumables,
-                    miner.Equipment.Pins),
-                guest = WithLocation(MinerSnapshot.Capture(otherPack, otherTools, otherUpgrades, otherPosition, otherRotation, otherProfile),
-                    otherLocation, otherConsumables, otherPins),
+                host = host,
+                // Version 23: every held guest seat, also of members who are away (their packs stay in the balance).
+                guests = CaptureGuests(),
                 stationPhase = miner.Hub.Phase,
                 // Mid-sink saves and joins use the target depth (loading lands there directly), saves during the warning
                 // the current depth: the anchor pillar is not released yet (B-10).
@@ -437,12 +609,34 @@ namespace PlanetHarvest.Core
             };
         }
 
+        /// <summary>Host and solo: the held guest seats in ascending order.</summary>
+        private MinerSnapshot[] CaptureGuests()
+        {
+            int count = roster.HeldGuests;
+            if (count == 0) return Array.Empty<MinerSnapshot>();
+            var list = new MinerSnapshot[count];
+            int index = 0;
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                if (!roster.IsHeld(seat)) continue;
+                var member = members[seat];
+                var state = WithLocation(MinerSnapshot.Capture(member.Pack, member.Tools, member.Upgrades, member.Position,
+                    member.Rotation, member.Profile), member.Location, member.Consumables, member.Pins);
+                state.seat = seat;
+                state.id = roster.IdOf(seat);
+                state.name = roster.NameOf(seat);
+                state.online = member.Ready;
+                list[index++] = state;
+            }
+            return list;
+        }
+
         /// <summary>
-        /// Host: puts the drone views into a packet when they changed since the last list the guest got (a state, target,
+        /// Host: puts the drone views into a packet when they changed since the last list the guests got (a state, target,
         /// count or hangar change goes at once; pure movement at most every <see cref="DroneMoveSeconds"/>). A world
-        /// packet always carries them.
+        /// packet always carries them; it only moves the shared baseline when <paramref name="track"/> (nobody else linked).
         /// </summary>
-        private void AttachDrones(CrewPacket packet, bool always)
+        private void AttachDrones(CrewPacket packet, bool always, bool track = true)
         {
             if (!miner.Drones) return;
             miner.Drones.CaptureViews(droneViews);
@@ -458,9 +652,12 @@ namespace PlanetHarvest.Core
                 else if ((now.position - sent.position).sqrMagnitude > .0025f) moved = true;
             }
             if (!changed && !(moved && Time.unscaledTime >= nextDroneMove)) return;
-            nextDroneMove = Time.unscaledTime + DroneMoveSeconds;
-            sentDroneViews.Clear();
-            sentDroneViews.AddRange(droneViews);
+            if (track)
+            {
+                nextDroneMove = Time.unscaledTime + DroneMoveSeconds;
+                sentDroneViews.Clear();
+                sentDroneViews.AddRange(droneViews);
+            }
             packet.drones = droneViews.ToArray();
             if (++droneFrame <= 0) droneFrame = 1;
             packet.droneFrame = droneFrame;
@@ -485,37 +682,28 @@ namespace PlanetHarvest.Core
                 (state.sites == null || state.sites.Length == 0))
                 state.knownSites = miner.Sites.Capture();
             state.Validate(miner.Planet, miner.Rules, full);
+            var local = guest ? state.GuestAt(LocalSeat) : state.host;
+            if (local == null) throw new InvalidDataException("Crewplatz fehlt.");
             // B-12: a full state replaces the world; nothing of the old one may keep running into it.
             if (full) miner.CancelTransientWork();
             var cells = state.Cells(miner.Planet);
             if (full || cells.Length > 0) miner.Planet.ApplyCells(cells, full);
-            var local = guest ? state.guest : state.host;
-            var remote = guest ? state.host : state.guest;
             local.Apply(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades);
-            remote.Apply(otherPack, otherTools, otherUpgrades);
             miner.Equipment.Consumables.Restore(local.consumables);
-            otherConsumables.Restore(remote.consumables);
-            // Hotbar pins (version 19) are personal: a full state (load, join, back to solo) sets both players' pins; an
+            // Hotbar pins (version 19) are personal: a full state (load, join, back to solo) sets every player's pins; an
             // update leaves them alone (a guest applies its own changes at once, the host only keeps a copy for its save).
-            if (full)
-            {
-                miner.Equipment.Pins.Restore(local.hotbarPins);
-                otherPins.Restore(remote.hotbarPins);
-            }
-            otherPosition = remote.position;
-            otherRotation = remote.rotation;
-            otherProfile = remote.profile;
-            otherLocation = (Station.CrewLocation)remote.location;
+            if (full) miner.Equipment.Pins.Restore(local.hotbarPins);
+            if (guest) ApplyCrewView(state, full);
+            else if (full) ApplyCrew(state);
             if (guest) { miner.Hub.Replica = true; miner.Hub.FollowPhase(state.stationPhase); if (full) miner.Hub.Snap(); }
             else if (full) miner.Hub.SetPhase(state.stationPhase);
             miner.Elevator.Freight.Restore(state.freight);
             if (full) miner.Elevator.SnapContainers();
             if (full || guest) miner.Elevator.RestorePlatform(state.platformDrop, full);
             if (full && state.developer) DeveloperMode.Tainted = true;
-            // Ore compartment: MinerSnapshot.Apply grows an over-full pack to its contents; both packs return to their base
-            // capacity plus reserve (never below the contents, no material is touched).
+            // Ore compartment: MinerSnapshot.Apply grows an over-full pack to its contents; it returns to its base capacity
+            // plus reserve (never below the contents, no material is touched).
             miner.RefreshPack();
-            otherPack.Fit(otherUpgrades.Capacity, otherUpgrades.Skills.OreCompartmentShare);
             // Finished expeditions load (or join) without replaying the cutscene; updates leave it to the "finale" packet.
             if (full) miner.RestoreFinale(state.finaleDone);
             if (full) miner.RestorePlayTime(state.playSeconds);
@@ -559,16 +747,7 @@ namespace PlanetHarvest.Core
             // Tools, consumables and pins of a full state show on the fixed hotbar at once (not one frame later).
             if (full) miner.ComposeHotbar();
             miner.Equipment.Refresh(miner.Inventory);
-            if (full)
-            {
-                // A loaded world starts without running tool holds or recharges of the partner.
-                guestCooldowns.Reset();
-                guestCut.Release();
-                guestSuckUntil = -1;
-                guestChargeBegan = -1;
-                guestHeatStart = 0;
-                miner.ResetUplinks();
-            }
+            if (full) miner.ResetUplinks();
             // Save version 16 → 17 (host and solo): the refund of the old tool levels and boni is shown once; 17 → 18 adds
             // the workshop grant of saves with two contracts (one toast for both).
             if (full && !guest && (state.migrationRefund > 0 || state.migrationGrant > 0))
@@ -577,7 +756,68 @@ namespace PlanetHarvest.Core
                 string grant = state.migrationGrant > 0 ? UI.Localization.Format("save.migratedGrant", state.migrationGrant) : null;
                 miner.Notify(refund != null && grant != null ? refund + "  ·  " + grant : refund ?? grant);
             }
-            if (ready) ShowPartner();
+            RefreshAvatars();
+        }
+
+        /// <summary>
+        /// Host and solo, full state: the saved crew seats and their members. Seats the save does not hold start fresh
+        /// (empty pack, starter equipment); nobody is linked afterwards (<see cref="Load(string)"/> seats linked guests again).
+        /// </summary>
+        private void ApplyCrew(ExpeditionSnapshot state)
+        {
+            roster.Clear();
+            roster.SetHost(CrewIdentity.Id, CrewIdentity.Name);
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat];
+                Leave(member);
+                var saved = state.GuestAt(seat);
+                if (saved == null)
+                {
+                    member.ResetToStarter(miner.Equipment.UpgradeCatalog);
+                    PlaceAtSpawn(member);
+                    member.Id = member.Name = string.Empty;
+                    continue;
+                }
+                roster.Restore(seat, saved.id, saved.name);
+                ApplyMember(member, saved, true);
+            }
+        }
+
+        /// <summary>Guest: the host and the fellow guests as the host sees them (packs, poses, who is linked).</summary>
+        private void ApplyCrewView(ExpeditionSnapshot state, bool full)
+        {
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                if (seat == LocalSeat) continue;
+                var member = members[seat];
+                var shown = seat == CrewRoster.HostSeat ? state.host : state.GuestAt(seat);
+                if (shown == null)
+                {
+                    member.Ready = false;
+                    member.Pack.Empty();
+                    if (member.Avatar) member.Avatar.gameObject.SetActive(false);
+                    continue;
+                }
+                ApplyMember(member, shown, full);
+                member.Ready = seat == CrewRoster.HostSeat || shown.online;
+            }
+        }
+
+        private static void ApplyMember(CrewMember member, MinerSnapshot saved, bool full)
+        {
+            saved.Apply(member.Pack, member.Tools, member.Upgrades);
+            member.Consumables.Restore(saved.consumables);
+            if (full) member.Pins.Restore(saved.hotbarPins);
+            member.Position = saved.position;
+            member.Rotation = saved.rotation;
+            member.Profile = saved.profile;
+            member.Location = (Station.CrewLocation)saved.location;
+            member.Id = saved.id ?? string.Empty;
+            member.Name = saved.name ?? string.Empty;
+            // Ore compartment of the member's pack: back to its base capacity plus reserve (no material is touched).
+            member.Pack.Fit(member.Upgrades.Capacity, member.Upgrades.Skills.OreCompartmentShare);
+            if (full) member.ResetActions();
         }
 
         public void Save() => Save(SavePath);
@@ -632,9 +872,10 @@ namespace PlanetHarvest.Core
             if (seenContracts >= 0 && contracts > seenContracts) Autosave.ContractCompleted();
             seenContracts = contracts;
             if (AutosaveBlockedByTests) return;
+            bool handshake = IsGuest ? link.PeerCount > 0 && !ready : pendingPeers.Count > 0;
             bool blocked = AutosavePolicy.Blocked(IsGuest, miner.Elevator.PlatformAlarm,
                 miner.Finale && miner.Finale.Playing,
-                miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || (link.PeerCount > 0 && !ready),
+                miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || handshake,
                 Mining.DynamiteCharge.ActiveCount > 0 || Mining.SingularityCharge.ActiveCount > 0);
             if (!Autosave.Tick(Time.deltaTime, blocked)) return;
             SaveAutomatically();
@@ -649,7 +890,7 @@ namespace PlanetHarvest.Core
                 var state = Capture(true);
                 // B-12: sticks still burning left the stock at the throw; the save keeps them in the thrower's stock.
                 AddPendingSticks(state.host, miner.Inventory);
-                AddPendingSticks(state.guest, otherPack);
+                foreach (var saved in state.guests) AddPendingSticks(saved, members[saved.seat].Pack);
                 state.Validate(miner.Planet, miner.Rules, true);
                 ExpeditionSnapshot.Write(path, state);
                 Status = "crew.saved";
@@ -675,11 +916,23 @@ namespace PlanetHarvest.Core
             try
             {
                 var state = ExpeditionSnapshot.Read(path);
+                // Guests linked right now stay linked: they are seated again in the loaded crew (by id) and get its world.
+                var linked = new List<(int peer, string id, string name)>();
+                for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                    if (members[seat].Ready) linked.Add((members[seat].Peer, members[seat].Id, members[seat].Name));
                 Apply(state, true, false);
                 pendingCells.Clear();
                 Autosave.Restart();
                 seenContracts = -1;
-                if (ready) SendWorld(Capture(true));
+                foreach (var (peer, id, name) in linked)
+                    if (Seat(peer, id, name) == null) Refuse(peer, "crew.full", null);
+                if (ReadyGuests > 0)
+                {
+                    var world = Capture(true);
+                    for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                        if (members[seat].Ready) SendWorld(members[seat], world);
+                }
+                RefreshAvatars();
                 Status = "crew.loaded";
             }
             catch (Exception e) { SetFailure("crew.loadFailed", e, LoadErrorText.Context.Load); }
@@ -904,17 +1157,42 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
-        /// <summary>Host → guest: a notice (localization key) for the guest only; ignored without a linked guest.</summary>
-        internal void NoticeGuest(string key, object argument = null)
+        /// <summary>Host → every linked guest: a notice (localization key); ignored without guests.</summary>
+        internal void NoticeGuests(string key, object argument = null)
         {
-            if (ready && link.Hosting) Notice(key, argument);
+            if (!link.Hosting || ReadyGuests == 0) return;
+            SendToLinked(NoticePacket(key, argument));
         }
 
-        private void Notice(string key, object argument = null) => Send(new CrewPacket
+        /// <summary>
+        /// Host → the crew member at <paramref name="seat"/>: a notice (localization key, arguments joined by '|'). The
+        /// local player is told by the caller (EarthMining.NoticeTo); unlinked seats get nothing.
+        /// </summary>
+        internal void NoticeTo(int seat, string key, object argument = null)
         {
-            kind = "notice", epoch = epoch, world = key,
+            if (!link.Hosting || !CrewRoster.IsGuestSeat(seat) || !members[seat].Ready) return;
+            Notice(members[seat], key, argument);
+        }
+
+        /// <summary>Host → the linked guest whose backpack is <paramref name="pack"/> (thrown charges report by pack).</summary>
+        internal void NoticePack(HarvestInventory pack, string key, object argument = null)
+        {
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat].Pack == pack) { NoticeTo(seat, key, argument); return; }
+        }
+
+        private static CrewPacket NoticePacket(string key, object argument) => new CrewPacket
+        {
+            kind = "notice", world = key,
             text = argument is float f ? f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : argument?.ToString() ?? string.Empty
-        });
+        };
+
+        private void Notice(CrewMember member, string key, object argument = null)
+        {
+            var packet = NoticePacket(key, argument);
+            packet.epoch = member.Epoch;
+            SendTo(member, packet);
+        }
 
         /// <summary>
         /// Guest: text of a host notice. Several arguments travel joined by '|' (EarthMining.NoticeTo, vehicle stages);
@@ -933,30 +1211,31 @@ namespace PlanetHarvest.Core
             catch (FormatException) { return UI.Localization.Text(key); }
         }
 
-        /// <summary>Host → guest: an already composed message (unload result) shown as a toast.</summary>
-        private void SendText(string message) => Send(new CrewPacket { kind = "notice", epoch = epoch, world = "msg.raw", text = message });
+        /// <summary>Host → one guest: an already composed message (unload result) shown as a toast.</summary>
+        private void SendText(CrewMember member, string message) =>
+            SendTo(member, new CrewPacket { kind = "notice", epoch = member.Epoch, world = "msg.raw", text = message });
 
-        /// <summary>Host → guest: the finale starts (the guest plays the same cutscene; saves carry finaleDone).</summary>
+        /// <summary>Host → guests: the finale starts (the guests play the same cutscene; saves carry finaleDone).</summary>
         public void AnnounceFinale()
         {
-            if (ready && link.Hosting) Send(new CrewPacket { kind = "finale", epoch = epoch });
+            if (link.Hosting && ReadyGuests > 0) SendToLinked(new CrewPacket { kind = "finale" });
         }
 
         /// <summary>
-        /// Host → guest: a thrown dynamite charge (world launch point, velocity, blast radius). The guest flies a visual
+        /// Host → guests: a thrown dynamite charge (world launch point, velocity, blast radius). The guests fly a visual
         /// replica; the crater itself arrives with the mined cells of the next updates.
         /// </summary>
         internal void ShowCharge(Vector3 origin, Vector3 velocity, float radius)
         {
-            if (!ready || !link.Hosting) return;
-            Send(new CrewPacket { kind = "charge", epoch = epoch, position = origin, forward = velocity, yaw = radius });
+            if (!link.Hosting || ReadyGuests == 0) return;
+            SendToLinked(new CrewPacket { kind = "charge", position = origin, forward = velocity, yaw = radius });
         }
 
-        /// <summary>Host → guest: a thrown micro singularity (visual replica; the crater arrives as mined cells).</summary>
+        /// <summary>Host → guests: a thrown micro singularity (visual replica; the crater arrives as mined cells).</summary>
         internal void ShowSingularity(Vector3 origin, Vector3 velocity, float radius)
         {
-            if (!ready || !link.Hosting) return;
-            Send(new CrewPacket { kind = "singularity", epoch = epoch, position = origin, forward = velocity, yaw = radius });
+            if (!link.Hosting || ReadyGuests == 0) return;
+            SendToLinked(new CrewPacket { kind = "singularity", position = origin, forward = velocity, yaw = radius });
         }
 
         private CrewPacket Pose(string kind, int choice = 0) => new CrewPacket
@@ -966,7 +1245,38 @@ namespace PlanetHarvest.Core
             forward = miner.View.transform.forward, eye = miner.View.transform.position, choice = choice
         };
 
-        private void Send(CrewPacket packet) => link.Send(link.Hosting ? guestPeer : CrewPeers.HostPeer, JsonUtility.ToJson(packet));
+        /// <summary>Guest → host.</summary>
+        private void Send(CrewPacket packet) => link.Send(CrewPeers.HostPeer, JsonUtility.ToJson(packet));
+
+        /// <summary>Host → one linked guest.</summary>
+        private void SendTo(CrewMember member, CrewPacket packet)
+        {
+            if (member != null && member.Peer >= 0) link.Send(member.Peer, JsonUtility.ToJson(packet));
+        }
+
+        /// <summary>Host → every linked guest (serialized once; guests still in their handshake get nothing).</summary>
+        private void SendToLinked(CrewPacket packet)
+        {
+            string json = JsonUtility.ToJson(packet);
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat].Ready && members[seat].Peer >= 0) link.Send(members[seat].Peer, json);
+        }
+
+        /// <summary>
+        /// Host: refuses a link with a reason the guest shows (localization key; the version mismatch names both versions)
+        /// and drops it <see cref="RejectSeconds"/> later, so the "reject" packet arrives first.
+        /// </summary>
+        private void Refuse(int peer, string key, string message)
+        {
+            link.Send(peer, JsonUtility.ToJson(new CrewPacket { kind = "reject", world = key, version = ExpeditionSnapshot.CurrentVersion }));
+            RemovePending(peer);
+            pendingPeers.Add(new PendingPeer
+            {
+                Peer = peer, Deadline = float.MaxValue, DropAt = Time.unscaledTime + RejectSeconds,
+                Message = message ?? UI.Localization.Text(key)
+            });
+            miner.Notify(message ?? UI.Localization.Text(key));
+        }
 
         private void Update()
         {
@@ -977,177 +1287,240 @@ namespace PlanetHarvest.Core
             try
             {
                 link.Tick(Time.unscaledTime);
-                if (rejectDropAt >= 0 && Time.unscaledTime >= rejectDropAt)
-                {
-                    // Host: the refused guest had time to read the "reject" packet.
-                    rejectDropAt = -1;
-                    link.DropPeer(guestPeer);
-                    SetStatus("crew.interrupted", rejectMessage);
-                    return;
-                }
-                if (link.PeerCount > 0 && !ready && Time.unscaledTime > handshakeDeadline) throw new IOException("Keine Antwort der Crew.");
-                if (ready && link.Hosting) StepGuestCut();
-                if (!ready || Time.unscaledTime < nextTick) return;
-                nextTick = Time.unscaledTime + .1f;
-                if (link.Hosting)
-                {
-                    // Discovery unlock for the guest's backpack too (host decides, replicas follow).
-                    miner.Elevator.Freight.Unlocks.Discover(otherPack);
-                    var update = new CrewPacket { kind = "update", state = Capture(false) };
-                    AttachDrones(update, false);
-                    Send(update);
-                    pendingCells.Clear();
-                }
-                else Send(Pose("pose"));
+                if (link.Hosting) TickHost();
+                else TickGuest();
             }
             catch (Exception e)
             {
-                link.DropPeer(link.Hosting ? guestPeer : CrewPeers.HostPeer);
+                if (IsGuest) link.DropPeer(CrewPeers.HostPeer);
                 SetFailure("crew.interrupted", e, LoadErrorText.Context.Network);
             }
         }
 
-        private Vector3 guestEye, guestForward;
+        private void TickHost()
+        {
+            float now = Time.unscaledTime;
+            for (int i = pendingPeers.Count - 1; i >= 0; i--)
+            {
+                var waiting = pendingPeers[i];
+                if (waiting.DropAt >= 0 && now >= waiting.DropAt)
+                {
+                    // The refused guest had time to read the "reject" packet.
+                    pendingPeers.RemoveAt(i);
+                    link.DropPeer(waiting.Peer);
+                    if (ReadyGuests == 0) SetStatus("crew.interrupted", waiting.Message);
+                }
+                else if (waiting.DropAt < 0 && now > waiting.Deadline)
+                {
+                    pendingPeers.RemoveAt(i);
+                    Debug.LogWarning($"[Crew] peer {waiting.Peer} sent no hello in time.");
+                    link.DropPeer(waiting.Peer);
+                }
+            }
+            if (ReadyGuests == 0) return;
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat].Ready) StepMemberCut(members[seat]);
+            if (now < nextTick) return;
+            nextTick = now + .1f;
+            // Discovery unlock for the guests' backpacks too (host decides, replicas follow).
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat].Ready) miner.Elevator.Freight.Unlocks.Discover(members[seat].Pack);
+            var update = new CrewPacket { kind = "update", state = Capture(false) };
+            AttachDrones(update, false);
+            SendToLinked(update);
+            pendingCells.Clear();
+        }
+
+        private void TickGuest()
+        {
+            if (link.PeerCount > 0 && !ready && Time.unscaledTime > handshakeDeadline) throw new IOException("Keine Antwort der Crew.");
+            if (!ready || Time.unscaledTime < nextTick) return;
+            nextTick = Time.unscaledTime + .1f;
+            Send(Pose("pose"));
+        }
 
         /// <summary>
-        /// Host: one frame of the guest's suction trunk or twin rotor with the host's own clock and the same call as the
+        /// Host: one frame of a guest's suction trunk or twin rotor with the host's own clock and the same call as the
         /// host's own cut. Stops <see cref="SuckTimeout"/> after the last "suck" intent (the budget drops then).
         /// </summary>
-        private void StepGuestCut()
+        private void StepMemberCut(CrewMember m)
         {
-            if (guestSuckUntil < 0) return;
-            var tool = otherTools.Active;
-            if (Time.unscaledTime > guestSuckUntil || otherLocation != Station.CrewLocation.Planet || miner.Vehicles.RiddenBy(1) != null ||
+            if (m.SuckUntil < 0) return;
+            var tool = m.Tools.Active;
+            if (Time.unscaledTime > m.SuckUntil || m.Location != Station.CrewLocation.Planet || miner.Vehicles.RiddenBy(m.Seat) != null ||
                 HandToolCatalog.Input(tool) != ToolInput.Continuous)
             {
-                guestCut.Release();
-                guestSuckUntil = -1;
+                m.Cut.Release();
+                m.SuckUntil = -1;
                 return;
             }
-            var values = HandToolCatalog.Stage(tool, otherTools.Level(tool));
-            bool has = Physics.Raycast(guestEye, guestForward, out var hit, values.Reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore) &&
+            var values = HandToolCatalog.Stage(tool, m.Tools.Level(tool));
+            bool has = Physics.Raycast(m.Eye, m.Forward, out var hit, values.Reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore) &&
                 hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet;
             var cell = has ? miner.Planet.CellAt(hit) : default;
-            Vector3 up = Planets.RadialGravity.Up(otherPosition, miner.Planet.transform.position);
-            miner.StepContinuous(guestCut, otherPack, otherTools, otherProfile, guestEye, guestForward, otherPosition - up * 1.1f,
+            Vector3 up = Planets.RadialGravity.Up(m.Position, miner.Planet.transform.position);
+            miner.StepContinuous(m.Cut, m.Pack, m.Tools, m.Profile, m.Eye, m.Forward, m.Position - up * 1.1f,
                 has, cell, Time.deltaTime);
+        }
+
+        /// <summary>Host: one frame of every guest's backpack uplink (same rule as the host's own, its own skill stage).</summary>
+        internal void StepUplinks(float dt, Progression.EarthFreight freight)
+        {
+            if (IsGuest) return;
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat];
+                var pack = PackOnPlanet(seat, out _);
+                member.Uplink.Tick(dt, pack != null, pack != null ? member.Upgrades.Skills.UplinkLevel : 0, pack, freight);
+                if (member.Uplink.LastShipped != MaterialId.None) NoticeTo(seat, "uplink.remainderSent", member.Uplink.LastShipped.Name());
+            }
+        }
+
+        /// <summary>Host: uplink timers of every guest start over (load, back to solo).</summary>
+        internal void ResetMemberUplinks()
+        {
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++) members[seat]?.Uplink.Reset();
         }
 
         private void OnPacket(int peer, string json)
         {
-            if (link.Hosting && peer != guestPeer) return;
             var packet = JsonUtility.FromJson<CrewPacket>(json);
             if (packet == null) throw new InvalidDataException("Leeres Paket.");
-            if (link.Hosting)
+            if (link.Hosting) OnGuestPacket(peer, packet);
+            else OnHostPacket(packet);
+        }
+
+        private void OnGuestPacket(int peer, CrewPacket packet)
+        {
+            var member = MemberOfPeer(peer);
+            if (member != null)
             {
-                if (!ready)
-                {
-                    if (rejectDropAt >= 0) return;
-                    var verdict = CheckHello(packet.kind, packet.world, packet.version, miner.Planet.WorldKey, ExpeditionSnapshot.CurrentVersion);
-                    if (verdict == HelloVerdict.OtherVersion)
-                    {
-                        // Clear refusal: the guest learns both versions, then the host drops it (RejectSeconds later).
-                        Send(new CrewPacket { kind = "reject", world = "crew.versionMismatch", version = ExpeditionSnapshot.CurrentVersion });
-                        rejectMessage = UI.Localization.Format("crew.versionMismatch", ExpeditionSnapshot.CurrentVersion, packet.version);
-                        rejectDropAt = Time.unscaledTime + RejectSeconds;
-                        miner.Notify(rejectMessage);
-                        return;
-                    }
-                    if (verdict != HelloVerdict.Accepted)
-                        throw new InvalidDataException("Unterschiedliche Planetenversionen.");
-                    SendWorld(Capture(true));
-                    ready = true;
-                    Status = "crew.hostLinked";
-                    ShowPartner();
-                    return;
-                }
-                if (packet.epoch == epoch) HandleIntent(packet);
+                if (packet.epoch == member.Epoch) HandleIntent(member, packet);
+                return;
             }
-            else
+            // Lobby traffic of a session that is still settling into the planet scene carries no intent.
+            if (packet.kind != null && packet.kind.StartsWith("lobby_", StringComparison.Ordinal)) return;
+            PendingPeer waiting = null;
+            foreach (var candidate in pendingPeers) if (candidate.Peer == peer) waiting = candidate;
+            if (waiting != null && waiting.DropAt >= 0) return;
+            var verdict = CheckHello(packet.kind, packet.world, packet.version, miner.Planet.WorldKey, ExpeditionSnapshot.CurrentVersion);
+            if (verdict == HelloVerdict.OtherVersion)
             {
-                if (packet.kind == "reject")
-                {
-                    // The host refused this build (other game version): leave with a clear message.
-                    string message = UI.Localization.Format("crew.versionMismatch", packet.version, ExpeditionSnapshot.CurrentVersion);
-                    miner.Notify(message);
-                    throw new InvalidDataException(message);
-                }
-                if (packet.kind == "notice")
-                {
-                    if (ready && !string.IsNullOrEmpty(packet.world)) miner.Notify(NoticeText(packet.world, packet.text));
-                    return;
-                }
-                if (packet.kind == "finale")
-                {
-                    if (ready) miner.PlayFinaleFromHost();
-                    return;
-                }
-                if (packet.kind == "charge")
-                {
-                    // Visual replica only (no backpack): flight, fuse, flash and the local knockback.
-                    if (ready && packet.position.sqrMagnitude < MinerSnapshot.MaxPoseDistance * MinerSnapshot.MaxPoseDistance &&
-                        packet.forward.sqrMagnitude < 2500 && packet.yaw > 0 && packet.yaw <= 8)
-                        DynamiteCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
-                    return;
-                }
-                if (packet.kind == "singularity")
-                {
-                    if (ready && packet.position.sqrMagnitude < MinerSnapshot.MaxPoseDistance * MinerSnapshot.MaxPoseDistance &&
-                        packet.forward.sqrMagnitude < 2500 && packet.yaw > 0 && packet.yaw <= 40)
-                        SingularityCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
-                    return;
-                }
-                if (packet.kind == "terrain")
-                {
-                    // Join snapshot: chunk groups of the mined world arrive before the world packet of the same epoch.
-                    if (packet.epoch != terrainEpoch) { terrainEpoch = packet.epoch; terrainCells.Clear(); terrainReceived = 0; }
-                    byte[] part;
-                    try { part = Convert.FromBase64String(packet.text ?? string.Empty); }
-                    catch (FormatException) { throw new InvalidDataException("Ungültige Terraindaten."); }
-                    terrainCells.AddRange(miner.Planet.Data.DecodeRemoved(part));
-                    terrainReceived++;
-                    return;
-                }
-                bool full = packet.kind == "world";
-                if (full && packet.state != null && packet.state.terrainParts > 0)
-                {
-                    if (packet.epoch != terrainEpoch || terrainReceived != packet.state.terrainParts)
-                        throw new InvalidDataException("Weltstand unvollständig.");
-                    packet.state.terrainCells = terrainCells.ToArray();
-                    terrainCells.Clear();
-                    terrainReceived = 0;
-                }
-                if ((!full && (!ready || packet.kind != "update")) || packet.state?.removed == null)
-                    throw new InvalidDataException("Weltstand fehlt.");
-                if (full) epoch = packet.epoch;
-                Apply(packet.state, full, true);
-                // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
-                if (packet.droneFrame > 0 && miner.Drones)
-                {
-                    droneViews.Clear();
-                    if (packet.drones != null) droneViews.AddRange(packet.drones);
-                    miner.Drones.ApplyViews(droneViews);
-                }
-                if (!ready) { ready = true; Status = "crew.guestLinked"; ShowPartner(); }
+                // Clear refusal: the guest learns both versions, then the host drops it (RejectSeconds later).
+                Refuse(peer, "crew.versionMismatch", UI.Localization.Format("crew.versionMismatch", ExpeditionSnapshot.CurrentVersion, packet.version));
+                return;
+            }
+            if (verdict != HelloVerdict.Accepted)
+                throw new InvalidDataException("Unterschiedliche Planetenversionen.");
+            RemovePending(peer);
+            var seated = Seat(peer, packet.id, packet.name);
+            if (seated == null)
+            {
+                Refuse(peer, "crew.full", null);
+                return;
+            }
+            SendWorld(seated, Capture(true));
+            SetStatus("crew.hostCrew", CrewCount);
+            RefreshAvatars();
+        }
+
+        private void OnHostPacket(CrewPacket packet)
+        {
+            if (packet.kind == "reject")
+            {
+                // The host refused this machine (other game version, full crew): leave with a clear message.
+                string message = packet.world == "crew.versionMismatch"
+                    ? UI.Localization.Format("crew.versionMismatch", packet.version, ExpeditionSnapshot.CurrentVersion)
+                    : UI.Localization.Text(string.IsNullOrEmpty(packet.world) ? "crew.full" : packet.world);
+                miner.Notify(message);
+                throw new InvalidDataException(message);
+            }
+            if (packet.kind != null && packet.kind.StartsWith("lobby_", StringComparison.Ordinal)) return;
+            if (packet.kind == "notice")
+            {
+                if (ready && !string.IsNullOrEmpty(packet.world)) miner.Notify(NoticeText(packet.world, packet.text));
+                return;
+            }
+            if (packet.kind == "finale")
+            {
+                if (ready) miner.PlayFinaleFromHost();
+                return;
+            }
+            if (packet.kind == "charge")
+            {
+                // Visual replica only (no backpack): flight, fuse, flash and the local knockback.
+                if (ready && packet.position.sqrMagnitude < MinerSnapshot.MaxPoseDistance * MinerSnapshot.MaxPoseDistance &&
+                    packet.forward.sqrMagnitude < 2500 && packet.yaw > 0 && packet.yaw <= 8)
+                    DynamiteCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
+                return;
+            }
+            if (packet.kind == "singularity")
+            {
+                if (ready && packet.position.sqrMagnitude < MinerSnapshot.MaxPoseDistance * MinerSnapshot.MaxPoseDistance &&
+                    packet.forward.sqrMagnitude < 2500 && packet.yaw > 0 && packet.yaw <= 40)
+                    SingularityCharge.Launch(miner, packet.position, packet.forward, packet.yaw, null);
+                return;
+            }
+            if (packet.kind == "terrain")
+            {
+                // Join snapshot: chunk groups of the mined world arrive before the world packet of the same epoch.
+                if (packet.epoch != terrainEpoch) { terrainEpoch = packet.epoch; terrainCells.Clear(); terrainReceived = 0; }
+                byte[] part;
+                try { part = Convert.FromBase64String(packet.text ?? string.Empty); }
+                catch (FormatException) { throw new InvalidDataException("Ungültige Terraindaten."); }
+                terrainCells.AddRange(miner.Planet.Data.DecodeRemoved(part));
+                terrainReceived++;
+                return;
+            }
+            bool full = packet.kind == "world";
+            if (full && packet.state != null && packet.state.terrainParts > 0)
+            {
+                if (packet.epoch != terrainEpoch || terrainReceived != packet.state.terrainParts)
+                    throw new InvalidDataException("Weltstand unvollständig.");
+                packet.state.terrainCells = terrainCells.ToArray();
+                terrainCells.Clear();
+                terrainReceived = 0;
+            }
+            if ((!full && (!ready || packet.kind != "update")) || packet.state?.removed == null)
+                throw new InvalidDataException("Weltstand fehlt.");
+            if (full)
+            {
+                if (!CrewRoster.IsGuestSeat(packet.seat)) throw new InvalidDataException("Crewplatz fehlt.");
+                epoch = packet.epoch;
+                LocalSeat = packet.seat;
+            }
+            Apply(packet.state, full, true);
+            // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
+            if (packet.droneFrame > 0 && miner.Drones)
+            {
+                droneViews.Clear();
+                if (packet.drones != null) droneViews.AddRange(packet.drones);
+                miner.Drones.ApplyViews(droneViews);
+            }
+            if (!ready)
+            {
+                ready = true;
+                Status = "crew.guestLinked";
+                RefreshAvatars();
             }
         }
 
-        private void HandleIntent(CrewPacket p)
+        private void HandleIntent(CrewMember m, CrewPacket p)
         {
             if (!MinerSnapshot.ValidPose(p.position, p.rotation) || (uint)p.profile > 2 || (uint)p.location > 1) return;
-            if (grantedLocation >= 0)
+            if (m.GrantedLocation >= 0)
             {
                 // Packets sent before the guest landed still carry the old place.
-                if (p.location != grantedLocation && Time.unscaledTime < grantedUntil) return;
-                grantedLocation = -1;
+                if (p.location != m.GrantedLocation && Time.unscaledTime < m.GrantedUntil) return;
+                m.GrantedLocation = -1;
             }
-            otherPosition = p.position;
-            otherRotation = p.rotation;
-            otherProfile = p.profile;
-            otherLocation = (Station.CrewLocation)p.location;
-            ShowPartner();
+            m.Position = p.position;
+            m.Rotation = p.rotation;
+            m.Profile = p.profile;
+            m.Location = (Station.CrewLocation)p.location;
+            ShowMember(m);
             if (p.kind == "pose") return;
-            bool atBank = otherLocation == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
+            bool atBank = m.Location == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
             if (p.kind == "vehicle_buy")
             {
                 // Buys only; stages come with "vehicle_upgrade".
@@ -1156,7 +1529,7 @@ namespace PlanetHarvest.Core
                 {
                     miner.Hub.Bank.Celebrate();
                     var bought = (Vehicles.VehicleKind)p.choice;
-                    NoticeGuest(miner.Vehicles.Owned(bought) ? "msg.vehicleParked" : "msg.vehicleWaiting", Vehicles.VehicleBay.Spec(bought).Name);
+                    Notice(m, miner.Vehicles.Owned(bought) ? "msg.vehicleParked" : "msg.vehicleWaiting", Vehicles.VehicleBay.Spec(bought).Name);
                 }
                 return;
             }
@@ -1166,15 +1539,15 @@ namespace PlanetHarvest.Core
                 // (EarthMining.StandsAtWorkshop: a workshop on the planet, until then the station bank).
                 if ((uint)p.choice >= Vehicles.VehicleBay.Count) return;
                 var kind = (Vehicles.VehicleKind)p.choice;
-                if (p.kind == "workshop_order") miner.OrderVehicle(kind, otherLocation, p.position, 1);
-                else miner.CancelVehicleOrder(kind, otherLocation, p.position, 1);
+                if (p.kind == "workshop_order") miner.OrderVehicle(kind, m.Location, p.position, m.Seat);
+                else miner.CancelVehicleOrder(kind, m.Location, p.position, m.Seat);
                 return;
             }
             if (p.kind == "beam_license")
             {
                 // contact.x = the licence the guest saw: a repeated or stale click buys nothing.
                 if (p.contact.x != miner.Beams.License) return;
-                miner.BuyBeamLicense(1);
+                miner.BuyBeamLicense(m.Seat);
                 return;
             }
             if (p.kind == "vehicle_upgrade")
@@ -1183,143 +1556,143 @@ namespace PlanetHarvest.Core
                 if ((uint)p.choice >= Vehicles.VehicleBay.Count) return;
                 var kind = (Vehicles.VehicleKind)p.choice;
                 // Stages are sold at the station bank and at a field workshop (same check as the order).
-                bool atShop = atBank || miner.StandsAtWorkshop(otherLocation, p.position);
+                bool atShop = atBank || miner.StandsAtWorkshop(m.Location, p.position);
                 if (miner.Vehicles.TryUpgrade(kind, miner.Elevator.Freight, atShop, p.contact.x))
                 {
                     if (atBank) miner.Hub.Bank.Celebrate();
                     int level = miner.Vehicles.Level(kind);
-                    NoticeGuest("tool.stageBought", Vehicles.VehicleBay.Spec(kind).Name + "|" + level);
+                    Notice(m, "tool.stageBought", Vehicles.VehicleBay.Spec(kind).Name + "|" + level);
                     return;
                 }
                 if (!atShop) return;
                 int current = miner.Vehicles.Level(kind);
                 var block = miner.Vehicles.UpgradeState(kind, miner.Elevator.Freight, true);
                 if (block == Vehicles.UpgradeBlock.Contracts)
-                    NoticeGuest("vehicle.upgradeLocked", (current + 1) + "|" + Vehicles.VehicleBay.Spec(kind).UpgradeContracts(current));
-                else if (block == Vehicles.UpgradeBlock.MaxLevel) NoticeGuest("vehicle.upgradeMax");
+                    Notice(m, "vehicle.upgradeLocked", (current + 1) + "|" + Vehicles.VehicleBay.Spec(kind).UpgradeContracts(current));
+                else if (block == Vehicles.UpgradeBlock.MaxLevel) Notice(m, "vehicle.upgradeMax");
                 return;
             }
             if (p.kind == "vehicle_mount")
             {
-                if (otherLocation == Station.CrewLocation.Planet && (uint)p.choice < Vehicles.VehicleBay.Count)
-                    miner.Vehicles.TryMount((Vehicles.VehicleKind)p.choice, 1, p.position);
+                if (m.Location == Station.CrewLocation.Planet && (uint)p.choice < Vehicles.VehicleBay.Count)
+                    miner.Vehicles.TryMount((Vehicles.VehicleKind)p.choice, m.Seat, p.position);
                 return;
             }
             if (p.kind == "vehicle_dismount")
             {
                 // Heavy vehicles: E unloads near a beam hopper, otherwise the guest climbs off (same call as the host's E).
-                string said = miner.Vehicles.Use(1, p.position, p.rotation);
-                if (!string.IsNullOrEmpty(said)) SendText(said);
+                string said = miner.Vehicles.Use(m.Seat, p.position, p.rotation);
+                if (!string.IsNullOrEmpty(said)) SendText(m, said);
                 return;
             }
             if (p.kind == "vehicle_call")
             {
-                if (otherLocation == Station.CrewLocation.Planet && !miner.Vehicles.TryCall(1, p.position, p.rotation))
-                    NoticeGuest("vehicle.callNone");
+                if (m.Location == Station.CrewLocation.Planet && !miner.Vehicles.TryCall(m.Seat, p.position, p.rotation))
+                    Notice(m, "vehicle.callNone");
                 return;
             }
             if (p.kind == "vehicle_drive")
             {
-                miner.Vehicles.RemoteDrive(1, p.target, p.choice != 0);
+                miner.Vehicles.RemoteDrive(m.Seat, p.target, p.choice != 0);
                 return;
             }
             if (p.kind == "vehicle_ramp")
             {
                 // Tunnel borer stage 1+: R switches tube and ramp profile; only for the vehicle the guest rides.
-                var ridden = miner.Vehicles.RiddenBy(1);
+                var ridden = miner.Vehicles.RiddenBy(m.Seat);
                 if (ridden == null || (int)ridden.Value != p.choice) return;
                 var driver = miner.Vehicles.Driver(ridden.Value);
-                if (driver != null && driver.ToggleRamp()) NoticeGuest(driver.RampMode ? "heavy.rampOn" : "heavy.rampOff");
+                if (driver != null && driver.ToggleRamp()) Notice(m, driver.RampMode ? "heavy.rampOn" : "heavy.rampOff");
                 return;
             }
             if (p.kind == "teleport")
             {
-                bool onPad = otherLocation == Station.CrewLocation.Station ? Station.SpaceStationHub.OnPad(p.position)
+                bool onPad = m.Location == Station.CrewLocation.Station ? Station.SpaceStationHub.OnPad(p.position)
                     : miner.BasePad.Contains(p.position);
                 if (!onPad || (uint)p.choice > 1 || p.choice == p.location) return;
-                otherLocation = (Station.CrewLocation)p.choice;
-                if (otherLocation == Station.CrewLocation.Station)
+                m.Location = (Station.CrewLocation)p.choice;
+                if (m.Location == Station.CrewLocation.Station)
                 {
-                    otherPosition = Station.SpaceStationHub.PadLocal + Vector3.up * 1.2f;
-                    otherRotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+                    m.Position = Station.SpaceStationHub.PadLocal + Vector3.up * 1.2f;
+                    m.Rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
                 }
                 else
                 {
                     var arrival = miner.BasePad.Arrival(miner.Elevator.transform.position - miner.BasePad.transform.position);
-                    otherPosition = arrival.position;
-                    otherRotation = arrival.rotation;
+                    m.Position = arrival.position;
+                    m.Rotation = arrival.rotation;
                 }
-                grantedLocation = p.choice;
-                grantedUntil = Time.unscaledTime + 3;
+                m.GrantedLocation = p.choice;
+                m.GrantedUntil = Time.unscaledTime + 3;
                 (p.location == 1 ? miner.Hub.Pad : miner.BasePad).Flash();
-                ShowPartner();
+                ShowMember(m);
                 return;
             }
             if (p.kind == "equip")
             {
-                if ((uint)p.choice < MiningTools.Count) otherTools.Select((MiningTool)p.choice, miner.Elevator.Freight, atBank);
+                if ((uint)p.choice < MiningTools.Count) m.Tools.Select((MiningTool)p.choice, miner.Elevator.Freight, atBank);
                 return;
             }
             if (p.kind == "hotbar_pin")
             {
                 // choice = slot, text = build entry id (empty removes the pin). Same rule as the guest's own check with the
                 // guest's tools; personal UI state the host keeps for its save, nothing is booked.
-                if (string.IsNullOrEmpty(p.text)) otherPins.Clear(p.choice);
-                else if (!otherPins.TrySet(p.choice, p.text, otherTools, out string pinRefused)) NoticeGuest(pinRefused);
+                if (string.IsNullOrEmpty(p.text)) m.Pins.Clear(p.choice);
+                else if (!m.Pins.TrySet(p.choice, p.text, m.Tools, out string pinRefused)) Notice(m, pinRefused);
                 return;
             }
             if (p.kind == "robot_remove" && p.contact.x > 0 && miner.RobotCount((RobotFleet)p.contact.y) != p.contact.x - 1)
             {
-                Notice("place.gridChanged");
+                Notice(m, "place.gridChanged");
                 return;
             }
             if (p.kind == "unbuild")
             {
-                miner.RemoveLastBeamPart(otherLocation == Station.CrewLocation.Planet ? otherPack : null, 1);
+                miner.RemoveLastBeamPart(m.Location == Station.CrewLocation.Planet ? m.Pack : null, m.Seat);
                 return;
             }
             if (p.kind == "skill")
             {
                 // Skills are personal: the guest's own set, paid from the shared wallet, anywhere.
-                if (otherUpgrades.Skills.TryBuy(p.choice, miner.Elevator.Freight))
+                if (m.Upgrades.Skills.TryBuy(p.choice, miner.Elevator.Freight))
                 {
-                    otherPack.Expand(otherUpgrades.Capacity);
+                    m.Pack.Expand(m.Upgrades.Capacity);
                     // Ore compartment of the guest pack (skill "carry.ore"); a larger share never drops content.
-                    otherPack.Fit(otherPack.Capacity, otherUpgrades.Skills.OreCompartmentShare);
+                    m.Pack.Fit(m.Pack.Capacity, m.Upgrades.Skills.OreCompartmentShare);
                 }
                 return;
             }
             if (p.kind == "upgrade")
             {
                 if ((uint)p.choice < UpgradeCatalog.AxisCount &&
-                    otherUpgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, atBank, otherPack)) miner.Hub.Bank.Celebrate();
+                    m.Upgrades.TryBuy((UpgradeAxis)p.choice, miner.Elevator.Freight, atBank, m.Pack)) miner.Hub.Bank.Celebrate();
                 return;
             }
             if (p.kind == "tool_upgrade")
             {
                 // Next stage of one owned tool of the guest: same call as the host's own purchase (contract gate, price).
-                if ((uint)p.choice < MiningTools.Count && otherTools.Upgrade((MiningTool)p.choice, miner.Elevator.Freight, atBank))
+                if ((uint)p.choice < MiningTools.Count && m.Tools.Upgrade((MiningTool)p.choice, miner.Elevator.Freight, atBank))
                 {
                     miner.Hub.Bank.Celebrate();
-                    NoticeGuest("tool.stageBoughtGuest", MiningTools.Spec((MiningTool)p.choice).Name + " " + otherTools.Level((MiningTool)p.choice));
+                    Notice(m, "tool.stageBoughtGuest", MiningTools.Spec((MiningTool)p.choice).Name + " " + m.Tools.Level((MiningTool)p.choice));
                 }
                 return;
             }
             if (p.kind == "scanner_upgrade")
             {
-                if (otherTools.UpgradeScanner(miner.Elevator.Freight, atBank)) miner.Hub.Bank.Celebrate();
+                if (m.Tools.UpgradeScanner(miner.Elevator.Freight, atBank)) miner.Hub.Bank.Celebrate();
                 return;
             }
             if (p.kind == "consumable_buy")
             {
                 // choice = ConsumableKind for a bundle, -1 for the next Sprengladung level.
-                bool bought = p.choice < 0 ? otherConsumables.TryBuyBlast(miner.Elevator.Freight, atBank)
-                    : (uint)p.choice < Consumables.KindCount && otherConsumables.TryBuy((ConsumableKind)p.choice, miner.Elevator.Freight, atBank);
+                bool bought = p.choice < 0 ? m.Consumables.TryBuyBlast(miner.Elevator.Freight, atBank)
+                    : (uint)p.choice < Consumables.KindCount && m.Consumables.TryBuy((ConsumableKind)p.choice, miner.Elevator.Freight, atBank);
                 if (bought) miner.Hub.Bank.Celebrate();
                 return;
             }
             // Everything below acts on the planet surface.
-            if (otherLocation != Station.CrewLocation.Planet) return;
+            if (m.Location != Station.CrewLocation.Planet) return;
             var elevator = miner.Elevator;
             float toBase = Vector3.Distance(p.position, elevator.transform.position);
             if (p.kind == "ship" || p.kind == "autoship")
@@ -1328,9 +1701,9 @@ namespace PlanetHarvest.Core
                 if (toBase > elevator.PlatformRadius + 4) return;
                 if (p.kind == "ship")
                 {
-                    if (p.choice < 0) Notice(elevator.Freight.ShipContract() > 0 ? "ship.contractSent" : "ship.contractNothing", 1);
+                    if (p.choice < 0) Notice(m, elevator.Freight.ShipContract() > 0 ? "ship.contractSent" : "ship.contractNothing", 1);
                     else if (elevator.Freight.Program.Contains((MaterialId)p.choice))
-                        Notice(elevator.Freight.Ship((MaterialId)p.choice) ? "ship.sent" : "ship.tooLittle", ((MaterialId)p.choice).Name());
+                        Notice(m, elevator.Freight.Ship((MaterialId)p.choice) ? "ship.sent" : "ship.tooLittle", ((MaterialId)p.choice).Name());
                 }
                 else if (elevator.Freight.Program.Contains((MaterialId)(p.choice & 255)))
                     elevator.Freight.SetAutoShip((MaterialId)(p.choice & 255), (p.choice & 256) != 0);
@@ -1339,105 +1712,105 @@ namespace PlanetHarvest.Core
             if (p.kind == "unload")
             {
                 if (Vector3.Distance(p.eye, elevator.IntakePoint) > EarthMining.InteractReach + 1.5f) return;
-                SendText(miner.UnloadAt(otherPack));
+                SendText(m, miner.UnloadAt(m.Pack));
                 return;
             }
             if (!((p.eye - p.position).sqrMagnitude < 4 && p.forward.sqrMagnitude > .98f && p.forward.sqrMagnitude < 1.02f)) return;
             if (p.kind == "capsule_take")
             {
                 // choice = capsule id; same reach as the host's own E (small link slack).
-                if (miner.InCapsuleReach(p.choice, p.position, GuestReachSlack)) miner.TakeCapsule(p.choice, otherPack, 1);
+                if (miner.InCapsuleReach(p.choice, p.position, GuestReachSlack)) miner.TakeCapsule(p.choice, m.Pack, m.Seat);
                 return;
             }
             if (p.kind != null && p.kind.StartsWith("building_", StringComparison.Ordinal))
             {
-                HandleBuildingIntent(p);
+                HandleBuildingIntent(m, p);
                 return;
             }
             if (p.kind == "module_place" || p.kind == "module_remove")
             {
-                HandleModuleIntent(p);
+                HandleModuleIntent(m, p);
                 return;
             }
             if (p.kind == "robot_toggle" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
                 p.kind == "robot_move" || p.kind == "robot_place")
             {
-                HandleRobotIntent(p);
+                HandleRobotIntent(m, p);
                 return;
             }
             if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" ||
                 p.kind == "beam_move" || p.kind == "beam_insert")
             {
-                HandleBeamIntent(p);
+                HandleBeamIntent(m, p);
                 return;
             }
             if (p.kind == "throw")
             {
                 // Same rules as the host's own throw: on foot, from the guest's eye, one stick from its own stock.
-                if (Time.unscaledTime < nextGuestThrow || (uint)p.choice >= Consumables.KindCount || miner.Vehicles.RiddenBy(1) != null) return;
-                nextGuestThrow = Time.unscaledTime + EarthMining.ThrowInterval * .8f;
-                if (!otherConsumables.TryUse((ConsumableKind)p.choice)) { Notice("dynamite.empty"); return; }
-                miner.LaunchDynamite(p.eye, p.forward, otherPack, otherConsumables.BlastRadius);
+                if (Time.unscaledTime < m.NextThrow || (uint)p.choice >= Consumables.KindCount || miner.Vehicles.RiddenBy(m.Seat) != null) return;
+                m.NextThrow = Time.unscaledTime + EarthMining.ThrowInterval * .8f;
+                if (!m.Consumables.TryUse((ConsumableKind)p.choice)) { Notice(m, "dynamite.empty"); return; }
+                miner.LaunchDynamite(p.eye, p.forward, m.Pack, m.Consumables.BlastRadius);
                 return;
             }
-            var guestTool = otherTools.Active;
-            int guestLevel = otherTools.Level(guestTool);
+            var guestTool = m.Tools.Active;
+            int guestLevel = m.Tools.Level(guestTool);
             var spec = MiningTools.Spec(guestTool);
             var stage = HandToolCatalog.Stage(guestTool, guestLevel);
             if (p.kind == "singularity")
             {
                 // Same rules as the host's own throw: on foot, the launcher in hand, its recharge or its detonator.
-                if (spec.Action != ToolAction.Singularity || miner.Vehicles.RiddenBy(1) != null ||
-                    otherLocation != Station.CrewLocation.Planet) return;
-                miner.UseSingularity(otherPack, otherTools, guestCooldowns, Time.unscaledTime, GuestSlack, p.eye, p.forward);
+                if (spec.Action != ToolAction.Singularity || miner.Vehicles.RiddenBy(m.Seat) != null ||
+                    m.Location != Station.CrewLocation.Planet) return;
+                miner.UseSingularity(m.Pack, m.Tools, m.Cooldowns, Time.unscaledTime, GuestSlack, p.eye, p.forward);
                 return;
             }
             if (p.kind == "plant")
             {
                 // One plant per press; a short pause guards against floods.
-                if (Time.unscaledTime < nextGuestCut) return;
-                nextGuestCut = Time.unscaledTime + .2f;
+                if (Time.unscaledTime < m.NextCut) return;
+                m.NextCut = Time.unscaledTime + .2f;
                 if (miner.Landscape.TryFindPlant(p.eye, p.forward, Mathf.Max(stage.Reach, EarthMining.InteractReach), out var plant) &&
                     plant == p.contact)
-                    miner.HarvestPlant(otherPack, plant);
+                    miner.HarvestPlant(m.Pack, plant);
                 return;
             }
             if (p.kind == "suck")
             {
                 // Continuous tools: the guest streams its aim; the host cuts with its own clock (StepGuestCut).
-                if (HandToolCatalog.Input(guestTool) != ToolInput.Continuous || miner.Vehicles.RiddenBy(1) != null) return;
-                guestEye = p.eye;
-                guestForward = p.forward;
-                guestSuckUntil = Time.unscaledTime + SuckTimeout;
+                if (HandToolCatalog.Input(guestTool) != ToolInput.Continuous || miner.Vehicles.RiddenBy(m.Seat) != null) return;
+                m.Eye = p.eye;
+                m.Forward = p.forward;
+                m.SuckUntil = Time.unscaledTime + SuckTimeout;
                 return;
             }
             if (p.kind == "charge")
             {
                 // A charge begins: the host clock bounds the heat the guest may claim at the break.
                 if (HandToolCatalog.Input(guestTool) != ToolInput.Charge) return;
-                guestChargeBegan = Time.unscaledTime;
+                m.ChargeBegan = Time.unscaledTime;
                 return;
             }
             if (p.kind == "build" || p.kind == "build_air")
             {
-                HandlePlacement(p);
+                HandlePlacement(m, p);
                 return;
             }
             if (p.kind == "cut" && HandToolCatalog.Input(guestTool) == ToolInput.Plan)
             {
                 // Planned tunnel: the armed cell need not be under the current aim, but within reach of the guest's eye.
-                HandleGuestPlan(p, guestTool, guestLevel, stage);
+                HandleGuestPlan(m, p, guestTool, guestLevel, stage);
                 return;
             }
             float reach = p.kind == "cut" ? stage.Reach : EarthMining.InteractReach;
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore)) return;
-            if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(otherPack, hopper.Line);
+            if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(m.Pack, hopper.Line);
 
             if (p.kind == "load" && hit.collider.TryGetComponent(out EarthCargoBin bin) && (int)bin.Material == p.choice)
-                miner.Elevator.Freight.Load(otherPack, bin.Material);
+                miner.Elevator.Freight.Load(m.Pack, bin.Material);
             if (p.kind == "cut" && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet &&
                 miner.Planet.CellAt(hit) == p.contact)
-                HandleGuestCut(p, guestTool, guestLevel, stage);
+                HandleGuestCut(m, p, guestTool, guestLevel, stage);
         }
 
         /// <summary>
@@ -1445,22 +1818,22 @@ namespace PlanetHarvest.Core
         /// host's own use. Heat is bounded by the host clock since the guest's "charge" intent, a sweep start must lie within
         /// the stage's reach of the guest's eye.
         /// </summary>
-        private void HandleGuestCut(CrewPacket p, MiningTool tool, int level, HandToolStage stage)
+        private void HandleGuestCut(CrewMember m, CrewPacket p, MiningTool tool, int level, HandToolStage stage)
         {
             var input = HandToolCatalog.Input(tool);
             if (input == ToolInput.Continuous || input == ToolInput.Throw || input == ToolInput.Plan) return;
             // Same room rule as the host's own strike: room for the aimed material (ore compartment included).
-            if (otherPack.FreeFor(miner.Planet.Data.MaterialAt(p.contact)) < HarvestInventory.CubicMetre ||
-                miner.Vehicles.RiddenBy(1) != null) return;
+            if (m.Pack.FreeFor(miner.Planet.Data.MaterialAt(p.contact)) < HarvestInventory.CubicMetre ||
+                miner.Vehicles.RiddenBy(m.Seat) != null) return;
             var shot = EarthMining.ToolShot.Plain;
             if (input == ToolInput.Charge)
             {
-                if (guestChargeBegan < 0) return;
-                float bound = ChargeMeter.HeatAfter(guestHeatStart, Time.unscaledTime - guestChargeBegan + .15f, stage.ChargeSeconds);
+                if (m.ChargeBegan < 0) return;
+                float bound = ChargeMeter.HeatAfter(m.HeatStart, Time.unscaledTime - m.ChargeBegan + .15f, stage.ChargeSeconds);
                 float claimed = float.IsNaN(p.yaw) ? 0 : Mathf.Clamp01(p.yaw);
                 shot.Heat = Mathf.Min(claimed, bound);
-                guestChargeBegan = -1;
-                guestHeatStart = stage.Has(ToolFeature.ResidualHeat) ? shot.Heat * HandToolCatalog.ResidualHeat : 0;
+                m.ChargeBegan = -1;
+                m.HeatStart = stage.Has(ToolFeature.ResidualHeat) ? shot.Heat * HandToolCatalog.ResidualHeat : 0;
                 if (tool == MiningTool.GravityGrapple && shot.Heat < 1) return;
             }
             if (input == ToolInput.Sweep && p.choice == 1)
@@ -1478,35 +1851,35 @@ namespace PlanetHarvest.Core
             if (p.points != null && p.points.Length > 0 && (input == ToolInput.Charge || shot.HasStart))
             {
                 int count = 0;
-                for (int i = 0; i < p.points.Length && count < guestPoints.Length; i++)
+                for (int i = 0; i < p.points.Length && count < m.Points.Length; i++)
                 {
                     var point = p.points[i];
                     if (!(point.sqrMagnitude < 1e8f)) continue;
                     var cell = Vector3Int.RoundToInt(point);
                     Vector3 world = miner.Planet.transform.TransformPoint(AlienToolRules.Centre(cell));
                     if (Vector3.Distance(world, p.eye) > stage.Reach + 1.5f) continue;
-                    guestPoints[count++] = cell;
+                    m.Points[count++] = cell;
                 }
-                shot.Points = guestPoints;
+                shot.Points = m.Points;
                 shot.PointCount = count;
             }
             shot.Eye = p.eye;
             shot.HasEye = true;
-            if (!guestCooldowns.TryUse(tool, level, Time.unscaledTime, GuestSlack)) return;
-            miner.UseTool(otherPack, otherTools, p.profile, p.contact, p.forward, 1, shot);
+            if (!m.Cooldowns.TryUse(tool, level, Time.unscaledTime, GuestSlack)) return;
+            miner.UseTool(m.Pack, m.Tools, p.profile, p.contact, p.forward, m.Seat, shot);
         }
 
         /// <summary>Host side of a guest's confirmed phase tunnel (armed cell, planned axis and length, all checked here).</summary>
-        private void HandleGuestPlan(CrewPacket p, MiningTool tool, int level, HandToolStage stage)
+        private void HandleGuestPlan(CrewMember m, CrewPacket p, MiningTool tool, int level, HandToolStage stage)
         {
-            if (otherPack.FreeForOre < HarvestInventory.CubicMetre || miner.Vehicles.RiddenBy(1) != null) return;
+            if (m.Pack.FreeForOre < HarvestInventory.CubicMetre || miner.Vehicles.RiddenBy(m.Seat) != null) return;
             float axisLength = p.normal.magnitude;
             if (!(axisLength > .9f && axisLength < 1.1f) || float.IsNaN(p.yaw) || Mathf.Abs(p.yaw) > 1000) return;
             Vector3 world = miner.Planet.transform.TransformPoint(AlienToolRules.Centre(p.contact));
             if (Vector3.Distance(world, p.eye) > stage.Reach + 1.5f || !miner.Planet.Data.IsSolid(p.contact)) return;
-            if (!guestCooldowns.TryUse(tool, level, Time.unscaledTime, GuestSlack)) return;
+            if (!m.Cooldowns.TryUse(tool, level, Time.unscaledTime, GuestSlack)) return;
             var shot = new EarthMining.ToolShot { Heat = 1, Length = p.yaw };
-            miner.UseTool(otherPack, otherTools, p.profile, p.contact, miner.Planet.transform.TransformDirection(p.normal), 1, shot);
+            miner.UseTool(m.Pack, m.Tools, p.profile, p.contact, miner.Planet.transform.TransformDirection(p.normal), m.Seat, shot);
         }
 
         /// <summary>Slack (m) on reach checks of guest intents (pose packets lag a little behind).</summary>
@@ -1519,22 +1892,22 @@ namespace PlanetHarvest.Core
         /// choice = chain index, contact = (node, node count the guest saw, tier). A chain that changed meanwhile is
         /// refused ("place.gridChanged": aim again) instead of acting on the wrong node.
         /// </summary>
-        private void HandleBeamIntent(CrewPacket p)
+        private void HandleBeamIntent(CrewMember m, CrewPacket p)
         {
             var line = LineFor(p.choice, p.contact.y);
             int node = p.contact.x;
-            if (line == null || node < 0 || node >= line.NodeCount) { Notice("place.gridChanged"); return; }
+            if (line == null || node < 0 || node >= line.NodeCount) { Notice(m, "place.gridChanged"); return; }
             if (p.kind == "beam_select")
             {
-                miner.SelectBeamLine(line, 1);
+                miner.SelectBeamLine(line, m.Seat);
                 return;
             }
             if (p.kind == "beam_upgrade" || p.kind == "beam_remove")
             {
                 float distance = Vector3.Distance(miner.Planet.transform.TransformPoint(line.NodeLocal(node)), p.eye);
-                if (distance > NodeReach) { Notice("place.reach"); return; }
-                if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, 1);
-                else miner.RemoveBeamNode(line, node, otherPack, 1);
+                if (distance > NodeReach) { Notice(m, "place.reach"); return; }
+                if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, m.Seat);
+                else miner.RemoveBeamNode(line, node, m.Pack, m.Seat);
                 return;
             }
             // beam_move / beam_insert: the previewed pose through the same placement call (the guest's eye for the reach).
@@ -1544,13 +1917,13 @@ namespace PlanetHarvest.Core
             Vector3 normal = planet.TransformDirection(p.normal);
             if (p.kind == "beam_move")
             {
-                miner.MoveBeamNode(line, node, world, p.yaw, normal, p.eye, 1);
+                miner.MoveBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat);
                 return;
             }
             // The inserted mast gets the guest's build tier; the host's own choice is restored afterwards.
             int own = miner.Beams.BuildTier;
             miner.Beams.BuildTier = p.contact.z;
-            try { miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, 1); }
+            try { miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat); }
             finally { miner.Beams.BuildTier = own; }
         }
 
@@ -1560,7 +1933,7 @@ namespace PlanetHarvest.Core
         /// with "place.gridChanged" by the rules themselves (nothing is booked). Actions on a building need the guest's
         /// eye within build reach of it; "building_use" needs the guest's E ray on it.
         /// </summary>
-        private void HandleBuildingIntent(CrewPacket p)
+        private void HandleBuildingIntent(CrewMember m, CrewPacket p)
         {
             var registry = miner.Buildings;
             if (!registry) return;
@@ -1579,19 +1952,19 @@ namespace PlanetHarvest.Core
                 {
                     if (!Buildings.BuildingCatalog.IsGridKind((Buildings.BuildingKind)p.choice)) return;
                     query.Kind = (Buildings.BuildingKind)p.choice;
-                    registry.PlaceFor(query, p.eye, EarthMining.BuildReach, 1, out _);
+                    registry.PlaceFor(query, p.eye, EarthMining.BuildReach, m.Seat, out _);
                 }
                 else
                 {
                     var moving = registry.Ledger.Find(p.choice);
-                    if (moving == null) { Notice("place.gridChanged"); return; }
+                    if (moving == null) { Notice(m, "place.gridChanged"); return; }
                     query.Kind = moving.Kind;
                     query.MovingId = p.choice;
-                    registry.MoveFor(p.choice, query, p.eye, EarthMining.BuildReach, 1, out _);
+                    registry.MoveFor(p.choice, query, p.eye, EarthMining.BuildReach, m.Seat, out _);
                 }
                 return;
             }
-            if (registry.Ledger.Find(p.choice) == null) { Notice("place.gridChanged"); return; }
+            if (registry.Ledger.Find(p.choice) == null) { Notice(m, "place.gridChanged"); return; }
             if (p.kind == "building_use")
             {
                 // The guest's E ray must rest on that building (same reach as the host's own E, small link slack).
@@ -1600,16 +1973,16 @@ namespace PlanetHarvest.Core
                 // Model colliders are children of the building root that carries the marker.
                 var marker = hit.collider.GetComponentInParent<Buildings.BuildingMarker>();
                 if (!marker || marker.Id != p.choice) return;
-                registry.UseFor(p.choice, otherPack, 1);
+                registry.UseFor(p.choice, m.Pack, m.Seat);
                 return;
             }
-            if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice("place.reach"); return; }
+            if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice(m, "place.reach"); return; }
             switch (p.kind)
             {
-                case "building_remove": registry.RemoveFor(p.choice, otherPack, 1); break;
-                case "building_upgrade": registry.UpgradeFor(p.choice, p.contact.x, 1); break;
-                case "building_lower": registry.LowerFor(p.choice, 1); break;
-                case "building_switch": registry.SwitchFor(p.choice, p.contact.x != 0, 1); break;
+                case "building_remove": registry.RemoveFor(p.choice, m.Pack, m.Seat); break;
+                case "building_upgrade": registry.UpgradeFor(p.choice, p.contact.x, m.Seat); break;
+                case "building_lower": registry.LowerFor(p.choice, m.Seat); break;
+                case "building_switch": registry.SwitchFor(p.choice, p.contact.x != 0, m.Seat); break;
             }
         }
 
@@ -1623,18 +1996,18 @@ namespace PlanetHarvest.Core
         /// "module_remove" needs the guest's eye within build reach of the part; a deck that carries something is refused with
         /// "construct.carries". Every refusal goes back as a notice with its real reason.
         /// </summary>
-        private void HandleModuleIntent(CrewPacket p)
+        private void HandleModuleIntent(CrewMember m, CrewPacket p)
         {
             var registry = miner.Modules;
             if (!registry) return;
             if (p.kind == "module_place")
             {
-                if (Construction.ConstructionCatalog.Get((Construction.ModuleKind)p.choice) == null) { Notice("place.invalid"); return; }
+                if (Construction.ConstructionCatalog.Get((Construction.ModuleKind)p.choice) == null) { Notice(m, "place.invalid"); return; }
                 if (!(p.target.sqrMagnitude < 1e8f) || !(Mathf.Abs(p.yaw) <= 16) || !(Mathf.Abs(p.normal.x) <= 1024) ||
                     !(Mathf.Abs(p.normal.y) <= 4) || !(Mathf.Abs(p.normal.z) <= 4))
                     return;
                 Vector3 world = miner.Planet.transform.TransformPoint(p.target);
-                if (Vector3.Distance(world, p.eye) > EarthMining.BuildReach + ModuleReachSlack) { Notice("place.reach"); return; }
+                if (Vector3.Distance(world, p.eye) > EarthMining.BuildReach + ModuleReachSlack) { Notice(m, "place.reach"); return; }
                 int level = Mathf.RoundToInt(p.normal.x);
                 var query = new Construction.ModuleQuery
                 {
@@ -1643,12 +2016,12 @@ namespace PlanetHarvest.Core
                     Expected = new Construction.ModuleAddress(p.contact.z, new Vector2Int(p.contact.x, p.contact.y),
                         Mathf.RoundToInt(p.normal.y), level, Mathf.RoundToInt(p.normal.z))
                 };
-                registry.PlaceFor(query, 1, out _);
+                registry.PlaceFor(query, m.Seat, out _);
                 return;
             }
-            if (registry.Ledger.Find(p.choice) == null) { Notice("place.gridChanged"); return; }
-            if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice("place.reach"); return; }
-            registry.RemoveFor(p.choice, 1);
+            if (registry.Ledger.Find(p.choice) == null) { Notice(m, "place.gridChanged"); return; }
+            if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice(m, "place.reach"); return; }
+            registry.RemoveFor(p.choice, m.Seat);
         }
 
         /// <summary>
@@ -1657,7 +2030,7 @@ namespace PlanetHarvest.Core
         /// recall and a new order also work from a robot depot (its list). Placing and moving need the new stand in build
         /// reach instead (zones are up to 67 m wide, the next one is far from the old stand).
         /// </summary>
-        private void HandleRobotIntent(CrewPacket p)
+        private void HandleRobotIntent(CrewMember m, CrewPacket p)
         {
             var fleet = (RobotFleet)p.contact.y;
             if (!miner.FleetOf(fleet)) return;
@@ -1669,18 +2042,18 @@ namespace PlanetHarvest.Core
                 Vector3 normal = planetTransform.TransformDirection(p.normal);
                 // Zone, depth and filter are checked by the fleet like the host's own (grid address, catalog values, reservation).
                 var order = new Machines.RobotOrder(Machines.RobotZone.Unpack(p.zone), p.depth, p.filter);
-                if (p.kind == "robot_place") miner.PlaceRobot(fleet, in order, world, p.yaw, normal, p.eye, 1);
-                else miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, 1);
+                if (p.kind == "robot_place") miner.PlaceRobot(fleet, in order, world, p.yaw, normal, p.eye, m.Seat);
+                else miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, m.Seat);
                 return;
             }
             bool listed = p.kind == "robot_config" || p.kind == "robot_recall";
             if (!InRobotReach(fleet, p.choice, p.position) && !(listed && AtDepot(p.eye))) return;
             switch (p.kind)
             {
-                case "robot_toggle": miner.ToggleRobot(fleet, p.choice, otherPack, 1); break;
-                case "robot_remove": miner.RemoveRobot(fleet, p.choice, otherPack, 1); break;
-                case "robot_recall": miner.RecallRobot(fleet, p.choice, 1); break;
-                case "robot_config": miner.ConfigureRobot(fleet, p.choice, p.zone, p.depth, p.filter, 1); break;
+                case "robot_toggle": miner.ToggleRobot(fleet, p.choice, m.Pack, m.Seat); break;
+                case "robot_remove": miner.RemoveRobot(fleet, p.choice, m.Pack, m.Seat); break;
+                case "robot_recall": miner.RecallRobot(fleet, p.choice, m.Seat); break;
+                case "robot_config": miner.ConfigureRobot(fleet, p.choice, p.zone, p.depth, p.filter, m.Seat); break;
             }
         }
 
@@ -1698,7 +2071,7 @@ namespace PlanetHarvest.Core
             miner.TryRobotStand(fleet, index, out Vector3 stand) && Vector3.Distance(position, stand) < 16;
 
         /// <summary>Host side of a guest build: same placement call, the guest's eye for the reach test.</summary>
-        private void HandlePlacement(CrewPacket p)
+        private void HandlePlacement(CrewMember m, CrewPacket p)
         {
             if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
             var planet = miner.Planet.transform;
@@ -1711,7 +2084,7 @@ namespace PlanetHarvest.Core
             try
             {
                 var plan = miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
-                if (!plan.Valid) { Notice(plan.Reason, plan.Argument); return; }
+                if (!plan.Valid) { Notice(m, plan.Reason, plan.Argument); return; }
                 int mast = miner.Beams.MastCount + 1;
                 bool hopper = !miner.Beams.HasHopper;
                 var line = miner.Beams.Active;
@@ -1719,71 +2092,101 @@ namespace PlanetHarvest.Core
                 bool built = miner.Beams.TryBuild(world, miner.Elevator.Freight, out string refused, p.yaw, normal, p.eye,
                     EarthMining.BuildReach, p.kind == "build_air", p.choice);
                 // The real reason of a refusal (credits, a rule that changed since the plan …), already localized.
-                if (!built) SendText(string.IsNullOrEmpty(refused) ? UI.Localization.Text("place.blocked") : refused);
+                if (!built) SendText(m, string.IsNullOrEmpty(refused) ? UI.Localization.Text("place.blocked") : refused);
                 else if (line != null && line.Port > 0 && miner.Beams.IsConnected(line))
-                    Notice("build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
-                else Notice("build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
+                    Notice(m, "build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
+                else Notice(m, "build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
             }
             finally { miner.Beams.BuildTier = ownTier; }
         }
 
-        /// <summary>The partner's avatar (rides vehicles on this machine), or null before pairing.</summary>
-        public Transform PartnerAvatar => ready && avatar && avatar.gameObject.activeSelf ? avatar : null;
-
-        private void ShowPartner()
+        /// <summary>
+        /// The avatar of the crew member at <paramref name="seat"/> (rides vehicles on this machine), or null when that seat
+        /// is this machine's own or nobody is linked there.
+        /// </summary>
+        public Transform AvatarOf(int seat)
         {
-            if (!avatar)
-            {
-                avatar = new GameObject("Alien · Crew").transform;
-                // The host streams terrain round the partner too (its intents are checked against colliders there).
-                Voxel.VoxelPlanet.AddFocus(avatar);
-                suit = FieldProps.Finish();
-                if (miner.Elevator.Models && miner.Elevator.Models.Spawn(GameModel.AlienCrew, avatar, suit))
-                {
-                    avatar.gameObject.SetActive(true);
-                    PlacePartner();
-                    return;
-                }
-                Color green = new Color(.47f,.88f,.62f);
-                FieldProps.Part(avatar,"Anzug",PrimitiveType.Capsule,Vector3.down*.18f,new Vector3(.62f,.67f,.58f),new Color(.98f,.6f,.16f),suit);
-                FieldProps.Part(avatar,"Kopf",PrimitiveType.Sphere,Vector3.up*.66f,new Vector3(.8f,.74f,.68f),green,suit);
-                FieldProps.Part(avatar,"Rucksack",PrimitiveType.Cube,new Vector3(0,0,-.32f),new Vector3(.5f,.64f,.27f),new Color(.38f,.29f,.55f),suit);
-                foreach (int side in new[] { -1,1 })
-                    FieldProps.Part(avatar,"Auge",PrimitiveType.Sphere,new Vector3(side*.18f,.73f,.26f),
-                        new Vector3(.16f,.22f,.12f),new Color(.11f,.14f,.20f),suit);
-            }
-            avatar.gameObject.SetActive(true);
-            PlacePartner();
+            if (seat == LocalSeat || (uint)seat >= CrewRoster.MaxPlayers) return null;
+            var member = members[seat];
+            return member != null && member.Ready && member.Avatar && member.Avatar.gameObject.activeSelf ? member.Avatar : null;
         }
 
-        /// <summary>Partner pose follows the moving station every frame when the partner is aboard.</summary>
-        private void PlacePartner()
+        /// <summary>Shows every linked member at its pose and hides the others.</summary>
+        private void RefreshAvatars()
         {
-            if (!avatar) return;
-            if (otherLocation == Station.CrewLocation.Station)
-                avatar.SetPositionAndRotation(miner.Hub.ToWorld(otherPosition), miner.Hub.ToWorld(otherRotation));
-            else avatar.SetPositionAndRotation(otherPosition, otherRotation);
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat];
+                if (member == null) continue;
+                bool shown = seat != LocalSeat && member.Ready && (IsGuest ? ready : link.Hosting);
+                if (shown) ShowMember(member);
+                else if (member.Avatar) member.Avatar.gameObject.SetActive(false);
+            }
+        }
+
+        private void ShowMember(CrewMember member)
+        {
+            if (!member.Avatar)
+            {
+                var avatar = member.Avatar = new GameObject("Alien · Crew " + (member.Seat + 1)).transform;
+                // The host streams terrain round every member too (its intents are checked against colliders there).
+                Voxel.VoxelPlanet.AddFocus(avatar);
+                if (!suit) suit = FieldProps.Finish();
+                if (!miner.Elevator.Models || !miner.Elevator.Models.Spawn(GameModel.AlienCrew, avatar, suit))
+                {
+                    Color green = new Color(.47f,.88f,.62f);
+                    FieldProps.Part(avatar,"Anzug",PrimitiveType.Capsule,Vector3.down*.18f,new Vector3(.62f,.67f,.58f),new Color(.98f,.6f,.16f),suit);
+                    FieldProps.Part(avatar,"Kopf",PrimitiveType.Sphere,Vector3.up*.66f,new Vector3(.8f,.74f,.68f),green,suit);
+                    FieldProps.Part(avatar,"Rucksack",PrimitiveType.Cube,new Vector3(0,0,-.32f),new Vector3(.5f,.64f,.27f),new Color(.38f,.29f,.55f),suit);
+                    foreach (int side in new[] { -1,1 })
+                        FieldProps.Part(avatar,"Auge",PrimitiveType.Sphere,new Vector3(side*.18f,.73f,.26f),
+                            new Vector3(.16f,.22f,.12f),new Color(.11f,.14f,.20f),suit);
+                }
+                member.Tag = CrewNameTag.Create(avatar, 1.55f);
+            }
+            if (member.Tag) member.Tag.text = NameOf(member.Seat);
+            member.Avatar.gameObject.SetActive(true);
+            PlaceMember(member);
+        }
+
+        /// <summary>Member pose follows the moving station every frame when the member is aboard.</summary>
+        private void PlaceMember(CrewMember member)
+        {
+            if (!member.Avatar) return;
+            if (member.Location == Station.CrewLocation.Station)
+                member.Avatar.SetPositionAndRotation(miner.Hub.ToWorld(member.Position), miner.Hub.ToWorld(member.Rotation));
+            else member.Avatar.SetPositionAndRotation(member.Position, member.Rotation);
         }
 
         private void LateUpdate()
         {
-            if (ready && avatar && avatar.gameObject.activeSelf) PlacePartner();
+            var view = miner && miner.View ? miner.View.transform : null;
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat];
+                if (member == null || !member.Ready || !member.Avatar || !member.Avatar.gameObject.activeSelf) continue;
+                PlaceMember(member);
+                if (member.Tag && view) CrewNameTag.Face(member.Tag.transform, view);
+            }
         }
 
         private void OnApplicationQuit()
         {
-            if (Hosting && ready) SaveAutomatically();
+            if (Hosting && ReadyGuests > 0) SaveAutomatically();
         }
 
         private void OnDestroy()
         {
             if (link != null)
             {
+                link.PeerOpened -= OnOpen;
                 link.PeerClosed -= OnClose;
+                link.Received -= OnPacket;
                 link.Dispose();
             }
             if (miner && miner.Planet) miner.Planet.CellMined -= TrackEdit;
-            if (avatar) Destroy(avatar.gameObject);
+            foreach (var member in members)
+                if (member?.Avatar) Destroy(member.Avatar.gameObject);
             if (suit) Destroy(suit);
             Application.runInBackground = previousBackground;
         }

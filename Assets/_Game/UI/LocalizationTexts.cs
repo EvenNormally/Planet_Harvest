@@ -922,6 +922,10 @@ namespace PlanetHarvest.UI
             ["dev.ignoreHardness"] = ("Härte ignorieren", "Ignore hardness"),
             ["dev.ignoreHardnessOn"] = ("Härte ignorieren: an", "Ignore hardness: on"),
             ["dev.ignoreHardnessOff"] = ("Härte ignorieren: aus", "Ignore hardness: off"),
+            ["crew.full"] = ("Die Crew ist voll (höchstens 4 Spieler).", "The crew is full (4 players at most)."),
+            ["crew.hostCrew"] = ("Host · {0} von 4 an Bord", "Host · {0} of 4 aboard"),
+            ["crew.seatName"] = ("Crew {0}", "Crew {0}"),
+            ["inv.crewLine"] = ("{0}  ·  {1}  ·  trägt {2} m³", "{0}  ·  {1}  ·  carrying {2} m³"),
             ["crew.versionMismatch"] = ("Spielversion passt nicht (Host v{0}, Gast v{1})", "Game version mismatch (host v{0}, guest v{1})"),
             // Ore compartment (skill carry.ore) at the backpack gauge
             ["hud.oreCompartment"] = ("Erzfach {0}/{1} m³", "Ore compartment {0}/{1} m³"),

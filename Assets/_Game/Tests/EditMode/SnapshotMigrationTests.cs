@@ -49,7 +49,7 @@ namespace PlanetHarvest.Tests
             // Radius 25+60, speed 20+50+100, tool.speed 25+75+180, tool.reach 60, tool.radius 90+220, remote 450-350.
             const long expected = 85 + 170 + 280 + 60 + 310 + 100;
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(22, state.version, "16 → 17 → 18 (no contracts: no workshop grant) → 19 → 20 → 21 → 22 (water bodies)");
+            Assert.AreEqual(23, state.version, "16 → 17 → 18 (no contracts: no workshop grant) → 19 → 20 → 21 → 22 (water bodies) → 23 (crew seats)");
             Assert.AreEqual(expected, state.migrationRefund);
             Assert.AreEqual(100 + expected, state.freight.credits);
             Assert.AreEqual(0, host.upgrades[(int)UpgradeAxis.Radius]);

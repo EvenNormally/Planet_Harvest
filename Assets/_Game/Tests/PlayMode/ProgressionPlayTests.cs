@@ -668,14 +668,20 @@ namespace PlanetHarvest.Tests
         private static void MovePackToGuest(string path, MaterialId material, int uplinkLevel)
         {
             var state = ExpeditionSnapshot.Read(path);
-            Assert.IsNotNull(state.guest, "the save carries a guest slot");
-            state.guest.amounts[(int)material] += state.host.amounts[(int)material];
+            // Version 23: a solo save holds no guest seat; the guest who joins later gets seat 1 (no id: anyone may take it).
+            var guest = state.GuestAt(1);
+            if (guest == null)
+            {
+                guest = new MinerSnapshot { seat = 1, id = string.Empty, name = string.Empty };
+                state.guests = new[] { guest };
+            }
+            guest.amounts[(int)material] += state.host.amounts[(int)material];
             state.host.amounts[(int)material] = 0;
             var skills = new int[SkillCatalog.Count];
-            if (state.guest.skills != null) Array.Copy(state.guest.skills, skills, Math.Min(skills.Length, state.guest.skills.Length));
+            if (guest.skills != null) Array.Copy(guest.skills, skills, Math.Min(skills.Length, guest.skills.Length));
             skills[SkillCatalog.CarryRemote] = uplinkLevel;
-            state.guest.skills = skills;
-            state.guest.location = (int)Station.CrewLocation.Planet;
+            guest.skills = skills;
+            guest.location = (int)Station.CrewLocation.Planet;
             ExpeditionSnapshot.Write(path, state);
         }
 

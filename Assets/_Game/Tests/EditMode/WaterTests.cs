@@ -49,7 +49,7 @@ namespace PlanetHarvest.Tests
             state.Upgrade(TestFreight.Act1());
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.host.amounts.Length);
-            Assert.AreEqual(HarvestInventory.MaterialSlots, state.guest.amounts.Length);
+            Assert.AreEqual(HarvestInventory.MaterialSlots, state.GuestAt(1).amounts.Length);
             Assert.AreEqual(HarvestInventory.MaterialSlots, state.freight.loadsByMaterial.Length);
             // Version 10 turns the (hopper-less) single chain into an empty chain list.
             Assert.IsEmpty(state.logistics.lines, "No hopper, no chain");

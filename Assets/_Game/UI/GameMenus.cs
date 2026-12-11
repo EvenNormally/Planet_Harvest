@@ -164,7 +164,8 @@ namespace PlanetHarvest.UI
             {
                 nextCrewRefresh = Time.unscaledTime + .2f;
                 crewStatus.text = mining.Crew.Paired
-                    ? Localization.Format("inv.partner", mining.Crew.Status, mining.Crew.PartnerLoad / HarvestInventory.CubicMetre)
+                    ? Localization.Format("inv.crewLine", mining.Crew.Status, mining.Crew.CrewNames(),
+                        mining.Crew.PartnerLoad / HarvestInventory.CubicMetre)
                     : mining.Crew.Status;
                 crewButton.text = Localization.Text(mining.Crew.Hosting || mining.Crew.IsGuest ? "inv.disconnect" : "inv.host");
             }

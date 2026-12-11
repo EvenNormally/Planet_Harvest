@@ -41,6 +41,14 @@ namespace PlanetHarvest.Core
         /// none, otherwise one entry id per slot, "" = free); null in older saves.
         /// </summary>
         public string[] hotbarPins;
+        /// <summary>
+        /// Version 23: crew seat (0 host, 1–3 guests, <see cref="CrewRoster"/>), the member's id (Steam id as text, empty
+        /// for LAN guests and version 22 guests) and its display name.
+        /// </summary>
+        public int seat;
+        public string id, name;
+        /// <summary>Network states only: the member is connected right now (saves write it, loading ignores it).</summary>
+        public bool online;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)
@@ -66,6 +74,9 @@ namespace PlanetHarvest.Core
             SkillSet.Validate(skills);
             Consumables.Validate(consumables);
             if (!HotbarPins.Validate(hotbarPins, out string pinProblem)) throw new InvalidDataException(pinProblem);
+            if ((uint)seat >= CrewRoster.MaxPlayers || (id != null && id.Length > CrewRoster.MaxText) ||
+                (name != null && name.Length > CrewRoster.MaxText))
+                throw new InvalidDataException("Ungültiger Crewplatz.");
             long capacity = developer ? DeveloperPackLimit
                 : catalog.CapacityAt(upgrades[(int)UpgradeAxis.Capacity]) + SkillSet.CapacityBonusOf(skills);
             if (amounts == null || amounts.Length != HarvestInventory.MaterialSlots || amounts[0] != 0 ||
@@ -127,7 +138,17 @@ namespace PlanetHarvest.Core
         public int terrainParts;
         /// <summary>Decoded mined cells of a full snapshot (filled on validation or from received terrain packets).</summary>
         [NonSerialized] internal Vector3Int[] terrainCells;
-        public MinerSnapshot host, guest;
+        public MinerSnapshot host;
+        /// <summary>
+        /// Versions up to 22 only: the one guest. Version 23 moves it to <see cref="guests"/> (seat 1, no id) and leaves
+        /// it empty; nothing reads it afterwards (JsonUtility writes it as an empty object, which loads as a default slot).
+        /// </summary>
+        public MinerSnapshot guest;
+        /// <summary>
+        /// Version 23: every guest seat with a state (<see cref="MinerSnapshot.seat"/> 1–3, ascending), also of members
+        /// that are away, so their backpacks stay in the material balance. Empty = the host alone.
+        /// </summary>
+        public MinerSnapshot[] guests;
         public FreightSnapshot freight;
         /// <summary>Tractor-beam chain. Absent before version 3, which means no chain.</summary>
         public BeamNetworkSnapshot logistics;
@@ -208,7 +229,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 22;
+        public const int CurrentVersion = 23;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -565,6 +586,38 @@ namespace PlanetHarvest.Core
                 water = null;
                 version = 22;
             }
+            if (version == 22)
+            {
+                // Crew of up to four (ENTSCHEIDUNGEN.md): the one guest becomes seat 1 without an id, so the first member
+                // who joins without a seat of its own carries on with its backpack. The host stays seat 0.
+                MigrateGuestsToV23();
+                version = 23;
+            }
+        }
+
+        /// <summary>Version 22 → 23: <see cref="guest"/> becomes <see cref="guests"/>[0] (seat 1, no id, no name).</summary>
+        public void MigrateGuestsToV23()
+        {
+            if (host != null) host.seat = CrewRoster.HostSeat;
+            if (guest != null && (guests == null || guests.Length == 0))
+            {
+                guest.seat = 1;
+                guest.id = string.Empty;
+                guest.name = string.Empty;
+                guest.online = false;
+                guests = new[] { guest };
+            }
+            guests ??= Array.Empty<MinerSnapshot>();
+            guest = null;
+        }
+
+        /// <summary>The saved state of guest seat <paramref name="seat"/>, or null.</summary>
+        public MinerSnapshot GuestAt(int seat)
+        {
+            if (guests == null) return null;
+            foreach (var member in guests)
+                if (member != null && member.seat == seat) return member;
+            return null;
         }
 
         /// <summary>Mined cells of this snapshot: the decoded chunk delta, or the cell list of updates and older saves.</summary>
@@ -601,8 +654,10 @@ namespace PlanetHarvest.Core
                 throw new LocalizedException("save.newer", $"Spielstandversion {version} ist neuer als {CurrentVersion}.");
             if (version != CurrentVersion || world != moon.WorldKey)
                 throw new LocalizedException("save.mismatch", "Spielstand oder Planetenversion passt nicht.");
-            if (host == null || guest == null || freight == null)
+            // The old guest slot is not read from version 23 on (JsonUtility writes a null slot as an empty object).
+            if (host == null || freight == null)
                 throw new InvalidDataException("Spielstand oder Planetenversion passt nicht.");
+            ValidateCrew();
             if (float.IsNaN(stationPhase) || stationPhase < 0 || stationPhase > 1) throw new InvalidDataException("Ungültige Stationsbahn.");
             if (!(platformDrop >= 0 && platformDrop < moon.Data.Radius * 2)) throw new InvalidDataException("Ungültige Plattformhöhe.");
             if (!(playSeconds >= 0 && playSeconds < 1e9)) throw new InvalidDataException("Ungültige Spielzeit.");
@@ -629,7 +684,7 @@ namespace PlanetHarvest.Core
                     if (!rules.IsPlant(plant) || !distinct.Add(plant)) throw new InvalidDataException("Ungültige Pflanzenernte.");
             }
             host.Validate(upgrades, developer);
-            guest.Validate(upgrades, developer);
+            foreach (var member in guests) member.Validate(upgrades, developer);
             int slots = HarvestInventory.MaterialSlots;
             if (freight.loadsByMaterial?.Length != slots || freight.deliveredByMaterial?.Length != slots || freight.credits < 0 ||
                 !(freight.progress >= 0 && freight.progress <= 1) || freight.rewardedContracts < 0 ||
@@ -775,12 +830,31 @@ namespace PlanetHarvest.Core
         public long Booked(MaterialId material)
         {
             int id = (int)material;
-            return At(host?.amounts, id) + At(guest?.amounts, id) + At(freight?.loadsByMaterial, id) + At(freight?.deliveredByMaterial, id)
+            long packs = At(host?.amounts, id) + (version < 23 ? At(guest?.amounts, id) : 0);
+            if (guests != null) foreach (var member in guests) packs += At(member?.amounts, id);
+            return packs + At(freight?.loadsByMaterial, id) + At(freight?.deliveredByMaterial, id)
                 + (freight != null && freight.flying == material ? freight.cabinLoad : 0)
                 + BeamNetwork.Holding(logistics, material) + Machines.MiningRobot.Holding(fleet, material)
                 + Machines.MiningRobot.Holding(precision, material) + Machines.MiningRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
                 + SalvageCapsules.Holding(capsules, material) + Buildings.BuildingLedger.Holding(buildings, material)
                 + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
+        }
+
+        /// <summary>Version 23 crew: the host is seat 0, guests hold distinct seats 1–3 and distinct non-empty ids.</summary>
+        private void ValidateCrew()
+        {
+            guests ??= Array.Empty<MinerSnapshot>();
+            if (host.seat != CrewRoster.HostSeat || guests.Length > CrewRoster.MaxPlayers - 1)
+                throw new InvalidDataException("Ungültige Crew.");
+            for (int i = 0; i < guests.Length; i++)
+            {
+                var member = guests[i];
+                if (member == null || !CrewRoster.IsGuestSeat(member.seat)) throw new InvalidDataException("Ungültige Crew.");
+                for (int j = 0; j < i; j++)
+                    if (guests[j].seat == member.seat ||
+                        (!string.IsNullOrEmpty(member.id) && guests[j].id == member.id))
+                        throw new InvalidDataException("Ungültige Crew.");
+            }
         }
 
         private static long At(long[] values, int index) => values != null && index >= 0 && index < values.Length ? values[index] : 0;
