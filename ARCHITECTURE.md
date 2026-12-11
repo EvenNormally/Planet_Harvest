@@ -529,7 +529,8 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v21 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake): seit v17 Werkzeugstufen,
+Aktuell Spielstand v23 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
+v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
 (Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
@@ -583,6 +584,38 @@ mit Generator 8 (#200) passt keine ältere Küstenwelt mehr.
 
 ## Szenen und Zusammenarbeit
 
-Die Erd-Szene ist die einzige vorhandene Spiel- und Build-Szene. Künftig getrennte Bootstrap-, Planet-
-und Test-Szenen, modulare Player/Tool/Container-Prefabs. Szeneigentümer pro Aufgabe abstimmen.
-Der aktuelle Netzwerkumfang sind ein Host und ein beitretender Gast (bis 4: Ticket M5-01).
+Build-Szenen: `PlanetHarvest_Boot` (zuerst; startet Steam, wertet die Lobby-Startargumente aus und lädt den Planeten
+mit Titel), `PlanetHarvest_Earth` (einzige Spielszene, zeigt auch den Titel) und `PlanetHarvest_Lobby` (Lobbyraum,
+erzeugt von `Editor/LobbySceneBuilder`, nie von Hand neu speichern). Szeneigentümer pro Aufgabe abstimmen.
+
+## Koop mit bis zu vier Spielern, Steam und Lobby (Stand 11.12.2026, Spielstand v23)
+
+Entscheidungen #220–#230. Host-autoritativ wie bisher: Gäste senden nur Absichten, der Host prüft sie mit denselben
+reinen Funktionen und sendet den Zustand (10 Hz) und beim Beitritt den vollständigen Weltstand.
+
+- **Transport (`Net/ICrewTransport`):** Peer-Kennungen (Host sieht Gäste ab 1, Gast sieht den Host als 0), ganze
+  JSON-Frames, zuverlässig und geordnet. `TcpCrewTransport` (LAN, Tests, Port 24781, bis 3 Gäste, B-03-Gegendruck je
+  Link) und `SteamCrewTransport` (SteamNetworkingSockets P2P zum Lobbybesitzer, Relay als Rückfall, Teilung großer
+  Frames über `FrameFragments` in 256-KB-Teile). `RemoteIdOf` liefert bei Steam die SteamID des Gegenübers.
+- **Crew (`Core/CrewRoster`, rein; `Core/CrewMember`):** Platz 0 Host, 1–3 Gäste. `ExpeditionCrew` hält je Platz
+  Rucksack, Werkzeuge, Stufen, Verbrauchsgüter, Hotbar, Uplink, Pose, Epoche und Avatar (Alien mit Namensschild,
+  `Art/CrewAvatar`, `Art/CrewNameTag`). Absichten tragen das Mitglied (`HandleIntent(member, packet)`); Hinweise gehen
+  gezielt an ein Mitglied (`NoticeTo(seat, …)`) oder an alle (`NoticeGuests`). Getrennte Mitglieder behalten ihren Platz.
+- **Spielstand v23:** `MinerSnapshot` mit `seat`, `id`, `name`, `online`; `guests[]` statt `guest`. Die Bilanz zählt
+  alle Rucksäcke, auch die abwesender Mitglieder. Migration 22 → 23 macht den alten Gast zu Platz 1 ohne Kennung.
+- **Steam (`Net/SteamService`, `SteamLobby`):** Steamworks.NET `2025.165.0`, App-ID nur in `SteamService.AppId` (480,
+  Test-App). Kein Start im Batchmodus. Freundeslobby für 4 mit `game`, `version`, `state`; Einladung über das Overlay,
+  Beitritt über `GameLobbyJoinRequested_t` oder `+connect_lobby`. `Editor/SteamBuildStep` legt `steam_appid.txt` neben
+  die EXE; `steam_api64.dll` kommt als Plugin des Pakets in den Build.
+- **Sitzung (`Net/CrewSession`, statisch):** besitzt Transport und Steam-Lobby über Szenenwechsel. Phasen: verbinden →
+  Lobbyraum (die Sitzung tickt den Transport) → Laden (niemand tickt) → Spiel (`ExpeditionCrew.Start` übernimmt mit
+  `CrewSession.Adopt`; Handshake-Frist 60 s). Fehler beenden die Sitzung und führen mit Hinweis zum Titel.
+- **Lobbyraum (`Net/LobbyRoom`):** Raum aus Laufzeit-Teilen mit Kollidern, `Planets/FlatGravity` (unten = Raum-Unterseite,
+  über `RadialPlayer.Gravity`), Startkonsole (Host: E → „Neue Expedition“ / „Spielstand laden“), vier Startfelder,
+  Mitspieler als Aliens mit Steam-Namen. Protokoll: `lobby_pose` (Gast → Host), `lobby_roster` (Host → Gast, mit `self`),
+  `lobby_start`, `lobby_reject` (andere Version über LAN). Die Crew ignoriert `lobby_*`; nur ein Gast in der
+  Handshake-Phase bekommt einmal `lobby_start` (Spätbeitritt).
+- **Testweg ohne Steam:** `-harvestLobbyHost` / `-harvestLobbyJoin <ip>` laufen denselben Lobbyfluss über TCP;
+  `-harvestHost` / `-harvestJoin` und das Adressfeld im Crew-Menü bleiben. `-harvestPort <n>` ersetzt für
+  `-harvestHost`/`-harvestJoin` den Standardport 24781 (Tests nutzen eigene Ports, #231). `ExpeditionCrew.GuestCount`
+  zählt die verbundenen Gäste.

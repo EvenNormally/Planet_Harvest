@@ -47,8 +47,9 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 
 - **Assemblies:** `Assets/_Game/PlanetHarvest.Runtime.asmdef` (alles unter `_Game`), `Editor/PlanetHarvest.Editor`,
   `Tests/EditMode` und `Tests/PlayMode`. Namespaces `PlanetHarvest.<Bereich>`.
-- **Szenen:** `PlanetHarvest_Boot` (zeigt das Titelmenü, lädt dann den Planeten) und `PlanetHarvest_Earth` (einzige Spielszene).
-  Wird die Erd-Szene direkt geöffnet (Editor, Tests), wird der Titel übersprungen.
+- **Szenen:** `PlanetHarvest_Boot` (startet Steam, lädt den Planeten mit Titelmenü), `PlanetHarvest_Earth` (einzige Spielszene)
+  und `PlanetHarvest_Lobby` (Mehrspieler-Lobbyraum, erzeugt von `Editor/LobbySceneBuilder`). Wird die Erd-Szene direkt
+  geöffnet (Editor, Tests), wird der Titel übersprungen.
 - **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode
   testbar: `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
   `PlatformLowering`, `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`,
@@ -59,10 +60,13 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Materialbuchhaltung ist eine Invariante:** Jeder abgebaute Kubikmeter wird genau einmal gebucht (`DrillStroke` → Rucksack →
   Container → Kabine → Orbit). Die Vollprüfung vergleicht entfernte Menge mit Rucksäcken, Containern und Lieferungen.
   Neue Materialflüsse müssen diese Bilanz erhalten (Ausnahme: Spielstände mit `DeveloperMode.Tainted`).
-- **Koop:** `Core/ExpeditionCrew` betreibt Solo und Host mit denselben Regeln. Der Gast sendet nur Absichten
-  (`unload`, `load`, `ship`, `upgrade`, Platzierungsziel …); der Host prüft sie mit denselben reinen Funktionen und
-  synchronisiert den Zustand (TCP, Port 24781, Beitritts-Snapshot + Deltas). Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v22), atomar geschrieben mit Sicherung. Schemaänderungen
+- **Koop (bis 4 Spieler):** `Core/ExpeditionCrew` betreibt Solo und Host mit denselben Regeln, je Crewplatz ein
+  `CrewMember` (Platzvergabe rein in `CrewRoster`). Gäste senden nur Absichten (`unload`, `load`, `ship`, `upgrade`,
+  Platzierungsziel …); der Host prüft sie mit denselben reinen Funktionen und synchronisiert den Zustand (Beitritts-Snapshot
+  + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
+  Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
+  Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v23), atomar geschrieben mit Sicherung. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden.
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.

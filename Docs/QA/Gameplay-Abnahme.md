@@ -119,7 +119,7 @@ Vorbedingung, sofern nicht anders genannt: frische Expedition in `PlanetHarvest_
 | MCH-03 | GDD §7 | Abbauplaner mit Zonen, Energie | Funktion fehlt | offen, kein Test |
 | ECN-01 | GDD §8, §9 | Gemeinsame Credits, Ausrüstung pro Spieler | `ExpeditionTests`, `ToolUpgradeTests` | grün |
 | NET-01 | GDD §9, §12 | Host-autoritativ, Absichten statt Meshes, Late-Join-Snapshot | `ExpeditionTests` | grün (flüchtig mit Windows-Build) |
-| NET-02 | GDD §9 | 4 Spieler | Code unterstützt 1 Gast | offen, kein Test (Funktion fehlt) |
+| NET-02 | GDD §9 | 4 Spieler (Host + 3 Gäste), Steam-Lobby, Lobbyraum | `CrewRosterTests`, `TcpCrewTransportTests`, `LobbySessionPlayTests`, `FollowUpPlayTests.Net03_…`; Steam mit zwei Konten manuell M-NET-04 | grün (TCP) / Steam manuell offen |
 | SAV-01 | GDD §16 | Versionierte Saves, Migration, Krater nach Neustart identisch | `ExpeditionTests`, `VoxelStorageTests` | grün |
 | HUD-01 | GDD §11 | Werkzeug, Füllung, Ziele, Planetenfortschritt, Maschinenwarnungen | `UiLayoutPlayTests`, `UiTextTests` | grün |
 | SET-01 | GDD §11 | Lautstärke, Grafikqualität, UI-Skalierung, DE/EN, Solo-Pause | `UiTextTests`, `MenuPlayTests` | teils; Untertitel offen |
@@ -206,12 +206,13 @@ Testhashes: PlayMode/GameDriver.cs 2ffcbee8, PlayMode/SwimmingPlayTests.cs 45b6d
 | MIN-03 | beide Minispiele inkl. voller Runde | `FollowUpPlayTests.Min03_…` |
 | TLS-03 | Werkzeugleiter, Schnittformen, Durchsatz | `FollowUpPlayTests.Tls03_…` |
 | PLN-01…07 | Planet | `LandscapeAcceptanceTests`, `FollowUpPlayTests.Pln01_…` |
-| NET-03 | Host mit 3 Gästen | `FollowUpPlayTests.Net03_…` (braucht aktuellen Windows-Build) |
+| NET-03 | Host mit 3 Gästen | `FollowUpPlayTests.Net03_…` (braucht aktuellen Windows-Build; grün am 11.12.2026) |
 
 ### Manuelle Protokolle (Folgeauftrag)
 - **M-SKL-07** (2 Windows-Prozesse, gleicher Build): Host und Gast kaufen gleichzeitig denselben bzw. verschiedene Knoten bei Guthaben für genau einen Kauf. Soll: genau eine Abbuchung, Fähigkeiten je Spieler, nach Save/Load erhalten.
 - **M-SWM-05** (Host+Gast): Gast schwimmt und taucht im Bergsee; Host sieht den Avatar an gleicher Höhe (±1 m).
 - **M-PNL-04** (Host+Gast): beide bestätigen denselben Bauplatz in derselben Sekunde. Soll: ein Gebäude, eine Abbuchung, Ablehnungsgrund beim Verlierer.
+- **M-NET-04** (2 PCs, 2 Steam-Konten, gleicher Build): Host wählt im Titel „Mehrspieler“, lädt über das Steam-Overlay ein, der Freund nimmt an und erscheint im Lobbyraum; Host startet an der Konsole. Soll: beide auf dem Planeten, Gast auf Platz 1 mit Steam-Namen, Abbau und Lieferung synchron, Wiederbeitritt findet denselben Platz.
 - **M-PLN-08**: Screenshots aus gleicher Position (Boden am Landeplatz Blick Nord; Orbit-Station) vor/nach Generatorwechsel.
 - **M-PRF-02** (Windows-Player): QA-007-Szenarien: Ladezeit, Speicher, P95/P99 bei Hand- und Maschinenabbau.
 - **M-MIN-04**: Spaß/Verständlichkeit beider Minispiele, 3 Runden je Spiel.
