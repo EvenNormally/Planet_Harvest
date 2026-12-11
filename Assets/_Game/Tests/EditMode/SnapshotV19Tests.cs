@@ -121,7 +121,7 @@ namespace PlanetHarvest.Tests
 
             state.Upgrade(program);
 
-            Assert.AreEqual(22, state.version, "18 → 19 → 20 → 21 → 22 (water bodies)");
+            Assert.AreEqual(23, state.version, "18 → 19 → 20 → 21 → 22 (water bodies) → 23 (crew seats)");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(0, state.migrationGrant, "the workshop grant belongs to version 17");
             Assert.AreEqual(0, state.migrationRefund);
@@ -129,7 +129,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(75, state.freight.credits);
             Assert.AreEqual(2, ContractLedger.CountCompleted(program, state.freight.deliveredByMaterial));
             Assert.IsNull(state.host.hotbarPins, "nobody has pins yet");
-            Assert.IsNull(state.guest.hotbarPins);
+            Assert.IsNull(state.GuestAt(1).hotbarPins);
             Assert.IsNull(state.modules, "no modules before version 19");
             Assert.AreEqual(0, state.nextModule);
 

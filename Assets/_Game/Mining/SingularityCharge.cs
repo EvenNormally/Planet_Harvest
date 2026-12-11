@@ -228,7 +228,7 @@ namespace PlanetHarvest.Mining
                     planet.transform.InverseTransformPoint(miner.Elevator.transform.position), miner.Elevator.PlatformRadius))
             {
                 if (pack == miner.Inventory) miner.Notify(UI.Localization.Text("alien.tooClose"));
-                else miner.Crew.NoticeGuest("alien.tooClose");
+                else miner.Crew.NoticePack(pack, "alien.tooClose");
                 return;
             }
             var orbit = new HarvestInventory(AlienToolRules.CraterCapacity(radius));
@@ -239,7 +239,7 @@ namespace PlanetHarvest.Mining
             {
                 // Nothing in the sphere is soft enough: no crater, the charge just fizzles.
                 if (pack == miner.Inventory) miner.Notify(UI.Localization.Text("tool.tooHardAll"));
-                else miner.Crew.NoticeGuest("tool.tooHardAll");
+                else miner.Crew.NoticePack(pack, "tool.tooHardAll");
                 return;
             }
             bool own = pack == miner.Inventory;

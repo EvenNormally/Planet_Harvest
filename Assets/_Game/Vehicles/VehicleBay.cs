@@ -239,7 +239,7 @@ namespace PlanetHarvest.Vehicles
         private Material finish;
         private EarthMining miner;
         public int Revision { get; private set; }
-        /// <summary>Returns the transform of a rider (0 host, 1 guest) on this machine, or null if not present.</summary>
+        /// <summary>Returns the transform of a rider (crew seat: 0 host, 1–3 guests) on this machine, or null if not present.</summary>
         public Func<int, Transform> RiderTransform { get; set; }
         /// <summary>Planet the vehicles drive on (rig, benchmark).</summary>
         public VoxelPlanet Planet => planet;
@@ -784,7 +784,7 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Mount request of a rider standing at a world position (host decides).</summary>
         public bool TryMount(VehicleKind kind, int rider, Vector3 position)
         {
-            if ((uint)kind >= (uint)Catalog.Length || (uint)rider > 1 || RiddenBy(rider) != null) return false;
+            if ((uint)kind >= (uint)Catalog.Length || (uint)rider >= Core.CrewRoster.MaxPlayers || RiddenBy(rider) != null) return false;
             var s = state[(int)kind];
             float reach = Catalog[(int)kind].MountReach;
             if (!s.owned || s.rider >= 0 || (s.position - position).sqrMagnitude > reach * reach) return false;
@@ -878,7 +878,7 @@ namespace PlanetHarvest.Vehicles
         /// </summary>
         public bool TryCall(int rider, Vector3 position, Quaternion rotation)
         {
-            if ((uint)rider > 1 || RiddenBy(rider) != null) return false;
+            if ((uint)rider >= Core.CrewRoster.MaxPlayers || RiddenBy(rider) != null) return false;
             for (int i = 0; i < state.Length; i++)
             {
                 var s = state[i];
@@ -926,12 +926,14 @@ namespace PlanetHarvest.Vehicles
                     if (moved > 0)
                         miner.Notify(UI.Localization.Format(collector ? "collector.took" : "vehicle.stowed", moved / HarvestInventory.CubicMetre));
                 }
-                Vector3 partnerAt = Vector3.zero;
-                var partner = miner.Crew != null && (collector || s.rider != miner.RiderId) ? miner.Crew.PartnerPackOnPlanet(out partnerAt) : null;
-                if (partner != null)
+                // Every linked guest on the planet: the collector takes any full pack in reach, a ridden vehicle its rider's.
+                for (int seat = 1; miner.Crew != null && seat < Core.CrewRoster.MaxPlayers; seat++)
                 {
+                    if (!collector && s.rider != seat) continue;
+                    var partner = miner.Crew.PackOnPlanet(seat, out Vector3 partnerAt);
+                    if (partner == null) continue;
                     long moved = Gather(partner, partnerAt, collector ? at : partnerAt, holds[i], share, range);
-                    if (moved > 0) miner.Crew.NoticeGuest(collector ? "collector.took" : "vehicle.stowed", (moved / HarvestInventory.CubicMetre).ToString());
+                    if (moved > 0) miner.Crew.NoticeTo(seat, collector ? "collector.took" : "vehicle.stowed", (moved / HarvestInventory.CubicMetre).ToString());
                 }
             }
         }
@@ -1393,7 +1395,8 @@ namespace PlanetHarvest.Vehicles
         {
             if (saved == null) return;
             if (saved.Length > Catalog.Length) throw new InvalidDataException("Ungültige Fahrzeuge.");
-            bool hostRides = false, guestRides = false;
+            // One vehicle per crew seat at most (bit per seat).
+            int riding = 0;
             for (int i = 0; i < saved.Length; i++)
             {
                 var s = saved[i];
@@ -1407,11 +1410,12 @@ namespace PlanetHarvest.Vehicles
                 VehicleOrders.Validate(s);
                 ValidateCargo(s, Catalog[i]);
                 if (!s.owned) { if (s.rider >= 0) throw new InvalidDataException("Ungültiges Fahrzeug."); continue; }
-                if (s.rider < -1 || s.rider > 1 || (!s.owned && s.rider >= 0) || s.position.sqrMagnitude > Core.MinerSnapshot.MaxPoseDistance * Core.MinerSnapshot.MaxPoseDistance ||
+                if (s.rider < -1 || s.rider >= Core.CrewRoster.MaxPlayers || (!s.owned && s.rider >= 0) || s.position.sqrMagnitude > Core.MinerSnapshot.MaxPoseDistance * Core.MinerSnapshot.MaxPoseDistance ||
                     !(Quaternion.Dot(s.rotation, s.rotation) > .99f && Quaternion.Dot(s.rotation, s.rotation) < 1.01f))
                     throw new InvalidDataException("Ungültiges Fahrzeug.");
-                if (s.rider == 0) { if (hostRides) throw new InvalidDataException("Doppelter Fahrer."); hostRides = true; }
-                if (s.rider == 1) { if (guestRides) throw new InvalidDataException("Doppelter Fahrer."); guestRides = true; }
+                if (s.rider < 0) continue;
+                if ((riding & (1 << s.rider)) != 0) throw new InvalidDataException("Doppelter Fahrer.");
+                riding |= 1 << s.rider;
             }
         }
 

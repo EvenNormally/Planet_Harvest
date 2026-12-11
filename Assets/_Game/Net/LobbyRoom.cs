@@ -1,0 +1,417 @@
+using System.Collections.Generic;
+using System.Text;
+using PlanetHarvest.Art;
+using PlanetHarvest.Core;
+using PlanetHarvest.Planets;
+using PlanetHarvest.Player;
+using PlanetHarvest.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace PlanetHarvest.Net
+{
+    /// <summary>
+    /// The walkable lobby room: floor, walls, start console, four spawn points and a planet hologram, built at runtime
+    /// from simple parts with flat gravity. Teammates appear as alien avatars with their Steam names. The host
+    /// collects every guest's pose (<see cref="CrewSession.PoseKind"/>) and sends the roster back ten times a second;
+    /// at the console (E) the host starts a new expedition or loads the latest save, and everyone loads the planet.
+    /// </summary>
+    public sealed class LobbyRoom : MonoBehaviour
+    {
+        [SerializeField] private RadialPlayer player;
+        [SerializeField] private ModelLibrary models;
+
+        public const float SendInterval = .1f, ConsoleReach = 2.6f, RoomHalf = 9, WallHeight = 4;
+        /// <summary>Room-local spawn points (host first).</summary>
+        public static readonly Vector3[] Spawns =
+        {
+            new Vector3(-3, 1.2f, -4), new Vector3(-1, 1.2f, -4), new Vector3(1, 1.2f, -4), new Vector3(3, 1.2f, -4)
+        };
+        private static readonly Vector3 ConsoleSpot = new Vector3(0, 0, 4.5f);
+
+        private sealed class Remote
+        {
+            public int Peer;
+            public string Id = string.Empty, Name = string.Empty;
+            public Vector3 Position;
+            public Quaternion Rotation = Quaternion.identity;
+            public bool Posed;
+            public Transform Avatar;
+            public TextMeshPro Tag;
+        }
+
+        private readonly List<Remote> remotes = new List<Remote>(TcpCrewTransport.MaxGuests);
+        private readonly List<(int peer, float at)> drops = new List<(int, float)>();
+        private readonly List<int> scratchPeers = new List<int>(TcpCrewTransport.MaxGuests);
+        private readonly StringBuilder text = new StringBuilder(256);
+        private Material finish, suit;
+        private Transform hologram, console, view;
+        private TextMeshPro consoleSign;
+        private float nextSend, nextHud;
+        private int self = -1;
+        private bool online;
+
+        private TMP_FontAsset font;
+        private TextMeshProUGUI heading, status, list, hint, startHeading;
+        private GameObject inviteButton;
+        private RectTransform startDialog;
+        private int language = -1;
+
+        private void Awake()
+        {
+            finish = FieldProps.Finish();
+            suit = FieldProps.Finish();
+            BuildRoom();
+            // Down is the room's floor, never world Y.
+            if (player) player.Gravity = new FlatGravity(transform);
+        }
+
+        private void OnEnable()
+        {
+            CrewSession.PeerOpened += OnPeerOpened;
+            CrewSession.PeerClosed += OnPeerClosed;
+            CrewSession.Received += OnReceived;
+        }
+
+        private void OnDisable()
+        {
+            CrewSession.PeerOpened -= OnPeerOpened;
+            CrewSession.PeerClosed -= OnPeerClosed;
+            CrewSession.Received -= OnReceived;
+        }
+
+        private void Start()
+        {
+            online = CrewSession.Current == CrewSession.Phase.Lobby && CrewSession.Transport != null;
+            if (player)
+            {
+                var camera = player.GetComponentInChildren<Camera>();
+                view = camera ? camera.transform : player.transform;
+                int spot = online && !CrewSession.Hosting ? 1 : 0;
+                player.Teleport(transform.TransformPoint(Spawns[spot]), transform.rotation, new FlatGravity(transform));
+            }
+            BuildHud();
+            if (online && CrewSession.Hosting)
+                foreach (int peer in CrewSession.OpenPeers) OnPeerOpened(peer);
+        }
+
+        // ---------------------------------------------------------------- room
+
+        private void BuildRoom()
+        {
+            var floorColor = new Color(.24f, .27f, .42f);
+            var wallColor = new Color(.33f, .38f, .62f);
+            Solid("Boden", new Vector3(0, -.25f, 0), new Vector3(RoomHalf * 2, .5f, RoomHalf * 2), floorColor);
+            Solid("Decke", new Vector3(0, WallHeight + .25f, 0), new Vector3(RoomHalf * 2, .5f, RoomHalf * 2), new Color(.18f, .2f, .34f));
+            Solid("Wand Nord", new Vector3(0, WallHeight / 2, RoomHalf), new Vector3(RoomHalf * 2, WallHeight, .4f), wallColor);
+            Solid("Wand Süd", new Vector3(0, WallHeight / 2, -RoomHalf), new Vector3(RoomHalf * 2, WallHeight, .4f), wallColor);
+            Solid("Wand Ost", new Vector3(RoomHalf, WallHeight / 2, 0), new Vector3(.4f, WallHeight, RoomHalf * 2), wallColor);
+            Solid("Wand West", new Vector3(-RoomHalf, WallHeight / 2, 0), new Vector3(.4f, WallHeight, RoomHalf * 2), wallColor);
+            // Light strips and spawn pads (no collision).
+            for (int i = 0; i < Spawns.Length; i++)
+                FieldProps.Part(transform, "Startfeld " + (i + 1), PrimitiveType.Cylinder, new Vector3(Spawns[i].x, .02f, Spawns[i].z),
+                    new Vector3(1.2f, .02f, 1.2f), new Color(.5f, .92f, .78f), finish);
+            foreach (float x in new[] { -RoomHalf + .25f, RoomHalf - .25f })
+                FieldProps.Part(transform, "Lichtleiste", PrimitiveType.Cube, new Vector3(x, WallHeight - .4f, 0),
+                    new Vector3(.06f, .12f, RoomHalf * 1.8f), new Color(.6f, 1f, .95f), finish);
+            // Start console: pedestal with a glowing top.
+            console = new GameObject("Startkonsole").transform;
+            console.SetParent(transform, false);
+            console.localPosition = ConsoleSpot;
+            var pedestal = Solid("Konsole", ConsoleSpot + new Vector3(0, .5f, 0), new Vector3(1.6f, 1f, .8f), new Color(.38f, .29f, .55f));
+            pedestal.transform.SetParent(console, true);
+            FieldProps.Part(console, "Bildschirm", PrimitiveType.Cube, new Vector3(0, 1.05f, 0), new Vector3(1.4f, .08f, .6f), new Color(.35f, .95f, 1f), finish);
+            consoleSign = CrewNameTag.Create(console, 1.9f);
+            consoleSign.fontSize = 2.2f;
+            // Planet hologram above the console (turns slowly).
+            hologram = FieldProps.Part(transform, "Planet-Hologramm", PrimitiveType.Sphere, ConsoleSpot + new Vector3(0, 2.7f, 1.2f),
+                Vector3.one * 1.4f, new Color(.35f, .62f, .9f), finish).transform;
+            FieldProps.Part(hologram, "Kontinent", PrimitiveType.Sphere, new Vector3(.2f, .18f, -.28f), Vector3.one * .55f, new Color(.45f, .8f, .45f), finish);
+            var lamp = new GameObject("Raumlicht").AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.transform.SetParent(transform, false);
+            lamp.transform.localPosition = new Vector3(0, WallHeight - .6f, 0);
+            lamp.range = 22;
+            lamp.intensity = 2.2f;
+            lamp.color = new Color(.85f, .9f, 1f);
+        }
+
+        private GameObject Solid(string name, Vector3 local, Vector3 size, Color color)
+        {
+            var part = FieldProps.Part(transform, name, PrimitiveType.Cube, local, size, color, finish);
+            part.AddComponent<BoxCollider>();
+            return part;
+        }
+
+        // ---------------------------------------------------------------- network
+
+        private void OnPeerOpened(int peer)
+        {
+            if (!CrewSession.Hosting || Find(peer) != null) return;
+            remotes.Add(new Remote { Peer = peer });
+        }
+
+        private void OnPeerClosed(int peer)
+        {
+            var remote = Find(peer);
+            if (remote == null) return;
+            if (remote.Avatar) Destroy(remote.Avatar.gameObject);
+            remotes.Remove(remote);
+        }
+
+        private Remote Find(int peer)
+        {
+            foreach (var remote in remotes) if (remote.Peer == peer) return remote;
+            return null;
+        }
+
+        private void OnReceived(int peer, string json)
+        {
+            var packet = JsonUtility.FromJson<LobbyPacket>(json);
+            if (packet == null) return;
+            if (CrewSession.Hosting)
+            {
+                if (packet.kind != CrewSession.PoseKind) return;
+                if (packet.version != ExpeditionSnapshot.CurrentVersion)
+                {
+                    // Clear refusal (LAN; Steam checks the lobby data before connecting), dropped a moment later.
+                    CrewSession.Transport.Send(peer, JsonUtility.ToJson(new LobbyPacket
+                    {
+                        kind = CrewSession.RejectKind, version = ExpeditionSnapshot.CurrentVersion
+                    }));
+                    drops.Add((peer, Time.unscaledTime + 1));
+                    return;
+                }
+                var remote = Find(peer);
+                if (remote == null) return;
+                remote.Id = Clip(packet.id);
+                remote.Name = Clip(packet.name);
+                if (Sane(packet.position, packet.rotation))
+                {
+                    remote.Position = packet.position;
+                    remote.Rotation = packet.rotation;
+                    remote.Posed = true;
+                }
+                return;
+            }
+            if (packet.kind == CrewSession.RejectKind)
+            {
+                CrewSession.Fail(Localization.Format("crew.versionMismatch", packet.version, ExpeditionSnapshot.CurrentVersion));
+                return;
+            }
+            if (packet.kind == CrewSession.RosterKind && packet.players != null) ApplyRoster(packet);
+        }
+
+        /// <summary>Guest: the host's list of everyone in the room (this guest is <see cref="LobbyPacket.self"/>).</summary>
+        private void ApplyRoster(LobbyPacket packet)
+        {
+            self = packet.self;
+            scratchPeers.Clear();
+            foreach (var entry in packet.players)
+            {
+                if (entry == null || entry.peer == self) continue;
+                scratchPeers.Add(entry.peer);
+                var remote = Find(entry.peer);
+                if (remote == null) remotes.Add(remote = new Remote { Peer = entry.peer });
+                remote.Id = Clip(entry.id);
+                remote.Name = Clip(entry.name);
+                if (Sane(entry.position, entry.rotation))
+                {
+                    remote.Position = entry.position;
+                    remote.Rotation = entry.rotation;
+                    remote.Posed = true;
+                }
+            }
+            for (int i = remotes.Count - 1; i >= 0; i--)
+                if (!scratchPeers.Contains(remotes[i].Peer)) OnPeerClosed(remotes[i].Peer);
+        }
+
+        private bool Sane(Vector3 position, Quaternion rotation) =>
+            (position - transform.position).sqrMagnitude < 4 * RoomHalf * RoomHalf * 4
+            && !float.IsNaN(rotation.x) && Mathf.Abs(Quaternion.Dot(rotation, rotation) - 1) < .1f;
+
+        private static string Clip(string value) =>
+            string.IsNullOrEmpty(value) ? string.Empty : value.Length > CrewRoster.MaxText ? value.Substring(0, CrewRoster.MaxText) : value;
+
+        private void Update()
+        {
+            float now = Time.unscaledTime;
+            if (online && CrewSession.Transport != null)
+            {
+                for (int i = drops.Count - 1; i >= 0; i--)
+                    if (now >= drops[i].at)
+                    {
+                        CrewSession.Transport.DropPeer(drops[i].peer);
+                        drops.RemoveAt(i);
+                    }
+                if (now >= nextSend)
+                {
+                    nextSend = now + SendInterval;
+                    if (CrewSession.Hosting) SendRoster();
+                    else SendPose();
+                }
+            }
+            if (player && console && player.InteractPressed && CrewSession.Hosting && online && !startDialog.gameObject.activeSelf
+                && (player.transform.position - console.position).sqrMagnitude < ConsoleReach * ConsoleReach)
+                OpenStart(true);
+            float blend = 1 - Mathf.Exp(-12 * Time.deltaTime);
+            foreach (var remote in remotes)
+            {
+                if (!remote.Posed) continue;
+                if (!remote.Avatar)
+                {
+                    remote.Avatar = CrewAvatar.Create("Alien · Lobby", models, suit);
+                    remote.Avatar.SetPositionAndRotation(remote.Position, remote.Rotation);
+                    remote.Tag = CrewNameTag.Create(remote.Avatar, 1.55f);
+                }
+                remote.Avatar.SetPositionAndRotation(Vector3.Lerp(remote.Avatar.position, remote.Position, blend),
+                    Quaternion.Slerp(remote.Avatar.rotation, remote.Rotation, blend));
+            }
+            if (now >= nextHud) RefreshHud(now);
+        }
+
+        private void LateUpdate()
+        {
+            if (!view) return;
+            foreach (var remote in remotes) if (remote.Tag) CrewNameTag.Face(remote.Tag.transform, view);
+            if (consoleSign) CrewNameTag.Face(consoleSign.transform, view);
+            if (hologram) hologram.Rotate(transform.up, 12 * Time.deltaTime, Space.World);
+        }
+
+        private void SendPose()
+        {
+            if (!player) return;
+            CrewSession.Transport.Send(CrewPeers.HostPeer, JsonUtility.ToJson(new LobbyPacket
+            {
+                kind = CrewSession.PoseKind, version = ExpeditionSnapshot.CurrentVersion, id = CrewIdentity.Id, name = CrewIdentity.Name,
+                position = player.transform.position, rotation = player.transform.rotation
+            }));
+        }
+
+        private void SendRoster()
+        {
+            if (remotes.Count == 0) return;
+            // Guests appear once their first pose arrived; every guest still learns its own entry id (self).
+            int posed = 0;
+            foreach (var remote in remotes) if (remote.Posed) posed++;
+            var players = new LobbyPlayer[posed + 1];
+            players[0] = new LobbyPlayer
+            {
+                peer = CrewPeers.HostPeer, id = CrewIdentity.Id, name = CrewIdentity.Name,
+                position = player ? player.transform.position : transform.position, rotation = player ? player.transform.rotation : transform.rotation
+            };
+            int index = 1;
+            foreach (var remote in remotes)
+                if (remote.Posed)
+                    players[index++] = new LobbyPlayer
+                    {
+                        peer = remote.Peer, id = remote.Id, name = remote.Name, position = remote.Position, rotation = remote.Rotation
+                    };
+            var packet = new LobbyPacket { kind = CrewSession.RosterKind, players = players };
+            foreach (var remote in remotes)
+            {
+                packet.self = remote.Peer;
+                CrewSession.Transport.Send(remote.Peer, JsonUtility.ToJson(packet));
+            }
+        }
+
+        // ---------------------------------------------------------------- HUD
+
+        private void BuildHud()
+        {
+            font = UiKit.Font;
+            var canvas = new GameObject("Lobbyanzeige", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = 1f;
+            var screen = (RectTransform)canvas.transform;
+            if (!EventSystem.current) new GameObject("Menü-Eingabe", typeof(EventSystem), typeof(InputSystemUIInputModule));
+
+            var card = UiKit.Box(screen, 24, 24, 460, 352, UiKit.Navy);
+            UiKit.Round(card, 24);
+            var panel = card.rectTransform;
+            heading = UiKit.Label(panel, font, 24, 14, 412, 36, 26, UiKit.Paper, true);
+            status = UiKit.Label(panel, font, 24, 54, 412, 24, 15, UiKit.Mint);
+            list = UiKit.Label(panel, font, 24, 84, 412, 128, 18, UiKit.Paper);
+            list.alignment = TextAlignmentOptions.TopLeft;
+            hint = UiKit.Label(panel, font, 24, 218, 412, 60, 14, UiKit.Muted);
+            hint.alignment = TextAlignmentOptions.TopLeft;
+            hint.textWrappingMode = TextWrappingModes.Normal;
+            var invite = UiKit.Button(panel, font, 24, 288, 200, 44, () => CrewSession.Lobby?.InviteFriends());
+            invite.label.text = Localization.Text("lobby.invite");
+            inviteButton = invite.button.gameObject;
+            inviteButton.SetActive(CrewSession.OverSteam);
+            var leave = UiKit.Button(panel, font, 236, 288, 200, 44, CrewSession.Leave);
+            leave.label.text = Localization.Text("lobby.leave");
+
+            startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 300), UiKit.Navy);
+            startHeading = UiKit.Label(startDialog, font, 20, 22, 380, 40, 24, UiKit.Paper, true, TextAlignmentOptions.Center);
+            var fresh = UiKit.Button(startDialog, font, 60, 84, 300, 48, () => CrewSession.StartGame(false));
+            fresh.label.text = Localization.Text("lobby.new");
+            var load = UiKit.Button(startDialog, font, 60, 144, 300, 48, () => CrewSession.StartGame(true));
+            load.label.text = Localization.Text("lobby.load");
+            var back = UiKit.Button(startDialog, font, 60, 214, 300, 48, () => OpenStart(false));
+            back.label.text = Localization.Text("lobby.back");
+            startDialog.gameObject.SetActive(false);
+        }
+
+        private void OpenStart(bool open)
+        {
+            startDialog.gameObject.SetActive(open);
+            if (player) player.SetMenuOpen(open);
+        }
+
+        private void RefreshHud(float now)
+        {
+            nextHud = now + .2f;
+            if (language != Localization.Revision)
+            {
+                language = Localization.Revision;
+                heading.text = Localization.Text("lobby.title");
+                startHeading.text = Localization.Text("lobby.startTitle");
+                consoleSign.text = Localization.Text("lobby.console");
+            }
+            if (!online) status.text = Localization.Text("lobby.offline");
+            else if (CrewSession.Hosting)
+                status.text = CrewSession.OverSteam ? Localization.Text("lobby.hostSteam") : Localization.Format("lobby.hostLan", ExpeditionCrew.Port);
+            else status.text = Localization.Text(CrewSession.OverSteam ? "lobby.guestSteam" : "lobby.guestLan");
+            text.Clear();
+            int row = 1;
+            text.Append(row).Append(". ").Append(Display(CrewSession.Hosting || !online ? CrewIdentity.Name : HostName(), 0));
+            text.Append(CrewSession.Hosting || !online ? Localization.Text("lobby.youHost") : Localization.Text("lobby.hostTag")).Append('\n');
+            if (online && !CrewSession.Hosting)
+            {
+                text.Append(++row).Append(". ").Append(Display(CrewIdentity.Name, row - 1)).Append(Localization.Text("lobby.you")).Append('\n');
+            }
+            foreach (var remote in remotes)
+            {
+                if (remote.Peer == CrewPeers.HostPeer && !CrewSession.Hosting) continue;
+                text.Append(++row).Append(". ").Append(Display(remote.Name, row - 1)).Append('\n');
+            }
+            while (row < CrewRoster.MaxPlayers) text.Append(++row).Append(". ").Append(Localization.Text("lobby.empty")).Append('\n');
+            list.text = text.ToString();
+            hint.text = UiText.Keys(Localization.Text(CrewSession.Hosting ? "lobby.hintHost" : "lobby.hintGuest"));
+        }
+
+        private string HostName()
+        {
+            foreach (var remote in remotes) if (remote.Peer == CrewPeers.HostPeer) return remote.Name;
+            return string.Empty;
+        }
+
+        private static string Display(string name, int index) =>
+            string.IsNullOrEmpty(name) ? Localization.Format("crew.seatName", index + 1) : name;
+
+        private void OnDestroy()
+        {
+            foreach (var remote in remotes) if (remote.Avatar) Destroy(remote.Avatar.gameObject);
+            if (finish) Destroy(finish);
+            if (suit) Destroy(suit);
+        }
+    }
+}

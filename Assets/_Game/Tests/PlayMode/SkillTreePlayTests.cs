@@ -232,7 +232,7 @@ namespace PlanetHarvest.Tests
                 var skills = typeof(MinerSnapshot).GetField("skills");
                 Assert.IsNotNull(skills, "MinerSnapshot.skills fehlt");
                 skills.SetValue(state.host, null);
-                skills.SetValue(state.guest, null);
+                foreach (var member in state.guests) skills.SetValue(member, null);
                 ExpeditionSnapshot.Write(path, state);
                 game.Miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), game.Miner.Crew.Status);

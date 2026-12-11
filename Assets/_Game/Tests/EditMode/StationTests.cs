@@ -20,7 +20,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual((int)CrewLocation.Planet, state.host.location);
-            Assert.AreEqual((int)CrewLocation.Planet, state.guest.location);
+            Assert.AreEqual((int)CrewLocation.Planet, state.GuestAt(1).location, "the guest became seat 1 (version 23)");
             Assert.AreEqual(0, state.stationPhase);
         }
 

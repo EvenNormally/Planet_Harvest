@@ -1,5 +1,5 @@
 {
   "name": "PlanetHarvest.Runtime",
   "rootNamespace": "PlanetHarvest",
-  "references": ["Unity.InputSystem", "Unity.ugui", "Unity.TextMeshPro", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"]
+  "references": ["Unity.InputSystem", "Unity.ugui", "Unity.TextMeshPro", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "com.rlabrecque.steamworks.net"]
 }

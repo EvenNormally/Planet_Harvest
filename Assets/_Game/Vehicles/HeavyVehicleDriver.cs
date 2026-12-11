@@ -566,13 +566,13 @@ namespace PlanetHarvest.Vehicles
             Tell(rider, key, null);
         }
 
-        /// <summary>Message to the rider of this vehicle (the local player or the guest).</summary>
+        /// <summary>Message to the rider of this vehicle (the local player or the guest at that seat).</summary>
         private void Tell(int rider, string key, object argument)
         {
             if (miner == null || rider < 0) return;
             if (rider == miner.RiderId)
                 miner.Notify(argument == null ? UI.Localization.Text(key) : UI.Localization.Format(key, argument));
-            else if (miner.Crew != null) miner.Crew.NoticeGuest(key, argument);
+            else if (miner.Crew != null) miner.Crew.NoticeTo(rider, key, argument);
         }
 
         /// <summary>Excavator stopped (parked, load): the slew holds its angle, the next cut starts fresh.</summary>

@@ -221,13 +221,15 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             var count = typeof(ExpeditionCrew).GetProperty("GuestCount");
             Assert.IsNotNull(count, "ExpeditionCrew.GuestCount fehlt (Host nimmt nur einen Gast an)");
-            game.Miner.Crew.Host();
+            // Own port: the game's crew port may be held by a running editor session.
+            const int port = 24798;
+            game.Miner.Crew.Host(port);
             var guests = new List<Process>();
             try
             {
                 for (int i = 0; i < 3; i++)
                     guests.Add(Process.Start(new ProcessStartInfo(exe,
-                        $"-batchmode -nographics -harvestJoin 127.0.0.1 -logFile \"{Path.GetFullPath($"Logs/coop-gast{i}.log")}\"")
+                        $"-batchmode -nographics -harvestJoin 127.0.0.1 -harvestPort {port} -logFile \"{Path.GetFullPath($"Logs/coop-gast{i}.log")}\"")
                     { UseShellExecute = false, CreateNoWindow = true }));
                 float limit = Time.realtimeSinceStartup + 90;
                 while ((int)count.GetValue(game.Miner.Crew) < 3 && Time.realtimeSinceStartup < limit) yield return null;

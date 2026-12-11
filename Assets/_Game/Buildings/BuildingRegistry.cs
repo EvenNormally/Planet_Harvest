@@ -1806,8 +1806,9 @@ namespace PlanetHarvest.Buildings
             // The hall frame is the model's (origin at the centre of the floor); the root stands at the front edge.
             var hall = view.Model ? view.Model : view.Root;
             if (miner.Location == Station.CrewLocation.Planet && WorkshopLayout.InBay(hall.InverseTransformPoint(miner.CrewPosition))) return true;
-            if (miner.Crew != null && miner.Crew.PartnerPackOnPlanet(out Vector3 partner) != null &&
-                WorkshopLayout.InBay(hall.InverseTransformPoint(partner))) return true;
+            for (int seat = 1; miner.Crew != null && seat < Core.CrewRoster.MaxPlayers; seat++)
+                if (miner.Crew.PackOnPlanet(seat, out Vector3 partner) != null &&
+                    WorkshopLayout.InBay(hall.InverseTransformPoint(partner))) return true;
             var bay = miner.Vehicles;
             for (int i = 0; i < VehicleBay.Count; i++)
             {
