@@ -33,7 +33,8 @@ namespace PlanetHarvest.UI
         private readonly List<Row> shown = new List<Row>();
         private TextMeshProUGUI title, subtitle, wallet, listHeading, cabinHeading, cabin, remaining, queueHeading, queue,
             contractHeading, contract, contractLabel, footer;
-        private Button contractButton;
+        private Button contractButton, routesButton;
+        private TextMeshProUGUI routesLabel;
         private float nextRefresh;
         private int language = -1, mask = -1;
         private bool open;
@@ -60,6 +61,9 @@ namespace PlanetHarvest.UI
             coin.name = "Credits-Symbol";
             coin.sprite = IconKit.Get(Icon.Credits);
             wallet = UiKit.Label(card, UiKit.Font, Width - 208, 20, 180, 42, 24, UiKit.Selection, TextRole.Value, true);
+            // Drone routes of every sender (#240).
+            (routesButton, routesLabel) = ScreenKit.Pill(card, Width - 480, 24, 210, 34, 14, () => { if (mining.Buildings) mining.Buildings.OpenCourierRoutes(); });
+            routesButton.name = "Drohnenrouten";
 
             var list = ScreenKit.Panel(card, "Containerliste", 20, 84, ListWidth, 448);
             listHeading = ScreenKit.Heading(list.rectTransform, IconKit.Get(Icon.Backpack, UiKit.Cyan), 16, 12, ListWidth - 32);
@@ -185,6 +189,8 @@ namespace PlanetHarvest.UI
             const long unit = HarvestInventory.CubicMetre;
             LayoutRows(freight);
             wallet.text = Localization.Format("inv.credits", freight.Credits);
+            routesLabel.text = Localization.Text("courier.open");
+            ScreenKit.SetActive(routesButton, routesLabel, mining.Buildings && mining.Buildings.Ledger.CountOf(Buildings.BuildingKind.DroneSender) > 0);
             foreach (var row in shown)
             {
                 var bin = freight.Container(row.Material);

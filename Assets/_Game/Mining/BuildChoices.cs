@@ -47,6 +47,8 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.SuctionTower: return BuildChoice.SuctionTower;
                 case BuildingKind.BallTank: return BuildChoice.BallTank;
                 case BuildingKind.Merger: return BuildChoice.Merger;
+                case BuildingKind.DroneSender: return BuildChoice.DroneSender;
+                case BuildingKind.DroneReceiver: return BuildChoice.DroneReceiver;
                 default: return BuildChoice.None;
             }
         }
@@ -69,6 +71,8 @@ namespace PlanetHarvest.Mining
                 case BuildChoice.SuctionTower: return BuildingKind.SuctionTower;
                 case BuildChoice.BallTank: return BuildingKind.BallTank;
                 case BuildChoice.Merger: return BuildingKind.Merger;
+                case BuildChoice.DroneSender: return BuildingKind.DroneSender;
+                case BuildChoice.DroneReceiver: return BuildingKind.DroneReceiver;
                 default: return BuildingKind.None;
             }
         }

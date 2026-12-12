@@ -87,6 +87,8 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.PumpHub: return 3.6f;
                 case BuildingKind.Sorter: return 3.8f;
                 case BuildingKind.Merger: return 3.2f;
+                case BuildingKind.DroneSender:
+                case BuildingKind.DroneReceiver: return 4.2f;
                 case BuildingKind.Hangar: return 3.1f;
                 // Tools/Blender/pumpen.
                 case BuildingKind.ShorePump: return 3.4f;
@@ -115,6 +117,8 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.SuctionTower: return "Building_SuctionTower";
                 case BuildingKind.BallTank: return "Building_BallTank";
                 case BuildingKind.Merger: return "Building_Merger";
+                case BuildingKind.DroneSender: return "Building_DroneSender";
+                case BuildingKind.DroneReceiver: return "Building_DroneReceiver";
                 default: return null;
             }
         }
@@ -123,7 +127,8 @@ namespace PlanetHarvest.Buildings
         /// Kinds whose Blender model is still to come (logistics kit, stage 6 of the logistics overhaul): they are drawn from
         /// primitives until then. Empty once every model is imported.
         /// </summary>
-        public static bool AwaitsModel(BuildingKind kind) => kind == BuildingKind.Merger;
+        public static bool AwaitsModel(BuildingKind kind) =>
+            kind == BuildingKind.Merger || kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver;
 
         /// <summary>Height of the box collider of a kind.</summary>
         public static float ColliderHeight(BuildingKind kind) => Mathf.Max(MinColliderHeight, BodyHeight(kind));
@@ -147,6 +152,8 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.PumpHub: return new Color(.25f, .5f, .88f);
                 case BuildingKind.Sorter: return new Color(.38f, .8f, .64f);
                 case BuildingKind.Merger: return new Color(.36f, .7f, .86f);
+                case BuildingKind.DroneSender: return new Color(.92f, .56f, .2f);
+                case BuildingKind.DroneReceiver: return new Color(.3f, .72f, .52f);
                 case BuildingKind.Hangar: return new Color(.5f, .55f, .66f);
                 case BuildingKind.ShorePump: return new Color(.98f, .6f, .16f);
                 case BuildingKind.FloatPump: return new Color(.95f, .78f, .2f);
@@ -265,6 +272,19 @@ namespace PlanetHarvest.Buildings
                     FieldProps.Part(root, "Auslass C", PrimitiveType.Cylinder, new Vector3(w * .5f - .3f, 1f, 0), new Vector3(.5f, .25f, .5f), OutletColor(2), finish)
                         .transform.localRotation = Quaternion.Euler(0, 0, 90);
                     break;
+                case BuildingKind.DroneSender:
+                case BuildingKind.DroneReceiver:
+                {
+                    // Station body with a landing pad on its roof and a beacon mast (#240); the lamp sits below the pad.
+                    float roof = h - 1.1f;
+                    FieldProps.Part(root, "Halle", PrimitiveType.Cube, new Vector3(0, roof * .5f, 0), new Vector3(w * .8f, roof, d * .8f), body, finish);
+                    FieldProps.Part(root, "Landeplatz", PrimitiveType.Cylinder, new Vector3(0, roof + .08f, 0), new Vector3(w * .7f, .08f, d * .7f), Steel, finish);
+                    FieldProps.Part(root, "Landekreis", PrimitiveType.Cylinder, new Vector3(0, roof + .17f, 0), new Vector3(w * .4f, .02f, d * .4f), Glow, finish);
+                    FieldProps.Part(root, "Leuchtfeuer", PrimitiveType.Cylinder, new Vector3(w * .38f, roof + .6f, -d * .38f), new Vector3(.12f, .6f, .12f), Steel, finish);
+                    FieldProps.Part(root, kind == BuildingKind.DroneSender ? "Einlass" : "Auslass", PrimitiveType.Cylinder,
+                        new Vector3(-w * .5f + .3f, 1f, 0), new Vector3(.5f, .25f, .5f), Steel, finish).transform.localRotation = Quaternion.Euler(0, 0, 90);
+                    break;
+                }
                 case BuildingKind.Merger:
                     // Funnel body with four intake rings on top and one outlet on the right.
                     FieldProps.Part(root, "Sockel", PrimitiveType.Cube, new Vector3(0, .5f, 0), new Vector3(w * .85f, 1f, d * .85f), Steel, finish);
@@ -361,9 +381,19 @@ namespace PlanetHarvest.Buildings
         /// </summary>
         private static void AddLogisticsPorts(Transform root, BuildingKind kind, string pointPrefix, ref BuildingPoints points)
         {
-            if (kind != BuildingKind.Sorter && kind != BuildingKind.Merger) return;
             Vector2 size = Size(kind);
             float w = size.x, d = size.y, h = BodyHeight(kind);
+            if (kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver)
+            {
+                // Landing pad on the roof, the chain connection on the left side.
+                if (!points.Launch) points.Launch = Point(root, pointPrefix + LaunchName, new Vector3(0, h - .9f, 0), Quaternion.identity);
+                if (kind == BuildingKind.DroneSender && !points.PortIn)
+                    points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(-w * .5f - .3f, 1.4f, 0), Quaternion.identity);
+                if (kind == BuildingKind.DroneReceiver && !points.PortOut)
+                    points.PortOut = Point(root, pointPrefix + PortOutName, new Vector3(-w * .5f - .3f, 1f, 0), Quaternion.LookRotation(Vector3.left, Vector3.up));
+                return;
+            }
+            if (kind != BuildingKind.Sorter && kind != BuildingKind.Merger) return;
             if (!points.PortIn) points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(0, h + .8f, 0), Quaternion.identity);
             if (kind == BuildingKind.Merger)
             {

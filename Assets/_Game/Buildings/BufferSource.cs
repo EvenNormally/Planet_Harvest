@@ -40,7 +40,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Kinds that hand out to chains through this class.</summary>
         public static bool Hands(BuildingKind kind) =>
-            kind == BuildingKind.Buffer || kind == BuildingKind.Merger || kind == BuildingKind.Sorter;
+            kind == BuildingKind.Buffer || kind == BuildingKind.Merger || kind == BuildingKind.Sorter || kind == BuildingKind.DroneReceiver;
 
         /// <summary>The building behind the source, or null once it is gone (or this outlet does not exist for it).</summary>
         public Building Current

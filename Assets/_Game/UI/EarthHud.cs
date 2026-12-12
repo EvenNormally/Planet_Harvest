@@ -57,6 +57,7 @@ namespace PlanetHarvest.UI
         public DepotScreen RobotDepot { get; private set; }
         /// <summary>Rules screen of a sorter (#238).</summary>
         public SorterScreen Sorters { get; private set; }
+        public CourierScreen Couriers { get; private set; }
         /// <summary>Destination list of the base teleporter and the marker of the survey find (plan §5).</summary>
         public TeleportScreen Teleports { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
@@ -305,6 +306,8 @@ namespace PlanetHarvest.UI
             RobotDepot.Initialize(mining, screen);
             Sorters = gameObject.AddComponent<SorterScreen>();
             Sorters.Initialize(mining, screen);
+            Couriers = gameObject.AddComponent<CourierScreen>();
+            Couriers.Initialize(mining, screen);
             Teleports = gameObject.AddComponent<TeleportScreen>();
             Teleports.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();

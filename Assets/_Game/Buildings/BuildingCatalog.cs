@@ -30,7 +30,11 @@ namespace PlanetHarvest.Buildings
         /// <summary>Water store between pumps and beam chains.</summary>
         BallTank = 12,
         /// <summary>Joins up to four chains into one (ENTSCHEIDUNGEN.md #238).</summary>
-        Merger = 13
+        Merger = 13,
+        /// <summary>Drone sender: takes chains and sends by courier drones to a receiver (ENTSCHEIDUNGEN.md #240).</summary>
+        DroneSender = 14,
+        /// <summary>Drone receiver: hands out what courier drones bring, like a store (#240).</summary>
+        DroneReceiver = 15
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -206,7 +210,7 @@ namespace PlanetHarvest.Buildings
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
         private static readonly string[] upgradeLines =
-            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger" };
+            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
 
         static BuildingCatalog()
         {
@@ -256,6 +260,11 @@ namespace PlanetHarvest.Buildings
                     22, 1.6f, 4, new[] { 600 }, new[] { 3 }, new[] { SorterRules.StorageCubicMetres }),
                 Grid("merger", BuildingKind.Merger, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 4, new[] { 300, 1800 }, new[] { 3, 7 }, MergerRules.StorageCubicMetres),
+                // Drone stations (#240): beside the hangar, 3 × 3 cells with a landing pad on the roof.
+                Grid("dronesender", BuildingKind.DroneSender, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
+                    20, 1.6f, 8, new[] { 1500, 6000, 18000 }, new[] { 5, 8, 11 }, CourierRules.SenderStorage),
+                Grid("dronereceiver", BuildingKind.DroneReceiver, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
+                    20, 1.6f, 8, new[] { 1000, 4000, 12000 }, new[] { 5, 8, 11 }, CourierRules.ReceiverStorage),
                 Device("giant", BuildingCategory.Robots, new Vector2(7, 7), PlaceableKind.GiantRobot, GroundLoss.Floats,
                     new[] { 1200 }, new[] { 6 }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,
@@ -346,6 +355,8 @@ namespace PlanetHarvest.Buildings
                 case "sweeper": return DepotRules.Limit(DepotRobot.Sweeper, depotLevel);
                 case "sorter": return SorterLimit;
                 case "merger": return MergerLimit;
+                case "dronesender": return CourierRules.SenderLimit;
+                case "dronereceiver": return CourierRules.ReceiverLimit;
                 case "giant": return DepotRules.Limit(DepotRobot.Giant, depotLevel);
                 case "hangar": return HangarLimit;
                 case "elevatorBase": return 1;

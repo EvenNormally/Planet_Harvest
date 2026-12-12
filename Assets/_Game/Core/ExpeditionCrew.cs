@@ -1178,6 +1178,15 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>Guest: new settings of a drone sender ("building_courier", text "target,mask,start,threshold,enabled", #240).</summary>
+        public void RequestCourierConfig(int id, int[] config)
+        {
+            if (!link.Joined || !ready || config == null) return;
+            var command = Pose("building_courier", id);
+            command.text = Buildings.CourierRules.Format(config);
+            Send(command);
+        }
+
         /// <summary>
         /// Guest: build a construction part ("module_place") with the query of its preview. choice = ModuleKind, target = aim
         /// (planet-local), yaw = absolute quarter turns, contact = (expected cell x, expected cell y, expected site), normal =
@@ -2117,6 +2126,14 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (registry.Ledger.Find(p.choice) == null) { Notice(m, "place.gridChanged"); return; }
+            if (p.kind == "building_courier")
+            {
+                // Drone sender settings (#240) come from the sender or from the route menu at the elevator: no reach
+                // check; the ledger checks them.
+                var courier = Buildings.CourierRules.Parse(p.text);
+                if (courier != null) miner.ConfigureCourier(p.choice, courier, m.Seat);
+                return;
+            }
             if (p.kind == "building_use")
             {
                 // The guest's E ray must rest on that building (same reach as the host's own E, small link slack).
@@ -2140,6 +2157,7 @@ namespace PlanetHarvest.Core
                     var config = Buildings.SorterConfigText.Parse(p.text);
                     if (config != null) miner.ConfigureSorter(p.choice, config, m.Seat);
                     break;
+
             }
         }
 

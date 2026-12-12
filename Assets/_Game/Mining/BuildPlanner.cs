@@ -32,7 +32,9 @@ namespace PlanetHarvest.Mining
         Module,
         FloatPump, SuctionTower, BallTank,
         /// <summary>Merger (grid building <see cref="BuildingKind.Merger"/>, #238).</summary>
-        Merger
+        Merger,
+        /// <summary>Drone sender and receiver (#240).</summary>
+        DroneSender, DroneReceiver
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>

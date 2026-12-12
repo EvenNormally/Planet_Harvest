@@ -1703,6 +1703,27 @@ namespace PlanetHarvest.Mining
             return ConfigureSorter(id, config, RiderId);
         }
 
+        /// <summary>New settings of a drone sender (host and solo, #240): receiver, materials, start rule, on/off.</summary>
+        public bool ConfigureCourier(int id, int[] config, int owner)
+        {
+            if (!Buildings || !Buildings.Ledger.SetConfig(id, config)) { NoticeTo(owner, "place.invalid"); return false; }
+            int target = PlanetHarvest.Buildings.CourierRules.Target(config);
+            if (target != 0 && Buildings.Ledger.Find(target)?.Kind != PlanetHarvest.Buildings.BuildingKind.DroneReceiver)
+            {
+                NoticeTo(owner, "courier.noReceiver");
+                return true;
+            }
+            NoticeTo(owner, "courier.changed");
+            return true;
+        }
+
+        /// <summary>Local player: new settings of a drone sender (a guest asks the host).</summary>
+        public bool ConfigureCourier(int id, int[] config)
+        {
+            if (Crew.IsGuest) { Crew.RequestCourierConfig(id, config); return true; }
+            return ConfigureCourier(id, config, RiderId);
+        }
+
         /// <summary>E on a robot box (host and solo, #237): its content goes into <paramref name="pack"/> as far as it fits.</summary>
         public bool TakeFromBox(RobotFleet fleet, int index, HarvestInventory pack, int owner)
         {

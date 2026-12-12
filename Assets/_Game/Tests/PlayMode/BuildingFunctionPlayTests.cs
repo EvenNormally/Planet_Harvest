@@ -639,6 +639,60 @@ namespace PlanetHarvest.Tests
             TestContext.WriteLine($"pump: {plain / Unit} m³ in {window} s without the hub, {boosted / Unit} m³ with it; {taken / Unit} m³ handed over");
         }
 
+        [UnityTest]
+        public IEnumerator Fn13_ACourierDroneFliesTheSendersLoadToTheReceiverAndNothingIsLost()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game, "end");
+            var miner = game.Miner;
+            var registry = miner.Buildings;
+            var ledger = registry.Ledger;
+            var sender = new Ref<int>();
+            var receiver = new Ref<int>();
+            yield return Build(game, "dronesender", sender);
+            Assert.Greater(sender.Value, 0, miner.BuildMessage);
+            yield return Build(game, "dronereceiver", receiver, 6);
+            Assert.Greater(receiver.Value, 0, miner.BuildMessage);
+            Assert.IsNotNull(miner.Beams.FindEndpoint(sender.Value), "the sender takes chains (#240)");
+            Assert.IsTrue(miner.Beams.Sources.Any(x => x.Device == BeamDevice.Building && x.SourceId == receiver.Value),
+                "the receiver hands out to chains");
+            Assert.IsTrue(registry.PadOf(sender.Value).HasValue && registry.PadOf(receiver.Value).HasValue, "both have a landing pad");
+
+            // The route screen opens from the elevator's terminal; the route goes through EarthMining like a guest's.
+            if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
+            registry.OpenCourierRoutes();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(FieldMenu.Courier, miner.Menu, "drone routes open");
+            Assert.AreEqual(sender.Value, miner.GetComponent<PlanetHarvest.UI.EarthHud>().Couriers.Sender, "the first sender is chosen");
+            miner.CloseMenu();
+            var route = CourierRules.With(CourierRules.Default(), CourierRules.TargetField, receiver.Value);
+            route = CourierRules.With(route, CourierRules.StartField, (int)CourierStart.MinLoad);
+            route = CourierRules.With(route, CourierRules.ThresholdField, 5);
+            Assert.IsTrue(miner.ConfigureCourier(sender.Value, route));
+            CollectionAssert.AreEqual(route, ledger.Find(sender.Value).Config);
+
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 8);
+            var after = BalanceProbe.Take(game);
+            long stone = miner.Inventory.AmountOf(MaterialId.Stone);
+            Assert.AreEqual(8 * Unit, stone);
+            // Into the sender's store as a chain would bring it (backpack → building is a booked move).
+            Assert.AreEqual(stone, miner.Inventory.TransferTo(ledger.Find(sender.Value).Content, MaterialId.Stone, stone));
+            bool seen = false;
+            for (float end = Time.time + 60; Time.time < end && ledger.Find(receiver.Value).Content.AmountOf(MaterialId.Stone) < stone;)
+            {
+                seen |= registry.CouriersShown > 0 && GameObject.Find("Kurier:0") != null;
+                yield return new WaitForSeconds(.25f);
+            }
+            Assert.IsTrue(seen, "a courier drone was shown under way");
+            Assert.AreEqual(stone, ledger.Find(receiver.Value).Content.AmountOf(MaterialId.Stone), "the load arrived");
+            for (float end = Time.time + 30; Time.time < end && ledger.Couriers.Count > 0;) yield return new WaitForSeconds(.25f);
+            Assert.AreEqual(0, ledger.Couriers.Count, "the drone flew home");
+            BalanceProbe.Take(game).AssertBalancedSince(after, game, "courier flight");
+            TestContext.WriteLine($"courier: 8 m³ stone from sender {sender.Value} to receiver {receiver.Value}");
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator Fn12_PumpedWaterGoesOverWaterBeamsThroughBallTanksToTheWaterPortAndNothingIsLost()
         {

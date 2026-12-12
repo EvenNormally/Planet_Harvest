@@ -172,6 +172,25 @@ namespace PlanetHarvest.Buildings
         public int OpenedDepot { get; private set; }
         /// <summary>E at a sorter (local player): its rules screen opens on this event. Argument = building id (#238).</summary>
         public event Action<int> SorterOpened;
+        /// <summary>E at a drone sender (local player): its settings open on this event. Argument = building id (#240).</summary>
+        public event Action<int> CourierOpened;
+
+        private CourierViews courierViews;
+        private Func<int, Vector3?> padOf;
+
+        /// <summary>The drone route screen with every sender (button in the elevator's shipping terminal).</summary>
+        public void OpenCourierRoutes() => CourierOpened?.Invoke(0);
+
+        /// <summary>Courier drones shown now (tests).</summary>
+        public int CouriersShown => courierViews?.Visible ?? 0;
+
+        /// <summary>Planet-local landing pad of a drone station, or null (no view yet, other kind).</summary>
+        public Vector3? PadOf(int id)
+        {
+            var view = ViewOf(id);
+            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver)) return null;
+            return planet.transform.InverseTransformPoint(PointOrTop(view, view.Points.Launch));
+        }
 
         /// <summary>Highest working pump hub level (-1 = none): every pump's rate factor (<see cref="PumpHubRules.Factor"/>).</summary>
         public int HubLevel => hubLevel;
@@ -192,6 +211,8 @@ namespace PlanetHarvest.Buildings
             planet = miner.Planet;
             finish = Art.FieldProps.Finish();
             lampBlock = new MaterialPropertyBlock();
+            padOf = PadOf;
+            courierViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
             voxelGround = new VoxelGround(planet);
             // Construction modules are left out of the physics overlap: the module ledger decides building volumes
             // (BuildWorld.Modules), so a plate above the roof or a wall along the outline does not block.
@@ -277,6 +298,7 @@ namespace PlanetHarvest.Buildings
             if (hubDirty) ApplyHub();
             StepPumps(Time.deltaTime);
             StepRigs(Time.deltaTime);
+            StepCouriers(Time.deltaTime);
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
@@ -795,9 +817,15 @@ namespace PlanetHarvest.Buildings
                 }
                 endpoint.InletPosition = PointOrTop(view, view?.Points.PortIn);
                 if (beams) beams.RegisterEndpoint(endpoint);
-                // Outlets: one for the buffer store and the merger, A/B/C for the sorter (#238); the ball tank hands out
-                // through its water source above (#239).
-                int outlets = building.Kind == BuildingKind.Sorter ? SorterRules.Outlets : BufferSource.Hands(building.Kind) ? 1 : 0;
+            }
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var building = Ledger[i];
+                if (!BufferSource.Hands(building.Kind)) continue;
+                var view = ViewOf(building.Id);
+                // Outlets: one for the buffer store, the merger and the drone receiver, A/B/C for the sorter (#238); the
+                // ball tank hands out through its water source above (#239).
+                int outlets = building.Kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
                 for (int outlet = 0; outlet < outlets; outlet++)
                 {
                     var source = SourceOf(building.Id, outlet);
@@ -813,6 +841,24 @@ namespace PlanetHarvest.Buildings
                     if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter) beams.LinkNewSource(source);
                 }
             }
+        }
+
+        /// <summary>
+        /// Courier drones (#240): the host flies them and books their loads (pure <see cref="CourierRules.Step"/>), guests
+        /// move the replicated drones on; both show them.
+        /// </summary>
+        private void StepCouriers(float seconds)
+        {
+            var couriers = Ledger.Couriers;
+            if (couriers.Count == 0 && Ledger.CountOf(BuildingKind.DroneSender) == 0)
+            {
+                if (courierViews.Visible > 0) courierViews.Show(couriers, padOf, planet.transform, seconds);
+                return;
+            }
+            CourierRules.Measure(Ledger, padOf);
+            if (Guest) CourierRules.Animate(Ledger, seconds);
+            else CourierRules.Step(Ledger, Wallet.Program, padOf, seconds, Time.time);
+            courierViews.Show(couriers, padOf, planet.transform, seconds);
         }
 
         /// <summary>World position of a named point at its final place (also while the lowering animates).</summary>
@@ -944,6 +990,8 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Teleporter: return "building.use.teleporter";
                 case BuildingKind.Sorter: return "building.use.sorter";
                 case BuildingKind.Merger: return "building.use.buffer";
+                case BuildingKind.DroneReceiver: return "building.use.buffer";
+                case BuildingKind.DroneSender: return "building.use.dronesender";
                 case BuildingKind.BallTank: return "building.use.balltank";
                 default: return "building.use.info";
             }
@@ -1283,6 +1331,11 @@ namespace PlanetHarvest.Buildings
                     // The rules screen (UI/SorterScreen); changes go through EarthMining.ConfigureSorter.
                     SorterOpened?.Invoke(id);
                     return Accept();
+                case BuildingKind.DroneSender:
+                    // The route screen (UI/CourierScreen); changes go through EarthMining.ConfigureCourier.
+                    CourierOpened?.Invoke(id);
+                    return Accept();
+                case BuildingKind.DroneReceiver:
                 case BuildingKind.Buffer:
                 case BuildingKind.Merger:
                 case BuildingKind.BallTank:
@@ -1459,7 +1512,8 @@ namespace PlanetHarvest.Buildings
                 else Report(owner, "buffer.nothing");
                 return Accept(owner);
             }
-            if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Merger) return Refuse(owner, "place.invalid", null);
+            if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Merger && building.Kind != BuildingKind.DroneReceiver)
+                return Refuse(owner, "place.invalid", null);
             switch (BufferRules.Use(building.Content, Wallet.Program, pack, out long moved))
             {
                 case BufferUse.Stored: Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount)); break;

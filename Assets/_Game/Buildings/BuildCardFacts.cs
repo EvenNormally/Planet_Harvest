@@ -140,7 +140,7 @@ namespace PlanetHarvest.Buildings
             LabelIntake = "fact.intake", LabelExit = "fact.exit", LabelBay = "fact.bay", LabelArea = "fact.area",
             LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
-            LabelCoupling = "fact.coupling", LabelOutlets = "fact.outlets", LabelInputs = "fact.inputs", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
+            LabelLoad = "fact.load", LabelCoupling = "fact.coupling", LabelOutlets = "fact.outlets", LabelInputs = "fact.inputs", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
             LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
 
         /// <summary>Upgrade line of the beam licence (<see cref="BuildingCatalog.UpgradeLines"/>).</summary>
@@ -296,6 +296,16 @@ namespace PlanetHarvest.Buildings
                     Put(into, ref n, FactKind.Count, SorterRules.Outlets, 0, UnitCount, LabelOutlets);
                     Put(into, ref n, FactKind.Capacity, SorterRules.BufferCubicMetres, 0, UnitCubicMetre, LabelWaiting);
                     break;
+                case "dronesender":
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Count, CourierRules.DronesOf(0), 0, UnitCount, LabelDrones);
+                    Put(into, ref n, FactKind.Capacity, CourierRules.LoadOf(0), 0, UnitCubicMetre, LabelLoad);
+                    Put(into, ref n, FactKind.Speed, CourierRules.Speed, 0, UnitSpeed, LabelSpeed);
+                    break;
+                case "dronereceiver":
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    break;
                 case "merger":
                     PutSize(into, ref n, entry);
                     Put(into, ref n, FactKind.Count, MergerRules.MaxInputs, 0, UnitCount, LabelInputs);
@@ -379,8 +389,13 @@ namespace PlanetHarvest.Buildings
                     Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelTank);
                     break;
+                case BuildingKind.DroneSender:
+                    Change(into, ref n, FactKind.Count, CourierRules.DronesOf(level), CourierRules.DronesOf(next), UnitCount, LabelDrones);
+                    Change(into, ref n, FactKind.Capacity, CourierRules.LoadOf(level), CourierRules.LoadOf(next), UnitCubicMetre, LabelLoad);
+                    break;
                 case BuildingKind.Merger:
                 case BuildingKind.BallTank:
+                case BuildingKind.DroneReceiver:
                     Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelCapacity);
                     break;

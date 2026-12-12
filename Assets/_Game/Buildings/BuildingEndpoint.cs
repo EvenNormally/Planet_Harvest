@@ -36,7 +36,8 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Kinds that take chains.</summary>
         public static bool Receives(BuildingKind kind) =>
-            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank;
+            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
+            kind == BuildingKind.DroneSender;
 
         /// <summary>The ball tank takes water lines, every other endpoint solid ones (#239).</summary>
         public bool Water => Current?.Kind == BuildingKind.BallTank;
@@ -66,6 +67,7 @@ namespace PlanetHarvest.Buildings
             if (building == null) return false;
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water;
             if (material == MaterialId.Water) return false;
+            if (building.Kind == BuildingKind.DroneSender) return CourierRules.Carries(freight.Program, building.Config, material);
             return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight.Program, building.Config, material)
                 : BufferRules.Takes(freight.Program, material);
         }
@@ -76,6 +78,7 @@ namespace PlanetHarvest.Buildings
         {
             BuildingKind.Merger => MergerRules.MaxInputs,
             BuildingKind.BallTank => PumpRules.TankInputs,
+            BuildingKind.DroneSender => MergerRules.MaxInputs,
             _ => 1
         };
 
