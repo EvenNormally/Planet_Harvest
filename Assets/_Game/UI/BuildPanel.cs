@@ -44,6 +44,7 @@ namespace PlanetHarvest.UI
         public const string ObjectName = "Baupanel";
         public const string EntryPrefix = "BuildEntry:", CategoryPrefix = "BuildCategory:", UpgradePrefix = "BuildingUpgrade:",
             SlotPrefix = "HotbarSlot:";
+        public const string LinkName = "Verknuepfen";
         public const string WalletName = "Guthaben", DemolishName = "Abbauen", PlaceName = "Platzieren", PinName = "HotbarZuweisen",
             UnpinName = "HotbarEntfernen", OverlayName = "HotbarZuweisung", DetailName = "Details";
         /// <summary>Card of the tractor beam licence (no catalogue entry; its upgrade line keeps the id "beam").</summary>
@@ -125,7 +126,7 @@ namespace PlanetHarvest.UI
         private int category, lastCategory = -1;
         private readonly Button[] pills = new Button[Categories];
         private readonly TextMeshProUGUI[] pillLabels = new TextMeshProUGUI[Categories];
-        private TextMeshProUGUI title, wallet, closeHint, footer, demolishLabel;
+        private TextMeshProUGUI title, wallet, closeHint, footer, demolishLabel, linkLabel;
         private Image detailPicture;
         private TextMeshProUGUI detailName, detailCount, detailPurpose, detailHint;
         private readonly TextMeshProUGUI[] rowKeys = new TextMeshProUGUI[Rows], rowValues = new TextMeshProUGUI[Rows];
@@ -217,12 +218,16 @@ namespace PlanetHarvest.UI
         private void BuildHeader()
         {
             title = Text(sheet, "Titel", 28, 14, 300, 40, 30, UiKit.Paper, TextRole.Title, true);
-            wallet = Text(sheet, WalletName, 470, 18, 330, 34, 22, UiKit.Selection, TextRole.Value, true);
+            wallet = Text(sheet, WalletName, 330, 18, 310, 34, 22, UiKit.Selection, TextRole.Value, true);
             wallet.alignment = TextAlignmentOptions.MidlineRight;
             Button demolish;
             (demolish, demolishLabel) = ScreenKit.Pill(sheet, 816, 16, 150, 38, 16, Demolish);
             demolish.name = DemolishName;
             demolish.navigation = new Navigation { mode = Navigation.Mode.None };
+            Button linker;
+            (linker, linkLabel) = ScreenKit.Pill(sheet, 652, 16, 150, 38, 16, Link);
+            linker.name = LinkName;
+            linker.navigation = new Navigation { mode = Navigation.Mode.None };
             closeHint = ScreenKit.KeyHint(sheet, 978, 20, 178, TextAlignmentOptions.MidlineRight);
             closeHint.name = "Schließen";
             for (int i = 0; i < Categories; i++)
@@ -633,6 +638,13 @@ namespace PlanetHarvest.UI
             dirty = true;
         }
 
+        private void Link()
+        {
+            if (!mining || mining.Menu != FieldMenu.Build || Time.frameCount == demolishFrame) return;
+            demolishFrame = Time.frameCount;
+            if (!mining.StartLinking()) dirty = true;
+        }
+
         private void Demolish()
         {
             if (!mining || mining.Menu != FieldMenu.Build || Time.frameCount == demolishFrame) return;
@@ -884,6 +896,7 @@ namespace PlanetHarvest.UI
             title.text = Localization.Text("panel.title").ToUpperInvariant();
             wallet.text = Localization.Format("panel.wallet", freight.Credits);
             demolishLabel.text = Localization.Text("demolish.title");
+            linkLabel.text = Localization.Text("panel.link");
             closeHint.text = UiText.Keys(Localization.Format("panel.close", InputHints.Chip(CancelAction)));
             for (int i = 0; i < Categories; i++) pillLabels[i].text = Localization.Text(CategoryKeys[i]);
             footer.text = UiText.Keys(InputHints.Scheme == InputScheme.Gamepad

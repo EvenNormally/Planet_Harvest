@@ -27,6 +27,8 @@ namespace PlanetHarvest.Buildings
         }
 
         public int SourceId { get; }
+        public BeamDevice Device => BeamDevice.Building;
+        public int Outlet => 0;
         public Vector3 OutletPosition { get; set; }
         public float SupplyRange => BufferRules.IntakeRadius;
 

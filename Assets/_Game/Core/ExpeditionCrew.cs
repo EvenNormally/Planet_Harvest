@@ -1105,6 +1105,19 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>
+        /// Guest: a link intent of the link mode (#233). choice = chain index, contact = (node count seen, a, b), zone = c:
+        /// "link_feed"/"link_unfeed" a = device, b = id, c = outlet; "link_target" a = port, b = endpoint; "link_clear".
+        /// </summary>
+        public void RequestLink(string kind, BeamLine line, int a, int b, int c)
+        {
+            if (!link.Joined || !ready || line == null) return;
+            var command = Pose(kind, LineIndex(line));
+            command.contact = new Vector3Int(line.NodeCount, a, b);
+            command.zone = c;
+            Send(command);
+        }
+
         /// <summary>Guest: next beam licence; contact.x = the licence the guest saw (a repeated click buys nothing).</summary>
         public void RequestBeamLicense(int seen)
         {
@@ -1832,6 +1845,11 @@ namespace PlanetHarvest.Core
                 HandleBeamIntent(m, p);
                 return;
             }
+            if (p.kind == "link_feed" || p.kind == "link_unfeed" || p.kind == "link_target" || p.kind == "link_clear")
+            {
+                HandleLinkIntent(m, p);
+                return;
+            }
             if (p.kind == "throw")
             {
                 // Same rules as the host's own throw: on foot, from the guest's eye, one stick from its own stock.
@@ -2013,6 +2031,32 @@ namespace PlanetHarvest.Core
             miner.Beams.BuildTier = p.contact.z;
             try { miner.InsertBeamNode(line, node, world, p.yaw, normal, p.eye, m.Seat); }
             finally { miner.Beams.BuildTier = own; }
+        }
+
+        /// <summary>
+        /// Host side of the guest's link intents (#233) with the same calls as the host's own link mode. A chain that changed
+        /// meanwhile is refused ("place.gridChanged"); the rules (reach of the outlet, target range, circles) are the host's.
+        /// </summary>
+        private void HandleLinkIntent(CrewMember m, CrewPacket p)
+        {
+            var line = LineFor(p.choice, p.contact.x);
+            if (line == null) { Notice(m, "place.gridChanged"); return; }
+            switch (p.kind)
+            {
+                case "link_feed":
+                case "link_unfeed":
+                    var source = new BeamLinkRef((BeamDevice)p.contact.y, p.contact.z, p.zone);
+                    if (!source.Valid) return;
+                    miner.LinkSource(line, source, p.kind == "link_unfeed", m.Seat);
+                    break;
+                case "link_target":
+                    if ((p.contact.y > 0) == (p.contact.z > 0)) return;
+                    miner.SetLineTarget(line, Mathf.Max(0, p.contact.y), Mathf.Max(0, p.contact.z), m.Seat);
+                    break;
+                case "link_clear":
+                    miner.SetLineTarget(line, 0, 0, m.Seat);
+                    break;
+            }
         }
 
         /// <summary>

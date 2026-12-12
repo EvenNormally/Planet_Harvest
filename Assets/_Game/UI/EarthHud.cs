@@ -69,7 +69,7 @@ namespace PlanetHarvest.UI
         private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
         public bool EditingAddress => menus && menus.EditingAddress;
         private bool initialized, showPerformance;
-        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue;
+        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue, linkSeen = int.MinValue;
         private float sampleTime, fps;
 
         private Punch orderPunch;
@@ -414,6 +414,20 @@ namespace PlanetHarvest.UI
                 return;
             }
             demolishSeen = int.MinValue;
+            if (mining.Linking && displayedMenu == FieldMenu.Closed && !menuChanged)
+            {
+                // Link mode (#233): chain, aim and sources; refreshed twice a second for sources that go out of reach.
+                int signature = unchecked(((mining.LinkRevision * 31 + Localization.Revision) * 31 + InputHints.Revision) * 31 +
+                    (mining.Beams ? mining.Beams.LayoutRevision : 0) * 7 + (int)(Time.unscaledTime * 2));
+                if (signature != linkSeen)
+                {
+                    linkSeen = signature;
+                    hint.text = LinkHud.Compose(mining);
+                }
+                initialized = false;
+                return;
+            }
+            linkSeen = int.MinValue;
             int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,

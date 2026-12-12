@@ -126,6 +126,8 @@ namespace PlanetHarvest.Buildings
         private readonly List<View> views = new List<View>(16);
         private readonly List<PumpSlot> pumps = new List<PumpSlot>(8);
         private readonly List<WaterSource> waterSources = new List<WaterSource>(8);
+        /// <summary>Lowest building id placed after the last restore (sources of older buildings keep their saved links).</summary>
+        private int firstNewId = 1;
         private int shownWater = -1, hubLevel = -1;
         private int shownFloat = -1, floating;
         private readonly List<BuildingEndpoint> endpoints = new List<BuildingEndpoint>(8);
@@ -245,6 +247,8 @@ namespace PlanetHarvest.Buildings
         {
             if (contentOnly && Ledger.RestoreContent(state)) return;
             Ledger.Restore(state, Sites != null ? Sites.Capture() : null, Wallet.Program);
+            // Buildings from here on are new: their sources link the hoppers in reach as a proposal (#233).
+            firstNewId = Ledger.NextId;
             Sync();
             watch.MarkAll();
             // Workshops of saves before version 19 are rebuilt or refunded by the host with the next frame.
@@ -916,12 +920,16 @@ namespace PlanetHarvest.Buildings
             {
                 if (sources[i].Current != null) continue;
                 if (beams) beams.UnregisterSource(sources[i]);
+                // The building is gone for good: chains drop their link to it (#233).
+                if (beams && !Guest) beams.ForgetSource(BeamDevice.Building, sources[i].SourceId);
                 sources.RemoveAt(i);
             }
             for (int i = waterSources.Count - 1; i >= 0; i--)
             {
                 if (waterSources[i].Current != null) continue;
                 if (beams) beams.UnregisterSource(waterSources[i]);
+                // The building is gone for good: chains drop their link to it (#233).
+                if (beams && !Guest) beams.ForgetSource(BeamDevice.Building, waterSources[i].SourceId);
                 waterSources.RemoveAt(i);
             }
             for (int i = 0; i < Ledger.Count; i++)
@@ -931,13 +939,15 @@ namespace PlanetHarvest.Buildings
                 var view = ViewOf(building.Id);
                 WaterSource source = null;
                 for (int s = 0; s < waterSources.Count; s++) if (waterSources[s].SourceId == building.Id) source = waterSources[s];
-                if (source == null)
+                bool fresh = source == null;
+                if (fresh)
                 {
                     source = new WaterSource(Ledger, building.Id);
                     waterSources.Add(source);
                 }
                 source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
                 if (beams) beams.RegisterSource(source);
+                if (beams && fresh && !Guest && building.Id >= firstNewId) beams.LinkNewSource(source);
             }
             for (int i = 0; i < Ledger.Count; i++)
             {
@@ -954,13 +964,15 @@ namespace PlanetHarvest.Buildings
                 if (beams) beams.RegisterEndpoint(endpoint);
                 if (building.Kind != BuildingKind.Buffer) continue;
                 var source = SourceOf(building.Id);
-                if (source == null)
+                bool fresh = source == null;
+                if (fresh)
                 {
                     source = new BufferSource(Ledger, building.Id, Wallet.Program);
                     sources.Add(source);
                 }
                 source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
                 if (beams) beams.RegisterSource(source);
+                if (beams && fresh && !Guest && building.Id >= firstNewId) beams.LinkNewSource(source);
             }
         }
 

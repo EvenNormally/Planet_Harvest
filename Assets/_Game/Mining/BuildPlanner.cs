@@ -870,7 +870,7 @@ namespace PlanetHarvest.Mining
         public const float PortAimReach = 24;
 
         /// <summary>Port index of a collider (COL_Port_XX or anything under SE_Port_XX), 0 for anything else.</summary>
-        private static int PortOf(Collider collider)
+        internal static int PortOf(Collider collider)
         {
             for (var t = collider.transform; t; t = t.parent)
             {

@@ -1,0 +1,111 @@
+using System.Text;
+using PlanetHarvest.Logistics;
+using PlanetHarvest.Mining;
+
+namespace PlanetHarvest.UI
+{
+    /// <summary>
+    /// HUD text of the link mode (#233): the chosen chain with its sources or target, the aimed object with what LMB does
+    /// (or why it is refused), and the controls with the keys really bound. Rebuilt only when
+    /// <see cref="EarthMining.LinkRevision"/>, the language or the bindings change.
+    /// </summary>
+    public static class LinkHud
+    {
+        public const string ApplyAction = "Build/Confirm", BackAction = "Build/Cancel";
+        private const string Ok = "#7CFFA0", Refused = "#FF8A80", Amber = "#FFB74D", Muted = "#A9B7BD";
+        private static readonly StringBuilder text = new StringBuilder(256);
+
+        public static string Compose(EarthMining mining)
+        {
+            text.Clear();
+            text.Append(Localization.Text("link.title")).Append("  ·  ");
+            var line = mining.LinkLine;
+            var beams = mining.Beams;
+            if (line != null && beams)
+            {
+                int number = IndexOf(beams, line) + 1;
+                if (mining.LinkFeeds) text.Append(Localization.Format("link.feedMode", number, line.FeederList.Count, BeamLinks.MaxFeeders));
+                else text.Append(Localization.Format("link.targetMode", number, TargetName(mining, line)));
+                text.Append("  ·  ");
+            }
+            var aim = mining.LinkAimed;
+            if (aim.Kind == LinkAimKind.None)
+                text.Append("<color=").Append(Muted).Append('>')
+                    .Append(Localization.Text(line == null ? "link.pickLine" : mining.LinkFeeds ? "link.aimSource" : "link.aimTarget"))
+                    .Append("</color>");
+            else if (aim.Kind == LinkAimKind.Node)
+                text.Append("<color=").Append(Ok).Append('>')
+                    .Append(Localization.Format("link.selectLine", IndexOf(beams, aim.Line) + 1)).Append("</color>");
+            else
+            {
+                string action = aim.Kind == LinkAimKind.Source
+                    ? Localization.Format(aim.Undo ? "link.disconnect" : "link.connect", aim.Name)
+                    : Localization.Format(aim.Undo ? "link.clearTarget" : "link.setTarget", aim.Name);
+                if (aim.Allowed) text.Append("<color=").Append(aim.Undo ? Amber : Ok).Append('>').Append(action).Append("</color>");
+                else
+                {
+                    text.Append(aim.Name).Append("  ·  <color=").Append(Refused).Append('>');
+                    if (aim.ProblemArgument != null)
+                    {
+                        var parts = aim.ProblemArgument.Split('|');
+                        text.Append(parts.Length > 1 ? Localization.Format(aim.Problem, parts[0], parts[1]) : Localization.Format(aim.Problem, parts[0]));
+                    }
+                    else text.Append(Localization.Text(aim.Problem));
+                    text.Append("</color>");
+                }
+            }
+            if (line != null && mining.LinkFeeds && beams) AppendSources(mining, line);
+            string keys = UiText.Keys(Localization.Format("link.hint", InputHints.Chip(ApplyAction), InputHints.Chip(BackAction)));
+            text.Append("\n<size=85%>").Append(keys).Append("</size>");
+            return text.ToString();
+        }
+
+        /// <summary>Name of a chain's target (port material, building) or "no target".</summary>
+        public static string TargetName(EarthMining mining, BeamLine line)
+        {
+            if (line.Port > 0)
+            {
+                var material = mining.Beams.PortMaterial(line.Port);
+                return Localization.Format("link.port", material != Mining.MaterialId.None ? material.Name() : line.Port.ToString());
+            }
+            if (line.EndpointId > 0 && mining.Buildings)
+            {
+                var hint = mining.Buildings.Hint(line.EndpointId);
+                if (hint.Valid) return Localization.Text(hint.NameKey);
+            }
+            return Localization.Text("link.noTargetYet");
+        }
+
+        /// <summary>Second line: every linked source, interrupted ones marked.</summary>
+        private static void AppendSources(EarthMining mining, BeamLine line)
+        {
+            var feeders = line.FeederList;
+            text.Append("\n<size=85%>");
+            if (feeders.Count == 0) { text.Append(Localization.Text("link.sourcesNone")).Append("</size>"); return; }
+            var names = new StringBuilder(96);
+            for (int i = 0; i < feeders.Count; i++)
+            {
+                if (i > 0) names.Append(", ");
+                names.Append(SourceName(mining, feeders[i]));
+                if (!mining.Beams.FeedActive(line, feeders[i]))
+                    names.Append(" (<color=").Append(Amber).Append('>').Append(Localization.Text("link.interrupted")).Append("</color>)");
+            }
+            text.Append(Localization.Format("link.sourcesOf", names.ToString())).Append("</size>");
+        }
+
+        public static string SourceName(EarthMining mining, in BeamLinkRef link)
+        {
+            if (link.Device == BeamDevice.RobotBox) return Localization.Text("link.robotBox");
+            string name = mining.Buildings && mining.Buildings.Hint(link.id).Valid ? Localization.Text(mining.Buildings.Hint(link.id).NameKey)
+                : Localization.Text("link.noSource");
+            return link.outlet > 0 ? Localization.Format("link.outlet", name, (char)('A' + link.outlet)) : name;
+        }
+
+        private static int IndexOf(BeamNetwork beams, BeamLine line)
+        {
+            var lines = beams.Lines;
+            for (int i = 0; i < lines.Count; i++) if (lines[i] == line) return i;
+            return -1;
+        }
+    }
+}
