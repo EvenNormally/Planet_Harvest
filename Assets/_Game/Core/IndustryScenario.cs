@@ -763,7 +763,7 @@ namespace PlanetHarvest.Core
                 if (i > 0) text.Append(", ");
                 text.Append(building.Kind).Append(" St. ").Append(building.Level + 1);
                 if (building.Support != SupportState.Carries) text.Append(" (").Append(building.Support).Append(')');
-                if (building.Kind == BuildingKind.Sorter) text.Append(building.Link > 0 ? $" an Reserveport {building.Link}" : " ungekoppelt");
+                if (building.Kind == BuildingKind.Sorter) text.Append(" Regeln ").Append(UI.SorterText.Summary(building.Config, null));
             }
             return text.ToString();
         }

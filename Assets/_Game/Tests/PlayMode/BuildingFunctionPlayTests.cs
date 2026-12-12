@@ -983,7 +983,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Fn08_ASorterFedByAChainPutsTwoMaterialsIntoTheirContainers()
+        public IEnumerator Fn08_ASorterSendsItsFilterMaterialOnAndKeepsTheRestForAnotherOutlet()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -991,83 +991,67 @@ namespace PlanetHarvest.Tests
             var miner = game.Miner;
             var beams = miner.Beams;
             var freight = miner.Elevator.Freight;
-            int reserve = 0;
-            for (int p = 1; p <= beams.PortCount && reserve == 0; p++)
-                if (beams.PortMaterial(p) == MaterialId.None) reserve = p;
-            Assert.Greater(reserve, 0, "a reserve port for the sorter");
-            Vector3 ring = beams.PortPoint(reserve);
+            int port = FreePort(game, out var sorted);
+            var other = sorted == MaterialId.Soil ? MaterialId.Stone : MaterialId.Soil;
+            Vector3 ring = beams.PortPoint(port);
             var before = BalanceProbe.Take(game);
 
-            // The sorter couples to a reserve port within 10 m of its inlet: sites beyond the port are tried from near to far.
+            // The sorter about 35 m beyond the port (#238: no reserve port, no coupling).
+            Vector3 site = BeyondPort(miner, port, 35);
+            Vector3 up = (site - miner.Planet.transform.position).normalized;
+            miner.Place(Station.CrewLocation.Planet, site + up * 1.2f, Quaternion.LookRotation(Vector3.ProjectOnPlane(ring - site, up).normalized, up));
+            yield return new WaitForSeconds(.4f);
             var id = new Ref<int>();
-            var refused = new Ref<string>();
-            Building sorter = null;
-            // The base zone is protected: the first free ground beyond the port is searched, the sorter goes right behind it.
-            float edge = 0;
-            while (edge < 40 && miner.IsProtected(BeyondPort(miner, reserve, edge) - miner.Elevator.transform.up * .3f)) edge += .5f;
-            Vector3 free = BeyondPort(miner, reserve, edge);
-            string where = $"base zone ends {edge:F1} m beyond the port, ring {Vector3.Distance(free, ring):F1} m from there, " +
-                $"coupling range {Mathf.Max(SorterRules.CouplingRange, beams.PortRange):F0} m";
-            foreach (float distance in new[] { 2.5f, 4f, 6f, 8f })
-            {
-                yield return BuildAt(game, "sorter", BeyondPort(miner, reserve, edge + distance), ring, id, refused);
-                if (id.Value == 0) continue;
-                sorter = miner.Buildings.Ledger.Find(id.Value);
-                // Sorters are coupled in a slow tick.
-                for (float end = Time.time + 3; Time.time < end && sorter.Link == 0;) yield return null;
-                if (sorter.Link > 0) break;
-                Assert.IsTrue(miner.Buildings.TryRemove(id.Value), "an uncoupled sorter is taken away again");
-                sorter = null;
-                yield return null;
-            }
-            Assert.IsNotNull(sorter, $"a sorter site that couples to reserve port {reserve}: {refused.Value} ({where})");
+            yield return Build(game, "sorter", id);
+            Assert.Greater(id.Value, 0, miner.BuildMessage);
+            var sorter = miner.Buildings.Ledger.Find(id.Value);
             var endpoint = beams.FindEndpoint(id.Value);
             Assert.IsNotNull(endpoint);
-            Assert.Greater(sorter.Link, 0, "the sorter is coupled to a reserve port");
+            Assert.IsTrue(endpoint.Available, "a sorter works on its own");
+            var outlets = beams.Sources.Where(x => x.Device == BeamDevice.Building && x.SourceId == id.Value).OrderBy(x => x.Outlet).ToArray();
+            Assert.AreEqual(SorterRules.Outlets, outlets.Length, "outlets A, B and C");
 
-            Vector3 inlet = GroundAt(miner, endpoint.InletPosition);
+            // Rules: A filters the port's material, B takes the rest (and stays unlinked).
+            var rules = SorterRules.With(SorterRules.Default(), 0, SorterMode.Filter, SorterRules.Bit(sorted), 1);
+            rules = SorterRules.With(rules, 1, SorterMode.Rest, 0, 1);
+            Assert.IsTrue(miner.ConfigureSorter(id.Value, rules));
+            CollectionAssert.AreEqual(rules, sorter.Config);
+
+            // Chain in: hopper behind the sorter, one mast within reach of the inlet.
+            Vector3 inlet = GroundAt(miner, endpoint.InletPosition), outlet = GroundAt(miner, outlets[0].OutletPosition);
             Vector3 away = -Flat(miner, inlet, ring).normalized;
             yield return ChooseBeam(game, "hopper");
             yield return PlaceBeamPart(game, inlet + away * 13, inlet);
-            var line = beams.Active;
+            var feed = beams.Active;
             yield return ChooseBeam(game, "mast");
             yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
-            Assert.AreEqual(id.Value, line.EndpointId, $"the mast beside the sorter feeds it: {miner.BuildMessage}");
+            Assert.AreEqual(id.Value, feed.EndpointId, $"the mast beside the inlet feeds the sorter: {miner.BuildMessage}");
 
-            MaterialId first = MaterialId.Stone, second = MaterialId.Soil;
-            Assert.IsTrue(endpoint.Takes(first) && endpoint.Takes(second), "the sorter takes stone and soil");
-            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, first, 3);
-            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, second, 2);
-            long stone = AtElevator(freight, first), soil = AtElevator(freight, second);
-            yield return LoadHopper(game, line, inlet);
-            Assert.AreEqual(0, miner.Inventory.AmountOf(first) + miner.Inventory.AmountOf(second), "both materials went into the hopper");
-            for (float end = Time.time + 60; Time.time < end &&
-                 (AtElevator(freight, first) - stone < 3 * Unit || AtElevator(freight, second) - soil < 2 * Unit);) yield return new WaitForSeconds(.5f);
-            Assert.AreEqual(3 * Unit, AtElevator(freight, first) - stone, "3 m³ stone in the stone container");
-            Assert.AreEqual(2 * Unit, AtElevator(freight, second) - soil, "2 m³ soil in the soil container");
-            Assert.AreEqual(0, line.Chain.LumpCount);
+            // Chain out: a hopper at outlet A, masts to the port; linked to A only.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            var drain = beams.Active;
+            Assert.AreNotSame(feed, drain);
+            foreach (var source in outlets) beams.TryUnlinkFeeder(drain, BeamNetwork.LinkOf(source));
+            Assert.IsTrue(beams.TryLinkFeeder(drain, BeamNetwork.LinkOf(outlets[0]), out var refusal), refusal);
+            yield return ChooseBeam(game, "mast");
+            yield return MastsToPort(game, drain, port);
+            if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
+
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, sorted, 3);
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, other, 2);
+            long arrived = AtElevator(freight, sorted), otherArrived = AtElevator(freight, other);
+            yield return LoadHopper(game, feed, inlet);
+            Assert.AreEqual(0, miner.Inventory.AmountOf(sorted) + miner.Inventory.AmountOf(other), "both materials went into the hopper");
+            for (float end = Time.time + 90; Time.time < end &&
+                 (AtElevator(freight, sorted) - arrived < 3 * Unit || sorter.Content.AmountOf(other) < 2 * Unit);) yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(3 * Unit, AtElevator(freight, sorted) - arrived, "outlet A sent its material to the port");
+            Assert.AreEqual(2 * Unit, sorter.Content.AmountOf(other), "the rest waits for outlet B");
+            Assert.AreEqual(otherArrived, AtElevator(freight, other), "nothing else reached the elevator");
+            Assert.AreEqual(0, InChain(drain, other), "A never handed out the rest");
             var after = BalanceProbe.Take(game);
             after.AssertBalancedSince(before, game, "sorter chain");
-            TestContext.WriteLine($"sorter: coupled to reserve port {sorter.Link}; 3 m³ stone and 2 m³ soil sorted into their containers");
-
-            // A sorter that comes after its chain: E at it hangs the standing chain over, nothing is rebuilt.
-            Vector3 site = miner.Buildings.RootOf(id.Value).position;
-            int masts = line.MastCount, first0 = id.Value;
-            Assert.IsTrue(miner.Buildings.TryRemove(id.Value));
-            yield return null;
-            Assert.IsFalse(beams.IsConnected(line), "the chain lost its target");
-            yield return BuildAt(game, "sorter", site, ring, id, refused);
-            Assert.Greater(id.Value, 0, $"a new sorter at the same place: {refused.Value}");
-            Assert.AreNotEqual(first0, id.Value);
-            sorter = miner.Buildings.Ledger.Find(id.Value);
-            for (float end = Time.time + 3; Time.time < end && sorter.Link == 0;) yield return null;
-            Assert.Greater(sorter.Link, 0, "coupled");
-            Assert.IsFalse(beams.IsConnected(line), "not connected before E");
-            yield return Use(game, miner.Buildings.RootOf(id.Value));
-            yield return null;
-            Assert.AreEqual(id.Value, line.EndpointId, $"E at the sorter takes the chain over: {miner.BuildMessage}");
-            Assert.IsTrue(beams.IsConnected(line));
-            Assert.AreEqual(masts, line.MastCount, "the chain stands as it was");
+            TestContext.WriteLine($"sorter: 3 m³ {sorted} through outlet A to port {port}, 2 m³ {other} wait for outlet B");
         }
 
         [UnityTest]

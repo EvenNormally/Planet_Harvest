@@ -52,6 +52,11 @@ namespace PlanetHarvest.Buildings
         public bool onDeck;
         /// <summary>Version 19 (optional): level of the deck top it stands on (<see cref="Construction.ConstructionCatalog"/> range); 0 when not on a deck.</summary>
         public int deckLevel;
+        /// <summary>
+        /// Version 24 (optional): sorter rules (<see cref="SorterRules.ConfigLength"/> numbers: mode, mask, weight per outlet);
+        /// empty or null for every other kind and in older saves (the sorter then sends everything to outlet A).
+        /// </summary>
+        public int[] config;
     }
 
     /// <summary>All grid buildings of a world.</summary>
@@ -91,8 +96,12 @@ namespace PlanetHarvest.Buildings
         /// <summary>Stored material (buffer store); null for kinds without storage.</summary>
         public HarvestInventory Content { get; }
         public BuildingFlags Flags { get; internal set; }
-        /// <summary>Kind-specific value (sorter: coupled reserve port, 0 = not coupled).</summary>
+        /// <summary>Kind-specific value of saves before version 24 (sorter: coupled reserve port); kept, no longer used.</summary>
         public int Link { get; internal set; }
+        /// <summary>Sorter rules (<see cref="SorterRules"/>, saved, version 24); null = the default (everything to outlet A).</summary>
+        public int[] Config { get; internal set; }
+        /// <summary>Sorter: runtime share of its outlets (not saved).</summary>
+        public SorterSplit Split { get; } = new SorterSplit();
         /// <summary>Stands on a construction deck of its site (saved, version 19).</summary>
         public bool OnDeck { get; internal set; }
         /// <summary>Level of the deck top it stands on; 0 when not on a deck (saved, version 19).</summary>
@@ -322,6 +331,25 @@ namespace PlanetHarvest.Buildings
             return true;
         }
 
+        /// <summary>New sorter rules (host; checked). Saved; false for other kinds or invalid rules.</summary>
+        public bool SetConfig(int id, int[] config)
+        {
+            var building = Find(id);
+            if (building == null || building.Kind != BuildingKind.Sorter || !SorterRules.Valid(config)) return false;
+            if (SameConfig(building.Config, config)) return true;
+            building.Config = (int[])config.Clone();
+            Revision++;
+            return true;
+        }
+
+        private static bool SameConfig(int[] a, int[] b)
+        {
+            a = SorterRules.OrDefault(a);
+            b = SorterRules.OrDefault(b);
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
         // ------------------------------------------------------------------ changes (BuildRules)
 
         internal Building Add(BuildingKind kind, GridAddress address, float foot, float foundation, ulong baseline) =>
@@ -429,7 +457,7 @@ namespace PlanetHarvest.Buildings
                     id = building.Id, kind = (int)building.Kind, address = building.Address, foot = building.Foot,
                     foundation = building.Foundation, level = building.Level, baseline = unchecked((long)building.Baseline),
                     content = content, flags = (int)building.Flags, link = building.Link, onDeck = building.OnDeck,
-                    deckLevel = building.DeckLevel
+                    deckLevel = building.DeckLevel, config = building.Config != null ? (int[])building.Config.Clone() : null
                 };
             }
             return state;
@@ -461,7 +489,8 @@ namespace PlanetHarvest.Buildings
                     {
                         Address = saved.address, Foot = saved.foot, Foundation = saved.foundation, Level = saved.level,
                         Baseline = unchecked((ulong)saved.baseline), Flags = (BuildingFlags)saved.flags, Link = saved.link,
-                        OnDeck = saved.onDeck, DeckLevel = saved.deckLevel
+                        OnDeck = saved.onDeck, DeckLevel = saved.deckLevel,
+                        Config = kind == BuildingKind.Sorter && SorterRules.Valid(saved.config) ? (int[])saved.config.Clone() : null
                     });
                     highest = Math.Max(highest, saved.id);
                 }
@@ -486,7 +515,8 @@ namespace PlanetHarvest.Buildings
                 if (saved == null || saved.id != building.Id || saved.kind != (int)building.Kind || saved.address != building.Address ||
                     saved.foot != building.Foot || saved.foundation != building.Foundation || saved.level != building.Level ||
                     unchecked((ulong)saved.baseline) != building.Baseline || saved.flags != (int)building.Flags ||
-                    saved.link != building.Link || saved.onDeck != building.OnDeck || saved.deckLevel != building.DeckLevel)
+                    saved.link != building.Link || saved.onDeck != building.OnDeck || saved.deckLevel != building.DeckLevel ||
+                    !SameConfig(saved.config, building.Config))
                     return false;
             }
             return true;
@@ -565,6 +595,8 @@ namespace PlanetHarvest.Buildings
                 if (b.level < 0 || b.level >= entry.Tiers) { error = $"building {b.id} has the invalid level {b.level}"; return false; }
                 if (b.link < 0 || (b.link != 0 && entry.Kind != BuildingKind.Sorter))
                 { error = $"building {b.id} has an invalid link"; return false; }
+                if (b.config != null && b.config.Length > 0 && (entry.Kind != BuildingKind.Sorter || !SorterRules.Valid(b.config)))
+                { error = $"building {b.id} has invalid sorter rules"; return false; }
                 if (b.onDeck ? b.deckLevel < Construction.ConstructionCatalog.MinLevel || b.deckLevel > Construction.ConstructionCatalog.MaxLevel
                         : b.deckLevel != 0)
                 { error = $"building {b.id} has the invalid deck level {b.deckLevel}"; return false; }

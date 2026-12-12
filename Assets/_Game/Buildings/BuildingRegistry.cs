@@ -32,8 +32,6 @@ namespace PlanetHarvest.Buildings
         public long Stored, Capacity;
         /// <summary>Sorter: the material that waits most for room in its container.</summary>
         public MaterialId Waiting;
-        /// <summary>Sorter: coupled reserve port (0 = none).</summary>
-        public int Link;
         /// <summary>Localization key of what E does here (<c>building.use.&lt;id&gt;</c>), or <c>building.paused</c>.</summary>
         public string UseKey;
         /// <summary>Pumps: what the pump does now, and its rate with the pump hub (m³ per minute). Else default.</summary>
@@ -63,8 +61,6 @@ namespace PlanetHarvest.Buildings
         public const float LowerSeconds = 3f;
         /// <summary>A player within this distance of a workshop's operating point stands at it (orders, cancellations).</summary>
         public const float WorkshopReach = 6f;
-        /// <summary>Seconds between two sorter coupling checks (host; ports sink with the platform).</summary>
-        public const float CouplingInterval = 1f;
         /// <summary>Ground ray above and below a delivery point (metres).</summary>
         private const float DeliveryLift = 4f, DeliveryDepth = 10f;
 
@@ -136,8 +132,6 @@ namespace PlanetHarvest.Buildings
         private readonly SupportWatch watch = new SupportWatch();
         private readonly RobotTakers takers = new RobotTakers();
         private readonly long[] load = new long[HarvestInventory.MaterialSlots];
-        private readonly List<int> reservePorts = new List<int>(8);
-        private readonly List<Vector3> reservePoints = new List<Vector3>(8);
         private readonly Vector3[] zonePositions = new Vector3[WorkshopLayout.MaxAssemblyCandidates],
             zoneForwards = new Vector3[WorkshopLayout.MaxAssemblyCandidates];
         private bool legacyPending;
@@ -155,7 +149,6 @@ namespace PlanetHarvest.Buildings
         private int removingId, removedRefund;
         private string removeReason;
         private int shownRevision = -1, nextSurvey;
-        private float nextCoupling;
         private bool hubDirty = true, linksDirty;
 
         /// <summary>The standing buildings (host state, replicated to guests).</summary>
@@ -184,6 +177,8 @@ namespace PlanetHarvest.Buildings
         public event Action<int> DepotOpened;
         /// <summary>Id of the depot whose list was asked for last (0 = none).</summary>
         public int OpenedDepot { get; private set; }
+        /// <summary>E at a sorter (local player): its rules screen opens on this event. Argument = building id (#238).</summary>
+        public event Action<int> SorterOpened;
 
         /// <summary>Highest working pump hub level (-1 = none): every pump's rate factor (<see cref="PumpHubRules.Factor"/>).</summary>
         public int HubLevel => hubLevel;
@@ -291,11 +286,6 @@ namespace PlanetHarvest.Buildings
             StepPumps(Time.deltaTime);
             StepRigs(Time.deltaTime);
             ShowHandovers();
-            if (!Guest && Time.time >= nextCoupling)
-            {
-                nextCoupling = Time.time + CouplingInterval;
-                CoupleSorters();
-            }
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
@@ -731,37 +721,6 @@ namespace PlanetHarvest.Buildings
             if (miner.Sweepers) miner.Sweepers.DepotLevel = level;
         }
 
-        /// <summary>
-        /// Host: couples every sorter to the nearest reserve port within port range (saved as its link) and moves what waits
-        /// in it into containers with room again.
-        /// </summary>
-        private void CoupleSorters()
-        {
-            var beams = miner.Beams;
-            if (!beams || endpoints.Count == 0) return;
-            reservePorts.Clear();
-            reservePoints.Clear();
-            for (int port = 1; port <= beams.PortCount; port++)
-            {
-                if (beams.PortMaterial(port) != MaterialId.None) continue;
-                reservePorts.Add(port);
-                reservePoints.Add(beams.PortPoint(port));
-            }
-            float range = Mathf.Max(SorterRules.CouplingRange, beams.PortRange);
-            for (int i = 0; i < endpoints.Count; i++)
-            {
-                var building = endpoints[i].Current;
-                if (building == null || building.Kind != BuildingKind.Sorter) continue;
-                int link = SorterRules.Couple(endpoints[i].InletPosition, reservePorts, reservePoints, range);
-                if (link != building.Link)
-                {
-                    Ledger.SetLink(building.Id, link);
-                    linksDirty = true;
-                }
-                if (endpoints[i].Available) SorterRules.Drain(Wallet, building.Content);
-            }
-        }
-
         // ------------------------------------------------------------------ scene objects
 
         /// <summary>Rebuilds what changed after a layout change (views, endpoints, survey lists, support watch, depot, hub).</summary>
@@ -952,7 +911,7 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < Ledger.Count; i++)
             {
                 var building = Ledger[i];
-                if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Sorter) continue;
+                if (!BuildingEndpoint.Receives(building.Kind)) continue;
                 var view = ViewOf(building.Id);
                 var endpoint = EndpointOf(building.Id);
                 if (endpoint == null)
@@ -962,17 +921,22 @@ namespace PlanetHarvest.Buildings
                 }
                 endpoint.InletPosition = PointOrTop(view, view?.Points.PortIn);
                 if (beams) beams.RegisterEndpoint(endpoint);
-                if (building.Kind != BuildingKind.Buffer) continue;
-                var source = SourceOf(building.Id);
-                bool fresh = source == null;
-                if (fresh)
+                // Outlets: one for the buffer store and the merger, A/B/C for the sorter (#238).
+                int outlets = building.Kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
+                for (int outlet = 0; outlet < outlets; outlet++)
                 {
-                    source = new BufferSource(Ledger, building.Id, Wallet.Program);
-                    sources.Add(source);
+                    var source = SourceOf(building.Id, outlet);
+                    bool fresh = source == null;
+                    if (fresh)
+                    {
+                        source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock);
+                        sources.Add(source);
+                    }
+                    source.OutletPosition = PointOrTop(view, OutletPoint(view, outlet));
+                    if (beams) beams.RegisterSource(source);
+                    // Sorter outlets are linked by the player only: a proposal would send everything one way.
+                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter) beams.LinkNewSource(source);
                 }
-                source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
-                if (beams) beams.RegisterSource(source);
-                if (beams && fresh && !Guest && building.Id >= firstNewId) beams.LinkNewSource(source);
             }
         }
 
@@ -990,11 +954,16 @@ namespace PlanetHarvest.Buildings
             return null;
         }
 
-        private BufferSource SourceOf(int id)
+        private BufferSource SourceOf(int id, int outlet)
         {
-            for (int i = 0; i < sources.Count; i++) if (sources[i].SourceId == id) return sources[i];
+            for (int i = 0; i < sources.Count; i++) if (sources[i].SourceId == id && sources[i].Outlet == outlet) return sources[i];
             return null;
         }
+
+        private static Transform OutletPoint(View view, int outlet) => view == null ? null
+            : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : view.Points.PortOut;
+
+        private static readonly Func<float> clock = () => Time.time;
 
         private void SyncSurveys()
         {
@@ -1054,12 +1023,11 @@ namespace PlanetHarvest.Buildings
 
         // ------------------------------------------------------------------ queries for HUD and panel
 
-        /// <summary>Lamp state of a building: red when paused, amber when endangered or a sorter is uncoupled, else green.</summary>
+        /// <summary>Lamp state of a building: red when paused, amber when endangered, else green.</summary>
         public static BuildingLamp LampOf(Building building)
         {
             if (building == null || building.Paused) return BuildingLamp.Stopped;
-            if (building.Support == SupportState.Endangered || (building.Kind == BuildingKind.Sorter && building.Link == 0))
-                return BuildingLamp.AtRisk;
+            if (building.Support == SupportState.Endangered) return BuildingLamp.AtRisk;
             return BuildingLamp.Works;
         }
 
@@ -1078,7 +1046,7 @@ namespace PlanetHarvest.Buildings
                 Id = building.Id, Kind = building.Kind, NameKey = building.Entry.NameKey, Level = building.Level,
                 Tiers = building.Entry.Tiers, Support = building.Support, SupportShare = building.SupportShare, Paused = building.Paused,
                 SwitchedOff = building.SwitchedOff, Moving = building.Moving, Lamp = LampOf(building),
-                Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0, Link = building.Link,
+                Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0,
                 Waiting = building.Kind == BuildingKind.Sorter ? Machines.RobotHopper.Largest(building.Content) : MaterialId.None,
                 UseKey = building.Support == SupportState.Lost && !building.Moving ? "building.use.lower"
                     : building.Kind == BuildingKind.Hangar && !building.Moving ? (building.SwitchedOff ? "building.use.hangarOn" : "building.use.hangarOff")
@@ -1100,6 +1068,7 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Buffer: return "building.use.buffer";
                 case BuildingKind.Teleporter: return "building.use.teleporter";
                 case BuildingKind.Sorter: return "building.use.sorter";
+                case BuildingKind.Merger: return "building.use.buffer";
                 case BuildingKind.BallTank: return "building.use.balltank";
                 default: return "building.use.info";
             }
@@ -1435,8 +1404,12 @@ namespace PlanetHarvest.Buildings
                     return Survey(building, miner.CrewPosition);
                 case BuildingKind.Teleporter:
                     return miner.TeleportToBase();
-                case BuildingKind.Buffer:
                 case BuildingKind.Sorter:
+                    // The rules screen (UI/SorterScreen); changes go through EarthMining.ConfigureSorter.
+                    SorterOpened?.Invoke(id);
+                    return Accept();
+                case BuildingKind.Buffer:
+                case BuildingKind.Merger:
                 case BuildingKind.BallTank:
                     if (Guest)
                     {
@@ -1611,16 +1584,7 @@ namespace PlanetHarvest.Buildings
                 else Report(owner, "buffer.nothing");
                 return Accept(owner);
             }
-            if (building.Kind == BuildingKind.Sorter)
-            {
-                bool empty = pack.Amount == 0;
-                string done = miner.UnloadAt(pack);
-                if (miner.Beams && miner.Beams.TakeOver(id) != null)
-                    done = empty ? UI.Localization.Text("sorter.connected") : done + "  ·  " + UI.Localization.Text("sorter.connected");
-                miner.ReportText(owner, done);
-                return Accept(owner);
-            }
-            if (building.Kind != BuildingKind.Buffer) return Refuse(owner, "place.invalid", null);
+            if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Merger) return Refuse(owner, "place.invalid", null);
             switch (BufferRules.Use(building.Content, Wallet.Program, pack, out long moved))
             {
                 case BufferUse.Stored: Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount)); break;

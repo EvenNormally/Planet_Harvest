@@ -28,7 +28,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>Large pump with a long suction pipe.</summary>
         SuctionTower = 11,
         /// <summary>Water store between pumps and beam chains.</summary>
-        BallTank = 12
+        BallTank = 12,
+        /// <summary>Joins up to four chains into one (ENTSCHEIDUNGEN.md #238).</summary>
+        Merger = 13
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -187,6 +189,7 @@ namespace PlanetHarvest.Buildings
         public const int Unlimited = int.MaxValue;
         public const int MastLimit = 64;
         public const int SorterLimit = 5;
+        public const int MergerLimit = 12;
         public const int HangarLimit = 2;
         public const int GiantLimit = 6;
         /// <summary>Assumptions (not fixed by the plan): see the report of the building logic wave.</summary>
@@ -203,7 +206,7 @@ namespace PlanetHarvest.Buildings
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
         private static readonly string[] upgradeLines =
-            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank" };
+            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger" };
 
         static BuildingCatalog()
         {
@@ -248,6 +251,8 @@ namespace PlanetHarvest.Buildings
                     new[] { 600 }, new[] { 5 }),
                 Grid("sorter", BuildingKind.Sorter, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 4, new[] { 600 }, new[] { 3 }, new[] { SorterRules.StorageCubicMetres }),
+                Grid("merger", BuildingKind.Merger, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
+                    22, 1.6f, 4, new[] { 300, 1800 }, new[] { 3, 7 }, MergerRules.StorageCubicMetres),
                 Device("giant", BuildingCategory.Robots, new Vector2(7, 7), PlaceableKind.GiantRobot, GroundLoss.Floats,
                     new[] { 1200 }, new[] { 6 }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,
@@ -336,6 +341,7 @@ namespace PlanetHarvest.Buildings
                 case "balltank": return PumpRules.BallTankLimit;
                 case "sweeper": return DepotRules.Limit(DepotRobot.Sweeper, depotLevel);
                 case "sorter": return SorterLimit;
+                case "merger": return MergerLimit;
                 case "giant": return DepotRules.Limit(DepotRobot.Giant, depotLevel);
                 case "hangar": return HangarLimit;
                 case "elevatorBase": return 1;

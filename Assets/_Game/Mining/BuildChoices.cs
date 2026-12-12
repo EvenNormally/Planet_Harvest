@@ -45,6 +45,7 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.FloatPump: return BuildChoice.FloatPump;
                 case BuildingKind.SuctionTower: return BuildChoice.SuctionTower;
                 case BuildingKind.BallTank: return BuildChoice.BallTank;
+                case BuildingKind.Merger: return BuildChoice.Merger;
                 default: return BuildChoice.None;
             }
         }
@@ -66,6 +67,7 @@ namespace PlanetHarvest.Mining
                 case BuildChoice.FloatPump: return BuildingKind.FloatPump;
                 case BuildChoice.SuctionTower: return BuildingKind.SuctionTower;
                 case BuildChoice.BallTank: return BuildingKind.BallTank;
+                case BuildChoice.Merger: return BuildingKind.Merger;
                 default: return BuildingKind.None;
             }
         }

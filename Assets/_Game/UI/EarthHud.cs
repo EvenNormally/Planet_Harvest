@@ -55,6 +55,8 @@ namespace PlanetHarvest.UI
         public BuildPanel Builds { get; private set; }
         public WorkshopScreen Garage { get; private set; }
         public DepotScreen RobotDepot { get; private set; }
+        /// <summary>Rules screen of a sorter (#238).</summary>
+        public SorterScreen Sorters { get; private set; }
         /// <summary>Destination list of the base teleporter and the marker of the survey find (plan §5).</summary>
         public TeleportScreen Teleports { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
@@ -301,6 +303,8 @@ namespace PlanetHarvest.UI
             Garage.Initialize(mining, screen);
             RobotDepot = gameObject.AddComponent<DepotScreen>();
             RobotDepot.Initialize(mining, screen);
+            Sorters = gameObject.AddComponent<SorterScreen>();
+            Sorters.Initialize(mining, screen);
             Teleports = gameObject.AddComponent<TeleportScreen>();
             Teleports.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
@@ -912,7 +916,8 @@ namespace PlanetHarvest.UI
             else if (aimed.Capacity > 0) text.Append("  ·  ").Append(Localization.Format("aim.stored", aimed.Stored / unit, aimed.Capacity / unit));
             if (aimed.IsPump)
                 text.Append('\n').Append(Localization.Format(PumpKey(aimed.Pump), Mathf.RoundToInt(aimed.PumpRate), aimed.BodyRemaining / unit));
-            if (aimed.Kind == Buildings.BuildingKind.Sorter && aimed.Link == 0) text.Append("  ·  ").Append(Localization.Text("aim.sorterUncoupled"));
+            if (aimed.Kind == Buildings.BuildingKind.Sorter && mining.Buildings)
+                text.Append('\n').Append(SorterText.Summary(mining.Buildings.Ledger.Find(aimed.Id)?.Config, mining.Elevator.Freight.Program));
             if (aimed.Kind == Buildings.BuildingKind.Hangar && mining.Drones != null)
             {
                 string hangar = mining.Drones.HangarStatus(aimed.Id);
@@ -974,7 +979,7 @@ namespace PlanetHarvest.UI
                     hash = hash * 31 + (aimed.SwitchedOff ? 1 : 0) + (aimed.Moving ? 2 : 0) + (aimed.Paused ? 4 : 0);
                     hash = hash * 31 + (int)(aimed.Stored / unit);
                     if (aimed.IsPump) hash = (hash * 31 + (int)aimed.Pump) * 31 + (int)(aimed.BodyRemaining / unit) + Mathf.RoundToInt(aimed.PumpRate) * 7;
-                    hash = hash * 31 + aimed.Link;
+                    hash = hash * 31 + (mining.Buildings ? mining.Buildings.Ledger.Revision : 0);
                     hash = hash * 31 + (int)aimed.Waiting;
                     if (aimed.Kind == Buildings.BuildingKind.Hangar) hash = hash * 31 + (int)Time.unscaledTime;
                     if (aimed.Kind == Buildings.BuildingKind.Workshop)

@@ -73,6 +73,8 @@ namespace PlanetHarvest.Logistics
         long Room(MaterialId material);
         /// <summary>The endpoint separates mixtures (sorter): a chain in reach prefers it to a nearer port of one material.</summary>
         bool Sorts { get; }
+        /// <summary>How many chains may deliver into it at once (merger 4, every other 1).</summary>
+        int MaxInputs { get; }
     }
 
     /// <summary>
@@ -635,9 +637,10 @@ namespace PlanetHarvest.Logistics
                     for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
                     {
                         var material = (MaterialId)m;
-                        if (!source.Holds(material) || !Takes(line, material)) continue;
+                        // The source is asked only for what the chain can take now (a sorter outlet counts this as live).
+                        if (!Takes(line, material)) continue;
                         long room = line.Port > 0 ? long.MaxValue : BeamIntake.Room(line.Chain, line.Endpoint, material);
-                        if (room > 0) source.Supply(hopper, material, room);
+                        if (room > 0 && source.Holds(material)) source.Supply(hopper, material, room);
                     }
                 }
             }
@@ -814,6 +817,14 @@ namespace PlanetHarvest.Logistics
         /// Links every registered source whose outlet reaches the chain's first node (the proximity rule before version
         /// 24): used once for chains of older saves and as the default of a new hopper. Returns the number linked.
         /// </summary>
+        /// <summary>True if the line already draws from another outlet of the same device (proposals take one outlet of a sorter).</summary>
+        private static bool FeedsDevice(BeamLine line, BeamLinkRef link)
+        {
+            for (int f = 0; f < line.Feeders.Count; f++)
+                if (line.Feeders[f].device == link.device && line.Feeders[f].id == link.id) return true;
+            return false;
+        }
+
         private int LinkSourcesInReach(BeamLine line)
         {
             int index = lines.IndexOf(line);
@@ -821,7 +832,7 @@ namespace PlanetHarvest.Logistics
             for (int s = 0; s < sources.Count && line.Feeders.Count < BeamLinks.MaxFeeders; s++)
             {
                 var link = LinkOf(sources[s]);
-                if (line.Feeders.Contains(link) || IsOwnTarget(line, link)) continue;
+                if (line.Feeders.Contains(link) || IsOwnTarget(line, link) || FeedsDevice(line, link)) continue;
                 if (FeedDistance(line, sources[s]) > sources[s].SupplyRange || BeamLinks.FeedMakesCircle(this, index, link)) continue;
                 line.Feeders.Add(link);
                 linked++;
@@ -906,12 +917,20 @@ namespace PlanetHarvest.Logistics
             return null;
         }
 
+        /// <summary>Chains other than <paramref name="except"/> that deliver into an endpoint.</summary>
+        public int LinesAtEndpoint(int id, BeamLine except = null)
+        {
+            int count = 0;
+            if (id > 0) foreach (var line in lines) if (line.EndpointId == id && line != except) count++;
+            return count;
+        }
+
         /// <summary>Why <paramref name="line"/> may not connect to <paramref name="endpoint"/> (localization key), or null.</summary>
         public string EndpointProblem(BeamLine line, IBeamEndpoint endpoint)
         {
             if (endpoint == null || !endpoint.Available) return "beam.endpointOffline";
-            var owner = LineAtEndpoint(endpoint.EndpointId);
-            if (owner != null && owner != line) return "build.portTaken";
+            if (LinesAtEndpoint(endpoint.EndpointId, line) >= Math.Max(1, endpoint.MaxInputs))
+                return endpoint.MaxInputs > 1 ? "link.inputsFull" : "build.portTaken";
             if (line != null && CarriesRefused(line, endpoint)) return "build.portMaterial";
             return null;
         }
@@ -970,33 +989,6 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Hangs a chain onto a sorter that has none (E at the sorter): of the chains whose last mast reaches it an
-        /// unconnected one first, then the nearest. A sorter takes every material, so nothing in the chain is refused.
-        /// Null if no chain was changed.
-        /// </summary>
-        public BeamLine TakeOver(int endpointId)
-        {
-            var endpoint = FindEndpoint(endpointId);
-            if (Replica || endpoint == null || !endpoint.Sorts || !endpoint.Available || LineAtEndpoint(endpointId) != null) return null;
-            BeamLine best = null;
-            bool bestOpen = false;
-            float nearest = float.MaxValue;
-            foreach (var line in lines)
-            {
-                if (line.MastCount == 0 || (line.Endpoint != null && line.Endpoint.Sorts) || EndpointProblem(line, endpoint) != null) continue;
-                float distance = Vector3.Distance(MastEmitter(Foot(line, line.MastCount)), endpoint.InletPosition);
-                if (distance > PortRangeOf(line.Tier(line.MastCount))) continue;
-                bool open = !IsConnected(line);
-                if (best != null && (bestOpen && !open || bestOpen == open && distance >= nearest)) continue;
-                best = line;
-                bestOpen = open;
-                nearest = distance;
-            }
-            if (best != null) Bind(best, 0, endpoint);
-            return best;
-        }
-
-        /// <summary>
         /// Connects a chain whose last mast reaches the endpoint (e.g. the player aims at a sorter). The reason is
         /// localized.
         /// </summary>
@@ -1052,14 +1044,6 @@ namespace PlanetHarvest.Logistics
         {
             if (BestTarget(foot, line, aimedPort, line.Tier(line.MastCount), out int port, out int endpoint, out _, out _))
                 Bind(line, port, FindEndpoint(endpoint));
-        }
-
-        /// <summary>The last mast of a chain at one material's port was moved next to a free sorter: the chain changes over.</summary>
-        private bool SorterNear(BeamLine line, Vector3 foot)
-        {
-            if (line.Endpoint != null && line.Endpoint.Sorts) return false;
-            var endpoint = FindEndpoint(BestEndpoint(foot, line, line.Tier(line.MastCount), out _));
-            return endpoint != null && endpoint.Sorts;
         }
 
         // ------------------------------------------------------------------ building
@@ -1410,7 +1394,7 @@ namespace PlanetHarvest.Logistics
             line.FallSpeeds[node] = 0;
             line.CheckedTerrain = -1;
             line.LinksDirty = true;
-            if (node > 0 && node == line.MastCount && (!IsConnected(line) || SorterNear(line, plan.Pose.position))) Connect(line, plan.Pose.position, 0);
+            if (node > 0 && node == line.MastCount && !IsConnected(line)) Connect(line, plan.Pose.position, 0);
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;

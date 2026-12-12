@@ -140,7 +140,7 @@ namespace PlanetHarvest.Buildings
             LabelIntake = "fact.intake", LabelExit = "fact.exit", LabelBay = "fact.bay", LabelArea = "fact.area",
             LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
-            LabelCoupling = "fact.coupling", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
+            LabelCoupling = "fact.coupling", LabelOutlets = "fact.outlets", LabelInputs = "fact.inputs", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
             LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
 
         /// <summary>Upgrade line of the beam licence (<see cref="BuildingCatalog.UpgradeLines"/>).</summary>
@@ -292,9 +292,13 @@ namespace PlanetHarvest.Buildings
                     break;
                 case "sorter":
                     PutSize(into, ref n, entry);
-                    Put(into, ref n, FactKind.Range, c.Beam != null ? BeamTiers.PortRange(c.Beam, tier) : SorterRules.CouplingRange, 0,
-                        UnitMetre, LabelCoupling);
+                    Put(into, ref n, FactKind.Count, SorterRules.Outlets, 0, UnitCount, LabelOutlets);
                     Put(into, ref n, FactKind.Capacity, SorterRules.BufferCubicMetres, 0, UnitCubicMetre, LabelWaiting);
+                    break;
+                case "merger":
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Count, MergerRules.MaxInputs, 0, UnitCount, LabelInputs);
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
                     break;
                 case "hangar":
                 {
@@ -374,6 +378,7 @@ namespace PlanetHarvest.Buildings
                     Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelTank);
                     break;
+                case BuildingKind.Merger:
                 case BuildingKind.BallTank:
                     Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelCapacity);

@@ -9,11 +9,12 @@ using UnityEngine;
 namespace PlanetHarvest.Buildings
 {
     /// <summary>
-    /// Beam endpoint and sink of a buffer store or sorter (pure; no MonoBehaviour). The scene creates one per standing
-    /// buffer or sorter, sets <see cref="InletPosition"/> from the model's <c>Port_In</c> point (world) whenever the
-    /// building is placed, moved or lowered, and registers it with <c>BeamNetwork.RegisterEndpoint</c> (unregister on
-    /// removal). The endpoint id is the building id (stable, never reused). Availability follows the building: not paused
-    /// (moving, switched off, without support), and a sorter only while coupled to a reserve port (<see cref="Building.Link"/>).
+    /// Beam endpoint and sink of a buffer store, sorter or merger (pure; no MonoBehaviour). The scene creates one per
+    /// standing building of these kinds, sets <see cref="InletPosition"/> from the model's <c>Port_In</c> point (world)
+    /// whenever the building is placed, moved or lowered, and registers it with <c>BeamNetwork.RegisterEndpoint</c>
+    /// (unregister on removal). The endpoint id is the building id (stable, never reused). Not available while the building
+    /// is paused (moving, switched off, without support). A merger takes up to <see cref="MergerRules.MaxInputs"/> chains,
+    /// the others one (#238).
     /// </summary>
     public sealed class BuildingEndpoint : IBeamEndpoint, IBeamSink
     {
@@ -33,13 +34,17 @@ namespace PlanetHarvest.Buildings
         public Vector3 InletPosition { get; set; }
         public IBeamSink Sink => this;
 
+        /// <summary>Kinds that take chains.</summary>
+        public static bool Receives(BuildingKind kind) =>
+            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger;
+
         /// <summary>The building behind the endpoint, or null once it is gone.</summary>
         public Building Current
         {
             get
             {
                 var building = ledger.Find(EndpointId);
-                return building != null && (building.Kind == BuildingKind.Buffer || building.Kind == BuildingKind.Sorter) ? building : null;
+                return building != null && Receives(building.Kind) ? building : null;
             }
         }
 
@@ -48,8 +53,7 @@ namespace PlanetHarvest.Buildings
             get
             {
                 var building = Current;
-                if (building == null || building.Paused) return false;
-                return building.Kind != BuildingKind.Sorter || building.Link > 0;
+                return building != null && !building.Paused;
             }
         }
 
@@ -57,17 +61,20 @@ namespace PlanetHarvest.Buildings
         {
             var building = Current;
             if (building == null) return false;
-            return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight, material) : BufferRules.Takes(freight.Program, material);
+            return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight.Program, building.Config, material)
+                : BufferRules.Takes(freight.Program, material);
         }
 
         public bool Sorts => Current?.Kind == BuildingKind.Sorter;
+
+        public int MaxInputs => Current?.Kind == BuildingKind.Merger ? MergerRules.MaxInputs : 1;
 
         public long Room(MaterialId material)
         {
             var building = Current;
             if (building == null) return 0;
-            // A full buffer store stops every material alike: nothing to hold back there.
-            return building.Kind == BuildingKind.Sorter ? SorterRules.Room(freight, building.Content, material) : long.MaxValue;
+            // A full store or merger stops every material alike: nothing to hold back there.
+            return building.Kind == BuildingKind.Sorter ? SorterRules.Room(building.Content, material) : long.MaxValue;
         }
 
         /// <summary>Takes up to <paramref name="volume"/> of an arriving packet (partly when full); 0 while unavailable.</summary>
@@ -76,7 +83,7 @@ namespace PlanetHarvest.Buildings
             var building = Current;
             if (building == null || !Available) return 0;
             return building.Kind == BuildingKind.Sorter
-                ? SorterRules.Accept(freight, building.Content, source, material, volume)
+                ? SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume)
                 : BufferRules.Accept(building.Content, freight.Program, source, material, volume);
         }
     }

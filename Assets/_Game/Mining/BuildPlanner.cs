@@ -30,7 +30,9 @@ namespace PlanetHarvest.Mining
         Sweeper,
         /// <summary>A part of the construction kit (<see cref="BuildPlanner.ModulePart"/> names which; plan §6).</summary>
         Module,
-        FloatPump, SuctionTower, BallTank
+        FloatPump, SuctionTower, BallTank,
+        /// <summary>Merger (grid building <see cref="BuildingKind.Merger"/>, #238).</summary>
+        Merger
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>

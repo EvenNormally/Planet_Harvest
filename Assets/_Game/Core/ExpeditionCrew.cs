@@ -1168,6 +1168,15 @@ namespace PlanetHarvest.Core
         /// </summary>
         public void RequestBuildingAction(string kind, int id, int value = 0) => Request(kind, id, new Vector3Int(value, 0, 0));
 
+        /// <summary>Guest: new rules of sorter <paramref name="id"/> (#238), sent as text.</summary>
+        public void RequestSorterConfig(int id, int[] config)
+        {
+            if (!link.Joined || !ready || config == null) return;
+            var command = Pose("building_sorter", id);
+            command.text = Buildings.SorterConfigText.Format(config);
+            Send(command);
+        }
+
         /// <summary>
         /// Guest: build a construction part ("module_place") with the query of its preview. choice = ModuleKind, target = aim
         /// (planet-local), yaw = absolute quarter turns, contact = (expected cell x, expected cell y, expected site), normal =
@@ -2125,6 +2134,11 @@ namespace PlanetHarvest.Core
                 case "building_upgrade": registry.UpgradeFor(p.choice, p.contact.x, m.Seat); break;
                 case "building_lower": registry.LowerFor(p.choice, m.Seat); break;
                 case "building_switch": registry.SwitchFor(p.choice, p.contact.x != 0, m.Seat); break;
+                case "building_sorter":
+                    // The rules travel as "mode,mask,weight,…" (#238); the ledger checks them.
+                    var config = Buildings.SorterConfigText.Parse(p.text);
+                    if (config != null) miner.ConfigureSorter(p.choice, config, m.Seat);
+                    break;
             }
         }
 

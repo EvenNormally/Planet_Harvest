@@ -1688,6 +1688,21 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
+        /// <summary>New rules of a sorter (host and solo, #238); the ledger checks them.</summary>
+        public bool ConfigureSorter(int id, int[] config, int owner)
+        {
+            if (!Buildings || !Buildings.Ledger.SetConfig(id, config)) { NoticeTo(owner, "place.invalid"); return false; }
+            NoticeTo(owner, "sorter.changed");
+            return true;
+        }
+
+        /// <summary>Local player: new rules of a sorter (a guest asks the host).</summary>
+        public bool ConfigureSorter(int id, int[] config)
+        {
+            if (Crew.IsGuest) { Crew.RequestSorterConfig(id, config); return true; }
+            return ConfigureSorter(id, config, RiderId);
+        }
+
         /// <summary>E on a robot box (host and solo, #237): its content goes into <paramref name="pack"/> as far as it fits.</summary>
         public bool TakeFromBox(RobotFleet fleet, int index, HarvestInventory pack, int owner)
         {
