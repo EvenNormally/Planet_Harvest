@@ -529,8 +529,9 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v23 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
-v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“): seit v17 Werkzeugstufen,
+Aktuell Spielstand v24 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
+v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
+„Verknüpfte Logistik“): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
 (Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
@@ -619,3 +620,38 @@ reinen Funktionen und sendet den Zustand (10 Hz) und beim Beitritt den vollstän
   `-harvestHost` / `-harvestJoin` und das Adressfeld im Crew-Menü bleiben. `-harvestPort <n>` ersetzt für
   `-harvestHost`/`-harvestJoin` den Standardport 24781 (Tests nutzen eigene Ports, #231). `ExpeditionCrew.GuestCount`
   zählt die verbundenen Gäste.
+
+## Verknüpfte Logistik (Stand 12.12.2026, Spielstand v24)
+
+Logistik verbindet sich nicht mehr über Nähe, sondern über ausdrückliche Verknüpfungen (ENTSCHEIDUNGEN.md #233–#242).
+Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu sind die beiden Enden einer `BeamLine`.
+
+- **Verknüpfungen:** Jede Kette führt `Feeders` (`BeamLinkRef`: `BeamDevice` Gebäude/Roboterkiste, Kennung, Auslass;
+  höchstens 8) und genau ein Ziel (`Port` oder `EndpointId`). Die Regeln sind rein in `Logistics/BeamLinks`
+  (Reichweite, Medium, Limits, Kreisläufe über `IBeamLinkGraph`) und gelten gleich für Vorschau, Host und Gast.
+  Bauvorschläge (`LinkSourcesInReach`, `LinkNewSource`, `PruneFeeders`) halten den gewohnten Ablauf ohne Zusatzschritt.
+  Werkzeug: Verknüpfen-Modus (`Mining/EarthMiningLinks`, `UI/LinkHud`), Gast-Absichten `link_feed`, `link_unfeed`,
+  `link_target`, `link_clear`.
+- **Quellen und Ziele:** Quellen sind `IBeamSource` mit Auslassnummer (Pufferlager, Zusammenführer, Sortierer-Auslässe
+  A/B/C, Drohnenempfänger, Pumpen, Kugeltanks, Roboterkisten), Ziele `IBeamEndpoint` (Ports, Wasseranschluss, Lager,
+  Zusammenführer, Sortierer, Drohnensender, Kugeltanks). Gebäude: `Buildings/BuildingEndpoint`, `BufferSource`.
+- **Roboterkiste:** `Machines/RobotBox` (rein: Platz am Zonenrand, Versetzregel, Kennung je Roboter) und
+  `RobotBoxSource`. Der Kisteninhalt ist der Robotertrichter, also keine neue Bilanzzeile; Roboter laden nur dort ab.
+- **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (`SorterConfig` als 9 Zahlen in
+  `BuildingSnapshot.config`: je Auslass Modus Aus/Filter/Anteil/Rest, Maske, Gewicht; Zuteilung nach Volumen-Defizit).
+  Menü `UI/SorterScreen`, Absicht `building_sorter`.
+- **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
+  Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
+  des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
+- **Drohnenstationen:** `Buildings/CourierRules` (rein: Einstellungen, Flugbahn, Phasen Laden/Hin/Entladen/Zurück,
+  Platzreservierung beim Empfänger) und `CourierViews` (Darstellung, gepoolt). Kurierladungen sind eine eigene
+  Bilanzzeile (`BuildingsSnapshot.couriers`). Menü `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
+  Versandterminal, Absicht `building_courier`.
+- **Modelle und Bewegung:** Blender-Bausatz `Tools/Blender/logistics` (`build_logistics.py -- l01_zusammenfuehrer …`,
+  Manifeste in `logistics/manifest`, Import über `RobotModelImport`/`BuildingModelImport`). `Buildings/LogisticsRig`
+  bewegt Trommel, Klappen, Wählkopf, Schieber, Landeklammern, Ladearm und Leuchtfeuer aus repliziertem Zustand
+  (`BuildingRegistry.LogisticsInput`); `LogisticsRigTests` halten Manifest und C#-Geometrie gleich.
+- **Spielstand v24:** Alle neuen Felder sind optional und werden in ihrer alten Bedeutung gelesen; der Schritt 23 → 24
+  ändert keine Daten. Beim Laden übernehmen Ketten ohne `linked` einmalig die Quellen in Reichweite
+  (`BeamNetwork.AdoptLegacyFeeders`), Roboter bekommen Kennung und Kistenplatz, Sortierer ohne Regeln senden alles an A,
+  Wasser im alten Container wird geliefert, Ketten am Wasserport werden Wasserketten.

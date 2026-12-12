@@ -439,7 +439,7 @@ namespace PlanetHarvest.Tests
             long before = state.Booked(MaterialId.Water);
             state.Upgrade(TestFreight.Act1());
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(23, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats)");
+            Assert.AreEqual(24, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics)");
             Assert.IsNull(state.water);
             Assert.AreEqual(13 * Unit, WaterWorks.Drawn(state.waterWorks));
             Assert.AreEqual(before, 13 * Unit, "the old tank was never a booked line of its own here");

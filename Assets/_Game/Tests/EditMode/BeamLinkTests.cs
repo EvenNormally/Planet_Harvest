@@ -119,5 +119,27 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(old.linked, "a save before version 24 adopts its sources in reach after loading");
             Assert.IsTrue(BeamLinks.ValidFeeders(old.feeders));
         }
+
+        [Test]
+        public void VersionTwentyThreeBecomesTwentyFourAndKeepsItsChainsForAdoption()
+        {
+            var state = new PlanetHarvest.Core.ExpeditionSnapshot
+            {
+                version = 23,
+                host = new PlanetHarvest.Core.MinerSnapshot(),
+                logistics = new BeamNetworkSnapshot
+                {
+                    lines = new[] { new BeamLineSnapshot { nodes = new[] { UnityEngine.Vector3.one }, port = 3 } }
+                }
+            };
+            state.Upgrade(TestFreight.Act1());
+            Assert.AreEqual(24, state.version);
+            Assert.AreEqual(PlanetHarvest.Core.ExpeditionSnapshot.CurrentVersion, state.version);
+            var line = state.logistics.lines[0];
+            Assert.IsFalse(line.linked, "the chain links its sources in reach once loaded (BeamNetwork.AdoptLegacyFeeders)");
+            Assert.AreEqual(3, line.port, "ports keep their numbers (the water port takes the water plot's index)");
+            state.Upgrade(TestFreight.Act1());
+            Assert.AreEqual(24, state.version, "upgrading twice is a no-op");
+        }
     }
 }

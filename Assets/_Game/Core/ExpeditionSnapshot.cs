@@ -229,7 +229,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 23;
+        public const int CurrentVersion = 24;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -592,6 +592,15 @@ namespace PlanetHarvest.Core
                 // who joins without a seat of its own carries on with its backpack. The host stays seat 0.
                 MigrateGuestsToV23();
                 version = 23;
+            }
+            if (version == 23)
+            {
+                // Linked logistics (ENTSCHEIDUNGEN.md #235-#241). The new fields are optional and read as their legacy meaning,
+                // so the snapshot itself needs no rewrite: chains without `linked` link the sources in reach once after loading
+                // (BeamNetwork.AdoptLegacyFeeders), robots without id/box get both from their fleet (the box at the zone edge),
+                // sorters without rules send everything to outlet A, and water waiting in the old water container goes up at
+                // once (EarthFreight.Restore, #239). The material balance stays as it was saved.
+                version = 24;
             }
         }
 
