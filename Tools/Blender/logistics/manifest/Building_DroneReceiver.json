@@ -1,0 +1,174 @@
+{
+ "name": "Building_DroneReceiver",
+ "description": "Drohnenempfaenger: Halle 6 x 6 m mit Landeplatz auf dem Dach (Start), Landeklammern, Ladearm, Leuchtfeuer, Auslass auf -x (Port_Out). Bewegte Teile siehe logistics_kit.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_DroneReceiver.fbx",
+ "module": "l04_drohnenempfaenger",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Landeklammer0": {
+   "pivot": [
+    0,
+    3.54,
+    1.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Landeklammer1": {
+   "pivot": [
+    1.05,
+    3.54,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Landeklammer2": {
+   "pivot": [
+    0,
+    3.54,
+    -1.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Landeklammer3": {
+   "pivot": [
+    -1.05,
+    3.54,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Ladearm": {
+   "pivot": [
+    2.2,
+    3.85,
+    2.2
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    -2.2,
+    4.04,
+    -2.2
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    -2.15,
+    0.38,
+    2.7
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    2.3,
+    1.45,
+    2.81
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -0.4,
+    2.2,
+    2.47
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -0.1,
+    2.2,
+    2.47
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe3": {
+   "pivot": [
+    0.2,
+    2.2,
+    2.47
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    2.75,
+    2.0,
+    2.75
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Start": {
+   "point": [
+    0,
+    3.5,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out": {
+   "point": [
+    -3.0,
+    1.0,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Bedienpult": {
+   "point": [
+    -1.2,
+    1.05,
+    2.82
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  5.9,
+  4.19,
+  5.912
+ ],
+ "lo": [
+  -2.95,
+  0.0,
+  -2.95
+ ],
+ "hi": [
+  2.95,
+  4.19,
+  2.962
+ ],
+ "triangles": [
+  8044,
+  2250,
+  1260
+ ],
+ "footprint": [
+  6.0,
+  6.0
+ ],
+ "height": 4.2,
+ "rig": {
+  "gate": 0.0,
+  "clamp": 55.0,
+  "arm": 28.0,
+  "flap": 0.0
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Halle",
+  "COL_Box_Pult"
+ ]
+}

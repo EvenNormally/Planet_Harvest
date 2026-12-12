@@ -85,6 +85,15 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Part("SE_Bridge_Straight"), Part("COL_Bridge_Rail_L").parent);
             Assert.AreEqual(Part("SE_BridgeB_Straight"), Part("COL_BridgeB_Rail_L").parent);
             Assert.AreEqual(Part("SE_Port_01"), Part("SE_Port_01_Ring").parent);
+            // The single water connection (#239): receiver with ring, light, sign and collider, a riser to the tower.
+            Assert.AreEqual(Part("SE_WaterPort"), Part("SE_WaterPort_Ring").parent);
+            Assert.AreEqual(Part("SE_WaterPort"), Part("SE_WaterPort_Light").parent);
+            Assert.AreEqual(Part("SE_WaterPort"), Part("SE_WaterPort_Sign").parent);
+            Assert.NotNull(Part("COL_WaterPort").GetComponent<Collider>());
+            Assert.NotNull(Part("SE_WaterRiser"));
+            Assert.AreEqual(Logistics.SpaceElevatorRig.WaterPortName, Part("SE_WaterPort").name);
+            Assert.AreEqual(18.55f, new Vector2(Part("SE_WaterPort").localPosition.x, Part("SE_WaterPort").localPosition.z).magnitude, .05f,
+                "on the rim like the material ports");
             Assert.AreEqual(Part("SE_Leg_01"), Part("SE_Leg_01_Inner").parent);
             Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_LOD1").parent);
             // Tether end stays more than 20 m below the station orbit (planet radius + 150 m).

@@ -136,6 +136,9 @@ namespace PlanetHarvest.Buildings
 
         public double Score(int outlet) => score[outlet];
 
+        /// <summary>Outlet that handed out last (-1 = none yet; host only, the sorter head turns to it).</summary>
+        public int LastOutlet { get; private set; } = -1;
+
         private bool Alive(int outlet, int material, float now) => now - asked[outlet, material] <= AliveSeconds;
 
         /// <summary>A chain of <paramref name="outlet"/> asks for a material at time <paramref name="now"/> (s).</summary>
@@ -172,6 +175,7 @@ namespace PlanetHarvest.Buildings
         public void Note(int outlet, long moved, int weight)
         {
             if ((uint)outlet >= SorterRules.Outlets || moved <= 0) return;
+            LastOutlet = outlet;
             score[outlet] += moved / (double)HarvestInventory.CubicMetre / Math.Max(1, weight);
             // Keep the numbers small: only differences matter.
             double lowest = Math.Min(score[0], Math.Min(score[1], score[2]));

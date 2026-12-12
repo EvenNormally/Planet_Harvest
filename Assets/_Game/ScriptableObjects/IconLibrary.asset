@@ -54,8 +54,12 @@ MonoBehaviour:
   - floatpump
   - suctiontower
   - balltank
+  - waterbeam
   - sweeper
   - sorter
+  - merger
+  - dronesender
+  - dronereceiver
   - giant
   - hangar
   - elevatorBase
@@ -83,8 +87,12 @@ MonoBehaviour:
   - {fileID: 21300000, guid: ce521c55d026edc47a423b8f715f8098, type: 3}
   - {fileID: 21300000, guid: 2daee8dcd699f1f4fb3a68f8ed5cf9a5, type: 3}
   - {fileID: 21300000, guid: d5dad7ed451475341bd663c582e76ef1, type: 3}
+  - {fileID: 0}
   - {fileID: 21300000, guid: dbd15a0c55a467944b1c50eb24c7df87, type: 3}
   - {fileID: 21300000, guid: dce9f756a55887a4a9689ccc0d28862e, type: 3}
+  - {fileID: 21300000, guid: e734cc94edb7aae4690b08b0fb31157c, type: 3}
+  - {fileID: 21300000, guid: eba48c55797df444aa0bd7e816144be5, type: 3}
+  - {fileID: 21300000, guid: e082256d48ba38c49a996056edead959, type: 3}
   - {fileID: 21300000, guid: 6b900c7d329bfe64a96c0840c5aa3ab5, type: 3}
   - {fileID: 21300000, guid: 3ddfdac1191ed964ebfe8d182e8ea7af, type: 3}
   - {fileID: 21300000, guid: fff9b41f52b21bb43800606e774bf9bd, type: 3}

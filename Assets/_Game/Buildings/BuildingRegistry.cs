@@ -82,6 +82,11 @@ namespace PlanetHarvest.Buildings
             public PumpRig Rig;
             /// <summary>Seconds not shown yet (far rigs are stepped every third frame).</summary>
             public float RigTime;
+            /// <summary>Moving parts of a logistics building (merger, sorter, drone stations), or null.</summary>
+            public LogisticsRig Logistics;
+            /// <summary>Content revision seen last and until when the building counts as working (logistics rigs).</summary>
+            public int SeenContent = -1;
+            public float WorkingUntil;
             /// <summary>Where the hand-over beam of a floating pump starts (null for the other kinds).</summary>
             public Transform Emitter;
         }
@@ -448,13 +453,19 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < views.Count; i++)
             {
                 var view = views[i];
-                if (view.Rig == null || !view.Model) continue;
+                if ((view.Rig == null && view.Logistics == null) || !view.Model) continue;
                 float distance = (view.Model.position - eye).sqrMagnitude;
                 if (distance > PumpRig.ReducedDistance * PumpRig.ReducedDistance) { view.RigTime = 0; continue; }
                 view.RigTime += seconds;
                 if (distance > PumpRig.FullDistance * PumpRig.FullDistance && (frame + view.Id) % 3 != 0) continue;
                 var building = Ledger.Find(view.Id);
                 if (building == null) continue;
+                if (view.Logistics != null)
+                {
+                    view.Logistics.Step(view.RigTime, LogisticsInput(view, building));
+                    view.RigTime = 0;
+                    continue;
+                }
                 var input = new PumpRigInput { Drop = -1 };
                 if (building.Content != null && building.Content.Capacity > 0)
                     input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
@@ -488,6 +499,54 @@ namespace PlanetHarvest.Buildings
                 view.RigTime = 0;
             }
         }
+
+        /// <summary>
+        /// State a logistics rig shows: working while its store changed within the last 1.2 s (replicated, so guests see
+        /// the same), the sorter's last outlet (host), the chains feeding a merger, a courier docked on a station's pad.
+        /// </summary>
+        private LogisticsRigInput LogisticsInput(View view, Building building)
+        {
+            var input = new LogisticsRigInput { Outlet = -1 };
+            if (building.Content != null)
+            {
+                if (building.Content.Revision != view.SeenContent)
+                {
+                    if (view.SeenContent >= 0) view.WorkingUntil = Time.time + 1.2f;
+                    view.SeenContent = building.Content.Revision;
+                }
+                if (building.Content.Capacity > 0) input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
+            }
+            input.Working = !building.Paused && Time.time < view.WorkingUntil;
+            switch (building.Kind)
+            {
+                case BuildingKind.Sorter:
+                    input.Outlet = building.Split.LastOutlet;
+                    break;
+                case BuildingKind.Merger:
+                    if (miner.Beams)
+                    {
+                        var lines = miner.Beams.Lines;
+                        for (int i = 0; i < lines.Count; i++) if (lines[i].EndpointId == building.Id) input.Inlets++;
+                    }
+                    break;
+                case BuildingKind.DroneSender:
+                case BuildingKind.DroneReceiver:
+                    var couriers = Ledger.Couriers;
+                    for (int i = 0; i < couriers.Count; i++)
+                    {
+                        var c = couriers[i];
+                        if (building.Kind == BuildingKind.DroneSender ? c.Sender == building.Id && c.Phase == CourierPhase.Loading
+                                : c.Receiver == building.Id && c.Phase == CourierPhase.Unloading)
+                            input.Docked = true;
+                    }
+                    input.Working |= input.Docked;
+                    break;
+            }
+            return input;
+        }
+
+        /// <summary>Logistics rig of building <paramref name="id"/>, or null (tests).</summary>
+        public LogisticsRig LogisticsRigOf(int id) => ViewOf(id)?.Logistics;
 
         /// <summary>Crank angle of the rig of building <paramref name="id"/> in degrees; -1 without a rig (tests, sound).</summary>
         public float RigAngle(int id) => ViewOf(id)?.Rig?.CrankAngle ?? -1;
@@ -712,7 +771,7 @@ namespace PlanetHarvest.Buildings
             view.Box.enabled = !view.Points.OwnColliders;
             // The open machines of the water buildings have gaps between pipes and frames: a low solid core keeps them
             // easy to aim at (E, removing) from every side.
-            if (view.Points.OwnColliders && PumpRig.Has(building.Kind))
+            if (view.Points.OwnColliders && (PumpRig.Has(building.Kind) || LogisticsRig.Has(building.Kind)))
             {
                 float core = Mathf.Min(height, 2f);
                 view.Box.size = new Vector3(Mathf.Max(.2f, size.x - .6f), core, Mathf.Max(.2f, size.y - .6f));
@@ -721,12 +780,19 @@ namespace PlanetHarvest.Buildings
             }
             view.Lamp = (BuildingLamp)(-1);
             view.Rig = null;
+            view.Logistics = null;
+            view.SeenContent = -1;
             view.RigTime = 0;
             view.Emitter = building.Kind == BuildingKind.FloatPump ? Art.ModelLibrary.Find(view.Model, "Emitter") : null;
             if (PumpRig.Has(building.Kind))
             {
                 var rig = new PumpRig(building.Kind, view.Model);
                 if (rig.Any) view.Rig = rig;
+            }
+            if (LogisticsRig.Has(building.Kind))
+            {
+                var rig = new LogisticsRig(building.Kind, view.Model);
+                if (rig.Any) view.Logistics = rig;
             }
         }
 

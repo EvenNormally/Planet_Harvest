@@ -124,11 +124,10 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>
-        /// Kinds whose Blender model is still to come (logistics kit, stage 6 of the logistics overhaul): they are drawn from
-        /// primitives until then. Empty once every model is imported.
+        /// Kinds whose Blender model is still to come: they are drawn from primitives until then (tests skip their model
+        /// checks). Empty now: merger, sorter and drone stations come from Tools/Blender/logistics.
         /// </summary>
-        public static bool AwaitsModel(BuildingKind kind) =>
-            kind == BuildingKind.Merger || kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver;
+        public static bool AwaitsModel(BuildingKind kind) => false;
 
         /// <summary>Height of the box collider of a kind.</summary>
         public static float ColliderHeight(BuildingKind kind) => Mathf.Max(MinColliderHeight, BodyHeight(kind));

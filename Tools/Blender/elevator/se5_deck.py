@@ -249,6 +249,75 @@ def build_ports(m):
             light.cyl(tuple(q), 0.05, 0.08, "cyan", n=6, rot=(90, a, 0), d=2)
 
 
+# ------------------------------------------------------------------ water connection (v5.1)
+def build_water_port(m):
+    """SE_WaterPort: one standpipe receiver for every water beam (SpaceElevatorRig.UseWaterPort), with sign, tinted
+    ring and status light like the material ports; a feed pipe runs under the deck to the tower and a riser climbs it."""
+    a, r = Lo.WATER_PORT_ANGLE, Lo.PORT_R
+    centre = polar(r, a, Lo.PORT_Y)
+    base = m.part("SE_WaterPort", "PORT", tuple(centre), {"ph_water_port": True,
+                  "ph_role": "receiver of every water beam; water is delivered at once (no container); local +z points away"})
+    F = rframe(a, 0, 0)
+    outline = [(17.4, 1.7), (r + 0.2, 2.45), (r + 0.2, 2.95), (17.4, 2.95)]
+    hole = [(17.62, 2.06), (r - 0.12, 2.5), (r - 0.12, 2.75), (17.62, 2.75)]
+    base.frame_prism(outline, hole, -0.16, 0.16, "orange", m=F, bev=0.02, wear=0.4)
+    base.box((17.42, 2.3, 0), (0.1, 1.1, 0.7), "graphite", m=F, bev=0.02, d=1)
+    for dz in (-0.22, 0.22):
+        for y in (1.95, 2.65):
+            base.bolt(F @ Vector((17.48, y, dz)), polar(1, a), d=2)
+    # standpipe from below the slab up to the intake funnel, blue bands every metre
+    base.rod(polar(r, a, Lo.UNDER - 0.25), polar(r, a, Lo.PORT_Y - 0.78), 0.2, "steel", n=14, wear=0.2)
+    for y in (1.2, 2.2, 3.2, 4.2):
+        base.cyl(tuple(polar(r, a, y)), 0.235, 0.16, "glass", n=14, d=1)
+    base.cyl(tuple(polar(r, a, 3.02)), 0.3, 0.14, "graphite", n=14, bev=0.02)
+    base.lathe([(0.2, 0), (0.24, 0), (0.62, 0.5), (0.68, 0.56), (0.6, 0.56), (0.18, 0.06)], "ivory",
+               pos=tuple(polar(r, a, Lo.PORT_Y - 0.8)), n=20)
+    base.cyl(tuple(polar(r, a, Lo.PORT_Y - 0.26)), 0.6, 0.04, "cyan", n=20, d=1)
+    # sign (the game writes "Wasser" and the icon on it)
+    sign = m.part("SE_WaterPort_Sign", "PORT", tuple(polar(r, a, Lo.PORT_Y + 1.25)),
+                  {"ph_follows": "SE_WaterPort", "ph_role": "sign face for the material name and icon, faces outward"})
+    S = Matrix.Translation(polar(r, a, Lo.PORT_Y + 1.25)) @ Matrix.Rotation(math.radians(a), 4, 'Y')
+    sign.prism(chamfer_rect(1.72, 0.76, 0.1), -0.07, 0.06, "graphite", m=S, bev=0.015)
+    sign.prism(chamfer_rect(1.52, 0.58, 0.07), 0.06, 0.075, "cyan", m=S)
+    sign.rod(polar(r, a, Lo.PORT_Y + 0.55), polar(r, a, Lo.PORT_Y + 0.88), 0.05, "steel", n=6, d=1)
+    # receiver ring (white, tinted with the water colour) above the funnel, facing outward, three spray nozzles
+    ring = m.part("SE_WaterPort_Ring", "PORT", tuple(centre), {"ph_follows": "SE_WaterPort", "ph_tint": True,
+                  "ph_role": "receiver ring, white, tinted with the material colour"})
+    out = polar(1, a)
+    side = Vector((out.z, 0, -out.x))
+    pts = [centre + side * (0.6 * math.cos(2 * math.pi * k / 18)) + Vector((0, 0.6 * math.sin(2 * math.pi * k / 18), 0))
+           for k in range(18)]
+    ring.sweep(pts, K.chamfer_rect(0.18, 0.2, 0.05), "white", closed=True, caps=False, up=out)
+    for k in range(3):
+        t = 2 * math.pi * k / 3 + math.pi / 2
+        q = centre + side * (0.68 * math.cos(t)) + Vector((0, 0.68 * math.sin(t), 0))
+        ring.cyl(tuple(q), 0.09, 0.22, "white", n=8, rot=(90, a, math.degrees(t)), d=1)
+    light = m.part("SE_WaterPort_Light", "PORT", tuple(centre), {"ph_follows": "SE_WaterPort",
+                   "ph_role": "status light: off / pulsing (preview) / on (linked); emission set in Unity"})
+    sphere = [(0, -0.3)] + [(0.3 * math.cos(math.radians(t)), 0.3 * math.sin(math.radians(t))) for t in range(-60, 90, 30)] \
+        + [(0, 0.3)]
+    light.lathe(sphere, "cyan", pos=tuple(centre), n=10)
+
+    # feed pipe under the slab to the tower, an arc to the riser angle, the riser up the tower base and the shaft
+    pipe = m.part("SE_WaterRiser", "DETAIL", tuple(polar(7.0, Lo.WATER_RISER_ANGLE, 0.2)),
+                  {"ph_role": "water feed: under the deck from the water port to the tower, riser up the shaft"})
+    low = Lo.UNDER - 0.25
+    path = [polar(r, a, low), polar(7.0, a, low)] + K.arc_points(7.0, a, Lo.WATER_RISER_ANGLE, low, 10)[1:]
+    pipe.sweep(path, circle(0.16, 10), "steel", up=(0, 1, 0), wear=0.2)
+    ra = Lo.WATER_RISER_ANGLE
+    rise = [polar(7.0, ra, low), polar(6.62, ra, low + 0.4), polar(6.62, ra, Lo.BASE_TOP - 0.4), polar(5.78, ra, Lo.BASE_TOP + 0.5),
+            polar(5.78, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)]
+    pipe.sweep(rise, circle(0.16, 10), "steel", up=(1, 0, 0), wear=0.2)
+    for y in [Lo.DECK + 0.9 + 1.6 * k for k in range(4)] + [Lo.BASE_TOP + 1.5 + 2.4 * k for k in range(6)]:
+        rr = 6.62 if y < Lo.BASE_TOP else 5.78
+        pipe.cyl(tuple(polar(rr, ra, y)), 0.2, 0.12, "glass", n=10, d=1)
+        pipe.box(tuple(polar((rr + (6.25 if y < Lo.BASE_TOP else 5.39)) / 2, ra, y + 0.06)),
+                 (abs(rr - (6.25 if y < Lo.BASE_TOP else 5.39)) + 0.1, 0.08, 0.16), "graphite", rot=(0, ra, 0), d=1)
+    top = polar(5.78, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)
+    pipe.cyl(tuple(top), 0.26, 0.3, "orange", n=12, bev=0.02)
+    pipe.cyl(tuple(top + Vector((0, 0.3, 0))), 0.2, 0.04, "cyan", n=12, d=1)
+
+
 # ------------------------------------------------------------------ intake hopper
 def build_resource_dock(m):
     _, a = Lo.all_slots()

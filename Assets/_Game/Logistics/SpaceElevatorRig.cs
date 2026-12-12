@@ -307,6 +307,13 @@ namespace PlanetHarvest.Logistics
             }
             if (WaterPort.Index > 0) ports.Remove(WaterPort);
             WaterPort.Index = index;
+            // Aiming at the connection (BuildPlanner.PortOf) names the water's port.
+            if (WaterPort.Root)
+            {
+                var part = WaterPort.Root.GetComponent<Art.ModelPart>();
+                if (!part) part = WaterPort.Root.gameObject.AddComponent<Art.ModelPart>();
+                part.AssignPort(index);
+            }
             ports.Add(WaterPort);
             ports.Sort((a, b) => a.Index.CompareTo(b.Index));
         }

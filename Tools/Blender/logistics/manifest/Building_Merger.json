@@ -1,0 +1,166 @@
+{
+ "name": "Building_Merger",
+ "description": "Zusammenfuehrer: vier Einlassschurren mit Klappen (Einlassklappe0..3) in einen Mitteltrichter, darunter die Sammeltrommel (Trommel) im offenen Gehaeuse, Auslass mit Flansch auf +x. Bewegte Teile siehe logistics_kit.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Merger.fbx",
+ "module": "l01_zusammenfuehrer",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Trommel": {
+   "pivot": [
+    0,
+    0.63,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassklappe0": {
+   "pivot": [
+    1.0607,
+    2.98,
+    1.0607
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassklappe1": {
+   "pivot": [
+    -1.0607,
+    2.98,
+    1.0607
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassklappe2": {
+   "pivot": [
+    -1.0607,
+    2.98,
+    -1.0607
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassklappe3": {
+   "pivot": [
+    1.0607,
+    2.98,
+    -1.0607
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    -1.15,
+    0.38,
+    1.55
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    1.15,
+    1.45,
+    1.71
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -0.55,
+    0.55,
+    1.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -0.25,
+    0.55,
+    1.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    -1.65,
+    2.72,
+    -1.65
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    1.6,
+    2.4,
+    1.6
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_In": {
+   "point": [
+    0,
+    3.8,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out": {
+   "point": [
+    2.3,
+    1.0,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Bedienpult": {
+   "point": [
+    0.0,
+    1.05,
+    1.7
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  3.94,
+  3.054,
+  3.915
+ ],
+ "lo": [
+  -1.95,
+  0.0,
+  -1.95
+ ],
+ "hi": [
+  1.99,
+  3.054,
+  1.965
+ ],
+ "triangles": [
+  8532,
+  2642,
+  1972
+ ],
+ "footprint": [
+  4.0,
+  4.0
+ ],
+ "height": 3.2,
+ "rig": {
+  "gate": 0.0,
+  "clamp": 0.0,
+  "arm": 0.0,
+  "flap": 70.0
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Trommel",
+  "COL_Box_Pult"
+ ]
+}

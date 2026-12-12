@@ -37,6 +37,12 @@ namespace PlanetHarvest.Art
         public float SlotAngle => slotAngle;
         /// <summary>Beam port index (1-based, same as its container plot); 0 = no port.</summary>
         public int Port => port;
+
+        /// <summary>
+        /// Runtime port index of a part whose plot is chosen in the game (the elevator's water connection,
+        /// <c>SpaceElevatorRig.UseWaterPort</c>): aiming at it then names that port.
+        /// </summary>
+        internal void AssignPort(int index) => port = index;
         /// <summary>Telescopic leg index (1-based); 0 = no leg.</summary>
         public int LegIndex => legIndex;
         /// <summary>Ramp number of a bridge module (1 = main ramp +z, 2 = rear ramp); 0 = none.</summary>
