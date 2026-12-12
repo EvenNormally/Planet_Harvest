@@ -1056,7 +1056,8 @@ namespace PlanetHarvest.Core
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
             // Hopper and mast: the guest's chosen beam tier (contact.x); the host builds with it and keeps its own.
-            if (kind == "build" || kind == "build_air") command.contact = new Vector3Int(miner.Beams.BuildTier, 0, 0);
+            // contact.y = 1: a chain started now is a water line (#239).
+            if (kind == "build" || kind == "build_air") command.contact = new Vector3Int(miner.Beams.BuildTier, miner.Beams.BuildWater ? 1 : 0, 0);
             Send(command);
         }
 
@@ -2251,7 +2252,9 @@ namespace PlanetHarvest.Core
             // Hopper and mast are built with the guest's tier (contact.x, clamped to the licence); the host's own build
             // tier is restored afterwards, whatever happens.
             int ownTier = miner.Beams.BuildTier;
+            bool ownWater = miner.Beams.BuildWater;
             miner.Beams.BuildTier = p.contact.x;
+            miner.Beams.BuildWater = p.contact.y == 1;
             try
             {
                 var plan = miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
@@ -2268,7 +2271,11 @@ namespace PlanetHarvest.Core
                     Notice(m, "build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
                 else Notice(m, "build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
             }
-            finally { miner.Beams.BuildTier = ownTier; }
+            finally
+            {
+                miner.Beams.BuildTier = ownTier;
+                miner.Beams.BuildWater = ownWater;
+            }
         }
 
         /// <summary>

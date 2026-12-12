@@ -640,7 +640,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest, Timeout(600000)]
-        public IEnumerator Fn12_PumpedWaterGoesThroughBallTanksAndAChainToTheWaterPortAndNothingIsLost()
+        public IEnumerator Fn12_PumpedWaterGoesOverWaterBeamsThroughBallTanksToTheWaterPortAndNothingIsLost()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -657,23 +657,45 @@ namespace PlanetHarvest.Tests
             miner.Inventory.Resize(1000 * Unit);
             var before = BalanceProbe.Take(game);
 
-            // A shore pump at the mountain lake hands its tank over to a ball tank beside it by itself.
+            // A shore pump at the mountain lake and a ball tank beside it: nothing moves by itself any more (#239).
             yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
             int pumpId = PumpDriver.Built;
             Assert.Greater(pumpId, 0, $"a shore pump at the mountain lake: {PumpDriver.Refused}");
             var pump = registry.Ledger.Find(pumpId);
-            yield return PumpDriver.PlaceNear(game, BuildingKind.BallTank, registry.RootOf(pumpId).position, 6, 12);
+            yield return PumpDriver.PlaceNear(game, BuildingKind.BallTank, registry.RootOf(pumpId).position, 9, 15);
             int nearId = PumpDriver.Built;
             Assert.Greater(nearId, 0, $"a ball tank beside the pump: {PumpDriver.Refused}");
             var near = registry.Ledger.Find(nearId);
-            Assert.LessOrEqual(Vector3.Distance(registry.RootOf(pumpId).position, registry.RootOf(nearId).position), PumpRules.HandoverRange);
-            for (float end = Time.time + 60; Time.time < end && near.Content.Amount < 12 * Unit;) yield return new WaitForSeconds(.5f);
+            yield return new WaitForSeconds(3);
+            Assert.AreEqual(0, near.Content.Amount, "no hand-over without a water beam");
+
+            // A water beam: suction mast at the pump's outlet, one mast beside the tank's inlet.
+            var pumpOut = beams.Sources.First(x => x.SourceId == pumpId);
+            Assert.IsTrue(pumpOut.Water, "a pump feeds water beams");
+            var tankIn = beams.FindEndpoint(nearId);
+            Assert.IsNotNull(tankIn, "the ball tank takes water beams");
+            Vector3 pumpOutlet = GroundAt(miner, pumpOut.OutletPosition), tankInlet = GroundAt(miner, tankIn.InletPosition);
+            Vector3 along = Flat(miner, pumpOutlet, tankInlet).normalized;
+            yield return ChooseBeam(game, "waterbeam");
+            Assert.IsTrue(beams.BuildWater, "the water card starts water lines");
+            yield return PlaceBeamPart(game, pumpOutlet + along * 2.5f, tankInlet);
+            var feed = beams.Active;
+            Assert.IsTrue(feed.Water, "a water line");
+            Assert.IsTrue(feed.Feeds(BeamNetwork.LinkOf(pumpOut)), "the suction mast linked the pump in reach");
+            yield return ChooseBeam(game, "mast");
+            Vector3 beside = tankInlet + Vector3.Cross((tankInlet - miner.Planet.transform.position).normalized, along).normalized * 3;
+            yield return PlaceBeamPart(game, beside, tankInlet);
+            if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
+            Assert.AreEqual(nearId, feed.EndpointId, $"the water beam ends at the ball tank: {miner.BuildMessage}");
+            for (float end = Time.time + 90; Time.time < end && near.Content.Amount < 12 * Unit;) yield return new WaitForSeconds(.5f);
             Assert.GreaterOrEqual(near.Content.Amount, 12 * Unit, "more than one pump tank arrived in the ball tank");
-            Assert.Less(pump.Content.Amount, pump.Content.Capacity, "the pump never runs full beside a ball tank");
+            Assert.Less(pump.Content.Amount, pump.Content.Capacity, "the beam keeps the pump from running full");
             Assert.AreEqual(PumpStatus.Pumping, registry.PumpStatusOf(pumpId));
             Assert.IsTrue(registry.TrySwitch(pumpId, true));
             yield return new WaitForSeconds(.5f);
-            Assert.AreEqual(miner.Water.Drawn(0), pump.Content.Amount + near.Content.Amount, "lake = pump tank + ball tank");
+            for (float end = Time.time + 30; Time.time < end && (feed.Chain.Volume > 0 || feed.Chain.Hopper.Amount > 0);) yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(miner.Water.Drawn(0), pump.Content.Amount + near.Content.Amount + feed.Chain.Hopper.Amount + feed.Chain.Volume,
+                "lake = pump tank + water beam + ball tank");
 
             // E at the ball tank: its water into the backpack.
             yield return PumpDriver.Use(game, nearId);
@@ -695,11 +717,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(carried, far.Content.AmountOf(water), $"an empty ball tank takes the backpack's water: {miner.BuildMessage}");
             Assert.AreEqual(0, miner.Inventory.AmountOf(water));
             var source = beams.Sources.FirstOrDefault(x => x.SourceId == farId);
-            Assert.IsNotNull(source, "the ball tank feeds hoppers");
+            Assert.IsNotNull(source, "the ball tank feeds water beams");
             Vector3 outlet = GroundAt(miner, source.OutletPosition);
 
             long arrived = AtElevator(freight, water);
-            yield return ChooseBeam(game, "hopper");
+            yield return ChooseBeam(game, "waterbeam");
             yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
             var drain = beams.Active;
             Assert.LessOrEqual(Vector3.Distance(beams.Orb(drain, 0), source.OutletPosition), source.SupplyRange,
@@ -708,8 +730,10 @@ namespace PlanetHarvest.Tests
             yield return MastsToPort(game, drain, port);
             if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
             Assert.AreEqual(port, drain.Port, $"the chain ends at the water port: {miner.BuildMessage}");
+            Assert.IsTrue(drain.Water);
             for (float end = Time.time + 120; Time.time < end && AtElevator(freight, water) - arrived < carried;)
             {
+                Assert.AreEqual(0, freight.Container(water).Amount, "water never waits in a container (#239)");
                 Assert.AreEqual(carried, far.Content.AmountOf(water) + drain.Chain.Hopper.AmountOf(water) + drain.Chain.Volume + AtElevator(freight, water) - arrived,
                     "tank + chain + elevator stays what was carried");
                 yield return null;
@@ -719,7 +743,9 @@ namespace PlanetHarvest.Tests
             var after = BalanceProbe.Take(game);
             Assert.AreEqual(miner.Water.Drawn(0), after.ExtractedSince(before, water));
             after.AssertBalancedSince(before, game, "water chain");
-            TestContext.WriteLine($"water: {carried / Unit} m³ pump → ball tank → backpack → ball tank → {drain.MastCount} masts → port {port}");
+            Assert.AreEqual(0, freight.Container(water).Amount);
+            Assert.GreaterOrEqual(freight.Delivered(water), carried, "delivered straight away");
+            TestContext.WriteLine($"water: {carried / Unit} m³ pump → water beam → ball tank → backpack → ball tank → {drain.MastCount} masts → port {port}");
         }
 
         // ------------------------------------------------------------------ tractor beam chains, buffer, sorter

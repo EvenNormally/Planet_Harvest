@@ -394,7 +394,11 @@ namespace PlanetHarvest.Logistics
                 bins[i].transform.SetParent(anchors[i], false);
                 bins[i].Dock(Vector3.up * ContainerFoot, Quaternion.identity, ContainerScale);
                 bins[i].BuildGauge(hardware, spec.Container, models);
+                // Water goes straight up through its own connection (#239): no container stands on its plot.
+                if (EarthFreight.IsDirect(spec.Id)) bins[i].gameObject.SetActive(false);
             }
+            // The water connection of the model serves the water material's port (#239).
+            if (Rig != null && program.Contains(MaterialId.Water)) Rig.UseWaterPort(program.IndexOf(MaterialId.Water) + 1);
             if (!program.Contains(soil.Material)) soil.gameObject.SetActive(false);
             if (!program.Contains(stone.Material)) stone.gameObject.SetActive(false);
             stream = new GameObject("Materialstrom").AddComponent<CargoStream>();

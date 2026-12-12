@@ -114,7 +114,8 @@ namespace PlanetHarvest.UI
             if (sprite) return sprite;
             switch (id)
             {
-                case "hopper": return Building(BuildChoice.Beam, false);
+                case "hopper":
+                case "waterbeam": return Building(BuildChoice.Beam, false);
                 case "mast":
                 case "beam": return Building(BuildChoice.Beam, true);
                 case "robot":

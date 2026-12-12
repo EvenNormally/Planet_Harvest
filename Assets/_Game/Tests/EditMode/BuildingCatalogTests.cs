@@ -16,7 +16,7 @@ namespace PlanetHarvest.Tests
         private static readonly string[] PlanIds =
         {
             "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "floatpump",
-            "suctiontower", "balltank", "sweeper", "sorter", "merger", "giant", "hangar", "elevatorBase"
+            "suctiontower", "balltank", "waterbeam", "sweeper", "sorter", "merger", "giant", "hangar", "elevatorBase"
         };
 
         [Test]

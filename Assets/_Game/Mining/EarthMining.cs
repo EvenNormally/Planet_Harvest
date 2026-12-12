@@ -3123,6 +3123,8 @@ namespace PlanetHarvest.Mining
             bool selected = Planner.Select(choice);
             // The hover node card builds Mk IV; hopper and mast step back below it (#197).
             if (selected && choice == BuildChoice.Beam) Planner.ChooseHover(entry.Id == "hovernode");
+            // The water card starts water lines, every other beam card solid ones; masts extend the open chain (#239).
+            if (selected && choice == BuildChoice.Beam) Beams.BuildWater = entry.Id == "waterbeam";
             return selected;
         }
 

@@ -240,6 +240,8 @@ namespace PlanetHarvest.Logistics
                     if (info.Slot == 0) IntakeSlot = plot;
                     else if (info.Slot > 0) slots.Add(plot);
                 }
+                else if (t.name == WaterPortName)
+                    WaterPort = new PortPart { Index = 0, Root = t, Receiver = root.InverseTransformPoint(t.position) };
                 else if (t.name.StartsWith("SE_Port_") && info.Port > 0 && !t.name.EndsWith("_Ring") && !t.name.EndsWith("_Light") && !t.name.EndsWith("_Sign"))
                 {
                     var port = new PortPart { Index = info.Port, Root = t, Receiver = root.InverseTransformPoint(t.position) };
@@ -258,6 +260,15 @@ namespace PlanetHarvest.Logistics
             }
             slots.Sort((a, b) => a.Index.CompareTo(b.Index));
             ports.Sort((a, b) => a.Index.CompareTo(b.Index));
+            if (WaterPort != null)
+            {
+                WaterPort.Angle = Mathf.Atan2(WaterPort.Receiver.x, WaterPort.Receiver.z) * Mathf.Rad2Deg;
+                WaterPort.Sign = Part(WaterPortName + "_Sign");
+                Collect(Part(WaterPortName + "_Ring"), WaterPort.Rings);
+                Collect(Part(WaterPortName + "_Light"), WaterPort.Lights);
+                var proxy = Part("COL_WaterPort");
+                WaterPort.Collider = proxy ? proxy.GetComponent<Collider>() : null;
+            }
             foreach (var port in ports)
             {
                 port.Sign = Part($"SE_Port_{port.Index:00}_Sign");
@@ -272,6 +283,32 @@ namespace PlanetHarvest.Logistics
         {
             if (!owner) return;
             list.AddRange(owner.GetComponentsInChildren<Renderer>(true));
+        }
+
+        /// <summary>Name of the water connection in the model (#239): feed ring with riser at the tower, no container plot.</summary>
+        public const string WaterPortName = "SE_WaterPort";
+
+        /// <summary>The model's water connection, or null on models without one (the plot's own port serves then).</summary>
+        public PortPart WaterPort { get; private set; }
+
+        /// <summary>
+        /// Lets the water connection serve port <paramref name="index"/> (the water material's plot, #239): it takes the
+        /// place of that plot's port in <see cref="Ports"/> and the plot's own receiver is hidden. Without a water connection
+        /// in the model nothing changes. Called once by the elevator after the containers are laid out.
+        /// </summary>
+        public void UseWaterPort(int index)
+        {
+            if (WaterPort == null || index <= 0 || WaterPort.Index == index) return;
+            for (int i = ports.Count - 1; i >= 0; i--)
+            {
+                if (ports[i].Index != index) continue;
+                if (ports[i].Root) ports[i].Root.gameObject.SetActive(false);
+                ports.RemoveAt(i);
+            }
+            if (WaterPort.Index > 0) ports.Remove(WaterPort);
+            WaterPort.Index = index;
+            ports.Add(WaterPort);
+            ports.Sort((a, b) => a.Index.CompareTo(b.Index));
         }
 
         /// <summary>Port of a container plot (same index), or null.</summary>

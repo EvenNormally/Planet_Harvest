@@ -31,6 +31,8 @@ namespace PlanetHarvest.Logistics
         /// are linked once after loading (they fed it by proximity before).
         /// </summary>
         public bool linked;
+        /// <summary>Version 24: a water line (suction mast, carries only water, #239).</summary>
+        public bool water;
     }
 
     [Serializable]
@@ -75,6 +77,8 @@ namespace PlanetHarvest.Logistics
         bool Sorts { get; }
         /// <summary>How many chains may deliver into it at once (merger 4, every other 1).</summary>
         int MaxInputs { get; }
+        /// <summary>Takes water lines only (ball tank, #239); every other endpoint takes solid lines only.</summary>
+        bool Water => false;
     }
 
     /// <summary>
@@ -101,6 +105,8 @@ namespace PlanetHarvest.Logistics
         bool Holds(MaterialId material);
         /// <summary>Moves up to <paramref name="limit"/> of one material into a chain hopper (what fits); returns the moved volume.</summary>
         long Supply(HarvestInventory hopper, MaterialId material, long limit);
+        /// <summary>Feeds water lines only (pumps, ball tank, #239); every other source feeds solid lines only.</summary>
+        bool Water => false;
     }
 
     /// <summary>Feeds packets arriving at a port into the container of that port's material (and nothing else).</summary>
@@ -175,6 +181,11 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>The sources this chain draws from.</summary>
         public IReadOnlyList<BeamLinkRef> FeederList => Feeders;
+        /// <summary>
+        /// Water line (#239): starts at a suction mast instead of a hopper, carries only water, links only water sources and
+        /// delivers only into the elevator's water connection or a ball tank. Fixed when the chain is started.
+        /// </summary>
+        public bool Water { get; internal set; }
         /// <summary>The chain draws from this source.</summary>
         public bool Feeds(BeamLinkRef link) => Feeders.Contains(link);
 
@@ -217,6 +228,7 @@ namespace PlanetHarvest.Logistics
         private const float OrbHeight = 3.2f, HopperHeight = 1.25f;
         /// <summary>Tolerance on the reach of a standing segment (metres), so rounding does not flicker a link.</summary>
         private const float LinkSlack = .01f;
+        private static readonly Color WaterBlue = new Color(.2f, .62f, .98f);
         private static readonly Color Violet = new Color(.62f, .38f, .95f), MastColor = new Color(.22f, .32f, .36f),
             Mint = new Color(.38f, .84f, .68f), Amber = new Color(1f, .72f, .2f), Dim = new Color(.25f, .3f, .36f);
         private static readonly int TintId = Shader.PropertyToID("_Tint"), GlowId = Shader.PropertyToID("_Glow");
@@ -299,6 +311,11 @@ namespace PlanetHarvest.Logistics
         }
         /// <summary>Port reach of the best licensed tier (display). Every check uses the tier of the sending mast.</summary>
         public float PortRange => PortRangeOf(License);
+        /// <summary>
+        /// A chain started now is a water line (#239): the build mode sets it from the chosen card ("waterbeam" or "hopper");
+        /// masts always extend the open chain in its own medium.
+        /// </summary>
+        public bool BuildWater { get; set; }
         /// <summary>Throughput of the best licensed tier in m³ per minute (display, Mk I = 120).</summary>
         public float LumpsPerMinute => BeamTiers.CubicMetresPerMinute(License, Settings.StepSeconds);
         public float RangeOf(int tier) => BeamTiers.Range(Settings, tier);
@@ -471,6 +488,7 @@ namespace PlanetHarvest.Logistics
             var material = PortMaterial(port);
             if (material == MaterialId.None) return "build.portReserve";
             if (!elevator.Freight.Unlocks.IsUnlocked(material)) return "build.portLocked";
+            if (line != null && line.Water != (material == MaterialId.Water)) return "link.medium";
             var owner = LineAt(port);
             if (owner != null && owner != line) return "build.portTaken";
             if (line != null && Carries(line, material)) return "build.portMaterial";
@@ -723,7 +741,8 @@ namespace PlanetHarvest.Logistics
             if (index < 0) return "link.noLine";
             var source = FindSource(link);
             return BeamLinks.FeedProblem(source != null, line.Feeders.Contains(link), line.Feeders.Count, IsOwnTarget(line, link),
-                FeedDistance(line, source), source != null ? source.SupplyRange : 0, BeamLinks.FeedMakesCircle(this, index, link));
+                FeedDistance(line, source), source != null ? source.SupplyRange : 0, BeamLinks.FeedMakesCircle(this, index, link),
+                source != null && source.Water != line.Water);
         }
 
         /// <summary>Links a source to a chain (host and solo; the guest asks with "link_feed"). The reason is a localization key.</summary>
@@ -833,6 +852,7 @@ namespace PlanetHarvest.Logistics
             {
                 var link = LinkOf(sources[s]);
                 if (line.Feeders.Contains(link) || IsOwnTarget(line, link) || FeedsDevice(line, link)) continue;
+                if (sources[s].Water != line.Water) continue;
                 if (FeedDistance(line, sources[s]) > sources[s].SupplyRange || BeamLinks.FeedMakesCircle(this, index, link)) continue;
                 line.Feeders.Add(link);
                 linked++;
@@ -854,7 +874,8 @@ namespace PlanetHarvest.Logistics
             {
                 var line = lines[l];
                 if (line.Nodes.Count == 0 || line.LegacyFeeders || line.Feeders.Count >= BeamLinks.MaxFeeders || line.Feeders.Contains(link)) continue;
-                if (IsOwnTarget(line, link) || FeedDistance(line, source) > source.SupplyRange || BeamLinks.FeedMakesCircle(this, l, link)) continue;
+                if (source.Water != line.Water || IsOwnTarget(line, link) || FeedDistance(line, source) > source.SupplyRange ||
+                    BeamLinks.FeedMakesCircle(this, l, link)) continue;
                 line.Feeders.Add(link);
                 line.LayoutRevision++;
                 linked++;
@@ -929,6 +950,7 @@ namespace PlanetHarvest.Logistics
         public string EndpointProblem(BeamLine line, IBeamEndpoint endpoint)
         {
             if (endpoint == null || !endpoint.Available) return "beam.endpointOffline";
+            if (line != null && line.Water != endpoint.Water) return "link.medium";
             if (LinesAtEndpoint(endpoint.EndpointId, line) >= Math.Max(1, endpoint.MaxInputs))
                 return endpoint.MaxInputs > 1 ? "link.inputsFull" : "build.portTaken";
             if (line != null && CarriesRefused(line, endpoint)) return "build.portMaterial";
@@ -959,13 +981,26 @@ namespace PlanetHarvest.Logistics
             foreach (var endpoint in endpoints)
             {
                 float d = Vector3.Distance(emitter, endpoint.InletPosition);
+                // Never back into the only building the chain draws from (its own ball tank or store beside the first mast).
                 if (d > range || (sorts && !endpoint.Sorts) || (sorts == endpoint.Sorts && d >= distance) ||
-                    EndpointProblem(line, endpoint) != null) continue;
+                    DrawsFromBuilding(line, endpoint.EndpointId) || EndpointProblem(line, endpoint) != null) continue;
                 distance = d;
                 best = endpoint.EndpointId;
                 sorts = endpoint.Sorts;
             }
             return best;
+        }
+
+        /// <summary>
+        /// True when building <paramref name="id"/> is the only thing the chain draws from: a mast beside it must not
+        /// turn the chain back into its own source. With other sources the target wins and that link is dropped (#234).
+        /// </summary>
+        private static bool DrawsFromBuilding(BeamLine line, int id)
+        {
+            if (line == null || line.Feeders.Count == 0) return false;
+            for (int f = 0; f < line.Feeders.Count; f++)
+                if (!line.Feeders[f].IsBuilding || line.Feeders[f].id != id) return false;
+            return true;
         }
 
         /// <summary>
@@ -1019,6 +1054,7 @@ namespace PlanetHarvest.Logistics
         public bool Takes(BeamLine line, MaterialId material)
         {
             if (line == null || !HarvestInventory.IsResource(material)) return false;
+            if (line.Water != (material == MaterialId.Water)) return false;
             if (line.Port > 0) return material == PortMaterial(line.Port);
             return line.EndpointId > 0 && line.Endpoint != null && line.Endpoint.Takes(material);
         }
@@ -1248,7 +1284,7 @@ namespace PlanetHarvest.Logistics
             var line = Active;
             if (line == null)
             {
-                line = new BeamLine(Settings, elevator.Freight);
+                line = new BeamLine(Settings, elevator.Freight) { Water = BuildWater };
                 line.Chain.TrySetTier(0, tier);
                 lines.Add(line);
                 active = lines.Count - 1;
@@ -1634,7 +1670,7 @@ namespace PlanetHarvest.Logistics
                     nodes = line.Nodes.ToArray(), yaws = line.Yaws.ToArray(), foundations = line.Foundations.ToArray(),
                     chain = line.Chain.Capture(), port = line.Port, endpoint = line.EndpointId,
                     // A chain that still waits for its legacy links stays "older save" until they are adopted.
-                    feeders = line.Feeders.ToArray(), linked = !line.LegacyFeeders
+                    feeders = line.Feeders.ToArray(), linked = !line.LegacyFeeders, water = line.Water
                 };
             }
             return state;
@@ -1752,7 +1788,7 @@ namespace PlanetHarvest.Logistics
                 var s = incoming[i];
                 var line = lines[i];
                 sameLayout = s.yaws != null && s.foundations != null && s.nodes.Length == line.Nodes.Count && s.port == line.Port &&
-                    s.endpoint == line.EndpointId && SameFeeders(line, s);
+                    s.endpoint == line.EndpointId && SameFeeders(line, s) && WaterOf(s) == line.Water;
                 for (int k = 0; sameLayout && k < line.Nodes.Count; k++)
                     sameLayout = line.Yaws[k] == s.yaws[k] && line.Foundations[k] == s.foundations[k];
             }
@@ -1782,7 +1818,7 @@ namespace PlanetHarvest.Logistics
             lines.Clear();
             foreach (var s in incoming)
             {
-                var line = new BeamLine(Settings, elevator.Freight);
+                var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s) };
                 line.Chain.Restore(ChainOf(s));
                 bool posed = s.yaws != null && s.foundations != null;
                 for (int i = 0; i < s.nodes.Length; i++)
@@ -1830,6 +1866,16 @@ namespace PlanetHarvest.Logistics
             if (active < 0)
                 for (int i = 0; i < lines.Count; i++) if (!lines[i].HasTarget) active = i;
             LayoutRevision++;
+        }
+
+        /// <summary>
+        /// Medium of a saved chain. Saves before version 24 knew no water lines: a chain at the water port or holding water
+        /// becomes one (it carried pumped water before, #239).
+        /// </summary>
+        private bool WaterOf(BeamLineSnapshot s)
+        {
+            if (s.water || s.linked) return s.water;
+            return (s.port > 0 && PortMaterial(s.port) == MaterialId.Water) || (s.chain != null && BeamChain.Holding(s.chain, MaterialId.Water) > 0);
         }
 
         /// <summary>The chain names exactly the snapshot's feeders in this order (or both wait for legacy adoption).</summary>
@@ -2002,7 +2048,7 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < line.Nodes.Count; i++)
             {
                 Vector3 foot = planet.transform.TransformPoint(line.Nodes[i]);
-                var root = new GameObject(i == 0 ? "Sammeltrichter" : $"Traktormast {i}").transform;
+                var root = new GameObject(i == 0 ? (line.Water ? "Saugmast" : "Sammeltrichter") : (line.Water ? $"Wassermast {i}" : $"Traktormast {i}")).transform;
                 root.SetParent(line.Root, false);
                 root.SetPositionAndRotation(foot, PlacementService.Frame(foot, planet.transform.position, planet.transform.forward, line.Yaws[i]));
                 line.NodeRoots.Add(root);
@@ -2025,7 +2071,7 @@ namespace PlanetHarvest.Logistics
                     else
                     {
                         FieldProps.Part(root, "Trichtersockel", PrimitiveType.Cylinder, Vector3.up * .3f, new Vector3(1.4f, .3f, 1.4f), MastColor, finish);
-                        FieldProps.Part(root, "Trichter", PrimitiveType.Cylinder, Vector3.up * .85f, new Vector3(1.7f, .25f, 1.7f), Amber, finish);
+                        FieldProps.Part(root, "Trichter", PrimitiveType.Cylinder, Vector3.up * .85f, new Vector3(1.7f, .25f, 1.7f), line.Water ? WaterBlue : Amber, finish);
                         FieldProps.Part(root, "Strahlkern", PrimitiveType.Sphere, Vector3.up * HopperHeight, Vector3.one * .45f, Violet, finish);
                     }
                     var box = root.gameObject.AddComponent<BoxCollider>();
@@ -2047,7 +2093,7 @@ namespace PlanetHarvest.Logistics
                     line.Label = label;
                     continue;
                 }
-                var beam = Beam(line.Root, $"Strahl {i}", Orb(line, i - 1), Orb(line, i));
+                var beam = Beam(line.Root, $"Strahl {i}", Orb(line, i - 1), Orb(line, i), line.Water);
                 line.Beams.Add(beam);
                 if (model) continue;
                 FieldProps.Part(root, "Fuß", PrimitiveType.Cylinder, Vector3.up * .1f, new Vector3(.7f, .1f, .7f), MastColor, finish);
@@ -2057,7 +2103,7 @@ namespace PlanetHarvest.Logistics
             }
             if (line.MastCount > 0 && line.HasTarget)
             {
-                line.LinkBeam = Beam(line.Root, "Port-Einspeisung", Orb(line, line.MastCount), TargetPoint(line));
+                line.LinkBeam = Beam(line.Root, "Port-Einspeisung", Orb(line, line.MastCount), TargetPoint(line), line.Water);
                 line.Beams.Add(line.LinkBeam);
             }
             // Feed beams (#233): one thin mint beam from every linked source's outlet to the hopper.
@@ -2075,9 +2121,9 @@ namespace PlanetHarvest.Logistics
 
         private const float FeedWidth = .045f;
 
-        private Transform Beam(Transform parent, string label, Vector3 from, Vector3 to)
+        private Transform Beam(Transform parent, string label, Vector3 from, Vector3 to, bool water = false)
         {
-            var beam = FieldProps.Part(parent, label, PrimitiveType.Cylinder, Vector3.zero, Vector3.one, Violet, finish).transform;
+            var beam = FieldProps.Part(parent, label, PrimitiveType.Cylinder, Vector3.zero, Vector3.one, water ? WaterBlue : Violet, finish).transform;
             SetSpan(beam, from, to);
             return beam;
         }

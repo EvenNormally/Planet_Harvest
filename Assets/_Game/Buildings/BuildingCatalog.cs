@@ -245,6 +245,9 @@ namespace PlanetHarvest.Buildings
                     20, 2f, 12, new[] { 12000, 45000 }, new[] { 9, 12 }, new[] { 120, 200 }),
                 Grid("balltank", BuildingKind.BallTank, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 6, new[] { 200, 1500 }, new[] { 2, 6 }, new[] { 500, 2500 }),
+                // Water line (#239): a suction mast starts a chain that carries water only; its masts are the tractor masts.
+                Device("waterbeam", BuildingCategory.Resources, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
+                    new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
                 // The area sweeper places with its own 3 × 3 m body (PlaceableKind.Sweeper).
                 new BuildingEntry("sweeper", BuildingKind.None, BuildingCategory.Robots, BuildingPlacement.Device,
                     Vector2Int.zero, new Vector2(3, 3), Vector2Int.zero, null, PlaceableKind.Sweeper, GroundLoss.Floats, true,
@@ -325,7 +328,8 @@ namespace PlanetHarvest.Buildings
             if (entry == null) return 0;
             switch (entry.Id)
             {
-                case "hopper": return Unlimited;
+                case "hopper":
+                case "waterbeam": return Unlimited;
                 case "mast":
                 case "hovernode": return MastLimit;
                 case "workshop": return WorkshopLimit;

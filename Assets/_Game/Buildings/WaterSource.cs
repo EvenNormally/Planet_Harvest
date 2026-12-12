@@ -26,7 +26,10 @@ namespace PlanetHarvest.Buildings
         public BeamDevice Device => BeamDevice.Building;
         public int Outlet => 0;
         public Vector3 OutletPosition { get; set; }
-        public float SupplyRange => PumpRules.SupplyRange;
+        /// <summary>Reach of the outlet; a floating pump reaches far, it lies out on the water (#239).</summary>
+        public float SupplyRange => Current is Building building ? PumpRules.SupplyRangeOf(building.Kind) : PumpRules.SupplyRange;
+        /// <summary>Pumps and ball tanks feed water lines only.</summary>
+        public bool Water => true;
 
         /// <summary>The building behind the source, or null once it is gone.</summary>
         public Building Current

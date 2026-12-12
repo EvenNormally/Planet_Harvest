@@ -63,9 +63,11 @@ namespace PlanetHarvest.Tests
                 miner.Crew.Save(path);
                 Assert.AreEqual("Expedition gespeichert", miner.Crew.Status);
                 long pack = miner.Inventory.Amount;
+                long delivered = freight.Delivered(MaterialId.Water);
                 freight.Load(miner.Inventory, MaterialId.Water);
                 freight.Load(miner.Inventory, MaterialId.Biomass);
-                Assert.AreEqual(water, freight.Container(MaterialId.Water).Amount, "Water goes into the glass sphere.");
+                Assert.AreEqual(0, freight.Container(MaterialId.Water).Amount, "Water has no container (#239).");
+                Assert.AreEqual(delivered + water, freight.Delivered(MaterialId.Water), "Water goes straight up.");
                 miner.Crew.Load(path);
                 Assert.AreEqual("Expedition geladen", miner.Crew.Status);
                 Assert.AreEqual(pack, miner.Inventory.Amount);

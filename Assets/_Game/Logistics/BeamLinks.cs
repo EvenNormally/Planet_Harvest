@@ -77,9 +77,10 @@ namespace PlanetHarvest.Logistics
         /// the line's own target, the outlet must be in reach of the line's first node, and no circle may arise.
         /// </summary>
         public static string FeedProblem(bool sourceKnown, bool alreadyLinked, int feeders, bool ownTarget, float distance,
-            float range, bool circle)
+            float range, bool circle, bool mediumDiffers = false)
         {
             if (!sourceKnown) return "link.noSource";
+            if (mediumDiffers) return "link.medium";
             if (alreadyLinked) return "link.already";
             if (feeders >= MaxFeeders) return "link.maxFeeders";
             if (ownTarget) return "link.ownTarget";

@@ -223,6 +223,7 @@ namespace PlanetHarvest.Buildings
             switch (id)
             {
                 case "hopper":
+                case "waterbeam":
                     Put(into, ref n, FactKind.Rate, BeamRate(c, tier), 0, UnitRate, LabelRate);
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
                     Put(into, ref n, FactKind.Capacity, BeamHopper(c, tier), 0, UnitCubicMetre, LabelHopper);
@@ -284,7 +285,7 @@ namespace PlanetHarvest.Buildings
                 case "balltank":
                     Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
                     PutSize(into, ref n, entry);
-                    Put(into, ref n, FactKind.Range, PumpRules.HandoverRange, 0, UnitMetre, LabelRange);
+                    Put(into, ref n, FactKind.Count, PumpRules.TankInputs, 0, UnitCount, LabelInputs);
                     break;
                 case "pumphub":
                     Put(into, ref n, FactKind.Rate, PumpRate(c, 0), 0, UnitRate, LabelRate);
@@ -340,7 +341,7 @@ namespace PlanetHarvest.Buildings
             if (into == null || into.Length == 0 || level < 0 || string.IsNullOrEmpty(entryId)) return 0;
             int n = 0;
             int next = level + 1;
-            if (entryId == BeamLine || entryId == "hopper" || entryId == "mast")
+            if (entryId == BeamLine || entryId == "hopper" || entryId == "waterbeam" || entryId == "mast")
             {
                 if (next > BeamTiers.Highest) return 0;
                 Change(into, ref n, FactKind.Rate, BeamRate(context, level), BeamRate(context, next), UnitRate, LabelRate);

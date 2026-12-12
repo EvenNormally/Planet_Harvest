@@ -187,7 +187,7 @@ namespace PlanetHarvest.UI
         public static string UpgradeLineOf(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            if (id == LicenceId || id == "hopper" || id == "mast") return BuildCardFacts.BeamLine;
+            if (id == LicenceId || id == "hopper" || id == "waterbeam" || id == "mast") return BuildCardFacts.BeamLine;
             var lines = BuildingCatalog.UpgradeLines;
             for (int i = 0; i < lines.Count; i++)
                 if (lines[i] == id) return id;

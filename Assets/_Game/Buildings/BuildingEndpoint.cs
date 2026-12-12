@@ -14,7 +14,7 @@ namespace PlanetHarvest.Buildings
     /// whenever the building is placed, moved or lowered, and registers it with <c>BeamNetwork.RegisterEndpoint</c>
     /// (unregister on removal). The endpoint id is the building id (stable, never reused). Not available while the building
     /// is paused (moving, switched off, without support). A merger takes up to <see cref="MergerRules.MaxInputs"/> chains,
-    /// the others one (#238).
+    /// the others one (#238). A ball tank takes water lines only, up to <see cref="PumpRules.TankInputs"/> of them (#239).
     /// </summary>
     public sealed class BuildingEndpoint : IBeamEndpoint, IBeamSink
     {
@@ -36,7 +36,10 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Kinds that take chains.</summary>
         public static bool Receives(BuildingKind kind) =>
-            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger;
+            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank;
+
+        /// <summary>The ball tank takes water lines, every other endpoint solid ones (#239).</summary>
+        public bool Water => Current?.Kind == BuildingKind.BallTank;
 
         /// <summary>The building behind the endpoint, or null once it is gone.</summary>
         public Building Current
@@ -61,18 +64,26 @@ namespace PlanetHarvest.Buildings
         {
             var building = Current;
             if (building == null) return false;
+            if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water;
+            if (material == MaterialId.Water) return false;
             return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight.Program, building.Config, material)
                 : BufferRules.Takes(freight.Program, material);
         }
 
         public bool Sorts => Current?.Kind == BuildingKind.Sorter;
 
-        public int MaxInputs => Current?.Kind == BuildingKind.Merger ? MergerRules.MaxInputs : 1;
+        public int MaxInputs => Current?.Kind switch
+        {
+            BuildingKind.Merger => MergerRules.MaxInputs,
+            BuildingKind.BallTank => PumpRules.TankInputs,
+            _ => 1
+        };
 
         public long Room(MaterialId material)
         {
             var building = Current;
             if (building == null) return 0;
+            if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water ? building.Content.FreeFor(MaterialId.Water) : 0;
             // A full store or merger stops every material alike: nothing to hold back there.
             return building.Kind == BuildingKind.Sorter ? SorterRules.Room(building.Content, material) : long.MaxValue;
         }
@@ -81,7 +92,9 @@ namespace PlanetHarvest.Buildings
         public long Accept(HarvestInventory source, MaterialId material, long volume)
         {
             var building = Current;
-            if (building == null || !Available) return 0;
+            if (building == null || !Available || source == null || volume <= 0) return 0;
+            if (building.Kind == BuildingKind.BallTank)
+                return material == MaterialId.Water ? source.TransferTo(building.Content, MaterialId.Water, volume) : 0;
             return building.Kind == BuildingKind.Sorter
                 ? SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume)
                 : BufferRules.Accept(building.Content, freight.Program, source, material, volume);
