@@ -33,6 +33,10 @@ namespace PlanetHarvest.Machines
         public RobotSpec Spec { get; }
         public ZoneGrid Grid { get; }
         public HarvestInventory Hopper { get; }
+        /// <summary>Stable id within the fleet (&gt; 0 once placed; never reused while the robot exists, #237).</summary>
+        public int Id { get; set; }
+        /// <summary>Planet-local foot of the robot's box; zero while none is set (the fleet puts it at the zone edge).</summary>
+        public Vector3 Box { get; set; }
         /// <summary>The zone being worked; no zone while the robot is not placed.</summary>
         public RobotZone Zone => zone;
         public bool Placed => zone.Valid;
@@ -281,6 +285,8 @@ namespace PlanetHarvest.Machines
         {
             CancelJob();
             zone = default;
+            Id = 0;
+            Box = Vector3.zero;
             State = RobotState.Stopped;
             End = RobotEnd.None;
             Filter = MaterialFilter.All;
@@ -448,7 +454,7 @@ namespace PlanetHarvest.Machines
             {
                 kind = (int)Spec.Class, face = zone.Face, band = zone.Band, side = zone.Side, u = zone.U, v = zone.V, floor = Floor,
                 shell = Shell, piece = CurrentPiece, state = State, end = End, stand = Stand, facing = Facing, roof = Roof, filter = Filter,
-                refused = RefusedCells, hardest = HardestRefused, hopper = new long[HarvestInventory.MaterialSlots]
+                refused = RefusedCells, hardest = HardestRefused, hopper = new long[HarvestInventory.MaterialSlots], id = Id, box = Box
             };
             for (int m = 0; m < state.hopper.Length; m++) state.hopper[m] = Hopper.AmountOf((MaterialId)m);
             return state;
@@ -475,6 +481,8 @@ namespace PlanetHarvest.Machines
             Filter = Spec.Filter ? state.filter : MaterialFilter.All;
             RefusedCells = state.refused;
             HardestRefused = state.hardest;
+            Id = state.id;
+            Box = state.box;
             carry = 0;
             for (int m = 1; m < state.hopper.Length; m++)
                 if (state.hopper[m] > 0) Hopper.TryAdd((MaterialId)m, state.hopper[m]);
@@ -505,6 +513,9 @@ namespace PlanetHarvest.Machines
             if (!(state.stand.sqrMagnitude >= 1 && state.stand.sqrMagnitude <= 1000 * 1000) || !(state.facing.sqrMagnitude <= 1.01f))
                 throw new InvalidDataException("Ungültige Roboterposition.");
             if (!spec.IsValidFilter(state.filter)) throw new InvalidDataException("Ungültiger Materialfilter.");
+            if (state.id < 0 || state.id > RobotBox.MaxRobotId || !(state.box.sqrMagnitude <= 1000 * 1000) ||
+                (state.box != Vector3.zero && state.box.sqrMagnitude < 1))
+                throw new InvalidDataException("Ungültige Roboterkiste.");
             if (state.hopper == null || state.hopper.Length != HarvestInventory.MaterialSlots || state.hopper[0] != 0)
                 throw new InvalidDataException("Ungültiger Robotertrichter.");
             long total = 0;
@@ -525,6 +536,16 @@ namespace PlanetHarvest.Machines
             if (fleet == null) return;
             if (fleet.Length > spec.MaxLimit) throw new InvalidDataException("Zu viele Roboter dieses Typs.");
             foreach (var state in fleet) Validate(state, spec, grid);
+            ValidateIds(fleet);
+        }
+
+        /// <summary>Robot ids of a fleet are unique (0 = older save, assigned on load).</summary>
+        public static void ValidateIds(RobotSnapshot[] fleet)
+        {
+            if (fleet == null) return;
+            for (int i = 0; i < fleet.Length; i++)
+                for (int j = i + 1; j < fleet.Length; j++)
+                    if (fleet[i].id > 0 && fleet[i].id == fleet[j].id) throw new InvalidDataException("Zwei Roboter mit derselben Kennung.");
         }
 
         /// <summary>No two active robots of the given fleets may work in the same zone.</summary>

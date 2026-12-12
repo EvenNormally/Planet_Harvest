@@ -644,6 +644,32 @@ namespace PlanetHarvest.Logistics
         }
 
         // ------------------------------------------------------------------ explicit links (version 24, #233)
+        /// <summary>
+        /// Whether a chain linked to <paramref name="link"/> draws <paramref name="material"/> from it: the chain has a target
+        /// that takes the material and its hopper stands within the source's reach. Unlike <see cref="FeedActive"/> it does
+        /// not ask whether the source holds anything right now (robot status). No allocation.
+        /// </summary>
+        public bool Draws(in BeamLinkRef link, MaterialId material)
+        {
+            var source = FindSource(link);
+            if (source == null) return false;
+            for (int l = 0; l < lines.Count; l++)
+            {
+                var line = lines[l];
+                if (line.Nodes.Count == 0 || !line.HasTarget || IsOwnTarget(line, link) || !line.Feeders.Contains(link)) continue;
+                if (FeedDistance(line, source) <= source.SupplyRange && Takes(line, material)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Number of chains linked to a source (in reach or not).</summary>
+        public int LinkCount(in BeamLinkRef link)
+        {
+            int count = 0;
+            for (int l = 0; l < lines.Count; l++) if (lines[l].Feeders.Contains(link)) count++;
+            return count;
+        }
+
         /// <summary>The registered source behind a link, or null (removed, not loaded yet). No allocation.</summary>
         public IBeamSource FindSource(in BeamLinkRef link)
         {

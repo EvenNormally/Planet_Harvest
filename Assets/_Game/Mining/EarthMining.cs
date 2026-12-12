@@ -163,6 +163,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Type and fleet index of the robot under the crosshair; index -1 when none.</summary>
         public RobotFleet AimedFleet { get; private set; } = RobotFleet.Precision;
         public int AimedRobot { get; private set; } = -1;
+        /// <summary>The crosshair rests on the box of <see cref="AimedRobot"/>, not on the robot itself.</summary>
+        public bool AimedBox { get; private set; }
         /// <summary>The robot under the crosshair, or null.</summary>
         public Machines.MiningRobot AimedMachine => AimedRobot >= 0 && FleetOf(AimedFleet) is Machines.MiningRobotFleet f && f
             ? f.RobotOrNull(AimedRobot) : null;
@@ -728,9 +730,6 @@ namespace PlanetHarvest.Mining
             Buildings = new GameObject("Gebäude").AddComponent<BuildingRegistry>();
             Buildings.transform.SetParent(planet.transform.parent, false);
             Buildings.Initialize(this);
-            Fleet.ExtraTaker = Buildings.Takers;
-            Precision.ExtraTaker = Buildings.Takers;
-            Sweepers.ExtraTaker = Buildings.Takers;
             WorkshopAt = Buildings.StandsAtWorkshop;
             // Workshop orders (plan §4): bay inside the hall, drone assembly in front of it, release when the place is clear.
             Vehicles.AssemblySite = Buildings.AssemblySite;
@@ -1599,7 +1598,6 @@ namespace PlanetHarvest.Mining
             fleet.transform.SetParent(planet.transform.parent, false);
             fleet.Initialize(spec, planet, Zones, RobotZones, Elevator.Freight, Beams, Excavations, IsFoundation, NearBase, Placement,
                 Elevator.Models);
-            fleet.Capsules = Capsules;
             var footprint = Placement.Catalog.Footprint(spec.Placeable);
             fleet.HeightRule = result =>
             {
@@ -1688,6 +1686,55 @@ namespace PlanetHarvest.Mining
             if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
             SayTo(owner, f.Use(index, pack));
             return true;
+        }
+
+        /// <summary>E on a robot box (host and solo, #237): its content goes into <paramref name="pack"/> as far as it fits.</summary>
+        public bool TakeFromBox(RobotFleet fleet, int index, HarvestInventory pack, int owner)
+        {
+            if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
+            SayTo(owner, f.UseBox(index, pack));
+            return true;
+        }
+
+        /// <summary>Local player: E on a robot box (a guest asks the host).</summary>
+        public bool TakeFromBox(RobotFleet fleet, int index)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobot("box_take", fleet, index); return true; }
+            return TakeFromBox(fleet, index, Inventory, RiderId);
+        }
+
+        /// <summary>Moves a robot's box to a ground point (host and solo); linked chains stay linked.</summary>
+        public bool MoveBox(RobotFleet fleet, int index, Vector3 world, int owner)
+        {
+            if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
+            if (!f.TryMoveBox(index, world, out string reason))
+            {
+                NoticeTo(owner, reason, reason == "box.tooFar" ? Machines.RobotBox.MaxDistance.ToString("0") : null);
+                return false;
+            }
+            NoticeTo(owner, "box.moved");
+            return true;
+        }
+
+        /// <summary>Local player: moves a robot's box (a guest asks the host).</summary>
+        public bool MoveBox(RobotFleet fleet, int index, Vector3 world)
+        {
+            if (Crew.IsGuest) { Crew.RequestBoxMove(fleet, index, world); return true; }
+            return MoveBox(fleet, index, world, RiderId);
+        }
+
+        /// <summary>Type and index of the robot whose box a collider belongs to.</summary>
+        internal bool BoxOf(Collider collider, out RobotFleet fleet, out int robot)
+        {
+            for (fleet = RobotFleet.Precision; fleet <= RobotFleet.Giant; fleet++)
+            {
+                var f = FleetOf(fleet);
+                robot = f ? f.BoxIndexOf(collider) : -1;
+                if (robot >= 0) return true;
+            }
+            fleet = RobotFleet.Precision;
+            robot = -1;
+            return false;
         }
 
         /// <summary>Local player: E on a robot of a type (a guest asks the host).</summary>
@@ -2540,6 +2587,7 @@ namespace PlanetHarvest.Mining
             AtIntake = false;
             AtTerminal = false;
             AimedRobot = -1;
+            AimedBox = false;
             if (Buildings) Buildings.ClearAim();
             AimingAtPlant = false;
             AimedCapsule = -1;
@@ -2924,6 +2972,19 @@ namespace PlanetHarvest.Mining
                 if (player.InteractPressed)
                 {
                     Buildings.Use(building.Id);
+                    Equipment.Select(Equipment.Slot, Inventory);
+                }
+                return;
+            }
+            if (hit.distance <= InteractReach && BoxOf(hit.collider, out var boxType, out int boxRobot))
+            {
+                // E on a robot box (#237): its content goes into the backpack, also while the robot works.
+                AimedFleet = boxType;
+                AimedRobot = boxRobot;
+                AimedBox = true;
+                if (player.InteractPressed)
+                {
+                    TakeFromBox(boxType, boxRobot);
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;

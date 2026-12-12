@@ -468,7 +468,7 @@ namespace PlanetHarvest.UI
                 global::PlanetHarvest.Vehicles.VehicleDig.Strip => "heavy.ridingStrip",
                 _ => "vehicle.riding"
             });
-            if (mining.AimedMachine is Machines.MiningRobot aimed) return RobotHint(aimed);
+            if (mining.AimedMachine is Machines.MiningRobot aimed) return mining.AimedBox ? BoxHint(aimed) : RobotHint(aimed);
             // Grid building, salvage capsule, tractor masts (plan §6.3).
             if (mining.Buildings && mining.Buildings.Aimed > 0) return BuildingHint(mining.Buildings.AimedHint);
             if (mining.AimedCapsule >= 0)
@@ -868,6 +868,17 @@ namespace PlanetHarvest.UI
         private static int Tenths(float metres) =>
             float.IsNaN(metres) || float.IsInfinity(metres) || System.Math.Abs(metres) > 1e6f ? int.MaxValue : Mathf.RoundToInt(metres * 10);
 
+        /// <summary>Aimed robot box (#237): fill, linked chains and what E does.</summary>
+        private string BoxHint(Machines.MiningRobot robot)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var fleet = mining.FleetOf(mining.AimedFleet);
+            int chains = fleet && mining.Beams ? mining.Beams.LinkCount(fleet.BoxLink(mining.AimedRobot)) : 0;
+            string linked = chains > 0 ? Localization.Format("box.chains", chains) : Localization.Text("box.noChain");
+            return Localization.Format("box.hint", Localization.Text(robot.Spec.NameKey), robot.Hopper.Amount / unit,
+                robot.Hopper.Capacity / unit, linked);
+        }
+
         private static string RobotHint(Machines.MiningRobot robot)
         {
             const long unit = HarvestInventory.CubicMetre;
@@ -984,7 +995,8 @@ namespace PlanetHarvest.UI
                 var robot = mining.AimedMachine;
                 if (robot != null)
                 {
-                    hash = hash * 31 + 101 + (int)mining.AimedFleet * 100 + mining.AimedRobot;
+                    hash = hash * 31 + 101 + (int)mining.AimedFleet * 100 + mining.AimedRobot + (mining.AimedBox ? 7919 : 0);
+                    if (mining.AimedBox && mining.Beams) hash = hash * 31 + mining.Beams.LayoutRevision;
                     hash = hash * 31 + robot.Revision;
                     hash = hash * 31 + (int)(robot.Hopper.Amount / unit);
                     hash = hash * 31 + (int)robot.Status;

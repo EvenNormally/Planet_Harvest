@@ -29,7 +29,9 @@ namespace PlanetHarvest.UI
                 text.Append("  ·  ");
             }
             var aim = mining.LinkAimed;
-            if (aim.Kind == LinkAimKind.None)
+            if (mining.CarriedBox >= 0 && aim.Kind == LinkAimKind.None)
+                text.Append("<color=").Append(Muted).Append('>').Append(Localization.Text("link.boxCarry")).Append("</color>");
+            else if (aim.Kind == LinkAimKind.None)
                 text.Append("<color=").Append(Muted).Append('>')
                     .Append(Localization.Text(line == null ? "link.pickLine" : mining.LinkFeeds ? "link.aimSource" : "link.aimTarget"))
                     .Append("</color>");
@@ -38,8 +40,9 @@ namespace PlanetHarvest.UI
                     .Append(Localization.Format("link.selectLine", IndexOf(beams, aim.Line) + 1)).Append("</color>");
             else
             {
-                string action = aim.Kind == LinkAimKind.Source
-                    ? Localization.Format(aim.Undo ? "link.disconnect" : "link.connect", aim.Name)
+                string action = aim.Kind == LinkAimKind.Box ? Localization.Text("link.boxPick")
+                    : aim.Kind == LinkAimKind.BoxPlace ? Localization.Text("link.boxPlace")
+                    : aim.Kind == LinkAimKind.Source ? Localization.Format(aim.Undo ? "link.disconnect" : "link.connect", aim.Name)
                     : Localization.Format(aim.Undo ? "link.clearTarget" : "link.setTarget", aim.Name);
                 if (aim.Allowed) text.Append("<color=").Append(aim.Undo ? Amber : Ok).Append('>').Append(action).Append("</color>");
                 else

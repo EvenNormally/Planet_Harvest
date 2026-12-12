@@ -13,8 +13,11 @@ namespace PlanetHarvest.UI
             // Link mode (#233): {0}/{1} of link.hint are the bound keys as chips (apply, back/finish).
             ["link.title"] = ("Verknüpfen", "Link"),
             ["link.hint"] = ("{0} Ausführen   {1} Zurück / Beenden   [O] Beenden", "{0} Apply   {1} Back / finish   [O] Finish"),
-            ["link.pickLine"] = ("Trichter anvisieren: Quellen verbinden  ·  Mast anvisieren: Ziel setzen",
-                "Aim at a hopper: link sources  ·  aim at a mast: set the target"),
+            ["link.pickLine"] = ("Trichter anvisieren: Quellen verbinden  ·  Mast anvisieren: Ziel setzen  ·  Roboterkiste: versetzen",
+                "Aim at a hopper: link sources  ·  aim at a mast: set the target  ·  robot box: move it"),
+            ["link.boxPick"] = ("Kiste aufnehmen und versetzen", "Pick up the box and move it"),
+            ["link.boxPlace"] = ("Kiste hier abstellen", "Set the box down here"),
+            ["link.boxCarry"] = ("Boden anvisieren, um die Kiste abzustellen", "Aim at the ground to set the box down"),
             ["link.feedMode"] = ("Kette {0} · Quellen {1}/{2}", "Chain {0} · sources {1}/{2}"),
             ["link.targetMode"] = ("Kette {0} · Ziel: {1}", "Chain {0} · target: {1}"),
             ["link.selectLine"] = ("Kette {0} wählen", "Select chain {0}"),
@@ -49,6 +52,16 @@ namespace PlanetHarvest.UI
             ["link.targetCleared"] = ("Ziel gelöst · die Kette nimmt nichts mehr auf", "Target cleared · the chain takes nothing in"),
             ["link.lineSelected"] = ("Kette {0} gewählt", "Chain {0} selected"),
             ["panel.link"] = ("Verknüpfen", "Link"),
+            // Robot box (#237).
+            ["box.hint"] = ("Kiste · {0} · {1}/{2} m³ · {3} · [E] in den Rucksack", "Box · {0} · {1}/{2} m³ · {3} · [E] into the backpack"),
+            ["box.chains"] = ("{0} Kette(n) verknüpft", "{0} chain(s) linked"),
+            ["box.noChain"] = ("keine Kette verknüpft [O]", "no chain linked [O]"),
+            ["box.empty"] = ("Die Kiste ist leer", "The box is empty"),
+            ["box.packFull"] = ("Rucksack voll", "Backpack full"),
+            ["box.moved"] = ("Kiste versetzt", "Box moved"),
+            ["box.inZone"] = ("Nicht in der Zone: dort wird gegraben", "Not inside the zone: it is dug there"),
+            ["box.tooFar"] = ("Höchstens {0} m neben der Zone", "At most {0} m beside the zone"),
+            ["box.moveHint"] = ("Kiste versetzen · {0} Setzen   {1} Abbrechen", "Move box · {0} place   {1} cancel"),
         };
     }
 }

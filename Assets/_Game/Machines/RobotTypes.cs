@@ -242,6 +242,10 @@ namespace PlanetHarvest.Machines
         public int refused, hardest;
         /// <summary>Hopper indexed by <see cref="MaterialId"/>.</summary>
         public long[] hopper;
+        /// <summary>Stable robot id within its type (version 24, #237); 0 in older saves (assigned on load).</summary>
+        public int id;
+        /// <summary>Planet-local foot of the robot's box (version 24); zero in older saves (put at the zone edge on load).</summary>
+        public Vector3 box;
 
         public RobotZone Zone => new RobotZone(face, band, side, u, v);
     }

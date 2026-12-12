@@ -1194,6 +1194,16 @@ namespace PlanetHarvest.Core
         /// </summary>
         public void RequestRobot(string kind, RobotFleet fleet, int index) => Request(kind, index, new Vector3Int(0, (int)fleet, 0));
 
+        /// <summary>Guest: "box_move" of robot <paramref name="index"/>'s box to a world ground point (#237).</summary>
+        public void RequestBoxMove(RobotFleet fleet, int index, Vector3 world)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose("box_move", index);
+            command.contact = new Vector3Int(0, (int)fleet, 0);
+            command.target = miner.Planet.transform.InverseTransformPoint(world);
+            Send(command);
+        }
+
         /// <summary>
         /// Guest: "robot_remove" from the demolish mode with the number of robots its fleet held when the robot was marked
         /// (contact.x = count + 1; 0 = no expectation, the older form). The host refuses a stale count with
@@ -1834,7 +1844,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (p.kind == "robot_toggle" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
-                p.kind == "robot_move" || p.kind == "robot_place")
+                p.kind == "robot_move" || p.kind == "robot_place" || p.kind == "box_take" || p.kind == "box_move")
             {
                 HandleRobotIntent(m, p);
                 return;
@@ -2176,6 +2186,21 @@ namespace PlanetHarvest.Core
                 var order = new Machines.RobotOrder(Machines.RobotZone.Unpack(p.zone), p.depth, p.filter);
                 if (p.kind == "robot_place") miner.PlaceRobot(fleet, in order, world, p.yaw, normal, p.eye, m.Seat);
                 else miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, m.Seat);
+                return;
+            }
+            if (p.kind == "box_take")
+            {
+                // The guest stands at the box (#237).
+                var boxFleet = miner.FleetOf(fleet);
+                if (!boxFleet || Vector3.Distance(p.position, boxFleet.BoxWorld(p.choice)) > 16) return;
+                miner.TakeFromBox(fleet, p.choice, m.Pack, m.Seat);
+                return;
+            }
+            if (p.kind == "box_move")
+            {
+                if (!(p.target.sqrMagnitude < 1e6f)) return;
+                if (!InRobotReach(fleet, p.choice, p.position) && Vector3.Distance(p.eye, planetTransform.TransformPoint(p.target)) > EarthMining.BuildReach + GuestReachSlack) return;
+                miner.MoveBox(fleet, p.choice, planetTransform.TransformPoint(p.target), m.Seat);
                 return;
             }
             bool listed = p.kind == "robot_config" || p.kind == "robot_recall";

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PlanetHarvest.Mining
 {
     /// <summary>What the link mode aims at.</summary>
-    public enum LinkAimKind { None, Node, Source, Endpoint, Port }
+    public enum LinkAimKind { None, Node, Source, Endpoint, Port, Box, BoxPlace }
 
     /// <summary>The aimed object of the link mode and what LMB would do with it (data only).</summary>
     public struct LinkAim
@@ -17,6 +17,9 @@ namespace PlanetHarvest.Mining
         public int Node;
         public BeamLinkRef Source;
         public int Endpoint, Port;
+        /// <summary>Robot type and index of an aimed (<see cref="LinkAimKind.Box"/>) or carried box.</summary>
+        public RobotFleet Fleet;
+        public int Robot;
         /// <summary>LMB undoes an existing link (unlink the source, clear the target).</summary>
         public bool Undo;
         /// <summary>Why LMB would be refused (localization key), or null.</summary>
@@ -47,6 +50,9 @@ namespace PlanetHarvest.Mining
         private bool linking;
         private BeamLine linkLine;
         private bool linkFeeds;
+        /// <summary>Robot box being carried (#237): type and index, -1 = none.</summary>
+        private RobotFleet carriedFleet;
+        private int carriedBox = -1;
         private LinkAim linkAim;
         private int linkStartFrame = -1, linkActedFrame = -1, linkSignature;
         private float linkRefreshAt;
@@ -62,6 +68,9 @@ namespace PlanetHarvest.Mining
         public bool LinkFeeds => linkFeeds;
         /// <summary>What the crosshair rests on.</summary>
         public LinkAim LinkAimed => linkAim;
+        /// <summary>Index of the robot whose box is carried in the link mode, or -1.</summary>
+        public int CarriedBox => carriedBox;
+        public RobotFleet CarriedFleet => carriedFleet;
         /// <summary>Changes whenever the HUD text of the mode would read differently.</summary>
         public int LinkRevision { get; private set; }
 
@@ -93,6 +102,7 @@ namespace PlanetHarvest.Mining
             if (!linking) return;
             linking = false;
             linkLine = null;
+            carriedBox = -1;
             linkAim = default;
             ShowLinkPreview(false, default, default, false);
             LinkRevision++;
@@ -114,6 +124,14 @@ namespace PlanetHarvest.Mining
         /// <summary>RMB: back to choosing a chain, or (without one) the end of the mode.</summary>
         private void LinkBack()
         {
+            if (carriedBox >= 0)
+            {
+                carriedBox = -1;
+                linkAim = default;
+                linkSignature = 0;
+                LinkRevision++;
+                return;
+            }
             if (linkLine != null)
             {
                 linkLine = null;
@@ -156,6 +174,16 @@ namespace PlanetHarvest.Mining
             }
             linkActedFrame = Time.frameCount;
             if (aim.Kind == LinkAimKind.Node) return ChooseLinkLine(aim.Line, aim.Node);
+            if (aim.Kind == LinkAimKind.Box)
+            {
+                // The box is picked up; the next LMB on the ground sets it down.
+                carriedFleet = aim.Fleet;
+                carriedBox = aim.Robot;
+                linkAim = default;
+                linkSignature = 0;
+                LinkRevision++;
+                return true;
+            }
             if (!aim.Allowed)
             {
                 Notify(LinkText(aim.Problem, aim.ProblemArgument));
@@ -168,6 +196,10 @@ namespace PlanetHarvest.Mining
                 case LinkAimKind.Source: return LinkSource(aim.Line, aim.Source, aim.Undo);
                 case LinkAimKind.Port: return SetLineTarget(aim.Line, aim.Undo ? 0 : aim.Port, 0);
                 case LinkAimKind.Endpoint: return SetLineTarget(aim.Line, 0, aim.Undo ? 0 : aim.Endpoint);
+                case LinkAimKind.BoxPlace:
+                    carriedBox = -1;
+                    LinkRevision++;
+                    return MoveBox(aim.Fleet, aim.Robot, aim.To);
                 default: return false;
             }
         }
@@ -190,6 +222,28 @@ namespace PlanetHarvest.Mining
             bool hitSomething = Physics.Raycast(eye.position, eye.forward, out var hit, LinkReach,
                 Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore);
             float distance = hitSomething ? hit.distance : LinkReach;
+            if (carriedBox >= 0)
+            {
+                // Carrying a box: the ground point where it would stand.
+                var fleet = FleetOf(carriedFleet);
+                if (!fleet || carriedBox >= fleet.Count) { carriedBox = -1; LinkRevision++; return; }
+                if (hitSomething)
+                {
+                    aim.Kind = LinkAimKind.BoxPlace;
+                    aim.Fleet = carriedFleet;
+                    aim.Robot = carriedBox;
+                    aim.Name = UI.Localization.Text("link.robotBox");
+                    aim.From = fleet.BoxWorld(carriedBox);
+                    aim.To = hit.point;
+                    aim.Problem = fleet.BoxProblem(carriedBox, hit.point);
+                    if (aim.Problem == "box.tooFar") aim.ProblemArgument = Machines.RobotBox.MaxDistance.ToString("0", CultureInfo.CurrentCulture);
+                }
+                bool changed = !SameLinkAim(aim, linkAim);
+                if (changed) LinkRevision++;
+                linkAim = aim;
+                UpdateLinkPreview();
+                return;
+            }
             // Nodes first: aiming at a chain always means that chain (masts carry no collider, the pole counts).
             if ((hitSomething && NodeOf(hit.collider, out var line, out int node)) ||
                 NodeOnRay(eye.position, eye.forward, distance, out line, out node))
@@ -201,6 +255,15 @@ namespace PlanetHarvest.Mining
                     aim.Node = node;
                     signature = 1 + LineIndex(line) * 512 + node;
                 }
+            }
+            // Without a chosen chain a robot box can be picked up and moved.
+            if (aim.Kind == LinkAimKind.None && hitSomething && linkLine == null && BoxOf(hit.collider, out var boxFleet, out int boxRobot))
+            {
+                aim.Kind = LinkAimKind.Box;
+                aim.Fleet = boxFleet;
+                aim.Robot = boxRobot;
+                aim.Name = UI.Localization.Text("link.robotBox");
+                signature = 900000 + (int)boxFleet * 1000 + boxRobot;
             }
             if (aim.Kind == LinkAimKind.None && hitSomething && linkLine != null)
             {
@@ -219,7 +282,7 @@ namespace PlanetHarvest.Mining
         private static bool SameLinkAim(in LinkAim a, in LinkAim b) =>
             a.Kind == b.Kind && a.Line == b.Line && a.Node == b.Node && a.Source == b.Source && a.Endpoint == b.Endpoint &&
             a.Port == b.Port && a.Undo == b.Undo && ReferenceEquals(a.Problem, b.Problem) && a.ProblemArgument == b.ProblemArgument &&
-            a.Name == b.Name;
+            a.Name == b.Name && a.Fleet == b.Fleet && a.Robot == b.Robot;
 
         /// <summary>Source under a hit (building or marked device); the outlet nearest to the hit point. Returns the signature.</summary>
         private int AimSource(in RaycastHit hit, ref LinkAim aim)
@@ -319,7 +382,8 @@ namespace PlanetHarvest.Mining
         private void UpdateLinkPreview()
         {
             var aim = linkAim;
-            bool shown = aim.Kind == LinkAimKind.Source || aim.Kind == LinkAimKind.Port || aim.Kind == LinkAimKind.Endpoint;
+            bool shown = aim.Kind == LinkAimKind.Source || aim.Kind == LinkAimKind.Port || aim.Kind == LinkAimKind.Endpoint ||
+                aim.Kind == LinkAimKind.BoxPlace;
             if (shown && aim.Kind == LinkAimKind.Source && aim.Problem == "link.noSource") shown = false;
             ShowLinkPreview(shown, aim.From, aim.To, aim.Allowed);
         }
