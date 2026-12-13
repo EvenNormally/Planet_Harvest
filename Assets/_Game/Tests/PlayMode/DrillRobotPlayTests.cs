@@ -78,8 +78,13 @@ namespace PlanetHarvest.Tests
             Set("filter", filter);
             Set("target", miner.Planet.transform.InverseTransformPoint(target));
             Set("normal", miner.Planet.transform.InverseTransformDirection(normal));
-            typeof(Core.ExpeditionCrew).GetMethod("HandleRobotIntent", System.Reflection.BindingFlags.NonPublic |
-                System.Reflection.BindingFlags.Instance).Invoke(miner.Crew, new[] { packet });
+            // Since the four-seat crew (#221) the host handles an intent for a crew member: the first seat stands in.
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var members = (Array)typeof(Core.ExpeditionCrew).GetField("members", hidden).GetValue(miner.Crew);
+            object member = null;
+            foreach (var entry in members) if (entry != null) { member = entry; break; }
+            Assert.IsNotNull(member, "a crew seat for the intent");
+            typeof(Core.ExpeditionCrew).GetMethod("HandleRobotIntent", hidden).Invoke(miner.Crew, new[] { member, packet });
         }
 
         [UnityTest]

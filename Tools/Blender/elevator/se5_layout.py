@@ -34,6 +34,12 @@ PILLAR_R = 2.6
 KEEP_R = 3.0
 ANCHOR_TIP = -31.0
 INTAKE_SLOT_ANGLE = 90.0
+# v5.1: the single water connection (ENTSCHEIDUNGEN.md #239). Water beams end here and the water goes straight up
+# (no container on the deck). On the rim between the main ramp bridge (+-9.3 deg at the port radius) and the first
+# container port (26.4 deg), clear of the leg at 15 deg; its riser climbs the tower at 68 deg (beside the status screen
+# at 52 deg, outside the cabin glazing +-48 deg).
+WATER_PORT_ANGLE = 20.0
+WATER_RISER_ANGLE = 68.0
 
 BASE_TOP = DECK + 7.0      # 10: first tower segment
 SEG_H = 8.0

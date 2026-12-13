@@ -2,7 +2,7 @@
 
     blender -b <v5>.blend --factory-startup --python Tools/Blender/elevator/se5_render.py -- [names...]
 
-Names: overview overview_v4 top top_v4 teleporter clay_foot clay_edge clay_arch (default: all).
+Names: overview overview_v4 top top_v4 teleporter clay_foot clay_edge clay_arch water (default: all).
 Writes BlenderExports/SpaceElevator/v5/Renders/SE5_*.png.
 """
 import math
@@ -172,6 +172,10 @@ def main(names):
         "clay_arch": lambda: (show(True), aim(sun, 14, 60), camera("SE5_CamArch", tuple(Lo.tp_point(1.6, 5.2, 1.9)),
                                                                     tuple(Lo.tp_point(0.2, 1.6, 2.2)), 20.0),
                               render("06_Clay_FieldArch", clay=True)),
+        # v5.1: the water connection on the rim and its riser up the tower (ENTSCHEIDUNGEN.md #239)
+        "water": lambda: (show(True), aim(sun, 30, 140), camera("SE5_CamWater", tuple(K.polar(31.0, 8, 9.0)),
+                                                                 tuple(K.polar(12.0, 34, 7.0)), 22.0),
+                          render("07_WaterPort")),
     }
     for n in names or list(jobs):
         jobs[n]()

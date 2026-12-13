@@ -30,7 +30,11 @@ namespace PlanetHarvest.Mining
         Sweeper,
         /// <summary>A part of the construction kit (<see cref="BuildPlanner.ModulePart"/> names which; plan §6).</summary>
         Module,
-        FloatPump, SuctionTower, BallTank
+        FloatPump, SuctionTower, BallTank,
+        /// <summary>Merger (grid building <see cref="BuildingKind.Merger"/>, #238).</summary>
+        Merger,
+        /// <summary>Drone sender and receiver (#240).</summary>
+        DroneSender, DroneReceiver
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>
@@ -870,7 +874,7 @@ namespace PlanetHarvest.Mining
         public const float PortAimReach = 24;
 
         /// <summary>Port index of a collider (COL_Port_XX or anything under SE_Port_XX), 0 for anything else.</summary>
-        private static int PortOf(Collider collider)
+        internal static int PortOf(Collider collider)
         {
             for (var t = collider.transform; t; t = t.parent)
             {

@@ -19,6 +19,7 @@ namespace PlanetHarvest.Mining
             switch (entry.Id)
             {
                 case "hopper":
+                case "waterbeam":
                 case "mast":
                 case "hovernode": return BuildChoice.Beam;
                 case "robot": return BuildChoice.Robot;
@@ -45,6 +46,9 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.FloatPump: return BuildChoice.FloatPump;
                 case BuildingKind.SuctionTower: return BuildChoice.SuctionTower;
                 case BuildingKind.BallTank: return BuildChoice.BallTank;
+                case BuildingKind.Merger: return BuildChoice.Merger;
+                case BuildingKind.DroneSender: return BuildChoice.DroneSender;
+                case BuildingKind.DroneReceiver: return BuildChoice.DroneReceiver;
                 default: return BuildChoice.None;
             }
         }
@@ -66,6 +70,9 @@ namespace PlanetHarvest.Mining
                 case BuildChoice.FloatPump: return BuildingKind.FloatPump;
                 case BuildChoice.SuctionTower: return BuildingKind.SuctionTower;
                 case BuildChoice.BallTank: return BuildingKind.BallTank;
+                case BuildChoice.Merger: return BuildingKind.Merger;
+                case BuildChoice.DroneSender: return BuildingKind.DroneSender;
+                case BuildChoice.DroneReceiver: return BuildingKind.DroneReceiver;
                 default: return BuildingKind.None;
             }
         }

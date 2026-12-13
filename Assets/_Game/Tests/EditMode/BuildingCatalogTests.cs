@@ -16,7 +16,7 @@ namespace PlanetHarvest.Tests
         private static readonly string[] PlanIds =
         {
             "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "floatpump",
-            "suctiontower", "balltank", "sweeper", "sorter", "giant", "hangar", "elevatorBase"
+            "suctiontower", "balltank", "waterbeam", "sweeper", "sorter", "merger", "dronesender", "dronereceiver", "giant", "hangar", "elevatorBase"
         };
 
         [Test]
@@ -52,12 +52,16 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(10, (int)BuildingKind.FloatPump);
             Assert.AreEqual(11, (int)BuildingKind.SuctionTower);
             Assert.AreEqual(12, (int)BuildingKind.BallTank);
+            Assert.AreEqual(13, (int)BuildingKind.Merger);
+            Assert.AreEqual(14, (int)BuildingKind.DroneSender);
+            Assert.AreEqual(15, (int)BuildingKind.DroneReceiver);
             var cells = new Dictionary<string, Vector2Int>
             {
                 ["workshop"] = new Vector2Int(7, 6), ["survey"] = new Vector2Int(2, 2), ["buffer"] = new Vector2Int(2, 2),
                 ["teleporter"] = new Vector2Int(2, 2), ["depot"] = new Vector2Int(3, 3), ["pumphub"] = new Vector2Int(2, 2),
                 ["sorter"] = new Vector2Int(2, 2), ["hangar"] = new Vector2Int(3, 3), ["pump"] = new Vector2Int(2, 2),
-                ["floatpump"] = new Vector2Int(3, 3), ["suctiontower"] = new Vector2Int(3, 3), ["balltank"] = new Vector2Int(2, 2)
+                ["floatpump"] = new Vector2Int(3, 3), ["suctiontower"] = new Vector2Int(3, 3), ["balltank"] = new Vector2Int(2, 2),
+                ["merger"] = new Vector2Int(2, 2), ["dronesender"] = new Vector2Int(3, 3), ["dronereceiver"] = new Vector2Int(3, 3)
             };
             foreach (var entry in BuildingCatalog.Entries)
             {

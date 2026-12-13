@@ -136,7 +136,7 @@ namespace PlanetHarvest.Mining
             Preview = moving == BuildMove.Robot
                 ? fleet.PlanMove(movingRobot, in robotOrder, aim, Yaw, normal, view.position, EarthMining.BuildReach)
                 : fleet.Plan(in robotOrder, aim, Yaw, normal, view.position, EarthMining.BuildReach);
-            takerNear = zone.Valid && fleet.TakerNear(in zone, out takerPoint);
+            takerNear = zone.Valid && fleet.BoxNear(in zone, aim, out takerPoint);
         }
 
         /// <summary>Terrain below a world point, searched from <paramref name="above"/> metres over it.</summary>
@@ -158,7 +158,7 @@ namespace PlanetHarvest.Mining
             ghost.Pose(shown, miner.Placement.Catalog.Footprint(fleet.Spec.Placeable));
             ghost.HideCircle();
             Vector3 foot = shown.Pose.position;
-            // A line to the hopper or buffer that takes the load.
+            // A line to the place of the robot's box (#237).
             if (takerNear)
                 ghost.Link(foot + Planets.RadialGravity.Up(foot, miner.Planet.transform.position) * fleet.Spec.BodySize.y * .6f, takerPoint);
             else ghost.HideLink();

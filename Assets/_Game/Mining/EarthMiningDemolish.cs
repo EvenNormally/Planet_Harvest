@@ -60,6 +60,7 @@ namespace PlanetHarvest.Mining
             }
             else if (Menu != FieldMenu.Closed) return false;
             if (demolishing) return true;
+            StopLinking();
             Planner.Cancel();
             demolishing = true;
             // The press that started the mode (the panel button is a left click) never removes anything.

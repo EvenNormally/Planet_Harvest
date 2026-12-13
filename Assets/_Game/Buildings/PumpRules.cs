@@ -25,8 +25,8 @@ namespace PlanetHarvest.Buildings
     /// The pumps (pure): shore pump, floating pump and suction tower draw water from the body their intake reaches
     /// (<see cref="WaterIntake"/>) into their own tank (<see cref="Building.Content"/>, water only), at a rate per kind and
     /// level times the pump hub factor (<see cref="PumpHubRules.Factor"/>). No timer is saved: a step moves
-    /// rate × time, the fraction of a cm³ stays with the caller. Water only moves reservoir → tank → ball tank / chain
-    /// hopper / backpack through <see cref="WaterWorks.Draw"/> and <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>,
+    /// rate × time, the fraction of a cm³ stays with the caller. Water only moves reservoir → tank → water line (to a ball
+    /// tank or the elevator, #239) / backpack through <see cref="WaterWorks.Draw"/> and <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>,
     /// so every cubic metre stays booked exactly once.
     /// </summary>
     public static class PumpRules
@@ -34,12 +34,12 @@ namespace PlanetHarvest.Buildings
         /// <summary>Shore pumps allowed from contract 1, 6 and 9 on.</summary>
         public const int ShoreSecondContracts = 6, ShoreThirdContracts = 9;
         public const int FloatPumpLimit = 3, SuctionTowerLimit = 2, BallTankLimit = 6;
-        /// <summary>A pump hands its tank over to a ball tank within this distance (metres, outlet to tank top).</summary>
-        public const float HandoverRange = 16;
-        /// <summary>The floating pump's hand-over beam reaches this far (it stands out on the water).</summary>
-        public const float FloatHandoverRange = 64;
-        /// <summary>Chain hoppers within this distance of a pump's or ball tank's outlet are fed.</summary>
+        /// <summary>Water lines whose suction mast stands within this distance of a pump's or ball tank's outlet draw from it.</summary>
         public const float SupplyRange = 12;
+        /// <summary>The floating pump's outlet reaches this far (it lies out on the water, #239).</summary>
+        public const float FloatSupplyRange = 64;
+        /// <summary>Water lines a ball tank takes at once (#239).</summary>
+        public const int TankInputs = 4;
         /// <summary>A floating pump needs at least this much water under every corner when it is placed (metres).</summary>
         public const float FloatMinDepth = 1.2f;
         /// <summary>A floating pump lies this deep in the water (metres below the line).</summary>
@@ -82,8 +82,8 @@ namespace PlanetHarvest.Buildings
         public static float Lift(BuildingKind kind) =>
             kind == BuildingKind.ShorePump ? 6 : kind == BuildingKind.SuctionTower ? 34 : float.PositiveInfinity;
 
-        /// <summary>Hand-over range of a pump kind to ball tanks.</summary>
-        public static float HandoverRangeOf(BuildingKind kind) => kind == BuildingKind.FloatPump ? FloatHandoverRange : HandoverRange;
+        /// <summary>Reach of a water building's outlet to the suction masts of water lines.</summary>
+        public static float SupplyRangeOf(BuildingKind kind) => kind == BuildingKind.FloatPump ? FloatSupplyRange : SupplyRange;
 
         /// <summary>Shore pumps allowed after a number of completed contracts.</summary>
         public static int ShoreLimit(int completedContracts) =>
@@ -136,13 +136,6 @@ namespace PlanetHarvest.Buildings
             long remaining = works.Remaining(spot.Body);
             if (remaining <= 0) return PumpStatus.Empty;
             return remaining > FloorVolume(works.Capacity(spot.Body), spot.FloorFill) ? PumpStatus.Pumping : PumpStatus.OutOfReach;
-        }
-
-        /// <summary>Moves what fits from a pump's tank into a ball tank. Returns the moved volume.</summary>
-        public static long Handover(HarvestInventory pumpTank, HarvestInventory ballTank)
-        {
-            if (pumpTank == null || ballTank == null || pumpTank.Amount <= 0) return 0;
-            return pumpTank.TransferTo(ballTank, MaterialId.Water);
         }
 
         /// <summary>

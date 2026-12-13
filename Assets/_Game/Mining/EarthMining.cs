@@ -163,6 +163,8 @@ namespace PlanetHarvest.Mining
         /// <summary>Type and fleet index of the robot under the crosshair; index -1 when none.</summary>
         public RobotFleet AimedFleet { get; private set; } = RobotFleet.Precision;
         public int AimedRobot { get; private set; } = -1;
+        /// <summary>The crosshair rests on the box of <see cref="AimedRobot"/>, not on the robot itself.</summary>
+        public bool AimedBox { get; private set; }
         /// <summary>The robot under the crosshair, or null.</summary>
         public Machines.MiningRobot AimedMachine => AimedRobot >= 0 && FleetOf(AimedFleet) is Machines.MiningRobotFleet f && f
             ? f.RobotOrNull(AimedRobot) : null;
@@ -728,9 +730,6 @@ namespace PlanetHarvest.Mining
             Buildings = new GameObject("Gebäude").AddComponent<BuildingRegistry>();
             Buildings.transform.SetParent(planet.transform.parent, false);
             Buildings.Initialize(this);
-            Fleet.ExtraTaker = Buildings.Takers;
-            Precision.ExtraTaker = Buildings.Takers;
-            Sweepers.ExtraTaker = Buildings.Takers;
             WorkshopAt = Buildings.StandsAtWorkshop;
             // Workshop orders (plan §4): bay inside the hall, drone assembly in front of it, release when the place is clear.
             Vehicles.AssemblySite = Buildings.AssemblySite;
@@ -1599,7 +1598,6 @@ namespace PlanetHarvest.Mining
             fleet.transform.SetParent(planet.transform.parent, false);
             fleet.Initialize(spec, planet, Zones, RobotZones, Elevator.Freight, Beams, Excavations, IsFoundation, NearBase, Placement,
                 Elevator.Models);
-            fleet.Capsules = Capsules;
             var footprint = Placement.Catalog.Footprint(spec.Placeable);
             fleet.HeightRule = result =>
             {
@@ -1688,6 +1686,91 @@ namespace PlanetHarvest.Mining
             if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
             SayTo(owner, f.Use(index, pack));
             return true;
+        }
+
+        /// <summary>New rules of a sorter (host and solo, #238); the ledger checks them.</summary>
+        public bool ConfigureSorter(int id, int[] config, int owner)
+        {
+            if (!Buildings || !Buildings.Ledger.SetConfig(id, config)) { NoticeTo(owner, "place.invalid"); return false; }
+            NoticeTo(owner, "sorter.changed");
+            return true;
+        }
+
+        /// <summary>Local player: new rules of a sorter (a guest asks the host).</summary>
+        public bool ConfigureSorter(int id, int[] config)
+        {
+            if (Crew.IsGuest) { Crew.RequestSorterConfig(id, config); return true; }
+            return ConfigureSorter(id, config, RiderId);
+        }
+
+        /// <summary>New settings of a drone sender (host and solo, #240): receiver, materials, start rule, on/off.</summary>
+        public bool ConfigureCourier(int id, int[] config, int owner)
+        {
+            if (!Buildings || !Buildings.Ledger.SetConfig(id, config)) { NoticeTo(owner, "place.invalid"); return false; }
+            int target = PlanetHarvest.Buildings.CourierRules.Target(config);
+            if (target != 0 && Buildings.Ledger.Find(target)?.Kind != PlanetHarvest.Buildings.BuildingKind.DroneReceiver)
+            {
+                NoticeTo(owner, "courier.noReceiver");
+                return true;
+            }
+            NoticeTo(owner, "courier.changed");
+            return true;
+        }
+
+        /// <summary>Local player: new settings of a drone sender (a guest asks the host).</summary>
+        public bool ConfigureCourier(int id, int[] config)
+        {
+            if (Crew.IsGuest) { Crew.RequestCourierConfig(id, config); return true; }
+            return ConfigureCourier(id, config, RiderId);
+        }
+
+        /// <summary>E on a robot box (host and solo, #237): its content goes into <paramref name="pack"/> as far as it fits.</summary>
+        public bool TakeFromBox(RobotFleet fleet, int index, HarvestInventory pack, int owner)
+        {
+            if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
+            SayTo(owner, f.UseBox(index, pack));
+            return true;
+        }
+
+        /// <summary>Local player: E on a robot box (a guest asks the host).</summary>
+        public bool TakeFromBox(RobotFleet fleet, int index)
+        {
+            if (Crew.IsGuest) { Crew.RequestRobot("box_take", fleet, index); return true; }
+            return TakeFromBox(fleet, index, Inventory, RiderId);
+        }
+
+        /// <summary>Moves a robot's box to a ground point (host and solo); linked chains stay linked.</summary>
+        public bool MoveBox(RobotFleet fleet, int index, Vector3 world, int owner)
+        {
+            if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
+            if (!f.TryMoveBox(index, world, out string reason))
+            {
+                NoticeTo(owner, reason, reason == "box.tooFar" ? Machines.RobotBox.MaxDistance.ToString("0") : null);
+                return false;
+            }
+            NoticeTo(owner, "box.moved");
+            return true;
+        }
+
+        /// <summary>Local player: moves a robot's box (a guest asks the host).</summary>
+        public bool MoveBox(RobotFleet fleet, int index, Vector3 world)
+        {
+            if (Crew.IsGuest) { Crew.RequestBoxMove(fleet, index, world); return true; }
+            return MoveBox(fleet, index, world, RiderId);
+        }
+
+        /// <summary>Type and index of the robot whose box a collider belongs to.</summary>
+        internal bool BoxOf(Collider collider, out RobotFleet fleet, out int robot)
+        {
+            for (fleet = RobotFleet.Precision; fleet <= RobotFleet.Giant; fleet++)
+            {
+                var f = FleetOf(fleet);
+                robot = f ? f.BoxIndexOf(collider) : -1;
+                if (robot >= 0) return true;
+            }
+            fleet = RobotFleet.Precision;
+            robot = -1;
+            return false;
         }
 
         /// <summary>Local player: E on a robot of a type (a guest asks the host).</summary>
@@ -2540,6 +2623,7 @@ namespace PlanetHarvest.Mining
             AtIntake = false;
             AtTerminal = false;
             AimedRobot = -1;
+            AimedBox = false;
             if (Buildings) Buildings.ClearAim();
             AimingAtPlant = false;
             AimedCapsule = -1;
@@ -2549,8 +2633,9 @@ namespace PlanetHarvest.Mining
             // build plan itself opens from anywhere on foot (Player/OpenBuildPanel, V / d-pad up).
             // The demolish mode ends with any menu, off the planet and on a vehicle.
             if (demolishing && (Menu != FieldMenu.Closed || Location != Station.CrewLocation.Planet || Riding != null)) StopDemolish();
+            if (linking && (Menu != FieldMenu.Closed || Location != Station.CrewLocation.Planet || Riding != null)) StopLinking();
             if (Planner) Planner.Input.Sync(Menu == FieldMenu.Build || (Menu == FieldMenu.Closed && Location == Station.CrewLocation.Planet &&
-                Riding == null && (demolishing || Planner.Active != BuildChoice.None)));
+                Riding == null && (demolishing || linking || Planner.Active != BuildChoice.None)));
             CheckEnding();
             CheckWorkshopGrant();
             RideLift();
@@ -2575,7 +2660,7 @@ namespace PlanetHarvest.Mining
             // Q (dash) and held Space (thrusters) do nothing in the build mode (Q turns the ghost and R3 opens the build
             // panel there), in menus, on vehicles and on the grav lift.
             player.BoostsLocked = Menu != FieldMenu.Closed || (Planner != null && Planner.Active != BuildChoice.None) ||
-                demolishing || Riding != null || lift != null;
+                demolishing || linking || Riding != null || lift != null;
             // The finale cutscene owns input (Esc skips it there, UI/FinaleCutscene).
             if (Menu == FieldMenu.Cutscene) return;
             if (keys?.kKey.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Skills) &&
@@ -2596,6 +2681,14 @@ namespace PlanetHarvest.Mining
             {
                 Planner.Tick(true);
                 // Esc is spent here: the player keeps the mouse captured (RadialPlayer would release it on the same Esc).
+                player.SetMenuOpen(false);
+                return;
+            }
+            // RMB / Esc / B: back to choosing a chain, then the end of the link mode (#233), instead of pausing.
+            if (Menu == FieldMenu.Closed && linking && (keys?.escapeKey.wasPressedThisFrame == true || Planner.Input.Cancel))
+            {
+                if (keys?.escapeKey.wasPressedThisFrame == true) StopLinking();
+                else LinkBack();
                 player.SetMenuOpen(false);
                 return;
             }
@@ -2656,6 +2749,13 @@ namespace PlanetHarvest.Mining
             if (demolishing)
             {
                 StepDemolish();
+                return;
+            }
+            if (linking)
+            {
+                // O again ends the mode.
+                if (keys?.oKey.wasPressedThisFrame == true) { StopLinking(); return; }
+                StepLinking();
                 return;
             }
             if (Planner.Active != BuildChoice.None)
@@ -2800,6 +2900,8 @@ namespace PlanetHarvest.Mining
             if (Location == Station.CrewLocation.Planet && keys?.bKey.wasPressedThisFrame == true) Planner.Toggle(BuildChoice.Beam);
             // N: the demolish mode (plan §7); it replaces "N removes the last chain part".
             if (keys?.nKey.wasPressedThisFrame == true && StartDemolish()) { DropToolInput(); return; }
+            // O: the link mode (#233): which sources feed a chain and where it delivers.
+            if (keys?.oKey.wasPressedThisFrame == true && StartLinking()) { DropToolInput(); return; }
             if (Location == Station.CrewLocation.Planet && (keys?.jKey.wasPressedThisFrame == true || pad?.dpad.left.wasPressedThisFrame == true))
                 Planner.Toggle(BuildChoice.Robot);
             if (Location == Station.CrewLocation.Planet && keys?.hKey.wasPressedThisFrame == true) Planner.Toggle(BuildChoice.GiantRobot);
@@ -2910,6 +3012,19 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
+            if (hit.distance <= InteractReach && BoxOf(hit.collider, out var boxType, out int boxRobot))
+            {
+                // E on a robot box (#237): its content goes into the backpack, also while the robot works.
+                AimedFleet = boxType;
+                AimedRobot = boxRobot;
+                AimedBox = true;
+                if (player.InteractPressed)
+                {
+                    TakeFromBox(boxType, boxRobot);
+                    Equipment.Select(Equipment.Slot, Inventory);
+                }
+                return;
+            }
             if (RobotOf(hit.collider, out var robotType, out int robot))
             {
                 // E: a waiting robot hands over its load, otherwise it starts or stops (a finished, empty one is dismantled).
@@ -2982,6 +3097,7 @@ namespace PlanetHarvest.Mining
             if (Location != Station.CrewLocation.Planet || Riding != null || Menu == FieldMenu.Cutscene) return false;
             if (Equipment && !Player.FieldEquipment.Holdable(Equipment.Current.Kind)) Equipment.ReturnToHeld(Inventory);
             StopDemolish();
+            StopLinking();
             panelReturn = Planner.Moving == BuildMove.None ? Planner.Active : BuildChoice.None;
             Planner.Cancel();
             SetMenu(FieldMenu.Build);
@@ -3028,6 +3144,8 @@ namespace PlanetHarvest.Mining
             bool selected = Planner.Select(choice);
             // The hover node card builds Mk IV; hopper and mast step back below it (#197).
             if (selected && choice == BuildChoice.Beam) Planner.ChooseHover(entry.Id == "hovernode");
+            // The water card starts water lines, every other beam card solid ones; masts extend the open chain (#239).
+            if (selected && choice == BuildChoice.Beam) Beams.BuildWater = entry.Id == "waterbeam";
             return selected;
         }
 

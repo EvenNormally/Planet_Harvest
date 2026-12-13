@@ -32,8 +32,6 @@ namespace PlanetHarvest.Buildings
         public long Stored, Capacity;
         /// <summary>Sorter: the material that waits most for room in its container.</summary>
         public MaterialId Waiting;
-        /// <summary>Sorter: coupled reserve port (0 = none).</summary>
-        public int Link;
         /// <summary>Localization key of what E does here (<c>building.use.&lt;id&gt;</c>), or <c>building.paused</c>.</summary>
         public string UseKey;
         /// <summary>Pumps: what the pump does now, and its rate with the pump hub (m³ per minute). Else default.</summary>
@@ -63,8 +61,6 @@ namespace PlanetHarvest.Buildings
         public const float LowerSeconds = 3f;
         /// <summary>A player within this distance of a workshop's operating point stands at it (orders, cancellations).</summary>
         public const float WorkshopReach = 6f;
-        /// <summary>Seconds between two sorter coupling checks (host; ports sink with the platform).</summary>
-        public const float CouplingInterval = 1f;
         /// <summary>Ground ray above and below a delivery point (metres).</summary>
         private const float DeliveryLift = 4f, DeliveryDepth = 10f;
 
@@ -86,6 +82,11 @@ namespace PlanetHarvest.Buildings
             public PumpRig Rig;
             /// <summary>Seconds not shown yet (far rigs are stepped every third frame).</summary>
             public float RigTime;
+            /// <summary>Moving parts of a logistics building (merger, sorter, drone stations), or null.</summary>
+            public LogisticsRig Logistics;
+            /// <summary>Content revision seen last and until when the building counts as working (logistics rigs).</summary>
+            public int SeenContent = -1;
+            public float WorkingUntil;
             /// <summary>Where the hand-over beam of a floating pump starts (null for the other kinds).</summary>
             public Transform Emitter;
         }
@@ -114,18 +115,13 @@ namespace PlanetHarvest.Buildings
             public float NextRipple;
             /// <summary>A floating pump stands on the bed: judged at the calm line, so the swell never moves its legs.</summary>
             public bool Aground = true;
-            /// <summary>The thin beam that carries the tank over to a ball tank (created on first use).</summary>
-            public LineRenderer Beam;
-            /// <summary>Ball tank the beam points at (-1 = none) and the time of the next search.</summary>
-            public int Tank = -1;
-            public float NextTank;
         }
-
-        private Material beamMaterial;
 
         private readonly List<View> views = new List<View>(16);
         private readonly List<PumpSlot> pumps = new List<PumpSlot>(8);
         private readonly List<WaterSource> waterSources = new List<WaterSource>(8);
+        /// <summary>Lowest building id placed after the last restore (sources of older buildings keep their saved links).</summary>
+        private int firstNewId = 1;
         private int shownWater = -1, hubLevel = -1;
         private int shownFloat = -1, floating;
         private readonly List<BuildingEndpoint> endpoints = new List<BuildingEndpoint>(8);
@@ -134,8 +130,6 @@ namespace PlanetHarvest.Buildings
         private readonly SupportWatch watch = new SupportWatch();
         private readonly RobotTakers takers = new RobotTakers();
         private readonly long[] load = new long[HarvestInventory.MaterialSlots];
-        private readonly List<int> reservePorts = new List<int>(8);
-        private readonly List<Vector3> reservePoints = new List<Vector3>(8);
         private readonly Vector3[] zonePositions = new Vector3[WorkshopLayout.MaxAssemblyCandidates],
             zoneForwards = new Vector3[WorkshopLayout.MaxAssemblyCandidates];
         private bool legacyPending;
@@ -153,7 +147,6 @@ namespace PlanetHarvest.Buildings
         private int removingId, removedRefund;
         private string removeReason;
         private int shownRevision = -1, nextSurvey;
-        private float nextCoupling;
         private bool hubDirty = true, linksDirty;
 
         /// <summary>The standing buildings (host state, replicated to guests).</summary>
@@ -182,6 +175,27 @@ namespace PlanetHarvest.Buildings
         public event Action<int> DepotOpened;
         /// <summary>Id of the depot whose list was asked for last (0 = none).</summary>
         public int OpenedDepot { get; private set; }
+        /// <summary>E at a sorter (local player): its rules screen opens on this event. Argument = building id (#238).</summary>
+        public event Action<int> SorterOpened;
+        /// <summary>E at a drone sender (local player): its settings open on this event. Argument = building id (#240).</summary>
+        public event Action<int> CourierOpened;
+
+        private CourierViews courierViews;
+        private Func<int, Vector3?> padOf;
+
+        /// <summary>The drone route screen with every sender (button in the elevator's shipping terminal).</summary>
+        public void OpenCourierRoutes() => CourierOpened?.Invoke(0);
+
+        /// <summary>Courier drones shown now (tests).</summary>
+        public int CouriersShown => courierViews?.Visible ?? 0;
+
+        /// <summary>Planet-local landing pad of a drone station, or null (no view yet, other kind).</summary>
+        public Vector3? PadOf(int id)
+        {
+            var view = ViewOf(id);
+            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver)) return null;
+            return planet.transform.InverseTransformPoint(PointOrTop(view, view.Points.Launch));
+        }
 
         /// <summary>Highest working pump hub level (-1 = none): every pump's rate factor (<see cref="PumpHubRules.Factor"/>).</summary>
         public int HubLevel => hubLevel;
@@ -202,6 +216,8 @@ namespace PlanetHarvest.Buildings
             planet = miner.Planet;
             finish = Art.FieldProps.Finish();
             lampBlock = new MaterialPropertyBlock();
+            padOf = PadOf;
+            courierViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
             voxelGround = new VoxelGround(planet);
             // Construction modules are left out of the physics overlap: the module ledger decides building volumes
             // (BuildWorld.Modules), so a plate above the roof or a wall along the outline does not block.
@@ -225,7 +241,6 @@ namespace PlanetHarvest.Buildings
                 foreach (var source in waterSources) miner.Beams.UnregisterSource(source);
             }
             foreach (var view in views) DestroyView(view);
-            if (beamMaterial) Destroy(beamMaterial);
             views.Clear();
             if (finish) Destroy(finish);
         }
@@ -245,6 +260,8 @@ namespace PlanetHarvest.Buildings
         {
             if (contentOnly && Ledger.RestoreContent(state)) return;
             Ledger.Restore(state, Sites != null ? Sites.Capture() : null, Wallet.Program);
+            // Buildings from here on are new: their sources link the hoppers in reach as a proposal (#233).
+            firstNewId = Ledger.NextId;
             Sync();
             watch.MarkAll();
             // Workshops of saves before version 19 are rebuilt or refunded by the host with the next frame.
@@ -286,12 +303,7 @@ namespace PlanetHarvest.Buildings
             if (hubDirty) ApplyHub();
             StepPumps(Time.deltaTime);
             StepRigs(Time.deltaTime);
-            ShowHandovers();
-            if (!Guest && Time.time >= nextCoupling)
-            {
-                nextCoupling = Time.time + CouplingInterval;
-                CoupleSorters();
-            }
+            StepCouriers(Time.deltaTime);
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
@@ -393,7 +405,6 @@ namespace PlanetHarvest.Buildings
                 float target = host ? (rate * seconds > 0 ? Mathf.Clamp01((float)(moved / (rate * seconds))) : 0)
                     : slot.Status == PumpStatus.Pumping ? 1 : 0;
                 slot.Effort = Mathf.MoveTowards(slot.Effort, target, seconds * (target > slot.Effort ? 1 / 1.2f : 1 / 2.5f));
-                if (host && building.Content.Amount > 0 && !building.Moving && building.Support != SupportState.Lost) HandOver(building, i);
             }
             if (works.Revision != shownWater) SyncWaterLines();
             var levels = Levels;
@@ -442,13 +453,19 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < views.Count; i++)
             {
                 var view = views[i];
-                if (view.Rig == null || !view.Model) continue;
+                if ((view.Rig == null && view.Logistics == null) || !view.Model) continue;
                 float distance = (view.Model.position - eye).sqrMagnitude;
                 if (distance > PumpRig.ReducedDistance * PumpRig.ReducedDistance) { view.RigTime = 0; continue; }
                 view.RigTime += seconds;
                 if (distance > PumpRig.FullDistance * PumpRig.FullDistance && (frame + view.Id) % 3 != 0) continue;
                 var building = Ledger.Find(view.Id);
                 if (building == null) continue;
+                if (view.Logistics != null)
+                {
+                    view.Logistics.Step(view.RigTime, LogisticsInput(view, building));
+                    view.RigTime = 0;
+                    continue;
+                }
                 var input = new PumpRigInput { Drop = -1 };
                 if (building.Content != null && building.Content.Capacity > 0)
                     input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
@@ -483,120 +500,56 @@ namespace PlanetHarvest.Buildings
             }
         }
 
+        /// <summary>
+        /// State a logistics rig shows: working while its store changed within the last 1.2 s (replicated, so guests see
+        /// the same), the sorter's last outlet (host), the chains feeding a merger, a courier docked on a station's pad.
+        /// </summary>
+        private LogisticsRigInput LogisticsInput(View view, Building building)
+        {
+            var input = new LogisticsRigInput { Outlet = -1 };
+            if (building.Content != null)
+            {
+                if (building.Content.Revision != view.SeenContent)
+                {
+                    if (view.SeenContent >= 0) view.WorkingUntil = Time.time + 1.2f;
+                    view.SeenContent = building.Content.Revision;
+                }
+                if (building.Content.Capacity > 0) input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
+            }
+            input.Working = !building.Paused && Time.time < view.WorkingUntil;
+            switch (building.Kind)
+            {
+                case BuildingKind.Sorter:
+                    input.Outlet = building.Split.LastOutlet;
+                    break;
+                case BuildingKind.Merger:
+                    if (miner.Beams)
+                    {
+                        var lines = miner.Beams.Lines;
+                        for (int i = 0; i < lines.Count; i++) if (lines[i].EndpointId == building.Id) input.Inlets++;
+                    }
+                    break;
+                case BuildingKind.DroneSender:
+                case BuildingKind.DroneReceiver:
+                    var couriers = Ledger.Couriers;
+                    for (int i = 0; i < couriers.Count; i++)
+                    {
+                        var c = couriers[i];
+                        if (building.Kind == BuildingKind.DroneSender ? c.Sender == building.Id && c.Phase == CourierPhase.Loading
+                                : c.Receiver == building.Id && c.Phase == CourierPhase.Unloading)
+                            input.Docked = true;
+                    }
+                    input.Working |= input.Docked;
+                    break;
+            }
+            return input;
+        }
+
+        /// <summary>Logistics rig of building <paramref name="id"/>, or null (tests).</summary>
+        public LogisticsRig LogisticsRigOf(int id) => ViewOf(id)?.Logistics;
+
         /// <summary>Crank angle of the rig of building <paramref name="id"/> in degrees; -1 without a rig (tests, sound).</summary>
         public float RigAngle(int id) => ViewOf(id)?.Rig?.CrankAngle ?? -1;
-
-        /// <summary>Host: a pump's tank into the nearest working ball tank with room within its hand-over range.</summary>
-        private void HandOver(Building pump, int slotIndex)
-        {
-            var target = TankFor(pump, out _, out _);
-            if (target != null) PumpRules.Handover(pump.Content, target.Content);
-        }
-
-        /// <summary>The nearest working ball tank with room within a pump's hand-over range, with both ends of the beam.</summary>
-        private Building TankFor(Building pump, out Vector3 outlet, out Vector3 inlet)
-        {
-            outlet = inlet = default;
-            var from = ViewOf(pump.Id);
-            if (from == null) return null;
-            outlet = PointOrTop(from, from.Points.PortOut);
-            float best = PumpRules.HandoverRangeOf(pump.Kind);
-            Building target = null;
-            for (int i = 0; i < Ledger.Count; i++)
-            {
-                var tank = Ledger[i];
-                if (tank.Kind != BuildingKind.BallTank || tank.Paused || tank.Content.FreeFor(MaterialId.Water) <= 0) continue;
-                var view = ViewOf(tank.Id);
-                if (view == null) continue;
-                Vector3 point = PointOrTop(view, view.Points.PortIn);
-                float distance = Vector3.Distance(outlet, point);
-                if (distance > best) continue;
-                best = distance;
-                target = tank;
-                inlet = point;
-            }
-            return target;
-        }
-
-        /// <summary>
-        /// Shows the hand-over as a thin water beam from a pump to its ball tank while water moves (host and guest
-        /// derive it from the same state). The target is looked up twice a second. No allocation after the first beam.
-        /// </summary>
-        private void ShowHandovers()
-        {
-            float now = Time.time;
-            for (int i = 0; i < pumps.Count; i++)
-            {
-                var slot = pumps[i];
-                var pump = Ledger.Find(slot.Id);
-                bool flowing = pump != null && !pump.Paused && !pump.Moving && (slot.Effort > .05f || pump.Content.Amount > 0);
-                if (!flowing)
-                {
-                    if (slot.Beam && slot.Beam.enabled) slot.Beam.enabled = false;
-                    slot.Tank = -1;
-                    slot.NextTank = 0;
-                    continue;
-                }
-                if (now >= slot.NextTank)
-                {
-                    slot.NextTank = now + .5f;
-                    var target = TankFor(pump, out _, out _);
-                    slot.Tank = target != null ? target.Id : -1;
-                }
-                var from = ViewOf(slot.Id);
-                var to = slot.Tank >= 0 ? ViewOf(slot.Tank) : null;
-                if (from == null || to == null)
-                {
-                    if (slot.Beam && slot.Beam.enabled) slot.Beam.enabled = false;
-                    continue;
-                }
-                if (!slot.Beam) slot.Beam = WaterBeam(from.Root);
-                // The ports lie a little outside the flange and above the dish (aiming points of the beam chain).
-                Vector3 start = from.Emitter ? from.Emitter.position : PointOrTop(from, from.Points.PortOut);
-                if (!from.Emitter && from.Points.PortOut) start -= from.Points.PortOut.forward * .45f;
-                Arc(slot.Beam, start, PointOrTop(to, to.Points.PortIn) - to.Root.up * .4f, from.Root.up);
-                slot.Beam.widthMultiplier = .3f + .04f * Mathf.Sin(now * 9 + slot.Id);
-                if (!slot.Beam.enabled) slot.Beam.enabled = true;
-            }
-        }
-
-        private const int BeamPoints = 20;
-
-        /// <summary>A jet that rises over the rim of the tank and falls into its dish from above (no line through the sphere).</summary>
-        private static void Arc(LineRenderer line, Vector3 from, Vector3 to, Vector3 up)
-        {
-            float rise = Mathf.Max(0, Vector3.Dot(to - from, up));
-            Vector3 control = Vector3.Lerp(from, to, .45f) + up * (1.5f + rise * .9f + .12f * Vector3.Distance(from, to));
-            for (int i = 0; i < BeamPoints; i++)
-            {
-                float t = i / (float)(BeamPoints - 1), u = 1 - t;
-                line.SetPosition(i, u * u * from + 2 * u * t * control + t * t * to);
-            }
-        }
-
-        private LineRenderer WaterBeam(Transform parent)
-        {
-            if (!beamMaterial) beamMaterial = new Material(Resources.Load<Shader>("WaterBeam")) { name = "Wasserstrahl (Laufzeit)" };
-            var line = new GameObject("Wasserstrahl").AddComponent<LineRenderer>();
-            line.transform.SetParent(parent, false);
-            line.sharedMaterial = beamMaterial;
-            line.useWorldSpace = true;
-            line.positionCount = BeamPoints;
-            line.textureMode = LineTextureMode.Stretch;
-            line.startColor = new Color(.16f, .62f, .95f, .9f);
-            line.endColor = new Color(.30f, .80f, 1f, .85f);
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.enabled = false;
-            return line;
-        }
-
-        /// <summary>True while pump <paramref name="id"/> shows its hand-over beam (tests).</summary>
-        public bool HandoverShown(int id)
-        {
-            var slot = SlotOf(id);
-            return slot != null && slot.Beam && slot.Beam.enabled;
-        }
 
         /// <summary>
         /// The working pumps nearest to a listener: fills positions and efforts (0..1) of up to the buffers' length and
@@ -689,11 +642,7 @@ namespace PlanetHarvest.Buildings
         private void SyncPumps()
         {
             for (int i = pumps.Count - 1; i >= 0; i--)
-                if (Ledger.Find(pumps[i].Id) == null)
-                {
-                    if (pumps[i].Beam) Destroy(pumps[i].Beam.gameObject);
-                    pumps.RemoveAt(i);
-                }
+                if (Ledger.Find(pumps[i].Id) == null) pumps.RemoveAt(i);
             var levels = Levels;
             floating = 0;
             for (int i = 0; i < Ledger.Count; i++)
@@ -725,37 +674,6 @@ namespace PlanetHarvest.Buildings
             if (miner.Fleet) miner.Fleet.DepotLevel = level;
             if (miner.Precision) miner.Precision.DepotLevel = level;
             if (miner.Sweepers) miner.Sweepers.DepotLevel = level;
-        }
-
-        /// <summary>
-        /// Host: couples every sorter to the nearest reserve port within port range (saved as its link) and moves what waits
-        /// in it into containers with room again.
-        /// </summary>
-        private void CoupleSorters()
-        {
-            var beams = miner.Beams;
-            if (!beams || endpoints.Count == 0) return;
-            reservePorts.Clear();
-            reservePoints.Clear();
-            for (int port = 1; port <= beams.PortCount; port++)
-            {
-                if (beams.PortMaterial(port) != MaterialId.None) continue;
-                reservePorts.Add(port);
-                reservePoints.Add(beams.PortPoint(port));
-            }
-            float range = Mathf.Max(SorterRules.CouplingRange, beams.PortRange);
-            for (int i = 0; i < endpoints.Count; i++)
-            {
-                var building = endpoints[i].Current;
-                if (building == null || building.Kind != BuildingKind.Sorter) continue;
-                int link = SorterRules.Couple(endpoints[i].InletPosition, reservePorts, reservePoints, range);
-                if (link != building.Link)
-                {
-                    Ledger.SetLink(building.Id, link);
-                    linksDirty = true;
-                }
-                if (endpoints[i].Available) SorterRules.Drain(Wallet, building.Content);
-            }
         }
 
         // ------------------------------------------------------------------ scene objects
@@ -853,7 +771,7 @@ namespace PlanetHarvest.Buildings
             view.Box.enabled = !view.Points.OwnColliders;
             // The open machines of the water buildings have gaps between pipes and frames: a low solid core keeps them
             // easy to aim at (E, removing) from every side.
-            if (view.Points.OwnColliders && PumpRig.Has(building.Kind))
+            if (view.Points.OwnColliders && (PumpRig.Has(building.Kind) || LogisticsRig.Has(building.Kind)))
             {
                 float core = Mathf.Min(height, 2f);
                 view.Box.size = new Vector3(Mathf.Max(.2f, size.x - .6f), core, Mathf.Max(.2f, size.y - .6f));
@@ -862,12 +780,19 @@ namespace PlanetHarvest.Buildings
             }
             view.Lamp = (BuildingLamp)(-1);
             view.Rig = null;
+            view.Logistics = null;
+            view.SeenContent = -1;
             view.RigTime = 0;
             view.Emitter = building.Kind == BuildingKind.FloatPump ? Art.ModelLibrary.Find(view.Model, "Emitter") : null;
             if (PumpRig.Has(building.Kind))
             {
                 var rig = new PumpRig(building.Kind, view.Model);
                 if (rig.Any) view.Rig = rig;
+            }
+            if (LogisticsRig.Has(building.Kind))
+            {
+                var rig = new LogisticsRig(building.Kind, view.Model);
+                if (rig.Any) view.Logistics = rig;
             }
         }
 
@@ -916,12 +841,16 @@ namespace PlanetHarvest.Buildings
             {
                 if (sources[i].Current != null) continue;
                 if (beams) beams.UnregisterSource(sources[i]);
+                // The building is gone for good: chains drop their link to it (#233).
+                if (beams && !Guest) beams.ForgetSource(BeamDevice.Building, sources[i].SourceId);
                 sources.RemoveAt(i);
             }
             for (int i = waterSources.Count - 1; i >= 0; i--)
             {
                 if (waterSources[i].Current != null) continue;
                 if (beams) beams.UnregisterSource(waterSources[i]);
+                // The building is gone for good: chains drop their link to it (#233).
+                if (beams && !Guest) beams.ForgetSource(BeamDevice.Building, waterSources[i].SourceId);
                 waterSources.RemoveAt(i);
             }
             for (int i = 0; i < Ledger.Count; i++)
@@ -931,18 +860,20 @@ namespace PlanetHarvest.Buildings
                 var view = ViewOf(building.Id);
                 WaterSource source = null;
                 for (int s = 0; s < waterSources.Count; s++) if (waterSources[s].SourceId == building.Id) source = waterSources[s];
-                if (source == null)
+                bool fresh = source == null;
+                if (fresh)
                 {
                     source = new WaterSource(Ledger, building.Id);
                     waterSources.Add(source);
                 }
                 source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
                 if (beams) beams.RegisterSource(source);
+                if (beams && fresh && !Guest && building.Id >= firstNewId) beams.LinkNewSource(source);
             }
             for (int i = 0; i < Ledger.Count; i++)
             {
                 var building = Ledger[i];
-                if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Sorter) continue;
+                if (!BuildingEndpoint.Receives(building.Kind)) continue;
                 var view = ViewOf(building.Id);
                 var endpoint = EndpointOf(building.Id);
                 if (endpoint == null)
@@ -952,16 +883,48 @@ namespace PlanetHarvest.Buildings
                 }
                 endpoint.InletPosition = PointOrTop(view, view?.Points.PortIn);
                 if (beams) beams.RegisterEndpoint(endpoint);
-                if (building.Kind != BuildingKind.Buffer) continue;
-                var source = SourceOf(building.Id);
-                if (source == null)
-                {
-                    source = new BufferSource(Ledger, building.Id, Wallet.Program);
-                    sources.Add(source);
-                }
-                source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
-                if (beams) beams.RegisterSource(source);
             }
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var building = Ledger[i];
+                if (!BufferSource.Hands(building.Kind)) continue;
+                var view = ViewOf(building.Id);
+                // Outlets: one for the buffer store, the merger and the drone receiver, A/B/C for the sorter (#238); the
+                // ball tank hands out through its water source above (#239).
+                int outlets = building.Kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
+                for (int outlet = 0; outlet < outlets; outlet++)
+                {
+                    var source = SourceOf(building.Id, outlet);
+                    bool fresh = source == null;
+                    if (fresh)
+                    {
+                        source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock);
+                        sources.Add(source);
+                    }
+                    source.OutletPosition = PointOrTop(view, OutletPoint(view, outlet));
+                    if (beams) beams.RegisterSource(source);
+                    // Sorter outlets are linked by the player only: a proposal would send everything one way.
+                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter) beams.LinkNewSource(source);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Courier drones (#240): the host flies them and books their loads (pure <see cref="CourierRules.Step"/>), guests
+        /// move the replicated drones on; both show them.
+        /// </summary>
+        private void StepCouriers(float seconds)
+        {
+            var couriers = Ledger.Couriers;
+            if (couriers.Count == 0 && Ledger.CountOf(BuildingKind.DroneSender) == 0)
+            {
+                if (courierViews.Visible > 0) courierViews.Show(couriers, padOf, planet.transform, seconds);
+                return;
+            }
+            CourierRules.Measure(Ledger, padOf);
+            if (Guest) CourierRules.Animate(Ledger, seconds);
+            else CourierRules.Step(Ledger, Wallet.Program, padOf, seconds, Time.time);
+            courierViews.Show(couriers, padOf, planet.transform, seconds);
         }
 
         /// <summary>World position of a named point at its final place (also while the lowering animates).</summary>
@@ -978,11 +941,16 @@ namespace PlanetHarvest.Buildings
             return null;
         }
 
-        private BufferSource SourceOf(int id)
+        private BufferSource SourceOf(int id, int outlet)
         {
-            for (int i = 0; i < sources.Count; i++) if (sources[i].SourceId == id) return sources[i];
+            for (int i = 0; i < sources.Count; i++) if (sources[i].SourceId == id && sources[i].Outlet == outlet) return sources[i];
             return null;
         }
+
+        private static Transform OutletPoint(View view, int outlet) => view == null ? null
+            : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : view.Points.PortOut;
+
+        private static readonly Func<float> clock = () => Time.time;
 
         private void SyncSurveys()
         {
@@ -1042,12 +1010,11 @@ namespace PlanetHarvest.Buildings
 
         // ------------------------------------------------------------------ queries for HUD and panel
 
-        /// <summary>Lamp state of a building: red when paused, amber when endangered or a sorter is uncoupled, else green.</summary>
+        /// <summary>Lamp state of a building: red when paused, amber when endangered, else green.</summary>
         public static BuildingLamp LampOf(Building building)
         {
             if (building == null || building.Paused) return BuildingLamp.Stopped;
-            if (building.Support == SupportState.Endangered || (building.Kind == BuildingKind.Sorter && building.Link == 0))
-                return BuildingLamp.AtRisk;
+            if (building.Support == SupportState.Endangered) return BuildingLamp.AtRisk;
             return BuildingLamp.Works;
         }
 
@@ -1066,7 +1033,7 @@ namespace PlanetHarvest.Buildings
                 Id = building.Id, Kind = building.Kind, NameKey = building.Entry.NameKey, Level = building.Level,
                 Tiers = building.Entry.Tiers, Support = building.Support, SupportShare = building.SupportShare, Paused = building.Paused,
                 SwitchedOff = building.SwitchedOff, Moving = building.Moving, Lamp = LampOf(building),
-                Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0, Link = building.Link,
+                Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0,
                 Waiting = building.Kind == BuildingKind.Sorter ? Machines.RobotHopper.Largest(building.Content) : MaterialId.None,
                 UseKey = building.Support == SupportState.Lost && !building.Moving ? "building.use.lower"
                     : building.Kind == BuildingKind.Hangar && !building.Moving ? (building.SwitchedOff ? "building.use.hangarOn" : "building.use.hangarOff")
@@ -1088,6 +1055,9 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Buffer: return "building.use.buffer";
                 case BuildingKind.Teleporter: return "building.use.teleporter";
                 case BuildingKind.Sorter: return "building.use.sorter";
+                case BuildingKind.Merger: return "building.use.buffer";
+                case BuildingKind.DroneReceiver: return "building.use.buffer";
+                case BuildingKind.DroneSender: return "building.use.dronesender";
                 case BuildingKind.BallTank: return "building.use.balltank";
                 default: return "building.use.info";
             }
@@ -1423,8 +1393,17 @@ namespace PlanetHarvest.Buildings
                     return Survey(building, miner.CrewPosition);
                 case BuildingKind.Teleporter:
                     return miner.TeleportToBase();
-                case BuildingKind.Buffer:
                 case BuildingKind.Sorter:
+                    // The rules screen (UI/SorterScreen); changes go through EarthMining.ConfigureSorter.
+                    SorterOpened?.Invoke(id);
+                    return Accept();
+                case BuildingKind.DroneSender:
+                    // The route screen (UI/CourierScreen); changes go through EarthMining.ConfigureCourier.
+                    CourierOpened?.Invoke(id);
+                    return Accept();
+                case BuildingKind.DroneReceiver:
+                case BuildingKind.Buffer:
+                case BuildingKind.Merger:
                 case BuildingKind.BallTank:
                     if (Guest)
                     {
@@ -1599,16 +1578,8 @@ namespace PlanetHarvest.Buildings
                 else Report(owner, "buffer.nothing");
                 return Accept(owner);
             }
-            if (building.Kind == BuildingKind.Sorter)
-            {
-                bool empty = pack.Amount == 0;
-                string done = miner.UnloadAt(pack);
-                if (miner.Beams && miner.Beams.TakeOver(id) != null)
-                    done = empty ? UI.Localization.Text("sorter.connected") : done + "  ·  " + UI.Localization.Text("sorter.connected");
-                miner.ReportText(owner, done);
-                return Accept(owner);
-            }
-            if (building.Kind != BuildingKind.Buffer) return Refuse(owner, "place.invalid", null);
+            if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Merger && building.Kind != BuildingKind.DroneReceiver)
+                return Refuse(owner, "place.invalid", null);
             switch (BufferRules.Use(building.Content, Wallet.Program, pack, out long moved))
             {
                 case BufferUse.Stored: Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount)); break;

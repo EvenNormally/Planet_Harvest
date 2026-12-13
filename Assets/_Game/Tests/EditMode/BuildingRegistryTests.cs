@@ -181,8 +181,8 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(source.Available);
 
             var sorter = new BufferSource(ledger, 2, BuildingFixture.Program());
-            Assert.IsNull(sorter.Current, "only buffer stores are sources");
-            Assert.IsFalse(sorter.Available);
+            Assert.IsNotNull(sorter.Current, "sorter outlets are sources too (#238)");
+            Assert.IsNull(new BufferSource(ledger, 1, BuildingFixture.Program(), 1).Current, "a buffer store has one outlet");
 
             ledger.Restore(new BuildingsSnapshot { nextId = 3 }, BuildingFixture.Sites().Capture(), BuildingFixture.Program());
             Assert.IsNull(source.Current, "gone with its building");
@@ -230,9 +230,7 @@ namespace PlanetHarvest.Tests
             var buffer = ledger.Find(1);
             var sorter = ledger.Find(2);
             Assert.AreEqual(BuildingLamp.Works, BuildingRegistry.LampOf(buffer));
-            Assert.AreEqual(BuildingLamp.AtRisk, BuildingRegistry.LampOf(sorter), "a sorter without a coupled reserve port");
-            Assert.IsTrue(ledger.SetLink(2, 13));
-            Assert.AreEqual(BuildingLamp.Works, BuildingRegistry.LampOf(sorter));
+            Assert.AreEqual(BuildingLamp.Works, BuildingRegistry.LampOf(sorter), "a sorter needs no reserve port any more (#238)");
             Assert.IsTrue(ledger.SetMoving(1, true));
             Assert.AreEqual(BuildingLamp.Stopped, BuildingRegistry.LampOf(buffer), "being moved = paused");
             Assert.IsTrue(ledger.SetMoving(1, false));

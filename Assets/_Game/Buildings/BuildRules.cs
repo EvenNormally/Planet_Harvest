@@ -769,6 +769,8 @@ namespace PlanetHarvest.Buildings
             reason = null;
             var building = ledger.Find(id);
             if (building == null) { reason = "place.invalid"; return false; }
+            // Its drones' loads would have nowhere to go (#240).
+            if (building.Kind == BuildingKind.DroneSender && CourierRules.Away(ledger.Couriers, id) > 0) { reason = "courier.away"; return false; }
             var content = building.Content;
             if (content != null && content.Amount > 0 && !RobotHopper.TryEmptyInto(content, catcher))
             {
@@ -791,6 +793,8 @@ namespace PlanetHarvest.Buildings
             reason = null;
             var building = ledger.Find(id);
             if (building == null) { reason = "place.invalid"; return false; }
+            // Its drones' loads would have nowhere to go (#240).
+            if (building.Kind == BuildingKind.DroneSender && CourierRules.Away(ledger.Couriers, id) > 0) { reason = "courier.away"; return false; }
             var content = building.Content;
             if (content != null && content.Amount > 0)
             {

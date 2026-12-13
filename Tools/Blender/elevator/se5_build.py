@@ -82,6 +82,10 @@ def build_colliders(m):
     for i, a in enumerate(slots):
         m.col_box("COL_Port_%02d" % (i + 1), tuple(polar(Lo.PORT_R, a, Lo.PORT_Y + 0.4)), (1.8, 2.6, 1.0), rot=(0, a, 0),
                   props={"ph_follows": "SE_Port_%02d" % (i + 1), "ph_port": i + 1})
+    m.col_box("COL_WaterPort", tuple(polar(Lo.PORT_R, Lo.WATER_PORT_ANGLE, Lo.PORT_Y + 0.4)), (1.8, 2.6, 1.0),
+              rot=(0, Lo.WATER_PORT_ANGLE, 0), props={"ph_follows": "SE_WaterPort"})
+    m.col_box("COL_WaterRiser", tuple(polar(6.62, Lo.WATER_RISER_ANGLE, (Lo.DECK + Lo.BASE_TOP) / 2)), (0.5, Lo.BASE_TOP - Lo.DECK, 0.5),
+              rot=(0, Lo.WATER_RISER_ANGLE, 0))
     m.col_cyl("COL_CoreAnchor_Keepout", (0, (Lo.UNDER + Lo.ANCHOR_TIP) / 2, 0), Lo.KEEP_R, Lo.UNDER - Lo.ANCHOR_TIP, 16,
               {"ph_keepout": True, "ph_note": "narrow anchor pillar: terrain inside stays; sinks with the platform"})
     Tp.build_colliders(m)
@@ -110,6 +114,7 @@ def build(lod, scene):
     Dk.build_slot_markings(m)
     Dk.build_railing(m)
     Dk.build_ports(m)
+    Dk.build_water_port(m)
     Dk.build_resource_dock(m)
     Dk.build_legs(m)
     Dk.build_core(m)

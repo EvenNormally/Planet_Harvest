@@ -1056,7 +1056,8 @@ namespace PlanetHarvest.Core
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
             // Hopper and mast: the guest's chosen beam tier (contact.x); the host builds with it and keeps its own.
-            if (kind == "build" || kind == "build_air") command.contact = new Vector3Int(miner.Beams.BuildTier, 0, 0);
+            // contact.y = 1: a chain started now is a water line (#239).
+            if (kind == "build" || kind == "build_air") command.contact = new Vector3Int(miner.Beams.BuildTier, miner.Beams.BuildWater ? 1 : 0, 0);
             Send(command);
         }
 
@@ -1102,6 +1103,19 @@ namespace PlanetHarvest.Core
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
+            Send(command);
+        }
+
+        /// <summary>
+        /// Guest: a link intent of the link mode (#233). choice = chain index, contact = (node count seen, a, b), zone = c:
+        /// "link_feed"/"link_unfeed" a = device, b = id, c = outlet; "link_target" a = port, b = endpoint; "link_clear".
+        /// </summary>
+        public void RequestLink(string kind, BeamLine line, int a, int b, int c)
+        {
+            if (!link.Joined || !ready || line == null) return;
+            var command = Pose(kind, LineIndex(line));
+            command.contact = new Vector3Int(line.NodeCount, a, b);
+            command.zone = c;
             Send(command);
         }
 
@@ -1155,6 +1169,24 @@ namespace PlanetHarvest.Core
         /// </summary>
         public void RequestBuildingAction(string kind, int id, int value = 0) => Request(kind, id, new Vector3Int(value, 0, 0));
 
+        /// <summary>Guest: new rules of sorter <paramref name="id"/> (#238), sent as text.</summary>
+        public void RequestSorterConfig(int id, int[] config)
+        {
+            if (!link.Joined || !ready || config == null) return;
+            var command = Pose("building_sorter", id);
+            command.text = Buildings.SorterConfigText.Format(config);
+            Send(command);
+        }
+
+        /// <summary>Guest: new settings of a drone sender ("building_courier", text "target,mask,start,threshold,enabled", #240).</summary>
+        public void RequestCourierConfig(int id, int[] config)
+        {
+            if (!link.Joined || !ready || config == null) return;
+            var command = Pose("building_courier", id);
+            command.text = Buildings.CourierRules.Format(config);
+            Send(command);
+        }
+
         /// <summary>
         /// Guest: build a construction part ("module_place") with the query of its preview. choice = ModuleKind, target = aim
         /// (planet-local), yaw = absolute quarter turns, contact = (expected cell x, expected cell y, expected site), normal =
@@ -1180,6 +1212,16 @@ namespace PlanetHarvest.Core
         /// contact.y = <see cref="RobotFleet"/>.
         /// </summary>
         public void RequestRobot(string kind, RobotFleet fleet, int index) => Request(kind, index, new Vector3Int(0, (int)fleet, 0));
+
+        /// <summary>Guest: "box_move" of robot <paramref name="index"/>'s box to a world ground point (#237).</summary>
+        public void RequestBoxMove(RobotFleet fleet, int index, Vector3 world)
+        {
+            if (!link.Joined || !ready) return;
+            var command = Pose("box_move", index);
+            command.contact = new Vector3Int(0, (int)fleet, 0);
+            command.target = miner.Planet.transform.InverseTransformPoint(world);
+            Send(command);
+        }
 
         /// <summary>
         /// Guest: "robot_remove" from the demolish mode with the number of robots its fleet held when the robot was marked
@@ -1821,7 +1863,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (p.kind == "robot_toggle" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
-                p.kind == "robot_move" || p.kind == "robot_place")
+                p.kind == "robot_move" || p.kind == "robot_place" || p.kind == "box_take" || p.kind == "box_move")
             {
                 HandleRobotIntent(m, p);
                 return;
@@ -1830,6 +1872,11 @@ namespace PlanetHarvest.Core
                 p.kind == "beam_move" || p.kind == "beam_insert")
             {
                 HandleBeamIntent(m, p);
+                return;
+            }
+            if (p.kind == "link_feed" || p.kind == "link_unfeed" || p.kind == "link_target" || p.kind == "link_clear")
+            {
+                HandleLinkIntent(m, p);
                 return;
             }
             if (p.kind == "throw")
@@ -2016,6 +2063,32 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
+        /// Host side of the guest's link intents (#233) with the same calls as the host's own link mode. A chain that changed
+        /// meanwhile is refused ("place.gridChanged"); the rules (reach of the outlet, target range, circles) are the host's.
+        /// </summary>
+        private void HandleLinkIntent(CrewMember m, CrewPacket p)
+        {
+            var line = LineFor(p.choice, p.contact.x);
+            if (line == null) { Notice(m, "place.gridChanged"); return; }
+            switch (p.kind)
+            {
+                case "link_feed":
+                case "link_unfeed":
+                    var source = new BeamLinkRef((BeamDevice)p.contact.y, p.contact.z, p.zone);
+                    if (!source.Valid) return;
+                    miner.LinkSource(line, source, p.kind == "link_unfeed", m.Seat);
+                    break;
+                case "link_target":
+                    if ((p.contact.y > 0) == (p.contact.z > 0)) return;
+                    miner.SetLineTarget(line, Mathf.Max(0, p.contact.y), Mathf.Max(0, p.contact.z), m.Seat);
+                    break;
+                case "link_clear":
+                    miner.SetLineTarget(line, 0, 0, m.Seat);
+                    break;
+            }
+        }
+
+        /// <summary>
         /// Host side of the guest's grid building intents with the same calls as the host's own (BuildingRegistry →
         /// BuildRules). Place and move rebuild the guest's query; a different address than the guest's preview is refused
         /// with "place.gridChanged" by the rules themselves (nothing is booked). Actions on a building need the guest's
@@ -2053,6 +2126,14 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (registry.Ledger.Find(p.choice) == null) { Notice(m, "place.gridChanged"); return; }
+            if (p.kind == "building_courier")
+            {
+                // Drone sender settings (#240) come from the sender or from the route menu at the elevator: no reach
+                // check; the ledger checks them.
+                var courier = Buildings.CourierRules.Parse(p.text);
+                if (courier != null) miner.ConfigureCourier(p.choice, courier, m.Seat);
+                return;
+            }
             if (p.kind == "building_use")
             {
                 // The guest's E ray must rest on that building (same reach as the host's own E, small link slack).
@@ -2071,6 +2152,12 @@ namespace PlanetHarvest.Core
                 case "building_upgrade": registry.UpgradeFor(p.choice, p.contact.x, m.Seat); break;
                 case "building_lower": registry.LowerFor(p.choice, m.Seat); break;
                 case "building_switch": registry.SwitchFor(p.choice, p.contact.x != 0, m.Seat); break;
+                case "building_sorter":
+                    // The rules travel as "mode,mask,weight,…" (#238); the ledger checks them.
+                    var config = Buildings.SorterConfigText.Parse(p.text);
+                    if (config != null) miner.ConfigureSorter(p.choice, config, m.Seat);
+                    break;
+
             }
         }
 
@@ -2134,6 +2221,21 @@ namespace PlanetHarvest.Core
                 else miner.MoveRobot(fleet, p.choice, in order, world, p.yaw, normal, p.eye, m.Seat);
                 return;
             }
+            if (p.kind == "box_take")
+            {
+                // The guest stands at the box (#237).
+                var boxFleet = miner.FleetOf(fleet);
+                if (!boxFleet || Vector3.Distance(p.position, boxFleet.BoxWorld(p.choice)) > 16) return;
+                miner.TakeFromBox(fleet, p.choice, m.Pack, m.Seat);
+                return;
+            }
+            if (p.kind == "box_move")
+            {
+                if (!(p.target.sqrMagnitude < 1e6f)) return;
+                if (!InRobotReach(fleet, p.choice, p.position) && Vector3.Distance(p.eye, planetTransform.TransformPoint(p.target)) > EarthMining.BuildReach + GuestReachSlack) return;
+                miner.MoveBox(fleet, p.choice, planetTransform.TransformPoint(p.target), m.Seat);
+                return;
+            }
             bool listed = p.kind == "robot_config" || p.kind == "robot_recall";
             if (!InRobotReach(fleet, p.choice, p.position) && !(listed && AtDepot(p.eye))) return;
             switch (p.kind)
@@ -2168,7 +2270,9 @@ namespace PlanetHarvest.Core
             // Hopper and mast are built with the guest's tier (contact.x, clamped to the licence); the host's own build
             // tier is restored afterwards, whatever happens.
             int ownTier = miner.Beams.BuildTier;
+            bool ownWater = miner.Beams.BuildWater;
             miner.Beams.BuildTier = p.contact.x;
+            miner.Beams.BuildWater = p.contact.y == 1;
             try
             {
                 var plan = miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
@@ -2185,7 +2289,11 @@ namespace PlanetHarvest.Core
                     Notice(m, "build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
                 else Notice(m, "build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
             }
-            finally { miner.Beams.BuildTier = ownTier; }
+            finally
+            {
+                miner.Beams.BuildTier = ownTier;
+                miner.Beams.BuildWater = ownWater;
+            }
         }
 
         /// <summary>

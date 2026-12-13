@@ -125,9 +125,9 @@ namespace PlanetHarvest.UI
             ["build.portConnected"] = ("Kette am Port {0} angeschlossen · Trichter nimmt jetzt {0}", "Chain linked to the {0} port · its hopper now takes {0}"),
             ["build.portLink"] = ("Bauen schließt an den Port {0} an", "Build to link to the {0} port"),
             ["build.sorterLink"] = ("Bauen schließt an den Sortierer an · die Kette darf gemischt laden", "Build to link to the sorter · the chain may carry a mixture"),
-            ["build.storeLink"] = ("Bauen schließt an das Pufferlager an", "Build to link to the buffer store"),
+            ["build.storeLink"] = ("Bauen schließt an das Lager oder den Zusammenführer an", "Build to link to the store or merger"),
             ["build.storeConnected"] = ("Kette ist mit dem Pufferlager verbunden", "Chain connected to the buffer store"),
-            ["sorter.connected"] = ("Kette ist mit dem Sortierer verbunden und trägt alle Materialien", "Chain connected to the sorter, it carries every material"),
+            ["sorter.connected"] = ("Kette ist mit dem Sortierer verbunden und trägt, was seine Regeln verteilen", "Chain connected to the sorter, it carries what its rules hand out"),
             ["build.portDistance"] = ("Nächster Port {0:F1} m · Port-Reichweite {1} m", "Nearest port {0:F1} m · port range {1} m"),
             ["build.portUnusable"] = ("Port nicht nutzbar: {0}", "Port unusable: {0}"),
             ["build.portReserve"] = ("Reserveplatz ohne Material", "reserve plot without a material"),
@@ -163,7 +163,7 @@ namespace PlanetHarvest.UI
         public static string Text(string key)
         {
             if (key == null) return string.Empty;
-            if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry)) return key;
+            if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry) && !LogisticsTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
 
@@ -189,6 +189,7 @@ namespace PlanetHarvest.UI
             {
                 foreach (var entry in Texts) yield return entry;
                 foreach (var entry in GameTexts) yield return entry;
+                foreach (var entry in LogisticsTexts) yield return entry;
             }
         }
     }

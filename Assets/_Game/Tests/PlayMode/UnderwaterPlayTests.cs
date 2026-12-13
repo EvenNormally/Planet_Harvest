@@ -95,7 +95,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator Work01_APumpMovesSoundsAndHandsOverWithoutAllocating([Values(BuildingKind.ShorePump, BuildingKind.FloatPump)] BuildingKind kind)
+        public IEnumerator Work01_APumpMovesAndSoundsWithoutAllocating([Values(BuildingKind.ShorePump, BuildingKind.FloatPump)] BuildingKind kind)
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -118,7 +118,6 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.13f);
             Assert.AreNotEqual(angle, registry.RigAngle(pump), "the machine turns");
             Assert.AreEqual(1, audio.PumpsHeard, "and is heard");
-            Assert.IsFalse(registry.HandoverShown(pump), "no beam without a tank");
             if (kind == BuildingKind.FloatPump)
             {
                 // Afloat the outriggers stay folded, whatever the swell does.
@@ -133,24 +132,11 @@ namespace PlanetHarvest.Tests
                 }
                 Assert.Less(most, .5f, "degrees an outrigger moved while the pump floats");
             }
-            var beams = Private<Action>(registry, "ShowHandovers");
+            // Water leaves a pump only over a linked water beam since #239; the machine and its sound stay free of allocations.
             var rigs = Private<Action<float>>(registry, "StepRigs");
             var sound = Private<Action>(audio, "PumpSound");
-            int alone = Allocations(beams, 120);
-
-            // The float pump stands off the shore: its tank goes on the nearest land, within the 64 m of its beam.
-            float range = PumpRules.HandoverRangeOf(kind);
-            yield return PumpDriver.PlaceNear(game, BuildingKind.BallTank, registry.RootOf(pump).position, 6, range - 4);
-            int tank = PumpDriver.Built;
-            if (tank == 0 && kind == BuildingKind.FloatPump) Assert.Ignore($"no land for a tank within {range} m of this float pump: {PumpDriver.Refused}");
-            Assert.Greater(tank, 0, $"a ball tank near the pump: {PumpDriver.Refused}");
-            yield return new WaitForSeconds(1.5f);
-            Assert.IsTrue(registry.HandoverShown(pump), "the beam to the tank is shown");
-            Assert.Greater(registry.Ledger.Find(tank).Content.Amount, 0, "water arrives in the tank");
-            int linked = Allocations(beams, 120), moving = Allocations(() => rigs(.016f), 120), heard = Allocations(sound, 120);
-            TestContext.WriteLine($"{kind}: allocations in 120 calls: beam search {alone}, beam {linked}, rigs {moving}, sound {heard}");
-            Assert.AreEqual(0, alone, "searching for a tank");
-            Assert.AreEqual(0, linked, "drawing the beam");
+            int moving = Allocations(() => rigs(.016f), 120), heard = Allocations(sound, 120);
+            TestContext.WriteLine($"{kind}: allocations in 120 calls: rigs {moving}, sound {heard}");
             Assert.AreEqual(0, moving, "moving the parts");
             Assert.AreEqual(0, heard, "placing the voices");
         }

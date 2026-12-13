@@ -1,0 +1,166 @@
+{
+ "name": "Building_Sorter",
+ "description": "Sortierer: Einlasstrichter oben, Sortierkammer mit Glasband und drehbarem Waehlkopf, drei Auslaesse mit farbigen Schiebern (Klappe0..2) zu Port_Out_A (-x), Port_Out_B (-z), Port_Out_C (+x).",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_Sorter.fbx",
+ "module": "l02_sortierer",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Waehlkopf": {
+   "pivot": [
+    0,
+    1.45,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe0": {
+   "pivot": [
+    -1.35,
+    1.05,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe1": {
+   "pivot": [
+    0.0,
+    1.05,
+    -1.35
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe2": {
+   "pivot": [
+    1.35,
+    1.05,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    -1.2,
+    0.38,
+    1.5
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    1.2,
+    1.45,
+    1.67
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    0.55,
+    0.42,
+    1.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    1.65,
+    3.32,
+    -1.65
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    -1.6,
+    2.6,
+    -1.6
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_In": {
+   "point": [
+    0,
+    4.4,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out_A": {
+   "point": [
+    -2.3,
+    1.0,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out_B": {
+   "point": [
+    0.0,
+    1.0,
+    -2.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out_C": {
+   "point": [
+    2.3,
+    1.0,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Bedienpult": {
+   "point": [
+    0.0,
+    1.05,
+    1.7
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  3.9,
+  3.47,
+  3.915
+ ],
+ "lo": [
+  -1.95,
+  0.0,
+  -1.95
+ ],
+ "hi": [
+  1.95,
+  3.47,
+  1.965
+ ],
+ "triangles": [
+  13400,
+  2890,
+  2000
+ ],
+ "footprint": [
+  4.0,
+  4.0
+ ],
+ "height": 3.8,
+ "rig": {
+  "gate": 0.32,
+  "clamp": 0.0,
+  "arm": 0.0,
+  "flap": 0.0
+ },
+ "colliders": [
+  "COL_Box_Sockel",
+  "COL_Box_Kammer",
+  "COL_Box_Pult"
+ ]
+}

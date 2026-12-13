@@ -351,19 +351,30 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Geb02_TheSorterMovesTheBackpackIntoTheElevatorContainers()
+        public IEnumerator Geb02_ESorterOpensItsRulesAndAPresetSplitsFiftyFifty()
         {
             using var game = new GameDriver();
             yield return game.Load();
             yield return Rich(game);
             yield return Build(game, "sorter");
-            game.Miner.Inventory.Resize(100 * GameDriver.Unit);
-            Assert.IsTrue(game.Miner.Inventory.TryAdd(MaterialId.Stone, 5 * GameDriver.Unit));
-            var freight = game.Miner.Elevator.Freight;
-            long before = freight.AtDock + freight.InFlight + freight.TotalDelivered;
             yield return UseBuilding(game, "sorter");
-            Assert.AreEqual(0, game.Miner.Inventory.AmountOf(MaterialId.Stone));
-            Assert.AreEqual(before + 5 * GameDriver.Unit, freight.AtDock + freight.InFlight + freight.TotalDelivered, "material conserved");
+            yield return null;
+            Assert.AreEqual(FieldMenu.Sorter, game.Miner.Menu, "E at the sorter opens its rules (#238)");
+            GameDriver.Require(PlanetHarvest.UI.SorterScreen.ObjectName);
+            int id = game.Miner.GetComponent<PlanetHarvest.UI.EarthHud>().Sorters.Sorter;
+            var sorter = game.Miner.Buildings.Ledger.Find(id);
+            Assert.IsNotNull(sorter);
+            GameDriver.Require("Sortierer:5050").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(SorterMode.Share, SorterRules.Mode(sorter.Config, 0));
+            Assert.AreEqual(SorterMode.Share, SorterRules.Mode(sorter.Config, 1));
+            Assert.AreEqual(SorterMode.Off, SorterRules.Mode(sorter.Config, 2));
+            GameDriver.Require("SorterMode:2").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(SorterMode.Filter, SorterRules.Mode(sorter.Config, 2), "the mode button cycles off → filter");
+            yield return GameDriver.Evidence("Geb02_Sortierregeln");
+            yield return game.Press(Key.Escape);
+            Assert.AreEqual(FieldMenu.Closed, game.Miner.Menu);
         }
 
         [UnityTest]

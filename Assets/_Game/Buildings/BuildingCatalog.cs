@@ -28,7 +28,13 @@ namespace PlanetHarvest.Buildings
         /// <summary>Large pump with a long suction pipe.</summary>
         SuctionTower = 11,
         /// <summary>Water store between pumps and beam chains.</summary>
-        BallTank = 12
+        BallTank = 12,
+        /// <summary>Joins up to four chains into one (ENTSCHEIDUNGEN.md #238).</summary>
+        Merger = 13,
+        /// <summary>Drone sender: takes chains and sends by courier drones to a receiver (ENTSCHEIDUNGEN.md #240).</summary>
+        DroneSender = 14,
+        /// <summary>Drone receiver: hands out what courier drones bring, like a store (#240).</summary>
+        DroneReceiver = 15
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -187,6 +193,7 @@ namespace PlanetHarvest.Buildings
         public const int Unlimited = int.MaxValue;
         public const int MastLimit = 64;
         public const int SorterLimit = 5;
+        public const int MergerLimit = 12;
         public const int HangarLimit = 2;
         public const int GiantLimit = 6;
         /// <summary>Assumptions (not fixed by the plan): see the report of the building logic wave.</summary>
@@ -203,7 +210,7 @@ namespace PlanetHarvest.Buildings
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
         private static readonly string[] upgradeLines =
-            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank" };
+            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
 
         static BuildingCatalog()
         {
@@ -242,12 +249,22 @@ namespace PlanetHarvest.Buildings
                     20, 2f, 12, new[] { 12000, 45000 }, new[] { 9, 12 }, new[] { 120, 200 }),
                 Grid("balltank", BuildingKind.BallTank, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 6, new[] { 200, 1500 }, new[] { 2, 6 }, new[] { 500, 2500 }),
+                // Water line (#239): a suction mast starts a chain that carries water only; its masts are the tractor masts.
+                Device("waterbeam", BuildingCategory.Resources, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
+                    new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
                 // The area sweeper places with its own 3 × 3 m body (PlaceableKind.Sweeper).
                 new BuildingEntry("sweeper", BuildingKind.None, BuildingCategory.Robots, BuildingPlacement.Device,
                     Vector2Int.zero, new Vector2(3, 3), Vector2Int.zero, null, PlaceableKind.Sweeper, GroundLoss.Floats, true,
                     new[] { 600 }, new[] { 5 }),
                 Grid("sorter", BuildingKind.Sorter, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 4, new[] { 600 }, new[] { 3 }, new[] { SorterRules.StorageCubicMetres }),
+                Grid("merger", BuildingKind.Merger, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
+                    22, 1.6f, 4, new[] { 300, 1800 }, new[] { 3, 7 }, MergerRules.StorageCubicMetres),
+                // Drone stations (#240): beside the hangar, 3 × 3 cells with a landing pad on the roof.
+                Grid("dronesender", BuildingKind.DroneSender, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
+                    20, 1.6f, 8, new[] { 1500, 6000, 18000 }, new[] { 5, 8, 11 }, CourierRules.SenderStorage),
+                Grid("dronereceiver", BuildingKind.DroneReceiver, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
+                    20, 1.6f, 8, new[] { 1000, 4000, 12000 }, new[] { 5, 8, 11 }, CourierRules.ReceiverStorage),
                 Device("giant", BuildingCategory.Robots, new Vector2(7, 7), PlaceableKind.GiantRobot, GroundLoss.Floats,
                     new[] { 1200 }, new[] { 6 }),
                 Grid("hangar", BuildingKind.Hangar, BuildingCategory.Base, new Vector2Int(3, 3), Vector2Int.zero,
@@ -320,7 +337,8 @@ namespace PlanetHarvest.Buildings
             if (entry == null) return 0;
             switch (entry.Id)
             {
-                case "hopper": return Unlimited;
+                case "hopper":
+                case "waterbeam": return Unlimited;
                 case "mast":
                 case "hovernode": return MastLimit;
                 case "workshop": return WorkshopLimit;
@@ -336,6 +354,9 @@ namespace PlanetHarvest.Buildings
                 case "balltank": return PumpRules.BallTankLimit;
                 case "sweeper": return DepotRules.Limit(DepotRobot.Sweeper, depotLevel);
                 case "sorter": return SorterLimit;
+                case "merger": return MergerLimit;
+                case "dronesender": return CourierRules.SenderLimit;
+                case "dronereceiver": return CourierRules.ReceiverLimit;
                 case "giant": return DepotRules.Limit(DepotRobot.Giant, depotLevel);
                 case "hangar": return HangarLimit;
                 case "elevatorBase": return 1;

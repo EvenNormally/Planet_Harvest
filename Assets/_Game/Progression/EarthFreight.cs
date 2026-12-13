@@ -223,6 +223,17 @@ namespace PlanetHarvest.Progression
             LastArrival = (state.lastMaterial, state.lastVolume, state.lastCredits);
             Unlocks.Restore(state.unlocked);
             Unlocks.Refresh(Contracts.Completed);
+            // Saves before version 24 kept water in a container: it goes up now (#239). A cabin already under way lands normally.
+            for (int i = 0; i < bins.Length; i++)
+            {
+                var material = Program.Materials[i].Id;
+                if (!IsDirect(material)) continue;
+                queue.Remove(material);
+                long waiting = bins[i].Amount;
+                if (waiting <= 0) continue;
+                bins[i].Empty();
+                DeliverDirect(material, waiting);
+            }
             Revision++;
         }
 
@@ -260,12 +271,28 @@ namespace PlanetHarvest.Progression
         public long Load(HarvestInventory pack, MaterialId type) => Load(pack, type, long.MaxValue);
 
         /// <summary>
+        /// Materials that go straight up without a container (#239): water. The elevator has one water connection and no
+        /// water container on the platform; whatever arrives there counts at once like a cabin arrival.
+        /// </summary>
+        public static bool IsDirect(MaterialId material) => material == MaterialId.Water;
+
+        /// <summary>
         /// Loads up to <paramref name="limit"/> of one material into its container (E at a container, beam intake).
         /// A container that runs full queues itself when auto shipping is on.
         /// </summary>
         public long Load(HarvestInventory pack, MaterialId type, long limit)
         {
             var bin = Container(type);
+            if (IsDirect(type))
+            {
+                // Through the (always empty) container straight into the delivery: no cm³ is booked twice.
+                long direct = pack.TransferTo(bin, type, limit);
+                if (direct <= 0) return 0;
+                bin.Empty();
+                Unlocks.Unlock(type);
+                DeliverDirect(type, direct);
+                return direct;
+            }
             long moved = pack.TransferTo(bin, type, limit);
             if (moved > 0)
             {

@@ -255,3 +255,20 @@ aus den Aktdaten von `CampaignModel.CoastWorld` (Ketten, Maschinen) und den Form
   (`-ph-benchmark-industrie`, `Core/IndustryScenario.cs`) gibt den Status der Roboter aus, misst aber keine Rohleistung.
 - Die Tabellen dieses Dokuments sind von Hand gerechnet; die zugehörigen EditMode-Tests (`LogisticsBalanceTests`,
   `BeamTierTests`, `AcceptanceEditTests.T05`) liefen am 04.12.2026 grün.
+
+## 12. Verknüpfte Logistik (12.12.2026, Spielstand v24)
+
+Werte aus dem Code (`MergerRules`, `SorterRules`, `CourierRules`, `BuildingCatalog`, `RobotBox`); Begründung je Zeile.
+
+| Element | Werte | Begründung |
+| --- | --- | --- |
+| Kette | bis 8 Quellen, genau 1 Ziel | 8 reicht für einen Robotergürtel mit Lagern; ein Ziel hält Rückstau und Anzeige eindeutig. Vereinen nur per Zusammenführer, Aufteilen nur per Sortierer (Nutzerwunsch). |
+| Roboterkiste | Größe = bisheriger Robotertrichter, Reichweite zur Kette 12 m, höchstens 24 m neben der Zone | Kein neuer Speicher, also keine neue Bilanzzeile; 12 m wie Pufferlager. |
+| Zusammenführer | 2 × 2 Zellen, Lager 40 / 160 m³, 300 / 1 800 Credits, ab Auftrag 3 / 7, Limit 12, bis 4 Eingänge | Kleiner Puffer: er soll vereinen, nicht lagern. 4 Eingänge = eine Seite je Richtung. |
+| Sortierer | 1 Eingang, 3 Auslässe A/B/C, Anteile in 2-m³-Schritten, Wartemenge 200 m³ | Drei Auslässe decken „Filter / Rest / Überlauf“ und 50/50-Teilungen ab; ein Auslass, der 1,5 s nicht fragt, zählt nicht mit, damit ein voller Ausgang nicht alles stoppt. |
+| Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Bei 22 m/s und 2 s Andocken braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
+| Drohnenempfänger | 3 × 3 Zellen, Lager 120 / 400 / 800 m³, 1 000 / 4 000 / 12 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Größer als der Sender, damit Ankünfte bei kurzem Rückstau der abgehenden Kette nicht warten. |
+| Wasserstrahl | Stufen, Preise und Lizenz der Traktorstrahlen; Pumpe/Tank → Saugmast 12 m, Schwimmpumpe 64 m | Keine zweite Lizenzleiter; 64 m wie die frühere Schwimmpumpen-Übergabe. |
+| Wasseranschluss | 1 je Lift, sofort geliefert, kein Container | Nutzerwunsch („geht sofort weg“). |
+
+Nicht gemessen: echter Durchsatz der Kurierdrohnen im Spiel und Bildrate mit vielen Drohnen (Industriehof-Sonde).

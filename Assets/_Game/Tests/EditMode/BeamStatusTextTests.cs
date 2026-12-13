@@ -160,8 +160,9 @@ namespace PlanetHarvest.Tests
         public void FleetLineCountsRobotsWithoutTakerOnlyWhenThereAreAny()
         {
             string calm = MachineStatusText.Fleet("Großroboter", 3, 2, 1, 0, 40);
-            Assert.AreEqual("Großroboter 3: 2 graben, 1 voll · 40 m³ in Trichtern", calm);
-            Assert.AreEqual(calm + " · 1 ohne Abnehmer", MachineStatusText.Fleet("Großroboter", 3, 2, 1, 1, 40));
+            Assert.AreEqual("Großroboter 3: 2 graben, 1 voll · 40 m³ in Kisten", calm);
+            // Robots load only into their box (#237): "no taker" now means a box no linked chain draws from.
+            Assert.AreEqual(calm + " · 1 mit unverknüpfter Kiste", MachineStatusText.Fleet("Großroboter", 3, 2, 1, 1, 40));
         }
 
         [Test]

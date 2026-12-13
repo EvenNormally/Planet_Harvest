@@ -686,7 +686,9 @@ def kit_corner():
     return done(m)
 
 
-MODELS = [workshop, survey, buffer_store, teleporter, depot, pump_hub, sorter, hangar, sweeper,
+# The sorter (Building_Sorter) now comes from Tools/Blender/logistics/l02_sortierer.py (outlets A/B/C, ENTSCHEIDUNGEN.md #238);
+# sorter() above stays for reference but is no longer exported here, so this kit never overwrites it.
+MODELS = [workshop, survey, buffer_store, teleporter, depot, pump_hub, hangar, sweeper,
           kit_floor, kit_platform, kit_stairs, kit_ramp, kit_wall, kit_doorframe, kit_railing, kit_corner]
 
 

@@ -140,7 +140,7 @@ namespace PlanetHarvest.Buildings
             LabelIntake = "fact.intake", LabelExit = "fact.exit", LabelBay = "fact.bay", LabelArea = "fact.area",
             LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
-            LabelCoupling = "fact.coupling", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
+            LabelLoad = "fact.load", LabelCoupling = "fact.coupling", LabelOutlets = "fact.outlets", LabelInputs = "fact.inputs", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
             LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
 
         /// <summary>Upgrade line of the beam licence (<see cref="BuildingCatalog.UpgradeLines"/>).</summary>
@@ -223,6 +223,7 @@ namespace PlanetHarvest.Buildings
             switch (id)
             {
                 case "hopper":
+                case "waterbeam":
                     Put(into, ref n, FactKind.Rate, BeamRate(c, tier), 0, UnitRate, LabelRate);
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
                     Put(into, ref n, FactKind.Capacity, BeamHopper(c, tier), 0, UnitCubicMetre, LabelHopper);
@@ -284,7 +285,7 @@ namespace PlanetHarvest.Buildings
                 case "balltank":
                     Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
                     PutSize(into, ref n, entry);
-                    Put(into, ref n, FactKind.Range, PumpRules.HandoverRange, 0, UnitMetre, LabelRange);
+                    Put(into, ref n, FactKind.Count, PumpRules.TankInputs, 0, UnitCount, LabelInputs);
                     break;
                 case "pumphub":
                     Put(into, ref n, FactKind.Rate, PumpRate(c, 0), 0, UnitRate, LabelRate);
@@ -292,9 +293,23 @@ namespace PlanetHarvest.Buildings
                     break;
                 case "sorter":
                     PutSize(into, ref n, entry);
-                    Put(into, ref n, FactKind.Range, c.Beam != null ? BeamTiers.PortRange(c.Beam, tier) : SorterRules.CouplingRange, 0,
-                        UnitMetre, LabelCoupling);
+                    Put(into, ref n, FactKind.Count, SorterRules.Outlets, 0, UnitCount, LabelOutlets);
                     Put(into, ref n, FactKind.Capacity, SorterRules.BufferCubicMetres, 0, UnitCubicMetre, LabelWaiting);
+                    break;
+                case "dronesender":
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Count, CourierRules.DronesOf(0), 0, UnitCount, LabelDrones);
+                    Put(into, ref n, FactKind.Capacity, CourierRules.LoadOf(0), 0, UnitCubicMetre, LabelLoad);
+                    Put(into, ref n, FactKind.Speed, CourierRules.Speed, 0, UnitSpeed, LabelSpeed);
+                    break;
+                case "dronereceiver":
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    break;
+                case "merger":
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Count, MergerRules.MaxInputs, 0, UnitCount, LabelInputs);
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
                     break;
                 case "hangar":
                 {
@@ -336,7 +351,7 @@ namespace PlanetHarvest.Buildings
             if (into == null || into.Length == 0 || level < 0 || string.IsNullOrEmpty(entryId)) return 0;
             int n = 0;
             int next = level + 1;
-            if (entryId == BeamLine || entryId == "hopper" || entryId == "mast")
+            if (entryId == BeamLine || entryId == "hopper" || entryId == "waterbeam" || entryId == "mast")
             {
                 if (next > BeamTiers.Highest) return 0;
                 Change(into, ref n, FactKind.Rate, BeamRate(context, level), BeamRate(context, next), UnitRate, LabelRate);
@@ -374,7 +389,13 @@ namespace PlanetHarvest.Buildings
                     Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelTank);
                     break;
+                case BuildingKind.DroneSender:
+                    Change(into, ref n, FactKind.Count, CourierRules.DronesOf(level), CourierRules.DronesOf(next), UnitCount, LabelDrones);
+                    Change(into, ref n, FactKind.Capacity, CourierRules.LoadOf(level), CourierRules.LoadOf(next), UnitCubicMetre, LabelLoad);
+                    break;
+                case BuildingKind.Merger:
                 case BuildingKind.BallTank:
+                case BuildingKind.DroneReceiver:
                     Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelCapacity);
                     break;

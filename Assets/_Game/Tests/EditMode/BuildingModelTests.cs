@@ -72,7 +72,8 @@ namespace PlanetHarvest.Tests
                 if (kind == BuildingKind.None) continue;
                 string name = BuildingModels.ModelName(kind);
                 Assert.NotNull(name, kind.ToString());
-                Assert.NotNull(library.Buildings.Find(name), name);
+                // A kind still waiting for its Blender model must really lack it (its primitives are checked below).
+                Assert.AreEqual(!BuildingModels.AwaitsModel(kind), library.Buildings.Find(name) != null, name);
 
                 var root = BuildingModels.Build(kind, 0, host.transform, Finish(), library, "Test.", true, out BuildingPoints points);
                 Vector2 size = BuildingModels.Size(kind);
@@ -85,7 +86,8 @@ namespace PlanetHarvest.Tests
                 Assert.LessOrEqual(bounds.max.y, BuildingModels.BodyHeight(kind) + Margin, kind + " is as tall as the rules assume");
                 Assert.Greater(bounds.max.y, 2.5f, kind + " is a building, not a prop");
 
-                Assert.IsTrue(points.OwnColliders, kind + " brings its colliders");
+                // Primitives get the box collider of the registry; Blender models bring their own.
+                Assert.AreEqual(!BuildingModels.AwaitsModel(kind), points.OwnColliders, kind + " brings its colliders");
                 Assert.NotNull(points.Lamp, kind + " status lamp");
                 Assert.NotNull(points.Console, kind + " console");
                 Assert.AreEqual("Test." + BuildingModels.ConsoleName, points.Console.name);
@@ -97,11 +99,14 @@ namespace PlanetHarvest.Tests
                     }
                 Assert.AreEqual(kind == BuildingKind.Workshop, points.Exit != null, kind + " exit");
                 Assert.AreEqual(kind == BuildingKind.Workshop, points.Bay != null, kind + " bay");
-                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.BallTank, points.PortIn != null,
-                    kind + " inlet");
-                Assert.AreEqual(kind == BuildingKind.Buffer || PumpRules.HoldsWater(kind), points.PortOut != null, kind + " outlet");
+                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
+                    kind == BuildingKind.DroneSender, points.PortIn != null, kind + " inlet");
+                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || PumpRules.HoldsWater(kind) ||
+                    kind == BuildingKind.DroneReceiver, points.PortOut != null, kind + " outlet");
+                Assert.AreEqual(kind == BuildingKind.Sorter, points.PortOutB != null && points.PortOutC != null, kind + " outlets B and C (#238)");
                 Assert.AreEqual(kind == BuildingKind.Teleporter, points.Arrival != null, kind + " arrival");
-                Assert.AreEqual(kind == BuildingKind.Hangar, points.Launch != null, kind + " launch");
+                Assert.AreEqual(kind == BuildingKind.Hangar || kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver,
+                    points.Launch != null, kind + " launch");
                 Object.DestroyImmediate(root.gameObject);
             }
         }

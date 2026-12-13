@@ -315,13 +315,19 @@ namespace PlanetHarvest.Tests
             works.Draw(0, long.MaxValue / 4);
             Assert.AreEqual(PumpStatus.Empty, PumpRules.StatusOf(pump, works, spot));
 
-            // Ball tank: takes a pump's tank, gives to the backpack, takes backpack water when it is empty.
+            // Ball tank: takes a water line (#239), gives to the backpack, takes backpack water when it is empty.
             int tankId = shore.Place(BuildingKind.BallTank, BuildingFixture.OnSphere(-10), out var tankCheck);
             Assert.Greater(tankId, 0, tankCheck.Reason);
             var tank = shore.Ledger.Find(tankId);
+            var endpoint = new BuildingEndpoint(shore.Ledger, tankId, BuildingFixture.Wallet(0, 0));
+            Assert.IsTrue(endpoint.Water && endpoint.Takes(MaterialId.Water));
+            Assert.IsFalse(endpoint.Takes(MaterialId.Soil), "a ball tank takes water only");
+            Assert.AreEqual(PumpRules.TankInputs, endpoint.MaxInputs);
             pump.Content.TryAdd(MaterialId.Water, 6 * Unit);
-            Assert.AreEqual(6 * Unit, PumpRules.Handover(pump.Content, tank.Content));
+            Assert.AreEqual(6 * Unit, endpoint.Accept(pump.Content, MaterialId.Water, 6 * Unit));
             Assert.AreEqual(0, pump.Content.Amount);
+            Assert.AreEqual(0, new WaterSource(shore.Ledger, id).Supply(new HarvestInventory(Unit), MaterialId.Water, Unit), "nothing left");
+            Assert.IsTrue(new WaterSource(shore.Ledger, id).Water, "pumps feed water lines");
             var empty = new HarvestInventory(4 * Unit);
             Assert.AreEqual(4 * Unit, PumpRules.Use(tank, empty));
             tank.Content.TransferTo(store, MaterialId.Water);
@@ -433,7 +439,7 @@ namespace PlanetHarvest.Tests
             long before = state.Booked(MaterialId.Water);
             state.Upgrade(TestFreight.Act1());
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(23, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats)");
+            Assert.AreEqual(24, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics)");
             Assert.IsNull(state.water);
             Assert.AreEqual(13 * Unit, WaterWorks.Drawn(state.waterWorks));
             Assert.AreEqual(before, 13 * Unit, "the old tank was never a booked line of its own here");
