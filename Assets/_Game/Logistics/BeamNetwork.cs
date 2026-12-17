@@ -177,10 +177,13 @@ namespace PlanetHarvest.Logistics
         internal int CheckedTerrain = -1;
         internal Transform Root, LinkBeam;
         internal readonly List<Transform> NodeRoots = new List<Transform>(), Beams = new List<Transform>(),
-            Rings = new List<Transform>(), Cores = new List<Transform>(), Lumps = new List<Transform>();
-        // Per packet cube: its renderer and the material it shows now (-1 = not set yet), so a frame only moves it.
-        internal readonly List<Renderer> LumpRenderers = new List<Renderer>();
-        internal readonly List<int> LumpShown = new List<int>();
+            Rings = new List<Transform>(), Cores = new List<Transform>();
+        // Per beam: its renderer and the look it shows now (-1 = not set yet), so a frame without a change only moves it.
+        internal readonly List<Renderer> BeamRenderers = new List<Renderer>();
+        internal readonly List<int> BeamShown = new List<int>();
+        /// <summary>Last material handed to the target, and until when its stream into the target is shown (#247).</summary>
+        internal MaterialId HandedOver;
+        internal float StreamUntil;
         internal Renderer Status;
         internal TextMeshPro Label;
         internal int LabelPort = -2, LabelLanguage = -1;
@@ -374,6 +377,8 @@ namespace PlanetHarvest.Logistics
             Settings = settings ? settings : throw new MissingReferenceException("Traktorstrahl-Einstellungen fehlen.");
             emptyChain = new BeamChain(settings.HopperCubicMetres, settings.SlotsPerSegment, settings.StepSeconds);
             finish = FieldProps.Finish();
+            beamFinish = new Material(Resources.Load<Shader>("TractorBeam")) { name = "Traktorstrahl (Laufzeit)" };
+            cargo = new BeamCargoRenderer(models, planet.transform.position, planet.Earth != null ? planet.Earth.Radius : 200);
             tint = new MaterialPropertyBlock();
         }
 
@@ -2228,6 +2233,7 @@ namespace PlanetHarvest.Logistics
                 if (line.GeometryDirty) UpdateGeometry(line);
                 Render(line);
             }
+            cargo?.Flush();
             UpdatePorts();
         }
 
@@ -2257,9 +2263,8 @@ namespace PlanetHarvest.Logistics
             line.Rings.Clear();
             line.Cores.Clear();
             line.Beams.Clear();
-            line.Lumps.Clear();
-            line.LumpRenderers.Clear();
-            line.LumpShown.Clear();
+            line.BeamRenderers.Clear();
+            line.BeamShown.Clear();
             line.Status = null;
             line.Label = null;
             line.LinkBeam = null;
@@ -2313,7 +2318,7 @@ namespace PlanetHarvest.Logistics
                     continue;
                 }
                 var beam = Beam(line.Root, $"Strahl {i}", Orb(line, i - 1), Orb(line, i), line.Water);
-                line.Beams.Add(beam);
+                AddBeam(line, beam);
                 if (model) continue;
                 FieldProps.Part(root, "Fuß", PrimitiveType.Cylinder, Vector3.up * .1f, new Vector3(.7f, .1f, .7f), MastColor, finish);
                 FieldProps.Part(root, "Mast", PrimitiveType.Cylinder, Vector3.up * 1.5f, new Vector3(.16f, 1.5f, .16f), MastColor, finish);
@@ -2323,7 +2328,7 @@ namespace PlanetHarvest.Logistics
             if (line.MastCount > 0 && line.HasTarget)
             {
                 line.LinkBeam = Beam(line.Root, "Port-Einspeisung", Orb(line, line.MastCount), TargetPoint(line), line.Water);
-                line.Beams.Add(line.LinkBeam);
+                AddBeam(line, line.LinkBeam);
             }
             // Feed beams (#233): one thin mint beam from every linked source's outlet to the hopper.
             line.FeedBeams.Clear();
@@ -2334,7 +2339,7 @@ namespace PlanetHarvest.Logistics
             {
                 var source = FindSource(line.Feeders[f]);
                 var feed = FieldProps.Part(line.Root, $"Zuleitung {line.Feeders[f]}", PrimitiveType.Cylinder, Vector3.zero, Vector3.one,
-                    Mint, finish).transform;
+                    Mint, beamFinish).transform;
                 if (source != null) SetSpan(feed, source.OutletPosition, Orb(line, 0), FeedWidth);
                 feed.gameObject.SetActive(false);
                 line.FeedBeams.Add(feed);
@@ -2344,11 +2349,19 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        private const float FeedWidth = .045f;
+        private const float FeedWidth = .42f, BeamWidth = .78f, WaterWidth = .95f;
+
+        private static void AddBeam(BeamLine line, Transform beam)
+        {
+            line.Beams.Add(beam);
+            line.BeamRenderers.Add(beam.GetComponent<Renderer>());
+            line.BeamShown.Add(-1);
+        }
 
         private Transform Beam(Transform parent, string label, Vector3 from, Vector3 to, bool water = false)
         {
-            var beam = FieldProps.Part(parent, label, PrimitiveType.Cylinder, Vector3.zero, Vector3.one, water ? WaterBlue : Violet, finish).transform;
+            var beam = FieldProps.Part(parent, label, PrimitiveType.Cylinder, Vector3.zero, Vector3.one, water ? WaterBlue : Violet, beamFinish).transform;
+            beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             SetSpan(beam, from, to);
             return beam;
         }
@@ -2364,7 +2377,7 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        private static void SetSpan(Transform beam, Vector3 from, Vector3 to, float width = .07f)
+        private static void SetSpan(Transform beam, Vector3 from, Vector3 to, float width = BeamWidth)
         {
             beam.position = (from + to) * .5f;
             beam.rotation = Quaternion.FromToRotation(Vector3.up, to - from);
@@ -2393,12 +2406,175 @@ namespace PlanetHarvest.Logistics
                 if (changed)
                 {
                     line.FeedShown[f] = (int)state;
-                    tint.SetColor(TintId, LinkColor(state, line.Water));
-                    line.FeedRenderers[f].SetPropertyBlock(tint);
+                    bool flows = state == BeamLinkState.Flowing, idle = state == BeamLinkState.Empty;
+                    SetLook(line.FeedRenderers[f], LinkColor(state, line.Water), flows ? FlowSpeed : 0, flows ? 1 : idle ? .4f : .8f,
+                        flows || idle ? 0 : 1);
                 }
                 Vector3 to = Orb(line, 0);
                 if (changed || (beam.position - (source.OutletPosition + to) * .5f).sqrMagnitude > 1e-4f)
                     SetSpan(beam, source.OutletPosition, to, state == BeamLinkState.Flowing ? FeedWidth : FeedWidth * .6f);
+            }
+        }
+
+        // ------------------------------------------------------------------ cargo in the beam (#247)
+
+        private static readonly int FlowId = Shader.PropertyToID("_Flow"), PowerId = Shader.PropertyToID("_Power"), PulseId = Shader.PropertyToID("_Pulse");
+        private const float FlowSpeed = 4.5f, OrbitRange = 90, CargoRange = 420;
+        private BeamCargoRenderer cargo;
+        private Material beamFinish;
+        /// <summary>Pieces of cargo drawn in the last frame (tests, measurements).</summary>
+        public int CargoShown => cargo != null ? cargo.Shown : 0;
+
+        private void SetLook(Renderer beam, Color colour, float flow, float power, float pulse)
+        {
+            tint.SetColor(TintId, colour);
+            tint.SetFloat(FlowId, flow);
+            tint.SetFloat(PowerId, power);
+            tint.SetFloat(PulseId, pulse);
+            beam.SetPropertyBlock(tint);
+            tint.Clear();
+        }
+
+        private Color CargoColour(MaterialId material)
+        {
+            var program = elevator.Freight.Program;
+            return program.Contains(material) ? (Color)program.Material(material).ContainerColor : Color.gray;
+        }
+
+        /// <summary>Material of the packet nearest to the end of a section, or None.</summary>
+        private static MaterialId Carried(BeamChain chain, int segment)
+        {
+            for (int i = (segment + 1) * chain.SlotsPerSegment - 1; i >= segment * chain.SlotsPerSegment; i--)
+                if (i < chain.SlotCount && chain.Slot(i) != MaterialId.None) return chain.Slot(i);
+            return MaterialId.None;
+        }
+
+        /// <summary>
+        /// Look of every beam: cargo colour with running strands while something flows, faint and still when empty, amber and
+        /// breathing when it is jammed. Property blocks are only written when the look changes.
+        /// </summary>
+        private void RenderLooks(BeamLine line, bool connected, bool broken)
+        {
+            var chain = line.Chain;
+            bool jammed = chain.LumpCount > 0 && (chain.Blocked || broken || !connected);
+            for (int k = 0; k < line.Beams.Count; k++)
+            {
+                bool link = line.Beams[k] == line.LinkBeam;
+                var material = link ? Time.time < line.StreamUntil ? line.HandedOver : MaterialId.None : Carried(chain, k);
+                int look = (int)material * 2 + (jammed ? 1 : 0);
+                if (line.BeamShown[k] == look) continue;
+                line.BeamShown[k] = look;
+                Color own = line.Water ? WaterBlue : Violet;
+                bool flows = material != MaterialId.None && !jammed;
+                SetLook(line.BeamRenderers[k], jammed ? Amber : flows ? Color.Lerp(own, CargoColour(material), .6f) : own,
+                    flows ? FlowSpeed : 0, jammed ? .9f : flows ? 1.1f : .45f, jammed ? 1 : 0);
+            }
+        }
+
+        /// <summary>How close a moving packet is to a node (0–1): its core flares when cargo passes.</summary>
+        private static float Flash(BeamLine line, int node)
+        {
+            var chain = line.Chain;
+            int before = node * chain.SlotsPerSegment - 1;
+            if (before < 0 || before >= chain.SlotCount || !chain.MovedIn(before) || chain.Slot(before) == MaterialId.None) return 0;
+            float t = chain.StepProgress;
+            return t < .6f ? 0 : 1 - Mathf.Abs(t - .85f) / .25f;
+        }
+
+        /// <summary>
+        /// The packets as real pieces of their material: drawn in at the hopper, circling around the beam, pulled together at
+        /// every mast and sucked into the target. Sources that deliver send pieces to the hopper, too.
+        /// </summary>
+        private void RenderCargo(BeamLine line, bool connected)
+        {
+            if (cargo == null) return;
+            var chain = line.Chain;
+            float now = Time.time;
+            // What left the last slot goes on into the target for a moment.
+            int last = line.MastCount * chain.SlotsPerSegment - 1;
+            if (last >= 0 && last < chain.SlotCount && connected && chain.Slot(last) != MaterialId.None)
+            {
+                line.HandedOver = chain.Slot(last);
+                if (!chain.Blocked) line.StreamUntil = now + 1.2f;
+            }
+            Vector3 eye = viewer ? viewer.position : Orb(line, 0);
+            float t = Mathf.SmoothStep(0, 1, chain.StepProgress);
+            for (int segment = 0; segment < line.MastCount; segment++)
+            {
+                if (Carried(chain, segment) == MaterialId.None) continue;
+                Vector3 from = Orb(line, segment), to = Orb(line, segment + 1);
+                float length = Vector3.Distance(from, to), away = Vector3.Distance(eye, (from + to) * .5f) - length * .5f;
+                if (away > CargoRange || length < .01f) continue;
+                Vector3 axis = (to - from) / length;
+                Frame(axis, from, out var side, out var over);
+                for (int s = 0; s < chain.SlotsPerSegment; s++)
+                {
+                    int i = segment * chain.SlotsPerSegment + s;
+                    if (i >= chain.SlotCount) break;
+                    var material = chain.Slot(i);
+                    if (material == MaterialId.None) continue;
+                    float slot = i + 1 - (chain.MovedIn(i) ? 1 - t : 0);
+                    // A packet that just changed the section still flies the last part of the one before.
+                    Vector3 centre = SlotPosition(line, slot);
+                    float gap = Mathf.Abs(slot / chain.SlotsPerSegment - Mathf.Round(slot / chain.SlotsPerSegment)) * length;
+                    float open = Mathf.SmoothStep(.15f, 1, gap / 1.4f), grown = Mathf.Clamp01(slot * 1.4f);
+                    int pieces = away > OrbitRange ? 1 : BeamCargoRenderer.Pieces(chain.SlotVolume(i));
+                    Ring(material, centre, side, over, pieces, open, grown, now, i);
+                }
+            }
+            if (connected && now < line.StreamUntil) Stream(line.HandedOver, Orb(line, line.MastCount), TargetPoint(line), eye, now, 2);
+            for (int f = 0; f < line.Feeders.Count && f < line.FeedStates.Count; f++)
+            {
+                if (line.FeedStates[f] != BeamLinkState.Flowing) continue;
+                var source = FindSource(line.Feeders[f]);
+                if (source != null) Stream(Feeding(line), source.OutletPosition, Orb(line, 0), eye, now, f + 3);
+            }
+        }
+
+        /// <summary>What the hopper holds most of, otherwise what its first section carries (picture of the feed streams).</summary>
+        private static MaterialId Feeding(BeamLine line)
+        {
+            if (line.Water) return MaterialId.Water;
+            var best = MaterialId.None;
+            long most = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                if (line.Chain.Hopper.AmountOf((MaterialId)m) > most) { most = line.Chain.Hopper.AmountOf((MaterialId)m); best = (MaterialId)m; }
+            return best != MaterialId.None ? best : line.MastCount > 0 ? Carried(line.Chain, 0) : MaterialId.None;
+        }
+
+        private void Frame(Vector3 axis, Vector3 at, out Vector3 side, out Vector3 over)
+        {
+            side = Vector3.Cross(axis, Up(at));
+            side = side.sqrMagnitude > 1e-4f ? side.normalized : Vector3.Cross(axis, planet.transform.right).normalized;
+            over = Vector3.Cross(side, axis);
+        }
+
+        private void Ring(MaterialId material, Vector3 centre, Vector3 side, Vector3 over, int pieces, float open, float grown, float now, int seed)
+        {
+            float radius = (pieces == 1 ? .1f : .2f + .035f * pieces) * open;
+            float size = (pieces == 1 ? 1.05f : .85f) * Mathf.Lerp(.25f, 1, grown) * Mathf.Lerp(.7f, 1, open);
+            for (int k = 0; k < pieces; k++)
+            {
+                float angle = now * 3.2f + seed * 1.3f + k * Mathf.PI * 2 / pieces;
+                Vector3 at = centre + (side * Mathf.Cos(angle) + over * Mathf.Sin(angle)) * radius;
+                cargo.Add(material, at, Quaternion.Euler(now * 70 + seed * 33 + k * 90, now * 55 + seed * 71, k * 47), size);
+            }
+        }
+
+        /// <summary>Pieces running from one point to another: they swell at the start and shrink into the target.</summary>
+        private void Stream(MaterialId material, Vector3 from, Vector3 to, Vector3 eye, float now, int seed)
+        {
+            float length = Vector3.Distance(from, to);
+            if (material == MaterialId.None || length < .05f || Vector3.Distance(eye, from) > OrbitRange + length) return;
+            int count = Mathf.Clamp(Mathf.CeilToInt(length / 1.8f), 1, 10);
+            Frame((to - from) / length, from, out var side, out var over);
+            for (int k = 0; k < count; k++)
+            {
+                float run = Mathf.Repeat(now * FlowSpeed / length + (float)k / count, 1);
+                float swell = Mathf.Clamp01(Mathf.Min(run, 1 - run) * length * 1.2f);
+                float angle = now * 4 + k * 2.1f + seed;
+                Vector3 at = Vector3.Lerp(from, to, run * run * (3 - 2 * run)) + (side * Mathf.Cos(angle) + over * Mathf.Sin(angle)) * (.14f * swell);
+                cargo.Add(material, at, Quaternion.Euler(now * 90 + k * 50, now * 60 + seed * 40, k * 70), .75f * swell);
             }
         }
 
@@ -2420,37 +2596,7 @@ namespace PlanetHarvest.Logistics
         private void Render(BeamLine line)
         {
             var chain = line.Chain;
-            int count = chain.SlotCount;
-            while (line.Lumps.Count < count)
-            {
-                var lump = FieldProps.Part(line.Root, "Materialklumpen", PrimitiveType.Cube, Vector3.zero, Vector3.one * .42f, Color.white, finish);
-                line.Lumps.Add(lump.transform);
-                line.LumpRenderers.Add(lump.GetComponent<Renderer>());
-                line.LumpShown.Add(-1);
-            }
-            float t = Mathf.SmoothStep(0, 1, chain.StepProgress);
             var program = elevator.Freight.Program;
-            for (int i = 0; i < line.Lumps.Count; i++)
-            {
-                var material = i < count ? chain.Slot(i) : MaterialId.None;
-                // Visibility and colour only change with the slot's material (QA-010: no engine calls for idle slots).
-                if (line.LumpShown[i] != (int)material)
-                {
-                    line.LumpShown[i] = (int)material;
-                    line.Lumps[i].gameObject.SetActive(material != MaterialId.None);
-                    if (material != MaterialId.None)
-                    {
-                        tint.SetColor(TintId, program.Contains(material) ? program.Material(material).ContainerColor : Color.gray);
-                        line.LumpRenderers[i].SetPropertyBlock(tint);
-                    }
-                }
-                if (material == MaterialId.None) continue;
-                float slot = i + 1 - (chain.MovedIn(i) ? 1 - t : 0);
-                Vector3 position = SlotPosition(line, slot);
-                float wobble = Mathf.Sin(Time.time * 5 + i * 1.7f);
-                line.Lumps[i].SetPositionAndRotation(position + Up(position) * (.08f * wobble),
-                    Quaternion.Euler(Time.time * 40 + i * 33, Time.time * 25 + i * 71, 0));
-            }
             bool connected = IsConnected(line);
             bool broken = chain.FirstClosedLink >= 0 && chain.FirstClosedLink < line.MastCount;
             if (line.Status)
@@ -2478,6 +2624,8 @@ namespace PlanetHarvest.Logistics
                 if (connected) SetSpan(line.LinkBeam, Orb(line, line.MastCount), TargetPoint(line));
             }
             RenderFeeds(line);
+            RenderLooks(line, connected, broken);
+            RenderCargo(line, connected);
             // A broken segment shows no beam (its packets hang frozen in the air).
             for (int k = 0; k < line.MastCount && k < line.Beams.Count && k < chain.NodeCount; k++)
             {
@@ -2489,11 +2637,11 @@ namespace PlanetHarvest.Logistics
             if (!NearViewer(line)) return;
             float time = Time.time;
             foreach (var ring in line.Rings) ring.Rotate(0, 90 * Time.deltaTime, 0, Space.Self);
-            for (int i = 0; i < line.Cores.Count; i++) line.Cores[i].localScale = Vector3.one * (1 + .12f * Mathf.Sin(time * 4 + i));
+            for (int i = 0; i < line.Cores.Count; i++) line.Cores[i].localScale = Vector3.one * (1 + .12f * Mathf.Sin(time * 4 + i) + .55f * Flash(line, i));
             for (int i = 0; i < line.Beams.Count; i++)
             {
                 var scale = line.Beams[i].localScale;
-                float width = .07f * (1 + .35f * Mathf.Sin(time * 9 + i * 1.3f));
+                float width = (line.Water ? WaterWidth : BeamWidth) * (1 + .08f * Mathf.Sin(time * 5 + i * 1.3f));
                 line.Beams[i].localScale = new Vector3(width, scale.y, width);
             }
         }
@@ -2602,6 +2750,8 @@ namespace PlanetHarvest.Logistics
         private void OnDestroy()
         {
             if (finish) Destroy(finish);
+            if (beamFinish) Destroy(beamFinish);
+            cargo?.Dispose();
         }
     }
 }

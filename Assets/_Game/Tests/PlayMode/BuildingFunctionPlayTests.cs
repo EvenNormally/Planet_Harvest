@@ -986,7 +986,13 @@ namespace PlanetHarvest.Tests
             long arrived = AtElevator(freight, material);
             yield return LoadHopper(game, line, ring);
             Assert.AreEqual(0, miner.Inventory.AmountOf(material), "E at the hopper takes the backpack's material");
-            for (float end = Time.time + 60; Time.time < end && AtElevator(freight, material) - arrived < 5 * Unit;) yield return new WaitForSeconds(.5f);
+            int pieces = 0;
+            for (float end = Time.time + 60; Time.time < end && AtElevator(freight, material) - arrived < 5 * Unit;)
+            {
+                yield return new WaitForSeconds(.5f);
+                pieces = Mathf.Max(pieces, beams.CargoShown);
+            }
+            Assert.Greater(pieces, 0, "the cargo is seen in the beam (#247)");
             Assert.AreEqual(5 * Unit, AtElevator(freight, material) - arrived, $"all five cubic metres of {material} reached port {port}");
             Assert.AreEqual(0, InChain(line, material), "nothing is left in the chain");
             var after = BalanceProbe.Take(game);

@@ -355,6 +355,9 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget` und Umhängen `TakeOver` (#204), `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
   `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
+  Darstellung (#247): `RenderLooks` stellt Breite, Farbe und Zustand je Strahl ein (Leerlauf, Fluss, Stau; Shader
+  `Resources/TractorBeam`), `RenderCargo` legt die Frachtstücke um den Strahl, `BeamCargoRenderer` zeichnet sie je Material
+  instanziert aus `ModelLibrary.ResourceMesh`. Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
 - **Roboter (`Machines/`, #201–#205):** Ein Robotertyp ist ein `RobotSpec` im `RobotCatalog`, alle drei nutzen dieselbe
   Klasse. Reine Logik:
   - `ZoneGrid`: planetenfestes Würfelkugel-Raster, `RobotZone` = Adresse (Fläche, Tiefenstufe, Größe, Lage). Jede Voxelzelle

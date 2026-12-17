@@ -140,6 +140,23 @@ namespace PlanetHarvest.Art
             return filter ? Merge(filter.sharedMesh, renderer.sharedMaterials) : null;
         }
 
+        /// <summary>
+        /// Mesh of a raw material for instanced drawing, where it sits in its model, and its material slots (one per
+        /// submesh; the resource meshes are not readable, so the submeshes stay as imported). Null when the model is missing.
+        /// </summary>
+        public Mesh ResourceMesh(MaterialId material, out Matrix4x4 local, out Material[] slots)
+        {
+            local = Matrix4x4.identity;
+            slots = null;
+            var prefab = Resource(material);
+            var renderer = prefab ? prefab.GetComponentInChildren<MeshRenderer>() : null;
+            var filter = renderer ? renderer.GetComponent<MeshFilter>() : null;
+            if (!filter) return null;
+            local = prefab.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+            slots = renderer.sharedMaterials;
+            return filter.sharedMesh;
+        }
+
         private Mesh Merge(Mesh source, Material[] slots)
         {
             if (!source || source.subMeshCount <= 1) return source;
