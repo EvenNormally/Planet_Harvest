@@ -121,7 +121,7 @@ namespace PlanetHarvest.Tests
 
             state.Upgrade(program);
 
-            Assert.AreEqual(23, state.version, "18 → 19 → 20 → 21 → 22 (water bodies) → 23 (crew seats)");
+            Assert.AreEqual(PlanetHarvest.Core.ExpeditionSnapshot.CurrentVersion, state.version, "every step up to the current version");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(0, state.migrationGrant, "the workshop grant belongs to version 17");
             Assert.AreEqual(0, state.migrationRefund);

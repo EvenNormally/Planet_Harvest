@@ -62,21 +62,21 @@ namespace PlanetHarvest.Tests
         [Test]
         public void RatesFollowKindLevelAndThePumpHub()
         {
-            Assert.AreEqual(40, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0));
-            Assert.AreEqual(80, PumpRules.CubicMetresPerMinute(BuildingKind.FloatPump, 0));
-            Assert.AreEqual(160, PumpRules.CubicMetresPerMinute(BuildingKind.FloatPump, 1));
-            Assert.AreEqual(240, PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 0));
-            Assert.AreEqual(400, PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 1));
+            Assert.AreEqual(100, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0));
+            Assert.AreEqual(260, PumpRules.CubicMetresPerMinute(BuildingKind.FloatPump, 0));
+            Assert.AreEqual(520, PumpRules.CubicMetresPerMinute(BuildingKind.FloatPump, 1));
+            Assert.AreEqual(600, PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 0));
+            Assert.AreEqual(1000, PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 1));
             Assert.AreEqual(0, PumpRules.CubicMetresPerMinute(BuildingKind.BallTank, 0));
             Assert.AreEqual(0, PumpRules.CubicMetresPerMinute(BuildingKind.Buffer, 0));
-            // The hub: the shore pump's 40 → 60 → 100 m³/min of the former 1.5 → 1.0 → 0.6 s intervals.
+            // The hub: ×1.5 and ×2.5.
             Assert.AreEqual(1f, PumpHubRules.Factor(-1));
-            Assert.AreEqual(40f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, -1), 1e-3f);
-            Assert.AreEqual(60f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, 0), 1e-3f);
-            Assert.AreEqual(100f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, 1), 1e-3f);
-            Assert.AreEqual(100f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, 5), 1e-3f, "no level beyond 2");
-            Assert.AreEqual(1000f, PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 1, 1), 1e-3f);
-            Assert.AreEqual(40.0 * Unit / 60, PumpRules.Rate(BuildingKind.ShorePump, 0, -1), 1e-3);
+            Assert.AreEqual(100f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, -1), 1e-3f);
+            Assert.AreEqual(150f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, 0), 1e-3f);
+            Assert.AreEqual(250f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, 1), 1e-3f);
+            Assert.AreEqual(250f, PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0, 5), 1e-3f, "no level beyond 2");
+            Assert.AreEqual(2500f, PumpRules.CubicMetresPerMinute(BuildingKind.SuctionTower, 1, 1), 1e-3f);
+            Assert.AreEqual(100.0 * Unit / 60, PumpRules.Rate(BuildingKind.ShorePump, 0, -1), 1e-3);
 
             Assert.AreEqual(1, PumpRules.ShoreLimit(0));
             Assert.AreEqual(1, PumpRules.ShoreLimit(5));
@@ -95,8 +95,8 @@ namespace PlanetHarvest.Tests
             var tank = new HarvestInventory(3 * Unit, MaterialId.Water);
             double rate = PumpRules.Rate(BuildingKind.ShorePump, 0, -1), carry = 0;
             long moved = 0;
-            for (int i = 0; i < 60; i++) moved += PumpRules.Advance(works, 0, 0, tank, rate, .05f, ref carry);
-            // 3 s at 40 m³/min = 2 m³; the fraction of a cm³ waits in the carry.
+            for (int i = 0; i < 24; i++) moved += PumpRules.Advance(works, 0, 0, tank, rate, .05f, ref carry);
+            // 1.2 s at 100 m³/min = 2 m³; the fraction of a cm³ waits in the carry.
             Assert.AreEqual(2 * Unit, moved, 2);
             Assert.AreEqual(moved, tank.Amount);
             Assert.AreEqual(moved, works.Drawn(0));
@@ -405,7 +405,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void FullExpansionEmptiesTheSeaInOneToTwoHours()
+        public void FullExpansionEmptiesTheSeaInAboutHalfAnHour()
         {
             var water = AssetDatabase.LoadAssetAtPath<WaterSettings>("Assets/_Game/ScriptableObjects/WaterAndPump.asset");
             Assert.NotNull(water);
@@ -415,12 +415,13 @@ namespace PlanetHarvest.Tests
                 var entry = BuildingCatalog.Get(kind);
                 perMinute += BuildingCatalog.MaxLimit(entry) * PumpRules.CubicMetresPerMinute(kind, entry.Tiers - 1, 1);
             }
-            Assert.AreEqual(3600, perMinute, 1e-2f, "4 shore pumps, 3 floating pumps, 2 towers, hub level 2");
+            Assert.AreEqual(9900, perMinute, 1e-2f, "4 shore pumps, 3 floating pumps, 2 towers, hub level 2");
             float minutes = water.SeaCubicMetres / perMinute;
-            Assert.GreaterOrEqual(minutes, 60);
-            Assert.LessOrEqual(minutes, 120);
-            // The mountain lake with the first pump alone: ten minutes.
-            Assert.AreEqual(10, water.LakeCubicMetres / (float)PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0), 1e-3f);
+            Assert.GreaterOrEqual(minutes, 20);
+            Assert.LessOrEqual(minutes, 35);
+            Assert.GreaterOrEqual(BeamTiers.CubicMetresPerMinute(BeamTiers.MkIV, .5f, true), perMinute, "one Mk IV water line carries all of it");
+            // The mountain lake with the first pump alone: four minutes.
+            Assert.AreEqual(4, water.LakeCubicMetres / (float)PumpRules.CubicMetresPerMinute(BuildingKind.ShorePump, 0), 1e-3f);
         }
 
         [Test]
@@ -439,7 +440,7 @@ namespace PlanetHarvest.Tests
             long before = state.Booked(MaterialId.Water);
             state.Upgrade(TestFreight.Act1());
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
-            Assert.AreEqual(24, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics)");
+            Assert.AreEqual(25, ExpeditionSnapshot.CurrentVersion, "21 → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics) → 25 (water lines)");
             Assert.IsNull(state.water);
             Assert.AreEqual(13 * Unit, WaterWorks.Drawn(state.waterWorks));
             Assert.AreEqual(before, 13 * Unit, "the old tank was never a booked line of its own here");

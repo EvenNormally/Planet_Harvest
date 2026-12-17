@@ -36,8 +36,11 @@ namespace PlanetHarvest.Buildings
         public const int FloatPumpLimit = 3, SuctionTowerLimit = 2, BallTankLimit = 6;
         /// <summary>Water lines whose suction mast stands within this distance of a pump's or ball tank's outlet draw from it.</summary>
         public const float SupplyRange = 12;
-        /// <summary>The floating pump's outlet reaches this far (it lies out on the water, #239).</summary>
-        public const float FloatSupplyRange = 64;
+        /// <summary>
+        /// The floating pump's outlet reaches this far (it lies out on the water, #239). The deepest places of the sea that
+        /// are nearest to dry land lie about 61 m off the coast, so one hose reaches them with room to choose (#244).
+        /// </summary>
+        public const float FloatSupplyRange = 96;
         /// <summary>Water lines a ball tank takes at once (#239).</summary>
         public const int TankInputs = 4;
         /// <summary>A floating pump needs at least this much water under every corner when it is placed (metres).</summary>
@@ -45,7 +48,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>A floating pump lies this deep in the water (metres below the line).</summary>
         public const float FloatDraft = .35f;
 
-        private static readonly int[] ShoreRates = { 40 }, FloatRates = { 80, 160 }, TowerRates = { 240, 400 };
+        // Scaled so a medium expansion (2 shore pumps, 3 floating pumps level 1, pump hub level 2, one Mk II water line)
+        // empties the sea in about two hours (ENTSCHEIDUNGEN.md #244): the planet is the game, not the sea.
+        private static readonly int[] ShoreRates = { 100 }, FloatRates = { 260, 520 }, TowerRates = { 600, 1000 };
 
         /// <summary>Shore pump, floating pump or suction tower.</summary>
         public static bool IsPump(BuildingKind kind) =>

@@ -53,7 +53,7 @@ namespace PlanetHarvest.Buildings
     /// the host decides with the same rules. Every refusal names exactly one localization key and its argument
     /// (<see cref="LastReason"/>, <see cref="LastArgument"/>, and the message shown).
     /// </summary>
-    public sealed class BuildingRegistry : MonoBehaviour
+    public sealed class BuildingRegistry : MonoBehaviour, IBeamRoutes
     {
         /// <summary>Support checks per frame (plan §8).</summary>
         public const int SupportChecksPerFrame = 4;
@@ -228,7 +228,33 @@ namespace PlanetHarvest.Buildings
             bufferTakers = new BufferTakers(Ledger, Sites, Wallet.Program) { PlanetToWorld = PlanetToWorld };
             takers.Add(bufferTakers);
             planet.CellMined += OnCellMined;
+            if (miner.Beams) miner.Beams.Routes = this;
             Sync();
+        }
+
+        // IBeamRoutes: the courier routes count as connections when the links are checked for loops.
+        int IBeamRoutes.RouteCount => Ledger.Count;
+
+        void IBeamRoutes.Route(int index, out int from, out int to)
+        {
+            var building = Ledger[index];
+            bool sends = building.Kind == BuildingKind.DroneSender;
+            from = sends ? building.Id : 0;
+            to = sends ? CourierRules.Target(building.Config) : 0;
+        }
+
+        /// <summary>
+        /// A sorter's waiting material whose outlets all lack a chain, and the first such outlet (-1 = nothing is stuck).
+        /// </summary>
+        public int StuckOutlet(int id, out MaterialId material)
+        {
+            material = MaterialId.None;
+            var building = Ledger.Find(id);
+            if (building == null || building.Kind != BuildingKind.Sorter || !miner.Beams) return -1;
+            int linked = 0;
+            for (int o = 0; o < SorterRules.Outlets; o++)
+                if (miner.Beams.LinkCount(new BeamLinkRef(BeamDevice.Building, id, o)) > 0) linked |= 1 << o;
+            return SorterRules.Stuck(building.Config, building.Content, linked, out material);
         }
 
         private void OnDestroy()
@@ -606,6 +632,9 @@ namespace PlanetHarvest.Buildings
                 Vector2 size = BuildingModels.Size(view.Kind);
                 view.Target = FloatPosition(building, pose, levels) + pose.rotation * Vector3.forward * (size.y * .5f);
                 view.Root.position = view.Target;
+                // The outlet rides along: reach and beam follow the water line.
+                for (int s = 0; s < waterSources.Count; s++)
+                    if (waterSources[s].SourceId == view.Id) waterSources[s].OutletPosition = PointOrTop(view, view.Points.PortOut);
             }
         }
 
@@ -835,8 +864,15 @@ namespace PlanetHarvest.Buildings
             {
                 if (endpoints[i].Current != null) continue;
                 if (beams) beams.UnregisterEndpoint(endpoints[i]);
+                // Gone for good: the chains that delivered here lose their target and say so.
+                if (beams && !Guest) beams.ForgetEndpoint(endpoints[i].EndpointId);
                 endpoints.RemoveAt(i);
             }
+            // Saves from before this rule may still name a building that no longer exists.
+            if (beams && !Guest)
+                for (int l = 0; l < beams.Lines.Count; l++)
+                    if (beams.Lines[l].EndpointId > 0 && beams.FindEndpoint(beams.Lines[l].EndpointId) == null &&
+                        Ledger.Find(beams.Lines[l].EndpointId) == null) beams.ForgetEndpoint(beams.Lines[l].EndpointId);
             for (int i = sources.Count - 1; i >= 0; i--)
             {
                 if (sources[i].Current != null) continue;

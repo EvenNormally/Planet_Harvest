@@ -133,13 +133,12 @@ namespace PlanetHarvest.Tests
                 }
             };
             state.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(24, state.version);
             Assert.AreEqual(PlanetHarvest.Core.ExpeditionSnapshot.CurrentVersion, state.version);
             var line = state.logistics.lines[0];
             Assert.IsFalse(line.linked, "the chain links its sources in reach once loaded (BeamNetwork.AdoptLegacyFeeders)");
             Assert.AreEqual(3, line.port, "ports keep their numbers (the water port takes the water plot's index)");
             state.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(24, state.version, "upgrading twice is a no-op");
+            Assert.AreEqual(PlanetHarvest.Core.ExpeditionSnapshot.CurrentVersion, state.version, "upgrading twice is a no-op");
         }
     }
 }

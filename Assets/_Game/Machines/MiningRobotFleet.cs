@@ -457,7 +457,8 @@ namespace PlanetHarvest.Machines
                     if (robot.Id <= 0 || IdTaken(robot.Id, i)) { robot.Id = NextId(); changed = true; }
                     if (robot.Box == Vector3.zero) { robot.Box = BoxPoint(robot.Zone, robot.Stand); changed = true; }
                 }
-            for (int i = 0; i < count; i++) SyncBox(units[i]);
+            // A restored box brings its links with the saved chains: no proposal, an unlinked box stays unlinked.
+            for (int i = 0; i < count; i++) SyncBox(units[i], false);
             if (changed) Revision++;
         }
 
@@ -553,7 +554,7 @@ namespace PlanetHarvest.Machines
         private void Unload(Unit unit)
         {
             var robot = unit.Robot;
-            if (unit.Source != null) unit.Source.OutletPosition = OutletOf(robot);
+            if (unit.Source != null) unit.Source.OutletPosition = OutletOf(unit);
             drawing = unit.Source != null ? BeamNetwork.LinkOf(unit.Source) : default;
             var undrawn = !robot.Placed || robot.Hopper.Amount == 0 ? MaterialId.None : RobotBox.Undrawn(robot.Hopper, drawn);
             robot.NoteTakers(undrawn);
@@ -562,9 +563,11 @@ namespace PlanetHarvest.Machines
 
         private bool Drawn(MaterialId material) => beams != null && drawing.Valid && beams.Draws(in drawing, material);
 
-        /// <summary>World position of a robot's box outlet.</summary>
-        private Vector3 OutletOf(MiningRobot robot)
+        /// <summary>World position of a robot's box outlet: the spout with the lamp, where the beam leaves.</summary>
+        private Vector3 OutletOf(Unit unit)
         {
+            if (unit.Box) return unit.Box.TransformPoint(new Vector3(.32f, RobotBox.OutletHeight, -.32f) * RobotBox.Scale(Spec.Class));
+            var robot = unit.Robot;
             Vector3 up = robot.Box.normalized;
             return planet.transform.TransformPoint(robot.Box + up * RobotBox.OutletHeight * RobotBox.Scale(Spec.Class));
         }
@@ -580,8 +583,11 @@ namespace PlanetHarvest.Machines
 
         // ------------------------------------------------------------------ box scene objects
 
-        /// <summary>Creates, moves or removes the box of a unit to match its robot (id, place); registers its source.</summary>
-        private void SyncBox(Unit unit)
+        /// <summary>
+        /// Creates, moves or removes the box of a unit to match its robot (id, place); registers its source. A robot that was
+        /// just placed (<paramref name="propose"/>) links its box to the hoppers in reach.
+        /// </summary>
+        private void SyncBox(Unit unit, bool propose = true)
         {
             var robot = unit.Robot;
             int link = robot.Placed ? RobotBox.LinkId(Spec.Class, robot.Id) : 0;
@@ -597,14 +603,14 @@ namespace PlanetHarvest.Machines
             if (unit.Source == null)
             {
                 unit.Source = new RobotBoxSource(robot, link);
-                unit.Source.OutletPosition = OutletOf(robot);
+                unit.Source.OutletPosition = OutletOf(unit);
                 if (beams != null)
                 {
                     beams.RegisterSource(unit.Source);
-                    if (!Replica) beams.LinkNewSource(unit.Source);
+                    if (!Replica && propose) beams.LinkNewSource(unit.Source);
                 }
             }
-            unit.Source.OutletPosition = OutletOf(robot);
+            unit.Source.OutletPosition = OutletOf(unit);
         }
 
         /// <summary>Removes the box of a unit; the host forgets its links (a later robot may get the same id).</summary>

@@ -107,7 +107,8 @@ namespace PlanetHarvest.Planets.Placement
         public void Hide()
         {
             gameObject.SetActive(false);
-            circle.enabled = link.enabled = false;
+            circle.enabled = false;
+            HideLink();
             HideArea();
         }
 
@@ -179,7 +180,33 @@ namespace PlanetHarvest.Planets.Placement
             if (intake.HasValue) link.SetPosition(2, intake.Value);
         }
 
-        public void HideLink() => link.enabled = false;
+        public void HideLink()
+        {
+            link.enabled = false;
+            BeginFeeds();
+            EndFeeds();
+        }
+
+        // Lines of the sources (or hoppers) the previewed object would be linked to.
+        private readonly System.Collections.Generic.List<LineRenderer> feeds = new System.Collections.Generic.List<LineRenderer>(8);
+        private int feedCount;
+
+        public void BeginFeeds() => feedCount = 0;
+
+        public void Feed(Vector3 from, Vector3 to)
+        {
+            if (feedCount == feeds.Count) feeds.Add(Line("Zuleitung", false));
+            var line = feeds[feedCount++];
+            line.enabled = true;
+            line.positionCount = 2;
+            line.SetPosition(0, from);
+            line.SetPosition(1, to);
+        }
+
+        public void EndFeeds()
+        {
+            for (int i = feedCount; i < feeds.Count; i++) feeds[i].enabled = false;
+        }
 
         /// <summary>
         /// Outline of a robot zone from the ground (<paramref name="topRadius"/>) down to the floor of the order (planet-local

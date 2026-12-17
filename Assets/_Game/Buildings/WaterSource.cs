@@ -51,6 +51,15 @@ namespace PlanetHarvest.Buildings
             }
         }
 
+        public bool Stopped
+        {
+            get
+            {
+                var building = Current;
+                return building == null || building.Moving || building.Support == SupportState.Lost;
+            }
+        }
+
         public bool Holds(MaterialId material)
         {
             var building = Current;

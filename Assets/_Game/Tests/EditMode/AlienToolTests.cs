@@ -262,7 +262,7 @@ namespace PlanetHarvest.Tests
                 vehicles = new[] { new Vehicles.VehicleSnapshot { owned = true } }, playSeconds = 99
             };
             old.Upgrade(TestFreight.Act1());
-            Assert.AreEqual(24, old.version, "15 → 16 → 17 (per-tool stages) → 18 (build mode) → 19 (hotbar pins) → 20 (Mk IV) → 21 (robot zones) → 22 (water bodies) → 23 (crew seats) → 24 (linked logistics)");
+            Assert.AreEqual(PlanetHarvest.Core.ExpeditionSnapshot.CurrentVersion, old.version, "every step up to the current version");
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, old.version);
             Assert.IsNull(old.host.toolLevels);
             Assert.AreEqual(0, old.vehicles[0].level);

@@ -920,7 +920,11 @@ namespace PlanetHarvest.UI
             if (aimed.IsPump)
                 text.Append('\n').Append(Localization.Format(PumpKey(aimed.Pump), Mathf.RoundToInt(aimed.PumpRate), aimed.BodyRemaining / unit));
             if (aimed.Kind == Buildings.BuildingKind.Sorter && mining.Buildings)
+            {
                 text.Append('\n').Append(SorterText.Summary(mining.Buildings.Ledger.Find(aimed.Id)?.Config, mining.Elevator.Freight.Program));
+                int stuck = mining.Buildings.StuckOutlet(aimed.Id, out var waiting);
+                if (stuck >= 0) text.Append("\n<color=#FFB74D>").Append(Localization.Format("sorter.stuck", (char)('A' + stuck), waiting.Name())).Append("</color>");
+            }
             if (aimed.Kind == Buildings.BuildingKind.Hangar && mining.Drones != null)
             {
                 string hangar = mining.Drones.HangarStatus(aimed.Id);

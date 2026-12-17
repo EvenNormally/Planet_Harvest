@@ -79,7 +79,16 @@ namespace PlanetHarvest.UI
             return Localization.Text("link.noTargetYet");
         }
 
-        /// <summary>Second line: every linked source, interrupted ones marked.</summary>
+        /// <summary>What a link does right now, in words ("running", "waiting: source empty", "14.2 m away, reach 12 m" …).</summary>
+        public static string StateText(BeamNetwork beams, BeamLine line, in BeamLinkRef link)
+        {
+            var state = beams.FeedState(line, link);
+            var source = state == BeamLinkState.TooFar ? beams.FindSource(link) : null;
+            return source != null ? Localization.Format("link.tooFarBy", beams.FeedDistance(line, source), source.SupplyRange)
+                : Localization.Text("link.state." + (int)state);
+        }
+
+        /// <summary>Second line: every linked source with what its link does.</summary>
         private static void AppendSources(EarthMining mining, BeamLine line)
         {
             var feeders = line.FeederList;
@@ -90,8 +99,9 @@ namespace PlanetHarvest.UI
             {
                 if (i > 0) names.Append(", ");
                 names.Append(SourceName(mining, feeders[i]));
-                if (!mining.Beams.FeedActive(line, feeders[i]))
-                    names.Append(" (<color=").Append(Amber).Append('>').Append(Localization.Text("link.interrupted")).Append("</color>)");
+                var state = mining.Beams.FeedState(line, feeders[i]);
+                names.Append(" (<color=").Append(state == BeamLinkState.Flowing ? Ok : state == BeamLinkState.Empty ? Muted : Amber).Append('>')
+                    .Append(StateText(mining.Beams, line, feeders[i])).Append("</color>)");
             }
             text.Append(Localization.Format("link.sourcesOf", names.ToString())).Append("</size>");
         }
@@ -101,7 +111,8 @@ namespace PlanetHarvest.UI
             if (link.Device == BeamDevice.RobotBox) return Localization.Text("link.robotBox");
             string name = mining.Buildings && mining.Buildings.Hint(link.id).Valid ? Localization.Text(mining.Buildings.Hint(link.id).NameKey)
                 : Localization.Text("link.noSource");
-            return link.outlet > 0 ? Localization.Format("link.outlet", name, (char)('A' + link.outlet)) : name;
+            bool lettered = link.outlet > 0 || (mining.Buildings && mining.Buildings.Ledger.Find(link.id)?.Kind == Buildings.BuildingKind.Sorter);
+            return lettered ? Localization.Format("link.outlet", name, (char)('A' + link.outlet)) : name;
         }
 
         private static int IndexOf(BeamNetwork beams, BeamLine line)

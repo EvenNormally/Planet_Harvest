@@ -62,6 +62,16 @@ namespace PlanetHarvest.Buildings
             }
         }
 
+        public bool Stopped => Current?.Paused ?? true;
+
+        /// <summary>Like <see cref="Holds"/> for display: asks nothing of the sorter's split.</summary>
+        public bool Contains(MaterialId material)
+        {
+            var building = Current;
+            if (building == null || building.Content.AmountOf(material) <= 0 || !BufferRules.Takes(program, material)) return false;
+            return building.Kind != BuildingKind.Sorter || (SorterRules.Candidates(building.Config, material) & (1 << Outlet)) != 0;
+        }
+
         public bool Holds(MaterialId material)
         {
             var building = Current;
@@ -78,7 +88,8 @@ namespace PlanetHarvest.Buildings
             if (building == null || building.Paused || hopper == null) return 0;
             if (building.Kind != BuildingKind.Sorter) return BufferRules.Supply(building.Content, hopper, material, limit);
             if (!building.Split.MayHandOut(building.Config, Outlet, material, clock())) return 0;
-            long moved = BufferRules.Supply(building.Content, hopper, material, Math.Min(limit, SorterSplit.Step));
+            long moved = BufferRules.Supply(building.Content, hopper, material, 
+                Math.Min(limit, SorterSplit.StepFor(hopper.Capacity, SorterRules.Alone(building.Config, Outlet, material))));
             building.Split.Note(Outlet, moved, SorterRules.Weight(building.Config, Outlet));
             return moved;
         }

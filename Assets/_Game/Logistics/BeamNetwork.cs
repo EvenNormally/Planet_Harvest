@@ -107,6 +107,18 @@ namespace PlanetHarvest.Logistics
         long Supply(HarvestInventory hopper, MaterialId material, long limit);
         /// <summary>Feeds water lines only (pumps, ball tank, #239); every other source feeds solid lines only.</summary>
         bool Water => false;
+        /// <summary>Stands still (paused, being moved, no support), as opposed to merely being empty.</summary>
+        bool Stopped => false;
+        /// <summary>Like <see cref="Holds"/> but only for display: never counts as a chain asking for material.</summary>
+        bool Contains(MaterialId material) => Holds(material);
+    }
+
+    /// <summary>Connections between buildings without a chain (courier routes), for the loop check of the links.</summary>
+    public interface IBeamRoutes
+    {
+        int RouteCount { get; }
+        /// <summary>Building ids of a route; 0/0 for an entry that is no route.</summary>
+        void Route(int index, out int from, out int to);
     }
 
     /// <summary>Feeds packets arriving at a port into the container of that port's material (and nothing else).</summary>
@@ -178,6 +190,12 @@ namespace PlanetHarvest.Logistics
         internal bool LegacyFeeders;
         /// <summary>One thin beam per feeder from the source outlet to the hopper (visual only).</summary>
         internal readonly List<Transform> FeedBeams = new List<Transform>(2);
+        internal readonly List<Renderer> FeedRenderers = new List<Renderer>(2);
+        /// <summary>State of every link, refreshed with the supply step (<see cref="BeamNetwork.FeedState"/>), and the one shown (-1 = none yet).</summary>
+        internal readonly List<BeamLinkState> FeedStates = new List<BeamLinkState>(2);
+        internal readonly List<int> FeedShown = new List<int>(2);
+        /// <summary>Supply step in which the chain last received something (<see cref="BeamLinks.ServeOrder"/>).</summary>
+        internal long Served;
 
         /// <summary>The sources this chain draws from.</summary>
         public IReadOnlyList<BeamLinkRef> FeederList => Feeders;
@@ -185,7 +203,7 @@ namespace PlanetHarvest.Logistics
         /// Water line (#239): starts at a suction mast instead of a hopper, carries only water, links only water sources and
         /// delivers only into the elevator's water connection or a ball tank. Fixed when the chain is started.
         /// </summary>
-        public bool Water { get; internal set; }
+        public bool Water { get => Chain.Water; internal set => Chain.Water = value; }
         /// <summary>The chain draws from this source.</summary>
         public bool Feeds(BeamLinkRef link) => Feeders.Contains(link);
 
@@ -225,7 +243,9 @@ namespace PlanetHarvest.Logistics
     {
         /// <summary>Chains beyond one per port that endpoints may add (save validation bound).</summary>
         public const int MaxEndpointChains = 64;
-        private const float OrbHeight = 3.2f, HopperHeight = 1.25f;
+        private const float OrbHeight = 3.2f;
+        /// <summary>Beam core of a hopper above its foot (sources are judged against it).</summary>
+        public const float HopperHeight = 1.25f;
         /// <summary>Tolerance on the reach of a standing segment (metres), so rounding does not flicker a link.</summary>
         private const float LinkSlack = .01f;
         private static readonly Color WaterBlue = new Color(.2f, .62f, .98f);
@@ -239,6 +259,16 @@ namespace PlanetHarvest.Logistics
         /// <summary>Seconds between two hand-overs from sources (buffer stores) into nearby hoppers.</summary>
         public const float SupplyInterval = .25f;
         private float nextSupply;
+        private long supplyStep;
+        private readonly List<long> served = new List<long>();
+        private readonly List<int> serveOrder = new List<int>();
+        /// <summary>Courier routes of the buildings (set by the registry; null = none).</summary>
+        public IBeamRoutes Routes { get; set; }
+        /// <summary>
+        /// Links that changed without the player asking for it (key, argument): a target was demolished, a connection was
+        /// proposed or dropped. Host and solo.
+        /// </summary>
+        public event Action<string, string> Notice;
         private int active = -1;
         private int buildTier;
         private MaterialPropertyBlock tint;
@@ -581,6 +611,29 @@ namespace PlanetHarvest.Logistics
             return true;
         }
 
+        /// <summary>
+        /// The building behind an endpoint is gone for good (demolished): its chains lose their target, keep what they carry
+        /// and say so, instead of waiting for an id that never returns. Host and solo. Returns the number of chains.
+        /// </summary>
+        public int ForgetEndpoint(int id)
+        {
+            if (Replica || id <= 0) return 0;
+            int released = 0;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (line.EndpointId != id) continue;
+                Release(line);
+                line.Sink.Material = MaterialId.None;
+                line.LinksDirty = true;
+                line.LayoutRevision++;
+                released++;
+                Notice?.Invoke("link.targetGone", (i + 1).ToString());
+            }
+            if (released > 0) LayoutRevision++;
+            return released;
+        }
+
         // ------------------------------------------------------------------ sources (buffer stores feeding hoppers)
         public IReadOnlyList<IBeamSource> Sources => sources;
 
@@ -640,9 +693,14 @@ namespace PlanetHarvest.Logistics
         /// </summary>
         private void SupplyFromSources()
         {
-            for (int l = 0; l < lines.Count; l++)
+            // Chains that share a source take turns: the one that waited longest is served first.
+            supplyStep++;
+            served.Clear();
+            for (int l = 0; l < lines.Count; l++) served.Add(lines[l].Served);
+            BeamLinks.ServeOrder(served, serveOrder);
+            for (int o = 0; o < serveOrder.Count; o++)
             {
-                var line = lines[l];
+                var line = lines[serveOrder[o]];
                 if (line.Nodes.Count == 0 || !line.HasTarget || line.Feeders.Count == 0) continue;
                 var hopper = line.Chain.Hopper;
                 if (hopper.FreeForOre <= 0) continue;
@@ -658,7 +716,7 @@ namespace PlanetHarvest.Logistics
                         // The source is asked only for what the chain can take now (a sorter outlet counts this as live).
                         if (!Takes(line, material)) continue;
                         long room = line.Port > 0 ? long.MaxValue : BeamIntake.Room(line.Chain, line.Endpoint, material);
-                        if (room > 0 && source.Holds(material)) source.Supply(hopper, material, room);
+                        if (room > 0 && source.Holds(material) && source.Supply(hopper, material, room) > 0) line.Served = supplyStep;
                     }
                 }
             }
@@ -715,17 +773,44 @@ namespace PlanetHarvest.Logistics
         {
             int index = lines.IndexOf(line);
             if (index < 0) return;
+            int dropped = 0;
             for (int i = line.Feeders.Count - 1; i >= 0; i--)
             {
                 var link = line.Feeders[i];
                 if (!IsOwnTarget(line, link) && !BeamLinks.FeedMakesCircle(this, index, link)) continue;
                 line.Feeders.RemoveAt(i);
+                dropped++;
             }
+            if (dropped > 0) Notice?.Invoke("link.pruned", (index + 1).ToString());
         }
 
         /// <summary>Distance from a source's outlet to the chain's first node (∞ for unknown sources).</summary>
         public float FeedDistance(BeamLine line, IBeamSource source) =>
             line == null || source == null || line.Nodes.Count == 0 ? float.PositiveInfinity : Vector3.Distance(Orb(line, 0), source.OutletPosition);
+
+        /// <summary>
+        /// What the link <paramref name="link"/> of a chain does right now (<see cref="BeamLinkState"/>): HUD, building window
+        /// and beam look read it. No allocation, no side effect on a sorter's split.
+        /// </summary>
+        public BeamLinkState FeedState(BeamLine line, in BeamLinkRef link)
+        {
+            var source = FindSource(link);
+            if (line == null || source == null) return BeamLinkState.Missing;
+            bool holds = false, taken = false, room = false;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                if (!source.Contains(material)) continue;
+                holds = true;
+                if (!Takes(line, material)) continue;
+                taken = true;
+                if (line.Port > 0 || BeamIntake.Room(line.Chain, line.Endpoint, material) > 0) { room = true; break; }
+            }
+            // A full hopper in front of a running beam is a busy chain, not a blocked one.
+            bool running = Replica ? line.Chain.LumpCount > 0 : line.Chain.CubicMetresPerMinute > 0;
+            bool full = (!room || line.Chain.Hopper.FreeForOre <= 0) && !running;
+            return BeamLinks.State(true, FeedDistance(line, source), source.SupplyRange, source.Stopped, IsConnected(line), holds, taken, full);
+        }
 
         /// <summary>The source is linked to the chain, in reach and available: it delivers.</summary>
         public bool FeedActive(BeamLine line, in BeamLinkRef link)
@@ -853,13 +938,56 @@ namespace PlanetHarvest.Logistics
                 var link = LinkOf(sources[s]);
                 if (line.Feeders.Contains(link) || IsOwnTarget(line, link) || FeedsDevice(line, link)) continue;
                 if (sources[s].Water != line.Water) continue;
-                if (FeedDistance(line, sources[s]) > sources[s].SupplyRange || BeamLinks.FeedMakesCircle(this, index, link)) continue;
+                if (FeedDistance(line, sources[s]) > sources[s].SupplyRange || !NearestOutlet(line, sources[s]) ||
+                    BeamLinks.FeedMakesCircle(this, index, link)) continue;
                 line.Feeders.Add(link);
                 linked++;
             }
             if (linked > 0) { line.LayoutRevision++; LayoutRevision++; }
             return linked;
         }
+
+        /// <summary>No other outlet of the same device lies nearer to the chain's first node (a sorter proposes one outlet).</summary>
+        private bool NearestOutlet(BeamLine line, IBeamSource source)
+        {
+            float distance = FeedDistance(line, source);
+            for (int s = 0; s < sources.Count; s++)
+            {
+                var other = sources[s];
+                if (ReferenceEquals(other, source) || other.Device != source.Device || other.SourceId != source.SourceId) continue;
+                float d = FeedDistance(line, other);
+                if (d < distance || (d == distance && other.Outlet < source.Outlet)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Sources a hopper standing at <paramref name="foot"/> would be linked to (build preview; the same reach and outlet
+        /// choice as <see cref="LinkSourcesInReach"/>). Fills <paramref name="into"/> and returns the count.
+        /// </summary>
+        public int SourcesNear(Vector3 foot, bool water, List<IBeamSource> into)
+        {
+            into.Clear();
+            Vector3 orb = foot + Up(foot) * HopperHeight;
+            for (int s = 0; s < sources.Count; s++)
+            {
+                var source = sources[s];
+                float d = Vector3.Distance(orb, source.OutletPosition);
+                if (source.Water != water || d > source.SupplyRange) continue;
+                int same = -1;
+                for (int i = 0; i < into.Count; i++)
+                    if (into[i].Device == source.Device && into[i].SourceId == source.SourceId) same = i;
+                if (same >= 0)
+                {
+                    if (d < Vector3.Distance(orb, into[same].OutletPosition)) into[same] = source;
+                }
+                else if (into.Count < BeamLinks.MaxFeeders) into.Add(source);
+            }
+            return into.Count;
+        }
+
+        /// <summary>Sources the hopper built last was linked to (message of the build mode).</summary>
+        public int LastProposal { get; private set; }
 
         /// <summary>
         /// A source that was just built links every hopper whose first node it reaches (a proposal like the hopper's own,
@@ -880,7 +1008,11 @@ namespace PlanetHarvest.Logistics
                 line.LayoutRevision++;
                 linked++;
             }
-            if (linked > 0) LayoutRevision++;
+            if (linked > 0)
+            {
+                LayoutRevision++;
+                Notice?.Invoke("link.proposed", linked.ToString());
+            }
             return linked;
         }
 
@@ -922,6 +1054,11 @@ namespace PlanetHarvest.Logistics
         int IBeamLinkGraph.TargetBuilding(int line) => lines[line].Port > 0 ? 0 : lines[line].EndpointId;
         int IBeamLinkGraph.FeederCount(int line) => lines[line].Feeders.Count;
         BeamLinkRef IBeamLinkGraph.Feeder(int line, int index) => lines[line].Feeders[index];
+        int IBeamLinkGraph.RouteCount => Routes?.RouteCount ?? 0;
+        void IBeamLinkGraph.Route(int index, out int from, out int to) => Routes.Route(index, out from, out to);
+
+        /// <summary>Whether a courier route from one building to another closes a loop over the chains and other routes.</summary>
+        public bool RouteMakesCircle(int sender, int receiver) => receiver > 0 && BeamLinks.Reaches(this, receiver, sender);
 
         /// <summary>The registered endpoint with this id, or null.</summary>
         public IBeamEndpoint FindEndpoint(int id)
@@ -1298,7 +1435,7 @@ namespace PlanetHarvest.Logistics
             line.LinksDirty = true;
             if (line.MastCount > 0) Connect(line, plan.Pose.position, aimedPort);
             // A new hopper links the sources in reach as a proposal (#233); the link tool takes them off again.
-            else LinkSourcesInReach(line);
+            else LastProposal = LinkSourcesInReach(line);
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;
@@ -1431,10 +1568,26 @@ namespace PlanetHarvest.Logistics
             line.CheckedTerrain = -1;
             line.LinksDirty = true;
             if (node > 0 && node == line.MastCount && !IsConnected(line)) Connect(line, plan.Pose.position, 0);
+            // A hopper carried away from all its sources proposes those at its new place, like a new one.
+            if (node == 0 && !AnyFeederInReach(line))
+            {
+                int proposed = LinkSourcesInReach(line);
+                if (proposed > 0) Notice?.Invoke("link.proposed", proposed.ToString());
+            }
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;
             return true;
+        }
+
+        private bool AnyFeederInReach(BeamLine line)
+        {
+            for (int f = 0; f < line.Feeders.Count; f++)
+            {
+                var source = FindSource(line.Feeders[f]);
+                if (source != null && FeedDistance(line, source) <= source.SupplyRange) return true;
+            }
+            return false;
         }
 
         /// <summary>Checks inserting a mast (build tier) between node <paramref name="node"/> − 1 and node <paramref name="node"/>.</summary>
@@ -1690,7 +1843,9 @@ namespace PlanetHarvest.Logistics
                 throw new System.IO.InvalidDataException("Ungültige Mastketten.");
             int masts = 0;
             var used = new HashSet<int>();
-            var usedEndpoints = new HashSet<int>();
+            // Mergers, ball tanks and drone senders take several chains (#238-#240); whether a building really does is
+            // a matter of the running game, the save only bounds the number.
+            var inputs = new Dictionary<int, int>();
             foreach (var line in state.lines)
             {
                 if (line == null) throw new System.IO.InvalidDataException("Ungültige Mastkette.");
@@ -1699,8 +1854,14 @@ namespace PlanetHarvest.Logistics
                 masts += line.nodes.Length - 1;
                 if (line.port < -1 || line.port > ports || (line.port > 0 && !used.Add(line.port)))
                     throw new System.IO.InvalidDataException("Ungültiger Port.");
-                if (line.endpoint < 0 || (line.endpoint > 0 && (line.port != 0 || !usedEndpoints.Add(line.endpoint))))
+                if (line.endpoint < 0 || (line.endpoint > 0 && line.port != 0))
                     throw new System.IO.InvalidDataException("Ungültiger Strahl-Endpunkt.");
+                if (line.endpoint > 0)
+                {
+                    inputs.TryGetValue(line.endpoint, out int count);
+                    if (count >= BeamLinks.MaxInputs) throw new System.IO.InvalidDataException("Zu viele Ketten an einem Strahl-Endpunkt.");
+                    inputs[line.endpoint] = count + 1;
+                }
                 if (!BeamLinks.ValidFeeders(line.feeders)) throw new System.IO.InvalidDataException("Ungültige Strahl-Zuleitungen.");
             }
             if (masts > settings.MaximumMasts) throw new System.IO.InvalidDataException("Zu viele Masten.");
@@ -1814,10 +1975,37 @@ namespace PlanetHarvest.Logistics
                 active = state.active;
                 return;
             }
-            foreach (var line in lines) DestroyLine(line);
+            // A guest keeps the chain objects that are still the same chain (only links, target or one other chain changed):
+            // its link mode holds on to the chosen chain, and nothing is rebuilt that did not change.
+            var old = new List<BeamLine>(lines);
             lines.Clear();
-            foreach (var s in incoming)
+            for (int n = 0; n < incoming.Length; n++)
             {
+                var s = incoming[n];
+                var kept = Replica ? TakeSame(old, s, n, incoming.Length) : null;
+                if (kept != null)
+                {
+                    kept.Chain.Restore(ChainOf(s));
+                    for (int k = 0; k < s.nodes.Length; k++)
+                    {
+                        kept.Nodes[k] = s.nodes[k];
+                        kept.Yaws[k] = s.yaws[k];
+                        kept.Foundations[k] = s.foundations[k];
+                        kept.FallSpeeds[k] = 0;
+                    }
+                    kept.Port = s.port;
+                    kept.EndpointId = s.port > 0 ? 0 : Math.Max(0, s.endpoint);
+                    kept.Endpoint = FindEndpoint(kept.EndpointId);
+                    kept.Sink.Material = PortMaterial(kept.Port);
+                    kept.LegacyFeeders = !s.linked;
+                    kept.Feeders.Clear();
+                    if (s.linked && s.feeders != null) kept.Feeders.AddRange(s.feeders);
+                    kept.CheckedTerrain = -1;
+                    kept.LinksDirty = true;
+                    kept.LayoutRevision++;
+                    lines.Add(kept);
+                    continue;
+                }
                 var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s) };
                 line.Chain.Restore(ChainOf(s));
                 bool posed = s.yaws != null && s.foundations != null;
@@ -1856,6 +2044,7 @@ namespace PlanetHarvest.Logistics
                 line.LinksDirty = true;
                 line.LayoutRevision++;
             }
+            foreach (var line in old) DestroyLine(line);
             // Chains of an older save take their sources in reach as links once the world's sources are registered
             // (buildings and robot boxes sync in their first frames after loading).
             legacyAdoptAt = Time.time + LegacyAdoptDelay;
@@ -1866,6 +2055,32 @@ namespace PlanetHarvest.Logistics
             if (active < 0)
                 for (int i = 0; i < lines.Count; i++) if (!lines[i].HasTarget) active = i;
             LayoutRevision++;
+        }
+
+        /// <summary>
+        /// The standing chain an incoming state describes, taken out of <paramref name="old"/>, or null: same medium and
+        /// nodes at the same places (feet may have sunk straight down); with an unchanged number of chains also the chain of
+        /// the same index whose nodes were only moved.
+        /// </summary>
+        private BeamLine TakeSame(List<BeamLine> old, BeamLineSnapshot s, int index, int total)
+        {
+            if (s.yaws == null || s.foundations == null) return null;
+            bool water = WaterOf(s);
+            BeamLine found = null;
+            for (int i = 0; i < old.Count && found == null; i++)
+                if (old[i].Water == water && SamePlaces(old[i], s)) found = old[i];
+            if (found == null && total == index + old.Count && old.Count > 0 && old[0].Water == water && old[0].Nodes.Count == s.nodes.Length)
+                found = old[0];
+            if (found != null) old.Remove(found);
+            return found;
+        }
+
+        private static bool SamePlaces(BeamLine line, BeamLineSnapshot s)
+        {
+            if (line.Nodes.Count != s.nodes.Length) return false;
+            for (int k = 0; k < s.nodes.Length; k++)
+                if (Vector3.Cross(line.Nodes[k].normalized, s.nodes[k]).sqrMagnitude > .01f) return false;
+            return true;
         }
 
         /// <summary>
@@ -1985,10 +2200,14 @@ namespace PlanetHarvest.Logistics
                 legacyAdoptAt = 0;
                 AdoptLegacyFeeders();
             }
-            if (!Replica && sources.Count > 0 && Time.time >= nextSupply)
+            if (sources.Count > 0 && Time.time >= nextSupply)
             {
                 nextSupply = Time.time + SupplyInterval;
-                SupplyFromSources();
+                // The states are read before the hand-over empties the sources.
+                for (int l = 0; l < lines.Count; l++)
+                    for (int f = 0; f < lines[l].FeedStates.Count && f < lines[l].Feeders.Count; f++)
+                        lines[l].FeedStates[f] = FeedState(lines[l], lines[l].Feeders[f]);
+                if (!Replica) SupplyFromSources();
             }
             var eye = Camera.main;
             viewer = eye ? eye.transform : null;
@@ -2108,6 +2327,9 @@ namespace PlanetHarvest.Logistics
             }
             // Feed beams (#233): one thin mint beam from every linked source's outlet to the hopper.
             line.FeedBeams.Clear();
+            line.FeedRenderers.Clear();
+            line.FeedStates.Clear();
+            line.FeedShown.Clear();
             for (int f = 0; f < line.Feeders.Count; f++)
             {
                 var source = FindSource(line.Feeders[f]);
@@ -2116,6 +2338,9 @@ namespace PlanetHarvest.Logistics
                 if (source != null) SetSpan(feed, source.OutletPosition, Orb(line, 0), FeedWidth);
                 feed.gameObject.SetActive(false);
                 line.FeedBeams.Add(feed);
+                line.FeedRenderers.Add(feed.GetComponent<Renderer>());
+                line.FeedStates.Add(FeedState(line, line.Feeders[f]));
+                line.FeedShown.Add(-1);
             }
         }
 
@@ -2146,18 +2371,34 @@ namespace PlanetHarvest.Logistics
             beam.localScale = new Vector3(width, Vector3.Distance(from, to) * .5f, width);
         }
 
-        /// <summary>Feed beams: shown while the source delivers or could (linked, in reach, available), following its outlet.</summary>
+        /// <summary>Colour of a link by its state: mint or blue = works (dim while the source is empty), amber = needs the player.</summary>
+        private static Color LinkColor(BeamLinkState state, bool water) => state == BeamLinkState.Flowing ? (water ? WaterBlue : Mint)
+            : state == BeamLinkState.Empty ? Color.Lerp(water ? WaterBlue : Mint, Dim, .6f) : Amber;
+
+        /// <summary>
+        /// Feed beams: every link whose source exists is always visible (an empty source only dims it), so the player sees
+        /// what is connected; the state decides colour and width.
+        /// </summary>
         private void RenderFeeds(BeamLine line)
         {
             for (int f = 0; f < line.FeedBeams.Count && f < line.Feeders.Count; f++)
             {
                 var beam = line.FeedBeams[f];
                 var source = FindSource(line.Feeders[f]);
-                bool shown = source != null && FeedActive(line, line.Feeders[f]);
+                bool shown = source != null;
                 if (beam.gameObject.activeSelf != shown) beam.gameObject.SetActive(shown);
                 if (!shown) continue;
+                var state = line.FeedStates[f];
+                bool changed = line.FeedShown[f] != (int)state;
+                if (changed)
+                {
+                    line.FeedShown[f] = (int)state;
+                    tint.SetColor(TintId, LinkColor(state, line.Water));
+                    line.FeedRenderers[f].SetPropertyBlock(tint);
+                }
                 Vector3 to = Orb(line, 0);
-                if ((beam.position - (source.OutletPosition + to) * .5f).sqrMagnitude > 1e-4f) SetSpan(beam, source.OutletPosition, to, FeedWidth);
+                if (changed || (beam.position - (source.OutletPosition + to) * .5f).sqrMagnitude > 1e-4f)
+                    SetSpan(beam, source.OutletPosition, to, state == BeamLinkState.Flowing ? FeedWidth : FeedWidth * .6f);
             }
         }
 

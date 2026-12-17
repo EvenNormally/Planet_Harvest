@@ -92,6 +92,29 @@ namespace PlanetHarvest.Buildings
             return filter != 0 ? filter : share != 0 ? share : rest;
         }
 
+        /// <summary><paramref name="outlet"/> is the only outlet the material goes to: there is nothing to share.</summary>
+        public static bool Alone(int[] config, int outlet, MaterialId material) =>
+            (uint)outlet < Outlets && Candidates(config, material) == 1 << outlet;
+
+        /// <summary>
+        /// First waiting material that only outlets without a chain (<paramref name="linkedMask"/>) would hand out, and the
+        /// first of those outlets; -1 when everything can leave.
+        /// </summary>
+        public static int Stuck(int[] config, HarvestInventory buffer, int linkedMask, out MaterialId material)
+        {
+            material = MaterialId.None;
+            if (buffer == null) return -1;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                if (buffer.AmountOf((MaterialId)m) < HarvestInventory.CubicMetre) continue;
+                int candidates = Candidates(config, (MaterialId)m);
+                if (candidates == 0 || (candidates & linkedMask) != 0) continue;
+                material = (MaterialId)m;
+                for (int o = 0; o < Outlets; o++) if ((candidates & (1 << o)) != 0) return o;
+            }
+            return -1;
+        }
+
         /// <summary>The sorter takes a program material that some outlet hands out.</summary>
         public static bool Takes(FreightProgram program, int[] config, MaterialId material) =>
             program != null && HarvestInventory.IsResource(material) && program.Contains(material) && Candidates(config, material) != 0;
@@ -122,8 +145,14 @@ namespace PlanetHarvest.Buildings
         public const float AliveSeconds = 1.5f;
         /// <summary>How far (m³ per weight unit) one outlet may run ahead of another.</summary>
         public const double Slack = 2;
-        /// <summary>Most a share or rest outlet hands out in one go (cm³), so the split stays fine.</summary>
+        /// <summary>Least an outlet that shares a material hands out in one go (cm³), so the split stays fine.</summary>
         public const long Step = 2 * HarvestInventory.CubicMetre;
+
+        /// <summary>
+        /// Most an outlet hands out in one go (cm³). It grows with the hopper it fills (an eighth of it), so a sorter never
+        /// slows down a Mk III or Mk IV chain; an outlet that shares with nobody has no limit.
+        /// </summary>
+        public static long StepFor(long hopperCapacity, bool alone) => alone ? long.MaxValue : Math.Max(Step, hopperCapacity / 8);
 
         private readonly double[] score = new double[SorterRules.Outlets];
         private readonly float[,] asked = new float[SorterRules.Outlets, HarvestInventory.MaterialSlots];

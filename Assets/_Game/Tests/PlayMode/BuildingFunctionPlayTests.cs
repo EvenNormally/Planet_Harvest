@@ -1063,6 +1063,68 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
+        public IEnumerator Fn14_LinksAreProposedStayVisibleAndLetGoOfADemolishedTarget()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            int port = FreePort(game, out _);
+            Vector3 ring = beams.PortPoint(port);
+            Vector3 site = BeyondPort(miner, port, 35);
+            Vector3 up = (site - miner.Planet.transform.position).normalized;
+            miner.Place(Station.CrewLocation.Planet, site + up * 1.2f, Quaternion.LookRotation(Vector3.ProjectOnPlane(ring - site, up).normalized, up));
+            yield return new WaitForSeconds(.4f);
+            var id = new Ref<int>();
+            yield return Build(game, "buffer", id);
+            var source = beams.Sources.First(x => x.SourceId == id.Value);
+            var link = BeamNetwork.LinkOf(source);
+            Vector3 outlet = GroundAt(miner, source.OutletPosition), inlet = GroundAt(miner, beams.FindEndpoint(id.Value).InletPosition);
+            Vector3 away = -Flat(miner, inlet, ring).normalized;
+
+            // A chain into the buffer.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, inlet + away * 13, inlet);
+            var feed = beams.Active;
+            yield return ChooseBeam(game, "mast");
+            yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
+            Assert.AreEqual(id.Value, feed.EndpointId, miner.BuildMessage);
+
+            // A hopper at the outlet takes the buffer as its source and says so; the empty buffer keeps a visible beam.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            var drain = beams.Active;
+            Assert.IsTrue(drain.Feeds(link), "the hopper links the source in reach");
+            Assert.AreEqual(1, beams.LastProposal);
+            if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
+            Assert.AreEqual(BeamLinkState.NoTarget, beams.FeedState(drain, link));
+            yield return new WaitForSeconds(.5f);
+            Assert.IsTrue(beams.GetComponentsInChildren<Transform>().Any(x => x.name.StartsWith("Zuleitung")), "a link to an empty source is visible");
+
+            // The link mode marks the partners; unlinking makes the buffer a possible source again.
+            Assert.IsTrue(miner.StartLinking());
+            yield return new WaitForSeconds(.4f);
+            Assert.Greater(miner.LinkMarks.Shown, 0, "the chains are marked");
+            Assert.IsTrue(miner.ChooseLinkLine(drain, 0));
+            yield return new WaitForSeconds(.4f);
+            int possible = miner.LinkMarks.Possible;
+            Assert.IsTrue(miner.LinkSource(drain, link, true));
+            yield return new WaitForSeconds(.4f);
+            Assert.AreEqual(possible + 1, miner.LinkMarks.Possible, "the unlinked buffer is offered");
+            Assert.IsTrue(miner.LinkSource(drain, link, false), miner.BuildMessage);
+            miner.StopLinking();
+            Assert.AreEqual(0, miner.LinkMarks.Shown);
+
+            // Demolishing the buffer clears the first chain's target and the second one's source.
+            Assert.IsTrue(miner.Buildings.TryRemove(id.Value), miner.BuildMessage);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(0, feed.EndpointId, "the chain lets go of a demolished target");
+            Assert.IsFalse(feed.HasTarget);
+            Assert.AreEqual(0, drain.FeederList.Count, "and of a demolished source");
+        }
+
+        [UnityTest]
         public IEnumerator Fn08_ASorterSendsItsFilterMaterialOnAndKeepsTheRestForAnotherOutlet()
         {
             using var game = new GameDriver();

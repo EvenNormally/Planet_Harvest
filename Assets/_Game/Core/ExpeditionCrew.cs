@@ -2063,6 +2063,24 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
+        /// The guest stands near the chain or the partner it names (the link mode's reach plus the way walked while the
+        /// packet travelled); nobody links across the planet.
+        /// </summary>
+        private bool LinkInReach(BeamLine line, CrewPacket p)
+        {
+            const float reach = EarthMining.LinkReach + 15;
+            var beams = miner.Beams;
+            for (int i = 0; i < line.NodeCount; i++)
+                if (Vector3.Distance(p.eye, beams.Orb(line, i)) <= reach) return true;
+            if (p.kind == "link_target")
+                return p.contact.y > 0 ? p.contact.y <= beams.PortCount && Vector3.Distance(p.eye, beams.PortPoint(p.contact.y)) <= reach
+                    : beams.FindEndpoint(p.contact.z) is IBeamEndpoint endpoint && Vector3.Distance(p.eye, endpoint.InletPosition) <= reach;
+            if (p.kind == "link_clear") return false;
+            return beams.FindSource(new BeamLinkRef((BeamDevice)p.contact.y, p.contact.z, p.zone)) is IBeamSource source &&
+                Vector3.Distance(p.eye, source.OutletPosition) <= reach;
+        }
+
+        /// <summary>
         /// Host side of the guest's link intents (#233) with the same calls as the host's own link mode. A chain that changed
         /// meanwhile is refused ("place.gridChanged"); the rules (reach of the outlet, target range, circles) are the host's.
         /// </summary>
@@ -2070,6 +2088,7 @@ namespace PlanetHarvest.Core
         {
             var line = LineFor(p.choice, p.contact.x);
             if (line == null) { Notice(m, "place.gridChanged"); return; }
+            if (!LinkInReach(line, p)) { Notice(m, "place.reach"); return; }
             switch (p.kind)
             {
                 case "link_feed":

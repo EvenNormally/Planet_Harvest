@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 7
   displayName: Wasser
   densityKgPerCubicMetre: 1000
-  creditsPerCubicMetre: 3
+  creditsPerCubicMetre: 1
   containerCubicMetres: 10
   container: 5
   containerColor: {r: 0.33, g: 0.62, b: 0.95, a: 1}

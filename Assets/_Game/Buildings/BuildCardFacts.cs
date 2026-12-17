@@ -224,7 +224,7 @@ namespace PlanetHarvest.Buildings
             {
                 case "hopper":
                 case "waterbeam":
-                    Put(into, ref n, FactKind.Rate, BeamRate(c, tier), 0, UnitRate, LabelRate);
+                    Put(into, ref n, FactKind.Rate, BeamRate(c, tier, id == "waterbeam"), 0, UnitRate, LabelRate);
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
                     Put(into, ref n, FactKind.Capacity, BeamHopper(c, tier), 0, UnitCubicMetre, LabelHopper);
                     break;
@@ -354,7 +354,8 @@ namespace PlanetHarvest.Buildings
             if (entryId == BeamLine || entryId == "hopper" || entryId == "waterbeam" || entryId == "mast")
             {
                 if (next > BeamTiers.Highest) return 0;
-                Change(into, ref n, FactKind.Rate, BeamRate(context, level), BeamRate(context, next), UnitRate, LabelRate);
+                Change(into, ref n, FactKind.Rate, BeamRate(context, level, entryId == "waterbeam"),
+                    BeamRate(context, next, entryId == "waterbeam"), UnitRate, LabelRate);
                 Change(into, ref n, FactKind.Range, BeamRange(context, level), BeamRange(context, next), UnitMetre, LabelRange);
                 Change(into, ref n, FactKind.Range, BeamPortRange(context, level), BeamPortRange(context, next), UnitMetre,
                     LabelPortRange);
@@ -422,8 +423,8 @@ namespace PlanetHarvest.Buildings
         /// <summary>Finds per material of a survey station level (mirrors <see cref="SurveyFinds.Configure"/>).</summary>
         public static int SurveyMarks(int level) => level >= 1 ? SurveyFinds.MaxMarks : 1;
 
-        private static float BeamRate(in CardContext c, int tier) =>
-            c.Beam != null ? BeamTiers.CubicMetresPerMinute(tier, c.Beam.StepSeconds) : 0;
+        private static float BeamRate(in CardContext c, int tier, bool water = false) =>
+            c.Beam != null ? BeamTiers.CubicMetresPerMinute(tier, c.Beam.StepSeconds, water) : 0;
 
         private static float BeamRange(in CardContext c, int tier) => c.Beam != null ? BeamTiers.Range(c.Beam, tier) : 0;
 

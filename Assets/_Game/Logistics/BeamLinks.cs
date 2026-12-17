@@ -48,6 +48,27 @@ namespace PlanetHarvest.Logistics
         public override string ToString() => $"{Device}:{id}.{outlet}";
     }
 
+    /// <summary>What a link between a source and a chain does right now (HUD, building window, beam look; not saved).</summary>
+    public enum BeamLinkState
+    {
+        /// <summary>Material runs from the source into the chain.</summary>
+        Flowing,
+        /// <summary>Everything fits, the source just holds nothing.</summary>
+        Empty,
+        /// <summary>The chain's first node is full: its target or its beam takes no more.</summary>
+        Full,
+        /// <summary>The source holds only material the chain's target does not take.</summary>
+        Refused,
+        /// <summary>The chain has no target, or its last mast does not reach it.</summary>
+        NoTarget,
+        /// <summary>The source stands still (paused, being moved, without support).</summary>
+        Stopped,
+        /// <summary>The outlet is out of the hopper's reach.</summary>
+        TooFar,
+        /// <summary>The source does not exist (any more, or not yet after loading).</summary>
+        Missing
+    }
+
     /// <summary>Read-only view of the links of a network (pure; the scene's network and the tests implement it).</summary>
     public interface IBeamLinkGraph
     {
@@ -56,6 +77,9 @@ namespace PlanetHarvest.Logistics
         int TargetBuilding(int line);
         int FeederCount(int line);
         BeamLinkRef Feeder(int line, int index);
+        /// <summary>Connections between two buildings without a chain (courier routes: sender to receiver).</summary>
+        int RouteCount => 0;
+        void Route(int index, out int from, out int to) { from = 0; to = 0; }
     }
 
     /// <summary>
@@ -68,6 +92,8 @@ namespace PlanetHarvest.Logistics
     {
         /// <summary>Sources one line may draw from.</summary>
         public const int MaxFeeders = 8;
+        /// <summary>Most chains any building takes at once (merger, ball tank, drone sender); bound of a save.</summary>
+        public const int MaxInputs = 4;
         /// <summary>Outlets one device may have (sorter: three).</summary>
         public const int MaxOutlets = 4;
 
@@ -90,17 +116,55 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// True when building <paramref name="from"/> delivers (over one or more lines and buildings) into building
-        /// <paramref name="to"/>, or both are the same. Ports end every path. Allocates a small visited set (only on a
-        /// link action, never per frame).
+        /// State of a link (pure). The order is what the player has to fix first: a missing or distant source before a
+        /// stopped one, then the chain's target, then whether anything can flow.
+        /// </summary>
+        public static BeamLinkState State(bool sourceKnown, float distance, float range, bool stopped, bool targetReached,
+            bool holdsAnything, bool holdsTaken, bool hopperFull)
+        {
+            if (!sourceKnown) return BeamLinkState.Missing;
+            if (!(distance <= range)) return BeamLinkState.TooFar;
+            if (stopped) return BeamLinkState.Stopped;
+            if (!targetReached) return BeamLinkState.NoTarget;
+            if (!holdsAnything) return BeamLinkState.Empty;
+            if (!holdsTaken) return BeamLinkState.Refused;
+            return hopperFull ? BeamLinkState.Full : BeamLinkState.Flowing;
+        }
+
+        /// <summary>The link works by itself; nothing for the player to repair.</summary>
+        public static bool Healthy(BeamLinkState state) => state == BeamLinkState.Flowing || state == BeamLinkState.Empty;
+
+        /// <summary>
+        /// Order in which chains are served: the one that waited longest first (equal: list order), so two chains at one
+        /// source take turns instead of the first one always winning. Insertion sort, no allocation once the list is grown.
+        /// </summary>
+        public static void ServeOrder(IReadOnlyList<long> lastServed, List<int> order)
+        {
+            order.Clear();
+            for (int i = 0; i < lastServed.Count; i++)
+            {
+                int at = order.Count;
+                while (at > 0 && lastServed[order[at - 1]] > lastServed[i]) at--;
+                order.Insert(at, i);
+            }
+        }
+
+        // Scratch of Reaches (main thread only), so the link mode may ask every few frames without garbage.
+        private static readonly HashSet<int> visited = new HashSet<int>();
+        private static readonly Stack<int> open = new Stack<int>();
+
+        /// <summary>
+        /// True when building <paramref name="from"/> delivers (over one or more lines, courier routes and buildings) into
+        /// building <paramref name="to"/>, or both are the same. Ports end every path. Main thread only, no allocation.
         /// </summary>
         public static bool Reaches(IBeamLinkGraph graph, int from, int to)
         {
             if (from <= 0 || to <= 0) return false;
             if (from == to) return true;
             if (graph == null) return false;
-            var visited = new HashSet<int> { from };
-            var open = new Stack<int>();
+            visited.Clear();
+            open.Clear();
+            visited.Add(from);
             open.Push(from);
             while (open.Count > 0)
             {
@@ -112,6 +176,14 @@ namespace PlanetHarvest.Logistics
                     if (target == to) return true;
                     visited.Add(target);
                     open.Push(target);
+                }
+                for (int r = 0; r < graph.RouteCount; r++)
+                {
+                    graph.Route(r, out int sender, out int receiver);
+                    if (sender != building || receiver <= 0 || visited.Contains(receiver)) continue;
+                    if (receiver == to) return true;
+                    visited.Add(receiver);
+                    open.Push(receiver);
                 }
             }
             return false;

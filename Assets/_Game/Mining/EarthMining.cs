@@ -688,6 +688,12 @@ namespace PlanetHarvest.Mining
             Beams = new GameObject("Traktorstrahl").AddComponent<BeamNetwork>();
             Beams.transform.SetParent(planet.transform.parent, false);
             Beams.Initialize(planet, Elevator, Elevator.BeamSettings, Placement, Elevator.Models);
+            // Links that changed by themselves (target demolished, sources proposed, loop avoided): the whole crew hears it.
+            Beams.Notice += (key, argument) =>
+            {
+                Notify(UI.Localization.Format(key, argument));
+                if (Crew) Crew.NoticeGuests(key, argument);
+            };
             // After the platform settled the ports stand lower: every chain's hand-over is judged again (Plan 8, E1).
             Elevator.PlatformSettled += () =>
             {
@@ -1706,8 +1712,15 @@ namespace PlanetHarvest.Mining
         /// <summary>New settings of a drone sender (host and solo, #240): receiver, materials, start rule, on/off.</summary>
         public bool ConfigureCourier(int id, int[] config, int owner)
         {
-            if (!Buildings || !Buildings.Ledger.SetConfig(id, config)) { NoticeTo(owner, "place.invalid"); return false; }
+            if (!Buildings) { NoticeTo(owner, "place.invalid"); return false; }
             int target = PlanetHarvest.Buildings.CourierRules.Target(config);
+            // A route back into the sender's own feed would fly the same material for ever.
+            if (target != PlanetHarvest.Buildings.CourierRules.Target(Buildings.Ledger.Find(id)?.Config) && Beams.RouteMakesCircle(id, target))
+            {
+                NoticeTo(owner, "courier.circle");
+                return false;
+            }
+            if (!Buildings.Ledger.SetConfig(id, config)) { NoticeTo(owner, "place.invalid"); return false; }
             if (target != 0 && Buildings.Ledger.Find(target)?.Kind != PlanetHarvest.Buildings.BuildingKind.DroneReceiver)
             {
                 NoticeTo(owner, "courier.noReceiver");

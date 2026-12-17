@@ -364,7 +364,7 @@ namespace PlanetHarvest.UI
             ["building.giant.ports"] = ("Lädt in seine Kiste am Zonenrand, dort Ketten verknüpfen", "Loads into its box at the zone edge, link chains there"),
             ["building.pump.ports"] = ("Ansaugung 24 m, bis 6 m Saughöhe · Ausgang für Wasserstrahlen (12 m)",
                 "Intake 24 m, up to 6 m lift · outlet for water beams (12 m)"),
-            ["building.floatpump.ports"] = ("Steht auf dem Wasser · Ausgang für Wasserstrahlen (64 m)", "Stands on the water · outlet for water beams (64 m)"),
+            ["building.floatpump.ports"] = ("Steht auf dem Wasser · Ausgang für Wasserstrahlen (96 m)", "Stands on the water · outlet for water beams (96 m)"),
             ["building.suctiontower.ports"] = ("Ansaugung 60 m, bis 34 m Saughöhe · Ausgang für Wasserstrahlen (12 m)",
                 "Intake 60 m, up to 34 m lift · outlet for water beams (12 m)"),
             ["building.balltank.ports"] = ("Eingang bis 4 Wasserstrahlen, Ausgang für Wasserstrahlen (12 m)", "Inlet up to 4 water beams, outlet for water beams (12 m)"),

@@ -567,7 +567,8 @@ namespace PlanetHarvest.Tests
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(
                     new BeamNetworkSnapshot { lines = new[] { Line(1, 7) }, active = -1 }, settings, 150, 17), "Port and endpoint at once");
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(
-                    new BeamNetworkSnapshot { lines = new[] { Line(0, 7), Line(0, 7) }, active = -1 }, settings, 150, 17), "Two chains on one endpoint");
+                    new BeamNetworkSnapshot { lines = new[] { Line(0, 7), Line(0, 7), Line(0, 7), Line(0, 7), Line(0, 7) }, active = -1 },
+                    settings, 150, 17), "More chains than any building takes (merger: 4, #238)");
                 Assert.AreEqual(0, BeamNetwork.Holding(ok, MaterialId.Stone), "Empty chains hold nothing");
             }
             finally { Object.DestroyImmediate(settings); }

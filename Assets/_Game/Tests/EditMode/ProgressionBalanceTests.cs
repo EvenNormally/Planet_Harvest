@@ -135,9 +135,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(240, ProgressionBalance.ContractFloor(program, 3));
             Assert.AreEqual(654, ProgressionBalance.ContractFloor(program, 5));
             Assert.AreEqual(891, ProgressionBalance.ContractFloor(program, 6));
-            // The plan rounds 1 296.5 and 1 742.7 Cr; the game floors credits per material.
-            Assert.AreEqual(1296, ProgressionBalance.ContractFloor(program, 8));
-            Assert.AreEqual(1742, ProgressionBalance.ContractFloor(program, 9));
+            // Water pays 1 instead of 3 Cr/m³ (#244): 80 Cr below the plan from contract 8 on; the game floors credits per material.
+            Assert.AreEqual(1216, ProgressionBalance.ContractFloor(program, 8));
+            Assert.AreEqual(1662, ProgressionBalance.ContractFloor(program, 9));
             for (int c = 1; c <= program.Contracts.Count; c++)
                 Assert.Greater(ProgressionBalance.ContractFloor(program, c), ProgressionBalance.ContractFloor(program, c - 1));
         }
