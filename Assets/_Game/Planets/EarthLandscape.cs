@@ -262,7 +262,7 @@ namespace PlanetHarvest.Planets
             Decoration = new GameObject("Dekoration").AddComponent<PlanetDecoration>();
             Decoration.transform.SetParent(transform, false);
             Decoration.Placement = placement;
-            Decoration.Scatter(moon, models, IsReserved);
+            Decoration.Scatter(moon, models, IsReserved, IsBuiltUp);
             PlaceBaseProps(moon, models);
             PlaceLilyPads(moon, models);
             if (moon.Earth.Baked != null && models && models.Coast)
@@ -420,9 +420,16 @@ namespace PlanetHarvest.Planets
         /// lowers the surface along the radial. An empty body has no surface. Floating plants stay on the surface and
         /// settle on the bed where it falls dry.
         /// </summary>
+        private static readonly int ShoreLinesId = Shader.PropertyToID("_PHShoreLines");
+        private readonly Vector4[] shoreLines = new Vector4[4];
+
         private void ShowWater()
         {
             shownRevision = Water.ShownRevision;
+            // The terrain shader wets the sand at the current lines (original line, shown line).
+            for (int l = 0; l < shoreLines.Length; l++)
+                shoreLines[l] = l < Water.Count ? new Vector4(Water.Basins.Top(l), Water.Empty(l) ? 0 : Water.Shown(l), 0, 0) : Vector4.zero;
+            Shader.SetGlobalVectorArray(ShoreLinesId, shoreLines);
             for (int l = 0; l < WaterBodies.Count && l < Water.Count; l++)
             {
                 var body = WaterBodies[l];
@@ -514,7 +521,14 @@ namespace PlanetHarvest.Planets
             var field = planet.Earth;
             Vector3 normal = point.normalized;
             return (field.InLakeBasin(normal, out int basin) && point.magnitude < field.LevelOf(basin) + 1.5f) ||
-                (Settlements != null && Settlements.IsReserved(point)) ||
+                IsBuiltUp(point);
+        }
+
+        /// <summary>Settlements, the landing base and player buildings (planet-local point), also on the sea floor.</summary>
+        private bool IsBuiltUp(Vector3 point)
+        {
+            var field = planet.Earth;
+            return (Settlements != null && Settlements.IsReserved(point)) ||
                 (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
                 (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
         }

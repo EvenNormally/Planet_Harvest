@@ -184,7 +184,49 @@ namespace PlanetHarvest.Planets
         private Material[] lit;
         public int Count { get; private set; }
 
-        public void Scatter(VoxelPlanet moon, ModelLibrary models, System.Func<Vector3, bool> reserved)
+        /// <summary>Sea floor and lake beds: corals, tentacles and moss in the light, stones everywhere, glowing pods in the dark.</summary>
+        private static readonly (Entry entry, float from, float to)[] SeabedPlan =
+        {
+            (new Entry(PropModel.AlienCoralFan, 520, .7f, 1.8f, Biome.Any, false), 1.6f, 12),
+            (new Entry(PropModel.AlienEyeStalk, 170, .5f, 1.1f, Biome.Any, false), 3, 14),
+            (new Entry(PropModel.PlantTentacle, 420, .9f, 2.2f, Biome.Any, false), 2, 16),
+            (new Entry(PropModel.MossClump, 420, 1f, 2.4f, Biome.Any, false), 1.2f, 14),
+            (new Entry(PropModel.RockPebbles, 460, .9f, 1.7f, Biome.Any, false), .4f, 30),
+            (new Entry(PropModel.RockCluster, 260, .8f, 1.9f, Biome.Any, false), 2, 30),
+            (new Entry(PropModel.Boulder, 110, .7f, 1.7f, Biome.Any, false, .3f), 4, 30),
+            (new Entry(PropModel.AlienGlowPod, 260, .7f, 1.5f, Biome.Any, false), 9, 30),
+            (new Entry(PropModel.AlienRibArch, 16, .8f, 1.2f, Biome.Any, false, .4f), 9, 30),
+        };
+
+        private void ScatterSeabed(VoxelPlanet moon, ModelLibrary models, System.Func<Vector3, bool> builtUp, float area)
+        {
+            var field = moon.Earth;
+            if (field.Baked == null) return;
+            int seedOffset = 611953;
+            foreach (var (entry, from, to) in SeabedPlan)
+            {
+                var mesh = models.PropMesh(entry.Model);
+                seedOffset += 7919;
+                if (!mesh) continue;
+                int attempts = Mathf.RoundToInt(entry.Attempts * area);
+                for (int i = 0; i < attempts; i++)
+                {
+                    float y = 1 - 2 * (i + Hash(i, seedOffset, 1)) / attempts;
+                    float ring = Mathf.Sqrt(Mathf.Max(0, 1 - y * y));
+                    float angle = i * 2.399963f + Hash(i, seedOffset, 2) * 6.2832f;
+                    var normal = new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)).normalized;
+                    int body = field.WaterBodyAt(normal);
+                    if (body < 0) continue;
+                    float ground = field.SurfaceRadius(normal), depth = field.LevelOf(body) - ground;
+                    if (depth < from || depth > to || (builtUp != null && builtUp(normal * ground))) continue;
+                    if (!Ground(moon, normal, out var point, out var groundNormal, out var cell)
+                        || Vector3.Dot(groundNormal, transform.TransformDirection(normal)) < .78f) continue;
+                    Place(entry, mesh, cell, point, entry.Sink > .1f ? transform.TransformDirection(normal) : groundNormal, i, seedOffset);
+                }
+            }
+        }
+
+        public void Scatter(VoxelPlanet moon, ModelLibrary models, System.Func<Vector3, bool> reserved, System.Func<Vector3, bool> builtUp = null)
         {
             planet = moon;
             if (!models) return;
@@ -223,6 +265,7 @@ namespace PlanetHarvest.Planets
                     Place(entry, mesh, cell, point, up, i, seedOffset);
                 }
             }
+            ScatterSeabed(moon, models, builtUp, area);
             ScatterCave(moon, models);
             ScatterUnderground(moon, models);
             PlaceCaveEntrances(moon, models, reserved);
