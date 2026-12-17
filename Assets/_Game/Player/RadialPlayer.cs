@@ -138,6 +138,8 @@ namespace PlanetHarvest.Player
         public bool MinePressed => Captured && attack.WasPressedThisFrame();
         public bool MineHeld => Captured && attack.IsPressed();
         public bool InteractPressed => Captured && interact.WasPressedThisFrame();
+        /// <summary>The interact control inside an open menu (main action of the building window).</summary>
+        public bool MenuInteractPressed => !Captured && interact.WasPressedThisFrame();
         public bool InteractHeld => Captured && interact.IsPressed();
 
         private void Awake()

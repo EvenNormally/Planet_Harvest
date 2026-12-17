@@ -341,9 +341,15 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Systeme, Umsetzen von Gebäude, Mast und Roboter, Konstruktionsteile mit Arbeitsebene). `BuildInput` liest die Action-Map „Build“
   (`Assets/InputSystem_Actions.inputactions`; fehlt sie, entsteht dieselbe Belegung im Code) und ist nur im Baumodus
   aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildCategory:<id>`, `BuildEntry:<id>`, `Platzieren`, `Abbauen`,
-  `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen` (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`),
-  `UI/DepotScreen` (`Roboterdepot`), `UI/TeleportScreen` (`Teleporterziele`); Menüzustände
-  `FieldMenu.Build/Garage/Depot/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
+  `BuildingUpgrade:<zeile>`), `UI/TeleportScreen` (`Teleporterziele`, Basis-Teleporter); Menüzustände
+  `FieldMenu.Build/Building/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
+- **Ein Fenster für alle Geräte (#246):** `UI/BuildingScreen` (`Gebäudefenster`, `FieldMenu.Building`) zeigt das Gerät aus
+  `EarthMining.Device` (`DeviceTarget`: Rastergebäude, Kettenknoten oder Roboter; `Mining/EarthMiningDevice`). Was es sagt und
+  anbietet, entscheidet rein `Buildings/BuildingSheet` (Zustandssatz mit Lösung, Haupt- und Zweitaktion, Sonderteil); die
+  Zielhilfe nutzt dieselben Sätze (`DeviceText.Aim`). Sonderteile sind `DevicePart`-Klassen im selben Fenster
+  (`WorkshopScreen`, `DepotScreen`, `SorterScreen`, `CourierScreen`, `TeleportPanel`, `LinksPanel`, `HelpPanel`); Zeilen der
+  Verbindungen liefert `DeviceLinks`. Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
+  `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, Texte `help.<id>`.
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
@@ -639,13 +645,13 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   `RobotBoxSource`. Der Kisteninhalt ist der Robotertrichter, also keine neue Bilanzzeile; Roboter laden nur dort ab.
 - **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (`SorterConfig` als 9 Zahlen in
   `BuildingSnapshot.config`: je Auslass Modus Aus/Filter/Anteil/Rest, Maske, Gewicht; Zuteilung nach Volumen-Defizit).
-  Menü `UI/SorterScreen`, Absicht `building_sorter`.
+  Fensterteil `UI/SorterScreen`, Absicht `building_sorter`.
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
 - **Drohnenstationen:** `Buildings/CourierRules` (rein: Einstellungen, Flugbahn, Phasen Laden/Hin/Entladen/Zurück,
   Platzreservierung beim Empfänger) und `CourierViews` (Darstellung, gepoolt). Kurierladungen sind eine eigene
-  Bilanzzeile (`BuildingsSnapshot.couriers`). Menü `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
+  Bilanzzeile (`BuildingsSnapshot.couriers`). Fensterteil `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
   Versandterminal, Absicht `building_courier`.
 - **Modelle und Bewegung:** Blender-Bausatz `Tools/Blender/logistics` (`build_logistics.py -- l01_zusammenfuehrer …`,
   Manifeste in `logistics/manifest`, Import über `RobotModelImport`/`BuildingModelImport`). `Buildings/LogisticsRig`

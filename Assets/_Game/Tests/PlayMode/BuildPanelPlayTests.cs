@@ -359,9 +359,9 @@ namespace PlanetHarvest.Tests
             yield return Build(game, "sorter");
             yield return UseBuilding(game, "sorter");
             yield return null;
-            Assert.AreEqual(FieldMenu.Sorter, game.Miner.Menu, "E at the sorter opens its rules (#238)");
-            GameDriver.Require(PlanetHarvest.UI.SorterScreen.ObjectName);
-            int id = game.Miner.GetComponent<PlanetHarvest.UI.EarthHud>().Sorters.Sorter;
+            Assert.AreEqual(FieldMenu.Building, game.Miner.Menu, "E at the sorter opens its window (#246)");
+            GameDriver.Require(PlanetHarvest.UI.SorterScreen.PartName);
+            int id = game.Miner.Device.Id;
             var sorter = game.Miner.Buildings.Ledger.Find(id);
             Assert.IsNotNull(sorter);
             GameDriver.Require("Sortierer:5050").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
@@ -386,8 +386,13 @@ namespace PlanetHarvest.Tests
             yield return Build(game, "buffer");
             Assert.IsTrue(game.Miner.Inventory.TryAdd(MaterialId.Soil, 7 * GameDriver.Unit));
             yield return UseBuilding(game, "buffer");
-            Assert.AreEqual(0, game.Miner.Inventory.Amount);
-            yield return UseBuilding(game, "buffer");
+            Assert.AreEqual(FieldMenu.Building, game.Miner.Menu, "E opens the window and moves nothing");
+            Assert.AreEqual(7 * GameDriver.Unit, game.Miner.Inventory.Amount);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.AreEqual(0, game.Miner.Inventory.Amount, "E again stores the backpack");
+            yield return game.Press(Key.E);
+            yield return null;
             Assert.AreEqual(7 * GameDriver.Unit, game.Miner.Inventory.AmountOf(MaterialId.Soil));
         }
 
@@ -403,6 +408,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, game.Miner.Buildings.HubLevel, "every pump runs faster");
             yield return Build(game, "survey");
             yield return UseBuilding(game, "survey");
+            GameDriver.Click(UI.BuildingScreen.MainButton);
+            yield return null;
             var names = game.Miner.Elevator.Freight.Program.Materials.Select(m => m.Id.Name()).ToArray();
             Assert.IsTrue(names.Any(n => game.Miner.BuildMessage.Contains(n)), game.Miner.BuildMessage);
         }
@@ -417,11 +424,9 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.AreEqual(0, game.Miner.Buildings.HubLevel);
             long credits = game.Miner.Elevator.Freight.Credits;
-            yield return OpenPanel(game);
-            // The upgrade sits in the detail view of its card (plan §2).
-            GameDriver.SelectBuild("pumphub");
-            yield return null;
-            GameDriver.Click("BuildingUpgrade:pumphub");
+            // The upgrade sits in the building's own window as well as in the build plan.
+            yield return UseBuilding(game, "pumphub");
+            GameDriver.Click(UI.BuildingScreen.UpgradeButton);
             yield return null;
             Assert.Less(game.Miner.Elevator.Freight.Credits, credits);
             yield return null;
@@ -481,7 +486,7 @@ namespace PlanetHarvest.Tests
             yield return AtConsole(game);
             yield return game.Press(Key.E);
             yield return null;
-            Assert.AreEqual(FieldMenu.Garage, game.Miner.Menu, $"E at the console opens the workshop: {game.Miner.BuildMessage}");
+            Assert.AreEqual(FieldMenu.Building, game.Miner.Menu, $"E at the console opens the workshop: {game.Miner.BuildMessage}");
         }
 
         private static IEnumerator WaitForPlace(GameDriver game, VehicleKind kind)
@@ -503,7 +508,7 @@ namespace PlanetHarvest.Tests
             const VehicleKind kind = VehicleKind.HoverBike;
             Assert.IsFalse(bay.Owned(kind));
 
-            // From outside the hall E names the console and opens nothing.
+            // From outside the hall the same window opens (#246).
             var hall = Hall();
             Vector3 outside = hall.TransformPoint(new Vector3(0, 1.25f, WorkshopLayout.HallHalfDepth + 2));
             game.Miner.Place(Station.CrewLocation.Planet, outside, Quaternion.LookRotation(-hall.forward, hall.up));
@@ -511,8 +516,9 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.5f);
             yield return game.Press(Key.E);
             yield return null;
-            Assert.AreEqual(FieldMenu.Closed, game.Miner.Menu, "the wall is not the console");
-            Assert.AreEqual(UI.Localization.Text("workshop.console"), game.Miner.BuildMessage);
+            Assert.AreEqual(FieldMenu.Building, game.Miner.Menu, "the workshop opens from outside, too");
+            GameDriver.Require(UI.WorkshopScreen.PartName);
+            yield return game.Press(Key.Escape);
 
             yield return OpenWorkshop(game);
             long credits = game.Miner.Elevator.Freight.Credits;

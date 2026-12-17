@@ -4,17 +4,6 @@ using PlanetHarvest.Progression;
 
 namespace PlanetHarvest.Buildings
 {
-    /// <summary>What E at a buffer store did.</summary>
-    public enum BufferUse
-    {
-        /// <summary>Nothing moved (empty backpack and empty store, or full both ways).</summary>
-        Nothing = 0,
-        /// <summary>Backpack → store.</summary>
-        Stored = 1,
-        /// <summary>Store → backpack (the backpack held nothing the store takes).</summary>
-        Retrieved = 2
-    }
-
     /// <summary>
     /// Buffer store (plan §4): mixed storage of 400 / 1 600 / 6 400 m³ that takes every material of the freight program,
     /// partly when it runs full. Material only moves by <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>,
@@ -68,25 +57,14 @@ namespace PlanetHarvest.Buildings
             return content.TransferTo(hopper, material, limit);
         }
 
-        /// <summary>
-        /// E at the buffer: stores the backpack's program materials (what fits); a backpack without any of them takes
-        /// back what fits. <paramref name="moved"/> = the moved volume.
-        /// </summary>
-        public static BufferUse Use(HarvestInventory content, FreightProgram program, HarvestInventory pack, out long moved)
+        /// <summary>Everything in the store goes into the backpack as far as it fits. Returns the moved volume.</summary>
+        public static long Take(HarvestInventory content, HarvestInventory pack)
         {
-            moved = 0;
-            if (content == null || pack == null) return BufferUse.Nothing;
-            bool carries = false;
-            for (int m = 1; m < HarvestInventory.MaterialSlots && !carries; m++)
-                carries = pack.AmountOf((MaterialId)m) > 0 && Takes(program, (MaterialId)m);
-            if (carries)
-            {
-                moved = Feed(content, program, pack);
-                return moved > 0 ? BufferUse.Stored : BufferUse.Nothing;
-            }
+            long moved = 0;
+            if (content == null || pack == null) return 0;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
                 if (content.AmountOf((MaterialId)m) > 0) moved += content.TransferTo(pack, (MaterialId)m);
-            return moved > 0 ? BufferUse.Retrieved : BufferUse.Nothing;
+            return moved;
         }
     }
 }

@@ -150,7 +150,7 @@ namespace PlanetHarvest.Tests
                     $", plant {game.Miner.AimingAtPlant}, eye {Vector3.Distance(view.position, root.position):F2} m from the root, " +
                     $"menu {game.Miner.Menu}, colliders {root.GetComponentsInChildren<Collider>().Length}");
             }
-            yield return game.Press(Key.E);
+            yield return game.UseDevice();
         }
     }
 }

@@ -1164,7 +1164,7 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Guest: an action on one grid building ("building_remove", "building_upgrade", "building_lower", "building_use",
+        /// Guest: an action on one grid building ("building_remove", "building_upgrade", "building_lower", "building_store", "building_take",
         /// "building_switch"); choice = building id, contact.x = <paramref name="value"/> (upgrade: the level seen; switch: 1 off, 0 on).
         /// </summary>
         public void RequestBuildingAction(string kind, int id, int value = 0) => Request(kind, id, new Vector3Int(value, 0, 0));
@@ -1208,7 +1208,7 @@ namespace PlanetHarvest.Core
         public void RequestModuleAction(string kind, int id) => Request(kind, id);
 
         /// <summary>
-        /// Guest: an action on one robot ("robot_toggle", "robot_remove", "robot_recall"); choice = robot index in its fleet,
+        /// Guest: an action on one robot ("robot_switch", "robot_remove", "robot_recall"); choice = robot index in its fleet,
         /// contact.y = <see cref="RobotFleet"/>.
         /// </summary>
         public void RequestRobot(string kind, RobotFleet fleet, int index) => Request(kind, index, new Vector3Int(0, (int)fleet, 0));
@@ -1862,7 +1862,7 @@ namespace PlanetHarvest.Core
                 HandleModuleIntent(m, p);
                 return;
             }
-            if (p.kind == "robot_toggle" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
+            if (p.kind == "robot_switch" || p.kind == "robot_remove" || p.kind == "robot_recall" || p.kind == "robot_config" ||
                 p.kind == "robot_move" || p.kind == "robot_place" || p.kind == "box_take" || p.kind == "box_move")
             {
                 HandleRobotIntent(m, p);
@@ -2111,7 +2111,7 @@ namespace PlanetHarvest.Core
         /// Host side of the guest's grid building intents with the same calls as the host's own (BuildingRegistry →
         /// BuildRules). Place and move rebuild the guest's query; a different address than the guest's preview is refused
         /// with "place.gridChanged" by the rules themselves (nothing is booked). Actions on a building need the guest's
-        /// eye within build reach of it; "building_use" needs the guest's E ray on it.
+        /// eye within build reach of it.
         /// </summary>
         private void HandleBuildingIntent(CrewMember m, CrewPacket p)
         {
@@ -2153,17 +2153,6 @@ namespace PlanetHarvest.Core
                 if (courier != null) miner.ConfigureCourier(p.choice, courier, m.Seat);
                 return;
             }
-            if (p.kind == "building_use")
-            {
-                // The guest's E ray must rest on that building (same reach as the host's own E, small link slack).
-                if (!Physics.Raycast(p.eye, p.forward, out var hit, EarthMining.InteractReach + GuestReachSlack, Planets.Placement.PhysicsLayers.InteractionMask,
-                        QueryTriggerInteraction.Ignore)) return;
-                // Model colliders are children of the building root that carries the marker.
-                var marker = hit.collider.GetComponentInParent<Buildings.BuildingMarker>();
-                if (!marker || marker.Id != p.choice) return;
-                registry.UseFor(p.choice, m.Pack, m.Seat);
-                return;
-            }
             if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice(m, "place.reach"); return; }
             switch (p.kind)
             {
@@ -2176,7 +2165,8 @@ namespace PlanetHarvest.Core
                     var config = Buildings.SorterConfigText.Parse(p.text);
                     if (config != null) miner.ConfigureSorter(p.choice, config, m.Seat);
                     break;
-
+                case "building_store": registry.StoreFor(p.choice, m.Pack, m.Seat); break;
+                case "building_take": registry.TakeFor(p.choice, m.Pack, m.Seat); break;
             }
         }
 
@@ -2259,7 +2249,7 @@ namespace PlanetHarvest.Core
             if (!InRobotReach(fleet, p.choice, p.position) && !(listed && AtDepot(p.eye))) return;
             switch (p.kind)
             {
-                case "robot_toggle": miner.ToggleRobot(fleet, p.choice, m.Pack, m.Seat); break;
+                case "robot_switch": miner.SwitchRobot(fleet, p.choice, m.Seat); break;
                 case "robot_remove": miner.RemoveRobot(fleet, p.choice, m.Pack, m.Seat); break;
                 case "robot_recall": miner.RecallRobot(fleet, p.choice, m.Seat); break;
                 case "robot_config": miner.ConfigureRobot(fleet, p.choice, p.zone, p.depth, p.filter, m.Seat); break;

@@ -1683,17 +1683,6 @@ namespace PlanetHarvest.Mining
                 new Vector3(half.x, footprint.BodyHeight, half.y), top, out argument);
         }
 
-        /// <summary>
-        /// E on a robot (host and solo): a waiting robot hands its load to <paramref name="pack"/>, otherwise it starts or
-        /// stops; a finished, empty one is dismantled.
-        /// </summary>
-        public bool ToggleRobot(RobotFleet fleet, int index, HarvestInventory pack, int owner)
-        {
-            if (!TryFleet(fleet, index, out var f)) { NoticeTo(owner, "place.blocked"); return false; }
-            SayTo(owner, f.Use(index, pack));
-            return true;
-        }
-
         /// <summary>New rules of a sorter (host and solo, #238); the ledger checks them.</summary>
         public bool ConfigureSorter(int id, int[] config, int owner)
         {
@@ -1784,13 +1773,6 @@ namespace PlanetHarvest.Mining
             fleet = RobotFleet.Precision;
             robot = -1;
             return false;
-        }
-
-        /// <summary>Local player: E on a robot of a type (a guest asks the host).</summary>
-        public bool ToggleRobot(RobotFleet fleet, int index)
-        {
-            if (Crew.IsGuest) { Crew.RequestRobot("robot_toggle", fleet, index); return true; }
-            return ToggleRobot(fleet, index, Inventory, RiderId);
         }
 
         /// <summary>
@@ -2729,6 +2711,12 @@ namespace PlanetHarvest.Mining
                     CloseBuildPanel(true);
                 return;
             }
+            if (Menu == FieldMenu.Building && !DeviceExists(Device))
+            {
+                // Dismantled by someone else while its window was open.
+                CloseMenu();
+                return;
+            }
             if (Menu != FieldMenu.Closed)
             {
                 if (hud && hud.EditingAddress && keys?.escapeKey.wasPressedThisFrame != true) return;
@@ -3015,7 +3003,7 @@ namespace PlanetHarvest.Mining
             var building = Buildings ? hit.collider.GetComponentInParent<BuildingMarker>() : null;
             if (building)
             {
-                // Grid building (plan §4): E uses it (workshop screen, survey, teleporter here; buffer and sorter via the host).
+                // Grid building: E opens its window, the same for every kind (#246).
                 if (hit.distance > InteractReach) return;
                 Buildings.Aim(building.Id);
                 if (player.InteractPressed)
@@ -3027,25 +3015,25 @@ namespace PlanetHarvest.Mining
             }
             if (hit.distance <= InteractReach && BoxOf(hit.collider, out var boxType, out int boxRobot))
             {
-                // E on a robot box (#237): its content goes into the backpack, also while the robot works.
+                // E on a robot box (#237): the window of its robot.
                 AimedFleet = boxType;
                 AimedRobot = boxRobot;
                 AimedBox = true;
                 if (player.InteractPressed)
                 {
-                    TakeFromBox(boxType, boxRobot);
+                    OpenDevice(DeviceTarget.Robot(boxType, FleetOf(boxType).Robot(boxRobot).Id));
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;
             }
             if (RobotOf(hit.collider, out var robotType, out int robot))
             {
-                // E: a waiting robot hands over its load, otherwise it starts or stops (a finished, empty one is dismantled).
+                // E opens the robot's window (start/stop, box, connections, recall, move, dismantle).
                 AimedFleet = robotType;
                 AimedRobot = robot;
                 if (player.InteractPressed)
                 {
-                    ToggleRobot(robotType, robot);
+                    OpenDevice(DeviceTarget.Robot(robotType, FleetOf(robotType).Robot(robot).Id));
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;
@@ -3057,10 +3045,7 @@ namespace PlanetHarvest.Mining
                 AimedHopper = Beams.LineOf(hit.collider);
                 if (player.InteractPressed)
                 {
-                    // A chain feeds a port or a building (buffer store, sorter); only a chain without any target refuses.
-                    if (AimedHopper != null && !AimedHopper.HasTarget) Notify(UI.Localization.Text("hint.hopperNoPort"));
-                    else if (Crew.IsGuest) Crew.Request("hopper", 0);
-                    else Beams.LoadHopper(Inventory, AimedHopper);
+                    if (AimedHopper != null) OpenDevice(DeviceTarget.Of(AimedHopper, 0));
                     Equipment.Select(Equipment.Slot, Inventory);
                 }
                 return;
@@ -3078,11 +3063,16 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
-            // A tractor mast under the crosshair (HUD: its chain and bottleneck); no allocation.
+            // A tractor mast under the crosshair: E opens the window of its chain; no allocation.
             if (!aimsPlanet && hit.distance <= InteractReach && NodeOf(hit.collider, out var mastLine, out int mastNode) && mastNode > 0)
             {
                 AimedMast = mastLine;
                 AimedMastNode = mastNode;
+                if (player.InteractPressed)
+                {
+                    OpenDevice(DeviceTarget.Of(mastLine, mastNode));
+                    Equipment.Select(Equipment.Slot, Inventory);
+                }
             }
         }
 

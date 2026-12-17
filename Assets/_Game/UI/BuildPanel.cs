@@ -1,4 +1,3 @@
-using System.Text;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Construction;
 using PlanetHarvest.Logistics;
@@ -146,7 +145,6 @@ namespace PlanetHarvest.UI
         private readonly CardFact[] facts = new CardFact[BuildCardFacts.MaxFacts];
         private readonly UpgradeFact[] upgradeFacts = new UpgradeFact[BuildCardFacts.MaxUpgradeFacts];
         private CardContext context;
-        private readonly StringBuilder builder = new StringBuilder(160), numbers = new StringBuilder(24);
         private IconLibrary pictureSource;
         private bool picturesSet;
         private GameObject lastFocused;
@@ -1044,7 +1042,7 @@ namespace PlanetHarvest.UI
         {
             view.Rect.gameObject.SetActive(true);
             view.Icon.sprite = IconKit.Get(KindIcon(fact.Kind));
-            view.Text.text = ValueText(fact.Kind, fact.Value, fact.Value2, fact.UnitKey);
+            view.Text.text = FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey);
             view.Track.SetActive(fact.HasBar);
             if (fact.HasBar) ScreenKit.SetBar(view.Fill, fact.Share, BarW);
         }
@@ -1082,7 +1080,7 @@ namespace PlanetHarvest.UI
                 var fact = facts[i];
                 // Footprint and limit have their own rows.
                 if (fact.Kind == FactKind.Size || fact.LabelKey == BuildCardFacts.LabelLimit || !Shows(fact)) continue;
-                SetRow(row++, fact.LabelKey, ValueText(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), UiKit.Paper);
+                SetRow(row++, fact.LabelKey, FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), UiKit.Paper);
             }
             for (; row < Rows; row++) SetRow(row, null, null, UiKit.Paper);
             FillUpgrade(c);
@@ -1118,12 +1116,12 @@ namespace PlanetHarvest.UI
                 var m = c.Module;
                 float w = m.Slot == ModuleSlot.Vertex ? ConstructionCatalog.WallThickness : m.Cells.x * Planets.Placement.SurfaceGrid.CellSize;
                 float d = m.Slot == ModuleSlot.Floor ? m.Cells.y * Planets.Placement.SurfaceGrid.CellSize : ConstructionCatalog.WallThickness;
-                return Localization.Format("panel.size", Number(w), Number(d));
+                return Localization.Format("panel.size", FactText.Number(w), FactText.Number(d));
             }
             var e = c.Entry;
             return e.IsGrid
-                ? Localization.Format("panel.sizeGrid", Number(e.Size.x), Number(e.Size.y), e.Cells.x, e.Cells.y)
-                : Localization.Format("panel.size", Number(e.Size.x), Number(e.Size.y));
+                ? Localization.Format("panel.sizeGrid", FactText.Number(e.Size.x), FactText.Number(e.Size.y), e.Cells.x, e.Cells.y)
+                : Localization.Format("panel.size", FactText.Number(e.Size.x), FactText.Number(e.Size.y));
         }
 
         private string LimitText(Card c, int completed)
@@ -1154,17 +1152,7 @@ namespace PlanetHarvest.UI
             if (price <= 0 && !maxed && !beam && BuildingCatalog.TryGet(upgradeLine, out var entry)) price = entry.Price(level + 1);
             upgradePrice.text = price > 0 && !maxed ? Localization.Format("panel.cost", price) : string.Empty;
             int count = maxed ? 0 : BuildCardFacts.Upgrade(upgradeLine, level, context, upgradeFacts);
-            builder.Clear();
-            for (int i = 0; i < count; i++)
-            {
-                var fact = upgradeFacts[i];
-                if (builder.Length > 0) builder.Append("  ·  ");
-                builder.Append(Localization.Text(fact.LabelKey)).Append(' ');
-                // "Kapazität 400 → 1600 m³"; a planet-wide or plain count step names both ends in full.
-                builder.Append(float.IsPositiveInfinity(fact.Next) ? ValueText(fact.Kind, fact.Now, 0, fact.UnitKey) : Number(fact.Now));
-                builder.Append(" → ").Append(ValueText(fact.Kind, fact.Next, 0, fact.UnitKey));
-            }
-            upgradeFactsText.text = builder.ToString();
+            upgradeFactsText.text = FactText.Upgrades(upgradeFacts, count, "  ·  ");
             upgradeStatus.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
             upgradeStatus.color = problem == null ? UiKit.Mint : maxed ? UiKit.Muted : UiKit.Pink;
             upgradeLabel.text = Localization.Text("panel.upgradeButton");
@@ -1199,31 +1187,6 @@ namespace PlanetHarvest.UI
             overlayHint.text = overlayMessage ?? string.Empty;
             overlayHint.color = overlayMessageGood ? UiKit.Mint : UiKit.Pink;
             overlayKeys.text = UiText.Keys(Localization.Format("panel.pinKeys", InputHints.Chip(CancelAction)));
-        }
-
-        // ------------------------------------------------------------------ numbers
-
-        /// <summary>"6100 m³/min", "64 × 64 m", "planet-wide": number(s) put into the unit format of the key.</summary>
-        private string ValueText(FactKind kind, float value, float value2, string unitKey)
-        {
-            if (float.IsPositiveInfinity(value)) return Localization.Text("fact.planetWide");
-            if (kind == FactKind.Count && value >= BuildingCatalog.Unlimited) return Localization.Text("panel.unlimited");
-            string number;
-            if ((kind == FactKind.Size || kind == FactKind.Area) && value2 > 0)
-            {
-                numbers.Clear();
-                numbers.Append(Number(value)).Append(" × ").Append(Number(value2));
-                number = numbers.ToString();
-            }
-            else number = Number(value);
-            return Localization.Format(unitKey, number);
-        }
-
-        /// <summary>Whole numbers from 100 on, otherwise one decimal at most (current culture, like the other panels).</summary>
-        private static string Number(float value)
-        {
-            if (float.IsNaN(value)) return "–";
-            return Mathf.Abs(value) >= 100 ? Mathf.RoundToInt(value).ToString() : value.ToString("0.#");
         }
     }
 }

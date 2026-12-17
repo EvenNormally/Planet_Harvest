@@ -143,17 +143,10 @@ namespace PlanetHarvest.Buildings
             return remaining > FloorVolume(works.Capacity(spot.Body), spot.FloorFill) ? PumpStatus.Pumping : PumpStatus.OutOfReach;
         }
 
-        /// <summary>
-        /// E at a pump or ball tank: the tank's water into the backpack (what fits); a ball tank also takes the backpack's
-        /// water when it has none to give. Returns the moved volume, positive = into the backpack, negative = stored.
-        /// </summary>
-        public static long Use(Building building, HarvestInventory pack)
-        {
-            if (building?.Content == null || pack == null) return 0;
-            long taken = building.Content.TransferTo(pack, MaterialId.Water);
-            if (taken > 0 || building.Kind != BuildingKind.BallTank) return taken;
-            return -pack.TransferTo(building.Content, MaterialId.Water);
-        }
+        /// <summary>The backpack's water into a ball tank (what fits; a pump never takes water back). Returns the moved volume.</summary>
+        public static long Store(Building building, HarvestInventory pack) =>
+            building?.Content == null || pack == null || building.Kind != BuildingKind.BallTank ? 0
+                : pack.TransferTo(building.Content, MaterialId.Water);
 
         /// <summary>Metres a floating building rides above its saved foot (the bed): the water line minus its draft, never below the bed.</summary>
         public static float FloatLift(float waterLine, float footRadius) => Math.Max(0, waterLine - FloatDraft - footRadius);

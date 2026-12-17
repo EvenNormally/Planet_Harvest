@@ -51,13 +51,9 @@ namespace PlanetHarvest.UI
         public InventoryScreen Inventory { get; private set; }
         public ShippingMenu Shipping { get; private set; }
         public MinigameView Minigame { get; private set; }
-        /// <summary>Build panel, workshop building screen and robot depot list.</summary>
+        /// <summary>Build panel, and the one window of every building, chain and robot (#246).</summary>
         public BuildPanel Builds { get; private set; }
-        public WorkshopScreen Garage { get; private set; }
-        public DepotScreen RobotDepot { get; private set; }
-        /// <summary>Rules screen of a sorter (#238).</summary>
-        public SorterScreen Sorters { get; private set; }
-        public CourierScreen Couriers { get; private set; }
+        public BuildingScreen Building { get; private set; }
         /// <summary>Destination list of the base teleporter and the marker of the survey find (plan §5).</summary>
         public TeleportScreen Teleports { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
@@ -297,17 +293,12 @@ namespace PlanetHarvest.UI
             Minigame = gameObject.AddComponent<MinigameView>();
             Minigame.Initialize(mining, screen);
             gameObject.AddComponent<BankMenu>().Initialize(mining, screen);
-            // Build panel (V / d-pad up on foot, key 7), workshop building screen and robot depot list (plan §3, §4.1, §5.3).
+            // Build panel (V / d-pad up on foot, key 7).
             Builds = gameObject.AddComponent<BuildPanel>();
             Builds.Initialize(mining, screen);
-            Garage = gameObject.AddComponent<WorkshopScreen>();
-            Garage.Initialize(mining, screen);
-            RobotDepot = gameObject.AddComponent<DepotScreen>();
-            RobotDepot.Initialize(mining, screen);
-            Sorters = gameObject.AddComponent<SorterScreen>();
-            Sorters.Initialize(mining, screen);
-            Couriers = gameObject.AddComponent<CourierScreen>();
-            Couriers.Initialize(mining, screen);
+            // The one window of every building, chain and robot (#246).
+            Building = gameObject.AddComponent<BuildingScreen>();
+            Building.Initialize(mining, screen);
             Teleports = gameObject.AddComponent<TeleportScreen>();
             Teleports.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
@@ -369,7 +360,7 @@ namespace PlanetHarvest.UI
             orbit.text = Localization.Format("hud.orbit", planet.OrbitFraction * 100);
             string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
-                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper));
+                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper, mining.FirstBuildingWaits));
             tipPanel.gameObject.SetActive(step != null);
             if (step != null && step != tip.text) ShowTip(step);
             ores.Refresh(cargo, pack);
@@ -475,28 +466,19 @@ namespace PlanetHarvest.UI
                 global::PlanetHarvest.Vehicles.VehicleDig.Strip => "heavy.ridingStrip",
                 _ => "vehicle.riding"
             });
-            if (mining.AimedMachine is Machines.MiningRobot aimed) return mining.AimedBox ? BoxHint(aimed) : RobotHint(aimed);
-            // Grid building, salvage capsule, tractor masts (plan §6.3).
-            if (mining.Buildings && mining.Buildings.Aimed > 0) return BuildingHint(mining.Buildings.AimedHint);
+            // Every device reads the same way: name and level, state, the key that opens its window (#246).
+            if (mining.AimedMachine is Machines.MiningRobot aimed) return DeviceText.Aim(mining, DeviceTarget.Robot(mining.AimedFleet, aimed.Id));
+            if (mining.Buildings && mining.Buildings.Aimed > 0) return DeviceText.Aim(mining, DeviceTarget.Building(mining.Buildings.Aimed));
             if (mining.AimedCapsule >= 0)
                 return Localization.Format("capsule.name", mining.AimedCapsuleAmount / unit) + "  ·  " + Localization.Text("aim.capsuleTake");
             if (mining.AimedMast != null && mining.AimedMastNode > 0)
-                return Localization.Format("aim.mast", mining.AimedMastNode, Logistics.BeamTiers.Numeral(mining.AimedMast.Tier(mining.AimedMastNode)));
+                return DeviceText.Aim(mining, DeviceTarget.Of(mining.AimedMast, mining.AimedMastNode));
             if (mining.AtPad) return Localization.Text(mining.Location == Station.CrewLocation.Planet ? "teleport.toStation" : "teleport.toPlanet");
             if (mining.NearVehicle != null) return Localization.Format("vehicle.mount", global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
             if (mining.AtLift != 0) return Localization.Text(mining.AtLift == 1 ? "hint.liftToRim" : "hint.liftToDeck");
             if (last.shop) return Localization.Text("hint.openBank");
             if (mining.AimingAtPlant) return Localization.Text(pack.Free < unit ? "hint.packFull" : "hint.harvestPlant");
-            if (mining.AtHopper)
-            {
-                var line = mining.AimedHopper;
-                if (line == null || !line.HasTarget) return Localization.Text("hint.hopperNoPort");
-                // A chain into a buffer store or sorter takes whatever that building takes.
-                if (line.Port <= 0) return Localization.Text(line.Chain.Hopper.Free < unit ? "hint.hopperFull" : "hint.hopperLoad");
-                var material = mining.Beams.PortMaterial(line.Port);
-                return line.Chain.Hopper.Free < unit ? Localization.Text("hint.hopperFull")
-                    : Localization.Format("hint.hopperLoadMaterial", material.Name(), pack.AmountOf(material) / unit);
-            }
+            if (mining.AtHopper && mining.AimedHopper != null) return DeviceText.Aim(mining, DeviceTarget.Of(mining.AimedHopper, 0));
             if (mining.AtIntake)
                 return pack.Amount < unit ? Localization.Text("hint.intakeEmpty") : Localization.Format("hint.intake", pack.Amount / unit);
             if (mining.AtTerminal) return Localization.Text("hint.terminal");
@@ -875,97 +857,8 @@ namespace PlanetHarvest.UI
         private static int Tenths(float metres) =>
             float.IsNaN(metres) || float.IsInfinity(metres) || System.Math.Abs(metres) > 1e6f ? int.MaxValue : Mathf.RoundToInt(metres * 10);
 
-        /// <summary>Aimed robot box (#237): fill, linked chains and what E does.</summary>
-        private string BoxHint(Machines.MiningRobot robot)
-        {
-            const long unit = HarvestInventory.CubicMetre;
-            var fleet = mining.FleetOf(mining.AimedFleet);
-            int chains = fleet && mining.Beams ? mining.Beams.LinkCount(fleet.BoxLink(mining.AimedRobot)) : 0;
-            string linked = chains > 0 ? Localization.Format("box.chains", chains) : Localization.Text("box.noChain");
-            return Localization.Format("box.hint", Localization.Text(robot.Spec.NameKey), robot.Hopper.Amount / unit,
-                robot.Hopper.Capacity / unit, linked);
-        }
-
-        private static string RobotHint(Machines.MiningRobot robot)
-        {
-            const long unit = HarvestInventory.CubicMetre;
-            string name = Localization.Text(robot.Spec.NameKey), phase = MachineStatusText.Robot(robot);
-            if (robot.Hopper.Amount > 0 && robot.State != Machines.RobotState.Working)
-                return Localization.Format("robot.hintTake", name, phase, robot.Hopper.Amount / unit);
-            return robot.State == Machines.RobotState.Finished
-                ? Localization.Format("robot.hintRemove", name, phase)
-                : Localization.Format("robot.hint", name, phase, robot.Progress * 100, robot.Hopper.Amount / unit, robot.Hopper.Capacity / unit);
-        }
-
         /// <summary>
-        /// Aimed grid building: name, level, lamp or support share, store fill, sorter coupling, the hangar line of the drone
-        /// fleet, open workshop orders ("exit blocked") and what E does there. Built only when the aim signature changed.
-        /// </summary>
-        private string BuildingHint(in Buildings.BuildingHint aimed)
-        {
-            const long unit = HarvestInventory.CubicMetre;
-            string name = Localization.Text(aimed.NameKey);
-            string lamp = aimed.SwitchedOff ? Localization.Text("aim.lamp.switchedOff")
-                : aimed.Support == Planets.Placement.SupportState.Lost ? Localization.Format("aim.lamp.noSupport", aimed.SupportShare * 100)
-                : aimed.Support == Planets.Placement.SupportState.Endangered ? Localization.Format("aim.lamp.atRisk", aimed.SupportShare * 100)
-                : aimed.Lamp == Buildings.BuildingLamp.Stopped ? Localization.Text("aim.lamp.stopped") : Localization.Text("aim.lamp.works");
-            var text = new System.Text.StringBuilder(160);
-            text.Append(Localization.Format("aim.building", name, aimed.Level + 1, System.Math.Max(1, aimed.Tiers), lamp));
-            if (aimed.Kind == Buildings.BuildingKind.Sorter)
-            {
-                if (aimed.Waiting != MaterialId.None)
-                    text.Append("  ·  ").Append(Localization.Format("aim.sorterWaiting", aimed.Stored / unit, aimed.Waiting.Name()));
-            }
-            else if (aimed.Capacity > 0) text.Append("  ·  ").Append(Localization.Format("aim.stored", aimed.Stored / unit, aimed.Capacity / unit));
-            if (aimed.IsPump)
-                text.Append('\n').Append(Localization.Format(PumpKey(aimed.Pump), Mathf.RoundToInt(aimed.PumpRate), aimed.BodyRemaining / unit));
-            if (aimed.Kind == Buildings.BuildingKind.Sorter && mining.Buildings)
-            {
-                text.Append('\n').Append(SorterText.Summary(mining.Buildings.Ledger.Find(aimed.Id)?.Config, mining.Elevator.Freight.Program));
-                int stuck = mining.Buildings.StuckOutlet(aimed.Id, out var waiting);
-                if (stuck >= 0) text.Append("\n<color=#FFB74D>").Append(Localization.Format("sorter.stuck", (char)('A' + stuck), waiting.Name())).Append("</color>");
-            }
-            if (aimed.Kind == Buildings.BuildingKind.Hangar && mining.Drones != null)
-            {
-                string hangar = mining.Drones.HangarStatus(aimed.Id);
-                if (!string.IsNullOrEmpty(hangar)) text.Append('\n').Append(hangar);
-            }
-            if (aimed.Kind == Buildings.BuildingKind.Workshop)
-            {
-                var bay = mining.Vehicles;
-                for (int i = 0; i < global::PlanetHarvest.Vehicles.VehicleBay.Count; i++)
-                {
-                    var kind = (global::PlanetHarvest.Vehicles.VehicleKind)i;
-                    if (!bay.OrderOpen(kind)) continue;
-                    string vehicle = global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name;
-                    // The order's own state: waiting for its place, in the bay, drones assembling, place blocked.
-                    string state = bay.OrderStatusKey(kind);
-                    text.Append('\n').Append(vehicle).Append(" · ").Append(state != null ? Localization.Text(state) : string.Empty);
-                    if (!bay.OrderWaiting(kind) && !bay.OrderQueued(kind))
-                        text.Append(" · ").Append(Mathf.CeilToInt(bay.OrderRemaining(kind))).Append(" s");
-                }
-            }
-            if (!string.IsNullOrEmpty(aimed.UseKey)) text.Append('\n').Append(Localization.Format(aimed.UseKey, name));
-            return text.ToString();
-        }
-
-        /// <summary>Status line of a pump: {0} = rate in m³/min, {1} = m³ left in its water body.</summary>
-        private static string PumpKey(Buildings.PumpStatus status)
-        {
-            switch (status)
-            {
-                case Buildings.PumpStatus.Pumping: return "pump.status.pumping";
-                case Buildings.PumpStatus.Full: return "pump.status.full";
-                case Buildings.PumpStatus.OutOfReach: return "pump.status.outOfReach";
-                case Buildings.PumpStatus.Empty: return "pump.status.empty";
-                case Buildings.PumpStatus.NoWater: return "pump.status.noWater";
-                default: return "pump.status.paused";
-            }
-        }
-
-        /// <summary>
-        /// Signature of what the action hint describes: the machine part of the old HUD plus the aimed building (level, lamp,
-        /// support, store, coupling; hangars once a second, workshops with their open orders), capsule, robot and mast.
+        /// Signature of what the action hint describes: the machine part of the old HUD plus the aimed device and capsule.
         /// No allocation.
         /// </summary>
         private int AimSignature(int machine)
@@ -975,29 +868,17 @@ namespace PlanetHarvest.UI
                 const long unit = HarvestInventory.CubicMetre;
                 int hash = machine;
                 var buildings = mining.Buildings;
+                // Devices: what they do changes by itself, so their lines are read again twice a second while aimed at.
+                bool device = mining.AimedMachine != null || mining.AimedMast != null || mining.AtHopper;
                 if (buildings && buildings.Aimed > 0)
                 {
-                    var aimed = buildings.AimedHint;
-                    hash = hash * 31 + aimed.Id;
-                    hash = hash * 31 + aimed.Level;
-                    hash = hash * 31 + (int)aimed.Lamp;
-                    hash = hash * 31 + (int)aimed.Support;
-                    hash = hash * 31 + Mathf.RoundToInt(aimed.SupportShare * 100);
-                    hash = hash * 31 + (aimed.SwitchedOff ? 1 : 0) + (aimed.Moving ? 2 : 0) + (aimed.Paused ? 4 : 0);
-                    hash = hash * 31 + (int)(aimed.Stored / unit);
-                    if (aimed.IsPump) hash = (hash * 31 + (int)aimed.Pump) * 31 + (int)(aimed.BodyRemaining / unit) + Mathf.RoundToInt(aimed.PumpRate) * 7;
-                    hash = hash * 31 + (mining.Buildings ? mining.Buildings.Ledger.Revision : 0);
-                    hash = hash * 31 + (int)aimed.Waiting;
-                    if (aimed.Kind == Buildings.BuildingKind.Hangar) hash = hash * 31 + (int)Time.unscaledTime;
-                    if (aimed.Kind == Buildings.BuildingKind.Workshop)
-                    {
-                        var bay = mining.Vehicles;
-                        for (int i = 0; i < global::PlanetHarvest.Vehicles.VehicleBay.Count; i++)
-                        {
-                            var kind = (global::PlanetHarvest.Vehicles.VehicleKind)i;
-                            hash = hash * 31 + (int)bay.OrderState(kind) * 1000 + Mathf.CeilToInt(bay.OrderRemaining(kind) * 10);
-                        }
-                    }
+                    device = true;
+                    hash = (hash * 31 + buildings.Aimed) * 31 + buildings.Ledger.Revision;
+                }
+                if (device)
+                {
+                    hash = hash * 31 + (int)(Time.unscaledTime * 2);
+                    if (mining.Beams) hash = hash * 31 + mining.Beams.LayoutRevision;
                 }
                 if (mining.AimedCapsule >= 0)
                 {
@@ -1008,7 +889,6 @@ namespace PlanetHarvest.UI
                 if (robot != null)
                 {
                     hash = hash * 31 + 101 + (int)mining.AimedFleet * 100 + mining.AimedRobot + (mining.AimedBox ? 7919 : 0);
-                    if (mining.AimedBox && mining.Beams) hash = hash * 31 + mining.Beams.LayoutRevision;
                     hash = hash * 31 + robot.Revision;
                     hash = hash * 31 + (int)(robot.Hopper.Amount / unit);
                     hash = hash * 31 + (int)robot.Status;

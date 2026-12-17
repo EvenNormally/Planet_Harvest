@@ -330,27 +330,11 @@ namespace PlanetHarvest.Machines
             return -1;
         }
 
-        /// <summary>
-        /// E on a robot (host decides): a waiting robot (full, stopped, finished) hands its load to <paramref name="pack"/>;
-        /// otherwise it starts or stops. A finished, empty robot is dismantled and refunded. Returns the message for the player.
-        /// </summary>
-        public string Use(int index, HarvestInventory pack)
+        /// <summary>Starts or stops a robot (host decides); its box is emptied by <see cref="UseBox"/>. Returns the message for the player.</summary>
+        public string Switch(int index)
         {
             if (Replica || (uint)index >= (uint)units.Count) return string.Empty;
             var robot = units[index].Robot;
-            if (pack != null && robot.State != RobotState.Working && robot.Hopper.Amount > 0)
-            {
-                long moved = 0;
-                for (int m = 1; m < HarvestInventory.MaterialSlots; m++) moved += robot.Hopper.TransferTo(pack, (MaterialId)m);
-                if (moved > 0) return UI.Localization.Format("robot.taken", moved / HarvestInventory.CubicMetre);
-            }
-            if (robot.State == RobotState.Finished && robot.Hopper.Amount == 0 && robot.TryRemove())
-            {
-                Remove(index);
-                wallet.Refund(Spec.Price);
-                Revision++;
-                return UI.Localization.Text(Spec.RemovedKey);
-            }
             robot.Toggle();
             return UI.Localization.Text(robot.State == RobotState.Stopped ? Spec.HaltedKey
                 : robot.State == RobotState.Finished ? Spec.FinishedKey : Spec.StartedKey);

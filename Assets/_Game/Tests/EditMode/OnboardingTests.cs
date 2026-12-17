@@ -47,5 +47,13 @@ namespace PlanetHarvest.Tests
             StringAssert.Contains("Sammeltrichter", Step(delivered: 32, contracts: 1, upgrades: 1, beam: true));
             Assert.IsNull(Step(delivered: 32, contracts: 1, upgrades: 1, beam: true, hopper: true), "Basics done: no more nagging");
         }
+
+        [Test]
+        public void TheFirstBuildingIsExplainedUntilItsWindowWasOpened()
+        {
+            Assert.AreEqual(UI.Localization.Text("tip.building"),
+                Onboarding.NextStep(new OnboardingState(0, 0, 50, 3, 10, 20, 1, false, false, true)));
+            Assert.IsNull(Onboarding.NextStep(new OnboardingState(0, 0, 50, 3, 10, 20, 1, false, false)));
+        }
     }
 }

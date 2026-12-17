@@ -62,8 +62,6 @@ namespace PlanetHarvest.Buildings
         public const float DoorWidth = 1.4f, DoorHeight = 2.6f, DoorX = 4.5f;
         /// <summary>Footpath from the door to the console, hall z range (metres).</summary>
         public const float FootpathZMin = 3.7f, FootpathZMax = 5.7f;
-        /// <summary>The player operates the console within this distance of <see cref="ConsoleSocket"/> (metres).</summary>
-        public const float ConsoleReach = 3;
         /// <summary>Lowest hall y counted as inside the bay (ground unevenness below the floor).</summary>
         public const float BayFloorTolerance = 1;
         /// <summary>Model sockets of the hall.</summary>
@@ -135,7 +133,7 @@ namespace PlanetHarvest.Buildings
             forward = ExitAxis(site, address);
         }
 
-        /// <summary>Console socket (planet-local): the player operates the workshop within <see cref="ConsoleReach"/> of it.</summary>
+        /// <summary>Console socket (planet-local): where the hall's operating desk stands.</summary>
         public static Vector3 ConsolePoint(in BuildSite site, GridAddress address, float foot) =>
             HallPoint(site, address, foot, ConsoleSocket);
 

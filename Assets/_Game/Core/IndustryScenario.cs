@@ -479,7 +479,7 @@ namespace PlanetHarvest.Core
         {
             if (!fleet) return;
             for (int i = 0; i < fleet.Count; i++)
-                if (fleet.Robot(i).State == RobotState.Stopped) miner.ToggleRobot(type, i, miner.Inventory, miner.RiderId);
+                if (fleet.Robot(i).State == RobotState.Stopped) miner.SwitchRobot(type, i, miner.RiderId);
         }
 
         // ------------------------------------------------------------------ beam chains

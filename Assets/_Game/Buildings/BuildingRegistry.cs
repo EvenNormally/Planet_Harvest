@@ -32,8 +32,6 @@ namespace PlanetHarvest.Buildings
         public long Stored, Capacity;
         /// <summary>Sorter: the material that waits most for room in its container.</summary>
         public MaterialId Waiting;
-        /// <summary>Localization key of what E does here (<c>building.use.&lt;id&gt;</c>), or <c>building.paused</c>.</summary>
-        public string UseKey;
         /// <summary>Pumps: what the pump does now, and its rate with the pump hub (m³ per minute). Else default.</summary>
         public bool IsPump;
         public PumpStatus Pump;
@@ -59,7 +57,7 @@ namespace PlanetHarvest.Buildings
         public const int SupportChecksPerFrame = 4;
         /// <summary>Seconds the lowering of a building takes on screen (the ledger changes at once).</summary>
         public const float LowerSeconds = 3f;
-        /// <summary>A player within this distance of a workshop's operating point stands at it (orders, cancellations).</summary>
+        /// <summary>A player within this distance of a workshop's footprint stands at it (orders, cancellations, stages).</summary>
         public const float WorkshopReach = 6f;
         /// <summary>Ground ray above and below a delivery point (metres).</summary>
         private const float DeliveryLift = 4f, DeliveryDepth = 10f;
@@ -164,27 +162,16 @@ namespace PlanetHarvest.Buildings
         /// <summary>Localization key of the last refusal of a local call (null after a success) and its argument.</summary>
         public string LastReason { get; private set; }
         public object LastArgument { get; private set; }
-        /// <summary>
-        /// E at a workshop (local player): the workshop screen of the next wave opens on this event. Argument = building id.
-        /// Orders themselves go through <c>EarthMining.OrderVehicle</c>, which checks <see cref="StandsAtWorkshop"/>.
-        /// </summary>
-        public event Action<int> WorkshopOpened;
-        /// <summary>Id of the workshop whose screen was asked for last (0 = none).</summary>
-        public int OpenedWorkshop { get; private set; }
-        /// <summary>E at a robot depot (local player): the depot's robot list opens on this event. Argument = building id.</summary>
-        public event Action<int> DepotOpened;
-        /// <summary>Id of the depot whose list was asked for last (0 = none).</summary>
-        public int OpenedDepot { get; private set; }
-        /// <summary>E at a sorter (local player): its rules screen opens on this event. Argument = building id (#238).</summary>
-        public event Action<int> SorterOpened;
-        /// <summary>E at a drone sender (local player): its settings open on this event. Argument = building id (#240).</summary>
-        public event Action<int> CourierOpened;
-
         private CourierViews courierViews;
         private Func<int, Vector3?> padOf;
 
-        /// <summary>The drone route screen with every sender (button in the elevator's shipping terminal).</summary>
-        public void OpenCourierRoutes() => CourierOpened?.Invoke(0);
+        /// <summary>The window of the first drone sender (button in the elevator's shipping terminal); its routes part lists them all.</summary>
+        public bool OpenCourierRoutes()
+        {
+            for (int i = 0; i < Ledger.Count; i++)
+                if (Ledger[i].Kind == BuildingKind.DroneSender) return miner.OpenDevice(Mining.DeviceTarget.Building(Ledger[i].Id));
+            return Refuse(miner.RiderId, "courier.none", null);
+        }
 
         /// <summary>Courier drones shown now (tests).</summary>
         public int CouriersShown => courierViews?.Visible ?? 0;
@@ -1070,33 +1057,8 @@ namespace PlanetHarvest.Buildings
                 Tiers = building.Entry.Tiers, Support = building.Support, SupportShare = building.SupportShare, Paused = building.Paused,
                 SwitchedOff = building.SwitchedOff, Moving = building.Moving, Lamp = LampOf(building),
                 Stored = building.Content?.Amount ?? 0, Capacity = building.Content?.Capacity ?? 0,
-                Waiting = building.Kind == BuildingKind.Sorter ? Machines.RobotHopper.Largest(building.Content) : MaterialId.None,
-                UseKey = building.Support == SupportState.Lost && !building.Moving ? "building.use.lower"
-                    : building.Kind == BuildingKind.Hangar && !building.Moving ? (building.SwitchedOff ? "building.use.hangarOn" : "building.use.hangarOff")
-                    : isPump && !building.Moving ? (building.Content.Amount >= HarvestInventory.CubicMetre ? "building.use.pumpTake"
-                        : building.SwitchedOff ? "building.use.pumpOn" : "building.use.pumpOff")
-                    : building.Paused ? "building.paused"
-                    : building.Kind == BuildingKind.Workshop && WorkshopAt(miner.CrewPosition) != building.Id ? "building.use.workshopConsole"
-                    : UseKeyOf(building.Kind)
+                Waiting = building.Kind == BuildingKind.Sorter ? Machines.RobotHopper.Largest(building.Content) : MaterialId.None
             };
-        }
-
-        private static string UseKeyOf(BuildingKind kind)
-        {
-            switch (kind)
-            {
-                case BuildingKind.Workshop: return "building.use.workshop";
-                case BuildingKind.Depot: return "building.use.depot";
-                case BuildingKind.Survey: return "building.use.survey";
-                case BuildingKind.Buffer: return "building.use.buffer";
-                case BuildingKind.Teleporter: return "building.use.teleporter";
-                case BuildingKind.Sorter: return "building.use.sorter";
-                case BuildingKind.Merger: return "building.use.buffer";
-                case BuildingKind.DroneReceiver: return "building.use.buffer";
-                case BuildingKind.DroneSender: return "building.use.dronesender";
-                case BuildingKind.BallTank: return "building.use.balltank";
-                default: return "building.use.info";
-            }
         }
 
         /// <summary>World transform of a building's scene object (root at the front-edge middle), or null.</summary>
@@ -1386,71 +1348,30 @@ namespace PlanetHarvest.Buildings
             return SwitchFor(id, off, miner.RiderId);
         }
 
-        /// <summary>
-        /// E at building <paramref name="id"/> (local player). Without support: lowers it. Workshop:
-        /// <see cref="WorkshopOpened"/>; robot depot: <see cref="DepotOpened"/>; hangar: on/off; survey station: the
-        /// nearest find at once; field teleporter: to the base teleporter; buffer store and sorter: through the host
-        /// (stores or retrieves the backpack, sorts it into the containers); other kinds: a short status.
-        /// </summary>
-        public bool Use(int id)
+        /// <summary>E at building <paramref name="id"/> (local player): every building opens the same window (#246).</summary>
+        public bool Use(int id) => miner.OpenDevice(Mining.DeviceTarget.Building(id)) || Refuse(miner.RiderId, "place.invalid", null);
+
+        /// <summary>Local player: the backpack into a store (what it takes and what fits; a guest asks the host).</summary>
+        public bool TryStore(int id)
+        {
+            if (Guest) { miner.Crew.RequestBuildingAction("building_store", id); return Accept(); }
+            return StoreFor(id, miner.Inventory, miner.RiderId);
+        }
+
+        /// <summary>Local player: the content of a store, tank or pump into the backpack (a guest asks the host).</summary>
+        public bool TryTake(int id)
+        {
+            if (Guest) { miner.Crew.RequestBuildingAction("building_take", id); return Accept(); }
+            return TakeFor(id, miner.Inventory, miner.RiderId);
+        }
+
+        /// <summary>Survey station: names and marks the nearest find (local on both sides).</summary>
+        public bool ShowFind(int id)
         {
             var building = Ledger.Find(id);
-            if (building == null) return Refuse(miner.RiderId, "place.invalid", null);
-            // Plan §3.1: E at a building without support lowers it to the next ground below (free).
-            if (building.Support == SupportState.Lost && !building.Moving) return TryLower(id);
-            // E at a hangar switches it on or off (a switched-off hangar is paused, so this comes first).
-            if (building.Kind == BuildingKind.Hangar && !building.Moving) return TrySwitch(id, !building.SwitchedOff);
-            // E at a pump: its tank into the backpack, else on/off (a switched-off pump is paused, so this comes first).
-            if (PumpRules.IsPump(building.Kind) && !building.Moving)
-            {
-                if (Guest)
-                {
-                    miner.Crew.RequestBuildingAction("building_use", id);
-                    return Accept();
-                }
-                return UseFor(id, miner.Inventory, miner.RiderId);
-            }
-            if (building.Paused)
-                return Refuse(miner.RiderId, "building.paused", UI.Localization.Text(building.Entry.NameKey));
-            switch (building.Kind)
-            {
-                case BuildingKind.Workshop:
-                    // Plan §4: the hall is operated at its console inside, not through the wall.
-                    if (WorkshopAt(miner.CrewPosition) != id) return Refuse(miner.RiderId, "workshop.console", null);
-                    OpenedWorkshop = id;
-                    WorkshopOpened?.Invoke(id);
-                    return Accept();
-                case BuildingKind.Depot:
-                    // The robot list of the depot (UI/DepotScreen); robot calls go through EarthMining.
-                    OpenedDepot = id;
-                    DepotOpened?.Invoke(id);
-                    return Accept();
-                case BuildingKind.Survey:
-                    return Survey(building, miner.CrewPosition);
-                case BuildingKind.Teleporter:
-                    return miner.TeleportToBase();
-                case BuildingKind.Sorter:
-                    // The rules screen (UI/SorterScreen); changes go through EarthMining.ConfigureSorter.
-                    SorterOpened?.Invoke(id);
-                    return Accept();
-                case BuildingKind.DroneSender:
-                    // The route screen (UI/CourierScreen); changes go through EarthMining.ConfigureCourier.
-                    CourierOpened?.Invoke(id);
-                    return Accept();
-                case BuildingKind.DroneReceiver:
-                case BuildingKind.Buffer:
-                case BuildingKind.Merger:
-                case BuildingKind.BallTank:
-                    if (Guest)
-                    {
-                        miner.Crew.RequestBuildingAction("building_use", id);
-                        return Accept();
-                    }
-                    return UseFor(id, miner.Inventory, miner.RiderId);
-                default:
-                    miner.Notify(UI.Localization.Format("building.info", UI.Localization.Text(building.Entry.NameKey), building.Level + 1));
-                    return Accept();
-            }
+            if (building == null || building.Kind != BuildingKind.Survey) return Refuse(miner.RiderId, "place.invalid", null);
+            if (building.Paused) return Refuse(miner.RiderId, "building.paused", UI.Localization.Text(building.Entry.NameKey));
+            return Survey(building, miner.CrewPosition);
         }
 
         // ------------------------------------------------------------------ host decisions (solo, host, guest intents)
@@ -1590,38 +1511,29 @@ namespace PlanetHarvest.Buildings
             return Accept(owner);
         }
 
-        /// <summary>Host: E at a buffer store or sorter with crew member <paramref name="owner"/>'s backpack.</summary>
-        internal bool UseFor(int id, HarvestInventory pack, int owner)
+        /// <summary>Host: crew member <paramref name="owner"/> empties the backpack into a store.</summary>
+        internal bool StoreFor(int id, HarvestInventory pack, int owner)
         {
             var building = Ledger.Find(id);
-            if (building == null || pack == null) return Refuse(owner, "place.invalid", null);
-            if (PumpRules.IsPump(building.Kind) && !building.Moving && building.Support != SupportState.Lost)
-            {
-                long taken = PumpRules.Use(building, pack);
-                if (taken > 0)
-                {
-                    Report(owner, "pump.taken", Cubic(taken));
-                    return Accept(owner);
-                }
-                return SwitchFor(id, !building.SwitchedOff, owner);
-            }
-            if (building.Paused) return Refuse(owner, "building.paused", UI.Localization.Text(building.Entry.NameKey));
-            if (building.Kind == BuildingKind.BallTank)
-            {
-                long water = PumpRules.Use(building, pack);
-                if (water > 0) Report(owner, "pump.taken", Cubic(water));
-                else if (water < 0) Report(owner, "balltank.stored", Cubic(-water), Cubic(building.Content.Amount));
-                else Report(owner, "buffer.nothing");
-                return Accept(owner);
-            }
-            if (building.Kind != BuildingKind.Buffer && building.Kind != BuildingKind.Merger && building.Kind != BuildingKind.DroneReceiver)
-                return Refuse(owner, "place.invalid", null);
-            switch (BufferRules.Use(building.Content, Wallet.Program, pack, out long moved))
-            {
-                case BufferUse.Stored: Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount)); break;
-                case BufferUse.Retrieved: Report(owner, "buffer.retrieved", Cubic(moved), Cubic(building.Content.Amount)); break;
-                default: Report(owner, "buffer.nothing"); break;
-            }
+            if (building == null || pack == null || !BuildingSheet.Stores(building.Kind)) return Refuse(owner, "place.invalid", null);
+            if (building.Moving || building.Support == SupportState.Lost)
+                return Refuse(owner, "building.paused", UI.Localization.Text(building.Entry.NameKey));
+            long moved = building.Kind == BuildingKind.BallTank ? PumpRules.Store(building, pack)
+                : BufferRules.Feed(building.Content, Wallet.Program, pack);
+            if (moved <= 0) return Refuse(owner, building.Content.Free <= 0 ? "sheet.storeFull" : "sheet.nothingToStore", null);
+            Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount));
+            return Accept(owner);
+        }
+
+        /// <summary>Host: the content of a store, tank or pump into the backpack of crew member <paramref name="owner"/>.</summary>
+        internal bool TakeFor(int id, HarvestInventory pack, int owner)
+        {
+            var building = Ledger.Find(id);
+            if (building == null || pack == null || !BuildingSheet.Hands(building.Kind)) return Refuse(owner, "place.invalid", null);
+            if (building.Moving) return Refuse(owner, "building.paused", UI.Localization.Text(building.Entry.NameKey));
+            long moved = BufferRules.Take(building.Content, pack);
+            if (moved <= 0) return Refuse(owner, building.Content.Amount <= 0 ? "sheet.storeEmpty" : "box.packFull", null);
+            Report(owner, "buffer.retrieved", Cubic(moved), Cubic(building.Content.Amount));
             return Accept(owner);
         }
 
@@ -1706,35 +1618,28 @@ namespace PlanetHarvest.Buildings
 
         // ------------------------------------------------------------------ workshop: console, bay, drone assembly (plan §4)
 
-        /// <summary>Height of a standing player's body centre above the floor (the console point is lifted to it).</summary>
-        private const float ConsoleBody = 1.1f;
-
         /// <summary>
-        /// Id of the working workshop a world point (save convention on the planet: a player's body centre) operates: within
-        /// <see cref="WorkshopLayout.ConsoleReach"/> of the hall's console point; a workshop without that model point
-        /// (primitive fallback) or with the old footprint within <see cref="WorkshopReach"/> of its foot. 0 = none.
+        /// Id of the nearest working workshop a world point (save convention on the planet: a player's body centre) stands
+        /// at: within <see cref="WorkshopReach"/> of its footprint, inside the hall or outside at any wall (#246). 0 = none.
         /// </summary>
         public int WorkshopAt(Vector3 world)
         {
             int best = 0;
             float nearest = float.MaxValue;
-            for (int i = 0; i < views.Count; i++)
+            for (int i = 0; i < Ledger.Count; i++)
             {
-                var view = views[i];
-                if (view.Kind != BuildingKind.Workshop || !view.Root) continue;
-                var building = Ledger.Find(view.Id);
-                if (building == null || building.Paused) continue;
-                bool console = view.Points.Console && !building.Legacy;
-                Vector3 point = console ? view.Points.Console.position + view.Root.up * ConsoleBody : view.Target;
-                float distance = Vector3.Distance(world, point);
-                if (distance > (console ? WorkshopLayout.ConsoleReach : WorkshopReach) || distance >= nearest) continue;
+                var building = Ledger[i];
+                if (building.Kind != BuildingKind.Workshop || building.Paused || !InReach(building.Id, world, WorkshopReach)) continue;
+                var root = RootOf(building.Id);
+                float distance = root ? Vector3.Distance(world, root.position) : WorkshopReach;
+                if (distance >= nearest) continue;
                 nearest = distance;
-                best = view.Id;
+                best = building.Id;
             }
             return best;
         }
 
-        /// <summary>Hook <c>EarthMining.WorkshopAt</c>: a world point stands at the console of a working workshop.</summary>
+        /// <summary>Hook <c>EarthMining.WorkshopAt</c>: a world point stands at a working workshop.</summary>
         public bool StandsAtWorkshop(Vector3 world) => WorkshopAt(world) != 0;
 
         /// <summary>Hook <c>VehicleBay.WorkshopExists</c>: the workshop of an order still stands (not removed, not being moved).</summary>

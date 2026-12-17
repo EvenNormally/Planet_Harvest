@@ -294,9 +294,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(PumpStatus.Full, PumpRules.StatusOf(pump, works, spot));
 
             var pack = new HarvestInventory(4 * Unit);
-            Assert.AreEqual(4 * Unit, PumpRules.Use(pump, pack), "E takes what the backpack holds");
+            Assert.AreEqual(4 * Unit, BufferRules.Take(pump.Content, pack), "taking fills the backpack");
             Assert.AreEqual(6 * Unit, pump.Content.Amount);
-            Assert.AreEqual(0, PumpRules.Use(pump, pack), "a pump never takes water back");
+            Assert.AreEqual(0, PumpRules.Store(pump, pack), "a pump never takes water back");
             Assert.AreEqual(PumpStatus.Pumping, PumpRules.StatusOf(pump, works, spot));
 
             shore.Ledger.SetSwitchedOff(id, true);
@@ -329,9 +329,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, new WaterSource(shore.Ledger, id).Supply(new HarvestInventory(Unit), MaterialId.Water, Unit), "nothing left");
             Assert.IsTrue(new WaterSource(shore.Ledger, id).Water, "pumps feed water lines");
             var empty = new HarvestInventory(4 * Unit);
-            Assert.AreEqual(4 * Unit, PumpRules.Use(tank, empty));
+            Assert.AreEqual(4 * Unit, BufferRules.Take(tank.Content, empty));
             tank.Content.TransferTo(store, MaterialId.Water);
-            Assert.AreEqual(-4 * Unit, PumpRules.Use(tank, empty), "an empty tank takes the backpack's water");
+            Assert.AreEqual(4 * Unit, PumpRules.Store(tank, empty), "a tank takes the backpack's water");
             Assert.AreEqual(4 * Unit, tank.Content.Amount);
         }
 

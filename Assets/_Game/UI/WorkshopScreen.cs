@@ -1,201 +1,82 @@
 using PlanetHarvest.Mining;
+using PlanetHarvest.Progression;
 using PlanetHarvest.Vehicles;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Screen of a vehicle workshop building (FieldMenu.Garage, plan §4.1): E at the workshop's operating side opens it
-    /// (<see cref="Buildings.BuildingRegistry.WorkshopOpened"/>). One card per vehicle type: ownership and level, what it
-    /// does, the next stage "before → after", price or the reason it is locked, an open build order with its remaining
-    /// time or "exit blocked", cancel (100 % refund) and for heavy vehicles the delivery field. Buying goes through
-    /// <see cref="EarthMining.OrderVehicle(VehicleKind)"/> (charged at once, delivered after the build time, a guest sends
-    /// <c>workshop_order</c>), stages through <see cref="EarthMining.UpgradeVehicleAtWorkshop"/>. Esc/B close it.
-    /// Names follow Docs/QA/Testvertrag.md: veil "Werkstatt", buttons "Vehicle:&lt;VehicleKind&gt;" (buy or upgrade),
-    /// and "VehicleCancel:&lt;VehicleKind&gt;". The station bank keeps its own garage tab.
+    /// Vehicle orders of a workshop (part of the building window): one row per vehicle type with ownership, what it does,
+    /// what the next stage brings, its open order and one button that orders it or buys the next stage. Orders and stages
+    /// go through <see cref="EarthMining"/> (a guest asks the host); the buyer stands at the workshop.
     /// </summary>
-    public sealed class WorkshopScreen : MonoBehaviour
+    public sealed class WorkshopScreen : DevicePart
     {
-        public const string ObjectName = "Werkstatt";
-        private const float Width = 1180, Height = 640, Columns = 4, CardWidth = 276, CardHeight = 236, Gap = 12, GridY = 72;
-        /// <summary>A second click on the same card within this time is a double click and is ignored.</summary>
+        public const string PartName = "Werkstatt";
         public const float DoubleClickSeconds = .3f;
 
         private sealed class Card
         {
             public VehicleKind Kind;
-            public Button Action, Cancel;
             public TextMeshProUGUI Name, Owned, Effect, Stage, Order, ActionLabel, CancelLabel;
-            public float LastClick = -10;
+            public Button Action, Cancel;
+            public float LastClick = -1;
         }
 
-        private EarthMining mining;
-        private RectTransform veil, card;
         private Card[] cards;
-        private TextMeshProUGUI title, wallet, footer;
-        private bool open, pending, subscribed;
-        private int shownSignature = int.MinValue;
 
-        /// <summary>Building id of the workshop the screen was opened at (0 = none).</summary>
-        public int Workshop { get; private set; }
+        protected override string ObjectName => PartName;
+        public override GameObject First => cards[0].Action.gameObject;
 
-        public void Initialize(EarthMining owner, RectTransform screen)
+        protected override void Build(float w, float h)
         {
-            mining = owner;
-            veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
-            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
-            title = UiKit.Label(card, UiKit.Font, 28, 14, 560, 36, 30, UiKit.Paper, TextRole.Title, true);
-            title.name = "Titel";
-            wallet = UiKit.Label(card, UiKit.Font, Width - 400, 16, 370, 36, 22, UiKit.Selection, TextRole.Value, true,
-                TextAlignmentOptions.MidlineRight);
-            wallet.name = "Guthaben";
             cards = new Card[VehicleBay.Count];
-            float left = (Width - Columns * CardWidth - (Columns - 1) * Gap) / 2;
-            for (int i = 0; i < cards.Length; i++)
-                cards[i] = MakeCard((VehicleKind)i, left + i % (int)Columns * (CardWidth + Gap), GridY + i / (int)Columns * (CardHeight + Gap));
-            footer = ScreenKit.KeyHint(card, 28, Height - 36, Width - 56, TextAlignmentOptions.Midline);
-            footer.name = "Fußzeile";
-            Subscribe();
+            float step = h / cards.Length;
+            for (int i = 0; i < cards.Length; i++) cards[i] = MakeCard((VehicleKind)i, i * step, w, step - 4);
         }
 
-        private Card MakeCard(VehicleKind kind, float x, float y)
+        private Card MakeCard(VehicleKind kind, float y, float w, float h)
         {
             var result = new Card { Kind = kind };
-            var panel = ScreenKit.Panel(card, "Fahrzeugkarte:" + kind, x, y, CardWidth, CardHeight, 18);
-            var box = panel.rectTransform;
-            result.Name = Text(box, "Name", 14, 8, CardWidth - 28, 24, 18, UiKit.Paper, TextRole.Heading, true);
-            result.Owned = Text(box, "Besitz", 14, 32, CardWidth - 28, 18, 13, UiKit.Mint, TextRole.Value, false);
-            result.Effect = Text(box, "Werte", 14, 52, CardWidth - 28, 48, 12, UiKit.Muted, TextRole.Body, false);
-            result.Effect.alignment = TextAlignmentOptions.TopLeft;
-            result.Stage = Text(box, "Stufe", 14, 102, CardWidth - 28, 40, 12, UiKit.Paper, TextRole.Body, false);
-            result.Stage.alignment = TextAlignmentOptions.TopLeft;
-            result.Order = Text(box, "Auftrag", 14, 144, CardWidth - 28, 18, 12, UiKit.Selection, TextRole.Value, false);
-            (result.Action, result.ActionLabel) = ScreenKit.Pill(box, 12, 172, 160, 44, 13, () => Act(result));
-            result.Action.name = "Vehicle:" + kind;
-            (result.Cancel, result.CancelLabel) = ScreenKit.Pill(box, 180, 172, 84, 44, 12, () => CancelOrder(result));
-            result.Cancel.name = "VehicleCancel:" + kind;
+            var box = ScreenKit.Panel(root, "Fahrzeugkarte:" + kind, 0, y, w, h, 14).rectTransform;
+            const float action = 172, cancel = 78;
+            float middle = w - 200 - action - 24;
+            result.Name = Text(box, "Name", 14, 5, 180, 22, 16, UiKit.Paper, TextRole.Heading, true);
+            result.Owned = Text(box, "Besitz", 14, 27, 180, 18, 12, UiKit.Mint, TextRole.Value);
+            result.Effect = Text(box, "Werte", 200, 4, middle, 20, 12, UiKit.Muted, TextRole.Body);
+            result.Stage = Text(box, "Stufe", 200, 25, middle, 22, 12, UiKit.Paper, TextRole.Body);
+            result.Order = Text(box, "Auftrag", 200, 25, middle - cancel - 8, 22, 12, UiKit.Selection, TextRole.Value);
+            foreach (var label in new[] { result.Effect, result.Stage, result.Order }) label.overflowMode = TextOverflowModes.Truncate;
+            (result.Action, result.ActionLabel) = Pill(box, "Vehicle:" + kind, w - action - 10, (h - 36) / 2, action, 36, 13, () => Act(result));
+            (result.Cancel, result.CancelLabel) = Pill(box, "VehicleCancel:" + kind, w - action - cancel - 18, (h - 30) / 2, cancel, 30, 11, () => CancelOrder(result));
             return result;
         }
 
-        private static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, int size,
-            Color color, TextRole role, bool bold)
-        {
-            var label = UiKit.Label(parent, UiKit.Font, x, y, w, h, size, color, role, bold);
-            label.name = name;
-            return label;
-        }
-
-        private void Subscribe()
-        {
-            if (subscribed || !mining || !mining.Buildings) return;
-            mining.Buildings.WorkshopOpened += OnWorkshopOpened;
-            subscribed = true;
-        }
-
-        private void OnDestroy()
-        {
-            if (subscribed && mining && mining.Buildings) mining.Buildings.WorkshopOpened -= OnWorkshopOpened;
-        }
-
-        /// <summary>E at a workshop: the screen opens with this frame's UI pass (after the player's own update).</summary>
-        private void OnWorkshopOpened(int id)
-        {
-            Workshop = id;
-            pending = true;
-        }
-
-        // ------------------------------------------------------------------ actions
-
-        /// <summary>Main button: order a vehicle that is not owned, or buy the next stage of an owned one.</summary>
+        /// <summary>Order a vehicle that is not owned, or buy the next stage of an owned one; a double click acts once.</summary>
         private void Act(Card card)
         {
-            if (!mining || mining.Menu != FieldMenu.Garage) return;
             if (Time.unscaledTime - card.LastClick < DoubleClickSeconds) return;
             card.LastClick = Time.unscaledTime;
             var bay = mining.Vehicles;
             if (bay.OrderOpen(card.Kind)) return;
-            if (bay.Owned(card.Kind))
-            {
-                if (VehicleBay.Spec(card.Kind).Upgradable) mining.UpgradeVehicleAtWorkshop(card.Kind);
-            }
-            else mining.OrderVehicle(card.Kind);
-            shownSignature = int.MinValue;
+            if (!bay.Owned(card.Kind)) mining.OrderVehicle(card.Kind);
+            else if (VehicleBay.Spec(card.Kind).Upgradable) mining.UpgradeVehicleAtWorkshop(card.Kind);
+            window.Redraw();
         }
 
         private void CancelOrder(Card card)
         {
-            if (!mining || mining.Menu != FieldMenu.Garage || !mining.Vehicles.OrderOpen(card.Kind)) return;
+            if (!mining.Vehicles.OrderOpen(card.Kind)) return;
             mining.CancelVehicleOrder(card.Kind);
-            shownSignature = int.MinValue;
+            window.Redraw();
         }
 
-        // ------------------------------------------------------------------ frame
-
-        private void Update()
+        protected override void Fill()
         {
-            if (!mining) return;
-            Subscribe();
-            if (pending)
-            {
-                pending = false;
-                if (mining.Menu == FieldMenu.Closed) mining.OpenMenu(FieldMenu.Garage);
-            }
-            bool wanted = mining.Menu == FieldMenu.Garage;
-            if (wanted != open)
-            {
-                open = wanted;
-                veil.gameObject.SetActive(open);
-                shownSignature = int.MinValue;
-                if (open)
-                {
-                    veil.SetAsLastSibling();
-                    Refresh();
-                    var events = EventSystem.current;
-                    if (events) events.SetSelectedGameObject(cards[0].Action.gameObject);
-                }
-            }
-            if (!open) return;
-            if (Signature() != shownSignature) Refresh();
-            var current = EventSystem.current;
-            if (current && !current.currentSelectedGameObject) current.SetSelectedGameObject(cards[0].Action.gameObject);
-        }
-
-        /// <summary>Balance, contracts, vehicle state, open orders (in tenths of a second) and language. No allocation.</summary>
-        private int Signature()
-        {
-            unchecked
-            {
-                var freight = mining.Elevator.Freight;
-                var bay = mining.Vehicles;
-                int hash = (int)freight.Credits;
-                hash = hash * 31 + (int)(freight.Credits >> 32);
-                hash = hash * 31 + freight.CompletedContracts;
-                hash = hash * 31 + bay.Revision;
-                for (int i = 0; i < VehicleBay.Count; i++)
-                {
-                    var kind = (VehicleKind)i;
-                    hash = hash * 31 + (int)bay.OrderState(kind) * 1000 + Mathf.CeilToInt(bay.OrderRemaining(kind) * 10);
-                }
-                hash = hash * 31 + Localization.Revision;
-                return hash;
-            }
-        }
-
-        private void Refresh()
-        {
-            shownSignature = Signature();
             var freight = mining.Elevator.Freight;
-            title.text = Localization.Text("garage.title");
-            wallet.text = Localization.Format("panel.wallet", freight.Credits);
-            footer.text = UiText.Keys(Localization.Text("garage.footer"));
-            foreach (var entry in cards) Fill(entry, freight);
+            foreach (var card in cards) Fill(card, freight);
         }
 
         /// <summary>
@@ -211,7 +92,7 @@ namespace PlanetHarvest.UI
                 : Localization.Text(key);
         }
 
-        private void Fill(Card card, Progression.EarthFreight freight)
+        private void Fill(Card card, EarthFreight freight)
         {
             var bay = mining.Vehicles;
             var kind = card.Kind;
@@ -245,7 +126,7 @@ namespace PlanetHarvest.UI
                 card.Action.interactable = block == UpgradeBlock.Ok;
                 return;
             }
-            card.Stage.text = spec.Upgradable ? StageText(kind, 1) : string.Empty;
+            card.Stage.text = !ordered && spec.Upgradable ? StageText(kind, 1) : string.Empty;
             if (ordered)
             {
                 card.ActionLabel.text = Localization.Text("vehicle.orderPending");

@@ -174,12 +174,13 @@ namespace PlanetHarvest.Tests
                     (robot.Zone, robot.Shell, robot.CurrentPiece, robot.Floor, robot.State));
                 Assert.AreEqual(load, robot.Hopper.Amount);
 
-                // E stops it, hands over the load, and it can be removed for its price.
-                if (robot.State == RobotState.Working) Assert.AreEqual(UI.Localization.Text("robot.halted"), fleet.Use(0, miner.Inventory));
+                // Its window stops it, hands over the load, and it can be removed for its price.
+                var device = DeviceTarget.Robot(RobotFleet.Precision, robot.Id);
+                if (robot.State == RobotState.Working) miner.SwitchDevice(device);
                 Assert.AreNotEqual(RobotState.Working, robot.State);
                 long held = robot.Hopper.Amount, pack = miner.Inventory.Amount;
-                fleet.Use(0, miner.Inventory);
-                Assert.Greater(miner.Inventory.Amount, pack, "E takes the load of a stopped robot");
+                miner.TakeFromDevice(device);
+                Assert.Greater(miner.Inventory.Amount, pack, "the box goes into the backpack");
                 Assert.AreEqual(held + pack, miner.Inventory.Amount + robot.Hopper.Amount, "nothing lost");
                 credits = freight.Credits;
                 Assert.IsTrue(fleet.TryRemove(0, new HarvestInventory(1000 * Unit)));

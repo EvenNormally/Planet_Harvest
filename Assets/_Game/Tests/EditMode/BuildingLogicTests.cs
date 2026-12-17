@@ -92,16 +92,15 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(24 * Unit, content.AmountOf(MaterialId.Stone));
             Assert.AreEqual(0, BufferRules.Supply(content, new HarvestInventory(6 * Unit), MaterialId.Stone, 0));
 
-            // E: a backpack with program material stores it; an empty one takes back what fits.
+            // The window's two actions: store the backpack's program material, take back what fits.
             var pack = new HarvestInventory(10 * Unit);
             Assert.IsTrue(pack.TryAdd(MaterialId.Soil, 4 * Unit));
-            Assert.AreEqual(BufferUse.Stored, BufferRules.Use(content, program, pack, out long moved));
-            Assert.AreEqual(4 * Unit, moved);
-            Assert.AreEqual(BufferUse.Retrieved, BufferRules.Use(content, program, pack, out moved));
-            Assert.AreEqual(10 * Unit, moved, "as much as the backpack holds");
+            Assert.AreEqual(4 * Unit, BufferRules.Feed(content, program, pack));
+            Assert.AreEqual(10 * Unit, BufferRules.Take(content, pack), "as much as the backpack holds");
             Assert.AreEqual(18 * Unit, content.Amount);
             Assert.AreEqual(28 * Unit, content.Amount + pack.Amount, "24 stone + 4 soil, nothing lost");
-            Assert.AreEqual(BufferUse.Nothing, BufferRules.Use(new HarvestInventory(Unit), program, new HarvestInventory(Unit), out moved));
+            Assert.AreEqual(0, BufferRules.Feed(new HarvestInventory(Unit), program, new HarvestInventory(Unit)));
+            Assert.AreEqual(0, BufferRules.Take(new HarvestInventory(Unit), new HarvestInventory(Unit)));
         }
 
         [Test]
