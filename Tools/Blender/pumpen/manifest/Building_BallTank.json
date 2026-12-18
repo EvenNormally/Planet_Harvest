@@ -1,8 +1,8 @@
 {
  "name": "Building_BallTank",
- "description": "Kugeltank: Kugel auf sechs Beinen mit Standrohr (Fuellstand), Schwimmer an der Pegelschiene, Einlassschale fuer den Uebergabestrahl und Auslass mit Ventilrad. Bewegte Teile siehe pump_kit (MOTION CONTRACT).",
+ "description": "Kugeltank 4 x 4 m: Kugel auf sechs Beinen mit Fensterband (Wasserkoerper Fuellstand und Ruehrwerk innen), Schwimmer an der Fuehrungsstange, Deck mit Einlassschale (Port_In) und vier Einlassduesen, Auslasspumpe mit Ventilrad und Auslassduese (Port_Out), Pult und Anzeigetafel vorne.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_BallTank.fbx",
- "module": "p04_kugeltank",
+ "module": "g11_kugeltank",
  "parts": {
   "Rumpf": {
    "pivot": [
@@ -14,33 +14,193 @@
   },
   "Fuellstand": {
    "pivot": [
-    -0.72,
-    1.18,
-    1.74
+    0.0,
+    2.467,
+    -0.12
    ],
    "parent": "Rumpf"
   },
-  "Schwimmer": {
+  "Ruehrwerk": {
    "pivot": [
-    0.78,
-    1.12,
-    1.76
+    0.0,
+    2.537,
+    -0.12
+   ],
+   "parent": "Rumpf"
+  },
+  "Laufrad": {
+   "pivot": [
+    0.72,
+    0.62,
+    1.08
+   ],
+   "parent": "Rumpf"
+  },
+  "Pumpenluefter": {
+   "pivot": [
+    0.72,
+    0.62,
+    0.45
    ],
    "parent": "Rumpf"
   },
   "Ventilrad0": {
    "pivot": [
-    0.6,
-    1.42,
-    0.84
+    1.25,
+    1.1,
+    1.21
+   ],
+   "parent": "Rumpf"
+  },
+  "Durchfluss0": {
+   "pivot": [
+    1.55,
+    1.1,
+    1.115
+   ],
+   "parent": "Rumpf"
+  },
+  "Druckzeiger1": {
+   "pivot": [
+    1.04,
+    1.4,
+    0.96
+   ],
+   "parent": "Rumpf"
+  },
+  "Auslassklappe": {
+   "pivot": [
+    1.935,
+    1.22,
+    0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    1.7,
+    4.6,
+    1.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Schwimmer": {
+   "pivot": [
+    1.7,
+    1.45,
+    1.25
+   ],
+   "parent": "Rumpf"
+  },
+  "Leitertor": {
+   "pivot": [
+    -0.9553,
+    4.98,
+    0.0484
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlasskragen0": {
+   "pivot": [
+    0.4243,
+    4.84,
+    0.3043
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlasskragen1": {
+   "pivot": [
+    0.4243,
+    4.84,
+    -0.5443
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlasskragen2": {
+   "pivot": [
+    -0.4243,
+    4.84,
+    -0.5443
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlasskragen3": {
+   "pivot": [
+    -0.4243,
+    4.84,
+    0.3043
+   ],
+   "parent": "Rumpf"
+  },
+  "Rundumleuchte0": {
+   "pivot": [
+    0.0,
+    4.69,
+    0.62
+   ],
+   "parent": "Rumpf"
+  },
+  "Rundumleuchte1": {
+   "pivot": [
+    0.74,
+    4.69,
+    -0.12
+   ],
+   "parent": "Rumpf"
+  },
+  "Ruehrluefter": {
+   "pivot": [
+    0.0,
+    4.93,
+    -0.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Entlueftung": {
+   "pivot": [
+    0.7417,
+    4.9,
+    -0.4197
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne": {
+   "pivot": [
+    -0.7417,
+    4.9,
+    -0.4197
+   ],
+   "parent": "Rumpf"
+  },
+  "Mannlochrad": {
+   "pivot": [
+    0.0,
+    2.98,
+    -1.88
    ],
    "parent": "Rumpf"
   },
   "Zeiger0": {
    "pivot": [
-    -1.5,
-    1.6,
-    1.81
+    -1.6,
+    1.68,
+    1.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellzeiger": {
+   "pivot": [
+    -1.13,
+    1.68,
+    1.8
+   ],
+   "parent": "Rumpf"
+  },
+  "Druckzeiger0": {
+   "pivot": [
+    -1.36,
+    1.98,
+    1.8
    ],
    "parent": "Rumpf"
   },
@@ -59,30 +219,22 @@
     1.78
    ],
    "parent": "Rumpf"
-  },
-  "Statuslampe": {
-   "pivot": [
-    1.62,
-    2.7,
-    1.68
-   ],
-   "parent": "Rumpf"
   }
  },
  "anchors": {
-  "Port_In": {
-   "point": [
-    0.0,
-    5.39,
-    -0.12
-   ],
-   "parent": "Rumpf"
-  },
   "Port_Out": {
    "point": [
     2.3,
     1.1,
     0.95
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_In": {
+   "point": [
+    0.0,
+    5.39,
+    -0.12
    ],
    "parent": "Rumpf"
   },
@@ -96,37 +248,566 @@
   }
  },
  "size": [
-  3.9,
-  5.07,
-  3.912
+  3.92,
+  5.14,
+  3.926
  ],
  "lo": [
-  -1.95,
+  -1.96,
   0.0,
-  -1.95
+  -1.96
  ],
  "hi": [
-  1.95,
-  5.07,
-  1.962
+  1.96,
+  5.14,
+  1.966
  ],
  "triangles": [
-  10504,
-  3272,
-  2080
+  54184,
+  15428,
+  3474
  ],
  "footprint": [
   4.0,
   4.0
  ],
  "height": 5.2,
+ "moving": [
+  {
+   "name": "Ruehrwerk",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.537,
+    -0.12
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 45,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "stirrer inside the sphere, seen through the window band, turns slowly while the tank has power"
+  },
+  {
+   "name": "Laufrad",
+   "parent": "Rumpf",
+   "pivot": [
+    0.72,
+    0.62,
+    1.08
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -600,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "outlet pump impeller behind its window, spins while the tank delivers water"
+  },
+  {
+   "name": "Pumpenluefter",
+   "parent": "Rumpf",
+   "pivot": [
+    0.72,
+    0.62,
+    0.45
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 720,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "fan on the outlet pump motor"
+  },
+  {
+   "name": "Durchfluss0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.55,
+    1.1,
+    1.115
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 320,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "flow indicator in the outlet line"
+  },
+  {
+   "name": "Druckzeiger1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.04,
+    1.4,
+    0.96
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -160,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -160,
+    0.0
+   ],
+   "animation": "outlet pressure while the pump runs"
+  },
+  {
+   "name": "Auslassklappe",
+   "parent": "Rumpf",
+   "pivot": [
+    1.935,
+    1.22,
+    0.95
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 70,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    70
+   ],
+   "animation": "outlet flap swings open while water flows to the hopper"
+  },
+  {
+   "name": "Leitertor",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.9553,
+    4.98,
+    0.0484
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -80,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    -80,
+    0.0
+   ],
+   "animation": "safety gate at the head of the ladder swings inwards when someone climbs up"
+  },
+  {
+   "name": "Einlasskragen0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.4243,
+    4.84,
+    0.3043
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 160,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet collar turns while water beams arrive (the tank takes up to four)"
+  },
+  {
+   "name": "Einlasskragen1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.4243,
+    4.84,
+    -0.5443
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -160,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet collar turns while water beams arrive (the tank takes up to four)"
+  },
+  {
+   "name": "Einlasskragen2",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.4243,
+    4.84,
+    -0.5443
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 160,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet collar turns while water beams arrive (the tank takes up to four)"
+  },
+  {
+   "name": "Einlasskragen3",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.4243,
+    4.84,
+    0.3043
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -160,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet collar turns while water beams arrive (the tank takes up to four)"
+  },
+  {
+   "name": "Rundumleuchte0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    4.69,
+    0.62
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon on the deck turns while water moves"
+  },
+  {
+   "name": "Rundumleuchte1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.74,
+    4.69,
+    -0.12
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon on the deck turns while water moves"
+  },
+  {
+   "name": "Ruehrluefter",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    4.93,
+    -0.8
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -540,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cooling fan of the stirrer drive"
+  },
+  {
+   "name": "Entlueftung",
+   "parent": "Rumpf",
+   "pivot": [
+    0.7417,
+    4.9,
+    -0.4197
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.05,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.05
+   ],
+   "animation": "vent cap lifts while the tank fills"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.7417,
+    4.9,
+    -0.4197
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 80,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -80,
+    80
+   ],
+   "animation": "telemetry dish looks to and fro"
+  },
+  {
+   "name": "Mannlochrad",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.98,
+    -1.88
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 270,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    270
+   ],
+   "animation": "locking wheel of the manhole at the back turns when the tank is opened for maintenance (door signal)"
+  },
+  {
+   "name": "Fuellzeiger",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.13,
+    1.68,
+    1.8
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -240,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    -240,
+    0.0
+   ],
+   "animation": "fill gauge: from zero (fill 0) to the red end (full tank)"
+  },
+  {
+   "name": "Druckzeiger0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.36,
+    1.98,
+    1.8
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -150,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -150,
+    0.0
+   ],
+   "animation": "inflow pressure while water beams arrive"
+  }
+ ],
+ "colliders": {
+  "COL_Box_Sockel": {
+   "centre": [
+    0.0,
+    0.12,
+    0.0
+   ],
+   "size": [
+    3.9,
+    0.24,
+    3.9
+   ]
+  },
+  "COL_Box_Kugel": {
+   "centre": [
+    0.0,
+    2.98,
+    -0.12
+   ],
+   "size": [
+    2.905,
+    3.154,
+    2.905
+   ]
+  },
+  "COL_Box_Beine": {
+   "centre": [
+    0.0,
+    0.9,
+    -0.12
+   ],
+   "size": [
+    3.3,
+    1.3,
+    3.3
+   ]
+  },
+  "COL_Box_Pult": {
+   "centre": [
+    0.0,
+    0.7,
+    1.55
+   ],
+   "size": [
+    1.0,
+    1.0,
+    0.5
+   ]
+  },
+  "COL_Box_Tafel": {
+   "centre": [
+    -1.36,
+    1.18,
+    1.74
+   ],
+   "size": [
+    1.08,
+    1.88,
+    0.2
+   ]
+  },
+  "COL_Box_Pumpe": {
+   "centre": [
+    0.85,
+    0.7,
+    0.85
+   ],
+   "size": [
+    0.8,
+    0.9,
+    0.7
+   ]
+  },
+  "COL_Box_Auslass": {
+   "centre": [
+    1.5,
+    1.0,
+    0.98
+   ],
+   "size": [
+    0.86,
+    0.5,
+    0.36
+   ]
+  },
+  "COL_Box_Schiene": {
+   "centre": [
+    1.62,
+    1.12,
+    1.25
+   ],
+   "size": [
+    0.46,
+    1.76,
+    0.3
+   ]
+  },
+  "COL_Box_Leiter": {
+   "centre": [
+    -1.76,
+    1.12,
+    -0.12
+   ],
+   "size": [
+    0.12,
+    1.76,
+    0.5
+   ]
+  }
+ },
  "rig": {
   "float": 2.6
- },
- "colliders": [
-  "COL_Box_Sockel",
-  "COL_Box_Kugel",
-  "COL_Box_Beine",
-  "COL_Box_Pult"
- ]
+ }
 }

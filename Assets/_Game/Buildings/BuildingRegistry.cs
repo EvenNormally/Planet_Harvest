@@ -602,6 +602,22 @@ namespace PlanetHarvest.Buildings
                     var player = riders(seat);
                     if (player && (player.position - view.Model.position).sqrMagnitude < reach * reach) input.AtDoor = true;
                 }
+                switch (building.Kind)
+                {
+                    // The station scans all the time it runs.
+                    case BuildingKind.Survey:
+                        input.Working = input.Powered;
+                        break;
+                    // A transfer: somebody just left from or arrived at this pad.
+                    case BuildingKind.Teleporter:
+                        input.Working = input.Powered && Time.unscaledTime - miner.LastTeleport < 4 &&
+                                        (miner.transform.position - view.Model.position).sqrMagnitude < 12 * 12;
+                        break;
+                    // Bays charge while robots are in service.
+                    case BuildingKind.Depot:
+                        input.Working = input.Powered && miner.Fleet && miner.Fleet.Count > 0;
+                        break;
+                }
                 if (building.Kind == BuildingKind.Hangar && miner.Drones)
                 {
                     // Roof open and lift up while a drone launches or lands; clamps and fuel arms hold a docked one.

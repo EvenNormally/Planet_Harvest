@@ -15,6 +15,15 @@ namespace PlanetHarvest.Tests
         [TestCase(BuildingKind.Workshop, "Assets/_Game/Art/Models/Buildings/Building_Workshop.fbx", 35)]
         [TestCase(BuildingKind.Hangar, "Assets/_Game/Art/Models/Buildings/Building_Hangar.fbx", 20)]
         [TestCase(BuildingKind.Buffer, "Assets/_Game/Art/Models/Buildings/Building_Buffer.fbx", 18)]
+        [TestCase(BuildingKind.Survey, "Assets/_Game/Art/Models/Buildings/Building_Survey.fbx", 18)]
+        [TestCase(BuildingKind.Teleporter, "Assets/_Game/Art/Models/Buildings/Building_Teleporter.fbx", 28)]
+        [TestCase(BuildingKind.Depot, "Assets/_Game/Art/Models/Buildings/Building_Depot.fbx", 22)]
+        [TestCase(BuildingKind.Sorter, "Assets/_Game/Art/Models/Buildings/Building_Sorter.fbx", 14)]
+        [TestCase(BuildingKind.Merger, "Assets/_Game/Art/Models/Buildings/Building_Merger.fbx", 14)]
+        [TestCase(BuildingKind.DroneSender, "Assets/_Game/Art/Models/Buildings/Building_DroneSender.fbx", 12)]
+        [TestCase(BuildingKind.DroneReceiver, "Assets/_Game/Art/Models/Buildings/Building_DroneReceiver.fbx", 12)]
+        [TestCase(BuildingKind.PumpHub, "Assets/_Game/Art/Models/Buildings/Building_PumpHub.fbx", 24)]
+        [TestCase(BuildingKind.BallTank, "Assets/_Game/Art/Models/Buildings/Building_BallTank.fbx", 17)]
         public void EveryRebuiltBuildingHasThePartsOfItsTable(BuildingKind kind, string path, int moving)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
