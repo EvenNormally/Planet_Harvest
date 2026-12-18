@@ -827,7 +827,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(BuildingKind.Buffer, standing.Kind);
             miner.Inventory.Resize(100 * GameDriver.Unit);
             Assert.IsTrue(miner.Inventory.TryAdd(MaterialId.Stone, 3 * GameDriver.Unit));
+            // E opens the window, E again stores the backpack, Esc closes the window (#246)
             yield return UseBuilding(game, "buffer");
+            yield return game.Press(Key.E);
+            yield return game.Press(Key.Escape);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
             Assert.AreEqual(3 * GameDriver.Unit, miner.Buildings.Hint(id).Stored, "3 m³ stored");
             Assert.AreEqual(0, miner.Inventory.AmountOf(MaterialId.Stone));
             var root = miner.Buildings.RootOf(id);
@@ -906,7 +910,10 @@ namespace PlanetHarvest.Tests
             var miner = game.Miner;
             yield return Build(game, "buffer");
             int id = miner.Buildings.Ledger[miner.Buildings.Ledger.Count - 1].Id;
+            // stand in front of the buffer; E opens its window (#246), Esc closes it again
             yield return UseBuilding(game, "buffer");
+            yield return game.Press(Key.Escape);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
             game.Look(8);
             long credits = miner.Elevator.Freight.Credits;
             yield return OpenPanel(game);
