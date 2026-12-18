@@ -37,8 +37,6 @@ namespace PlanetHarvest.Vehicles
         public const float MaxSpread = 1.2f;
         /// <summary>Largest difference between stand and level that keeps the level (m).</summary>
         public const float Tolerance = 1.5f;
-        /// <summary>Seconds the lift-down input must be held (standing, not digging) to confirm a new level.</summary>
-        public const float ConfirmSeconds = 1;
         /// <summary>Step of the radial ground probes (m).</summary>
         public const float ProbeStep = .1f;
 

@@ -418,6 +418,21 @@ namespace PlanetHarvest.Vehicles
             return factor > 0 ? factor : Catalog[(int)kind].Heavy ? 1 : Catalog[(int)kind].SpeedFactor;
         }
 
+        /// <summary>
+        /// Handling of a hover vehicle (#254): how fast it follows the input (m/s²). The bike reacts at once like a rider
+        /// on foot, the drift collector glides, the heavy hauler pushes on and needs a long way to stop. Heavy vehicles
+        /// carry the rider on a seat (no effect).
+        /// </summary>
+        public static float Handling(VehicleKind kind) => kind switch
+        {
+            VehicleKind.HoverHauler => HaulerAcceleration,
+            VehicleKind.DriftCollector => CollectorAcceleration,
+            _ => Player.RadialPlayer.WalkAcceleration
+        };
+
+        /// <summary>Acceleration of the hauler and the drift collector (m/s²), see <see cref="Handling"/>.</summary>
+        public const float HaulerAcceleration = 8, CollectorAcceleration = 14;
+
         /// <summary>Sprint factor while riding (hover bike stage 3); 0 = the rider's normal sprint.</summary>
         public float SprintFactor(VehicleKind kind) => Stage(kind).SprintFactor;
 

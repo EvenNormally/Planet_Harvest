@@ -185,6 +185,18 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void HoverVehiclesHandleDifferently()
+        {
+            float bike = VehicleBay.Handling(VehicleKind.HoverBike);
+            float collector = VehicleBay.Handling(VehicleKind.DriftCollector);
+            float hauler = VehicleBay.Handling(VehicleKind.HoverHauler);
+            Assert.AreEqual(Player.RadialPlayer.WalkAcceleration, bike, "the bike reacts like a rider on foot");
+            Assert.Less(collector, bike, "the collector glides");
+            Assert.Less(hauler, collector, "the hauler pushes on longest");
+            Assert.Greater(hauler, 0);
+        }
+
+        [Test]
         public void VehicleStateCarriesModePatternAndAimThroughASave()
         {
             var json = JsonUtility.ToJson(new VehicleSnapshot { owned = true, mode = 1, pattern = (int)DigPattern.Manual, aim = 2.5f });

@@ -1040,6 +1040,10 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.5f);
             yield return game.Press(Key.E);
             Assert.AreEqual(0, game.Miner.Vehicles.Rider(kind), "boarded with E");
+            // Both switch from drive to work mode with R first (#254); the excavator sets its level there.
+            yield return game.Press(Key.R);
+            yield return new WaitForSeconds(HeavyControl.Profile(kind).ArmSeconds + .4f);
+            Assert.AreEqual(HeavyMode.Work, game.Miner.Vehicles.Mode(kind), "R sets up work mode");
             var before = game.Miner.Planet.Data.Removed.ToHashSet();
             long cargo = game.Miner.Vehicles.Cargo(kind).Amount;
             yield return game.HoldFor(6, Key.F, Key.W);

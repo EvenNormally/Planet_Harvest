@@ -289,7 +289,21 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   Schwerkraft. Alle 0,25 s eine Kapsel: Riesenbohrer = Röhre r 4 m entlang der geneigten Fahrtrichtung (Sohle auf
   Kettenhöhe), Schaufelradbagger = liegender Zylinder r 7 m quer zur Fahrt auf einer festen Abbausohle (Kugelradius).
   Der Fahrer sitzt kinematisch auf dem Dach (`RadialPlayer.Seated`), Third-Person-Kamera; Fahrzeug ist Streaming-Fokus.
-  Koop: Gast sendet `vehicle_drive` (Achsen + Grabflag), der Host simuliert; Pose und Laderaum kommen über den Snapshot.
+  Koop: Gast sendet `vehicle_drive` (Achsen + Bits: 1 graben, 2/4 seitwärts), der Host simuliert; Pose, Laderaum, Modus
+  und Abbauart kommen über den Snapshot.
+- **Steuerung und Abbauarten (#254, Spielstand v26):** `Vehicles/HeavyControl` (rein) legt je Typ Lenkart (Raupen,
+  Läufer, Schwimmer), Modi und Abbauarten (`DigPattern`, keine gehört zwei Fahrzeugen) fest. Riesenbohrer und
+  Schaufelradbagger haben Fahr- und Arbeitsmodus (`HeavyMode`, R, Umrüsten 1,5 / 3 s, währenddessen kein Fahren und
+  Graben); T schaltet die Abbauart (Bohrer: Röhre, Rampe ab Stufe 1; Bagger: Pendel- und Handschwenk; Krabbler:
+  Schneise, Resonanzpuls; Leviathan: Schlund, Schichtfresser), bei Typen ohne Modi auch R. Läufer und Schwimmer drehen
+  den Körper zur Kamera (`viewHeading` in Weltrichtung, `SteerTowards`), A/D laufen bzw. gleiten seitwärts; der Leviathan
+  hat Trägheit (`HeavyControl.Swim`). Der Bagger arbeitet nur im Arbeitsmodus mit festen Raupen (W/S Vorschub,
+  Leertaste/C Schnitthöhe 0–6 m über der Ebene in `VehicleSnapshot.aim`), der Pendelschwenk läuft über
+  `BucketWheelSweep.Step`, der Handschwenk über `Turn`, im Fahrmodus schwenkt `Home` zurück und `BucketWheelRig` hebt den
+  Ausleger in Fahrstellung. Der Resonanzpuls ist ein Kugelauftrag beim Loslassen (Radius aus der Ladezeit), der
+  Schichtfresser hält den Abstand zum Zentrum in `aim`. Zustand in `VehicleSnapshot.mode/pattern/aim`; Speichern rastet
+  Umrüsten ein, `HeavyControl.Sanitize` macht ungültige Werte zu Fahrmodus bzw. erster Abbauart. Schwebefahrzeuge graben
+  nicht; sie unterscheiden sich im Fahrgefühl (`VehicleBay.Handling` → `RadialPlayer.Acceleration`).
 - **Großroboter** (bis 6) sind eine der drei Roboterflotten, siehe „Roboter“ im Abschnitt „Baumodus, Gebäude und Logistik“.
 - **Spielstand v15** (ohne neue Version): `fleet` (Einträge mit `RobotSnapshot.kind` = Giant), `VehicleSnapshot.cargo`;
   beide zählen in der Materialbilanz (`ExpeditionSnapshot.Validate`).
@@ -299,14 +313,14 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
   eines Typs (veraltete oder doppelte Anfragen kaufen nichts); `UpgradeState` liefert den Sperrgrund für die Bankkarte.
   `EarthMining.ChooseVehicle` kauft nur noch, `UpgradeVehicle` baut aus; Tempo über `VehicleBay.SpeedFactor`, der
   Nachbrenner des Schwebebikes über `SprintFactor` → `RadialPlayer.SprintBonus`. Abbaufahrzeuge schneiden nur bis zur
-  Härte ihrer Stufe (`HeavyVehicleDriver.TooHard`, HUD `heavy.tooHard`). Riesenbohrer ab Stufe 1: R schaltet das
-  Rampenprofil (nicht gespeichert).
+  Härte ihrer Stufe (`HeavyVehicleDriver.TooHard`, HUD `heavy.tooHard`). Riesenbohrer ab Stufe 1: Abbauart Rampe.
 - **Arbeitsebene des Schaufelradbaggers** (`Vehicles/StripBench`, rein): feste Ebene als Abstand zum Planetenzentrum;
-  der erste ebene Stand setzt sie, eine andere Höhe braucht C 1 s im Stand (`ConfirmSeconds`), unebener Stand gräbt
-  nicht. Entscheidungen und Bestätigung liegen beim Host; der HUD zeigt sie in der Statuszeile, Einmal-Meldungen als Toast.
+  das Einrichten des Arbeitsmodus (R) auf ebenem Stand setzt sie beim ersten Mal und verlegt sie auf anderer Höhe
+  (bewusstes Neu-Einrichten); unebener Stand verweigert das Einrichten, eine im Arbeitsmodus erreichte andere Höhe gräbt
+  nicht (`bwe.needsConfirm`). Entscheidungen und Bestätigung liegen beim Host; der HUD zeigt sie in der Statuszeile, Einmal-Meldungen als Toast.
 - **Koop-Absichten:** `vehicle_buy` (nur Kauf), `vehicle_upgrade` (choice = Typ, `contact.x` = erwartete Stufe; Ablehnung
-  als Hinweis `vehicle.upgradeLocked` bzw. `vehicle.upgradeMax`), `vehicle_ramp` (choice = gefahrener Typ, nur für den
-  Fahrer, Antwort `heavy.rampOn/rampOff`). Host-Hinweise mit mehreren Argumenten reisen mit `|` getrennt im Feld `text`.
+  als Hinweis `vehicle.upgradeLocked` bzw. `vehicle.upgradeMax`), `vehicle_mode` (choice = gefahrener Typ, `contact.x`
+  0 = Modus/R, 1 = Abbauart/T, nur für den Fahrer, Antwort mit denselben Hinweisen wie beim Host). Host-Hinweise mit mehreren Argumenten reisen mit `|` getrennt im Feld `text`.
 - **Handshake:** `hello` trägt `version` = `ExpeditionSnapshot.CurrentVersion`; `ExpeditionCrew.CheckHello` (rein)
   prüft zuerst die Version, dann die Weltkennung. Bei anderer Version sendet der Host `reject` (mit seiner Version),
   zeigt `crew.versionMismatch` und trennt nach `RejectSeconds`.

@@ -2812,6 +2812,7 @@ namespace PlanetHarvest.Mining
             }
             var riding = Riding;
             player.SpeedFactor = riding != null ? Vehicles.SpeedFactor(riding.Value) : 1;
+            player.Acceleration = riding != null ? global::PlanetHarvest.Vehicles.VehicleBay.Handling(riding.Value) : RadialPlayer.WalkAcceleration;
             // Hover bike stage 3 (afterburner): the vehicle's sprint factor replaces the walking sprint factor, the
             // sprint skill still applies on top.
             float vehicleSprint = riding != null ? Vehicles.SprintFactor(riding.Value) : 0;
