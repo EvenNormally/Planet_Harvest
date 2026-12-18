@@ -906,6 +906,24 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Wheel, miner.Riding);
         }
 
+        /// <summary>R in drive mode: the change-over sets or confirms the working level (#254); waits until it ends.</summary>
+        private static IEnumerator SetUpWork(GameDriver game, bool expectWork = true)
+        {
+            Assert.AreEqual(HeavyMode.Drive, game.Miner.Vehicles.Mode(Wheel), "starts in drive mode");
+            yield return game.Press(Key.R);
+            yield return new WaitForSeconds(HeavyControl.ExcavatorArmSeconds + .4f);
+            if (expectWork) Assert.AreEqual(HeavyMode.Work, game.Miner.Vehicles.Mode(Wheel), "R sets up work mode");
+        }
+
+        /// <summary>R in work mode: back to drive mode; waits until the change-over ends.</summary>
+        private static IEnumerator Stow(GameDriver game)
+        {
+            Assert.AreEqual(HeavyMode.Work, game.Miner.Vehicles.Mode(Wheel));
+            yield return game.Press(Key.R);
+            yield return new WaitForSeconds(HeavyControl.ExcavatorArmSeconds + .4f);
+            Assert.AreEqual(HeavyMode.Drive, game.Miner.Vehicles.Mode(Wheel), "R stows back to drive mode");
+        }
+
         private static float CentreRadius(Vector3Int cell, int cellSize) => (((Vector3)cell + Vector3.one * .5f) * cellSize).magnitude;
 
         [UnityTest]
@@ -918,6 +936,10 @@ namespace PlanetHarvest.Tests
             yield return MountExcavator(game, true);
             var before = new HashSet<Vector3Int>(planet.Data.Removed);
             long cargo = miner.Vehicles.Cargo(Wheel).Amount;
+            // Drive mode: the wheel does not run.
+            yield return game.HoldFor(1.5f, Key.F);
+            Assert.AreEqual(0, NewCells(planet, before).Count, "no digging in drive mode");
+            yield return SetUpWork(game);
             yield return game.HoldFor(8, Key.F);
             miner.Excavations.CompleteAll();
             yield return null;
@@ -949,18 +971,31 @@ namespace PlanetHarvest.Tests
             float StandRadius() => Vector3.Distance(body.position, planet.transform.position);
             var before = new HashSet<Vector3Int>(planet.Data.Removed);
             long cargo = miner.Vehicles.Cargo(Wheel).Amount;
+            yield return SetUpWork(game);
             yield return game.HoldFor(4, Key.F);
             float level = miner.Vehicles.WorkLevel(Wheel);
             Assert.Greater(level, 0);
             int changes = driver.LevelChanges;
             float stand = StandRadius();
-            // About 40 s of game time at double speed: restarts, steering left and right, advancing.
+            // About 40 s of game time at double speed: restarts, creeping, manual slew, a stow / turn / set-up cycle.
             Time.timeScale = 2;
             yield return game.HoldFor(1);
-            yield return game.HoldFor(6, Key.F, Key.A);
+            Vector3 forward = body.forward;
+            yield return game.HoldFor(4, Key.F, Key.A);
+            Assert.Greater(Vector3.Dot(body.forward, forward), .999f, "the tracks do not turn in work mode");
             yield return game.HoldFor(6, Key.F, Key.W);
-            yield return game.HoldFor(1);
-            yield return game.HoldFor(6, Key.F, Key.D);
+            yield return game.Press(Key.T);
+            Assert.AreEqual(DigPattern.Manual, miner.Vehicles.Pattern(Wheel), "T: manual slew");
+            yield return game.HoldFor(3, Key.F, Key.D);
+            Assert.Greater(miner.Vehicles.Slew(Wheel), 20, "D slews the boom to the right");
+            yield return game.HoldFor(3, Key.F, Key.A);
+            yield return game.Press(Key.T);
+            Time.timeScale = 1;
+            yield return Stow(game);
+            yield return game.HoldFor(2, Key.A);
+            Assert.Less(Vector3.Dot(body.forward, forward), .995f, "the tracks turn in drive mode");
+            yield return SetUpWork(game);
+            Time.timeScale = 2;
             yield return game.HoldFor(6, Key.F, Key.W);
             yield return game.HoldFor(1);
             yield return game.HoldFor(8, Key.F);
@@ -1028,27 +1063,31 @@ namespace PlanetHarvest.Tests
             Assert.Greater(Undercut(miner, -outer, -1.5f, 4), 0);
             yield return new WaitForSeconds(1);
             long cargo = miner.Vehicles.Cargo(Wheel).Amount;
+            yield return SetUpWork(game, false);
+            Assert.AreEqual(HeavyMode.Drive, miner.Vehicles.Mode(Wheel), "a sloped stand cannot set up work mode");
             yield return game.HoldFor(1.5f, Key.F);
-            Assert.AreEqual(BenchDecision.RefuseUneven, driver.BenchState, "a sloped stand is refused");
             Assert.AreEqual(0, miner.Vehicles.WorkLevel(Wheel), "no level on an uneven stand");
             Assert.AreEqual(cargo, miner.Vehicles.Cargo(Wheel).Amount, "refused: nothing is dug");
 
-            // Even again 4 m lower: the first level is set there.
+            // Even again 4 m lower: setting up work mode sets the first level there.
             Undercut(miner, -outer, outer, 4);
             yield return new WaitForSeconds(2.5f);
+            yield return SetUpWork(game);
+            Assert.AreEqual(BenchDecision.SetFirst, driver.BenchState);
             yield return game.HoldFor(2, Key.F);
             float first = miner.Vehicles.WorkLevel(Wheel);
             Assert.Greater(first, 0, "level set on the even stand");
             int changes = driver.LevelChanges;
 
-            // Another even stand 4 m lower: refused until C is held for 1 s, then the new level holds.
+            // Another even stand 4 m lower: the wheel refuses until work mode is set up again there (R, R).
             Undercut(miner, -outer, outer, 4);
             yield return new WaitForSeconds(2.5f);
             yield return game.HoldFor(1.5f, Key.F);
-            Assert.AreEqual(BenchDecision.RefuseNeedsConfirm, driver.BenchState, "a different height needs a confirmation");
+            Assert.AreEqual(BenchDecision.RefuseNeedsConfirm, driver.BenchState, "a different height needs a new set-up");
             Assert.AreEqual(first, miner.Vehicles.WorkLevel(Wheel), 1e-4f, "the level is kept while refused");
-            yield return game.HoldFor(1.5f, Key.C);
-            Assert.AreEqual(BenchDecision.Relevel, driver.BenchState, "C held 1 s confirms the new level");
+            yield return Stow(game);
+            yield return SetUpWork(game);
+            Assert.AreEqual(BenchDecision.Relevel, driver.BenchState, "setting up again confirms the new level");
             float second = miner.Vehicles.WorkLevel(Wheel);
             Assert.Less(second, first - 2, "the new level lies at the lower stand");
             Assert.AreEqual(changes + 1, driver.LevelChanges);
@@ -1061,6 +1100,7 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             var miner = game.Miner;
             yield return MountExcavator(game, true);
+            yield return SetUpWork(game);
             game.Hold(Key.F);
             yield return new WaitForSeconds(4);
             float level = miner.Vehicles.WorkLevel(Wheel);
@@ -1078,6 +1118,7 @@ namespace PlanetHarvest.Tests
                 miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
                 Assert.AreEqual(level, miner.Vehicles.WorkLevel(Wheel), 1e-4f, "the working level is saved");
+                Assert.AreEqual(HeavyMode.Work, miner.Vehicles.Mode(Wheel), "work mode is saved");
                 Assert.AreEqual(cargo, miner.Vehicles.Cargo(Wheel).Amount, "the hold is saved");
                 yield return MountExcavator(game, false);
                 var planet = miner.Planet;

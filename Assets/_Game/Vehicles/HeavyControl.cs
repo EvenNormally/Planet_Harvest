@@ -1,0 +1,267 @@
+using System;
+using UnityEngine;
+
+namespace PlanetHarvest.Vehicles
+{
+    /// <summary>
+    /// Operating mode of a heavy vehicle (<see cref="VehicleSnapshot.mode"/>; save and network data, append only).
+    /// Vehicles with modes (<see cref="ControlProfile.Modes"/>) either drive or work, never both; the two transitions
+    /// take <see cref="ControlProfile.ArmSeconds"/>. Vehicles without modes stay in <see cref="Drive"/> and dig at will.
+    /// </summary>
+    public enum HeavyMode : byte
+    {
+        Drive = 0,
+        Work = 1,
+        /// <summary>Changing over to <see cref="Work"/> (boom lowers, drill head extends): neither drives nor digs.</summary>
+        Arming = 2,
+        /// <summary>Changing back to <see cref="Drive"/>: neither drives nor digs.</summary>
+        Stowing = 3
+    }
+
+    /// <summary>
+    /// How a mining vehicle cuts (<see cref="VehicleSnapshot.pattern"/>; save and network data, append only). Every
+    /// vehicle has its own patterns (<see cref="ControlProfile.Patterns"/>); no pattern is shared between two vehicles.
+    /// </summary>
+    public enum DigPattern : byte
+    {
+        /// <summary>Giant drill: round tube along the pitched heading.</summary>
+        Tube = 0,
+        /// <summary>Giant drill (stage 1+): 12 × 6 m box section with a level floor, pitch ±12°.</summary>
+        Ramp = 1,
+        /// <summary>Bucket wheel: the boom swings on its own between the slew limits.</summary>
+        Pendulum = 2,
+        /// <summary>Bucket wheel: A / D slew the boom by hand.</summary>
+        Manual = 3,
+        /// <summary>Crystal crawler: dissolves a wide swath ahead while it walks.</summary>
+        Swath = 4,
+        /// <summary>Crystal crawler: charges while it stands, the release dissolves a crater ahead.</summary>
+        Pulse = 5,
+        /// <summary>Leviathan: free swimming, the maw bites at the nose.</summary>
+        Maw = 6,
+        /// <summary>Leviathan: holds the depth it had when the pattern was chosen and eats a level layer.</summary>
+        Layer = 7
+    }
+
+    /// <summary>How the rider steers: tank tracks (A / D turn), a walker (mouse turns, A / D strafe), a swimmer (mouse turns, momentum).</summary>
+    public enum Steering : byte { Tracks, Walker, Swimmer }
+
+    /// <summary>Control scheme of one heavy vehicle type (<see cref="HeavyControl.Profile"/>).</summary>
+    public readonly struct ControlProfile
+    {
+        public readonly Steering Steering;
+        /// <summary>Separate drive and work modes (R switches, see <see cref="HeavyMode"/>).</summary>
+        public readonly bool Modes;
+        /// <summary>Seconds of one mode change (0 without modes).</summary>
+        public readonly float ArmSeconds;
+        private readonly DigPattern[] patterns;
+
+        internal ControlProfile(Steering steering, bool modes, float armSeconds, params DigPattern[] patterns)
+        {
+            Steering = steering;
+            Modes = modes;
+            ArmSeconds = armSeconds;
+            this.patterns = patterns ?? Array.Empty<DigPattern>();
+        }
+
+        public int PatternCount => patterns?.Length ?? 0;
+        public DigPattern Pattern(int index) => patterns[index];
+        public bool Has(DigPattern pattern)
+        {
+            if (patterns == null) return false;
+            foreach (var p in patterns) if (p == pattern) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Control rules of the heavy vehicles (pure, no Unity objects; ENTSCHEIDUNGEN.md #254). Each type steers and digs in
+    /// its own way:
+    /// <list type="bullet">
+    /// <item>Giant drill: tracks. Drive mode 6 m/s; bore mode (R, 1.5 s) advances by itself while W is held (the head
+    /// runs, A / D steer gently, Space / C pitch), F / LMB turns the head standing. Patterns tube and ramp (stage 1+).</item>
+    /// <item>Bucket wheel: tracks. Drive mode only drives (boom up); work mode (R, 3 s, sets or confirms the working level
+    /// on an even stand) locks the tracks: W / S creep, Space / C raise and lower the cut, F / LMB runs the wheel. Patterns
+    /// pendulum (the boom swings on its own) and manual (A / D slew).</item>
+    /// <item>Crystal crawler: walker. The body turns to the camera, A / D strafe. Patterns swath (dissolves while it walks,
+    /// Space / C move the floor) and pulse (hold F / LMB standing to charge, release dissolves a crater).</item>
+    /// <item>Leviathan: swimmer. The body turns to the camera, W / S thrust with momentum, A / D glide sideways, Space / C
+    /// rise and sink. Patterns maw and layer (holds its depth).</item>
+    /// </list>
+    /// </summary>
+    public static class HeavyControl
+    {
+        /// <summary>Turn rate of tracks in drive mode and of the drill's bore mode (degrees per second).</summary>
+        public const float TrackTurnRate = 45, BoreTurnRate = 15;
+        /// <summary>Walker and swimmer: the body turns towards the camera at this rate (degrees per second).</summary>
+        public const float WalkerTurnRate = 70, SwimmerTurnRate = 32;
+        /// <summary>Camera angle off the body (degrees) below which the body does not turn, and at which it turns at full rate.</summary>
+        public const float SteerDeadZone = 3, SteerFull = 30;
+        /// <summary>Walker: sideways speed as a share of its walking speed.</summary>
+        public const float StrafeShare = .7f;
+
+        /// <summary>Giant drill: change-over to and from bore mode (s), and the share of the drive speed when reversing in bore mode.</summary>
+        public const float DrillArmSeconds = 1.5f, BoreReverseShare = .5f;
+
+        /// <summary>Bucket wheel: change-over (s); highest cut above the working level (m) and how fast Space / C move it (m/s).</summary>
+        public const float ExcavatorArmSeconds = 3, MaxCutHeight = 6, CutHeightRate = 1.5f;
+        /// <summary>Bucket wheel: how fast the slew returns to the middle in drive mode (degrees per second).</summary>
+        public const float StowSlewRate = 20;
+
+        /// <summary>Crystal crawler pulse: full charge (s), crater radius at no charge (m), the stage radius × this factor at full charge, and the pause after a pulse (s).</summary>
+        public const float PulseChargeSeconds = 2.5f, PulseMinRadius = 4, PulseRadiusFactor = 3.2f, PulseCooldown = 1.2f;
+        /// <summary>Crystal crawler pulse: crater centre in front of the crawler (share of the radius) and above the ground (share of the radius).</summary>
+        public const float PulseReach = .6f, PulseLift = .35f;
+
+        /// <summary>Leviathan: acceleration and braking along the heading (m/s²) and sideways glide as a share of its speed.</summary>
+        public const float SwimAcceleration = 5, SwimBraking = 9, GlideShare = .5f;
+
+        private static readonly ControlProfile[] Profiles =
+        {
+            // HoverBike, HoverHauler: ridden on the player's own physics (no heavy control).
+            new ControlProfile(Steering.Tracks, false, 0),
+            new ControlProfile(Steering.Tracks, false, 0),
+            new ControlProfile(Steering.Tracks, true, DrillArmSeconds, DigPattern.Tube, DigPattern.Ramp),
+            new ControlProfile(Steering.Tracks, true, ExcavatorArmSeconds, DigPattern.Pendulum, DigPattern.Manual),
+            new ControlProfile(Steering.Tracks, false, 0),
+            new ControlProfile(Steering.Walker, false, 0, DigPattern.Swath, DigPattern.Pulse),
+            new ControlProfile(Steering.Swimmer, false, 0, DigPattern.Maw, DigPattern.Layer)
+        };
+
+        /// <summary>Control scheme of a type; hover vehicles get an empty profile.</summary>
+        public static ControlProfile Profile(VehicleKind kind) =>
+            (uint)kind < (uint)Profiles.Length ? Profiles[(int)kind] : new ControlProfile(Steering.Tracks, false, 0);
+
+        /// <summary>First pattern of a type (what it digs with when bought).</summary>
+        public static DigPattern Default(VehicleKind kind)
+        {
+            var profile = Profile(kind);
+            return profile.PatternCount > 0 ? profile.Pattern(0) : DigPattern.Tube;
+        }
+
+        /// <summary>Whether a type may use a pattern at a stage (the drill's ramp needs <see cref="VehicleStage.RampProfile"/>).</summary>
+        public static bool Available(VehicleKind kind, DigPattern pattern, VehicleStage stage)
+        {
+            if (!Profile(kind).Has(pattern)) return false;
+            return pattern != DigPattern.Ramp || stage.RampProfile;
+        }
+
+        /// <summary>The pattern itself when the type may use it at this stage, otherwise the type's default (saves, network).</summary>
+        public static DigPattern Sanitize(VehicleKind kind, int pattern, VehicleStage stage) =>
+            pattern >= 0 && pattern <= byte.MaxValue && Available(kind, (DigPattern)pattern, stage) ? (DigPattern)pattern : Default(kind);
+
+        /// <summary>Next available pattern after <paramref name="current"/> (wraps; the current one if no other is available).</summary>
+        public static DigPattern Next(VehicleKind kind, DigPattern current, VehicleStage stage)
+        {
+            var profile = Profile(kind);
+            int n = profile.PatternCount;
+            if (n == 0) return current;
+            int at = 0;
+            for (int i = 0; i < n; i++) if (profile.Pattern(i) == current) { at = i; break; }
+            for (int step = 1; step <= n; step++)
+            {
+                var candidate = profile.Pattern((at + step) % n);
+                if (Available(kind, candidate, stage)) return candidate;
+            }
+            return current;
+        }
+
+        /// <summary>A stored mode that is valid for the type (types without modes always drive).</summary>
+        public static HeavyMode Sanitize(VehicleKind kind, int mode) =>
+            Profile(kind).Modes && mode >= 0 && mode <= (int)HeavyMode.Stowing ? (HeavyMode)mode : HeavyMode.Drive;
+
+        /// <summary>A change-over finished at once: arming counts as work, stowing as drive (saves).</summary>
+        public static HeavyMode Settled(HeavyMode mode) =>
+            mode == HeavyMode.Arming ? HeavyMode.Work : mode == HeavyMode.Stowing ? HeavyMode.Drive : mode;
+
+        /// <summary>
+        /// R pressed: starts the change-over to the other mode. A change-over under way turns back and needs only the
+        /// time it already spent. <paramref name="left"/> are the seconds until the change-over ends.
+        /// </summary>
+        public static HeavyMode Toggle(HeavyMode mode, float armSeconds, ref float left)
+        {
+            float total = Mathf.Max(0, armSeconds);
+            switch (mode)
+            {
+                case HeavyMode.Drive: left = total; return total > 0 ? HeavyMode.Arming : HeavyMode.Work;
+                case HeavyMode.Work: left = total; return total > 0 ? HeavyMode.Stowing : HeavyMode.Drive;
+                case HeavyMode.Arming: left = Mathf.Clamp(total - left, 0, total); return HeavyMode.Stowing;
+                default: left = Mathf.Clamp(total - left, 0, total); return HeavyMode.Arming;
+            }
+        }
+
+        /// <summary>Advances a change-over; it ends in <see cref="HeavyMode.Work"/> or <see cref="HeavyMode.Drive"/>.</summary>
+        public static HeavyMode Tick(HeavyMode mode, float seconds, ref float left)
+        {
+            if (mode != HeavyMode.Arming && mode != HeavyMode.Stowing) return mode;
+            if (seconds > 0) left -= seconds;
+            if (left > 0) return mode;
+            left = 0;
+            return Settled(mode);
+        }
+
+        /// <summary>Change-over progress towards work (0 drive … 1 work) for the presentation.</summary>
+        public static float WorkShare(HeavyMode mode, float left, float armSeconds)
+        {
+            float t = armSeconds > 0 ? Mathf.Clamp01(left / armSeconds) : 0;
+            return mode switch
+            {
+                HeavyMode.Work => 1,
+                HeavyMode.Arming => 1 - t,
+                HeavyMode.Stowing => t,
+                _ => 0
+            };
+        }
+
+        /// <summary>Whether the vehicle may dig now: types with modes only in <see cref="HeavyMode.Work"/>.</summary>
+        public static bool MayDig(VehicleKind kind, HeavyMode mode) => !Profile(kind).Modes || mode == HeavyMode.Work;
+
+        /// <summary>Whether the tracks may move now (no change-over under way).</summary>
+        public static bool MayMove(HeavyMode mode) => mode == HeavyMode.Drive || mode == HeavyMode.Work;
+
+        /// <summary>
+        /// Walker and swimmer: turn input (-1 … 1) from the camera's yaw off the body (degrees, positive right): nothing
+        /// inside <see cref="SteerDeadZone"/>, full rate from <see cref="SteerFull"/> on.
+        /// </summary>
+        public static float SteerTowards(float relativeYaw)
+        {
+            float yaw = Mathf.DeltaAngle(0, relativeYaw);
+            float magnitude = Mathf.InverseLerp(SteerDeadZone, SteerFull, Mathf.Abs(yaw));
+            return yaw < 0 ? -magnitude : magnitude;
+        }
+
+        /// <summary>Crystal crawler pulse: crater radius for a charge time at a stage (grows from 4 m to the stage's full radius).</summary>
+        public static float PulseRadius(float charge, VehicleStage stage)
+        {
+            float full = Mathf.Max(PulseMinRadius, stage.CutRadius * PulseRadiusFactor);
+            return Mathf.Lerp(PulseMinRadius, full, Mathf.Clamp01(charge / PulseChargeSeconds));
+        }
+
+        /// <summary>Bucket wheel: cut height above the working level after Space / C for <paramref name="seconds"/>.</summary>
+        public static float CutHeight(float height, float lift, float seconds) =>
+            Mathf.Clamp((float.IsNaN(height) ? 0 : height) + lift * CutHeightRate * Mathf.Max(0, seconds), 0, MaxCutHeight);
+
+        /// <summary>
+        /// Leviathan: speed along the heading after one step towards <paramref name="throttle"/> × <paramref name="top"/>,
+        /// accelerating with <see cref="SwimAcceleration"/> and braking (throttle against the motion or released) with
+        /// <see cref="SwimBraking"/>.
+        /// </summary>
+        public static float Swim(float speed, float throttle, float top, float seconds)
+        {
+            float target = Mathf.Clamp(throttle, -1, 1) * Mathf.Max(0, top);
+            bool braking = Mathf.Abs(target) < Mathf.Abs(speed) || target * speed < 0;
+            return Mathf.MoveTowards(speed, target, (braking ? SwimBraking : SwimAcceleration) * Mathf.Max(0, seconds));
+        }
+
+        /// <summary>
+        /// Drive intent flags (<c>vehicle_drive</c> choice, bit field; a value of 1 still means "dig"): dig held, strafe
+        /// left, strafe right.
+        /// </summary>
+        public const int DigFlag = 1, StrafeLeftFlag = 2, StrafeRightFlag = 4;
+
+        public static int Flags(bool dig, float strafe) =>
+            (dig ? DigFlag : 0) | (strafe < -.5f ? StrafeLeftFlag : 0) | (strafe > .5f ? StrafeRightFlag : 0);
+
+        public static float StrafeOf(int flags) =>
+            ((flags & StrafeRightFlag) != 0 ? 1 : 0) - ((flags & StrafeLeftFlag) != 0 ? 1 : 0);
+    }
+}

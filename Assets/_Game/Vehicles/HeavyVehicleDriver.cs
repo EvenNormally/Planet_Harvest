@@ -13,15 +13,17 @@ namespace PlanetHarvest.Vehicles
     /// Drives a heavy mining vehicle (<see cref="VehicleSpec.Heavy"/>). Kinematic, no rigidbody: the pose is aligned
     /// to radial gravity (up = away from the planet centre) and follows the ground through a few voxel-data rays, which
     /// see freshly dug cells at once (colliders follow a few frames later), so the vehicle can drive in its own tunnel.
-    /// Without ground below it falls along gravity. While digging (F or LMB held) it enqueues one capsule job every
-    /// <see cref="DigInterval"/> seconds (the bucket-wheel excavator every <see cref="BucketWheelSweep.JobInterval"/>)
-    /// into the shared <see cref="ExcavationScheduler"/>; every removed cell is booked into the cargo hold, a full hold
-    /// stops the digging. Every job passes the cell gate of the vehicle's stage (layer hardness, heart, protection); a
-    /// job that could cut nothing is not queued and the rider hears "too hard". E near a beam hopper unloads the hold.
-    /// The bucket-wheel excavator keeps a fixed working level (<see cref="StripBench"/>) and slews its wheel
-    /// (<see cref="BucketWheelSweep"/>). The host (or solo game) simulates; a guest rider sends its input
-    /// (<c>vehicle_drive</c>) and its machine shows the replicated pose. The local rider sits on the roof (or the
-    /// model's seat anchor) with a third-person camera.
+    /// Without ground below it falls along gravity. Each type steers and digs in its own way (<see cref="HeavyControl"/>,
+    /// ENTSCHEIDUNGEN.md #254): the giant drill and the bucket wheel switch between drive and work mode (R), every type
+    /// has its own dig patterns (T). Digging enqueues one job every <see cref="DigInterval"/> seconds (the bucket wheel
+    /// every <see cref="BucketWheelSweep.JobInterval"/>, the crawler's pulse once per release) into the shared
+    /// <see cref="ExcavationScheduler"/>; every removed cell is booked into the cargo hold, a full hold stops the digging.
+    /// Every job passes the cell gate of the vehicle's stage (layer hardness, heart, protection); a job that could cut
+    /// nothing is not queued and the rider hears "too hard". E near a beam hopper unloads the hold. The bucket wheel keeps
+    /// a fixed working level (<see cref="StripBench"/>), set or confirmed when its work mode is set up, and slews its
+    /// wheel (<see cref="BucketWheelSweep"/>). The host (or solo game) simulates; a guest rider sends its input
+    /// (<c>vehicle_drive</c>, <c>vehicle_mode</c>) and its machine shows the replicated pose, mode and pattern. The local
+    /// rider sits on the roof (or the model's seat anchor) with a third-person camera.
     /// </summary>
     public sealed class HeavyVehicleDriver : MonoBehaviour
     {
@@ -48,12 +50,24 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Leviathan maw rumble (finale feeling, ENTSCHEIDUNGEN.md #126): interval, reach from the body (m), peak (m).</summary>
         public const float RumbleInterval = .3f, RumbleReach = 90, RumblePeak = .1f;
         private float nextRumble;
-        private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, TurnRate = 45, LiftRate = 8;
+        private const float Climb = 1.6f, Snap = .7f, Gravity = 9.81f, MaxFall = 14, LiftRate = 8;
         private const float RemoteTimeout = .6f, SendInterval = .1f, UnloadInterval = .25f, UnloadIdle = 3;
+
+        /// <summary>Notice keys of the patterns ("pattern.Tube" …) and their short HUD names, built once (no string per frame).</summary>
+        private static readonly string[] PatternNotices = BuildKeys("pattern."), PatternNames = BuildKeys("patternName.");
+
+        private static string[] BuildKeys(string prefix)
+        {
+            var names = Enum.GetNames(typeof(DigPattern));
+            var keys = new string[names.Length];
+            for (int i = 0; i < names.Length; i++) keys[i] = prefix + names[i];
+            return keys;
+        }
 
         private VehicleBay bay;
         private VehicleKind kind;
         private VehicleSpec spec;
+        private ControlProfile profile;
         private VoxelPlanet planet;
         private HarvestInventory cargo;
         private float bodyHeight, cellSize = 1;
@@ -71,7 +85,12 @@ namespace PlanetHarvest.Vehicles
 
         private Vector2 move, remoteMove, sentMove;
         private float lift, remoteLift, sentLift;
+        /// <summary>Walker and swimmer: sideways input (A / D); their turn input comes from the camera.</summary>
+        private float strafe, remoteStrafe, sentStrafe;
         private bool dig, remoteDig, sentDig;
+        private float nextArm;
+        /// <summary>Dig input of the last simulated frame (a fresh press in drive mode explains the mode key once).</summary>
+        private bool lastDig;
         private float remoteUntil, nextSend, nextDig, nextSettle, nextUnload, unloadIdleSince, autopilotUntil, nextBenchCheck;
         private Vector3 autopilot;
         private bool autopilotDig;
@@ -80,26 +99,56 @@ namespace PlanetHarvest.Vehicles
         private int lastRider = -1;
         private Vector3 eyesHome;
         private float lookYaw;
+        /// <summary>Walker and swimmer: where the camera looks (world tangent); the body turns towards it.</summary>
+        private Vector3 viewHeading;
+        private bool viewHeadingSet;
 
-        // Bucket-wheel excavator: bench, slew, probes (created once), the level of the running job, confirmation timer.
+        /// <summary>Host: seconds until the running change-over of the mode ends.</summary>
+        private float modeLeft;
+        /// <summary>Crystal crawler pulse: charge time, charging now, earliest next charge; a guest rider counts its own hold time for the HUD.</summary>
+        private float charge, nextPulse, guestCharge;
+        private bool charging;
+        /// <summary>Leviathan: speed along its heading (momentum).</summary>
+        private float swimSpeed;
+
+        // Bucket-wheel excavator: bench, slew, probes (created once), the level of the running job.
         private readonly StripBench bench = new StripBench();
         private readonly BucketWheelSweep sweep = new BucketWheelSweep();
         private readonly float[] probes = new float[StripBench.ProbeCount];
-        private float jobLevel, confirmHeld;
-        private bool confirmTried, benchOk;
+        private readonly float[] decideScratch = new float[StripBench.ProbeCount];
+        private float jobLevel;
+        private bool benchOk;
         private BenchDecision shownDecision = BenchDecision.Keep;
         // Ramp box of the running tunnel job (planet-local metres).
         private Vector3 rampOrigin, rampRight, rampUp;
 
         /// <summary>Bore pitch of the tunnel borer in degrees (nose up positive).</summary>
         public float Pitch { get; private set; } = DefaultPitch;
-        /// <summary>Digging this frame (dig held, hold not full, excavator: bench accepted).</summary>
+        /// <summary>Digging this frame (drill advancing or turning its head, wheel running, crawler dissolving or charging, maw open).</summary>
         public bool Digging { get; private set; }
         /// <summary>Feeding the hold into nearby beam hoppers.</summary>
         public bool Unloading { get; private set; }
         public bool Full => cargo.Free < HarvestInventory.CubicMetre;
         public HarvestInventory Cargo => cargo;
         public VehicleSpec Spec => spec;
+        /// <summary>Control scheme of this type.</summary>
+        public ControlProfile Control => profile;
+        /// <summary>Operating mode (replicated through the bay).</summary>
+        public HeavyMode Mode => bay != null ? bay.Mode(kind) : HeavyMode.Drive;
+        /// <summary>Dig pattern (replicated through the bay).</summary>
+        public DigPattern Pattern => bay != null ? bay.Pattern(kind) : HeavyControl.Default(kind);
+        /// <summary>Short HUD name key of the current pattern ("patternName.Tube" …).</summary>
+        public string PatternNameKey => PatternNames[(int)Pattern];
+        /// <summary>Host: progress of the running change-over (0 … 1), 0 without one.</summary>
+        public float ModeProgress
+        {
+            get
+            {
+                var mode = Mode;
+                if ((mode != HeavyMode.Arming && mode != HeavyMode.Stowing) || !(profile.ArmSeconds > 0)) return 0;
+                return Mathf.Clamp01(1 - modeLeft / profile.ArmSeconds);
+            }
+        }
         /// <summary>Nose angle over the local horizon as shown (replicated pose on a guest), degrees.</summary>
         public float ShownPitch => Mathf.Asin(Mathf.Clamp(Vector3.Dot(transform.forward, Up(transform.position)), -1, 1)) * Mathf.Rad2Deg;
         /// <summary>
@@ -120,7 +169,7 @@ namespace PlanetHarvest.Vehicles
             }
         }
 
-        // ------------------------------------------------------------------ HUD state (host decides, guests see level and slew)
+        // ------------------------------------------------------------------ HUD state (host decides, guests see mode, pattern, level and slew)
 
         /// <summary>Current upgrade stage of this vehicle type.</summary>
         public VehicleStage Stage => bay != null ? VehicleUpgrades.Stage(kind, bay.Level(kind)) : VehicleUpgrades.Stage(kind, 0);
@@ -130,20 +179,25 @@ namespace PlanetHarvest.Vehicles
         public float WorkLevel => bay != null ? bay.WorkLevel(kind) : 0;
         /// <summary>Excavator: slew angle in degrees (replicated through the bay, display only).</summary>
         public float Slew => bay != null ? bay.Slew(kind) : 0;
+        /// <summary>Excavator: cut height above the working level (m, replicated through the bay).</summary>
+        public float CutHeight => bay != null && spec.Dig == VehicleDig.Strip ? bay.Aim(kind) : 0;
         /// <summary>Excavator: last bench verdict (host).</summary>
         public BenchDecision BenchState => bench.LastDecision;
         /// <summary>Excavator: last measured stand (median ground radius under the tracks) and its spread (host).</summary>
         public float BenchStand => bench.Stand;
         public float BenchSpread => bench.Spread;
-        /// <summary>Excavator: progress of the held lift-down confirmation, 0..1 (host).</summary>
-        public float ConfirmProgress => Mathf.Clamp01(confirmHeld / StripBench.ConfirmSeconds);
         /// <summary>Excavator: level sets and changes since the body was built (benchmark).</summary>
         public int LevelChanges => bench.LevelChanges;
         /// <summary>Excavator: world position of the wheel hub of the last job (host; rig and benchmark).</summary>
         public Vector3 HubWorld { get; private set; }
         public bool HasHub { get; private set; }
-        /// <summary>Tunnel borer: ramp profile active (box 12 × 6 m, pitch ±12°).</summary>
-        public bool RampMode { get; private set; }
+        /// <summary>Tunnel borer: ramp profile chosen (box 12 × 6 m, pitch ±12°).</summary>
+        public bool RampMode => spec.Dig == VehicleDig.Tunnel && Pattern == DigPattern.Ramp;
+        /// <summary>Crystal crawler pulse: charging now (host, or the guest rider's own hold) and the charge share (0 … 1).</summary>
+        public bool Charging => charging || guestCharge > 0;
+        public float ChargeShare => Mathf.Clamp01((charging ? charge : guestCharge) / HeavyControl.PulseChargeSeconds);
+        /// <summary>Crystal crawler pulse: crater radius if released now (m).</summary>
+        public float PulseRadius => HeavyControl.PulseRadius(charging ? charge : guestCharge, Stage);
         /// <summary>Last finished job: removed cells, cells left standing as too hard, and the hardest refused class.</summary>
         public int LastMined { get; private set; }
         public int LastRefused { get; private set; }
@@ -153,11 +207,46 @@ namespace PlanetHarvest.Vehicles
         /// <summary>The last job could cut nothing at all (every cell too hard): it was not queued.</summary>
         public bool TooHard { get; private set; }
 
+        /// <summary>Key of the riding hint for the current mode and pattern ("heavy.hint.Drill.Drive" …).</summary>
+        public string HintKey
+        {
+            get
+            {
+                switch (spec.Dig)
+                {
+                    case VehicleDig.Tunnel: return Mode == HeavyMode.Work ? "heavy.hint.drillWork" : "heavy.hint.drillDrive";
+                    case VehicleDig.Strip:
+                        if (Mode != HeavyMode.Work) return "heavy.hint.stripDrive";
+                        return Pattern == DigPattern.Manual ? "heavy.hint.stripManual" : "heavy.hint.stripPendulum";
+                    case VehicleDig.Field: return Pattern == DigPattern.Pulse ? "heavy.hint.crawlerPulse" : "heavy.hint.crawlerSwath";
+                    case VehicleDig.Maw: return Pattern == DigPattern.Layer ? "heavy.hint.leviathanLayer" : "heavy.hint.leviathanMaw";
+                    default: return "vehicle.riding";
+                }
+            }
+        }
+
+        /// <summary>Key of the short state word for the HUD status line.</summary>
+        public string StateKey
+        {
+            get
+            {
+                if (Unloading) return "heavy.modeUnload";
+                if (Full) return "heavy.modeFull";
+                var mode = Mode;
+                if (mode == HeavyMode.Arming || mode == HeavyMode.Stowing) return "heavy.modeArming";
+                if (Charging) return "heavy.modeCharging";
+                if (Digging) return "heavy.modeDig";
+                if (profile.Modes && mode == HeavyMode.Work) return "heavy.modeReady";
+                return "heavy.modeDrive";
+            }
+        }
+
         internal void Initialize(VehicleBay owner, VehicleKind vehicle, HarvestInventory hold, VoxelPlanet world, float height)
         {
             bay = owner;
             kind = vehicle;
             spec = VehicleBay.Spec(vehicle);
+            profile = HeavyControl.Profile(vehicle);
             // The leviathan has no hold: its maw fills a suction buffer that goes straight to orbit when each bite ends.
             cargo = hold ?? (spec.OrbitSuction ? new HarvestInventory(SuctionCapacity(spec)) : throw new ArgumentNullException(nameof(hold)));
             planet = world;
@@ -185,18 +274,20 @@ namespace PlanetHarvest.Vehicles
             cameraAnchor = view;
         }
 
-        /// <summary>Host: input of a guest rider; it expires when the guest stops sending.</summary>
-        internal void Remote(Vector2 axes, float pitchOrFloor, bool digging)
+        /// <summary>Host: input of a guest rider (<see cref="HeavyControl.Flags"/>); it expires when the guest stops sending.</summary>
+        internal void Remote(Vector2 axes, float pitchOrFloor, int flags)
         {
             remoteMove = axes;
             remoteLift = pitchOrFloor;
-            remoteDig = digging;
+            remoteDig = (flags & HeavyControl.DigFlag) != 0;
+            remoteStrafe = HeavyControl.StrafeOf(flags);
             remoteUntil = Time.unscaledTime + RemoteTimeout;
         }
 
         /// <summary>
         /// Measurement only (<see cref="Core.FrameBenchmark"/>): drives the local rider like held keys (x turn, y forward,
-        /// z lift) until it expires; the same simulation as a player, so the cost measured is the real one.
+        /// z lift) until it expires; the same simulation as a player, so the cost measured is the real one. A vehicle
+        /// with modes that should dig is set up for work at once (no change-over).
         /// </summary>
         internal void Autopilot(Vector3 axes, bool digging)
         {
@@ -206,18 +297,49 @@ namespace PlanetHarvest.Vehicles
         }
 
         /// <summary>
-        /// Host: switches the tunnel borer between tube and ramp profile (stage 1+). Returns false if the vehicle has no
-        /// ramp profile. Not saved: a load starts with the tube.
+        /// Host: R for the rider of this vehicle. Drill and bucket wheel start the change-over between drive and work
+        /// mode (the bucket wheel only on an even stand); types without modes switch the pattern instead. Returns false
+        /// if nothing changed.
         /// </summary>
-        public bool ToggleRamp()
+        public bool RequestMode(int rider)
         {
-            if (spec.Dig != VehicleDig.Tunnel || !Stage.RampProfile)
+            if (!profile.Modes) return RequestPattern(rider);
+            var mode = Mode;
+            if (mode == HeavyMode.Drive && spec.Dig == VehicleDig.Strip && !StandEven())
             {
-                RampMode = false;
+                Tell(rider, "bwe.uneven", null);
                 return false;
             }
-            RampMode = !RampMode;
-            if (RampMode) Pitch = Mathf.Clamp(Pitch, -RampPitch, RampPitch);
+            var next = HeavyControl.Toggle(mode, profile.ArmSeconds, ref modeLeft);
+            if (mode == HeavyMode.Work) StopWork();
+            bay.SetMode(kind, next);
+            if (next == HeavyMode.Arming) Tell(rider, spec.Dig == VehicleDig.Tunnel ? "heavy.armingDrill" : "heavy.armingStrip", null);
+            else if (next == HeavyMode.Stowing) Tell(rider, "heavy.stowing", null);
+            else Settle(next, rider);
+            return true;
+        }
+
+        /// <summary>
+        /// Host: T for the rider of this vehicle: the next pattern the stage allows (the drill's ramp from stage 1). The
+        /// leviathan's layer holds the depth it has now. Returns false if there is no other pattern.
+        /// </summary>
+        public bool RequestPattern(int rider)
+        {
+            var current = Pattern;
+            var next = HeavyControl.Next(kind, current, Stage);
+            if (next == current)
+            {
+                if (spec.Dig == VehicleDig.Tunnel) Tell(rider, "heavy.rampLocked", null);
+                return false;
+            }
+            bay.SetPattern(kind, next);
+            if (next == DigPattern.Ramp) Pitch = Mathf.Clamp(Pitch, -RampPitch, RampPitch);
+            if (spec.OrbitSuction) bay.SetAim(kind, next == DigPattern.Layer ? DistanceFromCentre(transform.position) : 0);
+            charging = false;
+            charge = 0;
+            sweep.Break();
+            HasHub = false;
+            Tell(rider, PatternNotices[(int)next], null);
             return true;
         }
 
@@ -229,7 +351,11 @@ namespace PlanetHarvest.Vehicles
             floorSet = false;
             fallSpeed = 0;
             Digging = false;
-            RampMode = false;
+            modeLeft = 0;
+            charging = false;
+            charge = 0;
+            guestCharge = 0;
+            swimSpeed = 0;
             ResetStrip();
             bench.Assign(bay != null ? bay.WorkLevel(kind) : 0);
             sweep.Reset();
@@ -271,6 +397,9 @@ namespace PlanetHarvest.Vehicles
             }
             if (guestMachine)
             {
+                // A guest rider sees its own pulse charge (the host decides when it fires).
+                guestCharge = local && spec.Dig == VehicleDig.Field && Pattern == DigPattern.Pulse && dig
+                    ? Mathf.Min(guestCharge + Time.deltaTime, HeavyControl.PulseChargeSeconds) : 0;
                 if (local) SendDrive();
                 Follow();
                 return;
@@ -293,60 +422,137 @@ namespace PlanetHarvest.Vehicles
         {
             move = Vector2.zero;
             lift = 0;
+            strafe = 0;
             dig = false;
             if (local && Time.unscaledTime < autopilotUntil)
             {
                 move = new Vector2(autopilot.x, autopilot.y);
                 lift = autopilot.z;
                 dig = autopilotDig;
+                if (dig && profile.Modes && !guestMachine && Mode != HeavyMode.Work && Time.unscaledTime >= nextArm)
+                {
+                    nextArm = Time.unscaledTime + 1;
+                    ArmNow(rider);
+                }
             }
             else if (local && player != null && player.Captured)
             {
                 move = player.MoveInput;
+                if (profile.Steering != Steering.Tracks)
+                {
+                    // Walker and swimmer: A / D move sideways, the body turns towards the camera.
+                    strafe = move.x;
+                    move.x = HeavyControl.SteerTowards(lookYaw);
+                }
                 var keys = Keyboard.current;
                 var pad = Gamepad.current;
                 bool up = (keys?.spaceKey.isPressed ?? false) || (pad?.rightShoulder.isPressed ?? false);
                 bool down = (keys != null && (keys.cKey.isPressed || keys.leftCtrlKey.isPressed)) || (pad?.leftShoulder.isPressed ?? false);
                 lift = (up ? 1 : 0) - (down ? 1 : 0);
                 dig = player.MineHeld || (keys?.fKey.isPressed ?? false) || (pad?.rightTrigger.isPressed ?? false);
-                // Tunnel borer stage 1+: R switches tube and ramp profile. Host and solo switch at once; a guest asks the
-                // host (intent "vehicle_ramp"), which answers with the same notice.
-                if (spec.Dig == VehicleDig.Tunnel && keys != null && keys.rKey.wasPressedThisFrame)
-                {
-                    if (!guestMachine)
-                    {
-                        if (ToggleRamp()) miner.Notify(UI.Localization.Text(RampMode ? "heavy.rampOn" : "heavy.rampOff"));
-                    }
-                    else if (Stage.RampProfile && miner.Crew != null) miner.Crew.Request("vehicle_ramp", (int)kind);
-                }
+                // R: drive / work mode (patterns on types without modes), T: next dig pattern. Host and solo switch at
+                // once; a guest asks the host (intent "vehicle_mode"), which answers with the same notice.
+                bool modeKey = (keys?.rKey.wasPressedThisFrame ?? false) || (pad?.buttonNorth.wasPressedThisFrame ?? false);
+                bool patternKey = (keys?.tKey.wasPressedThisFrame ?? false) || (pad?.dpad.right.wasPressedThisFrame ?? false);
+                if (modeKey) Command(0, guestMachine, rider);
+                if (patternKey) Command(1, guestMachine, rider);
             }
             else if (!guestMachine && rider >= 0 && rider != miner.RiderId && Time.unscaledTime < remoteUntil)
             {
                 move = remoteMove;
                 lift = remoteLift;
+                strafe = remoteStrafe;
                 dig = remoteDig;
             }
+        }
+
+        /// <summary>Mode (0) or pattern (1) key of the local rider: host and solo at once, a guest asks the host.</summary>
+        private void Command(int action, bool guestMachine, int rider)
+        {
+            if (!guestMachine)
+            {
+                if (action == 0) RequestMode(rider);
+                else RequestPattern(rider);
+            }
+            else miner.Crew?.Request("vehicle_mode", (int)kind, new Vector3Int(action, 0, 0));
         }
 
         /// <summary>Guest rider: input to the host when it changes, repeated while it is held (the host lets it expire).</summary>
         private void SendDrive()
         {
-            bool held = move.sqrMagnitude > 1e-4f || lift != 0 || dig;
-            bool changed = (move - sentMove).sqrMagnitude > .01f || lift != sentLift || dig != sentDig;
+            bool held = move.sqrMagnitude > 1e-4f || lift != 0 || dig || strafe != 0;
+            bool changed = (move - sentMove).sqrMagnitude > .01f || lift != sentLift || dig != sentDig || strafe != sentStrafe;
             if (!changed && (!held || Time.unscaledTime < nextSend)) return;
             nextSend = Time.unscaledTime + SendInterval;
             sentMove = move;
             sentLift = lift;
             sentDig = dig;
-            miner.Crew.RequestDrive(new Vector3(move.x, move.y, lift), dig);
+            sentStrafe = strafe;
+            miner.Crew.RequestDrive(new Vector3(move.x, move.y, lift), HeavyControl.Flags(dig, strafe));
+        }
+
+        // ------------------------------------------------------------------ modes (host and solo)
+
+        /// <summary>Advances a running change-over; when it ends the new mode takes effect (the bucket wheel sets up its level).</summary>
+        private HeavyMode TickMode(float dt, int rider)
+        {
+            var mode = Mode;
+            if (!profile.Modes) return mode;
+            var next = HeavyControl.Tick(mode, dt, ref modeLeft);
+            if (next == mode) return mode;
+            return Settle(next, rider);
+        }
+
+        /// <summary>
+        /// A change-over ended in <paramref name="mode"/>. Work mode of the bucket wheel sets or confirms the working level
+        /// on the stand it set up on (a deliberate act, Sohlenregel #151); an uneven stand falls back to drive.
+        /// </summary>
+        private HeavyMode Settle(HeavyMode mode, int rider)
+        {
+            if (mode == HeavyMode.Work && spec.Dig == VehicleDig.Strip)
+            {
+                bay.Pose(kind, out var p, out var rotation);
+                if (StripBench.Refused(Engage(p, Heading(p, rotation), true, rider, true))) mode = HeavyMode.Drive;
+            }
+            bay.SetMode(kind, mode);
+            if (mode == HeavyMode.Work && spec.Dig == VehicleDig.Tunnel) Tell(rider, "heavy.workDrill", null);
+            else if (mode == HeavyMode.Drive) Tell(rider, "heavy.driveMode", null);
+            return mode;
+        }
+
+        /// <summary>Benchmark autopilot: work mode at once (the bucket wheel still needs an even stand).</summary>
+        private void ArmNow(int rider)
+        {
+            modeLeft = 0;
+            Settle(HeavyMode.Work, rider);
+        }
+
+        /// <summary>Leaving work mode: the wheel stops, the next cut starts fresh; a running job finishes on its own.</summary>
+        private void StopWork()
+        {
+            Digging = false;
+            benchOk = false;
+            sweep.Break();
+            HasHub = false;
+        }
+
+        /// <summary>Bucket wheel: whether the tracks stand evenly (the check before work mode is set up).</summary>
+        private bool StandEven()
+        {
+            bay.Pose(kind, out var p, out var rotation);
+            Vector3 local = planet.transform.InverseTransformPoint(p);
+            Vector3 localHeading = planet.transform.InverseTransformDirection(Heading(p, rotation));
+            StripBench.Measure(planet.Data, cellSize, local, localHeading, spec.Footprint, climb, climb + Snap + 1, probes);
+            return !StripBench.Refused(StripBench.Decide(0, probes, probes.Length, true, decideScratch, out _, out _, out _));
         }
 
         // ------------------------------------------------------------------ simulation (host and solo)
 
         private void Simulate(int rider)
         {
-            if (spec.OrbitSuction) { Swim(rider); return; }
             float dt = Time.deltaTime;
+            var mode = TickMode(dt, rider);
+            if (spec.OrbitSuction) { Swim(rider); return; }
             bay.Pose(kind, out var p, out var rotation);
             bool strip = spec.Dig == VehicleDig.Strip;
             if (rider < 0 && fallSpeed == 0 && !Unloading && (job == null || !job.Running))
@@ -355,6 +561,8 @@ namespace PlanetHarvest.Vehicles
                 transform.SetPositionAndRotation(p, rotation);
                 Digging = false;
                 floorSet = false;
+                charging = false;
+                charge = 0;
                 if (strip) ResetStrip();
                 if (Time.time < nextSettle) return;
                 nextSettle = Time.time + .5f;
@@ -363,47 +571,75 @@ namespace PlanetHarvest.Vehicles
             }
             if (!(dt > 0)) return;
             var stage = Stage;
+            var pattern = Pattern;
             Vector3 centre = planet.transform.position;
             Vector3 up = Up(p);
-            Vector3 heading = Vector3.ProjectOnPlane(rotation * Vector3.forward, up);
-            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(rotation * Vector3.up, up);
-            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right);
-            heading.Normalize();
-            if (Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * TurnRate * dt, up) * heading;
+            Vector3 heading = Heading(p, rotation);
+            bool tunnel = spec.Dig == VehicleDig.Tunnel, field = spec.Dig == VehicleDig.Field;
+            bool work = mode == HeavyMode.Work, movable = HeavyControl.MayMove(mode);
+            bool walker = profile.Steering == Steering.Walker;
 
-            bool tunnel = spec.Dig == VehicleDig.Tunnel;
+            // Steering: tracks turn on the spot (gently while boring), the walker turns to the camera; the bucket wheel's
+            // tracks stand still in work mode (A / D slew the boom by hand there).
+            bool turnable = movable && !(strip && work);
+            float turnRate = walker ? HeavyControl.WalkerTurnRate : tunnel && work ? HeavyControl.BoreTurnRate : HeavyControl.TrackTurnRate;
+            if (turnable && Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * turnRate * dt, up) * heading;
+
             if (rider != lastRider) { lastRider = rider; if (rider >= 0) Pitch = DefaultPitch; }
-            bool wantDig = dig && !Full && miner.Excavations != null;
-            if (dig && Full && !wasFull && rider == miner.RiderId) miner.Notify(UI.Localization.Text("heavy.full"));
+            // What the rider asks for: the drill bores while it advances in bore mode (or F turns the head standing), the
+            // wheel runs on F in work mode, the crawler's swath on F.
+            bool asked = tunnel ? work && (move.y > .1f || dig)
+                : strip ? work && dig
+                : field ? pattern == DigPattern.Swath && dig
+                : dig;
+            bool wantDig = asked && !Full && miner.Excavations != null;
+            bool askedAny = asked || (field && pattern == DigPattern.Pulse && dig);
+            if (profile.Modes && dig && !lastDig && mode == HeavyMode.Drive)
+                Tell(rider, tunnel ? "heavy.needsBore" : "heavy.needsWork", null);
+            lastDig = dig;
+            if (askedAny && Full && !wasFull && rider == miner.RiderId) miner.Notify(UI.Localization.Text("heavy.full"));
             wasFull = Full;
-            if (strip) wantDig = UpdateBench(wantDig, p, heading, rider, dt);
+            if (strip) wantDig = UpdateBench(wantDig, p, heading, rider);
             Digging = wantDig;
-            if (tunnel)
+            if (tunnel && work)
             {
-                bool ramp = RampMode && stage.RampProfile;
+                bool ramp = pattern == DigPattern.Ramp;
                 Pitch = Mathf.Clamp(Pitch + lift * PitchRate * dt, ramp ? -RampPitch : MinPitch, ramp ? RampPitch : MaxPitch);
             }
-            else if (spec.Dig == VehicleDig.Field && Digging)
+            else if (field && Digging)
             {
-                // Crystal crawler only: its field floor starts below the legs and Space / C move it.
+                // Crystal crawler swath: its field floor starts below the legs and Space / C move it.
                 float radius = DistanceFromCentre(p);
                 if (!floorSet) { floorRadius = radius - CrawlerFloorDepth; floorSet = true; }
                 floorRadius = Mathf.Clamp(floorRadius + lift * CrawlerFloorRate * dt, radius - CrawlerMaxFloorDepth, radius + .5f);
             }
             else floorSet = false;
+            bool pulse = field && pattern == DigPattern.Pulse;
+            if (pulse) UpdateCharge(dt);
+            else { charging = false; charge = 0; }
             bool boring = tunnel && Digging;
 
             Quaternion level = Quaternion.LookRotation(heading, up);
             Quaternion frame = level * Quaternion.Euler(-(boring ? Pitch : slopeTilt), 0, 0);
             Vector3 forward = frame * Vector3.forward, localUp = frame * Vector3.up;
-            float speed = move.y * (Digging ? stage.DigSpeed : stage.DriveSpeed);
-            if (Mathf.Abs(speed) > .05f && Unloading) Unloading = false;
-            Vector3 next = p;
-            if (Mathf.Abs(speed) > .01f)
+            Vector3 right = Vector3.Cross(up, heading).normalized;
+            float speed = 0, side = 0;
+            if (movable && !charging)
             {
-                Vector3 along = (boring ? forward : heading) * Mathf.Sign(speed);
-                float step = Mathf.Abs(speed) * dt;
-                if (!Blocked(p, along, localUp, step)) next = p + along * step;
+                if (tunnel) speed = !work ? move.y * stage.DriveSpeed
+                    : move.y >= 0 ? move.y * stage.DigSpeed : move.y * stage.DriveSpeed * HeavyControl.BoreReverseShare;
+                else if (strip) speed = move.y * (work ? stage.DigSpeed : stage.DriveSpeed);
+                else speed = move.y * (Digging ? stage.DigSpeed : stage.DriveSpeed);
+                if (walker) side = strafe * (Digging ? stage.DigSpeed : stage.DriveSpeed) * HeavyControl.StrafeShare;
+            }
+            if ((Mathf.Abs(speed) > .05f || Mathf.Abs(side) > .05f) && Unloading) Unloading = false;
+            Vector3 next = p;
+            Vector3 velocity = (boring ? forward : heading) * speed + right * side;
+            if (velocity.sqrMagnitude > 1e-4f)
+            {
+                float step = velocity.magnitude * dt;
+                Vector3 along = velocity.normalized;
+                if (!Blocked(p, along, localUp, heading, step)) next = p + along * step;
             }
             next = FollowGround(p, next, heading, dt);
 
@@ -416,14 +652,24 @@ namespace PlanetHarvest.Vehicles
             bay.SetPose(kind, next, rotation);
             transform.SetPositionAndRotation(next, rotation);
 
-            if (strip && Digging) sweep.Accumulate(dt);
+            if (strip) UpdateBoom(work, movable, pattern, stage, dt);
             if (Digging && Time.time >= nextDig && (job == null || !job.Running))
             {
                 if (strip) DigStrip(next, nextHeading, stage, rider);
                 else Dig(next, rotation, nextUp, nextHeading, centre, stage, rider);
             }
-            if (strip) bay.SetSlew(kind, sweep.Angle);
+            if (pulse && PulseReady && !charging) Pulse(next, nextUp, nextHeading, stage, rider);
             if (Unloading) KeepUnloading();
+        }
+
+        /// <summary>Heading in the tangent plane of a pose (never zero).</summary>
+        private Vector3 Heading(Vector3 p, Quaternion rotation)
+        {
+            Vector3 up = Up(p);
+            Vector3 heading = Vector3.ProjectOnPlane(rotation * Vector3.forward, up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(rotation * Vector3.up, up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right);
+            return heading.normalized;
         }
 
         /// <summary>
@@ -479,45 +725,35 @@ namespace PlanetHarvest.Vehicles
             return true;
         }
 
-        /// <summary>Solid voxels or non-terrain colliders (buildings, players) right ahead of the track footprint.</summary>
-        private bool Blocked(Vector3 p, Vector3 along, Vector3 localUp, float step)
+        /// <summary>
+        /// Solid voxels or non-terrain colliders (buildings, players) right ahead of the footprint in the direction of
+        /// motion (forward, backward or sideways: the footprint's extent along that direction).
+        /// </summary>
+        private bool Blocked(Vector3 p, Vector3 along, Vector3 localUp, Vector3 heading, float step)
         {
             var foot = spec.Footprint;
-            float front = foot.y * .5f + .4f + step;
-            Vector3 side = Vector3.Cross(localUp, along).normalized * (foot.x * .35f);
+            Vector3 right = Vector3.Cross(localUp, heading).normalized;
+            float extent = Mathf.Abs(Vector3.Dot(along, heading)) * foot.y * .5f + Mathf.Abs(Vector3.Dot(along, right)) * foot.x * .5f;
+            float front = extent + .4f + step;
+            Vector3 side = Vector3.Cross(localUp, along).normalized * (Mathf.Abs(Vector3.Dot(along, heading)) * foot.x + Mathf.Abs(Vector3.Dot(along, right)) * foot.y) * .35f;
             for (int h = 0; h < 2; h++)
             {
                 Vector3 row = p + localUp * (h == 0 ? climb + .4f : climb + 1.6f) + along * front;
                 if (Solid(row) || Solid(row + side) || Solid(row - side)) return true;
             }
-            return Physics.Raycast(p + localUp * 2 + along * (foot.y * .5f + .1f), along, step + .4f,
+            return Physics.Raycast(p + localUp * 2 + along * (extent + .1f), along, step + .4f,
                 GroundLayer.BlockerMask, QueryTriggerInteraction.Ignore);
         }
 
-        // ------------------------------------------------------------------ bucket-wheel excavator: bench and slew
+        // ------------------------------------------------------------------ bucket-wheel excavator: bench, boom and slew
 
         /// <summary>
-        /// Excavator bench handling for this frame (host): the held lift-down input (standing, not digging) confirms a
-        /// new level after <see cref="StripBench.ConfirmSeconds"/>; digging needs an accepted bench, checked when digging
-        /// starts and before every job. Returns whether the excavator digs this frame.
+        /// Excavator bench check for this frame (host): digging needs an accepted bench, checked when digging starts and
+        /// before every job. The level itself is set or confirmed when work mode is set up (<see cref="Settle"/>).
+        /// Returns whether the excavator digs this frame.
         /// </summary>
-        private bool UpdateBench(bool wantDig, Vector3 p, Vector3 heading, int rider, float dt)
+        private bool UpdateBench(bool wantDig, Vector3 p, Vector3 heading, int rider)
         {
-            bool still = Mathf.Abs(move.y) < .01f && Mathf.Abs(move.x) < .01f && fallSpeed == 0;
-            if (!dig && lift < -.5f && still)
-            {
-                confirmHeld += dt;
-                if (confirmHeld >= StripBench.ConfirmSeconds && !confirmTried)
-                {
-                    confirmTried = true;
-                    Engage(p, heading, true, rider, true);
-                }
-            }
-            else
-            {
-                confirmHeld = 0;
-                confirmTried = false;
-            }
             if (!wantDig)
             {
                 if (benchOk || sweep.HasHub) sweep.Break();
@@ -532,6 +768,25 @@ namespace PlanetHarvest.Vehicles
                 benchOk = !StripBench.Refused(Engage(p, heading, false, rider, false));
             }
             return benchOk;
+        }
+
+        /// <summary>
+        /// Boom of the excavator (host): in work mode Space / C raise and lower the cut over the working level and the
+        /// manual pattern slews with A / D; the pendulum swings on its own while the wheel runs. In drive mode the boom
+        /// swings back to the middle.
+        /// </summary>
+        private void UpdateBoom(bool work, bool movable, DigPattern pattern, VehicleStage stage, float dt)
+        {
+            sweep.Configure(stage.SlewLimit, stage.SlewRate);
+            sweep.Manual = pattern == DigPattern.Manual;
+            if (work)
+            {
+                if (lift != 0) bay.SetAim(kind, HeavyControl.CutHeight(bay.Aim(kind), lift, dt));
+                if (sweep.Manual) { if (Mathf.Abs(move.x) > .01f) sweep.Turn(move.x * stage.SlewRate * dt); }
+                else if (Digging) sweep.Accumulate(dt);
+            }
+            else if (movable) sweep.Home(HeavyControl.StowSlewRate * dt);
+            bay.SetSlew(kind, sweep.Angle);
         }
 
         /// <summary>Measures the stand under the tracks and applies the bench decision (level set or kept, or refused).</summary>
@@ -581,14 +836,13 @@ namespace PlanetHarvest.Vehicles
             sweep.Break();
             benchOk = false;
             HasHub = false;
-            confirmHeld = 0;
-            confirmTried = false;
         }
 
         /// <summary>
-        /// One excavator job: the bench must still hold, then the slew advances (at most 10°) and the wheel cuts a
-        /// capsule from the last hub to the new one. Cells below the job's level and protected cells stay
-        /// (<see cref="StripProtected"/>), too hard cells stay through the gate.
+        /// One excavator job: the bench must still hold, then the slew advances (pendulum, at most 10°) or stays where the
+        /// rider slewed it (manual), and the wheel cuts a capsule from the last hub to the new one at the cut height over
+        /// the level. Cells below the job's level and protected cells stay (<see cref="StripProtected"/>), too hard cells
+        /// stay through the gate.
         /// </summary>
         private void DigStrip(Vector3 p, Vector3 heading, VehicleStage stage, int rider)
         {
@@ -603,10 +857,9 @@ namespace PlanetHarvest.Vehicles
                 return;
             }
             jobLevel = bench.Level;
-            sweep.Configure(stage.SlewLimit, stage.SlewRate);
             Vector3 local = planet.transform.InverseTransformPoint(p);
             Vector3 localHeading = planet.transform.InverseTransformDirection(heading);
-            var shape = sweep.NextCut(local, localHeading, jobLevel, VehicleUpgrades.ExcavatorBoom, stage.CutRadius, cellSize);
+            var shape = sweep.NextCut(local, localHeading, jobLevel + CutHeight, VehicleUpgrades.ExcavatorBoom, stage.CutRadius, cellSize);
             HubWorld = planet.transform.TransformPoint(sweep.LastHub);
             HasHub = true;
             var gate = new CellGate(planet.Strata, stage.Clearance, stripProtect);
@@ -626,6 +879,46 @@ namespace PlanetHarvest.Vehicles
             return height < 0 || height > RampHeight || Mathf.Abs(Vector3.Dot(c, rampRight)) > RampWidth * .5f;
         }
 
+        // ------------------------------------------------------------------ crystal crawler: resonance pulse
+
+        /// <summary>The pulse may charge: no running job, the pause after the last pulse is over, room in the hold.</summary>
+        private bool PulseReady => Time.time >= nextPulse && (job == null || !job.Running) && !Full && miner.Excavations != null;
+
+        /// <summary>Held F charges while the pulse is ready (the legs stand); the release fires (<see cref="Pulse"/>).</summary>
+        private void UpdateCharge(float dt)
+        {
+            if (dig)
+            {
+                if (!charging && !PulseReady) return;
+                charging = true;
+                charge = Mathf.Min(charge + dt, HeavyControl.PulseChargeSeconds);
+                Digging = true;
+                return;
+            }
+            // Released: the simulation fires once after the pose is set (charging is cleared there).
+            if (charging) charging = false;
+        }
+
+        /// <summary>
+        /// Release of a charged pulse: a sphere in front of the crawler, its centre a third of the radius above the
+        /// ground there, so the crater is about two thirds of the radius deep and ends at the crawler's front.
+        /// </summary>
+        private void Pulse(Vector3 p, Vector3 up, Vector3 heading, VehicleStage stage, int rider)
+        {
+            if (!(charge > 0)) return;
+            float radius = HeavyControl.PulseRadius(charge, stage);
+            charge = 0;
+            nextPulse = Time.time + HeavyControl.PulseCooldown;
+            Vector3 ahead = p + heading * (spec.Footprint.y * .5f + radius * HeavyControl.PulseReach);
+            Vector3 ground = ahead;
+            if (VoxelRay(ahead + up * (radius + climb), -up, radius * 2 + climb, out float distance))
+                ground = ahead + up * (radius + climb - distance);
+            Vector3 middle = ground + up * (radius * HeavyControl.PulseLift);
+            var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(middle) / cellSize, radius / cellSize);
+            var gate = new CellGate(planet.Strata, stage.Clearance, protectedCell);
+            Enqueue(new ExcavationJob(shape, cargo, in gate), rider);
+        }
+
         // ------------------------------------------------------------------ leviathan
 
         /// <summary>Suction buffer for one bite at the largest maw (cells, 1 m³ each), with a margin.</summary>
@@ -639,10 +932,13 @@ namespace PlanetHarvest.Vehicles
         public long SwallowedTotal { get; private set; }
         /// <summary>Leviathan: metres below the surface (negative above it).</summary>
         public float SwimDepth { get; private set; }
+        /// <summary>Leviathan: speed along its heading (m/s, momentum).</summary>
+        public float SwimSpeed => swimSpeed;
 
         /// <summary>
-        /// The leviathan swims: no ground following and no gravity. W/S along the heading, A/D turn, Space/C rise and sink
-        /// radially between <see cref="SwimFloor"/> and <see cref="SwimCeiling"/> above the surface. It moves through rock
+        /// The leviathan swims: no ground following and no gravity. The body turns towards the camera, W/S give thrust
+        /// with momentum, A/D glide sideways, Space/C rise and sink radially between <see cref="SwimFloor"/> and
+        /// <see cref="SwimCeiling"/> above the surface; the layer pattern holds its depth instead. It moves through rock
         /// whether it digs or not (it cannot get stuck); while digging the maw bites a sphere at its nose.
         /// </summary>
         private void Swim(int rider)
@@ -653,29 +949,39 @@ namespace PlanetHarvest.Vehicles
             {
                 transform.SetPositionAndRotation(p, rotation);
                 Digging = false;
+                swimSpeed = 0;
                 return;
             }
             if (!(dt > 0)) return;
             var stage = Stage;
+            bool layer = Pattern == DigPattern.Layer;
             Vector3 centre = planet.transform.position;
             Vector3 up = Up(p);
-            Vector3 heading = Vector3.ProjectOnPlane(rotation * Vector3.forward, up);
-            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(rotation * Vector3.up, up);
-            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right);
-            heading.Normalize();
-            if (Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * TurnRate * dt, up) * heading;
+            Vector3 heading = Heading(p, rotation);
+            if (Mathf.Abs(move.x) > .01f) heading = Quaternion.AngleAxis(move.x * HeavyControl.SwimmerTurnRate * dt, up) * heading;
             Digging = dig && miner.Excavations != null && miner.Elevator != null;
-            float speed = move.y * (Digging ? stage.DigSpeed : stage.DriveSpeed);
-            Vector3 next = p + heading * (speed * dt) + up * (lift * SwimRise * dt);
+            float top = Digging ? stage.DigSpeed : stage.DriveSpeed;
+            swimSpeed = HeavyControl.Swim(swimSpeed, move.y, top, dt);
+            Vector3 right = Vector3.Cross(up, heading).normalized;
+            float rise = layer ? 0 : lift * SwimRise;
+            Vector3 next = p + heading * (swimSpeed * dt) + right * (strafe * top * HeavyControl.GlideShare * dt) + up * (rise * dt);
             Vector3 n = planet.transform.InverseTransformDirection(next - centre).normalized;
             float ceiling = Vector3.Distance(centre, planet.transform.TransformPoint(n * (planet.Earth.SurfaceRadius(n) + SwimCeiling)));
-            next = centre + (next - centre).normalized * Mathf.Clamp(DistanceFromCentre(next), SwimFloor, ceiling);
+            float radius = DistanceFromCentre(next);
+            if (layer)
+            {
+                // Layer: the depth chosen with the pattern holds (set now if a save or an older state has none).
+                float held = bay.Aim(kind);
+                if (!(held > 0)) { held = radius; bay.SetAim(kind, held); }
+                radius = held;
+            }
+            next = centre + (next - centre).normalized * Mathf.Clamp(radius, SwimFloor, ceiling);
             SwimDepth = ceiling - SwimCeiling - DistanceFromCentre(next);
             Vector3 nextUp = Up(next);
             Vector3 nextHeading = Vector3.ProjectOnPlane(heading, nextUp);
             if (nextHeading.sqrMagnitude < 1e-6f) nextHeading = heading;
             nextHeading.Normalize();
-            slopeTilt = Mathf.Lerp(slopeTilt, lift * SwimPitch, 1 - Mathf.Exp(-4 * dt));
+            slopeTilt = Mathf.Lerp(slopeTilt, layer ? 0 : lift * SwimPitch, 1 - Mathf.Exp(-4 * dt));
             rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-slopeTilt, 0, 0);
             bay.SetPose(kind, next, rotation);
             transform.SetPositionAndRotation(next, rotation);
@@ -703,7 +1009,7 @@ namespace PlanetHarvest.Vehicles
             SwallowedTotal += ExcavationScheduler.DeliverAll(cargo, miner.Elevator.Freight);
         }
 
-        // ------------------------------------------------------------------ digging (borer, crawler)
+        // ------------------------------------------------------------------ digging (borer, crawler swath)
 
         private void Dig(Vector3 p, Quaternion rotation, Vector3 up, Vector3 heading, Vector3 centre, VehicleStage stage, int rider)
         {
@@ -830,12 +1136,14 @@ namespace PlanetHarvest.Vehicles
             player.Seated = true;
             eyesHome = eyes.localPosition;
             lookYaw = 0;
+            viewHeadingSet = false;
             miner.Notify(UI.Localization.Format("heavy.boarded", spec.Name));
         }
 
         private void Release(bool climbDown)
         {
             seated = false;
+            guestCharge = 0;
             if (player) player.Seated = false;
             if (eyes) eyes.localPosition = eyesHome;
             if (!climbDown || miner == null) return;
@@ -850,16 +1158,26 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>
         /// The rider sits on the roof (or the model's seat anchor); the camera orbits behind along the view (round the
-        /// camera anchor if the model has one), pulled in by terrain.
+        /// camera anchor if the model has one), pulled in by terrain. Tracks: the view turns with the body. Walker and
+        /// swimmer: the view keeps its own heading in the world and the body turns towards it.
         /// </summary>
         private void PlaceRider()
         {
             Vector3 up = Up(transform.position);
-            lookYaw = Mathf.Repeat(lookYaw + player.TakeYaw(), 360);
+            float yaw = player.TakeYaw();
             Vector3 heading = Vector3.ProjectOnPlane(transform.forward, up);
             if (heading.sqrMagnitude < 1e-6f) heading = Vector3.ProjectOnPlane(transform.up, up);
             if (heading.sqrMagnitude < 1e-6f) return;
-            var rotation = Quaternion.AngleAxis(lookYaw, up) * Quaternion.LookRotation(heading.normalized, up);
+            heading.Normalize();
+            if (profile.Steering == Steering.Tracks) lookYaw = Mathf.Repeat(lookYaw + yaw, 360);
+            else
+            {
+                if (!viewHeadingSet) { viewHeading = heading; viewHeadingSet = true; }
+                Vector3 view = Vector3.ProjectOnPlane(Quaternion.AngleAxis(yaw, up) * viewHeading, up);
+                viewHeading = view.sqrMagnitude > 1e-6f ? view.normalized : heading;
+                lookYaw = Vector3.SignedAngle(heading, viewHeading, up);
+            }
+            var rotation = Quaternion.AngleAxis(lookYaw, up) * Quaternion.LookRotation(heading, up);
             Vector3 seat = seatAnchor ? seatAnchor.position + up * .9f : transform.position + transform.up * (bodyHeight + .9f);
             player.transform.SetPositionAndRotation(seat, rotation);
             float distance = spec.Dig == VehicleDig.Strip ? ExcavatorCamera : Mathf.Max(spec.Size.z, spec.Size.y) * 1.1f + 6;

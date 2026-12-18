@@ -142,6 +142,18 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Version 17, bucket-wheel excavator: slew angle in degrees (display only, 0 after loading).</summary>
         public float slew;
         /// <summary>
+        /// Version 26: operating mode of a heavy vehicle (<see cref="HeavyMode"/>; drill and bucket wheel drive or work).
+        /// A save stores it settled (a change-over counts as finished); invalid values load as drive.
+        /// </summary>
+        public int mode;
+        /// <summary>Version 26: dig pattern of a heavy vehicle (<see cref="DigPattern"/>); invalid or locked values load as the type's first.</summary>
+        public int pattern;
+        /// <summary>
+        /// Version 26: setting of the pattern. Bucket wheel: cut height above the working level (m, 0 … 6). Leviathan
+        /// layer: distance from the planet centre it holds (m, planet-local; 0 = not set). Otherwise 0.
+        /// </summary>
+        public float aim;
+        /// <summary>
         /// Optional build order (<see cref="VehicleOrderState"/>; 0 when absent = no order). Only for vehicles not owned
         /// yet; see <see cref="VehicleOrders"/>.
         /// </summary>
@@ -362,6 +374,39 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>Host: slew of the excavator this frame (no revision change, it travels with the pose updates).</summary>
         internal void SetSlew(VehicleKind kind, float degrees) => state[(int)kind].slew = degrees;
+
+        /// <summary>Operating mode of a heavy vehicle (types without modes always drive).</summary>
+        public HeavyMode Mode(VehicleKind kind) => (uint)kind < (uint)state.Length ? HeavyControl.Sanitize(kind, state[(int)kind].mode) : HeavyMode.Drive;
+
+        /// <summary>Host: the driver changed the mode (saved and replicated).</summary>
+        internal void SetMode(VehicleKind kind, HeavyMode mode)
+        {
+            var s = state[(int)kind];
+            if (s.mode == (int)mode) return;
+            s.mode = (int)mode;
+            Revision++;
+        }
+
+        /// <summary>Dig pattern of a heavy vehicle at its stage (a locked or foreign value reads as the type's first).</summary>
+        public DigPattern Pattern(VehicleKind kind) =>
+            (uint)kind < (uint)state.Length ? HeavyControl.Sanitize(kind, state[(int)kind].pattern, Stage(kind)) : DigPattern.Tube;
+
+        /// <summary>Host: the rider chose another pattern (saved and replicated).</summary>
+        internal void SetPattern(VehicleKind kind, DigPattern pattern)
+        {
+            var s = state[(int)kind];
+            if (s.pattern == (int)pattern) return;
+            s.pattern = (int)pattern;
+            Revision++;
+        }
+
+        /// <summary>Setting of the pattern (bucket wheel cut height, leviathan layer radius), see <see cref="VehicleSnapshot.aim"/>.</summary>
+        public float Aim(VehicleKind kind) => (uint)kind < (uint)state.Length ? state[(int)kind].aim : 0;
+
+        /// <summary>Host: setting of the pattern this frame (no revision change, it travels with the pose updates).</summary>
+        internal void SetAim(VehicleKind kind, float value) => state[(int)kind].aim = PlausibleAim(value);
+
+        private static float PlausibleAim(float value) => float.IsNaN(value) || float.IsInfinity(value) || value < 0 ? 0 : value;
 
         /// <summary>Current stage of a type.</summary>
         public VehicleStage Stage(VehicleKind kind) => VehicleUpgrades.Stage(kind, Level(kind));
@@ -719,6 +764,9 @@ namespace PlanetHarvest.Vehicles
                 holds[(int)kind]?.Empty();
                 s.workLevel = 0;
                 s.slew = 0;
+                s.mode = 0;
+                s.pattern = 0;
+                s.aim = 0;
             }
             Revision++;
             Show();
@@ -1080,13 +1128,16 @@ namespace PlanetHarvest.Vehicles
             }
         }
 
-        /// <summary>Host: drive input of a guest riding a heavy vehicle (steer, throttle, pitch/floor axes and the dig flag).</summary>
-        public void RemoteDrive(int rider, Vector3 axes, bool dig)
+        /// <summary>
+        /// Host: drive input of a guest riding a heavy vehicle (steer, throttle, pitch/floor axes and the flags of
+        /// <see cref="HeavyControl.Flags"/>: dig, strafe left, strafe right).
+        /// </summary>
+        public void RemoteDrive(int rider, Vector3 axes, int flags)
         {
             var kind = RiddenBy(rider);
             if (kind == null || !drivers[(int)kind.Value]) return;
             if (float.IsNaN(axes.x) || float.IsNaN(axes.y) || float.IsNaN(axes.z)) return;
-            drivers[(int)kind.Value].Remote(new Vector2(Mathf.Clamp(axes.x, -1, 1), Mathf.Clamp(axes.y, -1, 1)), Mathf.Clamp(axes.z, -1, 1), dig);
+            drivers[(int)kind.Value].Remote(new Vector2(Mathf.Clamp(axes.x, -1, 1), Mathf.Clamp(axes.y, -1, 1)), Mathf.Clamp(axes.z, -1, 1), flags);
         }
 
         /// <summary>Nearest owned, parked vehicle within its boarding reach of a world position.</summary>
@@ -1297,6 +1348,7 @@ namespace PlanetHarvest.Vehicles
                 {
                     owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider, level = s.level,
                     workLevel = s.workLevel, slew = parkRiders ? 0 : s.slew,
+                    mode = parkRiders ? (int)HeavyControl.Settled((HeavyMode)s.mode) : s.mode, pattern = s.pattern, aim = s.aim,
                     order = s.order, orderSeconds = s.orderSeconds, orderPaid = s.orderPaid, orderAtBase = s.orderAtBase,
                     orderWorkshop = s.orderWorkshop, orderTotal = s.orderTotal, orderPlaced = s.orderPlaced,
                     orderPosition = s.orderPosition, orderRotation = s.orderRotation
@@ -1332,7 +1384,11 @@ namespace PlanetHarvest.Vehicles
                 {
                     owned = s.owned, position = s.position, rotation = s.rotation, rider = s.owned ? s.rider : -1, level = s.owned ? s.level : 0,
                     workLevel = s.owned && StripBench.IsPlausible(s.workLevel) ? s.workLevel : 0,
-                    slew = full || !s.owned || float.IsNaN(s.slew) ? 0 : s.slew
+                    slew = full || !s.owned || float.IsNaN(s.slew) ? 0 : s.slew,
+                    mode = !s.owned ? 0 : (int)(full ? HeavyControl.Settled(HeavyControl.Sanitize((VehicleKind)i, s.mode))
+                        : HeavyControl.Sanitize((VehicleKind)i, s.mode)),
+                    pattern = s.owned ? (int)HeavyControl.Sanitize((VehicleKind)i, s.pattern, VehicleUpgrades.Stage((VehicleKind)i, s.level)) : 0,
+                    aim = s.owned ? PlausibleAim(s.aim) : 0
                 };
                 // An open build order travels with the entry (validated: only for vehicles not owned yet). It is paid,
                 // so loading never charges again; it delivers once on the host.

@@ -460,12 +460,12 @@ namespace PlanetHarvest.UI
         private string Hint(EarthFreight cargo, HarvestInventory pack)
         {
             const long unit = HarvestInventory.CubicMetre;
-            if (mining.Riding != null) return Localization.Text(global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.Riding.Value).Dig switch
+            if (mining.Riding != null)
             {
-                global::PlanetHarvest.Vehicles.VehicleDig.Tunnel => "heavy.ridingDrill",
-                global::PlanetHarvest.Vehicles.VehicleDig.Strip => "heavy.ridingStrip",
-                _ => "vehicle.riding"
-            });
+                // Heavy vehicles name the keys of their current mode and pattern (#254).
+                var driver = mining.Vehicles.Driver(mining.Riding.Value);
+                return Localization.Text(driver != null ? driver.HintKey : "vehicle.riding");
+            }
             // Every device reads the same way: name and level, state, the key that opens its window (#246).
             if (mining.AimedMachine is Machines.MiningRobot aimed) return DeviceText.Aim(mining, DeviceTarget.Robot(mining.AimedFleet, aimed.Id));
             if (mining.Buildings && mining.Buildings.Aimed > 0) return DeviceText.Aim(mining, DeviceTarget.Building(mining.Buildings.Aimed));
@@ -535,7 +535,7 @@ namespace PlanetHarvest.UI
         private string uplinkLine, moveLine, heavyExtra;
         private (UplinkStatus status, int level, MaterialId blocked, int language) uplinkSeen = (UplinkStatus.Off, -1, MaterialId.None, -1);
         private (int charges, int max, int fuel, int thrust, int language) moveSeen = (-1, -1, -1, -1, -1);
-        private (int bench, int confirm, int hard, int ramp, int language) heavySeen = (-1, -1, -1, -1, -1);
+        private (int bench, int arming, int hard, int pulse, int language) heavySeen = (-1, -1, -1, -1, -1);
 
         /// <summary>Backpack uplink line (rate, backlog, nothing deliverable, paused); null while off. Rebuilt on change only.</summary>
         private string UplinkLine()
@@ -582,32 +582,37 @@ namespace PlanetHarvest.UI
         }
 
         /// <summary>
-        /// Host-side states of the driven heavy vehicle (Plan 3.4): bench verdict or the running confirmation of the
-        /// bucket wheel, "too hard for this stage", the ramp profile of the tunnel borer. Null when there is nothing to say.
-        /// A guest's replica does not know these states; its one-off messages arrive as toasts.
+        /// Second status line of the driven heavy vehicle (#254): progress of a change-over and the bench verdict of the
+        /// bucket wheel and "too hard for this stage" (host-side states), the pulse charge of the crawler (the guest
+        /// rider counts its own). Null when there is nothing to say; a guest gets the host's one-off messages as toasts.
         /// </summary>
         private string HeavyExtra(global::PlanetHarvest.Vehicles.HeavyVehicleDriver driver)
         {
-            if (mining.Crew != null && mining.Crew.IsGuest) return null;
+            bool host = mining.Crew == null || !mining.Crew.IsGuest;
             var spec = driver.Spec;
-            int bench = -1, confirm = -1, ramp = -1;
-            if (spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Strip)
+            int bench = -1, arming = -1, hard = -1, pulse = -1, crater = -1;
+            if (host)
             {
-                float progress = driver.ConfirmProgress;
-                if (progress > 0) confirm = Mathf.RoundToInt(progress * 100);
-                else if (driver.WorkLevel > 0 || driver.BenchState != global::PlanetHarvest.Vehicles.BenchDecision.Keep)
+                float progress = driver.ModeProgress;
+                if (progress > 0) arming = Mathf.RoundToInt(progress * 100);
+                else if (spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Strip && driver.Mode == global::PlanetHarvest.Vehicles.HeavyMode.Work &&
+                    (driver.WorkLevel > 0 || driver.BenchState != global::PlanetHarvest.Vehicles.BenchDecision.Keep))
                     bench = (int)driver.BenchState;
+                if (driver.TooHard) hard = driver.HardestRefused;
             }
-            if (spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel && driver.Stage.RampProfile) ramp = driver.RampMode ? 1 : 0;
-            int hard = driver.TooHard ? driver.HardestRefused : -1;
-            if (bench < 0 && confirm < 0 && ramp < 0 && hard < 0) return null;
-            var seen = (bench, confirm, hard, ramp, Localization.Revision);
+            if (driver.Charging)
+            {
+                pulse = Mathf.RoundToInt(driver.ChargeShare * 100);
+                crater = Mathf.RoundToInt(driver.PulseRadius * 10);
+            }
+            if (bench < 0 && arming < 0 && hard < 0 && pulse < 0) return null;
+            var seen = (bench, arming, hard, pulse * 1000 + crater, Localization.Revision);
             if (heavyExtra != null && seen == heavySeen) return heavyExtra;
             heavySeen = seen;
             var text = new System.Text.StringBuilder(96);
-            if (confirm >= 0) text.Append(Localization.Format("bwe.confirming", confirm / 100f));
+            if (arming >= 0) text.Append(Localization.Format("heavy.armingProgress", arming / 100f));
             else if (bench >= 0) text.Append(Localization.Text(BenchKey((global::PlanetHarvest.Vehicles.BenchDecision)bench)));
-            if (ramp >= 0) Join(text).Append(Localization.Text(ramp == 1 ? "heavy.rampOn" : "heavy.rampOff"));
+            if (pulse >= 0) Join(text).Append(Localization.Format("heavy.pulseCharge", pulse / 100f, crater / 10f));
             if (hard >= 0) Join(text).Append(Localization.Format("heavy.tooHard", hard));
             heavyExtra = text.ToString();
             return heavyExtra;
@@ -790,12 +795,15 @@ namespace PlanetHarvest.UI
             var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
             if (driver != null)
             {
-                string mode = Localization.Text(driver.Unloading ? "heavy.modeUnload" : driver.Full ? "heavy.modeFull"
-                    : driver.Digging ? "heavy.modeDig" : "heavy.modeDrive");
-                text.Append('\n').Append(driver.Spec.OrbitSuction ? Localization.Format("heavy.statusSwim", mode, driver.SwimDepth)
-                    : driver.Spec.Dig == global::PlanetHarvest.Vehicles.VehicleDig.Tunnel
-                    ? Localization.Format("heavy.statusDrill", mode, driver.ShownPitch)
-                    : Localization.Format("heavy.statusStrip", mode, driver.FloorDepth));
+                string mode = Localization.Text(driver.StateKey);
+                string pattern = Localization.Text(driver.PatternNameKey);
+                text.Append('\n').Append(driver.Spec.Dig switch
+                {
+                    global::PlanetHarvest.Vehicles.VehicleDig.Maw => Localization.Format("heavy.statusSwim", mode, pattern, driver.SwimDepth),
+                    global::PlanetHarvest.Vehicles.VehicleDig.Tunnel => Localization.Format("heavy.statusDrill", mode, pattern, driver.ShownPitch),
+                    global::PlanetHarvest.Vehicles.VehicleDig.Strip => Localization.Format("heavy.statusStrip", mode, pattern, driver.CutHeight, driver.FloorDepth),
+                    _ => Localization.Format("heavy.statusCrawler", mode, pattern)
+                });
                 string extra = HeavyExtra(driver);
                 if (extra != null) text.Append('\n').Append(extra);
             }
