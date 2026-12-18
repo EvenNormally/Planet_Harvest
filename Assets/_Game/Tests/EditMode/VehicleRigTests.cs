@@ -49,6 +49,49 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(3, levels.lodCount);
         }
 
+        /// <summary>Every rebuilt type: table parts exist and rest unrotated, upgrades exist, three levels of detail.</summary>
+        [TestCase(VehicleKind.HoverHauler, "Assets/_Game/Art/Models/Vehicles/HoverHauler.fbx", 45)]
+        [TestCase(VehicleKind.DriftCollector, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_DriftCollector.fbx", 35)]
+        public void EveryRebuiltModelHasThePartsOfItsTable(VehicleKind kind, string path, int moving)
+        {
+            var holder = new GameObject("Karosse " + kind);
+            try
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(asset, path);
+                var other = Object.Instantiate(asset, holder.transform).transform;
+                var table = VehicleMotions.Of(kind);
+                Assert.IsNotNull(table, kind.ToString());
+                foreach (var move in table.Moves)
+                {
+                    string name = move.Part.EndsWith("*") ? move.Part.TrimEnd('*') + "0" : move.Part;
+                    var part = ModelLibrary.Find(other, name);
+                    Assert.IsNotNull(part, name);
+                    Assert.Less(Quaternion.Angle(Quaternion.identity, part.localRotation), .1f, name + " rests without rotation");
+                }
+                foreach (var upgrade in table.Upgrades) Assert.IsNotNull(ModelLibrary.Find(other, upgrade.Part), upgrade.Part);
+                var rig = VehicleRig.Create(kind, holder.transform, other);
+                Assert.IsNotNull(rig);
+                Assert.GreaterOrEqual(rig.Parts, moving, "moving parts");
+                var levels = other.GetComponent<LODGroup>();
+                Assert.IsNotNull(levels, "three levels of detail");
+                Assert.AreEqual(3, levels.lodCount);
+                // Parked, then driven: no part leaves the model by more than a few metres (a wrong axis or amount would).
+                for (int i = 0; i < 40; i++) rig.Step(.05f, Vector3.up, false, 10, 4);
+                for (int i = 0; i < 40; i++)
+                {
+                    holder.transform.position += Vector3.forward * .5f;
+                    rig.Step(.05f, Vector3.up, true, 10, 4);
+                }
+                foreach (var renderer in other.GetComponentsInChildren<Renderer>())
+                    Assert.Less(Vector3.Distance(renderer.bounds.center, other.position), 8, renderer.name + " stays with the vehicle");
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder);
+            }
+        }
+
         [Test]
         public void UpgradePartsAppearWithTheirStage()
         {

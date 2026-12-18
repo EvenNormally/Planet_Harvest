@@ -63,6 +63,7 @@ namespace PlanetHarvest.Drones
         {
             public Transform Root, Beam;
             public Transform[] Rotors;
+            public DroneRig Rig;
             public int Hangar = -1, Slot = -1;
             public Vector3 Local;
             public Vector3 Forward = Vector3.forward;
@@ -583,6 +584,7 @@ namespace PlanetHarvest.Drones
             {
                 item.Visible = visible;
                 item.Root.gameObject.SetActive(visible);
+                item.Rig?.Reset();
             }
             if (!visible) return;
             Vector3 up = DroneFlight.Up(item.Local);
@@ -594,7 +596,14 @@ namespace PlanetHarvest.Drones
             Vector3 worldForward = toWorld.MultiplyVector(item.Forward).normalized;
             Vector3 position = toWorld.MultiplyPoint3x4(item.Local);
             item.Root.SetPositionAndRotation(position, Quaternion.LookRotation(worldForward, worldUp));
-            if (item.Rotors != null)
+            if (item.Rig != null)
+            {
+                // Ready at the hangar it stands on its legs; a full buffer or the way home carries a load.
+                bool docked = state == DroneState.Idle;
+                item.Rig.Step(Time.deltaTime, position, worldUp, !docked,
+                    state == DroneState.Return || state == DroneState.Backlog, docked, state == DroneState.Mining);
+            }
+            else if (item.Rotors != null)
             {
                 var spin = Quaternion.AngleAxis(1440f * Time.deltaTime, Vector3.up);
                 for (int r = 0; r < item.Rotors.Length; r++)
@@ -672,6 +681,7 @@ namespace PlanetHarvest.Drones
                     if (rotor) rotors.Add(rotor);
                 }
                 item.Rotors = rotors.ToArray();
+                item.Rig = DroneRig.Create(model);
             }
             else
             {

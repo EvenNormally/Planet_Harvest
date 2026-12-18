@@ -13,7 +13,7 @@ namespace PlanetHarvest.Vehicles
     public sealed class VehicleRig
     {
         /// <summary>Signals of the movement tables (index into the signal array).</summary>
-        public const int Always = 0, Ridden = 1, Parked = 2, Speed = 3, Steer = 4, Throttle = 5, Brake = 6, Boost = 7, Count = 8;
+        public const int Always = 0, Ridden = 1, Parked = 2, Speed = 3, Steer = 4, Throttle = 5, Brake = 6, Boost = 7, Dig = 8, Count = 9;
 
         /// <summary>Full steering (degrees per second), full throttle (m/s²), jump that counts as a teleport (metres).</summary>
         public const float FullTurn = 110, FullThrottle = 14, Jump = 6;
@@ -23,6 +23,7 @@ namespace PlanetHarvest.Vehicles
         private readonly PartMotion motion;
         private readonly Transform body, model;
         private readonly Quaternion upright;
+        private readonly bool leans;
         private readonly Transform[] upgrades;
         private readonly int[] stages;
         private readonly float[] signals = new float[Count];
@@ -42,6 +43,7 @@ namespace PlanetHarvest.Vehicles
             this.body = body;
             this.model = model;
             upright = model.localRotation;
+            leans = table.Leans;
             motion = new PartMotion(model, table.Moves);
             upgrades = new Transform[table.Upgrades.Length];
             stages = new int[table.Upgrades.Length];
@@ -66,7 +68,7 @@ namespace PlanetHarvest.Vehicles
         /// Reads the body's movement since the last step. <paramref name="cruise"/> = speed without sprint (m/s),
         /// <paramref name="up"/> = away from the planet.
         /// </summary>
-        public void Step(float seconds, Vector3 up, bool ridden, float cruise, int stage)
+        public void Step(float seconds, Vector3 up, bool ridden, float cruise, int stage, bool digging = false)
         {
             if (!(seconds > 0)) return;
             ShowStage(stage);
@@ -97,9 +99,10 @@ namespace PlanetHarvest.Vehicles
             signals[Brake] = Mathf.Max(0, -push);
             signals[Boost] = Mathf.Clamp01((speed / cruise - 1.15f) / .5f);
             lift = Mathf.MoveTowards(lift, 1 - signals[Parked], seconds * 1.5f);
+            signals[Dig] = digging ? 1 : 0;
             motion.Step(seconds, signals);
-            // The whole machine leans into the curve, dips under braking and rises under throttle.
-            model.localRotation = Quaternion.Euler(-Pitch * push, 0, -Lean * turn * signals[Speed]) * upright;
+            // Hover machines lean into the curve, dip under braking and rise under throttle; tracked ones stay level.
+            if (leans) model.localRotation = Quaternion.Euler(-Pitch * push, 0, -Lean * turn * signals[Speed]) * upright;
         }
 
         private void ShowStage(int stage)

@@ -98,7 +98,8 @@ namespace PlanetHarvest.Art
                 var spec = specs[s];
                 if (!spec.Part.EndsWith("*", StringComparison.Ordinal))
                 {
-                    if (byName.TryGetValue(spec.Part, out var one)) found.Add(Make(spec, one, 0, 1));
+                    // A single numbered part (Tentakel_L2) keeps the wave phase of its place in the row.
+                    if (byName.TryGetValue(spec.Part, out var one)) found.Add(Make(spec, one, 0, 1, Suffix(spec.Part)));
                     continue;
                 }
                 string prefix = spec.Part.Substring(0, spec.Part.Length - 1);
@@ -114,7 +115,15 @@ namespace PlanetHarvest.Art
             time = model ? Mathf.Abs(model.GetInstanceID() % 1000) * .37f : 0;
         }
 
-        private Track Make(in MoveSpec spec, Transform part, int index, int count)
+        /// <summary>Trailing number of a part name (Gondel3 → 3), 0 without one.</summary>
+        private static int Suffix(string name)
+        {
+            int end = name.Length, start = end;
+            while (start > 0 && char.IsDigit(name[start - 1])) start--;
+            return start < end && int.TryParse(name.Substring(start), out int n) ? n : 0;
+        }
+
+        private Track Make(in MoveSpec spec, Transform part, int index, int count, int phaseIndex = -1)
         {
             int joint = joints.FindIndex(j => j.T == part);
             if (joint < 0)
@@ -130,7 +139,7 @@ namespace PlanetHarvest.Art
                 Joint = joint, Signal = spec.Signal, Move = spec.Move, Axis = spec.Axis.normalized,
                 Amount = spec.Mirror && index % 2 == 1 ? -spec.Amount : spec.Amount,
                 Ease = Mathf.Max(.1f, spec.Ease), Rate = spec.Rate,
-                Start = delay * index / whole, Span = 1 / whole, Phase = spec.Delay * index
+                Start = delay * index / whole, Span = 1 / whole, Phase = spec.Delay * (phaseIndex >= 0 ? phaseIndex : index)
             };
         }
 

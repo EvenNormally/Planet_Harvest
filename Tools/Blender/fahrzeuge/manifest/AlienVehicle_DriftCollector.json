@@ -1,0 +1,3453 @@
+{
+ "name": "AlienVehicle_DriftCollector",
+ "description": "Schwebe-Sammler: Manta-Gleiter mit Sammelmaul (sechs Lippenblaetter, Wirbel), Fuehlern, zwei Greiftentakeln, vier Schwebegondeln, Kristallkern, Sammelring und Landestuetzen. Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/AlienTech/AlienVehicle_DriftCollector.fbx",
+ "module": "f05_driftcollector",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0.7,
+    0
+   ],
+   "parent": null
+  },
+  "Kern": {
+   "pivot": [
+    0.0,
+    0.985,
+    0.7
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg/s",
+    "hint": "crystal core, turns slowly and floats; swells on sprint. A pulse needs an oscillating Swell (not in Art/PartMotion.cs)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 25,
+      "signal": "Always"
+     },
+     {
+      "move": "Bob",
+      "amount": 0.01,
+      "signal": "Always",
+      "ease": 4,
+      "rate": 0.7
+     },
+     {
+      "move": "Swell",
+      "amount": 0.1,
+      "signal": "Boost",
+      "ease": 3
+     },
+     {
+      "move": "Swell",
+      "amount": 0.04,
+      "signal": "Ridden",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Lenker": {
+   "pivot": [
+    0.0,
+    1.035,
+    0.4
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "steering horns, + steers to the right",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 20,
+      "signal": "Steer",
+      "ease": 9
+     }
+    ]
+   }
+  },
+  "Ring": {
+   "pivot": [
+    0.0,
+    0.3,
+    0.56
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -120,
+    "max": 120,
+    "unit": "deg/s",
+    "hint": "collector ring under the belly, turns all the time, faster while parked (waiting for packs)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 30,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 60,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Wirbel": {
+   "pivot": [
+    0.0,
+    0.6,
+    1.155
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 720,
+    "unit": "deg/s",
+    "hint": "vortex in the throat of the maw",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 120,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 480,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Maulblatt0": {
+   "pivot": [
+    0.0,
+    0.877,
+    1.407
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 40,
+    "unit": "deg",
+    "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 32,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.5,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Maulblatt1": {
+   "pivot": [
+    0.3806,
+    0.7523,
+    1.407
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.7232,
+     0.6906,
+     0.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 40,
+    "unit": "deg",
+    "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 32,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.5,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Maulblatt2": {
+   "pivot": [
+    0.3806,
+    0.4477,
+    1.407
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.7232,
+     0.6906,
+     0.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 40,
+    "unit": "deg",
+    "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 32,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.5,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Maulblatt3": {
+   "pivot": [
+    0.0,
+    0.323,
+    1.407
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 40,
+    "unit": "deg",
+    "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 32,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.5,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Maulblatt4": {
+   "pivot": [
+    -0.3806,
+    0.4477,
+    1.407
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.7232,
+     -0.6906,
+     0.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 40,
+    "unit": "deg",
+    "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 32,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.5,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Maulblatt5": {
+   "pivot": [
+    -0.3806,
+    0.7523,
+    1.407
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.7232,
+     -0.6906,
+     0.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 40,
+    "unit": "deg",
+    "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 32,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.5,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Fuehler_L": {
+   "pivot": [
+    -0.495,
+    0.64,
+    1.285
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22,
+    "max": 8,
+    "unit": "deg",
+    "hint": "cephalic fin, + (R) / - (L) spreads it outwards: spread while parked, laid in along the maw at speed",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -22,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 3,
+      "signal": "Always",
+      "rate": 0.35
+     }
+    ]
+   }
+  },
+  "Fluegelspitze_L": {
+   "pivot": [
+    -1.565,
+    0.6626,
+    -0.0548
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 12,
+    "unit": "deg",
+    "hint": "outer wing, flexes about the hinge rib; + (R) / - (L) lifts the tip. Both tips dip into a curve on the outside (same sign for steering), flap slowly always",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -5,
+      "signal": "Always",
+      "rate": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Steer",
+      "ease": 4
+     },
+     {
+      "move": "Turn",
+      "amount": -5,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ruder_L": {
+   "pivot": [
+    -0.95,
+    0.6628,
+    -1.0302
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.8888,
+     0.0,
+     -0.4582
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 35,
+    "unit": "deg",
+    "hint": "elevon behind the inner trailing edge, + lifts its trailing edge: both up on braking, one each way in curves",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30,
+      "signal": "Brake",
+      "ease": 10
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "Steer",
+      "ease": 6
+     }
+    ]
+   }
+  },
+  "Tentakel_L0": {
+   "pivot": [
+    -0.53,
+    0.505,
+    1.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Tentakel_L1": {
+   "pivot": [
+    -0.56,
+    0.375,
+    1.075
+   ],
+   "parent": "Tentakel_L0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Tentakel_L2": {
+   "pivot": [
+    -0.58,
+    0.29,
+    1.19
+   ],
+   "parent": "Tentakel_L1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Tentakel_L3": {
+   "pivot": [
+    -0.58,
+    0.272,
+    1.33
+   ],
+   "parent": "Tentakel_L2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuehler_R": {
+   "pivot": [
+    0.495,
+    0.64,
+    1.285
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 22,
+    "unit": "deg",
+    "hint": "cephalic fin, + (R) / - (L) spreads it outwards: spread while parked, laid in along the maw at speed",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 22,
+      "signal": "Parked",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 3,
+      "signal": "Always",
+      "rate": 0.35
+     }
+    ]
+   }
+  },
+  "Fluegelspitze_R": {
+   "pivot": [
+    1.565,
+    0.6626,
+    -0.0548
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -12,
+    "max": 12,
+    "unit": "deg",
+    "hint": "outer wing, flexes about the hinge rib; + (R) / - (L) lifts the tip. Both tips dip into a curve on the outside (same sign for steering), flap slowly always",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 5,
+      "signal": "Always",
+      "rate": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Steer",
+      "ease": 4
+     },
+     {
+      "move": "Turn",
+      "amount": 5,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ruder_R": {
+   "pivot": [
+    0.95,
+    0.6628,
+    -1.0302
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.8888,
+     0.0,
+     0.4582
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 35,
+    "unit": "deg",
+    "hint": "elevon behind the inner trailing edge, + lifts its trailing edge: both up on braking, one each way in curves",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30,
+      "signal": "Brake",
+      "ease": 10
+     },
+     {
+      "move": "Turn",
+      "amount": 15,
+      "signal": "Steer",
+      "ease": 6
+     }
+    ]
+   }
+  },
+  "Tentakel_R0": {
+   "pivot": [
+    0.53,
+    0.505,
+    1.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Tentakel_R1": {
+   "pivot": [
+    0.56,
+    0.375,
+    1.075
+   ],
+   "parent": "Tentakel_R0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Tentakel_R2": {
+   "pivot": [
+    0.58,
+    0.29,
+    1.19
+   ],
+   "parent": "Tentakel_R1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Tentakel_R3": {
+   "pivot": [
+    0.58,
+    0.272,
+    1.33
+   ],
+   "parent": "Tentakel_R2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -30,
+    "max": 20,
+    "unit": "deg",
+    "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.45,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Gondel0": {
+   "pivot": [
+    -1.18,
+    0.42,
+    0.3
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "Throttle",
+      "ease": 7
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Brake",
+      "ease": 7
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "Always",
+      "rate": 0.4
+     }
+    ]
+   }
+  },
+  "Schwebekissen0": {
+   "pivot": [
+    -1.18,
+    0.255,
+    0.3
+   ],
+   "parent": "Gondel0",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1400,
+    "unit": "deg/s",
+    "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "Always",
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 900,
+      "signal": "Speed",
+      "ease": 3,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Gondel1": {
+   "pivot": [
+    1.18,
+    0.42,
+    0.3
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "Throttle",
+      "ease": 7
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Brake",
+      "ease": 7
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "Always",
+      "rate": 0.4
+     }
+    ]
+   }
+  },
+  "Schwebekissen1": {
+   "pivot": [
+    1.18,
+    0.255,
+    0.3
+   ],
+   "parent": "Gondel1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1400,
+    "unit": "deg/s",
+    "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "Always",
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 900,
+      "signal": "Speed",
+      "ease": 3,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Gondel2": {
+   "pivot": [
+    -0.92,
+    0.42,
+    -0.78
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking; rear pair about 70 % of the front angle",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 9,
+      "signal": "Throttle",
+      "ease": 7
+     },
+     {
+      "move": "Turn",
+      "amount": -9,
+      "signal": "Brake",
+      "ease": 7
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "Always",
+      "rate": 0.33
+     }
+    ]
+   }
+  },
+  "Schwebekissen2": {
+   "pivot": [
+    -0.92,
+    0.255,
+    -0.78
+   ],
+   "parent": "Gondel2",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1400,
+    "unit": "deg/s",
+    "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "Always",
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 900,
+      "signal": "Speed",
+      "ease": 3,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Gondel3": {
+   "pivot": [
+    0.92,
+    0.42,
+    -0.78
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking; rear pair about 70 % of the front angle",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 9,
+      "signal": "Throttle",
+      "ease": 7
+     },
+     {
+      "move": "Turn",
+      "amount": -9,
+      "signal": "Brake",
+      "ease": 7
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "Always",
+      "rate": 0.33
+     }
+    ]
+   }
+  },
+  "Schwebekissen3": {
+   "pivot": [
+    0.92,
+    0.255,
+    -0.78
+   ],
+   "parent": "Gondel3",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1400,
+    "unit": "deg/s",
+    "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "Always",
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Spin",
+      "amount": 900,
+      "signal": "Speed",
+      "ease": 3,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Stuetze_VL": {
+   "pivot": [
+    -0.625,
+    0.5,
+    0.04
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 90,
+    "unit": "deg",
+    "hint": "front landing leg: 0 = folded forward under the wing root, +90 = foot on the ground (y 0)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 90,
+      "signal": "Parked",
+      "ease": 4
+     }
+    ]
+   }
+  },
+  "Stuetze_VR": {
+   "pivot": [
+    0.625,
+    0.5,
+    0.04
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 90,
+    "unit": "deg",
+    "hint": "front landing leg: 0 = folded forward under the wing root, +90 = foot on the ground (y 0)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 90,
+      "signal": "Parked",
+      "ease": 4
+     }
+    ]
+   }
+  },
+  "Stuetze_HL": {
+   "pivot": [
+    -0.625,
+    0.5,
+    -0.98
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 0,
+    "unit": "deg",
+    "hint": "rear landing leg: 0 = folded backward, -90 = foot on the ground (y 0)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -90,
+      "signal": "Parked",
+      "ease": 4
+     }
+    ]
+   }
+  },
+  "Stuetze_HR": {
+   "pivot": [
+    0.625,
+    0.5,
+    -0.98
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 0,
+    "unit": "deg",
+    "hint": "rear landing leg: 0 = folded backward, -90 = foot on the ground (y 0)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -90,
+      "signal": "Parked",
+      "ease": 4
+     }
+    ]
+   }
+  },
+  "Schwanz0": {
+   "pivot": [
+    0.0,
+    0.628,
+    -1.56
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -16,
+    "max": 16,
+    "unit": "deg",
+    "hint": "tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay, swings out of the curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.55,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Steer",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Boost",
+      "rate": 1.6,
+      "delay": 0.2
+     }
+    ]
+   }
+  },
+  "Schwanz1": {
+   "pivot": [
+    0.0,
+    0.622,
+    -1.668
+   ],
+   "parent": "Schwanz0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -16,
+    "max": 16,
+    "unit": "deg",
+    "hint": "tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay, swings out of the curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.55,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Steer",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Boost",
+      "rate": 1.6,
+      "delay": 0.2
+     }
+    ]
+   }
+  },
+  "Schwanz2": {
+   "pivot": [
+    0.0,
+    0.616,
+    -1.772
+   ],
+   "parent": "Schwanz1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -16,
+    "max": 16,
+    "unit": "deg",
+    "hint": "tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay, swings out of the curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.55,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Steer",
+      "ease": 4
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Boost",
+      "rate": 1.6,
+      "delay": 0.2
+     }
+    ]
+   }
+  },
+  "Seitenspeicher": {
+   "pivot": [
+    0,
+    0.845,
+    -0.48
+   ],
+   "parent": "Rumpf",
+   "stage": 1
+  },
+  "Heckspeicher": {
+   "pivot": [
+    0,
+    0.975,
+    -0.95
+   ],
+   "parent": "Rumpf",
+   "stage": 2
+  },
+  "Sammelkrone": {
+   "pivot": [
+    0,
+    1.022,
+    1.262
+   ],
+   "parent": "Rumpf",
+   "stage": 3
+  },
+  "Kronenrad": {
+   "pivot": [
+    0,
+    1.022,
+    1.292
+   ],
+   "parent": "Sammelkrone",
+   "stage": 3,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 180,
+    "unit": "deg/s",
+    "hint": "emitter dish of the collecting crown (stage 3)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 45,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 120,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Grossspeicher": {
+   "pivot": [
+    0,
+    0.815,
+    -0.3
+   ],
+   "parent": "Rumpf",
+   "stage": 4
+  }
+ },
+ "anchors": {
+  "Sitzpunkt": {
+   "point": [
+    0.0,
+    1.102,
+    -0.26
+   ],
+   "parent": "Rumpf"
+  },
+  "Augpunkt": {
+   "point": [
+    0,
+    1.85,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Hand_L": {
+   "point": [
+    -0.315,
+    1.15,
+    0.3
+   ],
+   "parent": "Lenker"
+  },
+  "Fuss_L": {
+   "point": [
+    -0.585,
+    0.81,
+    -0.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Hand_R": {
+   "point": [
+    0.315,
+    1.15,
+    0.3
+   ],
+   "parent": "Lenker"
+  },
+  "Fuss_R": {
+   "point": [
+    0.585,
+    0.81,
+    -0.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Sammelpunkt": {
+   "point": [
+    0.0,
+    0.6,
+    1.275
+   ],
+   "parent": "Rumpf"
+  },
+  "Strahlpunkt": {
+   "point": [
+    0.0,
+    0.26,
+    0.56
+   ],
+   "parent": "Rumpf"
+  },
+  "Schwebepunkt0": {
+   "point": [
+    -1.18,
+    0.155,
+    0.3
+   ],
+   "parent": "Gondel0"
+  },
+  "Schwebepunkt1": {
+   "point": [
+    1.18,
+    0.155,
+    0.3
+   ],
+   "parent": "Gondel1"
+  },
+  "Schwebepunkt2": {
+   "point": [
+    -0.92,
+    0.155,
+    -0.78
+   ],
+   "parent": "Gondel2"
+  },
+  "Schwebepunkt3": {
+   "point": [
+    0.92,
+    0.155,
+    -0.78
+   ],
+   "parent": "Gondel3"
+  },
+  "Kernpunkt": {
+   "point": [
+    0.0,
+    1.065,
+    0.7
+   ],
+   "parent": "Kern"
+  },
+  "Lichtpunkt": {
+   "point": [
+    0,
+    0.9,
+    1.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Kronenpunkt": {
+   "point": [
+    0,
+    1.022,
+    1.33
+   ],
+   "parent": "Kronenrad"
+  }
+ },
+ "size": [
+  4.442,
+  1.041,
+  3.606
+ ],
+ "lo": [
+  -2.221,
+  0.152,
+  -1.884
+ ],
+ "hi": [
+  2.221,
+  1.193,
+  1.722
+ ],
+ "triangles": [
+  64980,
+  23773,
+  6316
+ ],
+ "moving": [
+  {
+   "name": "Lenker",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    1.035,
+    0.4
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "steering horns, + steers to the right",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 20,
+     "signal": "Steer",
+     "ease": 9
+    }
+   ]
+  },
+  {
+   "name": "Ring",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.3,
+    0.56
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -120,
+   "max": 120,
+   "unit": "deg/s",
+   "hint": "collector ring under the belly, turns all the time, faster while parked (waiting for packs)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 30,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 60,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Wirbel",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.6,
+    1.155
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 720,
+   "unit": "deg/s",
+   "hint": "vortex in the throat of the maw",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 120,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 480,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kern",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.985,
+    0.7
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg/s",
+   "hint": "crystal core, turns slowly and floats; swells on sprint. A pulse needs an oscillating Swell (not in Art/PartMotion.cs)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 25,
+     "signal": "Always"
+    },
+    {
+     "move": "Bob",
+     "amount": 0.01,
+     "signal": "Always",
+     "ease": 4,
+     "rate": 0.7
+    },
+    {
+     "move": "Swell",
+     "amount": 0.1,
+     "signal": "Boost",
+     "ease": 3
+    },
+    {
+     "move": "Swell",
+     "amount": 0.04,
+     "signal": "Ridden",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Gondel0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.18,
+    0.42,
+    0.3
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "Throttle",
+     "ease": 7
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Brake",
+     "ease": 7
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "Always",
+     "rate": 0.4
+    }
+   ]
+  },
+  {
+   "name": "Schwebekissen0",
+   "parent": "Gondel0",
+   "pivot": [
+    -1.18,
+    0.255,
+    0.3
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1400,
+   "unit": "deg/s",
+   "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "Always",
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 900,
+     "signal": "Speed",
+     "ease": 3,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Gondel1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.18,
+    0.42,
+    0.3
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "Throttle",
+     "ease": 7
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Brake",
+     "ease": 7
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "Always",
+     "rate": 0.4
+    }
+   ]
+  },
+  {
+   "name": "Schwebekissen1",
+   "parent": "Gondel1",
+   "pivot": [
+    1.18,
+    0.255,
+    0.3
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1400,
+   "unit": "deg/s",
+   "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "Always",
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 900,
+     "signal": "Speed",
+     "ease": 3,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Gondel2",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.92,
+    0.42,
+    -0.78
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking; rear pair about 70 % of the front angle",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 9,
+     "signal": "Throttle",
+     "ease": 7
+    },
+    {
+     "move": "Turn",
+     "amount": -9,
+     "signal": "Brake",
+     "ease": 7
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "Always",
+     "rate": 0.33
+    }
+   ]
+  },
+  {
+   "name": "Schwebekissen2",
+   "parent": "Gondel2",
+   "pivot": [
+    -0.92,
+    0.255,
+    -0.78
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1400,
+   "unit": "deg/s",
+   "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "Always",
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 900,
+     "signal": "Speed",
+     "ease": 3,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Gondel3",
+   "parent": "Rumpf",
+   "pivot": [
+    0.92,
+    0.42,
+    -0.78
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hover gondola on its ball joint, + tips its front edge down: forward on throttle, back on braking; rear pair about 70 % of the front angle",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 9,
+     "signal": "Throttle",
+     "ease": 7
+    },
+    {
+     "move": "Turn",
+     "amount": -9,
+     "signal": "Brake",
+     "ease": 7
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "Always",
+     "rate": 0.33
+    }
+   ]
+  },
+  {
+   "name": "Schwebekissen3",
+   "parent": "Gondel3",
+   "pivot": [
+    0.92,
+    0.255,
+    -0.78
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1400,
+   "unit": "deg/s",
+   "hint": "rotor in the duct (left rotors are mirrored blades: mirror=true in the row)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "Always",
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Spin",
+     "amount": 900,
+     "signal": "Speed",
+     "ease": 3,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Maulblatt0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.877,
+    1.407
+   ],
+   "kind": "turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 40,
+   "unit": "deg",
+   "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 32,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.5,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Maulblatt1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.3806,
+    0.7523,
+    1.407
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.7232,
+    0.6906,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 40,
+   "unit": "deg",
+   "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 32,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.5,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Maulblatt2",
+   "parent": "Rumpf",
+   "pivot": [
+    0.3806,
+    0.4477,
+    1.407
+   ],
+   "kind": "turn",
+   "axis": [
+    0.7232,
+    0.6906,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 40,
+   "unit": "deg",
+   "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 32,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.5,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Maulblatt3",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.323,
+    1.407
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 40,
+   "unit": "deg",
+   "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 32,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.5,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Maulblatt4",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.3806,
+    0.4477,
+    1.407
+   ],
+   "kind": "turn",
+   "axis": [
+    0.7232,
+    -0.6906,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 40,
+   "unit": "deg",
+   "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 32,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.5,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Maulblatt5",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.3806,
+    0.7523,
+    1.407
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.7232,
+    -0.6906,
+    0.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 40,
+   "unit": "deg",
+   "hint": "lip petal of the maw (0 = top, then clockwise seen from the front), + opens outwards about its own lip tangent. Open while parked (waiting for packs), shut for speed, breathing ripple always. A 'collect' pulse signal (pack taken) would fit best.",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 32,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.5,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Fuehler_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.495,
+    0.64,
+    1.285
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22,
+   "max": 8,
+   "unit": "deg",
+   "hint": "cephalic fin, + (R) / - (L) spreads it outwards: spread while parked, laid in along the maw at speed",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -22,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Always",
+     "rate": 0.35
+    }
+   ]
+  },
+  {
+   "name": "Fluegelspitze_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.565,
+    0.6626,
+    -0.0548
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 12,
+   "unit": "deg",
+   "hint": "outer wing, flexes about the hinge rib; + (R) / - (L) lifts the tip. Both tips dip into a curve on the outside (same sign for steering), flap slowly always",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -5,
+     "signal": "Always",
+     "rate": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Steer",
+     "ease": 4
+    },
+    {
+     "move": "Turn",
+     "amount": -5,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ruder_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.95,
+    0.6628,
+    -1.0302
+   ],
+   "kind": "turn",
+   "axis": [
+    0.8888,
+    0.0,
+    -0.4582
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 35,
+   "unit": "deg",
+   "hint": "elevon behind the inner trailing edge, + lifts its trailing edge: both up on braking, one each way in curves",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30,
+     "signal": "Brake",
+     "ease": 10
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "Steer",
+     "ease": 6
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.53,
+    0.505,
+    1.0
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_L1",
+   "parent": "Tentakel_L0",
+   "pivot": [
+    -0.56,
+    0.375,
+    1.075
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_L2",
+   "parent": "Tentakel_L1",
+   "pivot": [
+    -0.58,
+    0.29,
+    1.19
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_L3",
+   "parent": "Tentakel_L2",
+   "pivot": [
+    -0.58,
+    0.272,
+    1.33
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_VL",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.625,
+    0.5,
+    0.04
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "hint": "front landing leg: 0 = folded forward under the wing root, +90 = foot on the ground (y 0)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 90,
+     "signal": "Parked",
+     "ease": 4
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_HL",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.625,
+    0.5,
+    -0.98
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 0,
+   "unit": "deg",
+   "hint": "rear landing leg: 0 = folded backward, -90 = foot on the ground (y 0)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -90,
+     "signal": "Parked",
+     "ease": 4
+    }
+   ]
+  },
+  {
+   "name": "Fuehler_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.495,
+    0.64,
+    1.285
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 22,
+   "unit": "deg",
+   "hint": "cephalic fin, + (R) / - (L) spreads it outwards: spread while parked, laid in along the maw at speed",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 22,
+     "signal": "Parked",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Always",
+     "rate": 0.35
+    }
+   ]
+  },
+  {
+   "name": "Fluegelspitze_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.565,
+    0.6626,
+    -0.0548
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -12,
+   "max": 12,
+   "unit": "deg",
+   "hint": "outer wing, flexes about the hinge rib; + (R) / - (L) lifts the tip. Both tips dip into a curve on the outside (same sign for steering), flap slowly always",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 5,
+     "signal": "Always",
+     "rate": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Steer",
+     "ease": 4
+    },
+    {
+     "move": "Turn",
+     "amount": 5,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ruder_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.95,
+    0.6628,
+    -1.0302
+   ],
+   "kind": "turn",
+   "axis": [
+    0.8888,
+    0.0,
+    0.4582
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 35,
+   "unit": "deg",
+   "hint": "elevon behind the inner trailing edge, + lifts its trailing edge: both up on braking, one each way in curves",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30,
+     "signal": "Brake",
+     "ease": 10
+    },
+    {
+     "move": "Turn",
+     "amount": 15,
+     "signal": "Steer",
+     "ease": 6
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.53,
+    0.505,
+    1.0
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_R1",
+   "parent": "Tentakel_R0",
+   "pivot": [
+    0.56,
+    0.375,
+    1.075
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_R2",
+   "parent": "Tentakel_R1",
+   "pivot": [
+    0.58,
+    0.29,
+    1.19
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Tentakel_R3",
+   "parent": "Tentakel_R2",
+   "pivot": [
+    0.58,
+    0.272,
+    1.33
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -30,
+   "max": 20,
+   "unit": "deg",
+   "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.45,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_VR",
+   "parent": "Rumpf",
+   "pivot": [
+    0.625,
+    0.5,
+    0.04
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "hint": "front landing leg: 0 = folded forward under the wing root, +90 = foot on the ground (y 0)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 90,
+     "signal": "Parked",
+     "ease": 4
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_HR",
+   "parent": "Rumpf",
+   "pivot": [
+    0.625,
+    0.5,
+    -0.98
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 0,
+   "unit": "deg",
+   "hint": "rear landing leg: 0 = folded backward, -90 = foot on the ground (y 0)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -90,
+     "signal": "Parked",
+     "ease": 4
+    }
+   ]
+  },
+  {
+   "name": "Schwanz0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.628,
+    -1.56
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -16,
+   "max": 16,
+   "unit": "deg",
+   "hint": "tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay, swings out of the curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.55,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Steer",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Boost",
+     "rate": 1.6,
+     "delay": 0.2
+    }
+   ]
+  },
+  {
+   "name": "Schwanz1",
+   "parent": "Schwanz0",
+   "pivot": [
+    0.0,
+    0.622,
+    -1.668
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -16,
+   "max": 16,
+   "unit": "deg",
+   "hint": "tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay, swings out of the curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.55,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Steer",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Boost",
+     "rate": 1.6,
+     "delay": 0.2
+    }
+   ]
+  },
+  {
+   "name": "Schwanz2",
+   "parent": "Schwanz1",
+   "pivot": [
+    0.0,
+    0.616,
+    -1.772
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -16,
+   "max": 16,
+   "unit": "deg",
+   "hint": "tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay, swings out of the curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.55,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Steer",
+     "ease": 4
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Boost",
+     "rate": 1.6,
+     "delay": 0.2
+    }
+   ]
+  },
+  {
+   "name": "Kronenrad",
+   "parent": "Sammelkrone",
+   "pivot": [
+    0,
+    1.022,
+    1.292
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 180,
+   "unit": "deg/s",
+   "hint": "emitter dish of the collecting crown (stage 3)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 45,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 120,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  }
+ ],
+ "stages": {
+  "1": [
+   "Seitenspeicher"
+  ],
+  "2": [
+   "Heckspeicher"
+  ],
+  "3": [
+   "Kronenrad",
+   "Sammelkrone"
+  ],
+  "4": [
+   "Grossspeicher"
+  ]
+ },
+ "rig": {
+  "seat": [
+   0.0,
+   1.1019999980926514,
+   -0.25999999046325684
+  ],
+  "eye": [
+   0,
+   1.85,
+   0
+  ],
+  "legFootY": 0.0,
+  "groundClearance": 0.155,
+  "petals": 6,
+  "tentacleSegments": 4,
+  "stages": {
+   "1": "Seitenspeicher (800 m3)",
+   "2": "Heckspeicher (1600 m3)",
+   "3": "Sammelkrone + Kronenrad (25 %, 50 m)",
+   "4": "Grossspeicher (4000 m3)"
+  },
+  "signals": "Always, Ridden, Parked, Speed, Steer, Throttle, Brake, Boost (VehicleRig); proposed: Collect (pulse when a pack is taken)"
+ }
+}
