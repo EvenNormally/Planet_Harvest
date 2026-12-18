@@ -558,6 +558,8 @@ namespace PlanetHarvest.Tests
             Vector3 driver = Hall().InverseTransformPoint(game.Player.transform.position);
             Assert.Less(driver.x, -WorkshopLayout.HallHalfWidth - 1, $"the driver left through the gate (hall frame {driver})");
             Assert.Less(Mathf.Abs(driver.z - WorkshopLayout.GateCentreZ), WorkshopLayout.GateWidth * .5f + 3, "on the gate axis");
+            yield return game.EvidenceFrom("werkstatt_tor_offen", Hall().TransformPoint(new Vector3(-16, 4.5f, 10)),
+                Hall().TransformPoint(new Vector3(-7, 2, -1)));
         }
 
         [UnityTest]
