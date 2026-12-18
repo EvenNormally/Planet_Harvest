@@ -171,6 +171,12 @@ namespace PlanetHarvest.Planets
         };
 
         private readonly Dictionary<Vector3Int, List<GameObject>> byCell = new Dictionary<Vector3Int, List<GameObject>>();
+        /// <summary>Cell of every spawned prop, and the props a building stands on (hidden while it stands there).</summary>
+        private readonly Dictionary<GameObject, Vector3Int> cellOf = new Dictionary<GameObject, Vector3Int>();
+        private readonly HashSet<GameObject> covered = new HashSet<GameObject>();
+        private readonly List<Vector4> pendingCover = new List<Vector4>(8);
+        private readonly List<int> pendingCoverFrames = new List<int>(8);
+        private readonly Collider[] overlaps = new Collider[8];
         private readonly Dictionary<Vector3Int, Transform> sectors = new Dictionary<Vector3Int, Transform>();
         private readonly List<Transform> sectorList = new List<Transform>();
         private float nextSectorCheck;
@@ -476,6 +482,13 @@ namespace PlanetHarvest.Planets
             }
             if (!byCell.TryGetValue(cell, out var list)) byCell.Add(cell, list = new List<GameObject>(2));
             list.Add(prop);
+            cellOf[prop] = cell;
+            // A building placed after the scatter covers the spot: the prop waits hidden until it leaves.
+            if (lazy && Covered(prop))
+            {
+                covered.Add(prop);
+                prop.SetActive(false);
+            }
             if (!lazy) Count++;
             else if (planet && !planet.Data.IsSolid(cell)) prop.SetActive(false);
             return prop.transform;
@@ -571,7 +584,89 @@ namespace PlanetHarvest.Planets
 
         private void Show(Vector3Int cell)
         {
-            if (byCell.TryGetValue(cell, out var list)) foreach (var prop in list) prop.SetActive(true);
+            if (byCell.TryGetValue(cell, out var list)) foreach (var prop in list) if (!covered.Contains(prop)) prop.SetActive(true);
+        }
+
+        /// <summary>
+        /// A building appeared, moved or left near a world point: the props within <paramref name="radius"/> are checked
+        /// again in the next frame (after its colliders are in place). Props under a hall floor or a building's box are
+        /// hidden; props whose building left come back (unless their ground was mined).
+        /// </summary>
+        public void Invalidate(Vector3 world, float radius)
+        {
+            if (pendingCover.Count >= 64) return;
+            pendingCover.Add(new Vector4(world.x, world.y, world.z, radius));
+            pendingCoverFrames.Add(Time.frameCount);
+        }
+
+        private void ApplyCover()
+        {
+            int frame = Time.frameCount;
+            bool synced = false;
+            for (int i = pendingCover.Count - 1; i >= 0; i--)
+            {
+                if (pendingCoverFrames[i] >= frame) continue;
+                // The building was posed this frame or the last: its colliders must be where it stands (once per batch).
+                if (!synced) { Physics.SyncTransforms(); synced = true; }
+                Vector4 spot = pendingCover[i];
+                pendingCover.RemoveAt(i);
+                pendingCoverFrames.RemoveAt(i);
+                var centre = new Vector3(spot.x, spot.y, spot.z);
+                float reach = spot.w + SectorSize;
+                foreach (var sector in sectorList)
+                {
+                    if ((sector.position - centre).sqrMagnitude > reach * reach) continue;
+                    for (int c = 0; c < sector.childCount; c++)
+                    {
+                        var prop = sector.GetChild(c).gameObject;
+                        if ((prop.transform.position - centre).sqrMagnitude > spot.w * spot.w) continue;
+                        if (Covered(prop))
+                        {
+                            covered.Add(prop);
+                            prop.SetActive(false);
+                        }
+                        else if (covered.Remove(prop))
+                            prop.SetActive(!planet || !cellOf.TryGetValue(prop, out var cell) || planet.Data.IsSolid(cell));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// A building's collider overlaps a prop or stands on its foot (hall floor, box, quay): like the grass, everything but the terrain
+        /// chunks, moving bodies and the decoration's own walkable props counts.
+        /// </summary>
+        private bool Covered(GameObject prop)
+        {
+            if (!planet) return false;
+            Vector3 world = prop.transform.position;
+            Vector3 up = (world - planet.transform.position).normalized;
+            // The prop's whole body counts (a rock beside a wall, a crown reaching into a hall), shrunk a little so
+            // props merely touching a quay edge stay.
+            var body = prop.GetComponent<MeshRenderer>().bounds;
+            int hits = Physics.OverlapBoxNonAlloc(body.center, body.extents * .8f, overlaps, Quaternion.identity, ~(1 << 2),
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+                if (Solid(overlaps[i])) return true;
+            hits = Physics.OverlapSphereNonAlloc(world + up * .3f, .4f, overlaps, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+                if (Solid(overlaps[i])) return true;
+            // A floor above or just below the prop's foot (the hall floor rarely matches the terrain): a ray from above
+            // that ends a metre under the foot finds it.
+            hits = Physics.RaycastNonAlloc(world + up * CoverRay, -up, rays, CoverRay + 1, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+                if (Solid(rays[i].collider)) return true;
+            return false;
+        }
+
+        /// <summary>Height of the ray that looks for a building floor above a prop (metres).</summary>
+        private const float CoverRay = 3;
+        private readonly RaycastHit[] rays = new RaycastHit[8];
+
+        private bool Solid(Collider hit)
+        {
+            if (hit.transform.parent == planet.transform || hit.transform.IsChildOf(transform)) return false;
+            return !hit.attachedRigidbody || hit.attachedRigidbody.isKinematic;
         }
 
         /// <summary>Sector parent of a planet-local point: props of one 28-m patch are shown and hidden together.</summary>
@@ -627,6 +722,7 @@ namespace PlanetHarvest.Planets
 
         private void Update()
         {
+            if (pendingCover.Count > 0) ApplyCover();
             UpdateSectors();
             // Floating islands bob gently; three transforms, no allocation.
             for (int i = 0; i < floating.Count; i++)

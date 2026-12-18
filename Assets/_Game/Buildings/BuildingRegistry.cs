@@ -887,6 +887,8 @@ namespace PlanetHarvest.Buildings
         {
             var landscape = miner ? miner.Landscape : null;
             if (landscape && landscape.Grass) landscape.Grass.Invalidate(world, size.magnitude + 2);
+            // Trees and rocks scattered before the building do not grow through its floor (and return when it leaves).
+            if (landscape && landscape.Decoration) landscape.Decoration.Invalidate(world, size.magnitude + 2);
         }
 
         private void SyncEndpoints()
