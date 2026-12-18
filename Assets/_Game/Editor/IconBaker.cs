@@ -216,7 +216,11 @@ namespace PlanetHarvest.Editor
         {
             var scene = EditorSceneManager.NewPreviewScene();
             finishMaterial = new Material(Resources.Load<Shader>("FieldFinish")) { hideFlags = HideFlags.HideAndDontSave };
-            var target = new RenderTexture(Size * 2, Size * 2, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+            // The target must use the sample count of the active pipeline asset: URP refuses to resolve into a target with
+            // more samples than it renders with (4 on the Mac quality level), and the picture stays empty.
+            var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            int samples = pipeline ? Mathf.Max(1, pipeline.msaaSampleCount) : 8;
+            var target = new RenderTexture(Size * 2, Size * 2, 24, RenderTextureFormat.ARGB32) { antiAliasing = samples };
             var camera = new GameObject("Icon-Kamera").AddComponent<Camera>();
             SceneManager.MoveGameObjectToScene(camera.gameObject, scene);
             camera.scene = scene;
@@ -250,6 +254,7 @@ namespace PlanetHarvest.Editor
                         }
                         if (!built) { Debug.LogWarning($"IconBaker: Modell für {job.Name} fehlt."); continue; }
                         root.transform.rotation = Quaternion.Euler(0, job.Yaw, 0);
+                        NearestDetailOnly(root);
                         if (!Frame(camera, root)) { Debug.LogWarning($"IconBaker: {job.Name} hat nichts Sichtbares."); continue; }
                         camera.Render();
                         string path = $"{Folder}/{job.Name}.png";
@@ -273,6 +278,22 @@ namespace PlanetHarvest.Editor
                 finishMaterial = null;
             }
             return written;
+        }
+
+        /// <summary>
+        /// Models with levels of detail show only their nearest level: the group is switched off (it would pick a level for
+        /// the preview camera) and the renderers of the farther levels are hidden, so framing and picture use the full model.
+        /// </summary>
+        private static void NearestDetailOnly(GameObject instance)
+        {
+            foreach (var group in instance.GetComponentsInChildren<LODGroup>(true))
+            {
+                var levels = group.GetLODs();
+                for (int level = 1; level < levels.Length; level++)
+                    foreach (var renderer in levels[level].renderers)
+                        if (renderer) renderer.enabled = false;
+                group.enabled = false;
+            }
         }
 
         /// <summary>Plain renderers on the shared finish; glow slots keep the shared glow material.</summary>
