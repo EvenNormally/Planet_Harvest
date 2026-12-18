@@ -197,6 +197,8 @@ namespace PlanetHarvest.Editor
             switch (id)
             {
                 case "hopper": return GameModel.BeamHopper;
+                // the water beam card builds a suction mast: the hopper model (the ghost shows the same)
+                case "waterbeam": return GameModel.BeamHopper;
                 case "mast": return GameModel.TractorMast;
                 case "hovernode": return GameModel.HoverNode;
                 case "robot": return RobotCatalog.Precision.Model;
