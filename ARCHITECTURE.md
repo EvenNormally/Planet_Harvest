@@ -664,3 +664,32 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   ändert keine Daten. Beim Laden übernehmen Ketten ohne `linked` einmalig die Quellen in Reichweite
   (`BeamNetwork.AdoptLegacyFeeders`), Roboter bekommen Kennung und Kistenplatz, Sortierer ohne Regeln senden alles an A,
   Wasser im alten Container wird geliefert, Ketten am Wasserport werden Wasserketten.
+
+## Redesign der Gebäude, Fahrzeuge und Strahlgeräte (Stand 18.12.2026, Spielstand v25)
+
+- **Bausätze:** `Tools/Blender/gebaeude` (`build_gebaeude.py -- g01_werkstatt … --out <ordner>`; Gebäude `g01`–`g15`,
+  Strahlgeräte `s01`–`s05`) und `Tools/Blender/fahrzeuge` (`build_fahrzeug.py -- f01_hoverbike …`), Regeln wie Roboter
+  und Pumpen: Z-up, Ursprung am Fuß, Ruhelage ohne Drehung, drei Detailstufen in einer FBX, AO im Alphakanal, Manifest je
+  Modell. Ohne `--out` schreibt der Bausatz direkt nach `Assets/`. Manifeste liegen in `gebaeude/manifest`,
+  `fahrzeuge/manifest`; die Gebäude mit `PumpRig` bzw. `LogisticsRig` behalten ihre Manifeste in `pumpen/manifest` und
+  `logistics/manifest` (die Tests lesen dort `rig`). `RobotModelImport` liest alle Ordner. Dateinamen und GUIDs der
+  Modelle bleiben, Grundflächen, Kollider, Anschlusspunkte und die vom Code gesuchten Teile ebenso.
+- **Bewegung nach Tabelle (#248):** `Art/PartMotion` spielt eine `MoveSpec`-Tabelle ab (Teil, Art Spin/Turn/Slide/Sway/Bob/
+  Swell, Achse, Ausschlag, Signal, Trägheit; `Name*` für nummerierte Teile mit Wellenphase), ohne Animator und ohne
+  Allokation je Schritt. Tabellen erzeugt `Tools/Blender/fahrzeuge/manifest_to_cs.py <manifest> --rig R|B|D` aus dem
+  Manifest; Teile, die `PumpRig`/`LogisticsRig` bewegen, lässt es aus.
+  - Gebäude: `Buildings/BuildingMotions` + `BuildingRig` (Signale An, Arbeit, Tür, Tor, Fortschritt, Füllstand, Hin-und-her).
+    `BuildingRegistry.StepRigs/MovingInput` liefert sie neben `PumpRig` und `LogisticsRig`: Arbeit aus Inhaltsänderungen
+    (repliziert), Pumpleistung, Bauaufträgen (Werkstatt), Drohnenverkehr (`DroneFleet.HangarTraffic`, Hangar), Reisen
+    (Teleporter), Roboterbetrieb (Depot); Tür bei Spielern in der Nähe. Nähe- und Bildstufen wie bei den Pumpen.
+  - Fahrzeuge: `Vehicles/VehicleMotions` + `VehicleRig` lesen Tempo, Lenkung, Gas, Bremse, Sprint aus der Bewegung des
+    Körpers (beim Gast ohne neue Netzdaten), dazu Graben bei schweren Fahrzeugen (`Leans = false`, `VehicleBay.AnimateHeavy`).
+    Ausbaustufen blenden eigene Teile ein. Schwenken, Heben und Rad des Schaufelradbaggers bleiben bei `BucketWheelRig`.
+  - Drohne: `Drones/DroneRig` (Flug, Tempo, Steigen, Last, angedockt, Arbeit) in Abbauflotte, Kurieren und Montage.
+  - Strahlgeräte: `Logistics/BeamDeviceMotions` für Mast, Trichter, Schwebeknoten, Schwebetrichter (Signale verbunden,
+    Fracht fließt, Trichterfüllung; nur nahe am Betrachter) und die Roboterkiste (`MiningRobotFleet.MoveBoxes`).
+    `Ring` und `Strahlkern` bewegt weiter `BeamNetwork` selbst.
+- **Tests:** `BuildingRigTests`, `VehicleRigTests`, `DroneRigTests`, `BeamDeviceMotionTests` prüfen je Modell: jede
+  Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
+- **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen weiter auf der Oberkante statt am
+  `Sitzpunkt`, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.

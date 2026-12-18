@@ -24,6 +24,9 @@ namespace PlanetHarvest.Tests
         [TestCase(BuildingKind.DroneReceiver, "Assets/_Game/Art/Models/Buildings/Building_DroneReceiver.fbx", 12)]
         [TestCase(BuildingKind.PumpHub, "Assets/_Game/Art/Models/Buildings/Building_PumpHub.fbx", 24)]
         [TestCase(BuildingKind.BallTank, "Assets/_Game/Art/Models/Buildings/Building_BallTank.fbx", 17)]
+        [TestCase(BuildingKind.ShorePump, "Assets/_Game/Art/Models/Buildings/Building_ShorePump.fbx", 16)]
+        [TestCase(BuildingKind.FloatPump, "Assets/_Game/Art/Models/Buildings/Building_FloatPump.fbx", 22)]
+        [TestCase(BuildingKind.SuctionTower, "Assets/_Game/Art/Models/Buildings/Building_SuctionTower.fbx", 20)]
         public void EveryRebuiltBuildingHasThePartsOfItsTable(BuildingKind kind, string path, int moving)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);

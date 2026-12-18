@@ -276,6 +276,76 @@ namespace PlanetHarvest.Buildings
             new MoveSpec("Fuellzeiger", Move.Turn, Z, -240, R.Fill)
         };
 
+        /// <summary>Shore pump (extras on top of PumpRig): flow wheel, strainer drum, cooling flaps, fill float and console lever.</summary>
+        private static readonly MoveSpec[] ShorePump =
+        {
+            new MoveSpec("Kipphebel0", Move.Turn, X, 9, R.Reach),
+            new MoveSpec("Kipphebel1", Move.Turn, X, -9, R.Reach),
+            new MoveSpec("Durchflussrad", Move.Spin, Z, 540, R.Work),
+            new MoveSpec("Generatorluefter", Move.Spin, X, 720, R.Work),
+            new MoveSpec("Kuehlklappe*", Move.Turn, Z, 35, R.Work),
+            new MoveSpec("Siebtrommel", Move.Spin, Y, 90, R.Work),
+            new MoveSpec("Wasserwirbel", Move.Spin, Y, -260, R.Work),
+            new MoveSpec("Dachluefter", Move.Spin, Y, 160, R.Always),
+            new MoveSpec("Pegelschwimmer", Move.Slide, Y, 1.56f, R.Fill),
+            new MoveSpec("Laufrad", Move.Spin, Z, -720, R.Work),
+            new MoveSpec("Zapfring", Move.Spin, Z, 90, R.Power),
+            new MoveSpec("Fahrhebel", Move.Turn, X, 26, R.Work),
+            new MoveSpec("Schirm", Move.Turn, X, -14, R.Power),
+            new MoveSpec("Antenne", Move.Spin, Y, 50, R.Always),
+            new MoveSpec("Schrankluefter", Move.Spin, X, -300, R.Power),
+            new MoveSpec("Scheinwerfer", Move.Turn, Y, 28, R.Reach)
+        };
+
+        /// <summary>Float pump (extras on top of PumpRig): propellers, suction basket, louvres, emitter rings, davit and hook.</summary>
+        private static readonly MoveSpec[] FloatPump =
+        {
+            new MoveSpec("Propeller0", Move.Spin, Z, -540, R.Work),
+            new MoveSpec("Propeller1", Move.Spin, Z, 540, R.Work),
+            new MoveSpec("Saugkorb", Move.Spin, Y, 120, R.Work),
+            new MoveSpec("Lamelle*", Move.Turn, Y, 55, R.Work),
+            new MoveSpec("Kipphebel0", Move.Turn, X, 9, R.Reach),
+            new MoveSpec("Kipphebel1", Move.Turn, X, -9, R.Reach),
+            new MoveSpec("Kipphebel2", Move.Turn, X, 9, R.Reach),
+            new MoveSpec("Durchflussrad", Move.Spin, Z, 540, R.Work),
+            new MoveSpec("Pegelschwimmer", Move.Slide, Y, 0.82f, R.Fill),
+            new MoveSpec("Schlauchfuehrung", Move.Slide, X, 0.28f, R.Reach),
+            new MoveSpec("Emitterring0", Move.Spin, Y, 90, R.Power),
+            new MoveSpec("Emitterring1", Move.Spin, Y, -200, R.Work),
+            new MoveSpec("Windmesser", Move.Spin, Y, 300, R.Always),
+            new MoveSpec("Radar", Move.Spin, Y, 70, R.Always),
+            new MoveSpec("Fahrhebel", Move.Turn, X, 26, R.Work),
+            new MoveSpec("Schirm", Move.Turn, X, -14, R.Power),
+            new MoveSpec("Wartungsluke", Move.Turn, X, -100, R.Door),
+            new MoveSpec("Schrankluefter", Move.Spin, X, -300, R.Power),
+            new MoveSpec("Davit", Move.Turn, Y, 25, R.Reach),
+            new MoveSpec("Haken", Move.Slide, Y, -0.25f, R.Work)
+        };
+
+        /// <summary>Suction tower (extras on top of PumpRig): lift cage, rope drum and guide rollers on the jib, cooling flaps.</summary>
+        private static readonly MoveSpec[] SuctionTower =
+        {
+            new MoveSpec("Aufzug", Move.Slide, Y, 6.4f, R.Work),
+            new MoveSpec("Seiltrommel", Move.Spin, X, 160, R.Work),
+            new MoveSpec("Fuehrungsrolle0", Move.Spin, Z, 260, R.Work),
+            new MoveSpec("Fuehrungsrolle1", Move.Spin, Z, -260, R.Work),
+            new MoveSpec("Fuehrungsrolle2", Move.Spin, X, 260, R.Work),
+            new MoveSpec("Fuehrungsrolle3", Move.Spin, X, -260, R.Work),
+            new MoveSpec("Windmesser", Move.Spin, Y, 300, R.Always),
+            new MoveSpec("Tuer", Move.Turn, Y, 100, R.Door),
+            new MoveSpec("Dachluefter", Move.Spin, Y, 160, R.Always),
+            new MoveSpec("Kipphebel0", Move.Turn, X, 9, R.Reach),
+            new MoveSpec("Kipphebel1", Move.Turn, X, -9, R.Reach),
+            new MoveSpec("Kipphebel2", Move.Turn, X, 9, R.Reach),
+            new MoveSpec("Kipphebel3", Move.Turn, X, -9, R.Reach),
+            new MoveSpec("Durchflussrad", Move.Spin, Z, 540, R.Work),
+            new MoveSpec("Pegelschwimmer", Move.Slide, Y, 1.95f, R.Fill),
+            new MoveSpec("Fahrhebel", Move.Turn, X, 26, R.Work),
+            new MoveSpec("Schirm", Move.Turn, X, -14, R.Power),
+            new MoveSpec("Schauglas", Move.Spin, Z, 420, R.Work),
+            new MoveSpec("Kuehlklappe*", Move.Turn, Z, 35, R.Work)
+        };
+
         /// <summary>Table of a kind, or null while its model has no movements of its own.</summary>
         public static MoveSpec[] Of(BuildingKind kind)
         {
@@ -293,6 +363,9 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.DroneReceiver: return DroneReceiver;
                 case BuildingKind.PumpHub: return PumpHub;
                 case BuildingKind.BallTank: return BallTank;
+                case BuildingKind.ShorePump: return ShorePump;
+                case BuildingKind.FloatPump: return FloatPump;
+                case BuildingKind.SuctionTower: return SuctionTower;
                 default: return null;
             }
         }
