@@ -178,6 +178,8 @@ namespace PlanetHarvest.Logistics
         internal Transform Root, LinkBeam;
         internal readonly List<Transform> NodeRoots = new List<Transform>(), Beams = new List<Transform>(),
             Rings = new List<Transform>(), Cores = new List<Transform>();
+        /// <summary>Moving parts of every device of the chain (<see cref="BeamDeviceMotions"/>), only stepped near the viewer.</summary>
+        internal readonly List<PartMotion> Motions = new List<PartMotion>();
         // Per beam: its renderer and the look it shows now (-1 = not set yet), so a frame without a change only moves it.
         internal readonly List<Renderer> BeamRenderers = new List<Renderer>();
         internal readonly List<int> BeamShown = new List<int>();
@@ -185,6 +187,8 @@ namespace PlanetHarvest.Logistics
         internal MaterialId HandedOver;
         internal float StreamUntil;
         internal Renderer Status;
+        /// <summary>Lower levels of detail of the status lamp (tinted with it), empty for the primitive.</summary>
+        internal Renderer[] StatusLods = Array.Empty<Renderer>();
         internal TextMeshPro Label;
         internal int LabelPort = -2, LabelLanguage = -1;
         /// <summary>Explicit sources of the chain (version 24, <see cref="BeamLinks"/>).</summary>
@@ -2262,10 +2266,12 @@ namespace PlanetHarvest.Logistics
             line.NodeRoots.Clear();
             line.Rings.Clear();
             line.Cores.Clear();
+            line.Motions.Clear();
             line.Beams.Clear();
             line.BeamRenderers.Clear();
             line.BeamShown.Clear();
             line.Status = null;
+            line.StatusLods = Array.Empty<Renderer>();
             line.Label = null;
             line.LinkBeam = null;
             line.LabelPort = -2;
@@ -2282,16 +2288,33 @@ namespace PlanetHarvest.Logistics
                 if (line.Foundations[i] > 0 && !BeamTiers.Hovers(line.Tier(i)))
                     Planets.Grounding.Foundation(root, new Vector2(-half, -half), new Vector2(half, half), line.Foundations[i], models, finish);
                 bool hovers = BeamTiers.Hovers(line.Tier(i));
-                var model = models ? models.Spawn(i == 0 ? (hovers ? GameModel.HoverHopper : GameModel.BeamHopper)
-                    : hovers ? GameModel.HoverNode : GameModel.TractorMast, root, finish) : null;
+                var kind = i == 0 ? (hovers ? GameModel.HoverHopper : GameModel.BeamHopper) : hovers ? GameModel.HoverNode : GameModel.TractorMast;
+                var model = models ? models.Spawn(kind, root, finish) : null;
                 if (model)
                 {
                     AddIfFound(line.Cores, ModelLibrary.Find(model, "Strahlkern"));
                     AddIfFound(line.Rings, ModelLibrary.Find(model, "Ring"));
+                    var table = BeamDeviceMotions.Of(kind);
+                    if (table != null)
+                    {
+                        var motion = new PartMotion(model, table);
+                        if (motion.Parts > 0) line.Motions.Add(motion);
+                    }
                 }
                 if (i == 0)
                 {
-                    if (model) line.Status = ModelLibrary.Find(model, "Statusleuchte")?.GetComponent<Renderer>();
+                    if (model)
+                    {
+                        line.Status = ModelLibrary.Find(model, "Statusleuchte")?.GetComponent<Renderer>();
+                        if (line.Status) line.StatusLods = LodCopies(line.Status);
+                        // The intake lip tells water from material at a glance (Saugmast).
+                        var lip = ModelLibrary.Find(model, "Kennring");
+                        if (lip)
+                        {
+                            tint.SetColor(TintId, line.Water ? WaterBlue : Amber);
+                            foreach (var lipRenderer in lip.GetComponentsInChildren<Renderer>()) lipRenderer.SetPropertyBlock(tint);
+                        }
+                    }
                     else
                     {
                         FieldProps.Part(root, "Trichtersockel", PrimitiveType.Cylinder, Vector3.up * .3f, new Vector3(1.4f, .3f, 1.4f), MastColor, finish);
@@ -2605,6 +2628,7 @@ namespace PlanetHarvest.Logistics
                     : line.EndpointId > 0 ? Mint : Amber;
                 tint.SetColor(TintId, chain.Blocked || broken || (line.MastCount > 0 && !connected) ? Amber : colour);
                 line.Status.SetPropertyBlock(tint);
+                for (int l = 0; l < line.StatusLods.Length; l++) line.StatusLods[l].SetPropertyBlock(tint);
             }
             int labelKey = line.Port > 0 ? line.Port : line.EndpointId > 0 ? -3 : 0;
             if (line.Label && (line.LabelPort != labelKey || line.LabelLanguage != UI.Localization.Revision))
@@ -2637,6 +2661,16 @@ namespace PlanetHarvest.Logistics
             if (!NearViewer(line)) return;
             float time = Time.time;
             foreach (var ring in line.Rings) ring.Rotate(0, 90 * Time.deltaTime, 0, Space.Self);
+            if (line.Motions.Count > 0)
+            {
+                // Fans and coils run while linked, lens petals and intake leaves open while cargo flows.
+                var hopper = line.Chain.Hopper;
+                deviceSignals[Buildings.BuildingRig.Always] = 1;
+                deviceSignals[Buildings.BuildingRig.Power] = connected ? 1 : 0;
+                deviceSignals[Buildings.BuildingRig.Work] = connected && !broken && !line.Chain.Blocked && line.Chain.LumpCount > 0 ? 1 : 0;
+                deviceSignals[Buildings.BuildingRig.Fill] = hopper.Capacity > 0 ? (float)((double)hopper.Amount / hopper.Capacity) : 0;
+                for (int m = 0; m < line.Motions.Count; m++) line.Motions[m].Step(Time.deltaTime, deviceSignals);
+            }
             for (int i = 0; i < line.Cores.Count; i++) line.Cores[i].localScale = Vector3.one * (1 + .12f * Mathf.Sin(time * 4 + i) + .55f * Flash(line, i));
             for (int i = 0; i < line.Beams.Count; i++)
             {
@@ -2731,6 +2765,18 @@ namespace PlanetHarvest.Logistics
             label.text = text;
             // Dark text on the glowing cyan sign face (contrast); the ring carries the material colour.
             label.color = new Color(.04f, .07f, .16f);
+        }
+
+        /// <summary>Signals handed to the device tables of one chain (shared, filled per chain).</summary>
+        private readonly float[] deviceSignals = new float[Buildings.BuildingRig.Count];
+
+        /// <summary>Renderers of the lower levels of detail of a model part (its children named Part__L1, Part__L2).</summary>
+        private static Renderer[] LodCopies(Renderer part)
+        {
+            var copies = new List<Renderer>(2);
+            foreach (Transform child in part.transform)
+                if (child.name.StartsWith(part.name + "__L", StringComparison.Ordinal) && child.TryGetComponent(out Renderer r)) copies.Add(r);
+            return copies.ToArray();
         }
 
         private static void AddIfFound(List<Transform> list, Transform item)

@@ -69,6 +69,10 @@ def main():
     indent = " " * int(argv[argv.index("--indent") + 1]) if "--indent" in argv else " " * 12
     manifest = json.load(open(path, encoding="utf-8"))
     moving = [m for m in manifest.get("moving", []) if m.get("drive")]
+    # Device manifests carry their rows as finished C# lines: pass them through.
+    if moving and all(isinstance(m["drive"], str) for m in moving):
+        print((",\n").join(indent + m["drive"] for m in moving))
+        return
     groups, order = {}, []
     for m in moving:
         match = re.match(r"^(.*?)(\d+)$", m["name"])

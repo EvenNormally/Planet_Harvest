@@ -1,0 +1,444 @@
+{
+ "name": "HoverNode",
+ "description": "Schwebeknoten Mk IV: Anker am Ursprung, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Perlmuttschale mit Fensterband, vier Stabilisatorflossen, Linsenkrone mit drei Blenden, Feldring, Haloleiter bis 1 m ueber dem Anker.",
+ "fbx": "Assets/_Game/Art/Models/Logistics/HoverNode.fbx",
+ "module": "s03_schwebeknoten",
+ "parts": {
+  "Schale_LOD0": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "parent": null
+  },
+  "Blende0": {
+   "pivot": [
+    0.0,
+    3.865,
+    0.15
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Blende1": {
+   "pivot": [
+    -0.1299,
+    3.865,
+    -0.075
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Blende2": {
+   "pivot": [
+    0.1299,
+    3.865,
+    -0.075
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Flosse0": {
+   "pivot": [
+    0.46,
+    2.79,
+    0.0
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Flosse1": {
+   "pivot": [
+    0.0,
+    2.79,
+    0.46
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Flosse2": {
+   "pivot": [
+    -0.46,
+    2.79,
+    0.0
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Flosse3": {
+   "pivot": [
+    -0.0,
+    2.79,
+    -0.46
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Feldring": {
+   "pivot": [
+    0,
+    2.44,
+    0
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Feld": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Ring": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "parent": "Schale_LOD0"
+  },
+  "Strahlkern": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "parent": "Schale_LOD0"
+  }
+ },
+ "anchors": {},
+ "size": [
+  1.672,
+  3.011,
+  1.672
+ ],
+ "lo": [
+  -0.836,
+  1.0,
+  -0.836
+ ],
+ "hi": [
+  0.836,
+  4.011,
+  0.836
+ ],
+ "triangles": [
+  10248,
+  3536,
+  870
+ ],
+ "footprint": [
+  1.2,
+  1.2
+ ],
+ "height": 4.0,
+ "moving": [
+  {
+   "name": "Blende0",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0.0,
+    3.865,
+    0.15
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 55,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    55
+   ],
+   "animation": "crown petal opens outwards while cargo runs through the beam",
+   "drive": "new MoveSpec(\"Blende0\", Move.Turn, X, 55f, R.Work)"
+  },
+  {
+   "name": "Blende1",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    -0.1299,
+    3.865,
+    -0.075
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    0.0,
+    0.86603
+   ],
+   "amount": 55,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    55
+   ],
+   "animation": "crown petal opens outwards while cargo runs through the beam",
+   "drive": "new MoveSpec(\"Blende1\", Move.Turn, new Vector3(-0.5f, 0f, 0.866f), 55f, R.Work)"
+  },
+  {
+   "name": "Blende2",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0.1299,
+    3.865,
+    -0.075
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.5,
+    0.0,
+    -0.86603
+   ],
+   "amount": 55,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    55
+   ],
+   "animation": "crown petal opens outwards while cargo runs through the beam",
+   "drive": "new MoveSpec(\"Blende2\", Move.Turn, new Vector3(-0.5f, 0f, -0.866f), 55f, R.Work)"
+  },
+  {
+   "name": "Flosse0",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0.46,
+    2.79,
+    0.0
+   ],
+   "move": "Sway",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 7,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -7,
+    7
+   ],
+   "animation": "stabiliser fin trims to and fro; neighbours a quarter cycle apart",
+   "drive": "new MoveSpec(\"Flosse0\", Move.Sway, -Z, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+   "rate": 0.25,
+   "delay": 0.25
+  },
+  {
+   "name": "Flosse1",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0.0,
+    2.79,
+    0.46
+   ],
+   "move": "Sway",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 7,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -7,
+    7
+   ],
+   "animation": "stabiliser fin trims to and fro; neighbours a quarter cycle apart",
+   "drive": "new MoveSpec(\"Flosse1\", Move.Sway, X, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+   "rate": 0.25,
+   "delay": 0.25
+  },
+  {
+   "name": "Flosse2",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    -0.46,
+    2.79,
+    0.0
+   ],
+   "move": "Sway",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 7,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -7,
+    7
+   ],
+   "animation": "stabiliser fin trims to and fro; neighbours a quarter cycle apart",
+   "drive": "new MoveSpec(\"Flosse2\", Move.Sway, Z, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+   "rate": 0.25,
+   "delay": 0.25
+  },
+  {
+   "name": "Flosse3",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    -0.0,
+    2.79,
+    -0.46
+   ],
+   "move": "Sway",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 7,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -7,
+    7
+   ],
+   "animation": "stabiliser fin trims to and fro; neighbours a quarter cycle apart",
+   "drive": "new MoveSpec(\"Flosse3\", Move.Sway, -X, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+   "rate": 0.25,
+   "delay": 0.25
+  },
+  {
+   "name": "Feldring",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0,
+    2.44,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -120,
+   "unit": "deg/s",
+   "signal": "power",
+   "rig_signal": "R.Power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "field ring under the nozzle turns while the chain is linked",
+   "drive": "new MoveSpec(\"Feldring\", Move.Spin, Y, -120f, R.Power)"
+  },
+  {
+   "name": "Feld",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 40,
+   "unit": "deg/s",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "tractor field: halo rings down to the anchor turn slowly",
+   "drive": "new MoveSpec(\"Feld\", Move.Spin, Y, 40f, R.Always)"
+  },
+  {
+   "name": "Ring",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "halo ring floats around the window band; BeamNetwork turns it today (Rings)",
+   "drive": "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)"
+  },
+  {
+   "name": "Strahlkern",
+   "parent": "Schale_LOD0",
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "move": "Swell",
+   "axis": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "amount": 0.55,
+   "unit": "share",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)",
+   "drive": "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+  }
+ ],
+ "device": {
+  "kind": "beam device (no grid building): placed by code, no level marks, no collider proxies",
+  "signals": {
+   "always": "R.Always",
+   "power": "R.Power",
+   "working": "R.Work",
+   "fill": "R.Fill",
+   "swing": "R.Reach"
+  },
+  "code_names": {
+   "Strahlkern": "BeamNetwork.BuildProps (Cores: scale; Orb = anchor + 3.2 m)",
+   "Ring": "BeamNetwork.BuildProps (Rings: Rotate y)",
+   "Schale_LOD0": "HoverNodePlayTests (model shown)",
+   "Feld": "old field name"
+  },
+  "replaces": "HoverNode.fbx of logistics/models_hover_node.py: Schale_LOD0..2, Ring, Strahlkern, Feld under the root HoverNode"
+ },
+ "drive": [
+  "new MoveSpec(\"Blende0\", Move.Turn, X, 55f, R.Work)",
+  "new MoveSpec(\"Blende1\", Move.Turn, new Vector3(-0.5f, 0f, 0.866f), 55f, R.Work)",
+  "new MoveSpec(\"Blende2\", Move.Turn, new Vector3(-0.5f, 0f, -0.866f), 55f, R.Work)",
+  "new MoveSpec(\"Flosse0\", Move.Sway, -Z, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+  "new MoveSpec(\"Flosse1\", Move.Sway, X, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+  "new MoveSpec(\"Flosse2\", Move.Sway, Z, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+  "new MoveSpec(\"Flosse3\", Move.Sway, -X, 7f, R.Always, rate: 0.25f, delay: 0.25f)",
+  "new MoveSpec(\"Feldring\", Move.Spin, Y, -120f, R.Power)",
+  "new MoveSpec(\"Feld\", Move.Spin, Y, 40f, R.Always)",
+  "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)",
+  "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+ ]
+}
