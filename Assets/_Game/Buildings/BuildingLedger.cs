@@ -671,9 +671,13 @@ namespace PlanetHarvest.Buildings
                 var c = couriers[i];
                 var cargo = new long[HarvestInventory.MaterialSlots];
                 for (int m = 1; m < cargo.Length; m++) cargo[m] = c.Cargo.AmountOf((MaterialId)m);
+                // A receiver removed this frame: the rules send the drone home on their next step. Until then the state
+                // is written as that outcome, so a save or a guest update in between stays valid.
+                bool lost = c.Receiver > 0 && (IndexOf(c.Receiver) is int r && (r < 0 || buildings[r].Kind != BuildingKind.DroneReceiver));
                 saved[i] = new CourierSnapshot
                 {
-                    sender = c.Sender, receiver = c.Receiver, drone = c.Drone, phase = (int)c.Phase, progress = c.Progress, cargo = cargo
+                    sender = c.Sender, receiver = lost ? 0 : c.Receiver, drone = c.Drone,
+                    phase = lost ? (int)CourierPhase.Back : (int)c.Phase, progress = lost ? 0 : c.Progress, cargo = cargo
                 };
             }
             return saved;

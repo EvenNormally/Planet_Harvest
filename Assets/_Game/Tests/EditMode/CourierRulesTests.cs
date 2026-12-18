@@ -137,6 +137,11 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(BuildRules.Remove(SenderId, ledger, sites, wallet, catcher, out _, out string reason));
             Assert.AreEqual("courier.away", reason, "its drones' loads would have nowhere to go");
             Assert.IsTrue(BuildRules.Remove(ReceiverId, ledger, sites, wallet, catcher, out _, out _));
+            // Saved or sent to a guest before the rules took the next step: still a valid state (home with the load).
+            var between = ledger.Capture();
+            Assert.IsTrue(BuildingLedger.Validate(between, sites.Capture(), program, out string error), error);
+            Assert.AreEqual(0, between.couriers[0].receiver);
+            Assert.AreEqual((int)CourierPhase.Back, between.couriers[0].phase);
             Fly(ledger, program, 4);
             Assert.AreEqual(CourierPhase.Back, ledger.Couriers[0].Phase, "home with the load");
             Assert.AreEqual(0, ledger.Couriers[0].Receiver);

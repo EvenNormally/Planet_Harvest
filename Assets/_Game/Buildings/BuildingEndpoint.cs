@@ -98,6 +98,17 @@ namespace PlanetHarvest.Buildings
             if (building == null || !Available || source == null || volume <= 0) return 0;
             if (building.Kind == BuildingKind.BallTank)
                 return material == MaterialId.Water ? source.TransferTo(building.Content, MaterialId.Water, volume) : 0;
+            // A drone sender keeps room for the loads its drones bring back, or a returning drone could never land and the
+            // sender would stay locked (no drone free, removal refused).
+            if (building.Kind == BuildingKind.DroneSender)
+            {
+                long room = building.Content.Free;
+                var couriers = ledger.Couriers;
+                for (int i = 0; i < couriers.Count; i++)
+                    if (couriers[i].Sender == building.Id && couriers[i].Phase == CourierPhase.Back) room -= couriers[i].Cargo.Amount;
+                volume = Math.Min(volume, Math.Max(0, room));
+                if (volume <= 0) return 0;
+            }
             return building.Kind == BuildingKind.Sorter
                 ? SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume)
                 : BufferRules.Accept(building.Content, freight.Program, source, material, volume);

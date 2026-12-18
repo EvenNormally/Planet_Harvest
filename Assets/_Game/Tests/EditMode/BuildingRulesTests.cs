@@ -540,6 +540,28 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void LoweringNeverCutsIntoAConstructionPartBelow()
+        {
+            // A floor plate laid in the pit under a building without support: the ground ray sees only the terrain
+            // below the plate, so lowering would sink the building into it (and the save would refuse the state).
+            var setup = new Setup(3, 1000);
+            int id = setup.PlaceAt(BuildingKind.Buffer, new Vector2Int(-10, -10), 0);
+            var building = setup.Ledger.Find(id);
+            float before = building.Foot;
+            Assert.IsTrue(BuildRules.TryPose(building, setup.Sites, Matrix4x4.identity, out var pose));
+            Vector3 axis = pose.position;
+            setup.Ground.Surface = p => Vector3.Angle(p, axis) < 1.2f ? BuildingFixture.PlanetRadius - 6 : BuildingFixture.PlanetRadius;
+            Assert.AreEqual(SupportState.Lost, BuildRules.Support(id, setup.Ledger, setup.Sites, Matrix4x4.identity, setup.Ground, out _));
+            var modules = new ModuleLedger();
+            modules.Add(ModuleKind.Floor, new ModuleAddress(0, new Vector2Int(-10, -10), 0, Mathf.RoundToInt(before) - 3));
+            var world = setup.World;
+            world.Modules = modules;
+            Assert.IsFalse(BuildRules.Lower(id, setup.Ledger, setup.Sites, world, setup.Evaluate, setup.Ground, out string reason));
+            Assert.AreEqual("building.lowerNone", reason);
+            Assert.AreEqual(before, building.Foot, "it stays where it was");
+        }
+
+        [Test]
         public void UpgradesBookTheLevelPriceOnceAndFollowTheirUnlocks()
         {
             var setup = new Setup(6, 2000);

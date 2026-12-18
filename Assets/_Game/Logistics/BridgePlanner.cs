@@ -41,7 +41,12 @@ namespace PlanetHarvest.Logistics
         /// <summary>There is no ground within reach below the foot (a hole or a deep trench).</summary>
         GroundTooLow,
         /// <summary>The foot could touch the ground, but a hinge or a module would run through rock (a pit wall).</summary>
-        Obstructed
+        Obstructed,
+        /// <summary>
+        /// The foot rests on the floor of a trench right in front of its end wall (#255: the stairs corridor dug out
+        /// under a sunk platform): walking down would lead nowhere.
+        /// </summary>
+        DeadEnd
     }
 
     public struct BridgeLayout
@@ -78,6 +83,8 @@ namespace PlanetHarvest.Logistics
         public const float StraightBuried = .4f, RampBuried = .6f;
         /// <summary>The last metres of the ramp before the foot are allowed to meet the ground.</summary>
         public const float FootZone = 2.5f;
+        /// <summary>A foot with rock this much higher (m) <see cref="WallAhead"/> m in front of it stands before a wall.</summary>
+        public const float WallRise = 2.5f, WallAhead = 3f;
         /// <summary>Spacing of the clearance samples along the modules (m).</summary>
         public const float SampleStep = 1;
         private const int Iterations = 40;
@@ -121,6 +128,8 @@ namespace PlanetHarvest.Logistics
             if (Buried(g.Hinge, layout.SecondHinge, StraightBuried, 0, heightAboveGround) ||
                 Buried(layout.SecondHinge, layout.Foot, RampBuried, FootZone, heightAboveGround))
                 layout.Fit = BridgeFit.Obstructed;
+            else if (heightAboveGround(layout.Foot + new Vector3(0, 0, WallAhead)) is float ahead && ahead + g.Lip < -WallRise)
+                layout.Fit = BridgeFit.DeadEnd;
             return layout;
         }
 

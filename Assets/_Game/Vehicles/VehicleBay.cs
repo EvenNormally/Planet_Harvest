@@ -288,6 +288,19 @@ namespace PlanetHarvest.Vehicles
         public Func<VehicleKind, int, Pose, bool> AssemblyClear { get; set; }
         /// <summary>Host: workshop building <c>id</c> still stands and works (not removed, not being moved).</summary>
         public Func<int, bool> WorkshopExists { get; set; }
+
+        /// <summary>
+        /// Host: workshop <paramref name="id"/> was moved to a new place. Its open orders finish at the base, as for a
+        /// removed one (starting a move and cancelling it changes nothing: a moving workshop only lets its orders wait).
+        /// </summary>
+        public void WorkshopMoved(int id)
+        {
+            bool any = false;
+            for (int i = 0; i < state.Length; i++)
+                if (!state[i].owned && VehicleOrders.Open(state[i]) && VehicleOrders.AtWorkshop(state[i]) && state[i].orderWorkshop == id)
+                    any |= VehicleOrders.ToBase(state[i]);
+            if (any) Revision++;
+        }
         /// <summary>
         /// A collider that carries parked hover vehicles (hall floor of a workshop, a construction deck): a vehicle
         /// standing on one is not settled onto the terrain below.
@@ -1363,7 +1376,7 @@ namespace PlanetHarvest.Vehicles
                 {
                     owned = s.owned, position = s.position, rotation = s.rotation, rider = parkRiders ? -1 : s.rider, level = s.level,
                     workLevel = s.workLevel, slew = parkRiders ? 0 : s.slew,
-                    mode = parkRiders ? (int)HeavyControl.Settled((HeavyMode)s.mode) : s.mode, pattern = s.pattern, aim = s.aim,
+                    mode = parkRiders ? (int)HeavyControl.Settled((VehicleKind)i, (HeavyMode)s.mode) : s.mode, pattern = s.pattern, aim = s.aim,
                     order = s.order, orderSeconds = s.orderSeconds, orderPaid = s.orderPaid, orderAtBase = s.orderAtBase,
                     orderWorkshop = s.orderWorkshop, orderTotal = s.orderTotal, orderPlaced = s.orderPlaced,
                     orderPosition = s.orderPosition, orderRotation = s.orderRotation
@@ -1400,7 +1413,7 @@ namespace PlanetHarvest.Vehicles
                     owned = s.owned, position = s.position, rotation = s.rotation, rider = s.owned ? s.rider : -1, level = s.owned ? s.level : 0,
                     workLevel = s.owned && StripBench.IsPlausible(s.workLevel) ? s.workLevel : 0,
                     slew = full || !s.owned || float.IsNaN(s.slew) ? 0 : s.slew,
-                    mode = !s.owned ? 0 : (int)(full ? HeavyControl.Settled(HeavyControl.Sanitize((VehicleKind)i, s.mode))
+                    mode = !s.owned ? 0 : (int)(full ? HeavyControl.Settled((VehicleKind)i, HeavyControl.Sanitize((VehicleKind)i, s.mode))
                         : HeavyControl.Sanitize((VehicleKind)i, s.mode)),
                     pattern = s.owned ? (int)HeavyControl.Sanitize((VehicleKind)i, s.pattern, VehicleUpgrades.Stage((VehicleKind)i, s.level)) : 0,
                     aim = s.owned ? PlausibleAim(s.aim) : 0

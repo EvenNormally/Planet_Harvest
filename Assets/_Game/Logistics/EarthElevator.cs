@@ -62,12 +62,10 @@ namespace PlanetHarvest.Logistics
         /// <summary>Localization key + argument of platform messages for the HUD toast (EarthMining shows them).</summary>
         public event System.Action<string, object> PlatformNotice;
         private Pose landingPose;
-        private float[] legRest, legLanding;
-        private float warningUntil, nextGroundCheck;
+        private float warningUntil;
         private PlanetPlacement placementRef;
-        private readonly System.Collections.Generic.List<Vector3> legTops = new System.Collections.Generic.List<Vector3>();
-        private readonly System.Collections.Generic.List<float?> legGround = new System.Collections.Generic.List<float?>(),
-            footprintGround = new System.Collections.Generic.List<float?>();
+        private readonly System.Collections.Generic.List<float?> footprintGround = new System.Collections.Generic.List<float?>(),
+            stairsGround = new System.Collections.Generic.List<float?>();
         private readonly System.Collections.Generic.List<Vector3Int> swept = new System.Collections.Generic.List<Vector3Int>();
         /// <summary>Anchor pillar volume delivered directly by the sinking platform (diagnostics, tests).</summary>
         public long AnchorDelivered { get; private set; }
@@ -209,11 +207,6 @@ namespace PlanetHarvest.Logistics
                 Rig.StandLegs(legProbe);
                 landingPose = new Pose(transform.position, transform.rotation);
                 placed = true;
-                // Ground under every leg at landing: the reference for "lost contact".
-                Rig.LegTops(legTops);
-                legRest = new float[legTops.Count];
-                for (int i = 0; i < legTops.Count; i++) legRest[i] = GroundHeight(legTops[i]) ?? -2;
-                legLanding = (float[])legRest.Clone();
             }
             Physics.SyncTransforms();
             planetRef = planet;
@@ -477,10 +470,14 @@ namespace PlanetHarvest.Logistics
             return Vector3.Dot(ground - transform.position, transform.up);
         }
 
-        /// <summary>Ground heights on a grid under the deck, leaving out the anchor pillar (it sinks with the platform).</summary>
+        /// <summary>
+        /// Ground heights on a grid under the deck, leaving out the anchor pillar (it sinks with the platform), under the
+        /// balcony and under both ramps (#255: the stairs have to be mined as well, kept apart in <see cref="stairsGround"/>).
+        /// </summary>
         private void SampleFootprint()
         {
             footprintGround.Clear();
+            stairsGround.Clear();
             highestRock = null;
             float highest = float.NegativeInfinity;
             float spacing = PlatformSettings.SampleSpacing, radius = PlatformRadius - .3f;
@@ -495,7 +492,21 @@ namespace PlanetHarvest.Logistics
                 footprintGround.Add(ground);
                 Note(x, ground, 0, z);
             }
-            if (Rig == null || Rig.BalconyRadius <= 0) return;
+            if (Rig == null) return;
+            // The ramps sink with the deck: the ground under their whole corridor must lie below the slab as well.
+            foreach (var ramp in Rig.Ramps)
+            {
+                float end = StairsEnd(ramp);
+                for (float z = radius; z <= end; z += spacing)
+                for (float x = -PlatformLowering.StairsHalfWidth; x <= PlatformLowering.StairsHalfWidth + .01f; x += spacing)
+                {
+                    Vector3 local = transform.InverseTransformPoint(ramp.ToWorld(new Vector3(x, 0, z)));
+                    float? ground = GroundHeight(transform.TransformPoint(new Vector3(local.x, slab, local.z)));
+                    stairsGround.Add(ground);
+                    Note(local.x, ground, 0, local.z);
+                }
+            }
+            if (Rig.BalconyRadius <= 0) return;
             // v5 teleporter balcony: it sinks with the platform, so its underside must stay above the ground as well.
             // Its samples are shifted by the height difference and then compare against the same slab bottom.
             float lift = Rig.BalconyBottom - slab, reach = Rig.BalconyRadius - .3f;
@@ -551,7 +562,7 @@ namespace PlanetHarvest.Logistics
         /// <summary>Host: checks the ground every few seconds; warns, then sinks smoothly to the new level.</summary>
         private void UpdatePlatform()
         {
-            if (Rig == null || legRest == null || planetRef == null) return;
+            if (Rig == null || !placed || planetRef == null) return;
             var settings = PlatformSettings;
             if (Replica)
             {
@@ -570,34 +581,23 @@ namespace PlanetHarvest.Logistics
                 case PlatformState.Standing:
                     // Mining along the ramps changes their ground: lay them again now and then.
                     if (Time.time >= nextBridgeCheck) LayBridge();
-                    if (Time.time < nextGroundCheck) return;
-                    nextGroundCheck = Time.time + settings.CheckSeconds;
-                    Rig.LegTops(legTops);
-                    legGround.Clear();
-                    foreach (var top in legTops) legGround.Add(GroundHeight(top));
-                    // Legs hang more than the threshold above the ground they were placed on.
-                    if (legRestNow == null || legRestNow.Length != legRest.Length) legRestNow = new float[legRest.Length];
-                    for (int i = 0; i < legRestNow.Length; i++) legRestNow[i] = legRest[i] - (PlatformDrop - landingDropAtRest);
-                    float drop = 0, remaining = DropToHeart;
-                    // The last metres above the heart no longer wait for a whole step (the legs already stand on the heart).
-                    if (PlatformLowering.FinalApproach(remaining, settings.MinimumDrop) ||
-                        PlatformLowering.LegsLostGround(legGround, legRestNow, settings.LostLegShare, settings.MinimumDrop))
-                    {
-                        SampleFootprint();
-                        drop = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, remaining);
-                    }
-                    if (!PlatformLowering.WorthSinking(drop, remaining, settings.MinimumDrop))
-                    {
-                        // The ground came back (or was never lost): a held queue runs again.
-                        if (heldForSink) { heldForSink = false; Freight.Hold = false; }
-                        return;
-                    }
+                    // #255: the platform never sinks by itself, only after the button (RequestLower).
+                    if (!lowerRequested) return;
                     // B-08: the cabin finishes its trip, but no new trip may start, or continuous auto shipping would
                     // postpone the sinking for ever.
                     Freight.Hold = true;
                     heldForSink = true;
                     if (Freight.Flying != MaterialId.None) return;
                     heldForSink = false;
+                    lowerRequested = false;
+                    // Measured again now: more may have been mined while the cabin finished its trip.
+                    var check = EvaluateLowering(out float drop);
+                    if (check != LowerCheck.Ready)
+                    {
+                        Freight.Hold = false;
+                        PlatformNotice?.Invoke(LowerKey(check), null);
+                        return;
+                    }
                     PlatformTarget = PlatformDrop + drop;
                     Platform = PlatformState.Warning;
                     warningUntil = Time.time + settings.WarningSeconds;
@@ -618,17 +618,101 @@ namespace PlanetHarvest.Logistics
                     Settle();
                     Platform = PlatformState.Standing;
                     Freight.Hold = false;
-                    nextGroundCheck = Time.time + settings.CheckSeconds;
+                    checkedAt = float.NegativeInfinity;
                     PlatformNotice?.Invoke("platform.landed", PlatformDrop);
                     return;
             }
         }
 
-        /// <summary>Leg reference after a completed sink: the legs now stand on the new ground.</summary>
-        private float landingDropAtRest;
-        private float[] legRestNow;
         /// <summary>The queue is held because a sink waits for the cabin (B-08).</summary>
         private bool heldForSink;
+        /// <summary>The button was pressed; the platform lowers once the cabin is back (#255).</summary>
+        private bool lowerRequested;
+        private float checkedAt = float.NegativeInfinity, checkedDrop;
+        private LowerCheck checkedResult;
+
+        /// <summary>The lowering waits for the cabin to come back (host).</summary>
+        public bool LowerRequested => lowerRequested;
+
+        /// <summary>Outer end of a ramp corridor from the tower axis (m): straight plus ramp, short of the foot lip.</summary>
+        private float StairsEnd(RampSet ramp) => ramp.Geometry.StraightLength > 0
+            ? ramp.Geometry.Hinge.z + ramp.Geometry.StraightLength + ramp.Geometry.RampVector.z - 1
+            : PlatformRadius + 20;
+
+        /// <summary>
+        /// True for a platform-local point whose ground has to be mined before the platform can sink below it: under
+        /// the slab, under the balcony or under a ramp, up to <paramref name="above"/> m over the slab (tests, dev mode).
+        /// </summary>
+        public bool MustBeClear(Vector3 local, float margin = 0, float above = 0)
+        {
+            if (Rig == null) return false;
+            if (local.y <= Rig.SlabBottom + above && new Vector2(local.x, local.z).magnitude <= PlatformRadius + margin) return true;
+            if (local.y <= Rig.BalconyBottom + above && Rig.BalconyRadius > 0 && Rig.OnBalcony(local, margin)) return true;
+            if (local.y > Rig.SlabBottom + above) return false;
+            foreach (var ramp in Rig.Ramps)
+                if (PlatformLowering.InStairs(local, ramp.Yaw, PlatformRadius - .3f, StairsEnd(ramp), margin)) return true;
+            return false;
+        }
+
+        /// <summary>Measures the ground under deck, balcony and ramps: may the platform sink, and how far.</summary>
+        private LowerCheck EvaluateLowering(out float drop)
+        {
+            drop = 0;
+            if (Rig == null || planetRef == null || !placed) return LowerCheck.OnHeart;
+            if (Platform != PlatformState.Standing || Replica && !Mathf.Approximately(PlatformDrop, PlatformTarget)) return LowerCheck.Busy;
+            float remaining = DropToHeart;
+            SampleFootprint();
+            float deck = PlatformLowering.TargetDrop(footprintGround, Rig.SlabBottom, remaining);
+            float stairs = PlatformLowering.TargetDrop(stairsGround, Rig.SlabBottom, remaining);
+            var check = PlatformLowering.Check(deck, stairs, remaining, PlatformSettings.MinimumDrop);
+            if (check == LowerCheck.Ready) drop = Mathf.Min(deck, stairs);
+            checkedAt = Time.unscaledTime;
+            checkedDrop = drop;
+            checkedResult = check;
+            return check;
+        }
+
+        /// <summary>
+        /// State of the lowering button for the terminal and the HUD, measured at most once a second (a full ground
+        /// sample costs a few hundred rays). <paramref name="drop"/> is how far it would sink.
+        /// </summary>
+        public LowerCheck LowerStatus(out float drop)
+        {
+            if (Platform != PlatformState.Standing || lowerRequested || Replica && !Mathf.Approximately(PlatformDrop, PlatformTarget))
+            {
+                drop = Mathf.Max(0, PlatformTarget - PlatformDrop);
+                return LowerCheck.Busy;
+            }
+            if (Time.unscaledTime - checkedAt < 1) { drop = checkedDrop; return checkedResult; }
+            return EvaluateLowering(out drop);
+        }
+
+        /// <summary>Localization key of a lowering answer.</summary>
+        public static string LowerKey(LowerCheck check) => check switch
+        {
+            LowerCheck.Ready => "platform.status.ready",
+            LowerCheck.Rock => "platform.status.rock",
+            LowerCheck.StairsRock => "platform.status.stairsRock",
+            LowerCheck.OnHeart => "platform.status.onHeart",
+            _ => "platform.status.busy",
+        };
+
+        /// <summary>
+        /// Host: the lowering button (terminal, also for guests). Lowers only when everything under the platform and its
+        /// stairs is mined (#255); otherwise answers why not. Returns the localization key of the answer.
+        /// </summary>
+        public string RequestLower()
+        {
+            if (Replica) return "platform.status.busy";
+            if (lowerRequested) return "platform.requested";
+            var check = EvaluateLowering(out _);
+            if (check != LowerCheck.Ready) return LowerKey(check);
+            lowerRequested = true;
+            // Held right away so no new trip starts in between (B-08).
+            Freight.Hold = true;
+            heldForSink = true;
+            return Freight.Flying != MaterialId.None ? "platform.requested" : "platform.lowering";
+        }
 
         /// <summary>
         /// Depth written to saves and join snapshots: the target while sinking (loading lands there directly, the anchor
@@ -757,11 +841,7 @@ namespace PlanetHarvest.Logistics
             Physics.SyncTransforms();
             LayBridge();
             Rig.StandLegs(legProbe);
-            Rig.LegTops(legTops);
-            // Not sunk yet (a loaded game): the ground of the landing stays the reference, whatever was dug since.
-            for (int i = 0; i < legTops.Count && i < legRest.Length; i++)
-                legRest[i] = PlatformDrop > 0 ? PlatformLowering.LegReference(GroundHeight(legTops[i]), Rig.SlabBottom) : legLanding[i];
-            landingDropAtRest = PlatformDrop;
+            checkedAt = float.NegativeInfinity;
             Physics.SyncTransforms();
             // The ports moved with the deck: every chain's hand-over is judged again (Plan 8, E1).
             PlatformSettled?.Invoke();
@@ -775,6 +855,7 @@ namespace PlanetHarvest.Logistics
             if (!snap && Replica) return;
             Platform = PlatformState.Standing;
             heldForSink = false;
+            lowerRequested = false;
             Freight.Hold = false;
             MoveTo(drop);
             Settle();

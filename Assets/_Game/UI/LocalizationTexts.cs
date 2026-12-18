@@ -25,6 +25,7 @@ namespace PlanetHarvest.UI
             ["hud.nextStep"] = ("NÄCHSTER SCHRITT", "NEXT STEP"),
             ["hud.heartElevator"] = ("Der Elevator muss noch {0:0} m bis aufs Planetenherz sinken. Räumt den Fels unter der Plattform weg, der Restscanner [Z] zeigt darauf.",
                 "The elevator still has to sink {0:0} m onto the planet heart. Clear the rock under its platform, the residue scanner [Z] points at it."),
+            ["scanner.platformReady"] = ("Unter Plattform und Rampen ist alles frei · am Versandterminal absenken", "Everything under the platform and ramps is clear · lower it at the shipping terminal"),
             ["scanner.platform"] = ("Fels unter der Plattform  ·  {0:0} m", "Rock under the platform  ·  {0:0} m"),
             // HUD: info box bottom left
             ["hud.keysLine"] = ("[Tab] Inventar & Crew   [R] Bohrform   [Shift] Sprinten   [F10] Einstellungen", "[Tab] Inventory & crew   [R] Drill shape   [Shift] Sprint   [F10] Settings"),
@@ -56,7 +57,7 @@ namespace PlanetHarvest.UI
             ["dev.endlessOn"] = ("Rucksack unbegrenzt", "Backpack unlimited"),
             ["dev.endlessOff"] = ("Rucksack wieder normal groß", "Backpack back to normal size"),
             ["dev.time"] = ("Zeit ×{0:0.#}", "Time ×{0:0.#}"),
-            ["dev.digPlatform"] = ("Boden unter der Plattform abbauen (4 m)", "Dig the ground under the platform (4 m)"),
+            ["dev.digPlatform"] = ("Boden unter Plattform und Rampen abbauen (4 m)", "Dig the ground under the platform and ramps (4 m)"),
             ["dev.dug"] = ("{0} Zellen unter der Plattform abgebaut", "{0} cells mined under the platform"),
             ["dev.where"] = ("Hier: {0} · Tiefe {1:F1} m · {2:F0} FPS", "Here: {0} · depth {1:F1} m · {2:F0} FPS"),
             ["dev.close"] = ("Schließen", "Close"),

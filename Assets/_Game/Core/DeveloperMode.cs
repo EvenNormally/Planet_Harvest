@@ -553,8 +553,8 @@ namespace PlanetHarvest.Core
             var elevator = miner.Elevator;
             var planet = miner.Planet;
             var root = elevator.transform;
-            float radius = elevator.PlatformRadius + 1.5f, slab = elevator.Rig != null ? elevator.Rig.SlabBottom : .4f;
-            float below = depth;
+            // Deck, balcony and both ramps (#255): everything the platform needs free before it may sink.
+            float radius = elevator.PlatformRadius + 26, below = depth;
             Vector3 low = planet.transform.InverseTransformPoint(root.position) - Vector3.one * (radius + below + 2);
             Vector3 high = low + Vector3.one * 2 * (radius + below + 2);
             var pack = new HarvestInventory(1000000L * HarvestInventory.CubicMetre);
@@ -566,7 +566,7 @@ namespace PlanetHarvest.Core
                 {
                     var cell = new Vector3Int(x, y, z);
                     Vector3 local = root.InverseTransformPoint(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
-                    if (local.y > slab || local.y < -below || new Vector2(local.x, local.z).magnitude > radius) continue;
+                    if (local.y < -below || !elevator.MustBeClear(local, 1.5f)) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
                 }

@@ -1845,6 +1845,15 @@ namespace PlanetHarvest.Core
                     elevator.Freight.SetAutoShip((MaterialId)(p.choice & 255), (p.choice & 256) != 0);
                 return;
             }
+            if (p.kind == "platform_lower")
+            {
+                // The lowering button sits in the terminal at the tower foot (#255): the guest must be at the elevator.
+                if (toBase > elevator.PlatformRadius + 4) return;
+                string key = elevator.RequestLower();
+                elevator.LowerStatus(out float drop);
+                Notice(m, key, drop);
+                return;
+            }
             if (p.kind == "unload")
             {
                 if (Vector3.Distance(p.eye, elevator.IntakePoint) > EarthMining.InteractReach + 1.5f) return;

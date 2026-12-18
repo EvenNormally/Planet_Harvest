@@ -110,7 +110,7 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Crystal crawler pulse: full charge (s), crater radius at no charge (m), the stage radius × this factor at full charge, and the pause after a pulse (s).</summary>
         public const float PulseChargeSeconds = 2.5f, PulseMinRadius = 4, PulseRadiusFactor = 3.2f, PulseCooldown = 1.2f;
         /// <summary>Crystal crawler pulse: crater centre in front of the crawler (share of the radius) and above the ground (share of the radius).</summary>
-        public const float PulseReach = .6f, PulseLift = .35f;
+        public const float PulseReach = .95f, PulseLift = .35f;
 
         /// <summary>Leviathan: acceleration and braking along the heading (m/s²) and sideways glide as a share of its speed.</summary>
         public const float SwimAcceleration = 5, SwimBraking = 9, GlideShare = .5f;
@@ -172,6 +172,13 @@ namespace PlanetHarvest.Vehicles
         /// <summary>A change-over finished at once: arming counts as work, stowing as drive (saves).</summary>
         public static HeavyMode Settled(HeavyMode mode) =>
             mode == HeavyMode.Arming ? HeavyMode.Work : mode == HeavyMode.Stowing ? HeavyMode.Drive : mode;
+
+        /// <summary>
+        /// Settled mode of a saved machine: the bucket wheel confirms its working level only at the end of a set-up, so a
+        /// set-up cut short by a save falls back to drive mode (R sets it up again) instead of skipping the confirmation.
+        /// </summary>
+        public static HeavyMode Settled(VehicleKind kind, HeavyMode mode) =>
+            kind == VehicleKind.BucketWheel && mode == HeavyMode.Arming ? HeavyMode.Drive : Settled(mode);
 
         /// <summary>
         /// R pressed: starts the change-over to the other mode. A change-over under way turns back and needs only the

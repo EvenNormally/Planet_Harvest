@@ -72,6 +72,10 @@ namespace PlanetHarvest.Tests
         {
             Assert.AreEqual(HeavyMode.Work, HeavyControl.Settled(HeavyMode.Arming));
             Assert.AreEqual(HeavyMode.Drive, HeavyControl.Settled(HeavyMode.Stowing));
+            // A bucket wheel saved while setting up has not confirmed its level yet: it loads in drive mode.
+            Assert.AreEqual(HeavyMode.Drive, HeavyControl.Settled(VehicleKind.BucketWheel, HeavyMode.Arming));
+            Assert.AreEqual(HeavyMode.Work, HeavyControl.Settled(VehicleKind.GiantDrill, HeavyMode.Arming));
+            Assert.AreEqual(HeavyMode.Drive, HeavyControl.Settled(VehicleKind.BucketWheel, HeavyMode.Stowing));
             Assert.AreEqual(HeavyMode.Drive, HeavyControl.Sanitize(VehicleKind.CrystalCrawler, (int)HeavyMode.Work), "no modes: always drive");
             Assert.AreEqual(HeavyMode.Drive, HeavyControl.Sanitize(VehicleKind.BucketWheel, 99));
             Assert.AreEqual(HeavyMode.Work, HeavyControl.Sanitize(VehicleKind.BucketWheel, 1));

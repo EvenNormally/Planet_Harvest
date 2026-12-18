@@ -10,8 +10,49 @@ namespace PlanetHarvest.Logistics
     /// Heights are measured along the platform's up axis relative to its origin (negative = below); the caller samples
     /// the terrain radially, never along world Y.
     /// </summary>
+    /// <summary>Answer of the lowering button (ENTSCHEIDUNGEN.md #255).</summary>
+    public enum LowerCheck : byte
+    {
+        /// <summary>Everything under the deck, the balcony and both ramps is mined deep enough: the button lowers.</summary>
+        Ready,
+        /// <summary>Rock under the deck or the balcony stops the slab.</summary>
+        Rock,
+        /// <summary>The deck is free, but rock under a ramp (the stairs) is still higher.</summary>
+        StairsRock,
+        /// <summary>The platform already rests on the planet heart.</summary>
+        OnHeart,
+        /// <summary>The platform is warning or sinking right now.</summary>
+        Busy,
+    }
+
     public static class PlatformLowering
     {
+        /// <summary>Half width of the bridge corridor that has to be mined with the platform (model: bridge 6 m wide).</summary>
+        public const float StairsHalfWidth = 3f;
+
+        /// <summary>
+        /// #255: the platform never sinks by itself. The button lowers it only when the ground under the deck and the
+        /// balcony (<paramref name="deckDrop"/>) and under both ramps (<paramref name="stairsDrop"/>) is mined at least
+        /// a whole step deep (or down to the heart); the slab then sinks onto the highest rock left under all of it.
+        /// </summary>
+        public static LowerCheck Check(float deckDrop, float stairsDrop, float remaining, float minimumDrop)
+        {
+            if (remaining <= HeartTolerance) return LowerCheck.OnHeart;
+            if (WorthSinking(Mathf.Min(deckDrop, stairsDrop), remaining, minimumDrop)) return LowerCheck.Ready;
+            return stairsDrop < deckDrop ? LowerCheck.StairsRock : LowerCheck.Rock;
+        }
+
+        /// <summary>
+        /// True for a platform-local point inside the corridor of a ramp turned by <paramref name="yaw"/> degrees: within
+        /// <see cref="StairsHalfWidth"/> of its axis, from <paramref name="from"/> to <paramref name="to"/> m out from the
+        /// tower axis. Height is not checked here.
+        /// </summary>
+        public static bool InStairs(Vector3 local, float yaw, float from, float to, float margin = 0)
+        {
+            Vector3 frame = Quaternion.Euler(0, -yaw, 0) * local;
+            return Mathf.Abs(frame.x) <= StairsHalfWidth + margin && frame.z >= from - margin && frame.z <= to + margin;
+        }
+
         /// <summary>The slab ends this far above the ideal heart sphere (m).</summary>
         public const float HeartClearance = .05f;
         /// <summary>
@@ -29,35 +70,11 @@ namespace PlanetHarvest.Logistics
         public static float DropToHeart(float landingRadius, float heartRadius, float slabBottom) =>
             Mathf.Max(0, landingRadius + slabBottom - heartRadius - HeartClearance);
 
-        /// <summary>True in the last metres above the heart: the platform then checks its footprint without lost legs.</summary>
-        public static bool FinalApproach(float remaining, float minimumDrop) =>
-            remaining > HeartTolerance && remaining < 2 * minimumDrop;
-
         /// <summary>
         /// Is a possible sink worth the alarm? At least the minimum drop, or anything that ends on the heart.
         /// </summary>
         public static bool WorthSinking(float drop, float remaining, float minimumDrop) =>
             drop >= minimumDrop || drop >= FinalStep && remaining > HeartTolerance && remaining - drop <= HeartTolerance;
-
-        /// <summary>
-        /// True when at least <paramref name="lostShare"/> of the legs stand more than <paramref name="minimumDrop"/>
-        /// above the ground they were placed on (the ground under them was mined away). Legs without ground count as lost.
-        /// </summary>
-        public static bool LegsLostGround(IReadOnlyList<float?> groundNow, IReadOnlyList<float> groundAtRest, float lostShare, float minimumDrop)
-        {
-            if (groundNow.Count == 0 || groundNow.Count != groundAtRest.Count) return false;
-            int lost = 0;
-            for (int i = 0; i < groundNow.Count; i++)
-                if (groundNow[i] == null || groundAtRest[i] - groundNow[i].Value >= minimumDrop) lost++;
-            return lost >= Mathf.CeilToInt(lostShare * groundNow.Count - 1e-4f);
-        }
-
-        /// <summary>
-        /// Ground a leg is measured against after a sink: what it stands on, but never less than the slab bottom. The slab
-        /// came to rest on the highest rock, so a leg may hang over a hole (at the end over the indestructible heart); with
-        /// that hole as reference it could never lose ground again and the platform would stay up for ever.
-        /// </summary>
-        public static float LegReference(float? ground, float slabBottom) => Mathf.Max(ground ?? slabBottom, slabBottom);
 
         /// <summary>
         /// How far the platform may sink: until its slab bottom (<paramref name="slabBottom"/> above the origin) rests

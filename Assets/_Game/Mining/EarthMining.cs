@@ -741,6 +741,7 @@ namespace PlanetHarvest.Mining
             Vehicles.AssemblySite = Buildings.AssemblySite;
             Vehicles.AssemblyClear = Buildings.AssemblyClear;
             Vehicles.WorkshopExists = Buildings.WorkshopExists;
+            Buildings.WorkshopMoved += Vehicles.WorkshopMoved;
             // Hall floors of workshops and construction decks carry parked hover vehicles.
             Vehicles.Structure = CarriesVehicles;
             Elevator.PlatformWarned += WarnChains;
@@ -1069,6 +1070,18 @@ namespace PlanetHarvest.Mining
             return sent;
         }
 
+        /// <summary>
+        /// Terminal button „Plattform absenken“ (#255): the platform sinks only on this button and only when everything
+        /// under it and its ramps is mined. Guests ask the host.
+        /// </summary>
+        public void RequestLowerPlatform()
+        {
+            if (Crew.IsGuest) { Crew.Request("platform_lower", 0); return; }
+            string key = Elevator.RequestLower();
+            Elevator.LowerStatus(out float drop);
+            Notify(UI.Localization.Format(key, drop));
+        }
+
         /// <summary>Terminal: sends every container the current contract still needs.</summary>
         public int RequestShipContract()
         {
@@ -1331,6 +1344,9 @@ namespace PlanetHarvest.Mining
             ScanFound = false;
             if (!ScannerUnlocked)
                 return Say(UI.Localization.Text("finale.scannerLocked"));
+            // Only the elevator is missing and nothing stops it any more: it waits for the button (#255).
+            if (FinaleWaitsForElevator && Elevator.LowerStatus(out _) == Logistics.LowerCheck.Ready)
+                return Say(UI.Localization.Text("scanner.platformReady"));
             // Only the elevator is missing: point at the rock that stops its platform, not at any crumb.
             if (FinaleWaitsForElevator && Elevator.RockUnderPlatform() is Vector3 rock)
             {

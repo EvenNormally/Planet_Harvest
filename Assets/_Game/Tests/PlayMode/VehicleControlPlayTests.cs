@@ -83,6 +83,11 @@ namespace PlanetHarvest.Tests
             var body = miner.Vehicles.Body(kind);
             var cargo = miner.Vehicles.Cargo(kind);
             var driver = miner.Vehicles.Driver(kind);
+            // A swath first: its floor stays set, and charging must not cut another swath with it.
+            yield return game.HoldFor(1, Key.F);
+            miner.Excavations.CompleteAll();
+            yield return null;
+            long swath = cargo.Amount;
             yield return game.Press(Key.T);
             Assert.AreEqual(DigPattern.Pulse, miner.Vehicles.Pattern(kind), "T: resonance pulse");
 
@@ -93,7 +98,9 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(driver.Charging, "F charges");
             Assert.Greater(driver.ChargeShare, .95f, "fully charged");
             Assert.Less(Vector3.Distance(start, body.position), .3f, "the legs stand while it charges");
+            miner.Excavations.CompleteAll();
             Assert.AreEqual(0, NewCells(game, before).Count, "nothing dissolves before the release");
+            Assert.IsFalse(driver.TooHard, "charging starts no refused cut either");
             game.Release();
             yield return new WaitForSeconds(.5f);
             miner.Excavations.CompleteAll();
@@ -101,11 +108,13 @@ namespace PlanetHarvest.Tests
             var cut = NewCells(game, before);
             float radius = HeavyControl.PulseRadius(HeavyControl.PulseChargeSeconds, driver.Stage);
             Vector3 ahead = Vector3.ProjectOnPlane(body.forward, body.up).normalized;
-            float far = cut.Max(c => Vector3.Dot(miner.Planet.transform.TransformPoint(((Vector3)c + Vector3.one * .5f) * miner.Planet.CellSize) - body.position, ahead));
+            float Along(Vector3Int c) => Vector3.Dot(miner.Planet.transform.TransformPoint(((Vector3)c + Vector3.one * .5f) * miner.Planet.CellSize) - body.position, ahead);
+            float far = cut.Max(Along), near = cut.Min(Along);
             Debug.Log($"[QA] crawler pulse: {cut.Count} m³, crater r {radius:0.0} m, reaches {far:0.0} m ahead");
             Assert.Greater(cut.Count, 250, "the release dissolves a crater");
             Assert.Greater(far, radius, "the crater lies in front of the crawler");
-            Assert.AreEqual(cut.Count * GameDriver.Unit, cargo.Amount, "every cell booked once into the hold");
+            Assert.Greater(near, VehicleBay.Spec(kind).Footprint.y * .5f - 1.5f, "and not under it (it ends at the front)");
+            Assert.AreEqual(swath + cut.Count * GameDriver.Unit, cargo.Amount, "every cell booked once into the hold");
             Assert.IsFalse(driver.Charging);
         }
 
