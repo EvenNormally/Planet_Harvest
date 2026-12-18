@@ -1,0 +1,352 @@
+{
+ "name": "RobotBox",
+ "description": "Roboterkiste in Einheitsgroesse (Spiel skaliert mit RobotBox.Scale 1,2 / 1,7 / 2,4): Korpus 1 x 0,64 x 1 m, Deckel mit zwei Klappen, Riegel, Luefter, Fuellstandsfenster, Auslassturm mit Ring und Leuchte bei (0,32 | 1,1 | -0,32).",
+ "fbx": "Assets/_Game/Art/Models/Machines/RobotBox.fbx",
+ "module": "s05_roboterkiste",
+ "parts": {
+  "Korpus": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Deckelklappe0": {
+   "pivot": [
+    -0.455,
+    0.622,
+    0.15
+   ],
+   "parent": "Korpus"
+  },
+  "Riegel0": {
+   "pivot": [
+    -0.22,
+    0.565,
+    0.476
+   ],
+   "parent": "Korpus"
+  },
+  "Deckelklappe1": {
+   "pivot": [
+    0.455,
+    0.622,
+    0.15
+   ],
+   "parent": "Korpus"
+  },
+  "Riegel1": {
+   "pivot": [
+    0.22,
+    0.565,
+    0.476
+   ],
+   "parent": "Korpus"
+  },
+  "Luefter": {
+   "pivot": [
+    -0.5,
+    0.3,
+    0
+   ],
+   "parent": "Korpus"
+  },
+  "Fuellstand": {
+   "pivot": [
+    0.5,
+    0.12,
+    0
+   ],
+   "parent": "Korpus"
+  },
+  "Auslassring": {
+   "pivot": [
+    0.32,
+    0.97,
+    -0.32
+   ],
+   "parent": "Korpus"
+  },
+  "Leuchte": {
+   "pivot": [
+    0.32,
+    1.1,
+    -0.32
+   ],
+   "parent": "Korpus"
+  },
+  "Antenne": {
+   "pivot": [
+    -0.38,
+    0.68,
+    -0.38
+   ],
+   "parent": "Korpus"
+  }
+ },
+ "anchors": {
+  "Auslass": {
+   "point": [
+    0.32,
+    1.1,
+    -0.32
+   ],
+   "parent": "Korpus"
+  }
+ },
+ "size": [
+  1.05,
+  1.228,
+  1.008
+ ],
+ "lo": [
+  -0.525,
+  0.0,
+  -0.504
+ ],
+ "hi": [
+  0.525,
+  1.228,
+  0.504
+ ],
+ "triangles": [
+  8008,
+  1824,
+  218
+ ],
+ "footprint": [
+  1.04,
+  1.04
+ ],
+ "height": 1.25,
+ "moving": [
+  {
+   "name": "Deckelklappe0",
+   "parent": "Korpus",
+   "pivot": [
+    -0.455,
+    0.622,
+    0.15
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 72,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    72
+   ],
+   "animation": "lid leaf opens while the robot unloads into the box",
+   "drive": "new MoveSpec(\"Deckelklappe0\", Move.Turn, Z, 72f, R.Work)"
+  },
+  {
+   "name": "Riegel0",
+   "parent": "Korpus",
+   "pivot": [
+    -0.22,
+    0.565,
+    0.476
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -80,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -80,
+    0.0
+   ],
+   "animation": "latch flips up before the leaf opens",
+   "drive": "new MoveSpec(\"Riegel0\", Move.Turn, Z, -80f, R.Work)"
+  },
+  {
+   "name": "Deckelklappe1",
+   "parent": "Korpus",
+   "pivot": [
+    0.455,
+    0.622,
+    0.15
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -72,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    -72,
+    0.0
+   ],
+   "animation": "lid leaf opens while the robot unloads into the box",
+   "drive": "new MoveSpec(\"Deckelklappe1\", Move.Turn, Z, -72f, R.Work)"
+  },
+  {
+   "name": "Riegel1",
+   "parent": "Korpus",
+   "pivot": [
+    0.22,
+    0.565,
+    0.476
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 80,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    80
+   ],
+   "animation": "latch flips up before the leaf opens",
+   "drive": "new MoveSpec(\"Riegel1\", Move.Turn, Z, 80f, R.Work)"
+  },
+  {
+   "name": "Luefter",
+   "parent": "Korpus",
+   "pivot": [
+    -0.5,
+    0.3,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 380,
+   "unit": "deg/s",
+   "signal": "power",
+   "rig_signal": "R.Power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cooling fan runs while the robot is placed",
+   "drive": "new MoveSpec(\"Luefter\", Move.Spin, X, 380f, R.Power)"
+  },
+  {
+   "name": "Fuellstand",
+   "parent": "Korpus",
+   "pivot": [
+    0.5,
+    0.12,
+    0
+   ],
+   "move": "Stretch",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 1,
+   "unit": "share",
+   "signal": "fill",
+   "rig_signal": "R.Fill",
+   "rest": 1.0,
+   "range": null,
+   "animation": "fill column: scale y = box fill 0..1, rest = full; the box code sets it (unit.BoxFill), not PartMotion",
+   "drive": "new MoveSpec(\"Fuellstand\", Move.Stretch /* new */, Y, 1f, R.Fill)"
+  },
+  {
+   "name": "Auslassring",
+   "parent": "Korpus",
+   "pivot": [
+    0.32,
+    0.97,
+    -0.32
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "outlet ring spins while a chain draws from the box",
+   "drive": "new MoveSpec(\"Auslassring\", Move.Spin, Y, 220f, R.Work)"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Korpus",
+   "pivot": [
+    -0.38,
+    0.68,
+    -0.38
+   ],
+   "move": "Sway",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 7,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -7,
+    7
+   ],
+   "animation": "whip antenna sways a little",
+   "drive": "new MoveSpec(\"Antenne\", Move.Sway, X, 7f, R.Always, rate: 0.5f)",
+   "rate": 0.5
+  }
+ ],
+ "device": {
+  "kind": "beam device (no grid building): placed by code, no level marks, no collider proxies",
+  "signals": {
+   "always": "R.Always",
+   "power": "R.Power",
+   "working": "R.Work",
+   "fill": "R.Fill",
+   "swing": "R.Reach"
+  },
+  "code_names": {
+   "Leuchte": "MiningRobotFleet.BuildBox/ShowBox (unit.BoxLamp tint)",
+   "Fuellstand": "MiningRobotFleet.ShowBox (unit.BoxFill: scale y)",
+   "Auslass": "MiningRobotFleet.OutletOf (0.32, OutletHeight, -0.32) x Scale",
+   "Korpus": "body (old primitive name)"
+  },
+  "replaces": "no FBX before: MiningRobotFleet.BuildBox primitives (Korpus, Band, Deckel, Auslass, Leuchte, Skala, Fuellstand/Saeule)"
+ },
+ "drive": [
+  "new MoveSpec(\"Deckelklappe0\", Move.Turn, Z, 72f, R.Work)",
+  "new MoveSpec(\"Riegel0\", Move.Turn, Z, -80f, R.Work)",
+  "new MoveSpec(\"Deckelklappe1\", Move.Turn, Z, -72f, R.Work)",
+  "new MoveSpec(\"Riegel1\", Move.Turn, Z, 80f, R.Work)",
+  "new MoveSpec(\"Luefter\", Move.Spin, X, 380f, R.Power)",
+  "new MoveSpec(\"Fuellstand\", Move.Stretch /* new */, Y, 1f, R.Fill)",
+  "new MoveSpec(\"Auslassring\", Move.Spin, Y, 220f, R.Work)",
+  "new MoveSpec(\"Antenne\", Move.Sway, X, 7f, R.Always, rate: 0.5f)"
+ ]
+}

@@ -62,6 +62,15 @@ namespace PlanetHarvest.Logistics
             new MoveSpec("Feld", Move.Spin, Y, 40, R.Always)
         };
 
+        /// <summary>Robot box: the lid opens and its latches swing while a chain draws, the fan runs. Its fill column is scaled by the fleet.</summary>
+        private static readonly MoveSpec[] Box =
+        {
+            new MoveSpec("Deckelklappe0", Move.Turn, Z, 72, R.Work, 3), new MoveSpec("Deckelklappe1", Move.Turn, Z, -72, R.Work, 3),
+            new MoveSpec("Riegel0", Move.Turn, Z, -80, R.Work, 6), new MoveSpec("Riegel1", Move.Turn, Z, 80, R.Work, 6),
+            new MoveSpec("Luefter", Move.Spin, X, 380, R.Power), new MoveSpec("Auslassring", Move.Spin, Y, 220, R.Work),
+            new MoveSpec("Antenne", Move.Sway, X, 7, R.Always, rate: .5f)
+        };
+
         /// <summary>Table of a beam device model, or null.</summary>
         public static MoveSpec[] Of(GameModel model)
         {
@@ -71,6 +80,7 @@ namespace PlanetHarvest.Logistics
                 case GameModel.BeamHopper: return Hopper;
                 case GameModel.HoverNode: return Node;
                 case GameModel.HoverHopper: return HoverHopper;
+                case GameModel.RobotBox: return Box;
                 default: return null;
             }
         }

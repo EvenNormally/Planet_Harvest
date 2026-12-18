@@ -51,7 +51,15 @@ namespace PlanetHarvest.Machines
             public Renderer BoxLamp;
             public RobotBoxSource Source;
             public int LampState = -1;
+            /// <summary>Blender box (#252): lower levels of detail of the lamp, its moving parts, and what they show.</summary>
+            public Renderer[] BoxLampLods = System.Array.Empty<Renderer>();
+            public PartMotion BoxMotion;
+            public bool BoxModel, BoxDraws;
         }
+
+        /// <summary>Box parts move only this close to the viewer (like the beam devices).</summary>
+        private const float BoxMotionRange = 60;
+        private readonly float[] boxSignals = new float[Buildings.BuildingRig.Count];
 
         private readonly List<Unit> units = new List<Unit>(8);
         private VoxelPlanet planet;
@@ -522,6 +530,7 @@ namespace PlanetHarvest.Machines
             }
             // Reservations follow the orders (host and guest), also down into a wider zone.
             for (int i = 0; i < units.Count; i++) Ledger.Track(units[i].Robot, units[i].Robot.Zone, units[i].Robot.Reserves);
+            MoveBoxes();
             if (Time.time < nextCheck) return;
             nextCheck = Time.time + CheckSeconds;
             if (!Replica)
@@ -611,7 +620,28 @@ namespace PlanetHarvest.Machines
             unit.BoxHit = null;
             unit.BoxFill = null;
             unit.BoxLamp = null;
+            unit.BoxLampLods = System.Array.Empty<Renderer>();
+            unit.BoxMotion = null;
+            unit.BoxModel = false;
             unit.LampState = -1;
+        }
+
+        /// <summary>Lid, latches and fan of the boxes near the viewer (no allocation).</summary>
+        private void MoveBoxes()
+        {
+            var view = Camera.main;
+            if (!view) return;
+            Vector3 eye = view.transform.position;
+            boxSignals[Buildings.BuildingRig.Always] = 1;
+            boxSignals[Buildings.BuildingRig.Power] = 1;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var unit = units[i];
+                if (unit.BoxMotion == null || !unit.Box) continue;
+                if ((unit.Box.position - eye).sqrMagnitude > BoxMotionRange * BoxMotionRange) continue;
+                boxSignals[Buildings.BuildingRig.Work] = unit.BoxDraws ? 1 : 0;
+                unit.BoxMotion.Step(Time.deltaTime, boxSignals);
+            }
         }
 
         private static readonly Color BoxBody = new Color(.2f, .26f, .29f), BoxBand = new Color(.98f, .6f, .16f),
@@ -625,6 +655,49 @@ namespace PlanetHarvest.Machines
             var root = new GameObject($"Kiste:{name}:{unit.Robot.Id}").transform;
             root.SetParent(transform, false);
             root.gameObject.layer = PhysicsLayers.Machine;
+            var model = models ? models.Spawn(GameModel.RobotBox, root, finish) : null;
+            if (model)
+            {
+                // Blender box at unit size: outlet, lamp and fill column sit where the primitive box had them.
+                model.localScale = Vector3.one * k;
+                var modelLamp = ModelLibrary.Find(model, "Leuchte")?.GetComponent<Renderer>();
+                var column = ModelLibrary.Find(model, "Fuellstand");
+                if (modelLamp && column)
+                {
+                    column.localScale = new Vector3(1, .001f, 1);
+                    unit.BoxLamp = modelLamp;
+                    unit.BoxLampLods = LodCopies(modelLamp);
+                    unit.BoxFill = column;
+                    unit.BoxModel = true;
+                    var table = BeamDeviceMotions.Of(GameModel.RobotBox);
+                    if (table != null) unit.BoxMotion = new PartMotion(model, table);
+                }
+                else Destroy(model.gameObject);
+            }
+            if (!unit.BoxModel) BuildPrimitiveBox(unit, root, k);
+            var hit = root.gameObject.AddComponent<BoxCollider>();
+            hit.center = new Vector3(0, .36f, 0) * k;
+            hit.size = new Vector3(1.04f, .72f, 1.04f) * k;
+            var marker = root.gameObject.AddComponent<BeamSourceMarker>();
+            marker.Device = BeamDevice.RobotBox;
+            marker.Id = link;
+            unit.Box = root;
+            unit.BoxHit = hit;
+            unit.LampState = -1;
+        }
+
+        /// <summary>Renderers of the lower levels of detail of a model part (its children Part__L1, Part__L2).</summary>
+        private static Renderer[] LodCopies(Renderer part)
+        {
+            var copies = new List<Renderer>(2);
+            foreach (Transform child in part.transform)
+                if (child.name.StartsWith(part.name + "__L", System.StringComparison.Ordinal) && child.TryGetComponent(out Renderer r)) copies.Add(r);
+            return copies.ToArray();
+        }
+
+        /// <summary>Box from primitives when the model is missing (tests without the library).</summary>
+        private void BuildPrimitiveBox(Unit unit, Transform root, float k)
+        {
             // Body, orange band, lid, outlet post with its lamp, and a gauge on the side that shows the fill level.
             FieldProps.Part(root, "Korpus", PrimitiveType.Cube, new Vector3(0, .3f, 0) * k, new Vector3(1f, .6f, 1f) * k, BoxBody, finish);
             FieldProps.Part(root, "Band", PrimitiveType.Cube, new Vector3(0, .48f, 0) * k, new Vector3(1.04f, .1f, 1.04f) * k, BoxBand, finish);
@@ -638,17 +711,8 @@ namespace PlanetHarvest.Machines
             gaugeRoot.localPosition = new Vector3(.53f, .05f, 0) * k;
             FieldProps.Part(gaugeRoot, "Säule", PrimitiveType.Cube, new Vector3(0, .5f, 0), new Vector3(.03f, 1, .1f) * k, BoxGauge, finish);
             gaugeRoot.localScale = new Vector3(1, .001f, 1);
-            var hit = root.gameObject.AddComponent<BoxCollider>();
-            hit.center = new Vector3(0, .36f, 0) * k;
-            hit.size = new Vector3(1.04f, .72f, 1.04f) * k;
-            var marker = root.gameObject.AddComponent<BeamSourceMarker>();
-            marker.Device = BeamDevice.RobotBox;
-            marker.Id = link;
-            unit.Box = root;
-            unit.BoxHit = hit;
             unit.BoxFill = gaugeRoot;
             unit.BoxLamp = lamp.GetComponent<Renderer>();
-            unit.LampState = -1;
         }
 
         /// <summary>Fill gauge and lamp: mint = a chain draws, amber = full and waiting, violet = holds material no chain draws.</summary>
@@ -657,13 +721,17 @@ namespace PlanetHarvest.Machines
             if (!unit.Box) return;
             var hopper = unit.Robot.Hopper;
             float fill = hopper.Capacity > 0 ? Mathf.Clamp01(hopper.Amount / (float)hopper.Capacity) : 0;
-            unit.BoxFill.localScale = new Vector3(1, Mathf.Max(.001f, fill * .5f * RobotBox.Scale(Spec.Class)), 1);
+            // The model's column is scaled with the model (its pivot at the foot); the primitive one in box units.
+            unit.BoxFill.localScale = new Vector3(1, Mathf.Max(.001f, unit.BoxModel ? fill : fill * .5f * RobotBox.Scale(Spec.Class)), 1);
             int state = undrawn != MaterialId.None ? 3 : unit.Robot.State == RobotState.Full ? 2 : hopper.Amount > 0 ? 1 : 0;
+            // The lid opens while a chain draws what the box holds.
+            unit.BoxDraws = drawing.Valid && hopper.Amount > 0 && undrawn == MaterialId.None;
             if (state == unit.LampState) return;
             unit.LampState = state;
             unit.BoxLamp.GetPropertyBlock(lampBlock);
             lampBlock.SetColor(TintId, state == 3 ? LampUndrawn : state == 2 ? LampFull : state == 1 ? LampDrawn : LampIdle);
             unit.BoxLamp.SetPropertyBlock(lampBlock);
+            for (int l = 0; l < unit.BoxLampLods.Length; l++) unit.BoxLampLods[l].SetPropertyBlock(lampBlock);
         }
 
         private void OnDestroy()
