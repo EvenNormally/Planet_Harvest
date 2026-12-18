@@ -82,6 +82,8 @@ namespace PlanetHarvest.Buildings
             public float RigTime;
             /// <summary>Moving parts of a logistics building (merger, sorter, drone stations), or null.</summary>
             public LogisticsRig Logistics;
+            /// <summary>Moving parts after a movement table (workshop and the other rebuilt models), or null.</summary>
+            public BuildingRig Moving;
             /// <summary>Content revision seen last and until when the building counts as working (logistics rigs).</summary>
             public int SeenContent = -1;
             public float WorkingUntil;
@@ -466,7 +468,7 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < views.Count; i++)
             {
                 var view = views[i];
-                if ((view.Rig == null && view.Logistics == null) || !view.Model) continue;
+                if ((view.Rig == null && view.Logistics == null && view.Moving == null) || !view.Model) continue;
                 float distance = (view.Model.position - eye).sqrMagnitude;
                 if (distance > PumpRig.ReducedDistance * PumpRig.ReducedDistance) { view.RigTime = 0; continue; }
                 view.RigTime += seconds;
@@ -476,6 +478,12 @@ namespace PlanetHarvest.Buildings
                 if (view.Logistics != null)
                 {
                     view.Logistics.Step(view.RigTime, LogisticsInput(view, building));
+                    view.RigTime = 0;
+                    continue;
+                }
+                if (view.Moving != null)
+                {
+                    view.Moving.Step(view.RigTime, MovingInput(view, building));
                     view.RigTime = 0;
                     continue;
                 }
@@ -557,6 +565,42 @@ namespace PlanetHarvest.Buildings
             }
             return input;
         }
+
+        /// <summary>
+        /// State a table-driven rig shows. Workshop: it works while one of its orders is being built; its door opens for
+        /// players in front of or behind it, its gate for players near it and while a vehicle waits in the bay.
+        /// </summary>
+        private BuildingRigInput MovingInput(View view, Building building)
+        {
+            var input = new BuildingRigInput { Powered = !building.Paused && building.Support != SupportState.Lost };
+            if (building.Content != null && building.Content.Capacity > 0)
+                input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
+            if (building.Kind != BuildingKind.Workshop) return input;
+            var bay = miner.Vehicles;
+            for (int i = 0; i < VehicleBay.Count; i++)
+            {
+                var kind = (VehicleKind)i;
+                if (bay.OrderWorkshop(kind) == building.Id && bay.OrderPlace(kind, out _, out _))
+                {
+                    input.Working = true;
+                    input.Progress = Mathf.Max(input.Progress, bay.OrderProgress(kind));
+                }
+                else if (bay.ParkedPosition(kind, out Vector3 parked) && WorkshopLayout.InBay(view.Model.InverseTransformPoint(parked)))
+                    input.AtGate = true;
+            }
+            for (int seat = 0; seat < Core.CrewRoster.MaxPlayers; seat++)
+            {
+                var player = bay.RiderTransform?.Invoke(seat);
+                if (!player) continue;
+                Vector3 at = view.Model.InverseTransformPoint(player.position);
+                input.AtDoor |= WorkshopLayout.NearDoor(at);
+                input.AtGate |= WorkshopLayout.NearGate(at);
+            }
+            return input;
+        }
+
+        /// <summary>Table-driven rig of building <paramref name="id"/>, or null (tests).</summary>
+        public BuildingRig MovingRigOf(int id) => ViewOf(id)?.Moving;
 
         /// <summary>Logistics rig of building <paramref name="id"/>, or null (tests).</summary>
         public LogisticsRig LogisticsRigOf(int id) => ViewOf(id)?.Logistics;
@@ -797,6 +841,7 @@ namespace PlanetHarvest.Buildings
             view.Lamp = (BuildingLamp)(-1);
             view.Rig = null;
             view.Logistics = null;
+            view.Moving = BuildingRig.Create(building.Kind, view.Model);
             view.SeenContent = -1;
             view.RigTime = 0;
             view.Emitter = building.Kind == BuildingKind.FloatPump ? Art.ModelLibrary.Find(view.Model, "Emitter") : null;

@@ -224,6 +224,8 @@ namespace PlanetHarvest.Vehicles
         private readonly VehicleSnapshot[] state = new VehicleSnapshot[Catalog.Length];
         private readonly Transform[] bodies = new Transform[Catalog.Length];
         private readonly Transform[][] spinners = new Transform[Catalog.Length][];
+        /// <summary>Movement tables of rebuilt models (null = the older spinning parts only).</summary>
+        private readonly VehicleRig[] rigs = new VehicleRig[Catalog.Length];
         /// <summary>Legs of walking vehicles (crawler "Bein0".."Bein5"), swung while it moves.</summary>
         private readonly Transform[][] walkers = new Transform[Catalog.Length][];
         private readonly Vector3[] lastBodyPosition = new Vector3[Catalog.Length];
@@ -1092,6 +1094,7 @@ namespace PlanetHarvest.Vehicles
                     }
                     spinners[i] = parts.ToArray();
                     walkers[i] = legs.ToArray();
+                    if (!spec.Heavy && root.childCount > 0) rigs[i] = VehicleRig.Create((VehicleKind)i, root, root.GetChild(0));
                     bodies[i] = root;
                     if (spec.Heavy) root.SetPositionAndRotation(state[i].position, state[i].rotation);
                 }
@@ -1215,8 +1218,10 @@ namespace PlanetHarvest.Vehicles
                     // The model hovers under the rider's feet (capsule centre 1.1 m above the ground).
                     body.SetPositionAndRotation(rider.position - rider.up * (1.05f - hover), rider.rotation);
                 }
-                else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * (.12f + hover), s.rotation);
-                if (spinners[i] != null)
+                else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
+                if (rigs[i] != null)
+                    rigs[i].Step(Time.deltaTime, body.up, s.rider >= 0, (float)Progression.Balancing.ProgressionBalance.WalkSpeed * SpeedFactor((VehicleKind)i), s.level);
+                else if (spinners[i] != null)
                     foreach (var part in spinners[i]) part.localRotation = Quaternion.Euler(0, Time.time * (s.rider >= 0 ? 360 : 60), 0);
             }
         }

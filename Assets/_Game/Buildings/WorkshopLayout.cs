@@ -92,6 +92,18 @@ namespace PlanetHarvest.Buildings
         /// <summary>Centre of the spawn volume (hall frame).</summary>
         public static Vector3 BayCentre => new Vector3((BayXMin + BayXMax) * .5f, GateHeight * .5f, (BayZMin + BayZMax) * .5f);
 
+        /// <summary>Distance at which the pedestrian door and the gate open for a player (metres).</summary>
+        public const float DoorReach = 3.2f, GateReach = 6;
+
+        /// <summary>A hall-frame point stands close enough to the pedestrian door that it opens.</summary>
+        public static bool NearDoor(Vector3 hall) =>
+            Mathf.Abs(hall.y) < 4 && new Vector2(hall.x - DoorX, hall.z - HallHalfDepth).sqrMagnitude < DoorReach * DoorReach;
+
+        /// <summary>A hall-frame point stands close enough to the gate opening that it opens (outside or in the bay).</summary>
+        public static bool NearGate(Vector3 hall) =>
+            Mathf.Abs(hall.y) < 4 && hall.x > -HallHalfWidth - GateReach && hall.x < -HallHalfWidth + GateReach &&
+            hall.z > GateZMin - 2 && hall.z < GateZMax + 2;
+
         /// <summary>Occupied cells of a hall at an address.</summary>
         public static RectInt HallRect(GridAddress address) => SurfaceGrid.Cells(address, HallCells);
 
