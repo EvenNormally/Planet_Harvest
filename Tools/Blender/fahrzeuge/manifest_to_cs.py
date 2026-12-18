@@ -12,7 +12,7 @@ import re
 import sys
 
 ALIASES = {"steering": "Steer", "sprint": "Boost", "boost": "Boost", "digging": "Dig", "working": "Work",
-           "flying": "Flying", "docked": "Docked", "loaded": "Loaded", "climb": "Climb"}
+           "swing": "Reach", "flying": "Flying", "docked": "Docked", "loaded": "Loaded", "climb": "Climb"}
 MOVES = {"spin": "Spin", "turn": "Turn", "slide": "Slide", "sway": "Sway", "bob": "Bob", "swell": "Swell"}
 
 
@@ -38,7 +38,9 @@ def axis(a):
 
 def rows(entry):
     out = []
-    for d in entry.get("drive") or []:
+    # Building manifests carry one movement per part directly on the entry (move, axis, amount, signal).
+    drives = entry.get("drive") if isinstance(entry.get("drive"), list) else [entry] if entry.get("move") else []
+    for d in drives:
         out.append((MOVES[d["move"].lower()], tuple(round(c, 4) for c in (d.get("axis") or entry["axis"])),
                     float(d["amount"]), signal(d["signal"]), float(d.get("ease", 4)), float(d.get("rate", .5)),
                     float(d.get("delay", 0)), bool(d.get("mirror", False))))
@@ -68,9 +70,11 @@ def main():
     prefix = argv[argv.index("--rig") + 1] if "--rig" in argv else "R"
     indent = " " * int(argv[argv.index("--indent") + 1]) if "--indent" in argv else " " * 12
     manifest = json.load(open(path, encoding="utf-8"))
-    moving = [m for m in manifest.get("moving", []) if m.get("drive")]
+    # Parts a hand-written rig moves (LogisticsRig, PumpRig) stay out of the table.
+    coded = set(manifest.get("logistics_rig") or []) | set(manifest.get("pump_rig") or [])
+    moving = [m for m in manifest.get("moving", []) if (m.get("drive") or m.get("move")) and m["name"] not in coded]
     # Device manifests carry their rows as finished C# lines: pass them through.
-    if moving and all(isinstance(m["drive"], str) for m in moving):
+    if moving and all(isinstance(m.get("drive"), str) for m in moving):
         print((",\n").join(indent + m["drive"] for m in moving))
         return
     groups, order = {}, []

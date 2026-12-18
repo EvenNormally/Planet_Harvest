@@ -52,6 +52,10 @@ namespace PlanetHarvest.Tests
         /// <summary>Every rebuilt type: table parts exist and rest unrotated, upgrades exist, three levels of detail.</summary>
         [TestCase(VehicleKind.HoverHauler, "Assets/_Game/Art/Models/Vehicles/HoverHauler.fbx", 45)]
         [TestCase(VehicleKind.DriftCollector, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_DriftCollector.fbx", 35)]
+        [TestCase(VehicleKind.GiantDrill, "Assets/_Game/Art/Models/Vehicles/DrillTank.fbx", 50)]
+        [TestCase(VehicleKind.BucketWheel, "Assets/_Game/Art/Models/Machines/BucketWheelDrill.fbx", 40)]
+        [TestCase(VehicleKind.CrystalCrawler, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_CrystalCrawler.fbx", 50)]
+        [TestCase(VehicleKind.Leviathan, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_Leviathan.fbx", 45)]
         public void EveryRebuiltModelHasThePartsOfItsTable(VehicleKind kind, string path, int moving)
         {
             var holder = new GameObject("Karosse " + kind);
@@ -76,15 +80,22 @@ namespace PlanetHarvest.Tests
                 var levels = other.GetComponent<LODGroup>();
                 Assert.IsNotNull(levels, "three levels of detail");
                 Assert.AreEqual(3, levels.lodCount);
-                // Parked, then driven: no part leaves the model by more than a few metres (a wrong axis or amount would).
+                // Parked, then driven (and digging): no part leaves its place by more than a few metres or a third of its
+                // distance from the centre, as a wrong axis or amount would.
+                var renderers = other.GetComponentsInChildren<Renderer>();
+                var rest = new Vector3[renderers.Length];
+                for (int r = 0; r < renderers.Length; r++) rest[r] = other.InverseTransformPoint(renderers[r].bounds.center);
                 for (int i = 0; i < 40; i++) rig.Step(.05f, Vector3.up, false, 10, 4);
                 for (int i = 0; i < 40; i++)
                 {
                     holder.transform.position += Vector3.forward * .5f;
-                    rig.Step(.05f, Vector3.up, true, 10, 4);
+                    rig.Step(.05f, Vector3.up, true, 10, 4, i % 2 == 0);
                 }
-                foreach (var renderer in other.GetComponentsInChildren<Renderer>())
-                    Assert.Less(Vector3.Distance(renderer.bounds.center, other.position), 8, renderer.name + " stays with the vehicle");
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    float drift = Vector3.Distance(other.InverseTransformPoint(renderers[r].bounds.center), rest[r]);
+                    Assert.Less(drift, Mathf.Max(3, rest[r].magnitude * .35f), renderers[r].name + " stays with the vehicle");
+                }
             }
             finally
             {

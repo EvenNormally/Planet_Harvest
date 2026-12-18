@@ -67,7 +67,7 @@ namespace PlanetHarvest.Drones
             public int Hangar = -1, Slot = -1;
             public Vector3 Local;
             public Vector3 Forward = Vector3.forward;
-            public bool Placed, Visible, BeamOn;
+            public bool Placed, Visible, BeamOn, Docked;
         }
 
         private readonly List<Shown> shown = new List<Shown>(MaxShown);
@@ -586,6 +586,7 @@ namespace PlanetHarvest.Drones
                 item.Root.gameObject.SetActive(visible);
                 item.Rig?.Reset();
             }
+            item.Docked = state == DroneState.Idle;
             if (!visible) return;
             Vector3 up = DroneFlight.Up(item.Local);
             Vector3 heading = Vector3.ProjectOnPlane(aim - item.Local, up);
@@ -626,6 +627,23 @@ namespace PlanetHarvest.Drones
             }
             item.Beam.SetPositionAndRotation(position + span * .5f, Quaternion.LookRotation(span / length, worldForward));
             item.Beam.localScale = new Vector3(.12f, .12f, length);
+        }
+
+        /// <summary>
+        /// Traffic at hangar <paramref name="hangarId"/> for its model: a drone of it is in the air within
+        /// <paramref name="radius"/> of <paramref name="world"/> (launching or landing), or waits docked above it. Host and
+        /// guest read the same shown drones. No allocation.
+        /// </summary>
+        public void HangarTraffic(int hangarId, Vector3 world, float radius, out bool near, out bool docked)
+        {
+            near = docked = false;
+            for (int i = 0; i < shown.Count; i++)
+            {
+                var item = shown[i];
+                if (!item.Visible || item.Hangar != hangarId) continue;
+                if (item.Docked) docked = true;
+                else if ((item.Root.position - world).sqrMagnitude < radius * radius) near = true;
+            }
         }
 
         private Shown Pooled(int index, int hangar, int slot)

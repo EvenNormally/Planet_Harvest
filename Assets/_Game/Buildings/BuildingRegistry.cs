@@ -475,15 +475,16 @@ namespace PlanetHarvest.Buildings
                 if (distance > PumpRig.FullDistance * PumpRig.FullDistance && (frame + view.Id) % 3 != 0) continue;
                 var building = Ledger.Find(view.Id);
                 if (building == null) continue;
+                // A movement table adds its parts on top of the pump or logistics rig of the same building.
+                if (view.Moving != null) view.Moving.Step(view.RigTime, MovingInput(view, building, ref hubEffort));
                 if (view.Logistics != null)
                 {
                     view.Logistics.Step(view.RigTime, LogisticsInput(view, building));
                     view.RigTime = 0;
                     continue;
                 }
-                if (view.Moving != null)
+                if (view.Rig == null)
                 {
-                    view.Moving.Step(view.RigTime, MovingInput(view, building));
                     view.RigTime = 0;
                     continue;
                 }
@@ -493,11 +494,7 @@ namespace PlanetHarvest.Buildings
                 if (building.Kind == BuildingKind.PumpHub)
                 {
                     // The hub turns as hard as the busiest pump it drives.
-                    if (hubEffort < 0)
-                    {
-                        hubEffort = 0;
-                        for (int n = 0; n < pumps.Count; n++) hubEffort = Mathf.Max(hubEffort, pumps[n].Effort);
-                    }
+                    if (hubEffort < 0) hubEffort = HubEffort();
                     input.Effort = building.Paused || building.Support == SupportState.Lost ? 0 : hubEffort;
                     input.Speed = PumpHubRules.Factor(building.Level);
                 }
@@ -570,12 +567,50 @@ namespace PlanetHarvest.Buildings
         /// State a table-driven rig shows. Workshop: it works while one of its orders is being built; its door opens for
         /// players in front of or behind it, its gate for players near it and while a vehicle waits in the bay.
         /// </summary>
-        private BuildingRigInput MovingInput(View view, Building building)
+        private BuildingRigInput MovingInput(View view, Building building, ref float hubEffort)
         {
             var input = new BuildingRigInput { Powered = !building.Paused && building.Support != SupportState.Lost };
-            if (building.Content != null && building.Content.Capacity > 0)
-                input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
-            if (building.Kind != BuildingKind.Workshop) return input;
+            if (building.Content != null)
+            {
+                // Every store works while its content changes (replicated, so guests see the same).
+                if (building.Content.Revision != view.SeenContent)
+                {
+                    if (view.SeenContent >= 0) view.WorkingUntil = Time.time + 1.2f;
+                    view.SeenContent = building.Content.Revision;
+                }
+                if (building.Content.Capacity > 0) input.Fill = (float)((double)building.Content.Amount / building.Content.Capacity);
+            }
+            input.Working = input.Powered && Time.time < view.WorkingUntil;
+            if (building.Kind == BuildingKind.PumpHub)
+            {
+                if (hubEffort < 0) hubEffort = HubEffort();
+                input.Working |= input.Powered && hubEffort > .05f;
+            }
+            else if (PumpRules.IsPump(building.Kind))
+            {
+                var slot = SlotOf(building.Id);
+                input.Working |= input.Powered && slot != null && slot.Effort > .05f;
+            }
+            if (building.Kind != BuildingKind.Workshop)
+            {
+                // Doors and hatches open for a player close to the building.
+                Vector2 size = BuildingModels.Size(building.Kind);
+                float reach = Mathf.Max(size.x, size.y) * .5f + 3;
+                var riders = miner.Vehicles.RiderTransform;
+                for (int seat = 0; seat < Core.CrewRoster.MaxPlayers && riders != null; seat++)
+                {
+                    var player = riders(seat);
+                    if (player && (player.position - view.Model.position).sqrMagnitude < reach * reach) input.AtDoor = true;
+                }
+                if (building.Kind == BuildingKind.Hangar && miner.Drones)
+                {
+                    // Roof open and lift up while a drone launches or lands; clamps and fuel arms hold a docked one.
+                    miner.Drones.HangarTraffic(building.Id, view.Model.position, 16, out bool near, out bool docked);
+                    input.AtGate = near || docked;
+                    input.Working = input.Powered && docked;
+                }
+                return input;
+            }
             var bay = miner.Vehicles;
             for (int i = 0; i < VehicleBay.Count; i++)
             {
@@ -597,6 +632,14 @@ namespace PlanetHarvest.Buildings
                 input.AtGate |= WorkshopLayout.NearGate(at);
             }
             return input;
+        }
+
+        /// <summary>Effort (0..1) of the busiest pump: the pump hub turns as hard as that.</summary>
+        private float HubEffort()
+        {
+            float effort = 0;
+            for (int n = 0; n < pumps.Count; n++) effort = Mathf.Max(effort, pumps[n].Effort);
+            return effort;
         }
 
         /// <summary>Table-driven rig of building <paramref name="id"/>, or null (tests).</summary>

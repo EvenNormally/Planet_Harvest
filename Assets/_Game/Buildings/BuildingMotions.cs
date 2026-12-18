@@ -39,7 +39,50 @@ namespace PlanetHarvest.Buildings
             new MoveSpec("Antenne", Move.Turn, Y, 70, R.Reach, 1), new MoveSpec("Antennenschuessel", Move.Turn, X, 14, R.Reach, 1)
         };
 
+        private static readonly MoveSpec[] Hangar =
+        {
+            new MoveSpec("Tuer_L", Move.Slide, X, -.6f, R.Door, 6), new MoveSpec("Tuer_R", Move.Slide, X, .6f, R.Door, 6),
+            new MoveSpec("Ladespule0", Move.Spin, X, -45, R.Power, 1), new MoveSpec("Ladespule1", Move.Spin, X, 45, R.Power, 1),
+            new MoveSpec("Luefter0", Move.Spin, Z, 300, R.Power, 1),
+            // Drone traffic: the roof leaves slide open first, then the lift raises the pad into the opening.
+            new MoveSpec("LukeL*", Move.Slide, X, -.85f, R.Gate, 3), new MoveSpec("LukeR*", Move.Slide, X, .85f, R.Gate, 3),
+            new MoveSpec("Hebebuehne", Move.Slide, Y, 1.88f, R.Gate, 1.2f), new MoveSpec("Rundumleuchte", Move.Spin, Y, 200, R.Gate, 3),
+            // A docked drone: clamps close, the fuel arms swing over and push their nozzles out.
+            new MoveSpec("Klammer0", Move.Turn, new Vector3(.7071f, 0, .7071f), -65, R.Work, 3),
+            new MoveSpec("Klammer1", Move.Turn, new Vector3(.7071f, 0, -.7071f), -65, R.Work, 3),
+            new MoveSpec("Klammer2", Move.Turn, new Vector3(-.7071f, 0, -.7071f), -65, R.Work, 3),
+            new MoveSpec("Klammer3", Move.Turn, new Vector3(-.7071f, 0, .7071f), -65, R.Work, 3),
+            new MoveSpec("Tankarm*", Move.Turn, Y, 45, R.Work, 2),
+            new MoveSpec("Tankduese0", Move.Slide, X, .34f, R.Work, 2), new MoveSpec("Tankduese1", Move.Slide, X, -.34f, R.Work, 2),
+            new MoveSpec("Radar", Move.Spin, Y, 60, R.Always), new MoveSpec("Anemometer", Move.Spin, Y, 240, R.Always),
+            new MoveSpec("Windfahne", Move.Sway, Y, 35, R.Always, rate: .07f)
+        };
+
+        private static readonly MoveSpec[] Buffer =
+        {
+            // Two telescoping gauges and the dial needle show the fill.
+            new MoveSpec("Pegel0_*", Move.Slide, Y, .55f, R.Fill, 3), new MoveSpec("Pegel1_*", Move.Slide, Y, .55f, R.Fill, 3),
+            new MoveSpec("Zeiger", Move.Turn, new Vector3(.2588f, 0, .9659f), -240, R.Fill, 3),
+            new MoveSpec("Strahlring", Move.Spin, Y, 40, R.Power, 1),
+            new MoveSpec("Luefter0", Move.Spin, Y, -280, R.Power, 1), new MoveSpec("Luefter1", Move.Spin, Y, 280, R.Power, 1),
+            // Material moving in or out: gate, cellular wheel, agitator, rams, beacon and vibrator.
+            new MoveSpec("Auslassschieber", Move.Slide, Y, .5f, R.Work, 3), new MoveSpec("Zellenrad", Move.Spin, Z, 120, R.Work, 1),
+            new MoveSpec("Einlassrotor", Move.Spin, Y, 90, R.Work, 1), new MoveSpec("Presse*", Move.Slide, Y, -.22f, R.Work, 2),
+            new MoveSpec("Warnleuchte", Move.Spin, Y, 220, R.Work, 2),
+            new MoveSpec("Ruettler", Move.Spin, new Vector3(.7071f, 0, -.7071f), 360, R.Work, 1),
+            new MoveSpec("Wartungsluke", Move.Turn, Y, -100, R.Door, 3)
+        };
+
         /// <summary>Table of a kind, or null while its model has no movements of its own.</summary>
-        public static MoveSpec[] Of(BuildingKind kind) => kind == BuildingKind.Workshop ? Workshop : null;
+        public static MoveSpec[] Of(BuildingKind kind)
+        {
+            switch (kind)
+            {
+                case BuildingKind.Workshop: return Workshop;
+                case BuildingKind.Hangar: return Hangar;
+                case BuildingKind.Buffer: return Buffer;
+                default: return null;
+            }
+        }
     }
 }
