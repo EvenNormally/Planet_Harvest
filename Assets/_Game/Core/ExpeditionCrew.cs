@@ -930,7 +930,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         private void SaveAutomatically()
         {
-            if (AutosaveBlockedByTests) return;
+            if (AutosaveBlockedByTests || TestGround.Active) return;
             Save(string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride);
         }
 
@@ -957,6 +957,7 @@ namespace PlanetHarvest.Core
         public void Save(string path)
         {
             if (IsGuest) { Status = "crew.hostSaves"; return; }
+            if (RefusedOnTestGround("crew.saveFailed", "testground.noSave")) return;
             try
             {
                 var state = Capture(true);
@@ -969,6 +970,20 @@ namespace PlanetHarvest.Core
                 Autosave.Restart();
             }
             catch (Exception e) { SetFailure("crew.saveFailed", e, LoadErrorText.Context.Save); }
+        }
+
+        /// <summary>
+        /// The test ground (<see cref="TestGround"/>) never writes or reads a save: the player's saves stay untouched. The
+        /// refusal shows like a failed save or load with a localized reason.
+        /// </summary>
+        private bool RefusedOnTestGround(string key, string reason)
+        {
+            if (!TestGround.Active) return false;
+            status = key;
+            statusArgument = null;
+            statusReason = reason;
+            if (miner) miner.Notify(UI.Localization.Text(reason));
+            return true;
         }
 
         private static void AddPendingSticks(MinerSnapshot saved, HarvestInventory pack)
@@ -985,6 +1000,7 @@ namespace PlanetHarvest.Core
         public void Load(string path)
         {
             if (IsGuest) { Status = "crew.hostLoads"; return; }
+            if (RefusedOnTestGround("crew.loadFailed", "testground.noLoad")) return;
             try
             {
                 var state = ExpeditionSnapshot.Read(path);

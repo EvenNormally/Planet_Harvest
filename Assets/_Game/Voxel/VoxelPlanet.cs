@@ -20,9 +20,11 @@ namespace PlanetHarvest.Voxel
         /// World identity for saves and the network. Baked worlds use their base version (hash of the shipped data);
         /// procedural ones the generator version and settings as before.
         /// </summary>
-        public string WorldKey => worldKey ??= Earth != null && Earth.Baked != null
+        public string WorldKey => worldKey ??= (Earth != null && Earth.Baked != null
             ? earthSettings.PlanetId + "/base/" + Earth.Baked.BaseVersion
-            : earthSettings.PlanetId + "/" + EarthPlanetField.GeneratorVersion + "/" + JsonUtility.ToJson(earthSettings);
+            : earthSettings.PlanetId + "/" + EarthPlanetField.GeneratorVersion + "/" + JsonUtility.ToJson(earthSettings))
+            // The ore layout is computed, not baked: its version is part of the key (#257).
+            + Planets.OreDistribution.KeySuffix;
         private readonly HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
         private readonly List<Vector3Int> rebuildBatch = new List<Vector3Int>();
         public event System.Action<Vector3Int> CellRestored;

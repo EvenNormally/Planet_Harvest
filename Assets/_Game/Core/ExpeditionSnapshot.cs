@@ -667,6 +667,9 @@ namespace PlanetHarvest.Core
             var robots = rules.Robots;
             if (world != moon.WorldKey && IsPrototypeWorld(world) && !IsPrototypeWorld(moon.WorldKey))
                 throw new LocalizedException("save.prototypeWorld", "Spielstand der Prototyp-Welt.");
+            // Same planet, older ore layout (#257): the untouched cells would hold other materials than when it was saved.
+            if (Planets.OreDistribution.OnlyOresDiffer(world, moon.WorldKey))
+                throw new LocalizedException("save.oreLayout", "Spielstand mit älterer Erzverteilung.");
             // Saves of another (older) base world keep their file; the menu shows why they do not load.
             if (world != null && world != moon.WorldKey && moon.Earth != null && moon.Earth.Baked != null)
                 throw new LocalizedException("save.otherBase", "Spielstand einer anderen Planetenbasis.");

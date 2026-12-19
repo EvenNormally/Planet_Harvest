@@ -26,7 +26,7 @@ namespace PlanetHarvest.Core
         public static readonly string[] Keys =
         {
             "save.invalid", "save.missing", "save.unreadable", "save.writeFailed", "save.unknown",
-            "save.newer", "save.mismatch", "save.otherBase", "save.prototypeWorld", "net.invalid", "net.failed",
+            "save.newer", "save.mismatch", "save.otherBase", "save.oreLayout", "save.prototypeWorld", "net.invalid", "net.failed",
         };
 
         public static string KeyFor(Exception error, Context context)

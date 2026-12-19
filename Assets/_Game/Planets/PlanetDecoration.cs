@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PlanetHarvest.Art;
+using PlanetHarvest.Mining;
 using PlanetHarvest.Voxel;
 using UnityEngine;
 
@@ -25,12 +26,14 @@ namespace PlanetHarvest.Planets
             public readonly bool Shadows, Walkable;
             /// <summary>Metres the pivot sinks below the contact point (bigger for wide pieces on curved ground).</summary>
             public readonly float Sink;
+            /// <summary>Ore sign (#257): the prop glows in the colour of the ore that lies below it; None for scenery.</summary>
+            public readonly MaterialId Ore;
 
             public Entry(PropModel model, int attempts, float min, float max, Biome biome, bool shadows = true,
-                float sink = .06f, bool walkable = false)
+                float sink = .06f, bool walkable = false, MaterialId ore = MaterialId.None)
             {
                 Model = model; Attempts = attempts; MinScale = min; MaxScale = max; Biome = biome;
-                Shadows = shadows; Sink = sink; Walkable = walkable;
+                Shadows = shadows; Sink = sink; Walkable = walkable; Ore = ore;
             }
         }
 
@@ -272,6 +275,7 @@ namespace PlanetHarvest.Planets
                 }
             }
             ScatterSeabed(moon, models, builtUp, area);
+            ScatterOreSigns(moon, models, reserved, area);
             ScatterCave(moon, models);
             ScatterUnderground(moon, models);
             PlaceCaveEntrances(moon, models, reserved);
@@ -465,7 +469,8 @@ namespace PlanetHarvest.Planets
             prop.transform.SetParent(Sector(transform.InverseTransformPoint(point)), false);
             prop.GetComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = prop.GetComponent<MeshRenderer>();
-            if (mesh.subMeshCount > 1) renderer.sharedMaterials = lit;
+            if (entry.Ore != MaterialId.None) renderer.sharedMaterials = OreFinish(entry.Ore, mesh.subMeshCount);
+            else if (mesh.subMeshCount > 1) renderer.sharedMaterials = lit;
             else renderer.sharedMaterial = finish;
             // Small props do not need to cast shadows; trees, mushrooms and rocks do.
             renderer.shadowCastingMode = entry.Shadows
@@ -733,6 +738,104 @@ namespace PlanetHarvest.Planets
         {
             if (planet) { planet.CellMined -= Hide; planet.CellRestored -= Show; }
             if (finish) Destroy(finish);
+            foreach (var pair in oreFinish) if (pair.Value != null && pair.Value.Length > 0 && pair.Value[0]) Destroy(pair.Value[0]);
+        }
+
+        // ------------------------------------------------------------------ ore signs (#257)
+
+        /// <summary>Attempts per authored planet area, and the deepest ore a sign points to (metres below the surface).</summary>
+        public const int OreSignAttempts = 300;
+        public const float OreSignDepth = 8, OreSignStep = 1.5f;
+        private const int OreSignSalt = 104729;
+
+        /// <summary>Planned or placed ore signs (planet-local ground point, the ore below, its depth); deterministic.</summary>
+        private readonly List<(Vector3 point, MaterialId ore, float depth)> oreSigns = new List<(Vector3, MaterialId, float)>();
+        private readonly Dictionary<MaterialId, Material[]> oreFinish = new Dictionary<MaterialId, Material[]>();
+
+        public int OreSignCount => oreSigns.Count;
+
+        /// <summary>One planned ore sign: planet-local ground point, the ore below and its depth (tests, developer tools).</summary>
+        public (Vector3 point, MaterialId ore, float depth) OreSign(int index) => oreSigns[index];
+
+        /// <summary>
+        /// The first ore within <see cref="OreSignDepth"/> straight below a surface direction (original terrain), or None.
+        /// Shared by the scatter and the tests, so a sign never stands on barren ground.
+        /// </summary>
+        public static MaterialId OreBelow(EarthPlanetField field, Vector3 normal, out float depth)
+        {
+            float top = field.SurfaceRadius(normal);
+            for (depth = 2.5f; depth <= OreSignDepth; depth += OreSignStep)
+            {
+                var material = field.MaterialAt(normal * (top - depth));
+                if (Progression.OreBearing.IsOre(material)) return material;
+            }
+            depth = 0;
+            return MaterialId.None;
+        }
+
+        /// <summary>
+        /// Glowing rock piles in the ore's colour where a deposit lies close below (the in-world hint how to find ore):
+        /// the sign stands on a terrain cell and disappears like any prop when the player digs it away.
+        /// </summary>
+        private void ScatterOreSigns(VoxelPlanet moon, ModelLibrary models, System.Func<Vector3, bool> reserved, float area)
+        {
+            var field = moon.Earth;
+            var mesh = models.PropMesh(PropModel.RockCluster) ?? models.PropMesh(PropModel.Rock);
+            if (!mesh || field == null) return;
+            int attempts = Mathf.RoundToInt(OreSignAttempts * area);
+            for (int i = 0; i < attempts; i++)
+            {
+                float y = 1 - 2 * (i + Hash(i, OreSignSalt, 1)) / attempts;
+                float ring = Mathf.Sqrt(Mathf.Max(0, 1 - y * y));
+                float angle = i * 2.399963f + Hash(i, OreSignSalt, 2) * 6.2832f;
+                var normal = new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)).normalized;
+                Vector3 surface = normal * field.SurfaceRadius(normal);
+                // No signs under water (sea floor, lakes): nobody would see them there.
+                int water = field.WaterBodyAt(normal);
+                if (reserved(surface) || (water >= 0 && surface.magnitude < field.LevelOf(water))) continue;
+                var ore = OreBelow(field, normal, out float depth);
+                if (ore == MaterialId.None) continue;
+                if (!Ground(moon, normal, out var point, out var groundNormal, out var cell)
+                    || Vector3.Dot(groundNormal, transform.TransformDirection(normal)) < .78f) continue;
+                var entry = new Entry(PropModel.RockCluster, 1, .55f, .8f, Biome.Any, false, .1f, false, ore);
+                Place(entry, mesh, cell, point, groundNormal, i, OreSignSalt);
+                oreSigns.Add((transform.InverseTransformPoint(point), ore, depth));
+            }
+        }
+
+        /// <summary>
+        /// The nearest ore sign within <paramref name="range"/> metres of a planet-local point whose ground is still
+        /// there; false if none. Allocation-free linear scan (a few hundred signs, called twice a second).
+        /// </summary>
+        public bool NearestOreSign(Vector3 local, float range, out MaterialId ore, out float depth)
+        {
+            ore = MaterialId.None;
+            depth = 0;
+            float best = range * range;
+            for (int i = 0; i < oreSigns.Count; i++)
+            {
+                var sign = oreSigns[i];
+                float d = (sign.point - local).sqrMagnitude;
+                if (d >= best) continue;
+                if (planet != null && !planet.Data.IsSolid(Vector3Int.FloorToInt(sign.point - sign.point.normalized * .5f))) continue;
+                best = d;
+                ore = sign.ore;
+                depth = sign.depth;
+            }
+            return ore != MaterialId.None;
+        }
+
+        private Material[] OreFinish(MaterialId ore, int slots)
+        {
+            if (!oreFinish.TryGetValue(ore, out var set))
+            {
+                var material = new Material(Resources.Load<Shader>("FieldFinish")) { name = "Erzfindling " + ore, enableInstancing = true };
+                material.SetColor("_Tint", (Color)UI.IconKit.MaterialColor(ore));
+                material.SetFloat("_Glow", 1.4f);
+                // One mesh (the rock cluster) for every sign: the slot count is the same for all of them.
+                oreFinish[ore] = set = slots > 1 ? new[] { material, material } : new[] { material };
+            }
+            return set;
         }
 
         private static float Hash(int i, int salt, int channel)

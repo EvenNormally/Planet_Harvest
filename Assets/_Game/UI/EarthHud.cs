@@ -170,6 +170,7 @@ namespace PlanetHarvest.UI
                 seenMessage = mining.MessageTime;
                 if (!string.IsNullOrEmpty(mining.BuildMessage)) toaster.Show(mining.BuildMessage, false);
             }
+            WatchProspecting();
             if (UnityEngine.InputSystem.Keyboard.current?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
             sampleTime += Time.unscaledDeltaTime;
             measuredFrames++;
@@ -329,6 +330,57 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < compassMarks.Length; i++) compassMarks[i].text = Localization.Text("compass." + i);
         }
 
+        // ---------------------------------------------------------------- prospecting toasts (#257)
+        private float nextProspect;
+        private int seenBiomes, seenSigns;
+        private Planets.Stratum deepestLayer;
+        private bool prospectPrimed;
+        /// <summary>Distance (m) at which a glowing ore sign explains itself.</summary>
+        public const float OreSignReach = 6;
+
+        /// <summary>
+        /// Twice a second on the planet: a new biome names its rich ores, a deeper layer what it holds, the first ore sign
+        /// of each ore what lies below it. Once per session each; the start biome and layer stay silent.
+        /// </summary>
+        private void WatchProspecting()
+        {
+            if (Time.unscaledTime < nextProspect || !mining || mining.Location != Station.CrewLocation.Planet
+                || mining.Menu != FieldMenu.Closed) return;
+            nextProspect = Time.unscaledTime + .5f;
+            var planet = mining.Planet;
+            var field = planet ? planet.Earth : null;
+            if (field == null) return;
+            Vector3 local = planet.transform.InverseTransformPoint(mining.transform.position);
+            var biome = field.BiomeAt(local);
+            var layer = field.Strata.Classify(field.Depth(local), local.magnitude);
+            if (!prospectPrimed)
+            {
+                prospectPrimed = true;
+                seenBiomes |= 1 << (int)biome;
+                deepestLayer = layer;
+                return;
+            }
+            if ((seenBiomes & (1 << (int)biome)) == 0)
+            {
+                seenBiomes |= 1 << (int)biome;
+                toaster.Show(Progression.OreGuide.BiomeLine(biome), false);
+                return;
+            }
+            if (layer > deepestLayer && layer <= Planets.Stratum.CoreShell)
+            {
+                deepestLayer = layer;
+                string line = Progression.OreGuide.LayerLine(layer);
+                if (line != null) { toaster.Show(line, false); return; }
+            }
+            var decoration = mining.Landscape ? mining.Landscape.Decoration : null;
+            if (decoration && decoration.NearestOreSign(local, OreSignReach, out var ore, out float depth)
+                && (seenSigns & (1 << (int)ore)) == 0)
+            {
+                seenSigns |= 1 << (int)ore;
+                toaster.Show(Progression.OreGuide.SignLine(ore, depth), false);
+            }
+        }
+
         private void LateUpdate()
         {
             if (mining?.Elevator == null) return;
@@ -360,7 +412,8 @@ namespace PlanetHarvest.UI
             orbit.text = Localization.Format("hud.orbit", planet.OrbitFraction * 100);
             string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
-                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper, mining.FirstBuildingWaits));
+                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper, mining.FirstBuildingWaits,
+                Progression.OreGuide.Prospect(cargo, pack)));
             tipPanel.gameObject.SetActive(step != null);
             if (step != null && step != tip.text) ShowTip(step);
             ores.Refresh(cargo, pack);
