@@ -34,14 +34,14 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>Robot unloading: takes what fits of every program material of <paramref name="source"/>. Returns the moved volume.</summary>
-        public static long Feed(HarvestInventory content, FreightProgram program, HarvestInventory source)
+        public static long Feed(HarvestInventory content, FreightProgram program, HarvestInventory source, long limit = long.MaxValue)
         {
             if (content == null || source == null || source.Amount == 0) return 0;
             long moved = 0;
-            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            for (int m = 1; m < HarvestInventory.MaterialSlots && moved < limit; m++)
             {
                 var material = (MaterialId)m;
-                if (source.AmountOf(material) > 0 && Takes(program, material)) moved += source.TransferTo(content, material);
+                if (source.AmountOf(material) > 0 && Takes(program, material)) moved += source.TransferTo(content, material, limit - moved);
             }
             return moved;
         }

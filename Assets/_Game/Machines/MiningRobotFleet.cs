@@ -156,20 +156,23 @@ namespace PlanetHarvest.Machines
             side == robot.Zone.Side ? robot.Zone : Grid.ZoneIn(robot.Zone.Band, robot.Stand, side), depth, filter);
 
         /// <summary>Planet-local ground point beside a zone where a robot standing at <paramref name="stand"/> gets its box.</summary>
-        public Vector3 BoxPoint(in RobotZone zone, Vector3 stand)
+        public Vector3 BoxPoint(in RobotZone zone, Vector3 stand, object owner = null)
         {
-            // Beyond the edge the stand is nearest to, so the box stands on the side the player came from.
-            Vector3 best = default;
-            float nearest = float.MaxValue;
+            // Beyond the edge the stand is nearest to, so the box stands on the side the player came from; never in the
+            // zone of another robot, which would dig the ground away under it (unless every edge lies in one).
+            Vector3 best = default, fallback = default;
+            float nearest = float.MaxValue, nearestAny = float.MaxValue;
             for (int i = 0; i < 4; i++)
             {
                 float out1 = i % 2 == 0 ? -.12f : 1.12f;
                 Vector3 direction = i < 2 ? Grid.Direction(in zone, out1, .5f) : Grid.Direction(in zone, .5f, out1);
                 float angle = Vector3.Angle(direction, stand);
-                if (angle >= nearest) continue;
+                if (angle < nearestAny) { nearestAny = angle; fallback = direction; }
+                if (angle >= nearest || InForeignZone(direction * stand.magnitude, owner)) continue;
                 nearest = angle;
                 best = direction;
             }
+            if (nearest == float.MaxValue) best = fallback;
             return placement.Surface(best, out Vector3 point, out _)
                 ? planet.transform.InverseTransformPoint(point) : best * stand.magnitude;
         }
@@ -179,8 +182,17 @@ namespace PlanetHarvest.Machines
         {
             if ((uint)index >= (uint)units.Count || !units[index].Robot.Placed) return "place.blocked";
             var robot = units[index].Robot;
-            float distance = Grid.Distance(robot.Zone, planet.transform.InverseTransformPoint(world));
-            return RobotBox.PlaceProblem(distance, distance < .5f);
+            Vector3 local = planet.transform.InverseTransformPoint(world);
+            float distance = Grid.Distance(robot.Zone, local);
+            return RobotBox.PlaceProblem(distance, distance < .5f || InForeignZone(local, robot));
+        }
+
+        /// <summary>True for a planet-local point in (or within half a metre of) a zone another robot holds.</summary>
+        private bool InForeignZone(Vector3 local, object owner)
+        {
+            for (int i = 0; i < Ledger.Count; i++)
+                if (Ledger.Owner(i) != owner && Grid.Distance(Ledger.Zone(i), local) < .5f) return true;
+            return false;
         }
 
         /// <summary>Moves the box of robot <paramref name="index"/> to a ground point (host). Linked chains stay linked.</summary>
@@ -265,7 +277,7 @@ namespace PlanetHarvest.Machines
             if (unit.Robot.Id <= 0) unit.Robot.Id = NextId();
             // A new robot, or one moved away from its box: the box goes to the edge of the (new) zone.
             if (unit.Robot.Box == Vector3.zero || BoxProblem(units.IndexOf(unit), frame.TransformPoint(unit.Robot.Box)) != null)
-                unit.Robot.Box = BoxPoint(unit.Robot.Zone, stand);
+                unit.Robot.Box = BoxPoint(unit.Robot.Zone, stand, unit.Robot);
             SyncBox(unit);
             Ledger.Reserve(unit.Robot, unit.Robot.Zone);
             unit.Rig.Deploy();
@@ -317,6 +329,12 @@ namespace PlanetHarvest.Machines
                 return false;
             }
             Ledger.Reserve(robot, robot.Zone);
+            // A larger zone may reach over the box: it moves to the new edge, like after placing (links stay).
+            if (BoxProblem(index, planet.transform.TransformPoint(robot.Box)) == "box.inZone")
+            {
+                robot.Box = BoxPoint(robot.Zone, robot.Stand, robot);
+                SyncBox(units[index], false);
+            }
             Revision++;
             reason = null;
             return true;
@@ -423,6 +441,17 @@ namespace PlanetHarvest.Machines
         /// <summary>Applies a validated fleet (load, join, host updates on a guest).</summary>
         public void Restore(RobotSnapshot[] fleet)
         {
+            // Links come with the saved chains (restored before the fleets): nothing dropped here may forget them.
+            restoring = true;
+            try { RestoreUnits(fleet); }
+            finally { restoring = false; }
+        }
+
+        /// <summary>True while <see cref="Restore"/> runs: dropped boxes keep their chain links.</summary>
+        private bool restoring;
+
+        private void RestoreUnits(RobotSnapshot[] fleet)
+        {
             int count = fleet?.Length ?? 0;
             bool changed = count != units.Count;
             while (units.Count > count) Remove(units.Count - 1);
@@ -447,8 +476,16 @@ namespace PlanetHarvest.Machines
                     var robot = units[i].Robot;
                     if (!robot.Placed) continue;
                     if (robot.Id <= 0 || IdTaken(robot.Id, i)) { robot.Id = NextId(); changed = true; }
-                    if (robot.Box == Vector3.zero) { robot.Box = BoxPoint(robot.Zone, robot.Stand); changed = true; }
+                    if (robot.Box == Vector3.zero) { robot.Box = BoxPoint(robot.Zone, robot.Stand, robot); changed = true; }
                 }
+            // Ids may have moved to other list places: every box whose id changed leaves first, so no id is registered
+            // twice while the boxes register again.
+            for (int i = 0; i < count; i++)
+            {
+                var robot = units[i].Robot;
+                int link = robot.Placed ? RobotBox.LinkId(Spec.Class, robot.Id) : 0;
+                if (units[i].Source != null && units[i].Source.SourceId != link) DropBox(units[i]);
+            }
             // A restored box brings its links with the saved chains: no proposal, an unlinked box stays unlinked.
             for (int i = 0; i < count; i++) SyncBox(units[i], false);
             if (changed) Revision++;
@@ -612,7 +649,7 @@ namespace PlanetHarvest.Machines
             if (unit.Source != null && beams != null)
             {
                 beams.UnregisterSource(unit.Source);
-                if (!Replica) beams.ForgetSource(BeamDevice.RobotBox, unit.Source.SourceId);
+                if (!Replica && !restoring) beams.ForgetSource(BeamDevice.RobotBox, unit.Source.SourceId);
             }
             unit.Source = null;
             if (unit.Box) Destroy(unit.Box.gameObject);

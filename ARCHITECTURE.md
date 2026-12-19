@@ -165,8 +165,11 @@ Modell `BlenderExports/SpaceElevator/Scripts/se_build_v4.py`, Import Maßstab 1.
 Modell. `EarthElevator` stellt die Container auf die Deck-Plätze (Reihenfolge = Programm), der Trichterplatz trägt den
 Annahme-Trichter. `BeamNetwork` verwaltet mehrere `BeamLine`s; eine Kette verbindet sich mit dem Port in 10 m
 Reichweite ihres letzten Masts, ihr Trichter nimmt dann nur dessen Material, `PortSink` lädt nur dieses Material in den
-Container. `PlatformLowering` (rein) entscheidet Auslöser und Zieltiefe, `EarthElevator.UpdatePlatform` führt
+Container. `PlatformLowering` (rein) entscheidet Freigabe und Zieltiefe, `EarthElevator.UpdatePlatform` führt
 Warnung, Ankerfreigabe (`EarthFreight.DeliverDirect`) und Absenken aus; Kabinenfahrten warten (`EarthFreight.Hold`).
+Seit #255 nur auf Knopfdruck (`EarthElevator.RequestLower`, Versandterminal, Gast-Absicht `platform_lower`) und nur, wenn
+Deck, Balkon und die Rampenspuren (`PlatformLowering.InStairs`) eine Stufe tief frei sind (`LowerStatus`, `MustBeClear`);
+eine Rampe vor der Wand ihres Grabens fährt ein (`BridgeFit.DeadEnd`).
 Spielstand v10 (Kettenliste mit Ports), v11 (`platformDrop`). Koop: Host entscheidet, Gast folgt dem Zustand.
 
 ## Space Elevator v5: Neumodell und Deck-Teleporter

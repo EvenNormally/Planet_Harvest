@@ -113,6 +113,15 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void AFootBeforeTheEndWallOfATrenchIsADeadEnd()
+        {
+            // #255: under a sunk platform the stairs corridor is dug out; its end wall stands just beyond the foot.
+            Assert.AreEqual(BridgeFit.DeadEnd, BridgePlanner.Plan(Geometry, Terrain(z => z < 41 ? 0 : 10)).Fit);
+            Assert.AreEqual(BridgeFit.Laid, BridgePlanner.Plan(Geometry, Terrain(z => z < 41 ? 0 : 1)).Fit, "a small step is walkable");
+            Assert.AreEqual(BridgeFit.Laid, BridgePlanner.Plan(Geometry, Terrain(z => 0)).Fit, "open ground");
+        }
+
+        [Test]
         public void TheSameTerrainGivesTheSameLayout()
         {
             var terrain = Pit(2);

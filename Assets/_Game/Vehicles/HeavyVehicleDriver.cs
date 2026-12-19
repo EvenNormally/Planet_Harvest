@@ -450,9 +450,10 @@ namespace PlanetHarvest.Vehicles
                 bool down = (keys != null && (keys.cKey.isPressed || keys.leftCtrlKey.isPressed)) || (pad?.leftShoulder.isPressed ?? false);
                 lift = (up ? 1 : 0) - (down ? 1 : 0);
                 dig = player.MineHeld || (keys?.fKey.isPressed ?? false) || (pad?.rightTrigger.isPressed ?? false);
-                // R: drive / work mode (patterns on types without modes), T: next dig pattern. Host and solo switch at
+                // R / left trigger: drive / work mode (patterns on types without modes), T / d-pad right: next dig pattern
+                // (Y is Interact: it parks or unloads). Host and solo switch at
                 // once; a guest asks the host (intent "vehicle_mode"), which answers with the same notice.
-                bool modeKey = (keys?.rKey.wasPressedThisFrame ?? false) || (pad?.buttonNorth.wasPressedThisFrame ?? false);
+                bool modeKey = (keys?.rKey.wasPressedThisFrame ?? false) || (pad?.leftTrigger.wasPressedThisFrame ?? false);
                 bool patternKey = (keys?.tKey.wasPressedThisFrame ?? false) || (pad?.dpad.right.wasPressedThisFrame ?? false);
                 if (modeKey) Command(0, guestMachine, rider);
                 if (patternKey) Command(1, guestMachine, rider);
@@ -892,7 +893,7 @@ namespace PlanetHarvest.Vehicles
                 if (!charging && !PulseReady) return;
                 charging = true;
                 charge = Mathf.Min(charge + dt, HeavyControl.PulseChargeSeconds);
-                Digging = true;
+                // Not Digging: that would start swath cuts while charging (the HUD reads Charging instead).
                 return;
             }
             // Released: the simulation fires once after the pose is set (charging is cleared there).
@@ -1144,6 +1145,8 @@ namespace PlanetHarvest.Vehicles
         {
             seated = false;
             guestCharge = 0;
+            // The next boarding starts from the default pitch, also for the same rider.
+            lastRider = -1;
             if (player) player.Seated = false;
             if (eyes) eyes.localPosition = eyesHome;
             if (!climbDown || miner == null) return;

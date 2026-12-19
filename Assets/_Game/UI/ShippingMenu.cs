@@ -16,7 +16,7 @@ namespace PlanetHarvest.UI
     /// </summary>
     public sealed class ShippingMenu : MonoBehaviour
     {
-        private const float Width = 940, Height = 600, ListWidth = 580, RowHeight = 66;
+        private const float Width = 940, Height = 664, ListWidth = 580, RowHeight = 66;
 
         private sealed class Row
         {
@@ -32,12 +32,13 @@ namespace PlanetHarvest.UI
         private readonly List<Row> rows = new List<Row>();
         private readonly List<Row> shown = new List<Row>();
         private TextMeshProUGUI title, subtitle, wallet, listHeading, cabinHeading, cabin, remaining, queueHeading, queue,
-            contractHeading, contract, contractLabel, footer;
-        private Button contractButton, routesButton;
+            contractHeading, contract, contractLabel, footer, platformHeading, platformStatus, lowerLabel;
+        private Button contractButton, routesButton, lowerButton;
         private TextMeshProUGUI routesLabel;
         private float nextRefresh;
         private int language = -1, mask = -1;
         private bool open;
+        private bool? lowerShown;
 
         /// <summary>Visible container rows (tests).</summary>
         public int RowCount => shown.Count;
@@ -98,6 +99,15 @@ namespace PlanetHarvest.UI
             contract = UiKit.Label(p, UiKit.Font, 18, 276, side - 36, 88, 13, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
             (contractButton, contractLabel) = ScreenKit.Pill(p, 18, 380, side - 36, 48, 18, () => mining.RequestShipContract());
             ScreenKit.SetActive(contractButton, contractLabel, true);
+
+            // #255: the platform sinks only on this button, once everything under it and its ramps is mined.
+            var platformPanel = ScreenKit.Panel(card, "Plattform", 20, 544, Width - 40, 60);
+            var q = platformPanel.rectTransform;
+            platformHeading = UiKit.Label(q, UiKit.Font, 18, 8, 200, 20, 14, UiKit.Cyan, TextRole.Heading, true);
+            platformStatus = UiKit.Label(q, UiKit.Font, 18, 30, Width - 360, 22, 13, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            (lowerButton, lowerLabel) = ScreenKit.Pill(q, Width - 320, 10, 260, 40, 16, () => mining.RequestLowerPlatform());
+            lowerButton.name = "Plattform absenken";
+            ScreenKit.SetActive(lowerButton, lowerLabel, false);
             footer = ScreenKit.KeyHint(card, 20, Height - 52, Width - 40, TextAlignmentOptions.MidlineRight);
         }
 
@@ -138,6 +148,8 @@ namespace PlanetHarvest.UI
             queueHeading.text = Localization.Text("ship.queue");
             contractHeading.text = Localization.Text("ship.contract");
             contractLabel.text = Localization.Text("ship.sendContract");
+            platformHeading.text = Localization.Text("platform.heading");
+            lowerLabel.text = Localization.Text("platform.lowerButton");
             footer.text = UiText.Keys(Localization.Text("ship.keys"));
             foreach (var row in rows)
             {
@@ -179,8 +191,9 @@ namespace PlanetHarvest.UI
             }
             contractButton.navigation = new Navigation
             {
-                mode = Navigation.Mode.Explicit, selectOnLeft = shown.Count > 0 ? shown[0].Send : null
+                mode = Navigation.Mode.Explicit, selectOnLeft = shown.Count > 0 ? shown[0].Send : null, selectOnDown = lowerButton
             };
+            lowerButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = contractButton };
         }
 
         private void Refresh()
@@ -232,6 +245,21 @@ namespace PlanetHarvest.UI
                 contract.text = text.ToString();
             }
             contractButton.interactable = current != null;
+            RefreshPlatform();
+        }
+
+        /// <summary>Platform strip: why it cannot sink yet, or the button (measured at most once a second).</summary>
+        private void RefreshPlatform()
+        {
+            var elevator = mining.Elevator;
+            var check = elevator.LowerStatus(out float drop);
+            string key = check == Logistics.LowerCheck.Busy && elevator.LowerRequested ? "platform.requested" : Logistics.EarthElevator.LowerKey(check);
+            platformStatus.text = Localization.Format(key, drop);
+            bool ready = check == Logistics.LowerCheck.Ready;
+            if (ready == lowerShown) return;
+            lowerShown = ready;
+            ScreenKit.SetActive(lowerButton, lowerLabel, ready);
+            lowerButton.interactable = ready;
         }
 
         private void LateUpdate()
@@ -246,6 +274,7 @@ namespace PlanetHarvest.UI
                 if (open)
                 {
                     mask = -1;
+                    lowerShown = null;
                     Refresh();
                     EventSystem.current?.SetSelectedGameObject(contractButton.gameObject);
                 }

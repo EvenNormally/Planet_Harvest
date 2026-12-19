@@ -913,6 +913,13 @@ namespace PlanetHarvest.Buildings
                     float foot = SurfaceGrid.HeightAbovePlane(site, toLocal.MultiplyPoint3x4(result.Pose.position));
                     if (foot <= building.Foot - LowerMinimum)
                     {
+                        // The ground ray sees only terrain: a construction module or another building in the way below
+                        // ends the search (the building would cut into it, and the save would refuse that state).
+                        RectInt cells = SurfaceGrid.Cells(building.Address, footprint);
+                        BuildVolumes.Interval(entry.Kind, foot, out float bottom, out float top);
+                        if (ledger.Overlapping(building.Address.Site, cells, bottom, top, id, true) != null ||
+                            world.Modules != null && world.Modules.OverlapsBox(building.Address.Site, cells, bottom, top, 0))
+                            break;
                         var pose = GridPose(site, building.Address, footprint, foot, toWorld);
                         ulong baseline = support != null ? SupportCheck.Baseline(entry.Footprint, pose, support) : 0;
                         ledger.Relocate(building, building.Address, foot, result.FoundationDepth, baseline);

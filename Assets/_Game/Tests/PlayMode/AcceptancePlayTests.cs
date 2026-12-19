@@ -260,15 +260,13 @@ namespace PlanetHarvest.Tests
                     freight.DeliverDirect((MaterialId)m, pack.AmountOf((MaterialId)m));
         }
 
-        /// <summary>Copy of PlatformLoweringPlayTests.DigUnder: mines under the platform and the balcony down to a depth.</summary>
+        /// <summary>Copy of PlatformLoweringPlayTests.DigUnder: mines under the platform, balcony and ramps down to a depth.</summary>
         private static int DigUnderPlatform(EarthMining miner, float depth)
         {
             var elevator = miner.Elevator;
             var planet = miner.Planet;
             var root = elevator.transform;
-            float radius = elevator.PlatformRadius + 1.5f;
-            var rig = elevator.Rig;
-            float reach = Mathf.Max(radius, new Vector2(rig.BalconyCentre.x, rig.BalconyCentre.z).magnitude + rig.BalconyRadius + 1.5f);
+            float reach = elevator.PlatformRadius + 26;
             Vector3 low = planet.transform.InverseTransformPoint(root.position) - Vector3.one * (reach + depth + 2);
             Vector3 high = low + Vector3.one * 2 * (reach + depth + 2);
             var pack = new HarvestInventory(400000 * Unit);
@@ -281,10 +279,7 @@ namespace PlanetHarvest.Tests
                 {
                     var cell = new Vector3Int(x, y, z);
                     Vector3 local = root.InverseTransformPoint(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
-                    if (local.y < -depth) continue;
-                    bool underSlab = new Vector2(local.x, local.z).magnitude <= radius && local.y <= rig.SlabBottom;
-                    bool underBalcony = rig.OnBalcony(local, 1.5f) && local.y <= rig.BalconyBottom;
-                    if (!underSlab && !underBalcony) continue;
+                    if (local.y < -depth || !elevator.MustBeClear(local, 1.5f)) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
                 }
@@ -866,6 +861,7 @@ namespace PlanetHarvest.Tests
 
             // Lower the platform: the warning predicts and names the chain at risk.
             Assert.Greater(DigUnderPlatform(miner, neededDrop + 1.2f), 1000, "the ground under the platform was dug");
+            yield return PlatformLoweringPlayTests.Lower(elevator);
             string warning = null;
             var atRisk = new List<BeamLine>();
             int predicted = -1;

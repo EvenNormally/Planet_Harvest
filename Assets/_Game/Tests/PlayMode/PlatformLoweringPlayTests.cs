@@ -18,18 +18,17 @@ namespace PlanetHarvest.Tests
         private const long Unit = HarvestInventory.CubicMetre;
 
         /// <summary>
-        /// Mines every unprotected cell under the platform (and a ring around it) and under the teleporter balcony
-        /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) down to a depth below the origin, and up to
-        /// <paramref name="above"/> m over the slab bottom (a platform set into solid rock by the test).
+        /// Mines every unprotected cell under the platform (and a ring around it), under the teleporter balcony
+        /// (ENTSCHEIDUNGEN.md #134: the balcony sinks with the slab) and under both ramps (#255: the stairs too) down to a
+        /// depth below the origin, and up to <paramref name="above"/> m over the slab bottom (a platform set into solid
+        /// rock by the test).
         /// </summary>
         internal static int DigUnder(EarthMining miner, float depth, float above = 0, System.Predicate<Vector3> keep = null)
         {
             var elevator = miner.Elevator;
             var planet = miner.Planet;
             var root = elevator.transform;
-            float radius = elevator.PlatformRadius + 1.5f;
-            var rig = elevator.Rig;
-            float reach = Mathf.Max(radius, new Vector2(rig.BalconyCentre.x, rig.BalconyCentre.z).magnitude + rig.BalconyRadius + 1.5f);
+            float reach = elevator.PlatformRadius + 26;
             Vector3 low = planet.transform.InverseTransformPoint(root.position) - Vector3.one * (reach + depth + 2);
             Vector3 high = low + Vector3.one * 2 * (reach + depth + 2);
             var pack = new HarvestInventory(400000 * Unit);
@@ -42,10 +41,7 @@ namespace PlanetHarvest.Tests
                 {
                     var cell = new Vector3Int(x, y, z);
                     Vector3 local = root.InverseTransformPoint(planet.transform.TransformPoint((Vector3)cell + Vector3.one * .5f));
-                    if (local.y < -depth) continue;
-                    bool underSlab = new Vector2(local.x, local.z).magnitude <= radius && local.y <= rig.SlabBottom + above;
-                    bool underBalcony = rig.OnBalcony(local, 1.5f) && local.y <= rig.BalconyBottom + above;
-                    if (!underSlab && !underBalcony || keep != null && keep(local)) continue;
+                    if (local.y < -depth || !elevator.MustBeClear(local, 1.5f, above) || keep != null && keep(local)) continue;
                     if (miner.IsFoundation(cell) || !planet.Data.IsSolid(cell)) continue;
                     if (planet.TryMine(pack, cell, out _)) mined++;
                 }
@@ -57,9 +53,37 @@ namespace PlanetHarvest.Tests
             return mined;
         }
 
+        /// <summary>
+        /// Presses the lowering button (#255) until the host accepts it: right after a dig the ground colliders may still
+        /// be rebuilding, so the first answers can still name rock.
+        /// </summary>
+        internal static IEnumerator Lower(EarthElevator elevator, float timeout = 15)
+        {
+            string answer = null;
+            for (float end = Time.time + timeout; Time.time < end;)
+            {
+                answer = elevator.RequestLower();
+                if (answer == "platform.lowering" || answer == "platform.requested") yield break;
+                yield return new WaitForSeconds(.25f);
+            }
+            Assert.Fail($"The button was refused: {answer}");
+        }
+
+        /// <summary>Presses the button again after every stop until the platform rests on the heart.</summary>
+        private static IEnumerator SinkToHeart(EarthElevator elevator, float timeout)
+        {
+            for (float end = Time.time + timeout; !elevator.OnHeart && Time.time < end;)
+            {
+                if (elevator.Platform == EarthElevator.PlatformState.Standing && !elevator.LowerRequested) elevator.RequestLower();
+                yield return new WaitForSeconds(.25f);
+            }
+            Assert.IsTrue(elevator.OnHeart, $"still {elevator.DropToHeart:F2} m to go");
+        }
+
         private static IEnumerator WaitForSink(EarthMining miner, float minimumDrop, Rigidbody body, float deckHeight, float timeout = 30)
         {
             var elevator = miner.Elevator;
+            yield return Lower(elevator);
             float deadline = Time.time + timeout;
             bool sank = false;
             while (Time.time < deadline)
@@ -201,15 +225,15 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(10, elevator.DropToHeart, .05f);
             Assert.IsFalse(elevator.OnHeart);
             Assert.IsNotNull(elevator.RockUnderPlatform(), "the scanner finds what stops the platform");
-            yield return new WaitForSeconds(elevator.PlatformSettings.CheckSeconds * 2);
+            Assert.AreEqual("platform.status.rock", elevator.RequestLower(), "surrounded by rock the button refuses");
+            yield return new WaitForSeconds(3);
             Assert.AreEqual(10, elevator.DropToHeart, .05f, "surrounded by rock it never sinks");
             Assert.Greater(DigUnder(miner, 34, 12), 3000, "core shell under the slab and the balcony");
             yield return BackOnDeck(miner, body);
             yield return WaitForSink(miner, 1, body, rig.DeckHeight, 60);
-            // The sink may come in two steps when the first ground check runs while chunks still rebuild.
-            float deadline = Time.time + 30;
-            while (!elevator.OnHeart && Time.time < deadline) yield return null;
-            Assert.IsTrue(elevator.OnHeart, $"still {elevator.DropToHeart:F2} m to go");
+            // The sink may come in two steps when the first measurement runs while chunks still rebuild.
+            yield return SinkToHeart(elevator, 40);
+            Assert.AreEqual("platform.status.onHeart", elevator.RequestLower());
             Assert.IsNull(elevator.RockUnderPlatform());
             float slab = Vector3.Distance(elevator.transform.TransformPoint(Vector3.up * rig.SlabBottom), centre);
             Assert.That(slab, Is.InRange(heart, heart + .7f), "the slab rests on the heart");
@@ -255,16 +279,15 @@ namespace PlanetHarvest.Tests
             Assert.Greater(DigUnder(miner, 34, 12, Stump), 3000);
             yield return BackOnDeck(miner, body);
             yield return WaitForSink(miner, 1, body, rig.DeckHeight, 60);
-            yield return new WaitForSeconds(elevator.PlatformSettings.CheckSeconds * 3);
+            yield return new WaitForSeconds(2);
             Assert.AreEqual(EarthElevator.PlatformState.Standing, elevator.Platform);
             Assert.That(elevator.DropToHeart, Is.InRange(7f, 12f), "the stump carries the platform");
+            Assert.AreEqual("platform.status.rock", elevator.RequestLower(), "the stump refuses the button");
             Assert.IsNotNull(elevator.RockUnderPlatform());
             elevator.RestorePlatform(elevator.PlatformSavedDrop, true);
             Assert.Greater(DigUnder(miner, 34), 20, "the rest of the stump");
             yield return BackOnDeck(miner, body);
-            float deadline = Time.time + 60;
-            while (!elevator.OnHeart && Time.time < deadline) yield return null;
-            Assert.IsTrue(elevator.OnHeart, $"still {elevator.DropToHeart:F2} m to go");
+            yield return SinkToHeart(elevator, 60);
         }
 
         [UnityTest]
@@ -303,6 +326,7 @@ namespace PlanetHarvest.Tests
             Assert.Greater(DigUnder(miner, first + 5), 1000);
             body.position = elevator.transform.TransformPoint(new Vector3(rig.TowerFoot + 4, rig.SlabBottom - 1.4f, 0));
             body.linearVelocity = Vector3.zero;
+            yield return Lower(elevator);
             bool sank = false, savedInWarning = false;
             float stageEnd = Time.time + 30;
             while (Time.time < stageEnd)
@@ -409,6 +433,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Logistics.PlatformLowering.UnderSlab(root.InverseTransformPoint(floor), 1.9f, 3.15f, rig.SlabBottom,
                 elevator.PlatformRadius) || root.InverseTransformPoint(floor).y < rig.SlabBottom, "Test setup: parked under the slab");
 
+            yield return Lower(elevator);
             float deadline = Time.time + 30;
             bool sank = false;
             while (Time.time < deadline)
@@ -431,6 +456,43 @@ namespace PlanetHarvest.Tests
             // It stays there: the parked-vehicle settling treats the deck as a carrying floor.
             yield return new WaitForSeconds(2.5f);
             Assert.IsTrue(elevator.OnDeck(miner.Vehicles.Body(kind).position), "still on the deck after settling");
+        }
+
+        /// <summary>
+        /// #255: the platform never sinks by itself. With the deck free but rock under the ramps the button refuses
+        /// ("stairs"); once the stairs are mined as well, the button lowers it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThePlatformWaitsForTheButtonAndForTheStairs()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return null;
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            var body = miner.GetComponent<Rigidbody>();
+            float rim = elevator.PlatformRadius + 1.6f;
+            bool Stairs(Vector3 local) => new Vector2(local.x, local.z).magnitude > rim && !rig.OnBalcony(local, 1.6f);
+            Assert.Greater(DigUnder(miner, 4, 0, Stairs), 1000, "deck and balcony dug, the stairs not");
+            yield return BackOnDeck(miner, body);
+            yield return new WaitForSeconds(3);
+            Assert.AreEqual(EarthElevator.PlatformState.Standing, elevator.Platform, "nothing happens without the button");
+            Assert.AreEqual(0, elevator.PlatformDrop);
+            string answer = null;
+            for (float end = Time.time + 5; Time.time < end && answer != "platform.status.stairsRock";)
+            {
+                answer = elevator.RequestLower();
+                if (answer != "platform.status.stairsRock") yield return new WaitForSeconds(.25f);
+            }
+            Assert.AreEqual("platform.status.stairsRock", answer, "rock under the stairs refuses the button");
+            Assert.AreEqual(Logistics.LowerCheck.StairsRock, elevator.LowerStatus(out _));
+            yield return new WaitForSeconds(2);
+            Assert.AreEqual(0, elevator.PlatformDrop, "and the platform stays");
+
+            Assert.Greater(DigUnder(miner, 4), 200, "now the stairs");
+            yield return new WaitForSeconds(3);
+            Assert.AreEqual(0, elevator.PlatformDrop, "still nothing without the button");
+            yield return WaitForSink(miner, 2, body, rig.DeckHeight);
         }
 
         [UnityTest]

@@ -1540,9 +1540,11 @@ namespace PlanetHarvest.Buildings
             finally { ignoredRoot = null; }
             if (!moved)
             {
-                Ledger.SetMoving(id, false);
+                // Only the mover's own move ends here: a refused guest intent must not end the host's move in progress.
+                if (owner == miner.RiderId) SetMoving(id, false);
                 return Refuse(owner, check.Reason ?? "place.blocked", check.Argument);
             }
+            if (Ledger.Find(id) is { Kind: BuildingKind.Workshop }) WorkshopMoved?.Invoke(id);
             Sync();
             Report(owner, "build.moved");
             return Accept(owner);
@@ -1624,9 +1626,11 @@ namespace PlanetHarvest.Buildings
             if (building == null || pack == null || !BuildingSheet.Stores(building.Kind)) return Refuse(owner, "place.invalid", null);
             if (building.Moving || building.Support == SupportState.Lost)
                 return Refuse(owner, "building.paused", UI.Localization.Text(building.Entry.NameKey));
+            // A drone receiver keeps the room its incoming drones were promised, or they could never unload.
+            long room = building.Kind == BuildingKind.DroneReceiver ? CourierRules.FreeRoom(building, Ledger.Couriers) : long.MaxValue;
             long moved = building.Kind == BuildingKind.BallTank ? PumpRules.Store(building, pack)
-                : BufferRules.Feed(building.Content, Wallet.Program, pack);
-            if (moved <= 0) return Refuse(owner, building.Content.Free <= 0 ? "sheet.storeFull" : "sheet.nothingToStore", null);
+                : BufferRules.Feed(building.Content, Wallet.Program, pack, room);
+            if (moved <= 0) return Refuse(owner, building.Content.Free <= 0 || room <= 0 ? "sheet.storeFull" : "sheet.nothingToStore", null);
             Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount));
             return Accept(owner);
         }
@@ -1748,12 +1752,18 @@ namespace PlanetHarvest.Buildings
         /// <summary>Hook <c>EarthMining.WorkshopAt</c>: a world point stands at a working workshop.</summary>
         public bool StandsAtWorkshop(Vector3 world) => WorkshopAt(world) != 0;
 
-        /// <summary>Hook <c>VehicleBay.WorkshopExists</c>: the workshop of an order still stands (not removed, not being moved).</summary>
+        /// <summary>
+        /// Hook <c>VehicleBay.WorkshopExists</c>: the workshop of an order still stands. One being moved still counts (its
+        /// assembly site waits meanwhile); a completed move reports <see cref="WorkshopMoved"/>.
+        /// </summary>
         public bool WorkshopExists(int id)
         {
             var building = Ledger.Find(id);
-            return building != null && building.Kind == BuildingKind.Workshop && !building.Moving;
+            return building != null && building.Kind == BuildingKind.Workshop;
         }
+
+        /// <summary>Host: a workshop stands at a new place (its open vehicle orders finish at the base).</summary>
+        public event Action<int> WorkshopMoved;
 
         /// <summary>
         /// Hook <c>VehicleBay.AssemblySite</c> (host): the place where workshop <paramref name="id"/> builds a vehicle.

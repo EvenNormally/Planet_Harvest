@@ -12,20 +12,36 @@ namespace PlanetHarvest.Tests
     /// <summary>Rules of the sinking platform (Paket 4).</summary>
     public class PlatformLoweringTests
     {
-        private static readonly float[] Rest = { -1, -1, -1, -1 };
+        [Test]
+        public void TheButtonLowersOnlyWhenDeckAndStairsAreMined()
+        {
+            const float minimum = 2;
+            // Deck and stairs mined 3 m deep: ready.
+            Assert.AreEqual(LowerCheck.Ready, PlatformLowering.Check(3, 3.5f, 50, minimum));
+            // The deck is free, but the stairs still stand on rock (#255).
+            Assert.AreEqual(LowerCheck.StairsRock, PlatformLowering.Check(6, .5f, 50, minimum));
+            // Rock under the deck: whatever the stairs say.
+            Assert.AreEqual(LowerCheck.Rock, PlatformLowering.Check(.5f, 6, 50, minimum));
+            Assert.AreEqual(LowerCheck.Rock, PlatformLowering.Check(0, 0, 50, minimum), "nothing mined at all");
+            // Less than a whole step under both: nothing to lower.
+            Assert.AreEqual(LowerCheck.Rock, PlatformLowering.Check(1.9f, 1.9f, 50, minimum));
+            // The last metres onto the heart need no whole step.
+            Assert.AreEqual(LowerCheck.Ready, PlatformLowering.Check(1.2f, 1.2f, 1.2f, minimum));
+            Assert.AreEqual(LowerCheck.OnHeart, PlatformLowering.Check(0, 0, .4f, minimum));
+        }
 
         [Test]
-        public void LoweringStartsWhenEnoughLegsLostTheirGround()
+        public void TheStairsCorridorFollowsEachRamp()
         {
-            // 1 of 4 legs hangs: below the 50 % threshold.
-            Assert.IsFalse(PlatformLowering.LegsLostGround(new float?[] { -5, -1, -1.2f, -1 }, Rest, .5f, 2));
-            // 2 of 4 hang more than 2 m: lowers.
-            Assert.IsTrue(PlatformLowering.LegsLostGround(new float?[] { -5, -4, -1.2f, -1 }, Rest, .5f, 2));
-            // A leg over a hole without any ground counts as lost.
-            Assert.IsTrue(PlatformLowering.LegsLostGround(new float?[] { null, -3.5f, -1, -1 }, Rest, .5f, 2));
-            // Small dips below the threshold do not count.
-            Assert.IsFalse(PlatformLowering.LegsLostGround(new float?[] { -2.5f, -2.9f, -2.9f, -2.5f }, Rest, .5f, 2));
-            Assert.IsFalse(PlatformLowering.LegsLostGround(new float?[0], new float[0], .5f, 2));
+            const float from = 17, to = 38;
+            Assert.IsTrue(PlatformLowering.InStairs(new Vector3(0, -2, 25), 0, from, to), "under the main ramp");
+            Assert.IsTrue(PlatformLowering.InStairs(new Vector3(2.9f, -2, 37), 0, from, to), "at its edge and end");
+            Assert.IsFalse(PlatformLowering.InStairs(new Vector3(3.2f, -2, 25), 0, from, to), "beside it");
+            Assert.IsFalse(PlatformLowering.InStairs(new Vector3(0, -2, 40), 0, from, to), "beyond the foot");
+            Assert.IsFalse(PlatformLowering.InStairs(new Vector3(0, -2, 10), 0, from, to), "under the deck, not the stairs");
+            Assert.IsFalse(PlatformLowering.InStairs(new Vector3(0, -2, -25), 0, from, to), "the rear side belongs to the rear ramp");
+            Assert.IsTrue(PlatformLowering.InStairs(new Vector3(0, -2, -25), 180, from, to), "under the rear ramp");
+            Assert.IsTrue(PlatformLowering.InStairs(new Vector3(3.2f, -2, 25), 0, from, to, .5f), "with a margin");
         }
 
         [Test]
@@ -81,15 +97,10 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void LegsOverAHoleKeepCountingAsLostAfterASink()
+        public void AStumpCarriesTheSlabUntilItIsGone()
         {
-            const float slab = .4f, minimum = 2;
-            Assert.AreEqual(.9f, PlatformLowering.LegReference(.9f, slab), 1e-5f, "a leg on the ground is measured against it");
-            // The slab rests on a stump, every leg hangs 8 m above the heart: nothing under them can be dug any more.
-            var ground = new float?[] { -8, -8, -8, null };
-            var rest = new float[ground.Length];
-            for (int i = 0; i < rest.Length; i++) rest[i] = PlatformLowering.LegReference(ground[i], slab);
-            Assert.IsTrue(PlatformLowering.LegsLostGround(ground, rest, .5f, minimum), "the footprint stays under observation");
+            const float slab = .4f;
+            // The slab rests on a stump 8 m above the heart.
             Assert.AreEqual(0, PlatformLowering.TargetDrop(new float?[] { -8, .35f }, slab, 8), 1e-4f, "the stump still carries");
             Assert.AreEqual(8, PlatformLowering.TargetDrop(new float?[] { -8, -8 }, slab, 8), "without it the way is free");
         }
@@ -101,10 +112,6 @@ namespace PlanetHarvest.Tests
             float total = PlatformLowering.DropToHeart(344, heart, slab);
             Assert.AreEqual(heart + PlatformLowering.HeartClearance, 344 - total + slab, 1e-3f, "the slab rests on the heart");
             Assert.AreEqual(0, PlatformLowering.DropToHeart(10, heart, slab), "never upwards");
-
-            Assert.IsFalse(PlatformLowering.FinalApproach(50, minimum), "far above, the legs decide");
-            Assert.IsTrue(PlatformLowering.FinalApproach(3.9f, minimum));
-            Assert.IsFalse(PlatformLowering.FinalApproach(.5f, minimum), "already there");
 
             Assert.IsTrue(PlatformLowering.WorthSinking(2, 50, minimum));
             Assert.IsFalse(PlatformLowering.WorthSinking(1.9f, 50, minimum), "small hollows trigger nothing");
