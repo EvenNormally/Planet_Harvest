@@ -10,10 +10,14 @@ namespace PlanetHarvest.Progression
         public readonly bool BeamUnlocked, HasHopper;
         /// <summary>The first building stands and its window was never opened (#246).</summary>
         public readonly bool NewBuilding;
+        /// <summary>Ore of the current contract the player never had (#257, <see cref="OreGuide.Prospect"/>); None if there is none.</summary>
+        public readonly Mining.MaterialId Prospect;
 
         public OnboardingState(long carried, long loadedAtLift, long delivered, int completedContracts, long credits,
-            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasHopper, bool newBuilding = false)
+            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasHopper, bool newBuilding = false,
+            Mining.MaterialId prospect = Mining.MaterialId.None)
         {
+            Prospect = prospect;
             CarriedCubicMetres = carried;
             LoadedAtLiftCubicMetres = loadedAtLift;
             DeliveredCubicMetres = delivered;
@@ -45,6 +49,8 @@ namespace PlanetHarvest.Progression
                 return s.DeliveredCubicMetres == 0
                     ? UI.Localization.Text("tip.launch")
                     : UI.Localization.Text("tip.contract");
+            // Where the next ore lies (#257): before the shop tips, since without it the contract cannot go on.
+            if (s.Prospect != Mining.MaterialId.None) return OreGuide.Hint(s.Prospect);
             if (s.UpgradesBought == 0)
                 return s.Credits >= s.CheapestUpgrade
                     ? UI.Localization.Text("tip.teleport")

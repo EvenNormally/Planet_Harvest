@@ -103,7 +103,11 @@ Planet r 150 m (historisch, heute Testwelt; das Spiel nutzt den Küstenplaneten 
 Hügel/Bergkämme, Pilzwald, Felsfelder, die Alien-Biome Kristallsteppe, Leuchtsumpf, Tentakeldschungel und Sporenfelder
 (`SurfaceBiome`; Bodenfarbe über den Blaukanal der Vertexfarbe im `EarthTerrain`-Shader), Seeliste `Lakes`
 (`LakeBasin`: Bergsee plus fünf große Seen, Land ringsum eingeebnet); Höhlennetz aus Kapseln (Galerien mit Kammern, Kristallkavernen) in einem
-16-m-Bucket-Raster, damit eine Dichteabfrage nur nahe Höhlen prüft; Erze nach Tiefe in Akt-Reihenfolge.
+16-m-Bucket-Raster, damit eine Dichteabfrage nur nahe Höhlen prüft; Erze nach Tiefe in Akt-Reihenfolge, seit #257 je Lagerstätte
+gewichtet nach Biom (über ihrem Mittelpunkt) und Schicht (`Planets/OreDistribution`; Biom wird nur für Kandidatenzellen nach
+Hash- und Formtest abgefragt). Die Erzversion ist Teil der Weltkennung (`/erzN`). Erzsuche: `PlanetDecoration` setzt leuchtende
+Erzbrocken über Erz bis 8 m Tiefe, `Progression/OreGuide` baut daraus Tipp (Einstiegsführung), Biom-, Schicht- und Brocken-Meldungen
+(`EarthHud.WatchProspecting`, zweimal je Sekunde, allokationsfrei bis auf die Meldung selbst).
 `EarthVoxelGrid` klassifiziert jeden 16³-Chunk aus den Feldgrenzen (Luft/Fels/gemischt). Luft und unberührter Fels
 haben keine Daten und antworten aus dem Feld; gemischte Chunks werden beim Start parallel gesampelt, angebaute Chunks
 beim ersten Abbau. Je Chunk ein Abbau-Bitset; `ChunkDeltaCodec` schreibt daraus komprimierte Deltas (Spielstand v9,
@@ -118,6 +122,9 @@ im Spielstand (`developer`, seit v12) und schaltet für diesen Stand die Materia
 nur Host/Solo. Spielstand v13 speichert zusätzlich die Blickrichtung des Bohrroboters. Bei `Replica` bauen oder buchen
 `BeamNetwork`, `DrillRobotUnit` und `PumpStation` nichts.
 `Progression/Balancing/CampaignModel` ist das Rechenmodell der Kampagnendauer (Docs/Balancing).
+Testgelände (#258): Szene `PlanetHarvest_Testgelaende` mit `Core/TestGround` (lädt die echte Erd-Szene ohne Titel, statisch
+`Active`), `TestGroundScenario` (Freischaltung über `DeveloperMode`, Stationen über die echten Host-Aufrufe, Bauhelfer in
+`ScenarioKit`, auch von `IndustryScenario` genutzt), `TestGroundPanel` (F8). `ExpeditionCrew` speichert und lädt dort nie.
 
 ## Küstenplanet: gebackene Grundwelt, Streaming, Städte (Stand 01.12.2026)
 

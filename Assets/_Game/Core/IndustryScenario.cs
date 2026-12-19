@@ -51,7 +51,7 @@ namespace PlanetHarvest.Core
         private Vector3 origin;
         private Quaternion frame;
         private float reference;
-        private string lastReason;
+        private readonly ScenarioKit kit;
 
         public readonly List<string> Deviations = new List<string>();
         public readonly List<string> Notes = new List<string>();
@@ -86,6 +86,7 @@ namespace PlanetHarvest.Core
         {
             this.miner = miner;
             planet = miner.Planet;
+            kit = new ScenarioKit(miner);
         }
 
         private EarthFreight Freight => miner.Elevator.Freight;
@@ -238,28 +239,20 @@ namespace PlanetHarvest.Core
         /// <summary>Places a grid building at the first candidate that the registry accepts; 0 if none.</summary>
         private int PlaceBuilding(BuildingKind kind, List<Vector3> candidates)
         {
-            lastReason = null;
+            kit.LastReason = null;
             foreach (var local in candidates)
             {
                 int id = PlaceBuildingAt(kind, local);
                 if (id > 0) return id;
             }
-            Notes.Add($"{kind}: kein gültiger Platz ({lastReason ?? "kein Boden"})");
+            Notes.Add($"{kind}: kein gültiger Platz ({kit.LastReason ?? "kein Boden"})");
             return 0;
         }
 
         private int PlaceBuildingAt(BuildingKind kind, Vector3 local)
         {
-            if (!miner.Placement.Surface(local.normalized, out var world, out _)) { lastReason = "kein Boden"; return 0; }
-            Vector3 aim = planet.transform.InverseTransformPoint(world);
-            Vector3 up = aim.normalized;
-            Vector3 tangent = Vector3.ProjectOnPlane(frame * Vector3.forward, up);
-            if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.ProjectOnPlane(Vector3.forward, up);
-            var query = new BuildQuery { Kind = kind, Aim = aim, Direction = tangent.normalized };
-            Vector3 eye = world + planet.transform.TransformDirection(up) * 1.6f;
-            int id = miner.Buildings.PlaceFor(query, eye, 0, miner.RiderId, out var check);
-            if (id <= 0) { lastReason = check.Reason; return 0; }
-            buildingPoses[id] = check.HasPose ? check.Pose.position : world;
+            int id = kit.PlaceBuildingAt(kind, local, frame * Vector3.forward, out var pose);
+            if (id > 0) buildingPoses[id] = pose;
             return id;
         }
 
@@ -294,7 +287,8 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// The sorter only works coupled to a reserve port of the elevator, so it stands near the platform. It is placed
+        /// The sorter stands near the platform (it works on its own since #238, the spot only keeps the benchmark scene
+        /// comparable to earlier measurements). It is placed
         /// after the base chains: a mast that reaches an endpoint before its own port would otherwise bind to the sorter.
         /// </summary>
         private void PlaceSorter()
@@ -428,8 +422,9 @@ namespace PlanetHarvest.Core
         /// <summary>Places a robot with the planned order in the zone under a ground point.</summary>
         private bool TryPlace(MiningRobotFleet fleet, Vector3 ground, Vector3 normal, out string reason)
         {
-            var zone = ZoneSnap.Under(fleet.Grid, fleet.Spec, planet.transform.InverseTransformPoint(ground), fleet.PlannedSide);
-            return fleet.TryPlace(fleet.Planned(in zone), ground, out reason, 0, normal);
+            bool placed = kit.PlaceRobot(fleet, ground, normal);
+            reason = kit.LastReason;
+            return placed;
         }
 
         /// <summary>Sideways distance from a robot's zone to a world point (what its unload range measures).</summary>
@@ -484,26 +479,15 @@ namespace PlanetHarvest.Core
 
         // ------------------------------------------------------------------ beam chains
 
-        private Vector3 Up(Vector3 world) => (world - planet.transform.position).normalized;
+        private Vector3 Up(Vector3 world) => kit.Up(world);
 
         private Vector3 HopperFoot(BeamLine line) => planet.transform.TransformPoint(line.NodeLocal(0));
 
         /// <summary>Builds the next node on the ground below <paramref name="world"/> (its planet-local direction).</summary>
-        private bool BuildNode(Vector3 world, int aimedPort)
-        {
-            Vector3 local = planet.transform.InverseTransformPoint(world);
-            if (!miner.Placement.Surface(local.normalized, out var ground, out var normal)) { lastReason = "kein Boden"; return false; }
-            return miner.Beams.TryBuild(ground, Freight, out lastReason, 0, normal, default, 0, false, aimedPort);
-        }
+        private bool BuildNode(Vector3 world, int aimedPort) => kit.BuildNode(world, aimedPort);
 
         /// <summary>Tears down an unconnected chain (refund). False if it stays open: then no further chain may be started.</summary>
-        private bool Abandon(BeamLine line)
-        {
-            var beams = miner.Beams;
-            for (int guard = 0; guard < 80 && beams.Active == line; guard++)
-                if (!beams.TryRemoveLast(Freight)) break;
-            return beams.Active != line;
-        }
+        private bool Abandon(BeamLine line) => kit.Abandon(line);
 
         /// <summary>
         /// Chain of giant <paramref name="k"/> (4 or 5): Mk III hopper on the first bench next to it, masts along the bench
@@ -521,7 +505,7 @@ namespace PlanetHarvest.Core
                 bool hopper = false;
                 foreach (float turn in new float[] { 0, 2, -2, 4 })
                     if (BuildNode(planet.transform.TransformPoint(PitPoint(TakerRho, GiantAngles[k] + turn)), 0)) { hopper = true; break; }
-                if (!hopper) { Notes.Add($"Grubenkette {c + 1}: kein Trichter ({lastReason})"); continue; }
+                if (!hopper) { Notes.Add($"Grubenkette {c + 1}: kein Trichter ({kit.LastReason})"); continue; }
                 var line = beams.Lines[beams.Lines.Count - 1];
                 float from = GiantAngles[k], to = GiantAngles[target];
                 float sweep = Mathf.DeltaAngle(from, to);
@@ -546,7 +530,7 @@ namespace PlanetHarvest.Core
                 }
                 if (beams.Active == line)
                 {
-                    Notes.Add($"Grubenkette {c + 1}: nicht verbunden ({lastReason}), abgebaut");
+                    Notes.Add($"Grubenkette {c + 1}: nicht verbunden ({kit.LastReason}), abgebaut");
                     if (!Abandon(line)) { Notes.Add("Offene Kette ließ sich nicht abbauen: weitere Ketten entfallen"); return; }
                     continue;
                 }
@@ -600,7 +584,7 @@ namespace PlanetHarvest.Core
             bool hopper = false;
             foreach (float shift in new float[] { 0, 3, -3, 6, -6 })
                 if (BuildNode(portPoint + outward * distance + side * shift, 0)) { hopper = true; break; }
-            if (!hopper) { Notes.Add($"Port {port}: kein Trichter ({lastReason})"); return 0; }
+            if (!hopper) { Notes.Add($"Port {port}: kein Trichter ({kit.LastReason})"); return 0; }
             var line = beams.Lines[beams.Lines.Count - 1];
             for (int i = 1; i <= masts + 2 && beams.Active == line && beams.TotalMasts < beams.Settings.MaximumMasts; i++)
             {
@@ -619,7 +603,7 @@ namespace PlanetHarvest.Core
             }
             if (beams.Active == line)
             {
-                Notes.Add($"Port {port}: Kette nicht verbunden ({lastReason}), abgebaut");
+                Notes.Add($"Port {port}: Kette nicht verbunden ({kit.LastReason}), abgebaut");
                 if (!Abandon(line)) { Notes.Add("Offene Kette ließ sich nicht abbauen: weitere Ketten entfallen"); return -1; }
                 return 0;
             }
@@ -627,13 +611,7 @@ namespace PlanetHarvest.Core
             return 1;
         }
 
-        private bool PortMast(int port)
-        {
-            var beams = miner.Beams;
-            var plan = beams.PlanPortMast(port, beams.PortPoint(port), default, 0, 0, out var target, out var normal);
-            if (!plan.Valid) { lastReason = plan.Reason; return false; }
-            return beams.TryBuild(target, Freight, out lastReason, 0, normal, default, 0, false, port);
-        }
+        private bool PortMast(int port) => kit.PortMast(port);
 
         // ------------------------------------------------------------------ measurement window
 

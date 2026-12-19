@@ -796,14 +796,22 @@ namespace PlanetHarvest.Planets
             // Baked worlds: the landing spot itself is plain soil and stone (the first contract); the placed ore veins
             // round the base and in the first gallery are the easy finds.
             if (baked != null && depth < oreDepth + 2 && Vector3.Dot(p.normalized, spawnDirection) > SpawnClearCos) return MaterialId.Stone;
+            // Ore provinces (#257): every deposit takes the biome of the surface above its centre and the layer of its
+            // centre (OreDistribution). The biome is looked up only for cells that passed the cheap hash and shape tests.
             if (depth < oreDepth)
             {
-                // Act 1: copper lies close to the surface.
+                // Act 1: copper (or quartz) pockets close to the surface, richest under mushroom forest and meadows.
                 Vector3Int shallow = Vector3Int.FloorToInt(p / 5);
-                if (depth > 2.5f && UnitHash(shallow.x, shallow.y, shallow.z, 15) < .2f)
+                float roll = UnitHash(shallow.x, shallow.y, shallow.z, 15);
+                if (depth > 2.5f && roll < .2f * OreDistribution.MaxRichness)
                 {
                     Vector3 core = (Vector3)(shallow * 5) + Vector3.one * 2.5f;
-                    if ((p - core).sqrMagnitude < 2.2f) return MaterialId.CopperOre;
+                    if ((p - core).sqrMagnitude < 2.2f)
+                    {
+                        var biome = BiomeAt(core);
+                        if (roll < .2f * OreDistribution.RichnessOf(biome))
+                            return OreDistribution.VeinMineral(biome, Stratum.Topsoil, UnitHash(shallow.x, shallow.y, shallow.z, 16));
+                    }
                 }
                 return MaterialId.Stone;
             }
@@ -811,38 +819,65 @@ namespace PlanetHarvest.Planets
             if (depth > AlienDepth)
             {
                 Vector3Int deep = Vector3Int.FloorToInt(p / 9);
-                if (UnitHash(deep.x, deep.y, deep.z, 11) < .06f)
+                float roll = UnitHash(deep.x, deep.y, deep.z, 11);
+                if (roll < .06f * AlienCap)
                 {
                     Vector3 pocket = (Vector3)(deep * 9) + Vector3.one * 4.5f;
-                    if ((p - pocket).sqrMagnitude < 1.9f) return MaterialId.AlienAlloy;
+                    if ((p - pocket).sqrMagnitude < 1.9f && roll < .06f * OreDistribution.Abundance(BiomeAt(pocket), MaterialId.AlienAlloy))
+                        return MaterialId.AlienAlloy;
                 }
             }
             if (depth > TitaniumDepth)
             {
                 Vector3Int seam = Vector3Int.FloorToInt(p / 5);
                 float metal = UnitHash(seam.x, seam.y, seam.z, 12);
-                if (metal < .16f)
+                if (metal < MetalCap)
                 {
                     Vector3 core = (Vector3)(seam * 5) + Vector3.one * 2.5f;
                     Vector3 off = p - core;
                     off.y *= 1.6f;
-                    bool gold = depth > GoldDepth && metal < .05f;
-                    if (off.sqrMagnitude < (gold ? 1.3f : 2.2f)) return gold ? MaterialId.Gold : MaterialId.Titanium;
+                    // Cheap shape test first (the larger titanium seam contains the gold nugget).
+                    if (off.sqrMagnitude < 2.2f)
+                    {
+                        var biome = BiomeAt(core);
+                        float gold = depth > GoldDepth ? .05f * OreDistribution.Abundance(biome, MaterialId.Gold) : 0;
+                        if (metal < gold) { if (off.sqrMagnitude < 1.3f) return MaterialId.Gold; }
+                        else if (metal < gold + .11f * OreDistribution.Abundance(biome, MaterialId.Titanium)) return MaterialId.Titanium;
+                    }
                 }
             }
             Vector3Int key = Vector3Int.FloorToInt(p / 6);
-            // Below the rock-zone depth iron veins are twice as frequent (Felszone).
+            // Below the rock-zone depth veins are twice as frequent (Felszone).
             float chance = depth > RockZoneDepth ? Mathf.Min(0.6f, oreChance * 2) : oreChance;
-            if (UnitHash(key.x, key.y, key.z) >= chance) return MaterialId.Stone;
+            float deposit = UnitHash(key.x, key.y, key.z);
+            if (deposit >= chance * OreDistribution.MaxRichness) return MaterialId.Stone;
             Vector3 offset = new Vector3(UnitHash(key.x, key.y, key.z, 1),
                 UnitHash(key.x, key.y, key.z, 2), UnitHash(key.x, key.y, key.z, 3));
-            Vector3 delta = p - ((Vector3)(key * 6) + Vector3.one * 2 + offset * 2);
+            Vector3 centre = (Vector3)(key * 6) + Vector3.one * 2 + offset * 2;
+            Vector3 delta = p - centre;
             delta.y *= 1.35f;
             if (delta.sqrMagnitude >= 3.2f) return MaterialId.Stone;
-            float mineral = UnitHash(key.x, key.y, key.z, 4);
-            if (mineral < 0.36f) return MaterialId.CopperOre;
-            return mineral < 0.60f ? MaterialId.Quartz : MaterialId.IronOre;
+            var province = BiomeAt(centre);
+            if (deposit >= chance * OreDistribution.RichnessOf(province)) return MaterialId.Stone;
+            // Layer of the deposit centre (radial offset from this point), so one deposit is one mineral.
+            float centreDepth = Mathf.Max(oreDepth, depth + p.magnitude - centre.magnitude);
+            return OreDistribution.VeinMineral(province, Strata.Classify(centreDepth, centre.magnitude), UnitHash(key.x, key.y, key.z, 4));
         }
+
+        /// <summary>Highest alien-alloy and metal-seam roll any biome accepts (cells above are rejected without a biome lookup).</summary>
+        private static readonly float AlienCap = MaxAbundance(MaterialId.AlienAlloy),
+            MetalCap = .05f * MaxAbundance(MaterialId.Gold) + .11f * MaxAbundance(MaterialId.Titanium);
+
+        private static float MaxAbundance(MaterialId ore)
+        {
+            float best = 0;
+            for (int b = 0; b <= (int)SurfaceBiome.SporeFields; b++) best = Mathf.Max(best, OreDistribution.Abundance((SurfaceBiome)b, ore));
+            return best;
+        }
+
+        /// <summary>Layer bounds of this planet (same rule as <see cref="StrataMap"/>). Computed per call: the chunker samples
+        /// in parallel, a lazily cached struct could be read half written.</summary>
+        public StrataProfile Strata => StrataProfile.For(radius, CoreRadius, heartRadius);
 
         private static float SegmentDistanceSquared(Vector3 p, Vector3 a, Vector3 b)
         {
