@@ -1,0 +1,466 @@
+{
+ "name": "BeamHopper",
+ "description": "Strahltrichter (auch Saugmast): Fuss 1,8 m, Strahlkern bei 1,25 m (BeamNetwork.HopperHeight). Trommel mit Bandleuchte, Schauglas mit Fuellmarke, Einlassschale mit sechs Blaettern und Kennring, Wirbelrad im Schlund, Strahlring mit Klauen.",
+ "fbx": "Assets/_Game/Art/Models/BeamHopper.fbx",
+ "module": "s02_strahltrichter",
+ "parts": {
+  "Trichter": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Statusleuchte": {
+   "pivot": [
+    0,
+    0.47,
+    0
+   ],
+   "parent": "Trichter"
+  },
+  "Fuellmarke": {
+   "pivot": [
+    0,
+    0.24,
+    0.742
+   ],
+   "parent": "Trichter"
+  },
+  "Antenne": {
+   "pivot": [
+    -0.7518,
+    0.2,
+    0.2736
+   ],
+   "parent": "Trichter"
+  },
+  "Kennring": {
+   "pivot": [
+    0,
+    1.0,
+    0
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt0": {
+   "pivot": [
+    0.8,
+    1.035,
+    0.0
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt1": {
+   "pivot": [
+    0.4,
+    1.035,
+    0.6928
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt2": {
+   "pivot": [
+    -0.4,
+    1.035,
+    0.6928
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt3": {
+   "pivot": [
+    -0.8,
+    1.035,
+    0.0
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt4": {
+   "pivot": [
+    -0.4,
+    1.035,
+    -0.6928
+   ],
+   "parent": "Trichter"
+  },
+  "Einlassblatt5": {
+   "pivot": [
+    0.4,
+    1.035,
+    -0.6928
+   ],
+   "parent": "Trichter"
+  },
+  "Wirbel": {
+   "pivot": [
+    0,
+    0.705,
+    0
+   ],
+   "parent": "Trichter"
+  },
+  "Ring": {
+   "pivot": [
+    0,
+    1.06,
+    0
+   ],
+   "parent": "Trichter"
+  },
+  "Strahlkern": {
+   "pivot": [
+    0.0,
+    1.25,
+    0.0
+   ],
+   "parent": "Trichter"
+  }
+ },
+ "anchors": {
+  "Einlass": {
+   "point": [
+    0,
+    1.0,
+    0
+   ],
+   "parent": "Trichter"
+  }
+ },
+ "size": [
+  1.888,
+  1.456,
+  1.796
+ ],
+ "lo": [
+  -0.944,
+  0.0,
+  -0.898
+ ],
+ "hi": [
+  0.944,
+  1.456,
+  0.898
+ ],
+ "triangles": [
+  15696,
+  4480,
+  958
+ ],
+ "footprint": [
+  1.8,
+  1.8
+ ],
+ "height": 1.6,
+ "moving": [
+  {
+   "name": "Fuellmarke",
+   "parent": "Trichter",
+   "pivot": [
+    0,
+    0.24,
+    0.742
+   ],
+   "move": "Slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 0.15,
+   "unit": "m",
+   "signal": "fill",
+   "rig_signal": "R.Fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.15
+   ],
+   "animation": "fill marker rises in the sight glass with the hopper store",
+   "drive": "new MoveSpec(\"Fuellmarke\", Move.Slide, Y, 0.15f, R.Fill)"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Trichter",
+   "pivot": [
+    -0.7518,
+    0.2,
+    0.2736
+   ],
+   "move": "Sway",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 6,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -6,
+    6
+   ],
+   "animation": "whip antenna sways a little",
+   "drive": "new MoveSpec(\"Antenne\", Move.Sway, Z, 6f, R.Always, rate: 0.4f)",
+   "rate": 0.4
+  },
+  {
+   "name": "Einlassblatt0",
+   "parent": "Trichter",
+   "pivot": [
+    0.8,
+    1.035,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "intake petal opens outwards while the hopper draws cargo",
+   "drive": "new MoveSpec(\"Einlassblatt0\", Move.Turn, -Z, 30f, R.Work)"
+  },
+  {
+   "name": "Einlassblatt1",
+   "parent": "Trichter",
+   "pivot": [
+    0.4,
+    1.035,
+    0.6928
+   ],
+   "move": "Turn",
+   "axis": [
+    0.86603,
+    0.0,
+    -0.5
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "intake petal opens outwards while the hopper draws cargo",
+   "drive": "new MoveSpec(\"Einlassblatt1\", Move.Turn, new Vector3(0.866f, 0f, -0.5f), 30f, R.Work)"
+  },
+  {
+   "name": "Einlassblatt2",
+   "parent": "Trichter",
+   "pivot": [
+    -0.4,
+    1.035,
+    0.6928
+   ],
+   "move": "Turn",
+   "axis": [
+    0.86603,
+    0.0,
+    0.5
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "intake petal opens outwards while the hopper draws cargo",
+   "drive": "new MoveSpec(\"Einlassblatt2\", Move.Turn, new Vector3(0.866f, 0f, 0.5f), 30f, R.Work)"
+  },
+  {
+   "name": "Einlassblatt3",
+   "parent": "Trichter",
+   "pivot": [
+    -0.8,
+    1.035,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "intake petal opens outwards while the hopper draws cargo",
+   "drive": "new MoveSpec(\"Einlassblatt3\", Move.Turn, Z, 30f, R.Work)"
+  },
+  {
+   "name": "Einlassblatt4",
+   "parent": "Trichter",
+   "pivot": [
+    -0.4,
+    1.035,
+    -0.6928
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.86603,
+    0.0,
+    0.5
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "intake petal opens outwards while the hopper draws cargo",
+   "drive": "new MoveSpec(\"Einlassblatt4\", Move.Turn, new Vector3(-0.866f, 0f, 0.5f), 30f, R.Work)"
+  },
+  {
+   "name": "Einlassblatt5",
+   "parent": "Trichter",
+   "pivot": [
+    0.4,
+    1.035,
+    -0.6928
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.86603,
+    0.0,
+    -0.5
+   ],
+   "amount": 30,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    30
+   ],
+   "animation": "intake petal opens outwards while the hopper draws cargo",
+   "drive": "new MoveSpec(\"Einlassblatt5\", Move.Turn, new Vector3(-0.866f, 0f, -0.5f), 30f, R.Work)"
+  },
+  {
+   "name": "Wirbel",
+   "parent": "Trichter",
+   "pivot": [
+    0,
+    0.705,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 300,
+   "unit": "deg/s",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "impeller in the throat swirls the packets in",
+   "drive": "new MoveSpec(\"Wirbel\", Move.Spin, Y, 300f, R.Work)"
+  },
+  {
+   "name": "Ring",
+   "parent": "Trichter",
+   "pivot": [
+    0,
+    1.06,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "emitter ring with claws; BeamNetwork turns it today (Rings)",
+   "drive": "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)"
+  },
+  {
+   "name": "Strahlkern",
+   "parent": "Trichter",
+   "pivot": [
+    0.0,
+    1.25,
+    0.0
+   ],
+   "move": "Swell",
+   "axis": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "amount": 0.55,
+   "unit": "share",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)",
+   "drive": "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+  }
+ ],
+ "device": {
+  "kind": "beam device (no grid building): placed by code, no level marks, no collider proxies",
+  "signals": {
+   "always": "R.Always",
+   "power": "R.Power",
+   "working": "R.Work",
+   "fill": "R.Fill",
+   "swing": "R.Reach"
+  },
+  "code_names": {
+   "Strahlkern": "BeamNetwork.BuildProps (Cores: scale; Orb(0) = foot + 1.25 m)",
+   "Ring": "BeamNetwork.BuildProps (Rings: Rotate y)",
+   "Statusleuchte": "BeamNetwork.Render (line.Status tint)",
+   "Trichter": "old body name",
+   "Kennring": "new: tint for Saugmast (water) vs material hopper"
+  },
+  "replaces": "BeamHopper.fbx of BlenderExports v2: Trichter, Strahlkern, Statusleuchte under the root BeamHopper"
+ },
+ "drive": [
+  "new MoveSpec(\"Fuellmarke\", Move.Slide, Y, 0.15f, R.Fill)",
+  "new MoveSpec(\"Antenne\", Move.Sway, Z, 6f, R.Always, rate: 0.4f)",
+  "new MoveSpec(\"Einlassblatt0\", Move.Turn, -Z, 30f, R.Work)",
+  "new MoveSpec(\"Einlassblatt1\", Move.Turn, new Vector3(0.866f, 0f, -0.5f), 30f, R.Work)",
+  "new MoveSpec(\"Einlassblatt2\", Move.Turn, new Vector3(0.866f, 0f, 0.5f), 30f, R.Work)",
+  "new MoveSpec(\"Einlassblatt3\", Move.Turn, Z, 30f, R.Work)",
+  "new MoveSpec(\"Einlassblatt4\", Move.Turn, new Vector3(-0.866f, 0f, 0.5f), 30f, R.Work)",
+  "new MoveSpec(\"Einlassblatt5\", Move.Turn, new Vector3(-0.866f, 0f, -0.5f), 30f, R.Work)",
+  "new MoveSpec(\"Wirbel\", Move.Spin, Y, 300f, R.Work)",
+  "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)",
+  "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+ ]
+}

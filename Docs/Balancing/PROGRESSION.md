@@ -251,7 +251,7 @@ Vertragsbodens [Sim].
 | Uplink U1 zu viert | 30–45 min | 27,7 min | Akt 1 zu viert 35,6 min; drei Viertel davon bis Auftrag 3 |
 | H4 für Gold/Alien | Resonanzgabel bis St. 3, 1 150 Cr | Plasmabohrer St. 3, 1 370 Cr | Gold und Alien-Legierung sind kein spröder Fels (`Clearance.IsBrittle`); die Gabel schneidet H4 nur in Stein, Quarz, Kristall, Regolith |
 | Finale solo | 23–28 h | 22,6 h (geplanter Leviathan), 27,4 h (gemessen) | Plan 22,9 / 27,7 h stammen aus dem alten Modell |
-| Vertragsboden Auftrag 8 / 9 | 1 297 / 1 743 | 1 296 / 1 742 | das Spiel rundet je Material ab |
+| Vertragsboden Auftrag 8 / 9 | 1 297 / 1 743 | 1 216 / 1 662 | das Spiel rundet je Material ab; Wasser bringt 1 statt 3 Cr/m³ (#244) |
 | Erste größere Maschine | – | 60 min solo (vorher 21 min) | Bohrroboter ab Auftrag 3 statt 1 |
 | Erster Kauf | – | 2,0 min aktiv (vorher 12,3 min mit Einführung) | neue Regel: Kauf nach dem ersten Erdcontainer |
 

@@ -224,6 +224,8 @@ namespace PlanetHarvest.Vehicles
         private readonly VehicleSnapshot[] state = new VehicleSnapshot[Catalog.Length];
         private readonly Transform[] bodies = new Transform[Catalog.Length];
         private readonly Transform[][] spinners = new Transform[Catalog.Length][];
+        /// <summary>Movement tables of rebuilt models (null = the older spinning parts only).</summary>
+        private readonly VehicleRig[] rigs = new VehicleRig[Catalog.Length];
         /// <summary>Legs of walking vehicles (crawler "Bein0".."Bein5"), swung while it moves.</summary>
         private readonly Transform[][] walkers = new Transform[Catalog.Length][];
         private readonly Vector3[] lastBodyPosition = new Vector3[Catalog.Length];
@@ -245,7 +247,9 @@ namespace PlanetHarvest.Vehicles
         public VoxelPlanet Planet => planet;
 
         private Planets.Placement.PlanetPlacement placement;
-        private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> heavyParking;
+        private Func<Planets.Placement.PlacementResult, Planets.Placement.PlacementResult> heavyParking, hoverParking;
+        /// <summary>Type whose base parking site is searched right now (<see cref="HoverParking"/>), -1 outside.</summary>
+        private int parkingFor = -1;
         private Func<VehicleKind, Planets.Placement.PlacementResult> orderSite;
 
         /// <summary>
@@ -290,6 +294,7 @@ namespace PlanetHarvest.Vehicles
             models = library;
             finish = FieldProps.Finish();
             heavyParking = HeavyParking;
+            hoverParking = HoverParking;
             orderSite = OrderSite;
             placeClear = PlaceClear;
             Assembly = new AssemblyView(this, transform, models, finish);
@@ -764,18 +769,51 @@ namespace PlanetHarvest.Vehicles
             }
             Vector3 guess = basePad.position + side * (3.6f + index * 3.4f) - basePad.forward * 1.5f;
             Vector3 direction = planet.transform.InverseTransformDirection(guess - planet.transform.position);
-            var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle, direction, basePad.forward, 0, 3);
-            // Blocked close to the pad (a player, another vehicle): look a little further out before an order waits.
-            if (!site.Valid)
+            parkingFor = index;
+            try
             {
-                var wider = placement.Site(Planets.Placement.PlaceableKind.Vehicle, direction, basePad.forward, 0, ParkingWiderSearch);
-                if (wider.Valid) return wider;
+                var site = placement.Site(Planets.Placement.PlaceableKind.Vehicle, direction, basePad.forward, 0, 3, hoverParking);
+                // Blocked close to the pad (a player, another vehicle): look a little further out before an order waits.
+                if (!site.Valid)
+                {
+                    var wider = placement.Site(Planets.Placement.PlaceableKind.Vehicle, direction, basePad.forward, 0,
+                        ParkingWiderSearch, hoverParking);
+                    if (wider.Valid) return wider;
+                }
+                return site;
             }
-            return site;
+            finally
+            {
+                parkingFor = -1;
+            }
         }
 
         /// <summary>Second search radius (m) of the base parking site of hover vehicles when the first (3 m) is blocked.</summary>
         public const float ParkingWiderSearch = 4.5f;
+
+        /// <summary>Gap kept between hover vehicles parked side by side at the base (m).</summary>
+        public const float ParkingGap = .6f;
+
+        /// <summary>
+        /// Hover parking: the site may not overlap another parked hover vehicle. The search only knows the terrain and
+        /// building colliders, so without this two vehicles could be put on the same free spot (bike inside the hauler).
+        /// </summary>
+        private Planets.Placement.PlacementResult HoverParking(Planets.Placement.PlacementResult result)
+        {
+            if (parkingFor < 0 || !result.Valid) return result;
+            Vector2 mine = Catalog[parkingFor].Footprint;
+            var frame = Quaternion.Inverse(result.Pose.rotation);
+            for (int j = 0; j < state.Length; j++)
+            {
+                var other = state[j];
+                if (j == parkingFor || Catalog[j].Heavy || other == null || !other.owned || other.rider >= 0) continue;
+                Vector3 offset = frame * (other.position - result.Pose.position);
+                Vector2 size = Catalog[j].Footprint;
+                if (Mathf.Abs(offset.x) < (mine.x + size.x) * .5f + ParkingGap && Mathf.Abs(offset.z) < (mine.y + size.y) * .5f + ParkingGap)
+                    return result.Reject("place.tooClose");
+            }
+            return result;
+        }
 
         /// <summary>Heavy parking: keep the protected radius of elevator and pad free (the machines are large).</summary>
         private Planets.Placement.PlacementResult HeavyParking(Planets.Placement.PlacementResult result) =>
@@ -1092,6 +1130,7 @@ namespace PlanetHarvest.Vehicles
                     }
                     spinners[i] = parts.ToArray();
                     walkers[i] = legs.ToArray();
+                    if (!spec.Heavy && root.childCount > 0) rigs[i] = VehicleRig.Create((VehicleKind)i, root, root.GetChild(0));
                     bodies[i] = root;
                     if (spec.Heavy) root.SetPositionAndRotation(state[i].position, state[i].rotation);
                 }
@@ -1181,6 +1220,7 @@ namespace PlanetHarvest.Vehicles
             driver.Initialize(this, (VehicleKind)index, holds[index], planet, excavator ? spec.Size.y : bounds.size.y);
             if (miner) driver.Connect(miner);
             drivers[index] = driver;
+            if (model) rigs[index] = VehicleRig.Create((VehicleKind)index, root, model);
             if (excavator)
             {
                 var rig = root.gameObject.AddComponent<BucketWheelRig>();
@@ -1215,8 +1255,10 @@ namespace PlanetHarvest.Vehicles
                     // The model hovers under the rider's feet (capsule centre 1.1 m above the ground).
                     body.SetPositionAndRotation(rider.position - rider.up * (1.05f - hover), rider.rotation);
                 }
-                else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * (.12f + hover), s.rotation);
-                if (spinners[i] != null)
+                else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
+                if (rigs[i] != null)
+                    rigs[i].Step(Time.deltaTime, body.up, s.rider >= 0, (float)Progression.Balancing.ProgressionBalance.WalkSpeed * SpeedFactor((VehicleKind)i), s.level);
+                else if (spinners[i] != null)
                     foreach (var part in spinners[i]) part.localRotation = Quaternion.Euler(0, Time.time * (s.rider >= 0 ? 360 : 60), 0);
             }
         }
@@ -1226,6 +1268,12 @@ namespace PlanetHarvest.Vehicles
         {
             float dt = Time.deltaTime;
             bool digging = drivers[i] && drivers[i].Digging;
+            if (rigs[i] != null)
+            {
+                var stage = Stage((VehicleKind)i);
+                rigs[i].Step(dt, body.up, state[i].rider >= 0, stage.DriveSpeed > 0 ? stage.DriveSpeed : 6, state[i].level, digging);
+                return;
+            }
             if (spinners[i] != null && digging)
                 for (int k = 0; k < spinners[i].Length; k++) spinners[i][k].Rotate(0, 0, (k % 2 == 0 ? 180 : -140) * dt, Space.Self);
             float moved = (body.position - lastBodyPosition[i]).magnitude;

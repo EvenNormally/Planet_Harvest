@@ -1,8 +1,12 @@
 namespace PlanetHarvest.Mining
 {
-    // Values are appended only; Pause and Title were added for the vertical slice menus.
+    // Values keep their number (append only; 12, 13, 15 and 16 were the separate workshop, depot, sorter and route screens).
     // Cutscene: the finale (UI/FinaleCutscene) holds input and HUD; Esc skips instead of closing.
-    // Build: the build panel (V with the build tool, UI/BuildPanel). Garage: the workshop screen of a workshop building
-    // (UI/WorkshopScreen; Workshop stays the station bank). Depot: the robot list of a robot depot (UI/DepotScreen).
-    public enum FieldMenu { Closed, Inventory, Workshop, Settings, Ending, Pause, Title, Shipping, Skills, Minigame, Cutscene, Build, Garage, Depot, Teleport, Sorter, Courier }
+    // Build: the build panel (V with the build tool, UI/BuildPanel). Workshop: the station bank.
+    // Building: the one window of every building, chain and robot (UI/BuildingScreen, ENTSCHEIDUNGEN.md #246).
+    public enum FieldMenu
+    {
+        Closed = 0, Inventory, Workshop, Settings, Ending, Pause, Title, Shipping, Skills, Minigame, Cutscene, Build,
+        Teleport = 14, Building = 17
+    }
 }

@@ -186,7 +186,9 @@ Shader "Planet Harvest/Lake Water"
                 half c2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, qFloor * 0.123 - t * float2(0.010, -0.012) + 0.37).a;
                 half caustic = min(c1, c2) * 2.2 + c1 * c2 * 0.6;
                 float causticFade = smoothstep(0.05, 0.4, vertical) * (1 - smoothstep(2.0, 7.0, vertical));
-                scene += scene * caustic * causticFade * 1.6 * sun.shadowAttenuation;
+                // Bright sand would blow out: the light lines get weaker the brighter the bed already is.
+                half bright = dot(scene, half3(0.3h, 0.5h, 0.2h));
+                scene += scene * caustic * causticFade * lerp(1.5h, 0.45h, saturate(bright * 1.4h)) * sun.shadowAttenuation;
 
                 // Absorption along the view ray and light scattered back by the water.
                 float3 transmittance = exp(-along * _Absorb.rgb);
@@ -216,7 +218,7 @@ Shader "Planet Harvest/Lake Water"
                 float lap = 0.5 + 0.5 * sin(t * 0.8 + breakup * 6.2831);
                 float core = 1 - smoothstep(0.03, 0.12 + 0.1 * lap, vertical);
                 float band = frac(vertical * 1.35 + t * 0.22 + breakup * 0.6);
-                float lines = smoothstep(0.72, 0.9, band) * (1 - smoothstep(0.25, 1.3, vertical)) * (0.35 + 0.65 * lap);
+                float lines = smoothstep(0.72, 0.9, band) * (1 - smoothstep(0.12, 0.6, vertical)) * (0.35 + 0.65 * lap);
                 // Crests: short white dashes on the highest waves only, broken up by the fine layer.
                 float crests = smoothstep(0.74, 0.92, i.data.z * 0.5 + 0.5 + (d2.b - 0.5) * 0.35) * smoothstep(0.55, 0.7, d2.b)
                     * fade * smoothstep(1.5, 4.0, vertical) * calm;

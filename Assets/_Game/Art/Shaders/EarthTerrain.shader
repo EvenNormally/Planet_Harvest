@@ -1,6 +1,7 @@
 Shader "Planet Harvest/Earth Terrain"
 {
-    // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = sqrt(burial depth / 220 m), b = surface biome / 16.
+    // Palette and rules: Docs/Art/ART_BIBLE.md. Vertex colour: r = turf, g = sqrt(burial depth / 220 m), b = surface biome / 16,
+    // a = height over the original water line of a shore (Planets/ShoreMap.cs: -26 .. 6 m, 1 = no shore).
     // Strata (Planets/Strata.cs, absolute bounds of worlds from r 120 m): topsoil to 4 m, sediment to 13 m, basalt to 40 m,
     // deep rock below. Each layer has its own colour and fracture pattern, so the player reads the hardness class off the wall.
     Properties
@@ -45,7 +46,7 @@ Shader "Planet Harvest/Earth Terrain"
                 float3 p : TEXCOORD0;      // planet-local position: patterns continue across chunks
                 float3 positionWS : TEXCOORD1;
                 half3 normalWS : TEXCOORD2;
-                half3 tint : TEXCOORD3;    // turf, burial, biome
+                half4 tint : TEXCOORD3;    // turf, burial, biome, shore height
                 half fog : TEXCOORD4;
             };
 
@@ -56,7 +57,7 @@ Shader "Planet Harvest/Earth Terrain"
                 o.clip = TransformWorldToHClip(o.positionWS);
                 o.p = v.p.xyz;
                 o.normalWS = TransformObjectToWorldNormal(v.n);
-                o.tint = v.color.rgb;
+                o.tint = v.color;
                 o.fog = ComputeFogFactor(o.clip.z);
                 return o;
             }
@@ -275,6 +276,50 @@ Shader "Planet Harvest/Earth Terrain"
                 return lerp(lit, lerp(tint, 1, valid ? 0.3 : 0.08), (half)(own.y * (0.86 + 0.14 * sin(_Time.y * 4))));
             }
 
+            // Water lines of the bodies (Planets/EarthLandscape.cs): x = original line, y = shown line (0 = empty).
+            float4 _PHShoreLines[4];
+
+            // Shore and sea floor: dry sand, sand wet by the current water line, rippled sand under water, dark silt and
+            // stones in the depth; steep faces stay rock with a wet rim. height = metres over the original line.
+            half3 ShoreGround(float3 p, float radius, float height, half slope, float patch, float fine)
+            {
+                // Current line of the body this ground belongs to: the one whose original line fits.
+                float origin = radius - height, now = 0, best = 1e6;
+                for (int k = 0; k < 4; k++)
+                {
+                    float off = abs(_PHShoreLines[k].x - origin);
+                    if (off < best) { best = off; now = _PHShoreLines[k].y; }
+                }
+                float below = -height;
+                half3 dry = lerp(half3(0.93, 0.81, 0.57), half3(0.99, 0.90, 0.69), patch);
+                half3 bed = lerp(half3(0.86, 0.76, 0.54), half3(0.95, 0.86, 0.64), patch);
+                half3 silt = lerp(half3(0.40, 0.45, 0.42), half3(0.54, 0.56, 0.48), patch);
+                half3 mud = lerp(half3(0.20, 0.25, 0.28), half3(0.31, 0.36, 0.37), patch);
+                half3 c = lerp(dry, bed, smoothstep(0.3, 1.5, below));
+                c = lerp(c, silt, smoothstep(3.5, 10, below + (patch - 0.5) * 5));
+                c = lerp(c, mud, smoothstep(11, 19, below + (patch - 0.5) * 6));
+                // Ripples: wide soft ones by the wind, close ones where the waves reach, none in the silt.
+                float warp = Noise(p * 0.45) * 7 + Noise(p * 1.3) * 1.6;
+                // Two fixed frequencies are blended: a frequency that varies over the ground would tear the phase apart.
+                float along = dot(p, float3(2.1, 1.3, 1.7));
+                float wave = lerp(sin(along * 0.9 + warp), sin(along * 2.1 + warp), smoothstep(0.2, 1.5, below));
+                half ripple = 1 + 0.055 * wave * (1 - smoothstep(7, 14, below));
+                // Shells and pebbles: bright specks on the beach, stones in the depth.
+                float speck = Noise(p * 9.0);
+                c = lerp(c, half3(1.0, 0.96, 0.88), smoothstep(0.86, 0.92, speck) * 0.7 * (1 - smoothstep(2, 5, below)));
+                float stones = smoothstep(0.64, 0.72, Noise(p * 1.1 + 5.2)) * smoothstep(5, 12, below);
+                c = lerp(c, half3(0.34, 0.36, 0.40), stones * 0.75);
+                c *= ripple * (0.96 + 0.07 * fine);
+                // Steep faces: layered rock.
+                half3 rock = lerp(half3(0.50, 0.44, 0.40), half3(0.64, 0.56, 0.49), patch) * Bands(radius, patch, 1.4);
+                rock = lerp(rock, half3(0.27, 0.31, 0.33), smoothstep(6, 16, below));
+                c = lerp(rock, c, smoothstep(0.62, 0.80, slope + (fine - 0.5) * 0.12));
+                // Wet: everything under the current line and a hand's breadth above it, where the waves run up.
+                float wet = now > 1 ? 1 - smoothstep(0.12, 0.75 + 0.35 * patch, radius - now) : 0;
+                c *= lerp(half3(1, 1, 1), half3(0.66, 0.67, 0.72), wet);
+                return SRGBToLinear(c);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 p = i.p;
@@ -305,7 +350,16 @@ Shader "Planet Harvest/Earth Terrain"
                     half turf = saturate(i.tint.x);
                     half lip = smoothstep(0.42, 0.62, turf + (Noise(p * 1.9) - 0.5) * 0.45);
                     half earth = smoothstep(0.02, 0.25, turf) * (1 - lip);
-                    color = lerp(color, SRGBToLinear(half3(0.62, 0.29, 0.17)) * (0.9 + 0.15 * fine), earth);
+                    float coast = lerp(-26, 6, i.tint.w);
+                    half slope = saturate(dot(normalize(i.normalWS), normalize(TransformObjectToWorldDir(p / max(radius, 1e-3)))));
+                    half shore = 1 - smoothstep(3.0, 4.6, coast + (patch - 0.5) * 1.2);
+                    half3 sand = 0;
+                    UNITY_BRANCH
+                    if (shore > 0) sand = ShoreGround(p, radius, coast, slope, patch, fine);
+                    color = lerp(color, sand, shore);
+                    // No dark earth lip on the beach: the turf frays out over the sand.
+                    color = lerp(color, SRGBToLinear(half3(0.62, 0.29, 0.17)) * (0.9 + 0.15 * fine), earth * (1 - shore));
+                    grass = lerp(grass, grass * 0.55 + sand * 0.45, shore * 0.8);
                     color = lerp(color, grass, lip);
                 }
                 else if (_Layer < 1.5)
@@ -316,6 +370,13 @@ Shader "Planet Harvest/Earth Terrain"
                     float seam = frac(radius * 0.55 + 0.25 * patch);
                     color = lerp(color, SRGBToLinear(half3(0.86, 0.62, 0.42)), step(0.94, seam) * 0.5);
                     color *= 0.94 + 0.1 * fine;
+                    float coast = lerp(-26, 6, i.tint.w);
+                    UNITY_BRANCH
+                    if (coast < 4.6)
+                    {
+                        half slope = saturate(dot(normalize(i.normalWS), normalize(TransformObjectToWorldDir(p / max(radius, 1e-3)))));
+                        color = lerp(color, ShoreGround(p, radius, coast, slope, patch, fine), 1 - smoothstep(1.0, 4.0, coast));
+                    }
                 }
                 else
                 {

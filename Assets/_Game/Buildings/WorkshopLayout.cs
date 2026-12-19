@@ -62,8 +62,6 @@ namespace PlanetHarvest.Buildings
         public const float DoorWidth = 1.4f, DoorHeight = 2.6f, DoorX = 4.5f;
         /// <summary>Footpath from the door to the console, hall z range (metres).</summary>
         public const float FootpathZMin = 3.7f, FootpathZMax = 5.7f;
-        /// <summary>The player operates the console within this distance of <see cref="ConsoleSocket"/> (metres).</summary>
-        public const float ConsoleReach = 3;
         /// <summary>Lowest hall y counted as inside the bay (ground unevenness below the floor).</summary>
         public const float BayFloorTolerance = 1;
         /// <summary>Model sockets of the hall.</summary>
@@ -93,6 +91,18 @@ namespace PlanetHarvest.Buildings
         public static Vector3 BayHalf => new Vector3((BayXMax - BayXMin) * .5f, GateHeight * .5f, (BayZMax - BayZMin) * .5f);
         /// <summary>Centre of the spawn volume (hall frame).</summary>
         public static Vector3 BayCentre => new Vector3((BayXMin + BayXMax) * .5f, GateHeight * .5f, (BayZMin + BayZMax) * .5f);
+
+        /// <summary>Distance at which the pedestrian door and the gate open for a player (metres).</summary>
+        public const float DoorReach = 3.2f, GateReach = 6;
+
+        /// <summary>A hall-frame point stands close enough to the pedestrian door that it opens.</summary>
+        public static bool NearDoor(Vector3 hall) =>
+            Mathf.Abs(hall.y) < 4 && new Vector2(hall.x - DoorX, hall.z - HallHalfDepth).sqrMagnitude < DoorReach * DoorReach;
+
+        /// <summary>A hall-frame point stands close enough to the gate opening that it opens (outside or in the bay).</summary>
+        public static bool NearGate(Vector3 hall) =>
+            Mathf.Abs(hall.y) < 4 && hall.x > -HallHalfWidth - GateReach && hall.x < -HallHalfWidth + GateReach &&
+            hall.z > GateZMin - 2 && hall.z < GateZMax + 2;
 
         /// <summary>Occupied cells of a hall at an address.</summary>
         public static RectInt HallRect(GridAddress address) => SurfaceGrid.Cells(address, HallCells);
@@ -135,7 +145,7 @@ namespace PlanetHarvest.Buildings
             forward = ExitAxis(site, address);
         }
 
-        /// <summary>Console socket (planet-local): the player operates the workshop within <see cref="ConsoleReach"/> of it.</summary>
+        /// <summary>Console socket (planet-local): where the hall's operating desk stands.</summary>
         public static Vector3 ConsolePoint(in BuildSite site, GridAddress address, float foot) =>
             HallPoint(site, address, foot, ConsoleSocket);
 

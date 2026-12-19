@@ -23,6 +23,8 @@ namespace PlanetHarvest.Logistics
         // Index 0 (Mk I) is a placeholder; Mk I values come from BeamSettings / BeamChain.Lump.
         // Mk IV (#197): 40 m³ per step = 4 800 m³/min, reach 20 m, hopper and prices × 4 of Mk III, licence after contract 12.
         private static readonly int[] StepFactors = { 1, 4, 16, 40 };
+        /// <summary>A water line carries this many times the volume of a solid line of the same tier (#244).</summary>
+        public const int WaterFactor = 5;
         private static readonly float[] NodeRanges = { 0, 12, 16, 20 };
         private static readonly float[] PortRanges = { 0, 13, 16, 20 };
         private static readonly int[] HopperSizes = { 0, 24, 96, 384 };
@@ -52,14 +54,24 @@ namespace PlanetHarvest.Logistics
         /// <summary>Volume a node sends per beam step (cm³): 1 / 4 / 16 / 40 m³.</summary>
         public static long StepVolume(int tier) => BeamChain.Lump * StepFactors[Clamp(tier)];
 
-        /// <summary>Largest packet a slot can ever hold (cm³).</summary>
+        /// <summary>The same for a water line: 5 / 20 / 80 / 200 m³.</summary>
+        public static long StepVolume(int tier, bool water) => water ? StepVolume(tier) * WaterFactor : StepVolume(tier);
+
+        /// <summary>Largest packet of solid material a slot can ever hold (cm³).</summary>
         public static long MaxStepVolume => StepVolume(Highest);
+
+        /// <summary>Largest packet of one material a slot can ever hold (cm³).</summary>
+        public static long MaxStepVolumeOf(Mining.MaterialId material) => StepVolume(Highest, material == Mining.MaterialId.Water);
 
         public static int StepCubicMetres(int tier) => StepFactors[Clamp(tier)];
 
         /// <summary>Throughput of a tier in m³ per minute (120 / 480 / 1 920 / 4 800 at 0.5 s per step).</summary>
         public static float CubicMetresPerMinute(int tier, float stepSeconds) =>
             stepSeconds > 0 ? StepFactors[Clamp(tier)] * 60f / stepSeconds : 0;
+
+        /// <summary>The same for a water line (600 / 2 400 / 9 600 / 24 000 at 0.5 s per step).</summary>
+        public static float CubicMetresPerMinute(int tier, float stepSeconds, bool water) =>
+            CubicMetresPerMinute(tier, stepSeconds) * (water ? WaterFactor : 1);
 
         /// <summary>Hopper capacity of a tier (cm³); Mk I is <paramref name="mkOneVolume"/> (from the settings).</summary>
         public static long HopperVolume(int tier, long mkOneVolume)

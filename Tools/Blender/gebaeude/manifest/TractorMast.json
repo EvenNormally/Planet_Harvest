@@ -1,0 +1,372 @@
+{
+ "name": "TractorMast",
+ "description": "Traktormast: Fuss 1 x 1 m, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Drei Streben mit Gelenktrommeln, Sockel mit Luefter, Saeule mit Lichtleisten, Bandleuchte, Spule, Glockenkopf mit Fokusring, Strahlring mit Klauen und drei Blenden.",
+ "fbx": "Assets/_Game/Art/Models/TractorMast.fbx",
+ "module": "s01_traktormast",
+ "parts": {
+  "Mast": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Luefter": {
+   "pivot": [
+    0,
+    0.31,
+    0.3
+   ],
+   "parent": "Mast"
+  },
+  "Antenne": {
+   "pivot": [
+    -0.1645,
+    1.58,
+    -0.095
+   ],
+   "parent": "Mast"
+  },
+  "Statusleuchte": {
+   "pivot": [
+    0,
+    2.0,
+    0
+   ],
+   "parent": "Mast"
+  },
+  "Spule": {
+   "pivot": [
+    0,
+    2.3,
+    0
+   ],
+   "parent": "Mast"
+  },
+  "Fokusring": {
+   "pivot": [
+    0,
+    2.84,
+    0
+   ],
+   "parent": "Mast"
+  },
+  "Ring": {
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "parent": "Mast"
+  },
+  "Blende0": {
+   "pivot": [
+    0.2641,
+    2.955,
+    0.1525
+   ],
+   "parent": "Ring"
+  },
+  "Blende1": {
+   "pivot": [
+    -0.2641,
+    2.955,
+    0.1525
+   ],
+   "parent": "Ring"
+  },
+  "Blende2": {
+   "pivot": [
+    -0.0,
+    2.955,
+    -0.305
+   ],
+   "parent": "Ring"
+  },
+  "Strahlkern": {
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "parent": "Mast"
+  }
+ },
+ "anchors": {},
+ "size": [
+  0.995,
+  3.459,
+  0.995
+ ],
+ "lo": [
+  -0.498,
+  0.0,
+  -0.498
+ ],
+ "hi": [
+  0.498,
+  3.459,
+  0.498
+ ],
+ "triangles": [
+  11746,
+  3048,
+  663
+ ],
+ "footprint": [
+  1.0,
+  1.0
+ ],
+ "height": 3.6,
+ "moving": [
+  {
+   "name": "Luefter",
+   "parent": "Mast",
+   "pivot": [
+    0,
+    0.31,
+    0.3
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 420,
+   "unit": "deg/s",
+   "signal": "power",
+   "rig_signal": "R.Power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cooling fan of the base: runs while the chain is linked",
+   "drive": "new MoveSpec(\"Luefter\", Move.Spin, Z, 420f, R.Power)"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Mast",
+   "pivot": [
+    -0.1645,
+    1.58,
+    -0.095
+   ],
+   "move": "Sway",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": 7,
+   "unit": "deg",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": [
+    -7,
+    7
+   ],
+   "animation": "whip antenna sways a little in the wind",
+   "drive": "new MoveSpec(\"Antenne\", Move.Sway, Z, 7f, R.Always, rate: 0.45f)",
+   "rate": 0.45
+  },
+  {
+   "name": "Spule",
+   "parent": "Mast",
+   "pivot": [
+    0,
+    2.3,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 240,
+   "unit": "deg/s",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "coil collar winds up while cargo runs through the beam",
+   "drive": "new MoveSpec(\"Spule\", Move.Spin, Y, 240f, R.Work)"
+  },
+  {
+   "name": "Fokusring",
+   "parent": "Mast",
+   "pivot": [
+    0,
+    2.84,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": -150,
+   "unit": "deg/s",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "focus ring turns against the emitter ring while the beam carries cargo",
+   "drive": "new MoveSpec(\"Fokusring\", Move.Spin, Y, -150f, R.Work)"
+  },
+  {
+   "name": "Ring",
+   "parent": "Mast",
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "always",
+   "rig_signal": "R.Always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "emitter ring with claws and petals; BeamNetwork turns it today (Rings)",
+   "drive": "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)"
+  },
+  {
+   "name": "Blende0",
+   "parent": "Ring",
+   "pivot": [
+    0.2641,
+    2.955,
+    0.1525
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    0.0,
+    -0.86603
+   ],
+   "amount": 40,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    40
+   ],
+   "animation": "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)",
+   "drive": "new MoveSpec(\"Blende0\", Move.Turn, new Vector3(0.5f, 0f, -0.866f), 40f, R.Work)"
+  },
+  {
+   "name": "Blende1",
+   "parent": "Ring",
+   "pivot": [
+    -0.2641,
+    2.955,
+    0.1525
+   ],
+   "move": "Turn",
+   "axis": [
+    0.5,
+    0.0,
+    0.86603
+   ],
+   "amount": 40,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    40
+   ],
+   "animation": "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)",
+   "drive": "new MoveSpec(\"Blende1\", Move.Turn, new Vector3(0.5f, 0f, 0.866f), 40f, R.Work)"
+  },
+  {
+   "name": "Blende2",
+   "parent": "Ring",
+   "pivot": [
+    -0.0,
+    2.955,
+    -0.305
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 40,
+   "unit": "deg",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    40
+   ],
+   "animation": "lens petal opens outwards while cargo runs through the beam (rides on the emitter ring)",
+   "drive": "new MoveSpec(\"Blende2\", Move.Turn, -X, 40f, R.Work)"
+  },
+  {
+   "name": "Strahlkern",
+   "parent": "Mast",
+   "pivot": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "move": "Swell",
+   "axis": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "amount": 0.55,
+   "unit": "share",
+   "signal": "working",
+   "rig_signal": "R.Work",
+   "rest": 0.0,
+   "range": null,
+   "animation": "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)",
+   "drive": "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+  }
+ ],
+ "device": {
+  "kind": "beam device (no grid building): placed by code, no level marks, no collider proxies",
+  "signals": {
+   "always": "R.Always",
+   "power": "R.Power",
+   "working": "R.Work",
+   "fill": "R.Fill",
+   "swing": "R.Reach"
+  },
+  "code_names": {
+   "Strahlkern": "BeamNetwork.BuildProps (Cores: scale), GravLift (core.position), ModelLibraryTests (y = 3.2)",
+   "Ring": "BeamNetwork.BuildProps (Rings: Rotate y 90 deg/s)",
+   "Statusleuchte": "kept for tinting (hopper only today)",
+   "Mast": "old body name"
+  },
+  "replaces": "TractorMast.fbx of build_models/BlenderExports v2: Mast, Ring, Statusleuchte, Strahlkern under the root TractorMast"
+ },
+ "drive": [
+  "new MoveSpec(\"Luefter\", Move.Spin, Z, 420f, R.Power)",
+  "new MoveSpec(\"Antenne\", Move.Sway, Z, 7f, R.Always, rate: 0.45f)",
+  "new MoveSpec(\"Spule\", Move.Spin, Y, 240f, R.Work)",
+  "new MoveSpec(\"Fokusring\", Move.Spin, Y, -150f, R.Work)",
+  "new MoveSpec(\"Ring\", Move.Spin, Y, 90f, R.Always)",
+  "new MoveSpec(\"Blende0\", Move.Turn, new Vector3(0.5f, 0f, -0.866f), 40f, R.Work)",
+  "new MoveSpec(\"Blende1\", Move.Turn, new Vector3(0.5f, 0f, 0.866f), 40f, R.Work)",
+  "new MoveSpec(\"Blende2\", Move.Turn, -X, 40f, R.Work)",
+  "new MoveSpec(\"Strahlkern\", Move.Swell, new Vector3(1f, 1f, 1f), 0.55f, R.Work)"
+ ]
+}

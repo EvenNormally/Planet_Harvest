@@ -341,14 +341,23 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Systeme, Umsetzen von Gebäude, Mast und Roboter, Konstruktionsteile mit Arbeitsebene). `BuildInput` liest die Action-Map „Build“
   (`Assets/InputSystem_Actions.inputactions`; fehlt sie, entsteht dieselbe Belegung im Code) und ist nur im Baumodus
   aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildCategory:<id>`, `BuildEntry:<id>`, `Platzieren`, `Abbauen`,
-  `BuildingUpgrade:<zeile>`), `UI/WorkshopScreen` (`Werkstatt`, `Vehicle:<Kind>`, `VehicleCancel:<Kind>`),
-  `UI/DepotScreen` (`Roboterdepot`), `UI/TeleportScreen` (`Teleporterziele`); Menüzustände
-  `FieldMenu.Build/Garage/Depot/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
+  `BuildingUpgrade:<zeile>`), `UI/TeleportScreen` (`Teleporterziele`, Basis-Teleporter); Menüzustände
+  `FieldMenu.Build/Building/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
+- **Ein Fenster für alle Geräte (#246):** `UI/BuildingScreen` (`Gebäudefenster`, `FieldMenu.Building`) zeigt das Gerät aus
+  `EarthMining.Device` (`DeviceTarget`: Rastergebäude, Kettenknoten oder Roboter; `Mining/EarthMiningDevice`). Was es sagt und
+  anbietet, entscheidet rein `Buildings/BuildingSheet` (Zustandssatz mit Lösung, Haupt- und Zweitaktion, Sonderteil); die
+  Zielhilfe nutzt dieselben Sätze (`DeviceText.Aim`). Sonderteile sind `DevicePart`-Klassen im selben Fenster
+  (`WorkshopScreen`, `DepotScreen`, `SorterScreen`, `CourierScreen`, `TeleportPanel`, `LinksPanel`, `HelpPanel`); Zeilen der
+  Verbindungen liefert `DeviceLinks`. Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
+  `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, Texte `help.<id>`.
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget` und Umhängen `TakeOver` (#204), `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
   `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
+  Darstellung (#247): `RenderLooks` stellt Breite, Farbe und Zustand je Strahl ein (Leerlauf, Fluss, Stau; Shader
+  `Resources/TractorBeam`), `RenderCargo` legt die Frachtstücke um den Strahl, `BeamCargoRenderer` zeichnet sie je Material
+  instanziert aus `ModelLibrary.ResourceMesh`. Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
 - **Roboter (`Machines/`, #201–#205):** Ein Robotertyp ist ein `RobotSpec` im `RobotCatalog`, alle drei nutzen dieselbe
   Klasse. Reine Logik:
   - `ZoneGrid`: planetenfestes Würfelkugel-Raster, `RobotZone` = Adresse (Fläche, Tiefenstufe, Größe, Lage). Jede Voxelzelle
@@ -639,13 +648,13 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   `RobotBoxSource`. Der Kisteninhalt ist der Robotertrichter, also keine neue Bilanzzeile; Roboter laden nur dort ab.
 - **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (`SorterConfig` als 9 Zahlen in
   `BuildingSnapshot.config`: je Auslass Modus Aus/Filter/Anteil/Rest, Maske, Gewicht; Zuteilung nach Volumen-Defizit).
-  Menü `UI/SorterScreen`, Absicht `building_sorter`.
+  Fensterteil `UI/SorterScreen`, Absicht `building_sorter`.
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
 - **Drohnenstationen:** `Buildings/CourierRules` (rein: Einstellungen, Flugbahn, Phasen Laden/Hin/Entladen/Zurück,
   Platzreservierung beim Empfänger) und `CourierViews` (Darstellung, gepoolt). Kurierladungen sind eine eigene
-  Bilanzzeile (`BuildingsSnapshot.couriers`). Menü `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
+  Bilanzzeile (`BuildingsSnapshot.couriers`). Fensterteil `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
   Versandterminal, Absicht `building_courier`.
 - **Modelle und Bewegung:** Blender-Bausatz `Tools/Blender/logistics` (`build_logistics.py -- l01_zusammenfuehrer …`,
   Manifeste in `logistics/manifest`, Import über `RobotModelImport`/`BuildingModelImport`). `Buildings/LogisticsRig`
@@ -655,3 +664,32 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   ändert keine Daten. Beim Laden übernehmen Ketten ohne `linked` einmalig die Quellen in Reichweite
   (`BeamNetwork.AdoptLegacyFeeders`), Roboter bekommen Kennung und Kistenplatz, Sortierer ohne Regeln senden alles an A,
   Wasser im alten Container wird geliefert, Ketten am Wasserport werden Wasserketten.
+
+## Redesign der Gebäude, Fahrzeuge und Strahlgeräte (Stand 18.12.2026, Spielstand v25)
+
+- **Bausätze:** `Tools/Blender/gebaeude` (`build_gebaeude.py -- g01_werkstatt … --out <ordner>`; Gebäude `g01`–`g15`,
+  Strahlgeräte `s01`–`s05`) und `Tools/Blender/fahrzeuge` (`build_fahrzeug.py -- f01_hoverbike …`), Regeln wie Roboter
+  und Pumpen: Z-up, Ursprung am Fuß, Ruhelage ohne Drehung, drei Detailstufen in einer FBX, AO im Alphakanal, Manifest je
+  Modell. Ohne `--out` schreibt der Bausatz direkt nach `Assets/`. Manifeste liegen in `gebaeude/manifest`,
+  `fahrzeuge/manifest`; die Gebäude mit `PumpRig` bzw. `LogisticsRig` behalten ihre Manifeste in `pumpen/manifest` und
+  `logistics/manifest` (die Tests lesen dort `rig`). `RobotModelImport` liest alle Ordner. Dateinamen und GUIDs der
+  Modelle bleiben, Grundflächen, Kollider, Anschlusspunkte und die vom Code gesuchten Teile ebenso.
+- **Bewegung nach Tabelle (#248):** `Art/PartMotion` spielt eine `MoveSpec`-Tabelle ab (Teil, Art Spin/Turn/Slide/Sway/Bob/
+  Swell, Achse, Ausschlag, Signal, Trägheit; `Name*` für nummerierte Teile mit Wellenphase), ohne Animator und ohne
+  Allokation je Schritt. Tabellen erzeugt `Tools/Blender/fahrzeuge/manifest_to_cs.py <manifest> --rig R|B|D` aus dem
+  Manifest; Teile, die `PumpRig`/`LogisticsRig` bewegen, lässt es aus.
+  - Gebäude: `Buildings/BuildingMotions` + `BuildingRig` (Signale An, Arbeit, Tür, Tor, Fortschritt, Füllstand, Hin-und-her).
+    `BuildingRegistry.StepRigs/MovingInput` liefert sie neben `PumpRig` und `LogisticsRig`: Arbeit aus Inhaltsänderungen
+    (repliziert), Pumpleistung, Bauaufträgen (Werkstatt), Drohnenverkehr (`DroneFleet.HangarTraffic`, Hangar), Reisen
+    (Teleporter), Roboterbetrieb (Depot); Tür bei Spielern in der Nähe. Nähe- und Bildstufen wie bei den Pumpen.
+  - Fahrzeuge: `Vehicles/VehicleMotions` + `VehicleRig` lesen Tempo, Lenkung, Gas, Bremse, Sprint aus der Bewegung des
+    Körpers (beim Gast ohne neue Netzdaten), dazu Graben bei schweren Fahrzeugen (`Leans = false`, `VehicleBay.AnimateHeavy`).
+    Ausbaustufen blenden eigene Teile ein. Schwenken, Heben und Rad des Schaufelradbaggers bleiben bei `BucketWheelRig`.
+  - Drohne: `Drones/DroneRig` (Flug, Tempo, Steigen, Last, angedockt, Arbeit) in Abbauflotte, Kurieren und Montage.
+  - Strahlgeräte: `Logistics/BeamDeviceMotions` für Mast, Trichter, Schwebeknoten, Schwebetrichter (Signale verbunden,
+    Fracht fließt, Trichterfüllung; nur nahe am Betrachter) und die Roboterkiste (`MiningRobotFleet.MoveBoxes`).
+    `Ring` und `Strahlkern` bewegt weiter `BeamNetwork` selbst.
+- **Tests:** `BuildingRigTests`, `VehicleRigTests`, `DroneRigTests`, `BeamDeviceMotionTests` prüfen je Modell: jede
+  Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
+- **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen weiter auf der Oberkante statt am
+  `Sitzpunkt`, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.

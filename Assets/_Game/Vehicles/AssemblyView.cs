@@ -29,6 +29,7 @@ namespace PlanetHarvest.Vehicles
             public Renderer[] Parts;
             public float[] Heights;
             public Transform[] Drones;
+            public PlanetHarvest.Drones.DroneRig[] Rigs;
             public Vector3 Size;
             public int Groups, Revealed = -1;
             public bool Shown;
@@ -104,6 +105,8 @@ namespace PlanetHarvest.Vehicles
                     // Drones look at the vehicle's axis while they work.
                     Vector3 inward = new Vector3(-local.x, 0, -local.z);
                     if (inward.sqrMagnitude > 1e-4f) drone.localRotation = Quaternion.LookRotation(inward.normalized, Vector3.up);
+                    // Build drones hover and weld: arm out, eye open, claws working.
+                    picture.Rigs[d]?.Step(Time.deltaTime, drone.position, picture.Root.up, true, false, false, true);
                 }
             }
         }
@@ -146,12 +149,19 @@ namespace PlanetHarvest.Vehicles
             Vector2 footprint = spec.Footprint;
             int drones = bayBuilt ? 0 : AssemblyPhases.DroneCount(footprint);
             picture.Drones = new Transform[drones];
+            picture.Rigs = new PlanetHarvest.Drones.DroneRig[drones];
             for (int d = 0; d < drones; d++)
             {
                 var drone = new GameObject(DroneName).transform;
                 drone.SetParent(picture.Root, false);
                 var model = models ? models.Spawn(GameModel.TowDrone, drone, finish) : null;
                 if (!model) FieldProps.Part(drone, "Rumpf", PrimitiveType.Cube, Vector3.zero, new Vector3(1.4f, .4f, 1.4f), DroneColor, finish);
+                else
+                {
+                    // The model's own animator would fight the table-driven parts.
+                    foreach (var animator in model.GetComponentsInChildren<Animator>()) animator.enabled = false;
+                    picture.Rigs[d] = PlanetHarvest.Drones.DroneRig.Create(model);
+                }
                 foreach (var collider in drone.GetComponentsInChildren<Collider>(true))
                 {
                     collider.enabled = false;

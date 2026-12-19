@@ -291,6 +291,9 @@ namespace PlanetHarvest.Tests
             yield return Build(game, "survey", id);
             var station = miner.Buildings.RootOf(id.Value);
             yield return Use(game, station);
+            yield return game.Press(Key.E);
+            yield return null;
+            yield return game.Press(Key.Escape);
             var target = miner.SurveyMarks.Current;
             Assert.IsTrue(target.Valid, $"E at the station marks a find: {miner.BuildMessage}");
             StringAssert.Contains(target.Material.Name(), miner.BuildMessage, "the message names the same material");
@@ -425,8 +428,12 @@ namespace PlanetHarvest.Tests
             Assert.Less(Vector3.Distance(game.Player.transform.position, expected), 3f, "arrived at field teleporter 2");
             Assert.Greater(Vector3.Distance(game.Player.transform.position, miner.BasePad.transform.position), 5f, "away from the base");
 
-            // E at the field teleporter goes back to the base.
+            // E at the field teleporter opens its window, E again goes back to the base.
             yield return Use(game, pad);
+            Assert.AreEqual(FieldMenu.Building, miner.Menu);
+            GameDriver.Require(UI.TeleportPanel.RowPrefix + "basis");
+            GameDriver.Require(UI.TeleportPanel.RowPrefix + first.Value);
+            yield return game.Press(Key.E);
             yield return new WaitForSeconds(.4f);
             Assert.Less(Vector3.Distance(game.Player.transform.position, miner.BasePad.transform.position), 4f, "back at the base teleporter");
 
@@ -508,13 +515,9 @@ namespace PlanetHarvest.Tests
             yield return WaitForDigging(game, cells, 25);
             int dug = RemovedCells(game) - cells;
             Assert.Greater(dug, 0, "the robot removed terrain");
-            // E at the robot stops it (or takes the load of a full one first), so the probe reads a quiet state.
+            // E opens the window of the robot, E again stops it, so the probe reads a quiet state.
             yield return AimAtRobot(game, body);
-            for (int press = 0; press < 3 && robot.State != Machines.RobotState.Stopped; press++)
-            {
-                yield return game.Press(Key.E);
-                yield return new WaitForSeconds(.3f);
-            }
+            yield return game.UseDevice();
             Assert.AreEqual(Machines.RobotState.Stopped, robot.State, $"E stops the robot: {miner.BuildMessage} (sees {Seen(game)}; body at {body.position})");
             var after = BalanceProbe.Take(game);
             Assert.Greater(after.Cells - before.Cells, 0);
@@ -557,7 +560,7 @@ namespace PlanetHarvest.Tests
             // E at the depot opens its screen; the size button changes the sweeper's zone while it works.
             yield return Use(game, miner.Buildings.RootOf(depot.Value));
             yield return null;
-            var screen = GameDriver.Require(UI.DepotScreen.ObjectName);
+            var screen = GameDriver.Require(UI.DepotScreen.PartName);
             var size = GameDriver.Require("DepotArea:0");
             string shown = GameDriver.TextOf(size.transform.parent.gameObject, "Fläche");
             GameDriver.Click("DepotArea:0");
@@ -567,16 +570,12 @@ namespace PlanetHarvest.Tests
             Assert.AreNotEqual(shown, changed, "the depot screen shows the new area");
             Assert.AreNotEqual(zone.Side, fleet.Robot(0).Zone.Side, $"the robot's zone changed ({zone} → {fleet.Robot(0).Zone})");
             yield return game.Press(Key.Escape);
-            Assert.IsNull(GameDriver.Find(UI.DepotScreen.ObjectName), "Esc closes the depot screen");
+            Assert.IsNull(GameDriver.Find(UI.BuildingScreen.ObjectName), "Esc closes the window");
 
             yield return WaitForDigging(game, cells, 25);
             Assert.Greater(RemovedCells(game) - cells, 0, "the sweeper removed terrain");
             yield return AimAtRobot(game, fleet.Body(0));
-            for (int press = 0; press < 3 && robot.State != Machines.RobotState.Stopped; press++)
-            {
-                yield return game.Press(Key.E);
-                yield return new WaitForSeconds(.3f);
-            }
+            yield return game.UseDevice();
             Assert.AreEqual(Machines.RobotState.Stopped, robot.State, $"E stops the sweeper: {miner.BuildMessage} (sees {Seen(game)})");
             var after = BalanceProbe.Take(game);
             after.AssertBalancedSince(before, game, "sweeper");
@@ -606,19 +605,29 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.AreEqual(PumpStatus.Pumping, registry.PumpStatusOf(id), "a built pump runs");
 
-            // A measured window without a hub: the tank fills with the pump's rate.
+            // A measured window without a hub. The pump fills its 10 m³ tank in six seconds, so the tank is emptied all
+            // the time: the window measures the pump's rate, not the size of its tank.
             const float window = 9;
-            long drawn = works.Drawn(0), held = pump.Content.Amount;
-            yield return new WaitForSeconds(window);
+            IEnumerator Window()
+            {
+                for (float until = Time.time + window; Time.time < until;)
+                {
+                    pump.Content.TransferTo(miner.Inventory, MaterialId.Water);
+                    yield return null;
+                }
+            }
+            long drawn = works.Drawn(0), held = pump.Content.Amount + miner.Inventory.AmountOf(MaterialId.Water);
+            yield return Window();
             long plain = works.Drawn(0) - drawn;
-            Assert.GreaterOrEqual(plain, 4 * Unit, "the tank fills");
-            Assert.AreEqual(plain, pump.Content.Amount - held, "what left the lake is in the tank");
-            // E hands the tank over.
-            long water = miner.Inventory.AmountOf(MaterialId.Water);
+            Assert.GreaterOrEqual(plain, 10 * Unit, "the pump delivers");
+            Assert.AreEqual(plain, pump.Content.Amount + miner.Inventory.AmountOf(MaterialId.Water) - held, "what left the lake is in the tank or was taken");
+            // Its window hands the tank over.
+            yield return new WaitForSeconds(3);
+            long water = miner.Inventory.AmountOf(MaterialId.Water), full = pump.Content.Amount;
             yield return PumpDriver.Use(game, id);
             long taken = miner.Inventory.AmountOf(MaterialId.Water) - water;
             Assert.GreaterOrEqual(taken, Unit, $"at least one cubic metre of water taken: {miner.BuildMessage}");
-            Assert.GreaterOrEqual(taken, plain, "the whole tank went into the backpack");
+            Assert.GreaterOrEqual(taken, full, "the whole tank went into the backpack");
 
             // The pump hub: the same window delivers clearly more.
             Assert.AreEqual(-1, registry.HubLevel);
@@ -629,7 +638,7 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.AreEqual(PumpStatus.Pumping, registry.PumpStatusOf(id), miner.BuildMessage);
             drawn = works.Drawn(0);
-            yield return new WaitForSeconds(window);
+            yield return Window();
             long boosted = works.Drawn(0) - drawn;
             Assert.Greater(boosted, plain * 1.2f, $"with the hub {boosted / Unit} m³ instead of {plain / Unit} m³ in {window} s");
             Assert.Less(miner.Landscape.Water.Level(0), miner.Planet.Earth.LevelOf(0), "the lake's water line sank");
@@ -664,8 +673,9 @@ namespace PlanetHarvest.Tests
             registry.OpenCourierRoutes();
             yield return null;
             yield return null;
-            Assert.AreEqual(FieldMenu.Courier, miner.Menu, "drone routes open");
-            Assert.AreEqual(sender.Value, miner.GetComponent<PlanetHarvest.UI.EarthHud>().Couriers.Sender, "the first sender is chosen");
+            Assert.AreEqual(FieldMenu.Building, miner.Menu, "the sender's window opens");
+            Assert.IsTrue(miner.Device.Same(DeviceTarget.Building(sender.Value)), "the first sender is chosen");
+            GameDriver.Require(UI.CourierScreen.PartName);
             miner.CloseMenu();
             var route = CourierRules.With(CourierRules.Default(), CourierRules.TargetField, receiver.Value);
             route = CourierRules.With(route, CourierRules.StartField, (int)CourierStart.MinLoad);
@@ -940,7 +950,7 @@ namespace PlanetHarvest.Tests
             Assert.IsNotNull(hopper, "the chain's hopper stands in the scene");
             yield return AimAt(game, hopper.GetComponent<Collider>(), hopper.transform.position - awayFrom, hopper.transform.position, 1.6f);
             Assert.AreSame(line, miner.AimedHopper, $"the hopper is under the crosshair (sees {Seen(game)})");
-            yield return game.Press(Key.E);
+            yield return game.UseDevice();
             yield return null;
         }
 
@@ -976,7 +986,13 @@ namespace PlanetHarvest.Tests
             long arrived = AtElevator(freight, material);
             yield return LoadHopper(game, line, ring);
             Assert.AreEqual(0, miner.Inventory.AmountOf(material), "E at the hopper takes the backpack's material");
-            for (float end = Time.time + 60; Time.time < end && AtElevator(freight, material) - arrived < 5 * Unit;) yield return new WaitForSeconds(.5f);
+            int pieces = 0;
+            for (float end = Time.time + 60; Time.time < end && AtElevator(freight, material) - arrived < 5 * Unit;)
+            {
+                yield return new WaitForSeconds(.5f);
+                pieces = Mathf.Max(pieces, beams.CargoShown);
+            }
+            Assert.Greater(pieces, 0, "the cargo is seen in the beam (#247)");
             Assert.AreEqual(5 * Unit, AtElevator(freight, material) - arrived, $"all five cubic metres of {material} reached port {port}");
             Assert.AreEqual(0, InChain(line, material), "nothing is left in the chain");
             var after = BalanceProbe.Take(game);
@@ -1060,6 +1076,68 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(7 * Unit, after.ExtractedSince(before, material));
             after.AssertBalancedSince(before, game, "buffer chains");
             TestContext.WriteLine($"buffer: 7 m³ {material} in through a chain, out through {drain.MastCount} masts to port {port}");
+        }
+
+        [UnityTest]
+        public IEnumerator Fn14_LinksAreProposedStayVisibleAndLetGoOfADemolishedTarget()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            yield return Prepare(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            int port = FreePort(game, out _);
+            Vector3 ring = beams.PortPoint(port);
+            Vector3 site = BeyondPort(miner, port, 35);
+            Vector3 up = (site - miner.Planet.transform.position).normalized;
+            miner.Place(Station.CrewLocation.Planet, site + up * 1.2f, Quaternion.LookRotation(Vector3.ProjectOnPlane(ring - site, up).normalized, up));
+            yield return new WaitForSeconds(.4f);
+            var id = new Ref<int>();
+            yield return Build(game, "buffer", id);
+            var source = beams.Sources.First(x => x.SourceId == id.Value);
+            var link = BeamNetwork.LinkOf(source);
+            Vector3 outlet = GroundAt(miner, source.OutletPosition), inlet = GroundAt(miner, beams.FindEndpoint(id.Value).InletPosition);
+            Vector3 away = -Flat(miner, inlet, ring).normalized;
+
+            // A chain into the buffer.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, inlet + away * 13, inlet);
+            var feed = beams.Active;
+            yield return ChooseBeam(game, "mast");
+            yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
+            Assert.AreEqual(id.Value, feed.EndpointId, miner.BuildMessage);
+
+            // A hopper at the outlet takes the buffer as its source and says so; the empty buffer keeps a visible beam.
+            yield return ChooseBeam(game, "hopper");
+            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            var drain = beams.Active;
+            Assert.IsTrue(drain.Feeds(link), "the hopper links the source in reach");
+            Assert.AreEqual(1, beams.LastProposal);
+            if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
+            Assert.AreEqual(BeamLinkState.NoTarget, beams.FeedState(drain, link));
+            yield return new WaitForSeconds(.5f);
+            Assert.IsTrue(beams.GetComponentsInChildren<Transform>().Any(x => x.name.StartsWith("Zuleitung")), "a link to an empty source is visible");
+
+            // The link mode marks the partners; unlinking makes the buffer a possible source again.
+            Assert.IsTrue(miner.StartLinking());
+            yield return new WaitForSeconds(.4f);
+            Assert.Greater(miner.LinkMarks.Shown, 0, "the chains are marked");
+            Assert.IsTrue(miner.ChooseLinkLine(drain, 0));
+            yield return new WaitForSeconds(.4f);
+            int possible = miner.LinkMarks.Possible;
+            Assert.IsTrue(miner.LinkSource(drain, link, true));
+            yield return new WaitForSeconds(.4f);
+            Assert.AreEqual(possible + 1, miner.LinkMarks.Possible, "the unlinked buffer is offered");
+            Assert.IsTrue(miner.LinkSource(drain, link, false), miner.BuildMessage);
+            miner.StopLinking();
+            Assert.AreEqual(0, miner.LinkMarks.Shown);
+
+            // Demolishing the buffer clears the first chain's target and the second one's source.
+            Assert.IsTrue(miner.Buildings.TryRemove(id.Value), miner.BuildMessage);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(0, feed.EndpointId, "the chain lets go of a demolished target");
+            Assert.IsFalse(feed.HasTarget);
+            Assert.AreEqual(0, drain.FeederList.Count, "and of a demolished source");
         }
 
         [UnityTest]
@@ -1183,7 +1261,7 @@ namespace PlanetHarvest.Tests
 
             for (float end = Time.time + 25; Time.time < end && (fleet.Robot(0).Strokes < 2 || fleet.Robot(1).Strokes < 2);) yield return null;
             for (int i = 0; i < 2; i++)
-                for (int use = 0; use < 4 && fleet.Robot(i).State != Machines.RobotState.Stopped; use++) fleet.Use(i, miner.Inventory);
+                for (int use = 0; use < 4 && fleet.Robot(i).State != Machines.RobotState.Stopped; use++) fleet.Switch(i);
             yield return null;
             int left = 0, right = 0;
             foreach (var cell in miner.Planet.Data.Removed)

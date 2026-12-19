@@ -94,6 +94,18 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// Uses the device under the crosshair like a player (#246): E opens its window, E again runs the main action,
+        /// Esc closes the window if the action left it open.
+        /// </summary>
+        public IEnumerator UseDevice()
+        {
+            yield return Press(Key.E);
+            NUnit.Framework.Assert.AreEqual(Mining.FieldMenu.Building, Miner.Menu, $"E opens the window of the device: {Miner.BuildMessage}");
+            yield return Press(Key.E);
+            if (Miner.Menu == Mining.FieldMenu.Building) yield return Press(Key.Escape);
+        }
+
+        /// <summary>
         /// Clicks a mouse button like a player (2 frames down, 2 frames up) on the driver's own mouse, which becomes
         /// <see cref="Mouse.current"/> when it is added. The pointer stays where it is (no UI hover is simulated).
         /// </summary>

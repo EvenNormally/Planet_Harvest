@@ -8,9 +8,11 @@ namespace PlanetHarvest.Progression
         public readonly long CarriedCubicMetres, LoadedAtLiftCubicMetres, DeliveredCubicMetres, Credits, CheapestUpgrade;
         public readonly int CompletedContracts, UpgradesBought;
         public readonly bool BeamUnlocked, HasHopper;
+        /// <summary>The first building stands and its window was never opened (#246).</summary>
+        public readonly bool NewBuilding;
 
         public OnboardingState(long carried, long loadedAtLift, long delivered, int completedContracts, long credits,
-            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasHopper)
+            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasHopper, bool newBuilding = false)
         {
             CarriedCubicMetres = carried;
             LoadedAtLiftCubicMetres = loadedAtLift;
@@ -21,6 +23,7 @@ namespace PlanetHarvest.Progression
             UpgradesBought = upgradesBought;
             BeamUnlocked = beamUnlocked;
             HasHopper = hasHopper;
+            NewBuilding = newBuilding;
         }
     }
 
@@ -33,6 +36,7 @@ namespace PlanetHarvest.Progression
     {
         public static string NextStep(in OnboardingState s)
         {
+            if (s.NewBuilding) return UI.Localization.Text("tip.building");
             if (s.DeliveredCubicMetres == 0 && s.LoadedAtLiftCubicMetres == 0)
                 return s.CarriedCubicMetres == 0
                     ? UI.Localization.Text("tip.mine")

@@ -1,8 +1,8 @@
 {
  "name": "Building_PumpHub",
- "description": "Pumpwerk: offene Vierzylinder-Maschine mit Schwungrad, Fliehkraftregler, Druckkessel, Tafel mit drei Manometern. Bewegte Teile siehe pump_kit (MOTION CONTRACT).",
+ "description": "Pumpwerk 4 x 4 m: offene Vierzylinder-Maschine mit sichtbarer Kurbelwelle, Schwungrad und Keilriemen zum Generator, Fliehkraftregler, Windkessel mit zwei Kreiselpumpen (Laufraeder hinter Rundfenstern), Kuehler mit Jalousie und Luefter, Verteiler mit Schiebern und Durchflussanzeigen, Tafel mit drei Manometern, Pult mit Radarschirm, Portal mit Rundumleuchte und Antenne. PumpRig-Teile siehe pump_kit (MOTION CONTRACT), weitere siehe moving.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_PumpHub.fbx",
- "module": "p05_pumpwerk",
+ "module": "g10_pumpwerk",
  "parts": {
   "Rumpf": {
    "pivot": [
@@ -11,6 +11,14 @@
     0
    ],
    "parent": null
+  },
+  "Schwungrad0": {
+   "pivot": [
+    -1.5,
+    0.9,
+    -0.25
+   ],
+   "parent": "Rumpf"
   },
   "Kolben0": {
    "pivot": [
@@ -76,59 +84,139 @@
    ],
    "parent": "Kolben3"
   },
-  "Schwungrad0": {
-   "pivot": [
-    -1.6,
-    0.9,
-    -0.25
-   ],
-   "parent": "Rumpf"
-  },
   "Regler": {
    "pivot": [
-    1.5,
-    2.25,
+    1.4,
+    2.05,
     -0.25
    ],
    "parent": "Rumpf"
   },
   "Reglerarm0": {
    "pivot": [
-    1.4,
-    3.15,
+    1.25,
+    3.12,
     -0.25
    ],
    "parent": "Regler"
   },
   "Reglerarm1": {
    "pivot": [
-    1.6,
-    3.15,
+    1.55,
+    3.12,
     -0.25
    ],
    "parent": "Regler"
   },
-  "Zeiger0": {
+  "Manometer0": {
    "pivot": [
-    -0.32,
-    1.72,
-    1.38
+    -0.75,
+    2.47,
+    -1.86
    ],
    "parent": "Rumpf"
   },
-  "Zeiger1": {
+  "Rueckschlag0": {
+   "pivot": [
+    -0.06,
+    1.5,
+    -1.61
+   ],
+   "parent": "Rumpf"
+  },
+  "Laufrad0": {
+   "pivot": [
+    -0.5,
+    0.68,
+    -1.755
+   ],
+   "parent": "Rumpf"
+  },
+  "Rueckschlag1": {
+   "pivot": [
+    0.79,
+    1.5,
+    -1.61
+   ],
+   "parent": "Rumpf"
+  },
+  "Laufrad1": {
    "pivot": [
     0.35,
-    1.72,
-    1.38
+    0.68,
+    -1.755
    ],
    "parent": "Rumpf"
   },
-  "Zeiger2": {
+  "Generatorluefter": {
    "pivot": [
-    1.02,
-    1.72,
-    1.38
+    -1.24,
+    0.62,
+    -1.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Riemenscheibe": {
+   "pivot": [
+    -1.86,
+    0.62,
+    -1.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Rundumleuchte": {
+   "pivot": [
+    -1.82,
+    3.38,
+    -1.82
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne": {
+   "pivot": [
+    1.15,
+    3.33,
+    -1.82
+   ],
+   "parent": "Rumpf"
+  },
+  "Antennenschuessel": {
+   "pivot": [
+    1.15,
+    3.42,
+    -1.82
+   ],
+   "parent": "Antenne"
+  },
+  "Schieber0": {
+   "pivot": [
+    -0.25,
+    1.14,
+    1.02
+   ],
+   "parent": "Rumpf"
+  },
+  "Schieber1": {
+   "pivot": [
+    1.15,
+    1.14,
+    0.6
+   ],
+   "parent": "Rumpf"
+  },
+  "Durchfluss0": {
+   "pivot": [
+    0.05,
+    0.78,
+    1.15
+   ],
+   "parent": "Rumpf"
+  },
+  "Durchfluss1": {
+   "pivot": [
+    0.75,
+    0.78,
+    1.15
    ],
    "parent": "Rumpf"
   },
@@ -140,11 +228,139 @@
    ],
    "parent": "Rumpf"
   },
+  "Manometer1": {
+   "pivot": [
+    0.55,
+    1.05,
+    1.05
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    -0.2,
+    1.76,
+    1.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger1": {
+   "pivot": [
+    0.35,
+    1.76,
+    1.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger2": {
+   "pivot": [
+    0.9,
+    1.76,
+    1.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe0": {
+   "pivot": [
+    1.885,
+    0.5725,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe1": {
+   "pivot": [
+    1.885,
+    0.7175,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe2": {
+   "pivot": [
+    1.885,
+    0.8625,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe3": {
+   "pivot": [
+    1.885,
+    1.0075,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe4": {
+   "pivot": [
+    1.885,
+    1.1525,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe5": {
+   "pivot": [
+    1.885,
+    1.2975,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe6": {
+   "pivot": [
+    1.885,
+    1.4425,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Kuehlklappe7": {
+   "pivot": [
+    1.885,
+    1.5875,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Ventilator0": {
+   "pivot": [
+    1.625,
+    1.98,
+    0.85
+   ],
+   "parent": "Rumpf"
+  },
+  "Schalthebel0": {
+   "pivot": [
+    -0.905,
+    0.9498,
+    1.645
+   ],
+   "parent": "Rumpf"
+  },
+  "Schalthebel1": {
+   "pivot": [
+    -0.825,
+    0.9498,
+    1.645
+   ],
+   "parent": "Rumpf"
+  },
+  "Radarschirm": {
+   "pivot": [
+    -1.52,
+    1.85,
+    1.25
+   ],
+   "parent": "Rumpf"
+  },
   "Stufe1": {
    "pivot": [
     -1.35,
     0.5,
-    1.74
+    1.765
    ],
    "parent": "Rumpf"
   },
@@ -152,7 +368,7 @@
    "pivot": [
     -1.05,
     0.5,
-    1.74
+    1.765
    ],
    "parent": "Rumpf"
   },
@@ -176,39 +392,765 @@
   }
  },
  "size": [
-  3.9,
-  3.54,
-  3.912
+  3.92,
+  3.588,
+  3.926
  ],
  "lo": [
-  -1.95,
+  -1.96,
   0.0,
-  -1.95
+  -1.96
  ],
  "hi": [
-  1.95,
-  3.54,
-  1.962
+  1.96,
+  3.588,
+  1.966
  ],
  "triangles": [
-  25020,
-  5876,
-  3876
+  45026,
+  11170,
+  2082
  ],
  "footprint": [
   4.0,
   4.0
  ],
  "height": 3.6,
+ "moving": [
+  {
+   "name": "Manometer0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.75,
+    2.47,
+    -1.86
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 170,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    170
+   ],
+   "animation": "vessel pressure: needle rises from zero while the hub works"
+  },
+  {
+   "name": "Rueckschlag0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.06,
+    1.5,
+    -1.61
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 32,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    32
+   ],
+   "animation": "check valve lever: the counterweight lifts while water flows into the vessel"
+  },
+  {
+   "name": "Laufrad0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.5,
+    0.68,
+    -1.755
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 540,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "booster impeller behind the window: spins while the hub pumps"
+  },
+  {
+   "name": "Rueckschlag1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.79,
+    1.5,
+    -1.61
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 32,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    32
+   ],
+   "animation": "check valve lever: the counterweight lifts while water flows into the vessel"
+  },
+  {
+   "name": "Laufrad1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.35,
+    0.68,
+    -1.755
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -540,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "booster impeller behind the window: spins while the hub pumps"
+  },
+  {
+   "name": "Generatorluefter",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.24,
+    0.62,
+    -1.4
+   ],
+   "move": "Spin",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 720,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cooling fan on the generator shaft"
+  },
+  {
+   "name": "Riemenscheibe",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.86,
+    0.62,
+    -1.4
+   ],
+   "move": "Spin",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 480,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "generator pulley, driven by the V-belt from the crankshaft (1.45 times the crank speed)"
+  },
+  {
+   "name": "Rundumleuchte",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.82,
+    3.38,
+    -1.82
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 200,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon reflector turns while the station works"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Rumpf",
+   "pivot": [
+    1.15,
+    3.33,
+    -1.82
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 70,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -70,
+    70
+   ],
+   "animation": "telemetry dish looks to and fro while the hub works"
+  },
+  {
+   "name": "Antennenschuessel",
+   "parent": "Antenne",
+   "pivot": [
+    1.15,
+    3.42,
+    -1.82
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 14,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -14,
+    14
+   ],
+   "animation": "dish nods with its swing"
+  },
+  {
+   "name": "Schieber0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.25,
+    1.14,
+    1.02
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 300,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    300
+   ],
+   "animation": "gate valve wheel: turns open when the hub starts pumping, closed when it stops"
+  },
+  {
+   "name": "Schieber1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.15,
+    1.14,
+    0.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -300,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -300,
+    0.0
+   ],
+   "animation": "gate valve wheel: turns open when the hub starts pumping, closed when it stops"
+  },
+  {
+   "name": "Durchfluss0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.05,
+    0.78,
+    1.15
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 260,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "flow indicator: paddle wheel turns behind its window while water flows"
+  },
+  {
+   "name": "Durchfluss1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.75,
+    0.78,
+    1.15
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 340,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "flow indicator: paddle wheel turns behind its window while water flows"
+  },
+  {
+   "name": "Manometer1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.55,
+    1.05,
+    1.05
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -150,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -150,
+    0.0
+   ],
+   "animation": "line pressure behind the main valve"
+  },
+  {
+   "name": "Kuehlklappe0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    0.5725,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    0.7175,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe2",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    0.8625,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe3",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    1.0075,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe4",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    1.1525,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe5",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    1.2975,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe6",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    1.4425,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Kuehlklappe7",
+   "parent": "Rumpf",
+   "pivot": [
+    1.885,
+    1.5875,
+    0.85
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -55,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -55,
+    0.0
+   ],
+   "animation": "radiator shutters open when the station has power"
+  },
+  {
+   "name": "Ventilator0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.625,
+    1.98,
+    0.85
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -420,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "radiator fan"
+  },
+  {
+   "name": "Schalthebel0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.905,
+    0.9498,
+    1.645
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    28
+   ],
+   "animation": "throttle levers on the desk: pushed over while the hub works"
+  },
+  {
+   "name": "Schalthebel1",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.825,
+    0.9498,
+    1.645
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -22,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -22,
+    0.0
+   ],
+   "animation": "throttle levers on the desk: pushed over while the hub works"
+  },
+  {
+   "name": "Radarschirm",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.52,
+    1.85,
+    1.25
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -90,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "radar sweep on the desk screen"
+  }
+ ],
+ "colliders": {
+  "COL_Box_Sockel": {
+   "centre": [
+    0.0,
+    0.12,
+    0.0
+   ],
+   "size": [
+    3.9,
+    0.24,
+    3.9
+   ]
+  },
+  "COL_Box_Maschine": {
+   "centre": [
+    -0.4,
+    1.42,
+    -0.2
+   ],
+   "size": [
+    3.1,
+    2.36,
+    1.2
+   ]
+  },
+  "COL_Box_Kessel": {
+   "centre": [
+    0.0,
+    1.52,
+    -1.42
+   ],
+   "size": [
+    3.9,
+    2.56,
+    1.06
+   ]
+  },
+  "COL_Box_Regler": {
+   "centre": [
+    1.4,
+    1.15,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    1.82,
+    0.5
+   ]
+  },
+  "COL_Box_Tafel": {
+   "centre": [
+    0.22,
+    1.22,
+    1.13
+   ],
+   "size": [
+    2.05,
+    1.96,
+    0.57
+   ]
+  },
+  "COL_Box_Leitung": {
+   "centre": [
+    1.15,
+    0.92,
+    0.55
+   ],
+   "size": [
+    0.3,
+    1.36,
+    0.7
+   ]
+  },
+  "COL_Box_Pult": {
+   "centre": [
+    -1.29,
+    1.27,
+    1.42
+   ],
+   "size": [
+    1.18,
+    2.06,
+    0.72
+   ]
+  },
+  "COL_Box_Kuehler": {
+   "centre": [
+    1.61,
+    1.12,
+    0.85
+   ],
+   "size": [
+    0.66,
+    1.76,
+    0.84
+   ]
+  },
+  "COL_Box_Lampenmast": {
+   "centre": [
+    1.65,
+    1.55,
+    1.65
+   ],
+   "size": [
+    0.24,
+    2.6,
+    0.24
+   ]
+  }
+ },
  "rig": {
   "crank": 0.15,
   "rod": 0.58
- },
- "colliders": [
-  "COL_Box_Sockel",
-  "COL_Box_Maschine",
-  "COL_Box_Kessel",
-  "COL_Box_Regler",
-  "COL_Box_Tafel"
- ]
+ }
 }

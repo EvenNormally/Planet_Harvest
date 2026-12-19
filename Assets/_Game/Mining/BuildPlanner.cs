@@ -71,6 +71,10 @@ namespace PlanetHarvest.Mining
         public const float HoverStorey = 4;
         // Mast preview: port it would link to, why the nearest port in range is unusable, distance to the nearest port.
         private int statusPort, statusEndpoint;
+        private readonly System.Collections.Generic.List<Logistics.IBeamSource> feedPreview = new System.Collections.Generic.List<Logistics.IBeamSource>(8);
+
+        /// <summary>Sources the previewed hopper would be linked to.</summary>
+        public System.Collections.Generic.IReadOnlyList<Logistics.IBeamSource> FeedPreview => feedPreview;
         private string statusProblem;
         private float statusDistance = float.MaxValue;
         // Build tier the player picked with U (-1 = follow the network's default) and the licence it was picked under.
@@ -370,6 +374,14 @@ namespace PlanetHarvest.Mining
                 if (!HasTarget) return Localization.Text("place.noGround");
                 if (!Preview.Valid) return Localization.Format(Preview.Reason ?? "place.blocked", Preview.Argument);
                 if (IsRobot(Active)) return Localization.Text(takerNear ? "robot.takerNear" : "robot.takerNone");
+                if (Active == BuildChoice.Beam && moving == BuildMove.None && !miner.Beams.HasHopper)
+                {
+                    if (feedPreview.Count == 0) return Localization.Text("link.willLinkNone");
+                    var names = new System.Text.StringBuilder(64);
+                    for (int i = 0; i < feedPreview.Count; i++)
+                        names.Append(i > 0 ? ", " : "").Append(LinkHud.SourceName(miner, Logistics.BeamNetwork.LinkOf(feedPreview[i])));
+                    return Localization.Format("link.willLink", names.ToString());
+                }
                 if (Active != BuildChoice.Beam || moving != BuildMove.None || !miner.Beams.HasHopper) return Localization.Text("place.ok");
                 var beams = miner.Beams;
                 if (statusPort > 0) return Localization.Format("build.portLink", beams.PortMaterial(statusPort).Name());
@@ -419,6 +431,8 @@ namespace PlanetHarvest.Mining
                     hash = hash * 31 + ArgumentSignature(Preview.Argument);
                     hash = hash * 31 + statusPort;
                     hash = hash * 31 + statusEndpoint;
+                    for (int i = 0; i < feedPreview.Count; i++)
+                        hash = hash * 31 + feedPreview[i].SourceId * 16 + feedPreview[i].Outlet * 2 + (int)feedPreview[i].Device;
                     hash = hash * 31 + (statusProblem != null ? statusProblem.GetHashCode() : 0);
                     hash = hash * 31 + (statusDistance < 1e6f ? Mathf.RoundToInt(statusDistance * 10) : -1);
                     hash = hash * 31 + (Snap ? 1 : 0);
@@ -764,6 +778,7 @@ namespace PlanetHarvest.Mining
             HasTarget = false;
             AimedPort = 0;
             statusPort = statusEndpoint = 0;
+            feedPreview.Clear();
             statusProblem = null;
             statusDistance = float.MaxValue;
             hasGridCheck = false;
@@ -864,8 +879,13 @@ namespace PlanetHarvest.Mining
         /// <summary>For a valid mast preview: the port, sorter or store it would link to, or why not; once per evaluation.</summary>
         private void EvaluatePortStatus()
         {
-            if (!HasTarget || !Preview.Valid || Active != BuildChoice.Beam || moving != BuildMove.None || !miner.Beams.HasHopper) return;
+            if (!HasTarget || !Preview.Valid || Active != BuildChoice.Beam || moving != BuildMove.None) return;
             var beams = miner.Beams;
+            if (!beams.HasHopper)
+            {
+                beams.SourcesNear(Preview.Pose.position, beams.BuildWater, feedPreview);
+                return;
+            }
             beams.BestTarget(Preview.Pose.position, beams.Active, AimedPort, beams.BuildTier, out statusPort, out statusEndpoint,
                 out statusProblem, out statusDistance);
         }
@@ -991,6 +1011,10 @@ namespace PlanetHarvest.Mining
                 {
                     ghost.HideCircle();
                     ghost.HideLink();
+                    Vector3 orb = foot + shown.Pose.rotation * Vector3.up * Logistics.BeamNetwork.HopperHeight;
+                    ghost.BeginFeeds();
+                    for (int i = 0; i < feedPreview.Count; i++) ghost.Feed(feedPreview[i].OutletPosition, orb);
+                    ghost.EndFeeds();
                 }
                 return;
             }
@@ -1019,9 +1043,15 @@ namespace PlanetHarvest.Mining
                 miner.Notify(Localization.Text("place.sentToHost"));
                 return;
             }
-            string name = miner.Beams.HasHopper ? Localization.Format("build.mast", miner.Beams.MastCount + 1) : Localization.Text("build.hopper");
+            bool hopperBuilt = !miner.Beams.HasHopper;
+            string name = hopperBuilt ? Localization.Text("build.hopper") : Localization.Format("build.mast", miner.Beams.MastCount + 1);
             bool built = miner.Beams.TryBuild(Target, miner.Elevator.Freight, out var reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget, AimedPort);
             if (!built) { miner.Notify(reason); return; }
+            if (hopperBuilt && miner.Beams.LastProposal > 0)
+            {
+                miner.Notify(Localization.Format("build.built", name) + " · " + Localization.Format("link.proposed", miner.Beams.LastProposal));
+                return;
+            }
             var line = miner.Beams.StatusLine;
             bool linked = line != null && line.MastCount > 0 && miner.Beams.IsConnected(line) && miner.Beams.Active == null;
             miner.Notify(linked && line.Port == 0 ? Localization.Text(StoreSorts(line.EndpointId) ? "sorter.connected" : "build.storeConnected")

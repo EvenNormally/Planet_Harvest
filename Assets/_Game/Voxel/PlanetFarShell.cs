@@ -79,8 +79,10 @@ namespace PlanetHarvest.Voxel
                     if (normal.sqrMagnitude < .5f) normal = d;
                     normals.Add(normal);
                     var biome = field.BiomeAt(d);
-                    bool turf = Vector3.Dot(normal, d) > .55f && biome != SurfaceBiome.Shore && biome != SurfaceBiome.RockField;
-                    colors.Add(new Color(turf ? 1 : 0, 0, (int)biome / 16f, 1));
+                    bool turf = Vector3.Dot(normal, d) > .55f && biome != SurfaceBiome.RockField;
+                    float coast = field.Shore.Height(p);
+                    if (coast < ShoreMap.SandTop(p)) turf = false;
+                    colors.Add(new Color(turf ? 1 : 0, 0, (int)biome / 16f, ShoreMap.Encode(coast)));
                 }
                 int rows = vertices.Count / columns;
                 for (int x = 0; x < rows - 1; x++)

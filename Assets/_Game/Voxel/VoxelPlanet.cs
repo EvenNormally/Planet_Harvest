@@ -402,9 +402,14 @@ namespace PlanetHarvest.Voxel
                             // Turf follows the smoothed normal so grass edges curve instead of zig-zagging per cell.
                             bool turf = resource == MaterialId.Soil && depth < 1 && originalFace
                                 && Vector3.Dot(normal, vertex.normalized) > 0.42f;
+                            // Shores (visual only): sand instead of turf up to the beach line, and the height over the
+                            // original water line in alpha (1 = no shore); dug ground shows its strata instead.
+                            float coast = depth < 1.5f && originalFace ? Earth.Shore.Height(vertex) : Planets.ShoreMap.Highest;
+                            if (turf && coast < Planets.ShoreMap.SandTop(vertex)) turf = false;
                             // Green: burial depth as sqrt(depth / 220 m), so the terrain shader can ramp warm surface
                             // strata into cool deep rock down to the domes (visual only).
-                            colors.Add(new Color(turf ? 1 : 0, Mathf.Sqrt(Mathf.Clamp01(depth / 220f)), biomeTint, 1));
+                            colors.Add(new Color(turf ? 1 : 0, Mathf.Sqrt(Mathf.Clamp01(depth / 220f)), biomeTint,
+                                Planets.ShoreMap.Encode(coast)));
                         }
                         else normal = exterior ? vertex.normalized : faceNormal;
                         normals.Add(normal);

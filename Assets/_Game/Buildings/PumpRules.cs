@@ -36,8 +36,11 @@ namespace PlanetHarvest.Buildings
         public const int FloatPumpLimit = 3, SuctionTowerLimit = 2, BallTankLimit = 6;
         /// <summary>Water lines whose suction mast stands within this distance of a pump's or ball tank's outlet draw from it.</summary>
         public const float SupplyRange = 12;
-        /// <summary>The floating pump's outlet reaches this far (it lies out on the water, #239).</summary>
-        public const float FloatSupplyRange = 64;
+        /// <summary>
+        /// The floating pump's outlet reaches this far (it lies out on the water, #239). The deepest places of the sea that
+        /// are nearest to dry land lie about 61 m off the coast, so one hose reaches them with room to choose (#244).
+        /// </summary>
+        public const float FloatSupplyRange = 96;
         /// <summary>Water lines a ball tank takes at once (#239).</summary>
         public const int TankInputs = 4;
         /// <summary>A floating pump needs at least this much water under every corner when it is placed (metres).</summary>
@@ -45,7 +48,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>A floating pump lies this deep in the water (metres below the line).</summary>
         public const float FloatDraft = .35f;
 
-        private static readonly int[] ShoreRates = { 40 }, FloatRates = { 80, 160 }, TowerRates = { 240, 400 };
+        // Scaled so a medium expansion (2 shore pumps, 3 floating pumps level 1, pump hub level 2, one Mk II water line)
+        // empties the sea in about two hours (ENTSCHEIDUNGEN.md #244): the planet is the game, not the sea.
+        private static readonly int[] ShoreRates = { 100 }, FloatRates = { 260, 520 }, TowerRates = { 600, 1000 };
 
         /// <summary>Shore pump, floating pump or suction tower.</summary>
         public static bool IsPump(BuildingKind kind) =>
@@ -138,17 +143,10 @@ namespace PlanetHarvest.Buildings
             return remaining > FloorVolume(works.Capacity(spot.Body), spot.FloorFill) ? PumpStatus.Pumping : PumpStatus.OutOfReach;
         }
 
-        /// <summary>
-        /// E at a pump or ball tank: the tank's water into the backpack (what fits); a ball tank also takes the backpack's
-        /// water when it has none to give. Returns the moved volume, positive = into the backpack, negative = stored.
-        /// </summary>
-        public static long Use(Building building, HarvestInventory pack)
-        {
-            if (building?.Content == null || pack == null) return 0;
-            long taken = building.Content.TransferTo(pack, MaterialId.Water);
-            if (taken > 0 || building.Kind != BuildingKind.BallTank) return taken;
-            return -pack.TransferTo(building.Content, MaterialId.Water);
-        }
+        /// <summary>The backpack's water into a ball tank (what fits; a pump never takes water back). Returns the moved volume.</summary>
+        public static long Store(Building building, HarvestInventory pack) =>
+            building?.Content == null || pack == null || building.Kind != BuildingKind.BallTank ? 0
+                : pack.TransferTo(building.Content, MaterialId.Water);
 
         /// <summary>Metres a floating building rides above its saved foot (the bed): the water line minus its draft, never below the bed.</summary>
         public static float FloatLift(float waterLine, float footRadius) => Math.Max(0, waterLine - FloatDraft - footRadius);

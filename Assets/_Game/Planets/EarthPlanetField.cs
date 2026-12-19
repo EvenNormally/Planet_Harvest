@@ -276,6 +276,10 @@ namespace PlanetHarvest.Planets
             }
         }
 
+        private ShoreMap shore;
+        /// <summary>Beaches and sea floor for the terrain look (built on first use, about one face row per core at a time).</summary>
+        public ShoreMap Shore => shore ??= new ShoreMap(this);
+
         /// <summary>Index into <see cref="Lakes"/> of the water body a direction drains into (baked worlds), or -1.</summary>
         public int WaterBodyAt(Vector3 direction)
         {

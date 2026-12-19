@@ -1,0 +1,4824 @@
+{
+ "name": "AlienVehicle_CrystalCrawler",
+ "description": "Kristall-Krabbler: sechsbeiniger Laeufer (Bein0..5 mit Knie und Fuss), atmende Panzerplatten, leuchtende Kristallbuendel, Zersetzungsfeld im Gesicht (Ring, Feldkern), Mandibeln, Taster, Fuehler, Schwanz. Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/AlienTech/AlienVehicle_CrystalCrawler.fbx",
+ "module": "f06_kristallkrabbler",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    2.4,
+    0
+   ],
+   "parent": null
+  },
+  "Lenker": {
+   "pivot": [
+    0.0,
+    4.02,
+    1.3
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "steering yoke on the spine, + steers to the right",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 20,
+      "signal": "Steer",
+      "ease": 8
+     }
+    ]
+   }
+  },
+  "Ring": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.7
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 300,
+    "unit": "deg/s",
+    "hint": "dissolving ring in the face, turns slowly always and fast while digging",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 20,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 260,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Feldkern": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.68
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 1,
+    "min": 1,
+    "max": 1.35,
+    "unit": "factor",
+    "hint": "glowing lens inside the ring: swells and spins while digging",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -40,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": -160,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": 0.3,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Mandibel_L": {
+   "pivot": [
+    -0.7,
+    1.72,
+    4.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 8,
+    "unit": "deg",
+    "hint": "mandible beside the face, + (R) / - (L) opens it outwards; chews while digging, half open while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": -14,
+      "signal": "Dig",
+      "rate": 1.2
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Taster_L0": {
+   "pivot": [
+    -0.42,
+    1.45,
+    4.22
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "palp segment 0 under the face (chain Taster_L0 > 1), + lifts it forwards; set 'Taster_L*' feels about in a delayed wave",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 10,
+      "signal": "Always",
+      "rate": 0.6,
+      "delay": 0.25
+     },
+     {
+      "move": "Sway",
+      "amount": 12,
+      "signal": "Dig",
+      "rate": 1.4,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Taster_L1": {
+   "pivot": [
+    -0.52,
+    1.05,
+    4.62
+   ],
+   "parent": "Taster_L0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "palp segment 1 under the face (chain Taster_L0 > 1), + lifts it forwards; set 'Taster_L*' feels about in a delayed wave",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 10,
+      "signal": "Always",
+      "rate": 0.6,
+      "delay": 0.25
+     },
+     {
+      "move": "Sway",
+      "amount": 12,
+      "signal": "Dig",
+      "rate": 1.4,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Antenne_L0": {
+   "pivot": [
+    -0.3,
+    2.8,
+    4.22
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 15,
+    "unit": "deg",
+    "hint": "whip antenna root on the brow, + bends it forwards/down; laid back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.45
+     },
+     {
+      "move": "Turn",
+      "amount": -20,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Antenne_L1": {
+   "pivot": [
+    -0.66,
+    3.58,
+    4.95
+   ],
+   "parent": "Antenne_L0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "outer antenna whip, swings sideways; flutters while walking",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Always",
+      "rate": 0.55
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "rate": 1.6
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L0": {
+   "pivot": [
+    -2.0197,
+    2.45,
+    0.8731
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 40,
+    "unit": "deg",
+    "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": 30,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L1": {
+   "pivot": [
+    -1.9899,
+    2.45,
+    1.274
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 40,
+    "unit": "deg",
+    "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": 30,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L2": {
+   "pivot": [
+    -1.9495,
+    2.4482,
+    1.675
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 40,
+    "unit": "deg",
+    "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": 30,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Mandibel_R": {
+   "pivot": [
+    0.7,
+    1.72,
+    4.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 25,
+    "unit": "deg",
+    "hint": "mandible beside the face, + (R) / - (L) opens it outwards; chews while digging, half open while ridden",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Ridden",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 14,
+      "signal": "Dig",
+      "rate": 1.2
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Taster_R0": {
+   "pivot": [
+    0.42,
+    1.45,
+    4.22
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "palp segment 0 under the face (chain Taster_R0 > 1), + lifts it forwards; set 'Taster_R*' feels about in a delayed wave",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 10,
+      "signal": "Always",
+      "rate": 0.6,
+      "delay": 0.25
+     },
+     {
+      "move": "Sway",
+      "amount": 12,
+      "signal": "Dig",
+      "rate": 1.4,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Taster_R1": {
+   "pivot": [
+    0.52,
+    1.05,
+    4.62
+   ],
+   "parent": "Taster_R0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "palp segment 1 under the face (chain Taster_R0 > 1), + lifts it forwards; set 'Taster_R*' feels about in a delayed wave",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 10,
+      "signal": "Always",
+      "rate": 0.6,
+      "delay": 0.25
+     },
+     {
+      "move": "Sway",
+      "amount": 12,
+      "signal": "Dig",
+      "rate": 1.4,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Antenne_R0": {
+   "pivot": [
+    0.3,
+    2.8,
+    4.22
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 15,
+    "unit": "deg",
+    "hint": "whip antenna root on the brow, + bends it forwards/down; laid back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.45
+     },
+     {
+      "move": "Turn",
+      "amount": -20,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Antenne_R1": {
+   "pivot": [
+    0.66,
+    3.58,
+    4.95
+   ],
+   "parent": "Antenne_R0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "outer antenna whip, swings sideways; flutters while walking",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Always",
+      "rate": 0.55
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "rate": 1.6
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R0": {
+   "pivot": [
+    2.0198,
+    2.65,
+    0.8731
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -40,
+    "max": 0,
+    "unit": "deg",
+    "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": -30,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R1": {
+   "pivot": [
+    1.99,
+    2.65,
+    1.274
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -40,
+    "max": 0,
+    "unit": "deg",
+    "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": -30,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R2": {
+   "pivot": [
+    1.9491,
+    2.6482,
+    1.6786
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -40,
+    "max": 0,
+    "unit": "deg",
+    "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.3
+     },
+     {
+      "move": "Turn",
+      "amount": -30,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Bein0": {
+   "pivot": [
+    -2.2,
+    2.6,
+    -2.6
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hip of the rear left leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 18,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "mirror": true
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "axis": [
+       -0.5,
+       0.0,
+       0.866
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 4,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Knie0": {
+   "pivot": [
+    -3.2219,
+    3.86,
+    -3.19
+   ],
+   "parent": "Bein0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5,
+     0.0,
+     0.866
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 15,
+    "unit": "deg",
+    "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuss0": {
+   "pivot": [
+    -3.9494,
+    0.66,
+    -3.61
+   ],
+   "parent": "Knie0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5,
+     0.0,
+     0.866
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 15,
+    "unit": "deg",
+    "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Bein1": {
+   "pivot": [
+    2.2,
+    2.6,
+    -2.6
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hip of the rear right leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 18,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "mirror": true
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "axis": [
+       0.5,
+       0.0,
+       0.866
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 4,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Knie1": {
+   "pivot": [
+    3.2219,
+    3.86,
+    -3.19
+   ],
+   "parent": "Bein1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5,
+     0.0,
+     0.866
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 15,
+    "unit": "deg",
+    "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuss1": {
+   "pivot": [
+    3.9494,
+    0.66,
+    -3.61
+   ],
+   "parent": "Knie1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5,
+     0.0,
+     0.866
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 15,
+    "unit": "deg",
+    "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Bein2": {
+   "pivot": [
+    -2.2,
+    2.6,
+    0.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hip of the middle left leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 18,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "mirror": true
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "axis": [
+       0.0698,
+       0.0,
+       0.9976
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 4,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Knie2": {
+   "pivot": [
+    -3.3771,
+    3.86,
+    0.0823
+   ],
+   "parent": "Bein2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0698,
+     0.0,
+     0.9976
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 15,
+    "unit": "deg",
+    "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuss2": {
+   "pivot": [
+    -4.2151,
+    0.66,
+    0.1409
+   ],
+   "parent": "Knie2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0698,
+     0.0,
+     0.9976
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 15,
+    "unit": "deg",
+    "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Bein3": {
+   "pivot": [
+    2.2,
+    2.6,
+    0.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hip of the middle right leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 18,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "mirror": true
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "axis": [
+       -0.0698,
+       0.0,
+       0.9976
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 4,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Knie3": {
+   "pivot": [
+    3.3771,
+    3.86,
+    0.0823
+   ],
+   "parent": "Bein3",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.0698,
+     0.0,
+     0.9976
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 15,
+    "unit": "deg",
+    "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuss3": {
+   "pivot": [
+    4.2151,
+    0.66,
+    0.1409
+   ],
+   "parent": "Knie3",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.0698,
+     0.0,
+     0.9976
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 15,
+    "unit": "deg",
+    "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Bein4": {
+   "pivot": [
+    -2.2,
+    2.6,
+    2.6
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hip of the front left leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 18,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "mirror": true
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "axis": [
+       0.5878,
+       0.0,
+       0.809
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 4,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Knie4": {
+   "pivot": [
+    -3.1546,
+    3.86,
+    3.2936
+   ],
+   "parent": "Bein4",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5878,
+     0.0,
+     0.809
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 15,
+    "unit": "deg",
+    "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuss4": {
+   "pivot": [
+    -3.8342,
+    0.66,
+    3.7873
+   ],
+   "parent": "Knie4",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5878,
+     0.0,
+     0.809
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 15,
+    "unit": "deg",
+    "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Bein5": {
+   "pivot": [
+    2.2,
+    2.6,
+    2.6
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "hip of the front right leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 18,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "mirror": true
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666,
+      "axis": [
+       -0.5878,
+       0.0,
+       0.809
+      ]
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 4,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Knie5": {
+   "pivot": [
+    3.1546,
+    3.86,
+    3.2936
+   ],
+   "parent": "Bein5",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5878,
+     0.0,
+     0.809
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 15,
+    "unit": "deg",
+    "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": -6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Fuss5": {
+   "pivot": [
+    3.8342,
+    0.66,
+    3.7873
+   ],
+   "parent": "Knie5",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5878,
+     0.0,
+     0.809
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 15,
+    "unit": "deg",
+    "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -6,
+      "signal": "Speed",
+      "ease": 6,
+      "rate": 0.8,
+      "delay": 0.16666666666666666
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Panzer0": {
+   "pivot": [
+    -0.2336,
+    3.6448,
+    1.735
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 0,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer1": {
+   "pivot": [
+    0.2336,
+    3.6448,
+    1.735
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 10,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer2": {
+   "pivot": [
+    -0.2449,
+    3.7168,
+    0.5881
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 0,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer3": {
+   "pivot": [
+    0.2449,
+    3.7168,
+    0.5881
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 10,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer4": {
+   "pivot": [
+    -0.2457,
+    3.7134,
+    -0.5692
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 0,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer5": {
+   "pivot": [
+    0.2457,
+    3.7134,
+    -0.5692
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 10,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer6": {
+   "pivot": [
+    -0.2384,
+    3.6246,
+    -1.7131
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 0,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Panzer7": {
+   "pivot": [
+    0.2384,
+    3.6246,
+    -1.7131
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 10,
+    "unit": "deg",
+    "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 2.5,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.12,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "Dig",
+      "ease": 2,
+      "mirror": true
+     },
+     {
+      "move": "Turn",
+      "amount": 2,
+      "signal": "Ridden",
+      "ease": 2,
+      "mirror": true
+     }
+    ]
+   }
+  },
+  "Kristall0": {
+   "pivot": [
+    -1.6363,
+    3.5048,
+    0.4446
+   ],
+   "parent": "Panzer2",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.9,
+    "max": 1.3,
+    "unit": "factor",
+    "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+    "drive": [
+     {
+      "move": "Swell",
+      "amount": 0.22,
+      "signal": "Dig",
+      "ease": 1.5
+     },
+     {
+      "move": "Swell",
+      "amount": 0.05,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.06,
+      "signal": "Parked",
+      "ease": 1
+     }
+    ]
+   }
+  },
+  "Kristall1": {
+   "pivot": [
+    1.6363,
+    3.5048,
+    0.4446
+   ],
+   "parent": "Panzer3",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.9,
+    "max": 1.3,
+    "unit": "factor",
+    "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+    "drive": [
+     {
+      "move": "Swell",
+      "amount": 0.22,
+      "signal": "Dig",
+      "ease": 1.5
+     },
+     {
+      "move": "Swell",
+      "amount": 0.05,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.06,
+      "signal": "Parked",
+      "ease": 1
+     }
+    ]
+   }
+  },
+  "Kristall2": {
+   "pivot": [
+    -1.6672,
+    3.4669,
+    -0.6501
+   ],
+   "parent": "Panzer4",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.9,
+    "max": 1.3,
+    "unit": "factor",
+    "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+    "drive": [
+     {
+      "move": "Swell",
+      "amount": 0.22,
+      "signal": "Dig",
+      "ease": 1.5
+     },
+     {
+      "move": "Swell",
+      "amount": 0.05,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.06,
+      "signal": "Parked",
+      "ease": 1
+     }
+    ]
+   }
+  },
+  "Kristall3": {
+   "pivot": [
+    1.6672,
+    3.4669,
+    -0.6501
+   ],
+   "parent": "Panzer5",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.9,
+    "max": 1.3,
+    "unit": "factor",
+    "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+    "drive": [
+     {
+      "move": "Swell",
+      "amount": 0.22,
+      "signal": "Dig",
+      "ease": 1.5
+     },
+     {
+      "move": "Swell",
+      "amount": 0.05,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.06,
+      "signal": "Parked",
+      "ease": 1
+     }
+    ]
+   }
+  },
+  "Kristall4": {
+   "pivot": [
+    -1.5638,
+    3.4135,
+    -1.7269
+   ],
+   "parent": "Panzer6",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.9,
+    "max": 1.3,
+    "unit": "factor",
+    "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+    "drive": [
+     {
+      "move": "Swell",
+      "amount": 0.22,
+      "signal": "Dig",
+      "ease": 1.5
+     },
+     {
+      "move": "Swell",
+      "amount": 0.05,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.06,
+      "signal": "Parked",
+      "ease": 1
+     }
+    ]
+   }
+  },
+  "Kristall5": {
+   "pivot": [
+    1.5638,
+    3.4135,
+    -1.7269
+   ],
+   "parent": "Panzer7",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.9,
+    "max": 1.3,
+    "unit": "factor",
+    "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+    "drive": [
+     {
+      "move": "Swell",
+      "amount": 0.22,
+      "signal": "Dig",
+      "ease": 1.5
+     },
+     {
+      "move": "Swell",
+      "amount": 0.05,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": -0.06,
+      "signal": "Parked",
+      "ease": 1
+     }
+    ]
+   }
+  },
+  "Schwanz0": {
+   "pivot": [
+    0.0,
+    2.56,
+    -3.3
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "crystal tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay while walking, swings out of the curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "rate": 0.8,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Schwanz1": {
+   "pivot": [
+    0.0,
+    2.86,
+    -3.72
+   ],
+   "parent": "Schwanz0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "crystal tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay while walking, swings out of the curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "rate": 0.8,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Schwanz2": {
+   "pivot": [
+    0.0,
+    3.3,
+    -3.95
+   ],
+   "parent": "Schwanz1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "crystal tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay while walking, swings out of the curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Speed",
+      "rate": 0.8,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kristallspeicher": {
+   "pivot": [
+    0,
+    2.22,
+    -1.3
+   ],
+   "parent": "Rumpf",
+   "stage": 1
+  },
+  "Grossspeicher": {
+   "pivot": [
+    0,
+    3.4,
+    -2.86
+   ],
+   "parent": "Rumpf",
+   "stage": 2
+  },
+  "Feldschwingen": {
+   "pivot": [
+    0,
+    1.78,
+    4.05
+   ],
+   "parent": "Rumpf",
+   "stage": 3
+  },
+  "Feldrad_L": {
+   "pivot": [
+    -1.62,
+    1.55,
+    4.47
+   ],
+   "parent": "Feldschwingen",
+   "stage": 3,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 360,
+    "unit": "deg/s",
+    "hint": "emitter wheel of the field wings (stage 3), turns while digging",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -30,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": -300,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Feldrad_R": {
+   "pivot": [
+    1.62,
+    1.55,
+    4.47
+   ],
+   "parent": "Feldschwingen",
+   "stage": 3,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 360,
+    "unit": "deg/s",
+    "hint": "emitter wheel of the field wings (stage 3), turns while digging",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 30,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 300,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  }
+ },
+ "anchors": {
+  "Sitzpunkt": {
+   "point": [
+    0.0,
+    4.17,
+    0.52
+   ],
+   "parent": "Rumpf"
+  },
+  "Augpunkt": {
+   "point": [
+    0.0,
+    4.95,
+    0.62
+   ],
+   "parent": "Rumpf"
+  },
+  "Hand_L": {
+   "point": [
+    -0.3,
+    4.34,
+    1.27
+   ],
+   "parent": "Lenker"
+  },
+  "Fuss_L": {
+   "point": [
+    -0.56,
+    3.7,
+    0.84
+   ],
+   "parent": "Rumpf"
+  },
+  "Hand_R": {
+   "point": [
+    0.3,
+    4.34,
+    1.27
+   ],
+   "parent": "Lenker"
+  },
+  "Fuss_R": {
+   "point": [
+    0.56,
+    3.7,
+    0.84
+   ],
+   "parent": "Rumpf"
+  },
+  "Feldpunkt": {
+   "point": [
+    0.0,
+    2.02,
+    4.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Kamerapunkt": {
+   "point": [
+    0,
+    5.6,
+    -3.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Krallenpunkt0": {
+   "point": [
+    -4.2352,
+    0.0,
+    -3.775
+   ],
+   "parent": "Fuss0"
+  },
+  "Krallenpunkt1": {
+   "point": [
+    4.2352,
+    0.0,
+    -3.775
+   ],
+   "parent": "Fuss1"
+  },
+  "Krallenpunkt2": {
+   "point": [
+    -4.5044,
+    0.0,
+    0.1611
+   ],
+   "parent": "Fuss2"
+  },
+  "Krallenpunkt3": {
+   "point": [
+    4.5044,
+    0.0,
+    0.1611
+   ],
+   "parent": "Fuss3"
+  },
+  "Krallenpunkt4": {
+   "point": [
+    -4.1012,
+    0.0,
+    3.9813
+   ],
+   "parent": "Fuss4"
+  },
+  "Krallenpunkt5": {
+   "point": [
+    4.1012,
+    0.0,
+    3.9813
+   ],
+   "parent": "Fuss5"
+  }
+ },
+ "size": [
+  9.09,
+  4.535,
+  9.52
+ ],
+ "lo": [
+  -4.545,
+  0.0,
+  -4.126
+ ],
+ "hi": [
+  4.545,
+  4.535,
+  5.393
+ ],
+ "triangles": [
+  83206,
+  33286,
+  8441
+ ],
+ "moving": [
+  {
+   "name": "Bein0",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.2,
+    2.6,
+    -2.6
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hip of the rear left leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 18,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "mirror": true
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "axis": [
+      -0.5,
+      0.0,
+      0.866
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Knie0",
+   "parent": "Bein0",
+   "pivot": [
+    -3.2219,
+    3.86,
+    -3.19
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5,
+    0.0,
+    0.866
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 15,
+   "unit": "deg",
+   "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Fuss0",
+   "parent": "Knie0",
+   "pivot": [
+    -3.9494,
+    0.66,
+    -3.61
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5,
+    0.0,
+    0.866
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Bein1",
+   "parent": "Rumpf",
+   "pivot": [
+    2.2,
+    2.6,
+    -2.6
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hip of the rear right leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 18,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "mirror": true
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "axis": [
+      0.5,
+      0.0,
+      0.866
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Knie1",
+   "parent": "Bein1",
+   "pivot": [
+    3.2219,
+    3.86,
+    -3.19
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5,
+    0.0,
+    0.866
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 15,
+   "unit": "deg",
+   "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Fuss1",
+   "parent": "Knie1",
+   "pivot": [
+    3.9494,
+    0.66,
+    -3.61
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5,
+    0.0,
+    0.866
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Bein2",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.2,
+    2.6,
+    0.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hip of the middle left leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 18,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "mirror": true
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "axis": [
+      0.0698,
+      0.0,
+      0.9976
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Knie2",
+   "parent": "Bein2",
+   "pivot": [
+    -3.3771,
+    3.86,
+    0.0823
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0698,
+    0.0,
+    0.9976
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 15,
+   "unit": "deg",
+   "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Fuss2",
+   "parent": "Knie2",
+   "pivot": [
+    -4.2151,
+    0.66,
+    0.1409
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0698,
+    0.0,
+    0.9976
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Bein3",
+   "parent": "Rumpf",
+   "pivot": [
+    2.2,
+    2.6,
+    0.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hip of the middle right leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 18,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "mirror": true
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "axis": [
+      -0.0698,
+      0.0,
+      0.9976
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Knie3",
+   "parent": "Bein3",
+   "pivot": [
+    3.3771,
+    3.86,
+    0.0823
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.0698,
+    0.0,
+    0.9976
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 15,
+   "unit": "deg",
+   "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Fuss3",
+   "parent": "Knie3",
+   "pivot": [
+    4.2151,
+    0.66,
+    0.1409
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.0698,
+    0.0,
+    0.9976
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Bein4",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.2,
+    2.6,
+    2.6
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hip of the front left leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 18,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "mirror": true
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "axis": [
+      0.5878,
+      0.0,
+      0.809
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Knie4",
+   "parent": "Bein4",
+   "pivot": [
+    -3.1546,
+    3.86,
+    3.2936
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5878,
+    0.0,
+    0.809
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 15,
+   "unit": "deg",
+   "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Fuss4",
+   "parent": "Knie4",
+   "pivot": [
+    -3.8342,
+    0.66,
+    3.7873
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5878,
+    0.0,
+    0.809
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Bein5",
+   "parent": "Rumpf",
+   "pivot": [
+    2.2,
+    2.6,
+    2.6
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "hip of the front right leg (pivot = hip, rest = standing). Set 'Bein*' with mirror=true: + swings the claw forward on both sides. Swings with the walking speed in a ripple (phase i/6); the second row (own axis = the knee axis of this leg, + lifts the leg) raises the claw on the forward swing. The older code (VehicleBay.AnimateHeavy without a table) swings every Bein* about its local x by up to 18 degrees instead",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 18,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "mirror": true
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666,
+     "axis": [
+      -0.5878,
+      0.0,
+      0.809
+     ]
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 4,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Knie5",
+   "parent": "Bein5",
+   "pivot": [
+    3.1546,
+    3.86,
+    3.2936
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5878,
+    0.0,
+    0.809
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 15,
+   "unit": "deg",
+   "hint": "knee (axis = the knee drum), + swings the shin outwards and up, - folds it in. Sways with the hip (same phase): the claw clears the ground on the forward swing",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Fuss5",
+   "parent": "Knie5",
+   "pivot": [
+    3.8342,
+    0.66,
+    3.7873
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5878,
+    0.0,
+    0.809
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 15,
+   "unit": "deg",
+   "hint": "ankle (axis = the ankle drum), + turns the claw outwards; keeps the claw pointing down",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Speed",
+     "ease": 6,
+     "rate": 0.8,
+     "delay": 0.16666666666666666
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Panzer0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.2336,
+    3.6448,
+    1.735
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 0,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.2336,
+    3.6448,
+    1.735
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 10,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer2",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.2449,
+    3.7168,
+    0.5881
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 0,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer3",
+   "parent": "Rumpf",
+   "pivot": [
+    0.2449,
+    3.7168,
+    0.5881
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 10,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer4",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.2457,
+    3.7134,
+    -0.5692
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 0,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer5",
+   "parent": "Rumpf",
+   "pivot": [
+    0.2457,
+    3.7134,
+    -0.5692
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 10,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer6",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.2384,
+    3.6246,
+    -1.7131
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 0,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Panzer7",
+   "parent": "Rumpf",
+   "pivot": [
+    0.2384,
+    3.6246,
+    -1.7131
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 10,
+   "unit": "deg",
+   "hint": "carapace plate (even = left, odd = right) on its hinge beside the spine; + (R) / - (L) lifts the outer edge. Set 'Panzer*' with mirror=true: breathes in a wave from front to rear, vents while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 2.5,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.12,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "Dig",
+     "ease": 2,
+     "mirror": true
+    },
+    {
+     "move": "Turn",
+     "amount": 2,
+     "signal": "Ridden",
+     "ease": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Kristall0",
+   "parent": "Panzer2",
+   "pivot": [
+    -1.6363,
+    3.5048,
+    0.4446
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.9,
+   "max": 1.3,
+   "unit": "factor",
+   "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+   "drive": [
+    {
+     "move": "Swell",
+     "amount": 0.22,
+     "signal": "Dig",
+     "ease": 1.5
+    },
+    {
+     "move": "Swell",
+     "amount": 0.05,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.06,
+     "signal": "Parked",
+     "ease": 1
+    }
+   ]
+  },
+  {
+   "name": "Kristall1",
+   "parent": "Panzer3",
+   "pivot": [
+    1.6363,
+    3.5048,
+    0.4446
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.9,
+   "max": 1.3,
+   "unit": "factor",
+   "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+   "drive": [
+    {
+     "move": "Swell",
+     "amount": 0.22,
+     "signal": "Dig",
+     "ease": 1.5
+    },
+    {
+     "move": "Swell",
+     "amount": 0.05,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.06,
+     "signal": "Parked",
+     "ease": 1
+    }
+   ]
+  },
+  {
+   "name": "Kristall2",
+   "parent": "Panzer4",
+   "pivot": [
+    -1.6672,
+    3.4669,
+    -0.6501
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.9,
+   "max": 1.3,
+   "unit": "factor",
+   "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+   "drive": [
+    {
+     "move": "Swell",
+     "amount": 0.22,
+     "signal": "Dig",
+     "ease": 1.5
+    },
+    {
+     "move": "Swell",
+     "amount": 0.05,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.06,
+     "signal": "Parked",
+     "ease": 1
+    }
+   ]
+  },
+  {
+   "name": "Kristall3",
+   "parent": "Panzer5",
+   "pivot": [
+    1.6672,
+    3.4669,
+    -0.6501
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.9,
+   "max": 1.3,
+   "unit": "factor",
+   "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+   "drive": [
+    {
+     "move": "Swell",
+     "amount": 0.22,
+     "signal": "Dig",
+     "ease": 1.5
+    },
+    {
+     "move": "Swell",
+     "amount": 0.05,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.06,
+     "signal": "Parked",
+     "ease": 1
+    }
+   ]
+  },
+  {
+   "name": "Kristall4",
+   "parent": "Panzer6",
+   "pivot": [
+    -1.5638,
+    3.4135,
+    -1.7269
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.9,
+   "max": 1.3,
+   "unit": "factor",
+   "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+   "drive": [
+    {
+     "move": "Swell",
+     "amount": 0.22,
+     "signal": "Dig",
+     "ease": 1.5
+    },
+    {
+     "move": "Swell",
+     "amount": 0.05,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.06,
+     "signal": "Parked",
+     "ease": 1
+    }
+   ]
+  },
+  {
+   "name": "Kristall5",
+   "parent": "Panzer7",
+   "pivot": [
+    1.5638,
+    3.4135,
+    -1.7269
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.9,
+   "max": 1.3,
+   "unit": "factor",
+   "hint": "crystal cluster on a plate (pivot = its socket), glows and swells while digging, shrinks a little while parked",
+   "drive": [
+    {
+     "move": "Swell",
+     "amount": 0.22,
+     "signal": "Dig",
+     "ease": 1.5
+    },
+    {
+     "move": "Swell",
+     "amount": 0.05,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": -0.06,
+     "signal": "Parked",
+     "ease": 1
+    }
+   ]
+  },
+  {
+   "name": "Ring",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.02,
+    4.7
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 300,
+   "unit": "deg/s",
+   "hint": "dissolving ring in the face, turns slowly always and fast while digging",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 20,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 260,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Feldkern",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.02,
+    4.68
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 1,
+   "min": 1,
+   "max": 1.35,
+   "unit": "factor",
+   "hint": "glowing lens inside the ring: swells and spins while digging",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -40,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": -160,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": 0.3,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Lenker",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    4.02,
+    1.3
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "steering yoke on the spine, + steers to the right",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 20,
+     "signal": "Steer",
+     "ease": 8
+    }
+   ]
+  },
+  {
+   "name": "Mandibel_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.7,
+    1.72,
+    4.36
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 8,
+   "unit": "deg",
+   "hint": "mandible beside the face, + (R) / - (L) opens it outwards; chews while digging, half open while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": -14,
+     "signal": "Dig",
+     "rate": 1.2
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Taster_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.42,
+    1.45,
+    4.22
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "palp segment 0 under the face (chain Taster_L0 > 1), + lifts it forwards; set 'Taster_L*' feels about in a delayed wave",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 10,
+     "signal": "Always",
+     "rate": 0.6,
+     "delay": 0.25
+    },
+    {
+     "move": "Sway",
+     "amount": 12,
+     "signal": "Dig",
+     "rate": 1.4,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Taster_L1",
+   "parent": "Taster_L0",
+   "pivot": [
+    -0.52,
+    1.05,
+    4.62
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "palp segment 1 under the face (chain Taster_L0 > 1), + lifts it forwards; set 'Taster_L*' feels about in a delayed wave",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 10,
+     "signal": "Always",
+     "rate": 0.6,
+     "delay": 0.25
+    },
+    {
+     "move": "Sway",
+     "amount": 12,
+     "signal": "Dig",
+     "rate": 1.4,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Antenne_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.3,
+    2.8,
+    4.22
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 15,
+   "unit": "deg",
+   "hint": "whip antenna root on the brow, + bends it forwards/down; laid back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.45
+    },
+    {
+     "move": "Turn",
+     "amount": -20,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Antenne_L1",
+   "parent": "Antenne_L0",
+   "pivot": [
+    -0.66,
+    3.58,
+    4.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "outer antenna whip, swings sideways; flutters while walking",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Always",
+     "rate": 0.55
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "rate": 1.6
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.0197,
+    2.45,
+    0.8731
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 40,
+   "unit": "deg",
+   "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": 30,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L1",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.9899,
+    2.45,
+    1.274
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 40,
+   "unit": "deg",
+   "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": 30,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L2",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.9495,
+    2.4482,
+    1.675
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 40,
+   "unit": "deg",
+   "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": 30,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Mandibel_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.7,
+    1.72,
+    4.36
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 25,
+   "unit": "deg",
+   "hint": "mandible beside the face, + (R) / - (L) opens it outwards; chews while digging, half open while ridden",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Ridden",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 14,
+     "signal": "Dig",
+     "rate": 1.2
+    },
+    {
+     "move": "Turn",
+     "amount": -6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Taster_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.42,
+    1.45,
+    4.22
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "palp segment 0 under the face (chain Taster_R0 > 1), + lifts it forwards; set 'Taster_R*' feels about in a delayed wave",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 10,
+     "signal": "Always",
+     "rate": 0.6,
+     "delay": 0.25
+    },
+    {
+     "move": "Sway",
+     "amount": 12,
+     "signal": "Dig",
+     "rate": 1.4,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Taster_R1",
+   "parent": "Taster_R0",
+   "pivot": [
+    0.52,
+    1.05,
+    4.62
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "palp segment 1 under the face (chain Taster_R0 > 1), + lifts it forwards; set 'Taster_R*' feels about in a delayed wave",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 10,
+     "signal": "Always",
+     "rate": 0.6,
+     "delay": 0.25
+    },
+    {
+     "move": "Sway",
+     "amount": 12,
+     "signal": "Dig",
+     "rate": 1.4,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Antenne_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.3,
+    2.8,
+    4.22
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 15,
+   "unit": "deg",
+   "hint": "whip antenna root on the brow, + bends it forwards/down; laid back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.45
+    },
+    {
+     "move": "Turn",
+     "amount": -20,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Antenne_R1",
+   "parent": "Antenne_R0",
+   "pivot": [
+    0.66,
+    3.58,
+    4.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "outer antenna whip, swings sideways; flutters while walking",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Always",
+     "rate": 0.55
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Speed",
+     "rate": 1.6
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    2.0198,
+    2.65,
+    0.8731
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -40,
+   "max": 0,
+   "unit": "deg",
+   "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": -30,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.99,
+    2.65,
+    1.274
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -40,
+   "max": 0,
+   "unit": "deg",
+   "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": -30,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R2",
+   "parent": "Rumpf",
+   "pivot": [
+    1.9491,
+    2.6482,
+    1.6786
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -40,
+   "max": 0,
+   "unit": "deg",
+   "hint": "gill flap on the flank (hinge = front edge), - (R) / + (L) opens it; breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -6,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.3
+    },
+    {
+     "move": "Turn",
+     "amount": -30,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Schwanz0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.56,
+    -3.3
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "crystal tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay while walking, swings out of the curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "rate": 0.8,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Schwanz1",
+   "parent": "Schwanz0",
+   "pivot": [
+    0.0,
+    2.86,
+    -3.72
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "crystal tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay while walking, swings out of the curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "rate": 0.8,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Schwanz2",
+   "parent": "Schwanz1",
+   "pivot": [
+    0.0,
+    3.3,
+    -3.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "crystal tail segment (chain Schwanz0 > 1 > 2): set 'Schwanz*' wags with a delay while walking, swings out of the curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Speed",
+     "rate": 0.8,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Feldrad_L",
+   "parent": "Feldschwingen",
+   "pivot": [
+    -1.62,
+    1.55,
+    4.47
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 360,
+   "unit": "deg/s",
+   "hint": "emitter wheel of the field wings (stage 3), turns while digging",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -30,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": -300,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Feldrad_R",
+   "parent": "Feldschwingen",
+   "pivot": [
+    1.62,
+    1.55,
+    4.47
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 360,
+   "unit": "deg/s",
+   "hint": "emitter wheel of the field wings (stage 3), turns while digging",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 30,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 300,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  }
+ ],
+ "stages": {
+  "1": [
+   "Kristallspeicher"
+  ],
+  "2": [
+   "Grossspeicher"
+  ],
+  "3": [
+   "Feldrad_L",
+   "Feldrad_R",
+   "Feldschwingen"
+  ]
+ },
+ "rig": {
+  "seat": [
+   0.0,
+   4.170000076293945,
+   0.5199999809265137
+  ],
+  "fit": "SpawnFitted into 9 x 4.5 x 10 m (uniform scale = height / 4.5)",
+  "legs": 6,
+  "legSegments": [
+   "Bein (hip)",
+   "Knie",
+   "Fuss"
+  ],
+  "gait": "ripple, phase(i) = i/6, rate 0.8 Hz at full Speed",
+  "clawY": 0.0,
+  "stages": {
+   "1": "Kristallspeicher (12000 m3)",
+   "2": "Grossspeicher (24000 m3)",
+   "3": "Feldschwingen + Feldrad_L/R (Schneise 22 m, r 3.5, H4)"
+  },
+  "signals": "Always, Ridden, Parked, Speed, Steer, Throttle, Brake, Boost, Dig (VehicleRig); heavy tables use Leans=false"
+ }
+}

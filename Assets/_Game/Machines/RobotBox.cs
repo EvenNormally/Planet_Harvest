@@ -79,6 +79,7 @@ namespace PlanetHarvest.Machines
         public Vector3 OutletPosition { get; set; }
         public float SupplyRange => RobotBox.SupplyRange;
         public bool Available => Robot.Placed && Robot.Hopper.Amount > 0 && !Robot.Hopper.InTransit;
+        public bool Stopped => !Robot.Placed;
         public bool Holds(MaterialId material) => Robot.Placed && Robot.Hopper.AmountOf(material) > 0;
 
         public long Supply(HarvestInventory hopper, MaterialId material, long limit) =>

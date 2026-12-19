@@ -59,6 +59,13 @@ namespace PlanetHarvest.Mining
         private Transform linkPreview;
         private Renderer linkPreviewRenderer;
         private MaterialPropertyBlock linkBlock;
+        private LinkOverlay linkOverlay;
+        private Collider linkHit;
+        private Vector3 linkHitPoint;
+        private int linkStates;
+
+        /// <summary>The marks of the link mode (null before its first use).</summary>
+        public LinkOverlay LinkMarks => linkOverlay;
 
         /// <summary>True while the link mode runs.</summary>
         public bool Linking => linking;
@@ -105,6 +112,7 @@ namespace PlanetHarvest.Mining
             carriedBox = -1;
             linkAim = default;
             ShowLinkPreview(false, default, default, false);
+            if (linkOverlay) linkOverlay.Hide();
             LinkRevision++;
         }
 
@@ -114,6 +122,7 @@ namespace PlanetHarvest.Mining
             if (!linking || line == null || node < 0 || node >= line.NodeCount) return false;
             linkLine = line;
             linkFeeds = node == 0 || line.MastCount == 0;
+            if (linkOverlay) linkOverlay.Touch();
             linkAim = default;
             linkSignature = 0;
             LinkRevision++;
@@ -156,6 +165,15 @@ namespace PlanetHarvest.Mining
             // A chain that vanished (removed by someone else) is let go.
             if (linkLine != null && LineIndex(linkLine) < 0) LinkBack();
             AimLink();
+            if (!linkOverlay) linkOverlay = LinkOverlay.Create(this);
+            linkOverlay.Show();
+            // The HUD names what every link does: it is composed again when a state changes.
+            if (linkLine != null && linkFeeds)
+            {
+                int states = 17;
+                for (int i = 0; i < linkLine.FeederList.Count; i++) states = states * 31 + (int)Beams.FeedState(linkLine, linkLine.FeederList[i]);
+                if (states != linkStates) { linkStates = states; LinkRevision++; }
+            }
             if (Planner.Input.Confirm && Time.frameCount > linkStartFrame + 1) ApplyLink();
         }
 
@@ -191,6 +209,7 @@ namespace PlanetHarvest.Mining
             }
             // The aim is described again next frame (the link changed).
             linkSignature = 0;
+            if (linkOverlay) linkOverlay.Touch();
             switch (aim.Kind)
             {
                 case LinkAimKind.Source: return LinkSource(aim.Line, aim.Source, aim.Undo);
@@ -222,6 +241,11 @@ namespace PlanetHarvest.Mining
             bool hitSomething = Physics.Raycast(eye.position, eye.forward, out var hit, LinkReach,
                 Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore);
             float distance = hitSomething ? hit.distance : LinkReach;
+            // The crosshair rests: names, distances and reasons are described again a few times a second, not every frame.
+            if (carriedBox < 0 && hitSomething && hit.collider == linkHit && (hit.point - linkHitPoint).sqrMagnitude < .0025f &&
+                linkSignature != 0 && Time.unscaledTime < linkRefreshAt) { UpdateLinkPreview(); return; }
+            linkHit = hitSomething ? hit.collider : null;
+            linkHitPoint = hitSomething ? hit.point : default;
             if (carriedBox >= 0)
             {
                 // Carrying a box: the ground point where it would stand.
@@ -328,11 +352,17 @@ namespace PlanetHarvest.Mining
                 return 10000 + (int)device * 100000 + id;
             }
             aim.Source = BeamNetwork.LinkOf(best);
-            if (outlets > 1) aim.Name = UI.Localization.Format("link.outlet", name, (char)('A' + best.Outlet));
+            if (outlets > 1) aim.Name = UI.LinkHud.SourceName(this, aim.Source);
             aim.From = best.OutletPosition;
             aim.To = Beams.Orb(linkLine, 0);
             aim.Undo = linkLine.Feeds(aim.Source);
             if (!aim.Undo) aim.Problem = Beams.FeedProblem(linkLine, aim.Source);
+            if (aim.Problem == "link.tooFar")
+            {
+                aim.Problem = "link.tooFarBy";
+                aim.ProblemArgument = Beams.FeedDistance(linkLine, best).ToString("F1", CultureInfo.CurrentCulture) + "|" +
+                    best.SupplyRange.ToString("F0", CultureInfo.CurrentCulture);
+            }
             return 10000 + (int)device * 100000 + id * 8 + best.Outlet;
         }
 
@@ -420,7 +450,7 @@ namespace PlanetHarvest.Mining
         {
             if (unlink)
             {
-                if (!Beams.TryUnlinkFeeder(line, source)) { NoticeTo(owner, "link.noSource"); return false; }
+                if (!Beams.TryUnlinkFeeder(line, source)) { NoticeTo(owner, "link.notLinked"); return false; }
                 NoticeTo(owner, "link.unlinked");
                 return true;
             }
@@ -444,7 +474,7 @@ namespace PlanetHarvest.Mining
         {
             if (port <= 0 && endpoint <= 0)
             {
-                if (!Beams.TryClearTarget(line)) { NoticeTo(owner, "link.noTarget"); return false; }
+                if (!Beams.TryClearTarget(line)) { NoticeTo(owner, "link.hadNoTarget"); return false; }
                 NoticeTo(owner, "link.targetCleared");
                 return true;
             }

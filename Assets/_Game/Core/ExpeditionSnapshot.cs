@@ -229,7 +229,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 24;
+        public const int CurrentVersion = 25;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -601,6 +601,12 @@ namespace PlanetHarvest.Core
                 // sorters without rules send everything to outlet A, and water waiting in the old water container goes up at
                 // once (EarthFreight.Restore, #239). The material balance stays as it was saved.
                 version = 24;
+            }
+            if (version == 24)
+            {
+                // Water lines carry packets up to 200 m³ (#244). Every version 24 state is valid as it is; the number keeps
+                // older builds from loading (or joining) a state whose packets they would refuse.
+                version = 25;
             }
         }
 

@@ -66,6 +66,8 @@ namespace PlanetHarvest.Logistics
         private long flowSum, steps;
         private float timer;
 
+        /// <summary>A water line: every node passes <see cref="BeamTiers.WaterFactor"/> times the volume of a solid line.</summary>
+        public bool Water { get; set; }
         public HarvestInventory Hopper { get; }
         /// <summary>Holds the volume of all packets currently in the beam.</summary>
         public HarvestInventory Lane { get; }
@@ -99,12 +101,12 @@ namespace PlanetHarvest.Logistics
         /// <summary>Volume of the packet in a slot (cm³), 0 when free.</summary>
         public long SlotVolume(int index) => volumes[index];
         /// <summary>Largest packet the slot's segment takes in per step (cm³).</summary>
-        public long SlotCapacity(int index) => BeamTiers.StepVolume(tiers[index / SlotsPerSegment]);
+        public long SlotCapacity(int index) => BeamTiers.StepVolume(tiers[index / SlotsPerSegment], Water);
         /// <summary>True if the packet in this slot arrived during the current step (for interpolation).</summary>
         public bool MovedIn(int index) => moved[index];
         public int NodeTier(int node) => tiers[node];
         /// <summary>Volume node <paramref name="node"/> sends per step (cm³).</summary>
-        public long StepVolumeOf(int node) => BeamTiers.StepVolume(tiers[node]);
+        public long StepVolumeOf(int node) => BeamTiers.StepVolume(tiers[node], Water);
         /// <summary>Hopper capacity at a tier (cm³); Mk I is the size this chain was built with.</summary>
         public long HopperCapacityFor(int tier) => BeamTiers.HopperVolume(tier, baseHopper);
         /// <summary>Volume of all packets in the beam (cm³).</summary>
@@ -268,7 +270,7 @@ namespace PlanetHarvest.Logistics
             long delivered = 0;
             if (volumes[last] > 0)
             {
-                long cap = BeamTiers.StepVolume(tiers[head]);
+                long cap = BeamTiers.StepVolume(tiers[head], Water);
                 long offer = Math.Min(volumes[last], cap);
                 long taken = 0;
                 if (sink != null && links[head] && links[head - 1]) taken = sink.Accept(Lane, slots[last], offer);
@@ -298,7 +300,7 @@ namespace PlanetHarvest.Logistics
                 }
                 // Into the next segment: at most what its sending node passes per step; the rest waits.
                 if (!links[next]) continue;
-                long cap = BeamTiers.StepVolume(tiers[next]);
+                long cap = BeamTiers.StepVolume(tiers[next], Water);
                 long amount = Math.Min(volumes[i], cap);
                 slots[i + 1] = slots[i];
                 volumes[i + 1] = amount;
@@ -309,7 +311,7 @@ namespace PlanetHarvest.Logistics
             }
             if (links[0])
             {
-                long cap = BeamTiers.StepVolume(tiers[0]);
+                long cap = BeamTiers.StepVolume(tiers[0], Water);
                 if (volumes[0] == 0)
                 {
                     for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
@@ -373,7 +375,7 @@ namespace PlanetHarvest.Logistics
             for (int k = 0; k <= masts; k++)
             {
                 if (steps - limited[k] >= LimitMemory) continue;
-                long cap = BeamTiers.StepVolume(tiers[k]);
+                long cap = BeamTiers.StepVolume(tiers[k], Water);
                 if (cap < smallest) { smallest = cap; node = k; }
             }
             if (node >= 0) return BeamBottleneck.Section;
@@ -434,7 +436,7 @@ namespace PlanetHarvest.Logistics
             limited.RemoveAt(node);
         }
 
-        private static long LaneCapacity(int slotCount) => Math.Max(Lump, slotCount * BeamTiers.MaxStepVolume);
+        private static long LaneCapacity(int slotCount) => Math.Max(Lump, slotCount * BeamTiers.MaxStepVolumeOf(MaterialId.Water));
 
         private void ResizeLane() => Lane.Resize(LaneCapacity(slots.Count));
 
@@ -582,7 +584,7 @@ namespace PlanetHarvest.Logistics
                     throw new System.IO.InvalidDataException("Ungültiger Materialklumpen.");
                 if (!hasVolumes) continue;
                 long volume = state.volumes[i];
-                if (slot == MaterialId.None ? volume != 0 : volume <= 0 || volume > BeamTiers.MaxStepVolume)
+                if (slot == MaterialId.None ? volume != 0 : volume <= 0 || volume > BeamTiers.MaxStepVolumeOf(slot))
                     throw new System.IO.InvalidDataException("Ungültiges Paketvolumen.");
             }
         }

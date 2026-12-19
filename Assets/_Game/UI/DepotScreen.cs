@@ -2,115 +2,62 @@ using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Robot list of a robot depot (FieldMenu.Depot, plan §5.3): E at the depot opens it
-    /// (<see cref="Buildings.BuildingRegistry.DepotOpened"/>). One row per robot on the planet (precision robots, area
-    /// sweepers, giant robots): type, state, progress, zone and filter. "Zone" and "Depth" step through the type's options
-    /// (<see cref="RobotCatalog"/>), "Filter" through the program's terrain materials (precision robots only), "Recall" ends
-    /// its order; changes go through <see cref="EarthMining.ConfigureRobot(RobotFleet,int,int,int,int)"/> and
-    /// <see cref="EarthMining.RecallRobot(RobotFleet,int)"/> at any time (a guest sends the same intents). Esc/B close it. Rows are a fixed pool; texts are rebuilt only when a robot changed.
+    /// Robot list of a depot, and the single row of a robot in its own window: phase, zone, depth and filter, each with a
+    /// button for the next choice, and the recall. Every change goes through <see cref="EarthMining"/> (a guest asks the host).
     /// </summary>
-    public sealed class DepotScreen : MonoBehaviour
+    public sealed class DepotScreen : DevicePart
     {
-        public const string ObjectName = "Roboterdepot";
+        public const string PartName = "Roboterdepot";
         public const int MaxRows = 15;
-        private const float Width = 1080, Height = 720, RowHeight = 34, RowGap = 4, ListY = 100;
+        private const float ListY = 26;
 
         private sealed class Row
         {
             public RobotFleet Fleet;
             public int Index;
             public RectTransform Root;
-            public TextMeshProUGUI Label, Area, Filter;
+            public TextMeshProUGUI Label, Area, Filter, SizeLabel, DepthLabel, FilterLabel, RecallLabel;
             public Button Size, Depth, NextFilter, Recall;
         }
 
-        private EarthMining mining;
-        private RectTransform veil, card;
         private readonly Row[] rows = new Row[MaxRows];
-        private TextMeshProUGUI title, summary, empty, footer;
-        private bool open, pending, subscribed;
-        private int shownSignature = int.MinValue, shownRows;
+        private TextMeshProUGUI summary, empty;
 
-        /// <summary>Building id of the depot the list was opened at (0 = none).</summary>
-        public int Depot { get; private set; }
+        protected override string ObjectName => PartName;
+        public override GameObject First => rows[0].Root.gameObject.activeSelf ? rows[0].Size.gameObject : null;
 
-        public void Initialize(EarthMining owner, RectTransform screen)
+        protected override void Build(float w, float h)
         {
-            mining = owner;
-            veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, Height));
-            var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Deep;
-            background.raycastTarget = true;
-            UiKit.Round(background, 30);
-            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
-            title = UiKit.Label(card, UiKit.Font, 28, 14, 520, 36, 30, UiKit.Paper, TextRole.Title, true);
-            title.name = "Titel";
-            summary = UiKit.Label(card, UiKit.Font, 28, 56, Width - 56, 26, 14, UiKit.Mint, TextRole.Value, false);
-            summary.name = "Depotstufe";
-            empty = UiKit.Label(card, UiKit.Font, 28, ListY, Width - 56, 30, 15, UiKit.Muted, TextRole.Body, false);
-            empty.name = "Leer";
-            for (int i = 0; i < MaxRows; i++) rows[i] = MakeRow(i, ListY + i * (RowHeight + RowGap));
-            footer = ScreenKit.KeyHint(card, 28, Height - 36, Width - 56, TextAlignmentOptions.Midline);
-            footer.name = "Fußzeile";
-            Subscribe();
+            summary = Text(root, "Depotstufe", 4, 0, w - 8, 22, 13, UiKit.Mint, TextRole.Value);
+            empty = Text(root, "Leer", 4, ListY, w - 8, 30, 15, UiKit.Muted, TextRole.Body);
+            float step = (h - ListY) / MaxRows;
+            for (int i = 0; i < MaxRows; i++) rows[i] = MakeRow(i, ListY + i * step, w, step - 3);
         }
 
-        private Row MakeRow(int index, float y)
+        private Row MakeRow(int index, float y, float w, float h)
         {
             var row = new Row();
-            var panel = ScreenKit.Panel(card, "Roboterzeile", 20, y, Width - 40, RowHeight, 12);
-            row.Root = panel.rectTransform;
-            row.Label = UiKit.Label(row.Root, UiKit.Font, 12, 2, 400, RowHeight - 4, 13, UiKit.Paper, TextRole.Value, false);
-            row.Label.name = "Roboter";
-            row.Area = UiKit.Label(row.Root, UiKit.Font, 416, 2, 150, RowHeight - 4, 12, UiKit.Muted, TextRole.Body, false);
-            row.Area.name = "Fläche";
-            row.Filter = UiKit.Label(row.Root, UiKit.Font, 570, 2, 140, RowHeight - 4, 12, UiKit.Muted, TextRole.Body, false);
-            row.Filter.name = "Filter";
-            TextMeshProUGUI label;
-            (row.Size, label) = ScreenKit.Pill(row.Root, 714, 4, 78, RowHeight - 8, 12, () => ChangeSize(row));
-            row.Size.name = "DepotArea:" + index;
-            label.name = "depot.size";
-            (row.Depth, label) = ScreenKit.Pill(row.Root, 796, 4, 70, RowHeight - 8, 12, () => ChangeDepth(row));
-            row.Depth.name = "DepotDepth:" + index;
-            label.name = "depot.depth";
-            (row.NextFilter, label) = ScreenKit.Pill(row.Root, 870, 4, 70, RowHeight - 8, 12, () => ChangeFilter(row));
-            row.NextFilter.name = "DepotFilter:" + index;
-            label.name = "depot.nextFilter";
-            (row.Recall, label) = ScreenKit.Pill(row.Root, 944, 4, 92, RowHeight - 8, 12, () => Recall(row));
-            row.Recall.name = "DepotRecall:" + index;
-            label.name = "depot.recall";
+            row.Root = ScreenKit.Panel(root, "Roboterzeile", 0, y, w, h, 10).rectTransform;
+            const float button = 60;
+            float buttons = w - 4 * (button + 4) - 6, pill = h - 6;
+            row.Label = Text(row.Root, "Roboter", 10, 1, 222, h - 2, 12, UiKit.Paper, TextRole.Value);
+            row.Area = Text(row.Root, "Fläche", 236, 1, 110, h - 2, 11, UiKit.Muted, TextRole.Body);
+            row.Filter = Text(row.Root, "Filter", 350, 1, buttons - 354, h - 2, 11, UiKit.Muted, TextRole.Body);
+            foreach (var label in new[] { row.Label, row.Area, row.Filter }) label.overflowMode = TextOverflowModes.Truncate;
+            (row.Size, row.SizeLabel) = Pill(row.Root, "DepotArea:" + index, buttons, 3, button, pill, 11, () => ChangeSize(row));
+            (row.Depth, row.DepthLabel) = Pill(row.Root, "DepotDepth:" + index, buttons + button + 4, 3, button, pill, 11, () => ChangeDepth(row));
+            (row.NextFilter, row.FilterLabel) = Pill(row.Root, "DepotFilter:" + index, buttons + 2 * (button + 4), 3, button, pill, 11, () => ChangeFilter(row));
+            (row.Recall, row.RecallLabel) = Pill(row.Root, "DepotRecall:" + index, buttons + 3 * (button + 4), 3, button, pill, 11, () => Recall(row));
             row.Root.gameObject.SetActive(false);
             return row;
         }
 
-        private void Subscribe()
-        {
-            if (subscribed || !mining || !mining.Buildings) return;
-            mining.Buildings.DepotOpened += OnDepotOpened;
-            subscribed = true;
-        }
-
-        private void OnDestroy()
-        {
-            if (subscribed && mining && mining.Buildings) mining.Buildings.DepotOpened -= OnDepotOpened;
-        }
-
-        private void OnDepotOpened(int id)
-        {
-            Depot = id;
-            pending = true;
-        }
-
-        // ------------------------------------------------------------------ robots
-
-        private MiningRobot RobotOf(Row row) => mining && mining.Menu == FieldMenu.Depot && mining.FleetOf(row.Fleet) is MiningRobotFleet f && f
-            ? f.RobotOrNull(row.Index) : null;
+        private MiningRobot RobotOf(Row row) => mining.FleetOf(row.Fleet) is MiningRobotFleet f && f ? f.RobotOrNull(row.Index) : null;
 
         /// <summary>The option after <paramref name="value"/>, from the last one back to the first.</summary>
         private static int Next(System.Collections.Generic.IReadOnlyList<int> options, int value)
@@ -142,86 +89,39 @@ namespace PlanetHarvest.UI
         private void Configure(Row row, int side, int depth, int filter)
         {
             mining.ConfigureRobot(row.Fleet, row.Index, side, depth, filter);
-            shownSignature = int.MinValue;
+            window.Redraw();
         }
 
         private void Recall(Row row)
         {
             if (RobotOf(row) == null) return;
             mining.RecallRobot(row.Fleet, row.Index);
-            shownSignature = int.MinValue;
+            window.Redraw();
         }
 
-        // ------------------------------------------------------------------ frame
-
-        private void Update()
+        protected override void Fill()
         {
-            if (!mining) return;
-            Subscribe();
-            if (pending)
+            int used = 0;
+            if (target.Kind == DeviceKind.Robot)
             {
-                pending = false;
-                if (mining.Menu == FieldMenu.Closed) mining.OpenMenu(FieldMenu.Depot);
+                summary.text = Localization.Text("device.robotSettings");
+                int index = mining.RobotIndex(target);
+                if (index >= 0) Fill(ref used, mining.FleetOf(target.Fleet), target.Fleet, index);
             }
-            bool wanted = mining.Menu == FieldMenu.Depot;
-            if (wanted != open)
+            else
             {
-                open = wanted;
-                veil.gameObject.SetActive(open);
-                shownSignature = int.MinValue;
-                if (open)
-                {
-                    veil.SetAsLastSibling();
-                    Refresh();
-                    if (shownRows > 0 && EventSystem.current) EventSystem.current.SetSelectedGameObject(rows[0].Recall.gameObject);
-                }
-            }
-            if (!open) return;
-            if (Signature() != shownSignature) Refresh();
-        }
-
-        /// <summary>Robot revisions, counts, depot level, balance and language. No allocation.</summary>
-        private int Signature()
-        {
-            unchecked
-            {
-                int hash = Localization.Revision;
+                int level = mining.Buildings ? mining.Buildings.DepotLevel : -1;
+                summary.text = Localization.Format("depot.level", Mathf.Max(0, level + 1),
+                    mining.RobotCount(RobotFleet.Precision), mining.Precision ? mining.Precision.Limit : 0,
+                    mining.RobotCount(RobotFleet.Sweeper), mining.Sweepers ? mining.Sweepers.Limit : 0);
                 for (int f = (int)RobotFleet.Precision; f <= (int)RobotFleet.Giant; f++)
                 {
                     var fleet = mining.FleetOf((RobotFleet)f);
                     if (!fleet) continue;
-                    hash = hash * 31 + fleet.Count;
-                    hash = hash * 31 + fleet.Revision;
-                    for (int i = 0; i < fleet.Count; i++)
-                    {
-                        var robot = fleet.Robot(i);
-                        hash = hash * 31 + robot.Revision;
-                        hash = hash * 31 + Mathf.RoundToInt(robot.Progress * 100);
-                    }
+                    for (int i = 0; i < fleet.Count; i++) Fill(ref used, fleet, (RobotFleet)f, i);
                 }
-                if (mining.Buildings) hash = hash * 31 + mining.Buildings.DepotLevel;
-                return hash;
-            }
-        }
-
-        private void Refresh()
-        {
-            shownSignature = Signature();
-            title.text = Localization.Text("depot.title");
-            footer.text = UiText.Keys(Localization.Text("depot.footer"));
-            int depotLevel = mining.Buildings ? mining.Buildings.DepotLevel : -1;
-            summary.text = Localization.Format("depot.level", Mathf.Max(0, depotLevel + 1),
-                mining.RobotCount(RobotFleet.Precision), mining.Precision ? mining.Precision.Limit : 0,
-                mining.RobotCount(RobotFleet.Sweeper), mining.Sweepers ? mining.Sweepers.Limit : 0);
-            int used = 0;
-            for (int f = (int)RobotFleet.Precision; f <= (int)RobotFleet.Giant; f++)
-            {
-                var fleet = mining.FleetOf((RobotFleet)f);
-                if (!fleet) continue;
-                for (int i = 0; i < fleet.Count; i++) Fill(ref used, fleet, (RobotFleet)f, i);
             }
             for (int i = used; i < MaxRows; i++) rows[i].Root.gameObject.SetActive(false);
-            shownRows = used;
             empty.gameObject.SetActive(used == 0);
             empty.text = Localization.Text("depot.none");
         }
@@ -244,16 +144,10 @@ namespace PlanetHarvest.UI
             row.Size.interactable = spec.Sides.Count > 1;
             row.NextFilter.gameObject.SetActive(spec.Filter);
             row.Recall.interactable = robot.State != RobotState.Finished;
-            SetLabel(row.Size, "depot.size");
-            SetLabel(row.Depth, "depot.depth");
-            SetLabel(row.NextFilter, "depot.nextFilter");
-            SetLabel(row.Recall, "depot.recall");
-        }
-
-        private static void SetLabel(Button button, string key)
-        {
-            var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (label) label.text = Localization.Text(key);
+            row.SizeLabel.text = Localization.Text("depot.size");
+            row.DepthLabel.text = Localization.Text("depot.depth");
+            row.FilterLabel.text = Localization.Text("depot.nextFilter");
+            row.RecallLabel.text = Localization.Text("depot.recall");
         }
     }
 }

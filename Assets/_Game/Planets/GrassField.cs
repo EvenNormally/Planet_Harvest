@@ -33,7 +33,7 @@ namespace PlanetHarvest.Planets
         public const float RadialWeight = .7f;
 
         /// <summary>Biomes that grow grass blades on their turf; rock fields and the alien crystal steppe stay bare
-        /// (sand of the shore has no turf flag and therefore no grass either).</summary>
+        /// (bare sand has no turf flag and therefore no grass either).</summary>
         public static bool Grows(SurfaceBiome biome) =>
             biome != SurfaceBiome.RockField && biome != SurfaceBiome.CrystalSteppe;
 
@@ -54,6 +54,12 @@ namespace PlanetHarvest.Planets
                 Vector3 a = vertices[ia], b = vertices[ib], c = vertices[ic];
                 var biome = (SurfaceBiome)Mathf.RoundToInt(Mathf.Max(colors[ia].b, Mathf.Max(colors[ib].b, colors[ic].b)) * 16);
                 if (!Grows(biome)) continue;
+                // Beach grass: sparse, tall and straw-coloured between the bare sand and the meadow; nothing below the line.
+                float coast = ShoreMap.Decode(Mathf.Min(colors[ia].a, Mathf.Min(colors[ib].a, colors[ic].a)));
+                if (coast < .3f) continue;
+                bool dune = coast < ShoreMap.DuneTop;
+                float stand = dune ? Mathf.Lerp(.05f, .45f, Mathf.InverseLerp(ShoreMap.BeachTop, ShoreMap.DuneTop, coast)) : 1;
+                if (dune) biome = SurfaceBiome.Shore;
                 Vector3 cross = Vector3.Cross(b - a, c - a);
                 float area = cross.magnitude * .5f;
                 if (area < 1e-4f) continue;
@@ -68,6 +74,7 @@ namespace PlanetHarvest.Planets
                 uint seed = Hash(centre);
                 if (turf < 3)
                 {
+                    if (dune && Next(ref seed) > stand) continue;
                     // Rim of the turf: a fringe clump at every turf corner, leaning away from the bare side.
                     Vector3 turfCentre = Vector3.zero, bare = Vector3.zero;
                     int turfCount = 0, bareCount = 0;
@@ -91,7 +98,7 @@ namespace PlanetHarvest.Planets
                     }
                     continue;
                 }
-                float expected = area * density;
+                float expected = area * density * stand;
                 int count = (int)expected + (Next(ref seed) < expected - (int)expected ? 1 : 0);
                 for (int k = 0; k < count; k++)
                 {
@@ -100,7 +107,7 @@ namespace PlanetHarvest.Planets
                     Vector3 p = a + (b - a) * u + (c - a) * v;
                     // Patches: a slow value pattern decides tall tufts and short lawn.
                     float patch = Patch(p);
-                    float height = Mathf.Lerp(.16f, .42f, patch) * (.75f + .5f * Next(ref seed));
+                    float height = Mathf.Lerp(.16f, .42f, patch) * (.75f + .5f * Next(ref seed)) * (dune ? 1.7f : 1);
                     Vector3 tilt = Vector3.ProjectOnPlane(new Vector3(Next(ref seed) - .5f, Next(ref seed) - .5f, Next(ref seed) - .5f), up) * .35f;
                     into.Add(new GrassClump
                     {

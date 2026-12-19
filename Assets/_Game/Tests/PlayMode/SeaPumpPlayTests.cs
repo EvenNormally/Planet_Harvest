@@ -63,7 +63,9 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(levels.Basins.Level(sea, fill), shown, .05f, "it stands where the basin curve puts it");
                 Assert.IsTrue(surface.gameObject.activeSelf);
                 Assert.IsTrue(landscape.TryWaterDepth(deepGround, out float depth), "the deep still holds water");
-                Assert.AreEqual(shown - field.SurfaceRadius(deep) - .1f, depth, .1f, "depth is measured from the visible surface");
+                // The visible surface carries the swell of this moment (WaterLevels.WaveAt), up to about ±0.15 m on the sea.
+                Assert.AreEqual(levels.Surface(sea, deep.normalized) - field.SurfaceRadius(deep) - .1f, depth, .02f,
+                    "depth is measured from the visible surface");
                 last = shown;
             }
             Assert.IsFalse(landscape.InLake(shallowGround), "the former shallows are land now");

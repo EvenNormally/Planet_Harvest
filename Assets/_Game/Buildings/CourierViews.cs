@@ -18,6 +18,7 @@ namespace PlanetHarvest.Buildings
         {
             public Transform Root, Pod, Beacon;
             public Transform[] Rotors;
+            public Drones.DroneRig Rig;
             public Renderer PodRenderer;
             public Vector3 Last;
             public bool Placed;
@@ -50,7 +51,7 @@ namespace PlanetHarvest.Buildings
                 if (!local.HasValue) continue;
                 if (count == shown.Count) shown.Add(Create(count));
                 var item = shown[count++];
-                if (!item.Root.gameObject.activeSelf) { item.Root.gameObject.SetActive(true); item.Placed = false; }
+                if (!item.Root.gameObject.activeSelf) { item.Root.gameObject.SetActive(true); item.Placed = false; item.Rig?.Reset(); }
                 Vector3 up = local.Value.sqrMagnitude > 1e-6f ? local.Value.normalized : Vector3.up;
                 // Hover above the pad while docked; lift the pod a little while loading and unloading.
                 bool docked = courier.Phase == CourierPhase.Loading || courier.Phase == CourierPhase.Unloading;
@@ -66,9 +67,15 @@ namespace PlanetHarvest.Buildings
                 item.Placed = true;
                 // Rotors faster in flight, the pod swings with the flight and hides when empty.
                 bool flying = courier.Phase == CourierPhase.Out || courier.Phase == CourierPhase.Back;
-                var spin = Quaternion.Euler(0, (flying ? 1800 : 900) * seconds, 0);
-                for (int r = 0; r < item.Rotors.Length; r++) if (item.Rotors[r]) item.Rotors[r].localRotation *= spin;
                 bool loaded = courier.Cargo.Amount > 0;
+                if (item.Rig != null)
+                    // On the pad it stands on its legs and works the winch while loading and unloading.
+                    item.Rig.Step(seconds, world, worldUp, !docked, loaded, docked, docked);
+                else
+                {
+                    var spin = Quaternion.Euler(0, (flying ? 1800 : 900) * seconds, 0);
+                    for (int r = 0; r < item.Rotors.Length; r++) if (item.Rotors[r]) item.Rotors[r].localRotation *= spin;
+                }
                 if (item.Pod.gameObject.activeSelf != loaded) item.Pod.gameObject.SetActive(loaded);
                 if (loaded)
                 {
@@ -120,6 +127,7 @@ namespace PlanetHarvest.Buildings
                     if (rotor) rotors.Add(rotor);
                 }
                 item.Rotors = rotors.ToArray();
+                item.Rig = Drones.DroneRig.Create(model);
             }
             else
             {
@@ -136,8 +144,11 @@ namespace PlanetHarvest.Buildings
                 new Color(.6f, .6f, .6f), finish);
             item.Pod = pod.transform;
             item.PodRenderer = pod.GetComponent<Renderer>();
+            // The beacon flashes on the model's rotating light (anchor Leuchtfeuerpunkt), on the primitive at its tail.
+            var light = model ? ModelLibrary.Find(model, "Leuchtfeuerpunkt") : null;
             item.Beacon = FieldProps.Part(root, "Leuchtfeuer", PrimitiveType.Sphere, new Vector3(0, .3f, -.6f), new Vector3(.18f, .18f, .18f),
                 new Color(1f, .35f, .2f), ModelLibrary.Glow).transform;
+            if (light) item.Beacon.position = light.position;
             foreach (var collider in root.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(collider);
             return item;
         }

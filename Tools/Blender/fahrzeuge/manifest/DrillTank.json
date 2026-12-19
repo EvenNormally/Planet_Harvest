@@ -1,0 +1,3796 @@
+{
+ "name": "DrillTank",
+ "description": "Riesenbohrer: Kettenfahrzeug mit Teleskop-Bohrkopf (Schneidkrone, vier gegenlaeufige Kegelsegmente, Spitze), vier Stuetzen, Kuppel fuer den Fahrer, Luefter, Auspuffklappen, Rundumleuchten. Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/Vehicles/DrillTank.fbx",
+ "module": "f03_riesenbohrer",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    1.5,
+    0
+   ],
+   "parent": null
+  },
+  "Kettenrad_L": {
+   "pivot": [
+    -1.715,
+    0.6699,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 649,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 649,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Leitrad_L": {
+   "pivot": [
+    -1.715,
+    0.6699,
+    2.875
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 649,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 649,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_L0": {
+   "pivot": [
+    -1.715,
+    0.41,
+    -1.46
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_L1": {
+   "pivot": [
+    -1.715,
+    0.41,
+    -0.62
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_L2": {
+   "pivot": [
+    -1.715,
+    0.41,
+    0.22
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_L3": {
+   "pivot": [
+    -1.715,
+    0.41,
+    1.06
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_L4": {
+   "pivot": [
+    -1.715,
+    0.41,
+    1.9
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_L0": {
+   "pivot": [
+    -1.715,
+    1.0848,
+    -0.55
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 2989,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 2989,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_L1": {
+   "pivot": [
+    -1.715,
+    1.0848,
+    1.45
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 2989,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 2989,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "KetteUnten_L": {
+   "pivot": [
+    -1.715,
+    0.07,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.2094,
+    "max": 0.2094,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+    "drive": []
+   }
+  },
+  "KetteOben_L": {
+   "pivot": [
+    -1.715,
+    1.2698,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.2094,
+    "max": 0.2094,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+    "drive": []
+   }
+  },
+  "KetteVorn_L": {
+   "pivot": [
+    -1.715,
+    0.6699,
+    2.875
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 20.0,
+    "unit": "deg",
+    "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+    "drive": []
+   }
+  },
+  "KetteHinten_L": {
+   "pivot": [
+    -1.715,
+    0.6699,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 20.0,
+    "unit": "deg",
+    "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+    "drive": []
+   }
+  },
+  "Kettenrad_R": {
+   "pivot": [
+    1.715,
+    0.6699,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 649,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 649,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Leitrad_R": {
+   "pivot": [
+    1.715,
+    0.6699,
+    2.875
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 649,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 649,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_R0": {
+   "pivot": [
+    1.715,
+    0.41,
+    -1.46
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_R1": {
+   "pivot": [
+    1.715,
+    0.41,
+    -0.62
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_R2": {
+   "pivot": [
+    1.715,
+    0.41,
+    0.22
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_R3": {
+   "pivot": [
+    1.715,
+    0.41,
+    1.06
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Laufrad_R4": {
+   "pivot": [
+    1.715,
+    0.41,
+    1.9
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1273,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 1273,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_R0": {
+   "pivot": [
+    1.715,
+    1.0848,
+    -0.55
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 2989,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 2989,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "Stuetzrolle_R1": {
+   "pivot": [
+    1.715,
+    1.0848,
+    1.45
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 2989,
+    "unit": "deg/s",
+    "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 2989,
+      "signal": "Speed"
+     }
+    ]
+   }
+  },
+  "KetteUnten_R": {
+   "pivot": [
+    1.715,
+    0.07,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.2094,
+    "max": 0.2094,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+    "drive": []
+   }
+  },
+  "KetteOben_R": {
+   "pivot": [
+    1.715,
+    1.2698,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.2094,
+    "max": 0.2094,
+    "unit": "m",
+    "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+    "drive": []
+   }
+  },
+  "KetteVorn_R": {
+   "pivot": [
+    1.715,
+    0.6699,
+    2.875
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 20.0,
+    "unit": "deg",
+    "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+    "drive": []
+   }
+  },
+  "KetteHinten_R": {
+   "pivot": [
+    1.715,
+    0.6699,
+    -2.36
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 20.0,
+    "unit": "deg",
+    "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+    "drive": []
+   }
+  },
+  "Teleskop0": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.04
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 0.48,
+    "unit": "m",
+    "hint": "first telescope stage, + runs the drill head forward while digging",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.48,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Teleskop1": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.14
+   ],
+   "parent": "Teleskop0",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 0.48,
+    "unit": "m",
+    "hint": "second stage (child of Teleskop0), same travel: the head moves 2 x STROKE (ease it slower)",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.48,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Bohrer": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.36
+   ],
+   "parent": "Teleskop1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 0,
+    "unit": "deg/s",
+    "hint": "cutter crown, slow; - = clockwise seen from the front",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -55,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": -6,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Bohrsegment0": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.7
+   ],
+   "parent": "Teleskop1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -420,
+    "max": 420,
+    "unit": "deg/s",
+    "hint": "cone segment 0, turns against its neighbours (the hand of its flight follows the spin)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 140,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 12,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Bohrsegment1": {
+   "pivot": [
+    0.0,
+    2.02,
+    5.24
+   ],
+   "parent": "Teleskop1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -420,
+    "max": 420,
+    "unit": "deg/s",
+    "hint": "cone segment 1, turns against its neighbours (the hand of its flight follows the spin)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -200,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": -12,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Bohrsegment2": {
+   "pivot": [
+    0.0,
+    2.02,
+    5.74
+   ],
+   "parent": "Teleskop1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -420,
+    "max": 420,
+    "unit": "deg/s",
+    "hint": "cone segment 2, turns against its neighbours (the hand of its flight follows the spin)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 260,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 12,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Bohrsegment3": {
+   "pivot": [
+    0.0,
+    2.02,
+    6.18
+   ],
+   "parent": "Teleskop1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -420,
+    "max": 420,
+    "unit": "deg/s",
+    "hint": "cone segment 3, turns against its neighbours (the hand of its flight follows the spin)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -320,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": -12,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Bohrspitze": {
+   "pivot": [
+    0.0,
+    2.02,
+    6.48
+   ],
+   "parent": "Teleskop1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 720,
+    "unit": "deg/s",
+    "hint": "drill tip, fastest",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 620,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 30,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Stuetze_VL": {
+   "pivot": [
+    -2.13,
+    1.86,
+    1.95
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 150.0,
+    "unit": "deg",
+    "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 150.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzrohr_VL": {
+   "pivot": [
+    -2.13,
+    2.16,
+    1.95
+   ],
+   "parent": "Stuetze_VL",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 0.56,
+    "unit": "m",
+    "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.56,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzfuss_VL": {
+   "pivot": [
+    -2.13,
+    3.26,
+    1.95
+   ],
+   "parent": "Stuetzrohr_VL",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetze_VR": {
+   "pivot": [
+    2.13,
+    1.86,
+    1.95
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -150.0,
+    "max": 0,
+    "unit": "deg",
+    "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -150.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzrohr_VR": {
+   "pivot": [
+    2.13,
+    2.16,
+    1.95
+   ],
+   "parent": "Stuetze_VR",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 0.56,
+    "unit": "m",
+    "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.56,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzfuss_VR": {
+   "pivot": [
+    2.13,
+    3.26,
+    1.95
+   ],
+   "parent": "Stuetzrohr_VR",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -30.0,
+    "max": 0,
+    "unit": "deg",
+    "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -30.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetze_HL": {
+   "pivot": [
+    -2.13,
+    1.86,
+    -2.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 150.0,
+    "unit": "deg",
+    "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 150.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzrohr_HL": {
+   "pivot": [
+    -2.13,
+    2.16,
+    -2.15
+   ],
+   "parent": "Stuetze_HL",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 0.56,
+    "unit": "m",
+    "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.56,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzfuss_HL": {
+   "pivot": [
+    -2.13,
+    3.26,
+    -2.15
+   ],
+   "parent": "Stuetzrohr_HL",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 30.0,
+    "unit": "deg",
+    "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 30.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetze_HR": {
+   "pivot": [
+    2.13,
+    1.86,
+    -2.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -150.0,
+    "max": 0,
+    "unit": "deg",
+    "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -150.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzrohr_HR": {
+   "pivot": [
+    2.13,
+    2.16,
+    -2.15
+   ],
+   "parent": "Stuetze_HR",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 0.56,
+    "unit": "m",
+    "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.56,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Stuetzfuss_HR": {
+   "pivot": [
+    2.13,
+    3.26,
+    -2.15
+   ],
+   "parent": "Stuetzrohr_HR",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -30.0,
+    "max": 0,
+    "unit": "deg",
+    "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -30.0,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.72,
+    3.24,
+    -1.62
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -900,
+    "max": 900,
+    "unit": "deg/s",
+    "hint": "cooling fan in its deck tower (Luefter1 the other way: mirror)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 120,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 380,
+      "signal": "Ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": 400,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Luefter1": {
+   "pivot": [
+    0.72,
+    3.24,
+    -1.62
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -900,
+    "max": 900,
+    "unit": "deg/s",
+    "hint": "cooling fan in its deck tower (Luefter1 the other way: mirror)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -120,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": -380,
+      "signal": "Ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": -400,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Auspuffklappe_L": {
+   "pivot": [
+    -1.7,
+    3.81,
+    -2.78
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -75,
+    "max": 0,
+    "unit": "deg",
+    "hint": "exhaust flap, - lifts it (hinge at its rear edge); flutters under throttle",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -35,
+      "signal": "Ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": -30,
+      "signal": "Throttle"
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": -20,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Warnleuchte_L": {
+   "pivot": [
+    -0.98,
+    3.7574,
+    0.62
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 540,
+    "unit": "deg/s",
+    "hint": "rotating beacon: turns while digging, slowly while ridden",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 150,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Auspuffklappe_R": {
+   "pivot": [
+    1.7,
+    3.81,
+    -2.78
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -75,
+    "max": 0,
+    "unit": "deg",
+    "hint": "exhaust flap, - lifts it (hinge at its rear edge); flutters under throttle",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -35,
+      "signal": "Ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": -30,
+      "signal": "Throttle"
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": -20,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Warnleuchte_R": {
+   "pivot": [
+    0.98,
+    3.7574,
+    0.62
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 540,
+    "unit": "deg/s",
+    "hint": "rotating beacon: turns while digging, slowly while ridden",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 150,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Lamelle0": {
+   "pivot": [
+    0,
+    2.72,
+    -3.14
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg",
+    "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "Speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Lamelle1": {
+   "pivot": [
+    0,
+    2.555,
+    -3.14
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg",
+    "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "Speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Lamelle2": {
+   "pivot": [
+    0,
+    2.39,
+    -3.14
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg",
+    "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "Speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Lamelle3": {
+   "pivot": [
+    0,
+    2.225,
+    -3.14
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg",
+    "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "Speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Lamelle4": {
+   "pivot": [
+    0,
+    2.06,
+    -3.14
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg",
+    "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "Speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Lamelle5": {
+   "pivot": [
+    0,
+    1.895,
+    -3.14
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 60,
+    "unit": "deg",
+    "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "Speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Kabinentuer": {
+   "pivot": [
+    1.3,
+    3.06,
+    1.3
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -80,
+    "max": 0,
+    "unit": "deg",
+    "hint": "cab door (hinge at its front edge), - swings it open: open while parked",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -75,
+      "signal": "Parked"
+     }
+    ]
+   }
+  },
+  "Lukendeckel": {
+   "pivot": [
+    0.0,
+    4.01,
+    1.16
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -110,
+    "max": 0,
+    "unit": "deg",
+    "hint": "cupola hatch (hinge at the back), - opens: open while someone rides",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -105,
+      "signal": "Ridden"
+     }
+    ]
+   }
+  },
+  "Wischer": {
+   "pivot": [
+    0.0,
+    3.1516,
+    2.7873
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.4635,
+     0.8861
+    ],
+    "rest": 0,
+    "min": -55,
+    "max": 55,
+    "unit": "deg",
+    "hint": "windscreen wiper, axis = normal of the glass: sweeps while digging (dust)",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 50,
+      "signal": "Dig"
+     }
+    ]
+   }
+  },
+  "Antenne0": {
+   "pivot": [
+    -1.18,
+    3.12,
+    -2.8
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "whip aerial, bends back with speed, trembles while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Speed"
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Dig"
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "Always"
+     }
+    ]
+   }
+  },
+  "Statusleuchte": {
+   "pivot": [
+    0.0,
+    3.78,
+    0.48
+   ],
+   "parent": "Rumpf"
+  },
+  "Rampenschild": {
+   "pivot": [
+    0,
+    1.0,
+    3.6
+   ],
+   "parent": "Rumpf",
+   "stage": 1
+  },
+  "Bunkermodul": {
+   "pivot": [
+    0,
+    3.08,
+    -2.6
+   ],
+   "parent": "Rumpf",
+   "stage": 2
+  },
+  "Grosskrone": {
+   "pivot": [
+    0.0,
+    2.02,
+    4.36
+   ],
+   "parent": "Bohrer",
+   "stage": 3
+  },
+  "Plasmamodul": {
+   "pivot": [
+    0.0,
+    2.02,
+    3.74
+   ],
+   "parent": "Rumpf",
+   "stage": 4
+  },
+  "Plasmaspule": {
+   "pivot": [
+    0.0,
+    2.02,
+    3.94
+   ],
+   "parent": "Plasmamodul",
+   "stage": 4,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 360,
+    "unit": "deg/s",
+    "hint": "plasma coil round the housing (stage 4)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 240,
+      "signal": "Dig"
+     },
+     {
+      "move": "Spin",
+      "amount": 20,
+      "signal": "Always"
+     }
+    ]
+   }
+  }
+ },
+ "anchors": {
+  "Sitzpunkt": {
+   "point": [
+    0.0,
+    3.85,
+    1.78
+   ],
+   "parent": "Rumpf"
+  },
+  "Augpunkt": {
+   "point": [
+    0.0,
+    5.57,
+    1.83
+   ],
+   "parent": "Rumpf"
+  },
+  "Bohrpunkt": {
+   "point": [
+    0.0,
+    2.02,
+    6.9
+   ],
+   "parent": "Bohrspitze"
+  },
+  "Ladepunkt": {
+   "point": [
+    0,
+    3.2,
+    -0.65
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  4.593,
+  4.071,
+  10.14
+ ],
+ "lo": [
+  -2.297,
+  0.01,
+  -3.24
+ ],
+ "hi": [
+  2.297,
+  4.081,
+  6.9
+ ],
+ "triangles": [
+  103132,
+  51328,
+  12009
+ ],
+ "moving": [
+  {
+   "name": "Kettenrad_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.6699,
+    -2.36
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 649,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 649,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Leitrad_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.6699,
+    2.875
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 649,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 649,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Kettenrad_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.6699,
+    -2.36
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 649,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 649,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Leitrad_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.6699,
+    2.875
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 649,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.53 m, + rolls forward; 649 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 649,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.41,
+    -1.46
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_L1",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.41,
+    -0.62
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_L2",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.41,
+    0.22
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_L3",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.41,
+    1.06
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_L4",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.41,
+    1.9
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.41,
+    -1.46
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.41,
+    -0.62
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R2",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.41,
+    0.22
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R3",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.41,
+    1.06
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Laufrad_R4",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.41,
+    1.9
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1273,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.27 m, + rolls forward; 1273 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 1273,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    1.0848,
+    -0.55
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 2989,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 2989,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_L1",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    1.0848,
+    1.45
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 2989,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 2989,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    1.0848,
+    -0.55
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 2989,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 2989,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrolle_R1",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    1.0848,
+    1.45
+   ],
+   "kind": "spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 2989,
+   "unit": "deg/s",
+   "hint": "track wheel r 0.12 m, + rolls forward; 2989 deg/s = 6 m/s at Speed 1",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 2989,
+     "signal": "Speed"
+    }
+   ]
+  },
+  {
+   "name": "KetteUnten_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.07,
+    -2.36
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.2094,
+   "max": 0.2094,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+   "drive": []
+  },
+  {
+   "name": "KetteOben_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    1.2698,
+    -2.36
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.2094,
+   "max": 0.2094,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+   "drive": []
+  },
+  {
+   "name": "KetteVorn_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.6699,
+    2.875
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 20.0,
+   "unit": "deg",
+   "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+   "drive": []
+  },
+  {
+   "name": "KetteHinten_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.715,
+    0.6699,
+    -2.36
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 20.0,
+   "unit": "deg",
+   "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+   "drive": []
+  },
+  {
+   "name": "KetteUnten_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.07,
+    -2.36
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.2094,
+   "max": 0.2094,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+   "drive": []
+  },
+  {
+   "name": "KetteOben_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    1.2698,
+    -2.36
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.2094,
+   "max": 0.2094,
+   "unit": "m",
+   "hint": "straight run of links (pitch 0.2094 m). The table has no scrolling move: a code scroll modulo one pitch (forward below, back on top) makes the chain run seamlessly, like RobotRig does for the sweeper",
+   "drive": []
+  },
+  {
+   "name": "KetteVorn_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.6699,
+    2.875
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 20.0,
+   "unit": "deg",
+   "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+   "drive": []
+  },
+  {
+   "name": "KetteHinten_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.715,
+    0.6699,
+    -2.36
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 20.0,
+   "unit": "deg",
+   "hint": "half round of 9 links round the wheel centre; scrolls by turning less than one link (20.0 deg) and jumping back, in step with the straight runs",
+   "drive": []
+  },
+  {
+   "name": "Bohrer",
+   "parent": "Teleskop1",
+   "pivot": [
+    0.0,
+    2.02,
+    4.36
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 0,
+   "unit": "deg/s",
+   "hint": "cutter crown, slow; - = clockwise seen from the front",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -55,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": -6,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Bohrsegment0",
+   "parent": "Teleskop1",
+   "pivot": [
+    0.0,
+    2.02,
+    4.7
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -420,
+   "max": 420,
+   "unit": "deg/s",
+   "hint": "cone segment 0, turns against its neighbours (the hand of its flight follows the spin)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 140,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 12,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Bohrsegment1",
+   "parent": "Teleskop1",
+   "pivot": [
+    0.0,
+    2.02,
+    5.24
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -420,
+   "max": 420,
+   "unit": "deg/s",
+   "hint": "cone segment 1, turns against its neighbours (the hand of its flight follows the spin)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -200,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": -12,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Bohrsegment2",
+   "parent": "Teleskop1",
+   "pivot": [
+    0.0,
+    2.02,
+    5.74
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -420,
+   "max": 420,
+   "unit": "deg/s",
+   "hint": "cone segment 2, turns against its neighbours (the hand of its flight follows the spin)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 260,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 12,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Bohrsegment3",
+   "parent": "Teleskop1",
+   "pivot": [
+    0.0,
+    2.02,
+    6.18
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -420,
+   "max": 420,
+   "unit": "deg/s",
+   "hint": "cone segment 3, turns against its neighbours (the hand of its flight follows the spin)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -320,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": -12,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Bohrspitze",
+   "parent": "Teleskop1",
+   "pivot": [
+    0.0,
+    2.02,
+    6.48
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 720,
+   "unit": "deg/s",
+   "hint": "drill tip, fastest",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 620,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 30,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Teleskop0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.02,
+    4.04
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 0.48,
+   "unit": "m",
+   "hint": "first telescope stage, + runs the drill head forward while digging",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.48,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Teleskop1",
+   "parent": "Teleskop0",
+   "pivot": [
+    0.0,
+    2.02,
+    4.14
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 0.48,
+   "unit": "m",
+   "hint": "second stage (child of Teleskop0), same travel: the head moves 2 x STROKE (ease it slower)",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.48,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.72,
+    3.24,
+    -1.62
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -900,
+   "max": 900,
+   "unit": "deg/s",
+   "hint": "cooling fan in its deck tower (Luefter1 the other way: mirror)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 120,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 380,
+     "signal": "Ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": 400,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Luefter1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.72,
+    3.24,
+    -1.62
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -900,
+   "max": 900,
+   "unit": "deg/s",
+   "hint": "cooling fan in its deck tower (Luefter1 the other way: mirror)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -120,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": -380,
+     "signal": "Ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": -400,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Auspuffklappe_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.7,
+    3.81,
+    -2.78
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -75,
+   "max": 0,
+   "unit": "deg",
+   "hint": "exhaust flap, - lifts it (hinge at its rear edge); flutters under throttle",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -35,
+     "signal": "Ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": -30,
+     "signal": "Throttle"
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": -20,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Auspuffklappe_R",
+   "parent": "Rumpf",
+   "pivot": [
+    1.7,
+    3.81,
+    -2.78
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -75,
+   "max": 0,
+   "unit": "deg",
+   "hint": "exhaust flap, - lifts it (hinge at its rear edge); flutters under throttle",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -35,
+     "signal": "Ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": -30,
+     "signal": "Throttle"
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": -20,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_VL",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.13,
+    1.86,
+    1.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 150.0,
+   "unit": "deg",
+   "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 150.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrohr_VL",
+   "parent": "Stuetze_VL",
+   "pivot": [
+    -2.13,
+    2.16,
+    1.95
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 0.56,
+   "unit": "m",
+   "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.56,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzfuss_VL",
+   "parent": "Stuetzrohr_VL",
+   "pivot": [
+    -2.13,
+    3.26,
+    1.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_VR",
+   "parent": "Rumpf",
+   "pivot": [
+    2.13,
+    1.86,
+    1.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -150.0,
+   "max": 0,
+   "unit": "deg",
+   "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -150.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrohr_VR",
+   "parent": "Stuetze_VR",
+   "pivot": [
+    2.13,
+    2.16,
+    1.95
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 0.56,
+   "unit": "m",
+   "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.56,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzfuss_VR",
+   "parent": "Stuetzrohr_VR",
+   "pivot": [
+    2.13,
+    3.26,
+    1.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -30.0,
+   "max": 0,
+   "unit": "deg",
+   "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -30.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_HL",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.13,
+    1.86,
+    -2.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 150.0,
+   "unit": "deg",
+   "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 150.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrohr_HL",
+   "parent": "Stuetze_HL",
+   "pivot": [
+    -2.13,
+    2.16,
+    -2.15
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 0.56,
+   "unit": "m",
+   "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.56,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzfuss_HL",
+   "parent": "Stuetzrohr_HL",
+   "pivot": [
+    -2.13,
+    3.26,
+    -2.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 30.0,
+   "unit": "deg",
+   "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 30.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetze_HR",
+   "parent": "Rumpf",
+   "pivot": [
+    2.13,
+    1.86,
+    -2.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -150.0,
+   "max": 0,
+   "unit": "deg",
+   "hint": "outrigger arm: 0 = stowed upright at the hull side, swings out and down while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -150.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzrohr_HR",
+   "parent": "Stuetze_HR",
+   "pivot": [
+    2.13,
+    2.16,
+    -2.15
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 0.56,
+   "unit": "m",
+   "hint": "telescopic leg, slides out of the arm (the axis is the arm's own y) until the pad is on the ground",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.56,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Stuetzfuss_HR",
+   "parent": "Stuetzrohr_HR",
+   "pivot": [
+    2.13,
+    3.26,
+    -2.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -30.0,
+   "max": 0,
+   "unit": "deg",
+   "hint": "foot pad: turns on with the arm so the pad lies flat under the leg",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -30.0,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Warnleuchte_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.98,
+    3.7574,
+    0.62
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 540,
+   "unit": "deg/s",
+   "hint": "rotating beacon: turns while digging, slowly while ridden",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 150,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Warnleuchte_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.98,
+    3.7574,
+    0.62
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 540,
+   "unit": "deg/s",
+   "hint": "rotating beacon: turns while digging, slowly while ridden",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 150,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle0",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    2.72,
+    -3.14
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "Speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle1",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    2.555,
+    -3.14
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "Speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle2",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    2.39,
+    -3.14
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "Speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle3",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    2.225,
+    -3.14
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "Speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle4",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    2.06,
+    -3.14
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "Speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Lamelle5",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    1.895,
+    -3.14
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "hint": "rear louvre, + opens (lower edge out): with speed and while digging (table: 'Lamelle*', delay 0.12)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "Speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Kabinentuer",
+   "parent": "Rumpf",
+   "pivot": [
+    1.3,
+    3.06,
+    1.3
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -80,
+   "max": 0,
+   "unit": "deg",
+   "hint": "cab door (hinge at its front edge), - swings it open: open while parked",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -75,
+     "signal": "Parked"
+    }
+   ]
+  },
+  {
+   "name": "Lukendeckel",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    4.01,
+    1.16
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -110,
+   "max": 0,
+   "unit": "deg",
+   "hint": "cupola hatch (hinge at the back), - opens: open while someone rides",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -105,
+     "signal": "Ridden"
+    }
+   ]
+  },
+  {
+   "name": "Wischer",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    3.1516,
+    2.7873
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.4635,
+    0.8861
+   ],
+   "rest": 0,
+   "min": -55,
+   "max": 55,
+   "unit": "deg",
+   "hint": "windscreen wiper, axis = normal of the glass: sweeps while digging (dust)",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 50,
+     "signal": "Dig"
+    }
+   ]
+  },
+  {
+   "name": "Antenne0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.18,
+    3.12,
+    -2.8
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "whip aerial, bends back with speed, trembles while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Speed"
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Dig"
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "Always"
+    }
+   ]
+  },
+  {
+   "name": "Plasmaspule",
+   "parent": "Plasmamodul",
+   "pivot": [
+    0.0,
+    2.02,
+    3.94
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 360,
+   "unit": "deg/s",
+   "hint": "plasma coil round the housing (stage 4)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 240,
+     "signal": "Dig"
+    },
+    {
+     "move": "Spin",
+     "amount": 20,
+     "signal": "Always"
+    }
+   ]
+  }
+ ],
+ "stages": {
+  "1": [
+   "Rampenschild"
+  ],
+  "2": [
+   "Bunkermodul"
+  ],
+  "3": [
+   "Grosskrone"
+  ],
+  "4": [
+   "Plasmamodul",
+   "Plasmaspule"
+  ]
+ },
+ "rig": {
+  "leans": false,
+  "driveSpeed": 6.0,
+  "drillAxis": [
+   0,
+   2.0199999809265137,
+   0
+  ],
+  "stroke": 0.48,
+  "riderFeet": 3.86,
+  "seat": [
+   0.0,
+   3.8,
+   1.78
+  ],
+  "eye": [
+   0.0,
+   5.57,
+   1.83
+  ],
+  "outrigger": {
+   "turn": 150.0,
+   "slide": 0.56
+  }
+ }
+}

@@ -1,0 +1,4661 @@
+{
+ "name": "AlienVehicle_Leviathan",
+ "description": "Leviathan: gepanzerter Felsschwimmer mit rundem Schlund (sechs Kieferblaetter, drei Zahnringe Ring/Ring2/Ring3, Schlundkern), Augen mit Lidern, Kiemenplatten, Brust- und Rueckenflossen, Barteln, Ranken, sechs schwimmenden Segmenten und Schwanzflosse. Pivot wie das alte Modell (Koerperachse y 9).",
+ "fbx": "Assets/_Game/Art/Models/AlienTech/AlienVehicle_Leviathan.fbx",
+ "module": "f07_leviathan",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    9.0,
+    0
+   ],
+   "parent": null
+  },
+  "Steuerkugel": {
+   "pivot": [
+    0.0,
+    21.1,
+    12.45
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "steering orb with grips, + steers to the right; swells with the dig",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 25,
+      "signal": "Steer",
+      "ease": 8
+     }
+    ]
+   }
+  },
+  "Ring": {
+   "pivot": [
+    0,
+    9.0,
+    23.6
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -240,
+    "max": 240,
+    "unit": "deg/s",
+    "hint": "tooth ring 1 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 6,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 150,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ring2": {
+   "pivot": [
+    0,
+    9.0,
+    21.2
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -240,
+    "max": 240,
+    "unit": "deg/s",
+    "hint": "tooth ring 2 in the throat, turns about z (counter-clockwise seen from the front), fast while the maw digs",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -6,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": -190,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ring3": {
+   "pivot": [
+    0,
+    9.0,
+    19.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -240,
+    "max": 240,
+    "unit": "deg/s",
+    "hint": "tooth ring 3 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 6,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 230,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Schlundkern": {
+   "pivot": [
+    0,
+    9.0,
+    17.4
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 1,
+    "min": 1,
+    "max": 1.4,
+    "unit": "factor",
+    "hint": "glowing core at the bottom of the throat: spins, swells while digging, pulses with the swim",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 12,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": 0.3,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Swell",
+      "amount": 0.06,
+      "signal": "Ridden",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Kiefer0": {
+   "pivot": [
+    0.0,
+    15.3,
+    26.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 45,
+    "unit": "deg",
+    "hint": "jaw petal 0 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 38,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.17
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig",
+      "rate": 1.1,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Kiefer1": {
+   "pivot": [
+    5.456,
+    12.15,
+    26.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5,
+     0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 45,
+    "unit": "deg",
+    "hint": "jaw petal 1 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 38,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.17
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig",
+      "rate": 1.1,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Kiefer2": {
+   "pivot": [
+    5.456,
+    5.85,
+    26.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5,
+     0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 45,
+    "unit": "deg",
+    "hint": "jaw petal 2 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 38,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.17
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig",
+      "rate": 1.1,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Kiefer3": {
+   "pivot": [
+    0.0,
+    2.7,
+    26.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 45,
+    "unit": "deg",
+    "hint": "jaw petal 3 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 38,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.17
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig",
+      "rate": 1.1,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Kiefer4": {
+   "pivot": [
+    -5.456,
+    5.85,
+    26.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5,
+     -0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 45,
+    "unit": "deg",
+    "hint": "jaw petal 4 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 38,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.17
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig",
+      "rate": 1.1,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Kiefer5": {
+   "pivot": [
+    -5.456,
+    12.15,
+    26.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5,
+     -0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 45,
+    "unit": "deg",
+    "hint": "jaw petal 5 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 38,
+      "signal": "Dig",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": -8,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.17
+     },
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Dig",
+      "rate": 1.1,
+      "delay": 0.17
+     }
+    ]
+   }
+  },
+  "Lid_L": {
+   "pivot": [
+    -8.2,
+    14.0901,
+    19.6618
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1654,
+     -0.0547,
+     0.9847
+    ],
+    "rest": 0,
+    "min": -5,
+    "max": 60,
+    "unit": "deg",
+    "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 55,
+      "signal": "Parked",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 25,
+      "signal": "Dig",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L0": {
+   "pivot": [
+    -10.0728,
+    10.7637,
+    11.4064
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1709,
+     0.9853,
+     -0.0005
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 0 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L1": {
+   "pivot": [
+    -10.0978,
+    10.7514,
+    9.7533
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1725,
+     0.985,
+     -0.0006
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 1 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L2": {
+   "pivot": [
+    -10.1073,
+    10.7366,
+    8.0997
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.174,
+     0.9847,
+     -0.0005
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 2 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_L3": {
+   "pivot": [
+    -10.0505,
+    10.7252,
+    6.426
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1751,
+     0.9845,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 3 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Flosse_L": {
+   "pivot": [
+    -9.2,
+    6.1,
+    13.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Always",
+      "rate": 0.2
+     },
+     {
+      "move": "Sway",
+      "amount": 16,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Flosse_L1": {
+   "pivot": [
+    -12.475,
+    4.57,
+    14.1879
+   ],
+   "parent": "Flosse_L",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.2,
+      "delay": 0.15
+     },
+     {
+      "move": "Sway",
+      "amount": 12,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.15
+     }
+    ]
+   }
+  },
+  "Bartel_L0": {
+   "pivot": [
+    -6.6,
+    6.2,
+    25.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "barbel segment 0 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -8,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Bartel_L1": {
+   "pivot": [
+    -8.6,
+    5.0,
+    23.9
+   ],
+   "parent": "Bartel_L0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "barbel segment 1 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -8,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Bartel_L2": {
+   "pivot": [
+    -10.6,
+    3.9,
+    22.0
+   ],
+   "parent": "Bartel_L1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "barbel segment 2 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": -8,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": -10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Ranke_L0": {
+   "pivot": [
+    -2.6,
+    1.2,
+    20.5
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 0 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ranke_L1": {
+   "pivot": [
+    -3.0,
+    -0.4,
+    19.6
+   ],
+   "parent": "Ranke_L0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 1 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ranke_L2": {
+   "pivot": [
+    -3.3,
+    -1.9,
+    18.2
+   ],
+   "parent": "Ranke_L1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 2 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ranke_L3": {
+   "pivot": [
+    -3.4,
+    -2.9,
+    16.6
+   ],
+   "parent": "Ranke_L2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 3 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Lid_R": {
+   "pivot": [
+    8.2,
+    14.0901,
+    19.6618
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1654,
+     0.0547,
+     -0.9847
+    ],
+    "rest": 0,
+    "min": -5,
+    "max": 60,
+    "unit": "deg",
+    "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 55,
+      "signal": "Parked",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 25,
+      "signal": "Dig",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R0": {
+   "pivot": [
+    10.0728,
+    10.7637,
+    11.4064
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1709,
+     -0.9853,
+     0.0005
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 0 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R1": {
+   "pivot": [
+    10.0978,
+    10.7514,
+    9.7533
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1725,
+     -0.985,
+     0.0006
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 1 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R2": {
+   "pivot": [
+    10.1073,
+    10.7366,
+    8.0997
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.174,
+     -0.9847,
+     0.0005
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 2 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Kieme_R3": {
+   "pivot": [
+    10.0505,
+    10.7252,
+    6.426
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.1751,
+     -0.9845,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 35,
+    "unit": "deg",
+    "hint": "gill plate 3 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.3,
+      "delay": 0.25
+     },
+     {
+      "move": "Turn",
+      "amount": 4,
+      "signal": "Always",
+      "ease": 2
+     },
+     {
+      "move": "Turn",
+      "amount": 24,
+      "signal": "Dig",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Flosse_R": {
+   "pivot": [
+    9.2,
+    6.1,
+    13.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 6,
+      "signal": "Always",
+      "rate": 0.2
+     },
+     {
+      "move": "Sway",
+      "amount": 16,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "Parked",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Flosse_R1": {
+   "pivot": [
+    12.475,
+    4.57,
+    14.1879
+   ],
+   "parent": "Flosse_R",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "Always",
+      "rate": 0.2,
+      "delay": 0.15
+     },
+     {
+      "move": "Sway",
+      "amount": 12,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.15
+     }
+    ]
+   }
+  },
+  "Bartel_R0": {
+   "pivot": [
+    6.6,
+    6.2,
+    25.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "barbel segment 0 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Bartel_R1": {
+   "pivot": [
+    8.6,
+    5.0,
+    23.9
+   ],
+   "parent": "Bartel_R0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "barbel segment 1 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Bartel_R2": {
+   "pivot": [
+    10.6,
+    3.9,
+    22.0
+   ],
+   "parent": "Bartel_R1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -20,
+    "max": 20,
+    "unit": "deg",
+    "hint": "barbel segment 2 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Always",
+      "rate": 0.35,
+      "delay": 0.22
+     },
+     {
+      "move": "Turn",
+      "amount": 10,
+      "signal": "Speed",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Ranke_R0": {
+   "pivot": [
+    2.6,
+    1.2,
+    20.5
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 0 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ranke_R1": {
+   "pivot": [
+    3.0,
+    -0.4,
+    19.6
+   ],
+   "parent": "Ranke_R0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 1 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ranke_R2": {
+   "pivot": [
+    3.3,
+    -1.9,
+    18.2
+   ],
+   "parent": "Ranke_R1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 2 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Ranke_R3": {
+   "pivot": [
+    3.4,
+    -2.9,
+    16.6
+   ],
+   "parent": "Ranke_R2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 25,
+    "unit": "deg",
+    "hint": "chin tendril segment 3 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 7,
+      "signal": "Always",
+      "rate": 0.4,
+      "delay": 0.2
+     },
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Turn",
+      "amount": 8,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Segment0": {
+   "pivot": [
+    0,
+    9.0,
+    4.0
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 8,
+    "unit": "deg",
+    "hint": "body segment 0 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Always",
+      "rate": 0.18,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": -2.5,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 1.2,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.19,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  "Segment1": {
+   "pivot": [
+    0,
+    9.0,
+    -4.5
+   ],
+   "parent": "Segment0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 8,
+    "unit": "deg",
+    "hint": "body segment 1 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Always",
+      "rate": 0.18,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": -2.5,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 1.2,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.19,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  "Segment2": {
+   "pivot": [
+    0,
+    9.0,
+    -12.0
+   ],
+   "parent": "Segment1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 8,
+    "unit": "deg",
+    "hint": "body segment 2 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Always",
+      "rate": 0.18,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": -2.5,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 1.2,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.19,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  "Segment3": {
+   "pivot": [
+    0,
+    9.0,
+    -18.5
+   ],
+   "parent": "Segment2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 8,
+    "unit": "deg",
+    "hint": "body segment 3 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Always",
+      "rate": 0.18,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": -2.5,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 1.2,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.19,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  "Segment4": {
+   "pivot": [
+    0,
+    9.0,
+    -24.0
+   ],
+   "parent": "Segment3",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 8,
+    "unit": "deg",
+    "hint": "body segment 4 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Always",
+      "rate": 0.18,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": -2.5,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 1.2,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.19,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  "Segment5": {
+   "pivot": [
+    0,
+    9.0,
+    -28.5
+   ],
+   "parent": "Segment4",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -8,
+    "max": 8,
+    "unit": "deg",
+    "hint": "body segment 5 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Always",
+      "rate": 0.18,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 3.0,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": -2.5,
+      "signal": "Steer",
+      "ease": 3
+     },
+     {
+      "move": "Sway",
+      "amount": 1.2,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32,
+      "delay": 0.19,
+      "axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  "Rueckenflosse0": {
+   "pivot": [
+    0.0,
+    18.1327,
+    0.05
+   ],
+   "parent": "Segment0",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 10,
+    "unit": "deg",
+    "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 5,
+      "signal": "Speed",
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Rueckenflosse1": {
+   "pivot": [
+    0.0,
+    16.872,
+    -7.95
+   ],
+   "parent": "Segment1",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 10,
+    "unit": "deg",
+    "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 5,
+      "signal": "Speed",
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Rueckenflosse2": {
+   "pivot": [
+    0.0,
+    15.6055,
+    -14.95
+   ],
+   "parent": "Segment2",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -10,
+    "max": 10,
+    "unit": "deg",
+    "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 3,
+      "signal": "Always",
+      "rate": 0.25,
+      "delay": 0.14
+     },
+     {
+      "move": "Sway",
+      "amount": 5,
+      "signal": "Speed",
+      "rate": 0.32,
+      "delay": 0.14
+     },
+     {
+      "move": "Turn",
+      "amount": 6,
+      "signal": "Steer",
+      "ease": 3
+     }
+    ]
+   }
+  },
+  "Schwanzflosse": {
+   "pivot": [
+    0,
+    9.0,
+    -31.0
+   ],
+   "parent": "Segment5",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -18,
+    "max": 18,
+    "unit": "deg",
+    "hint": "tail fluke (pivot = its root in Segment5), beats up and down, + tips its trailing edge up",
+    "drive": [
+     {
+      "move": "Sway",
+      "amount": 5,
+      "signal": "Always",
+      "rate": 0.18
+     },
+     {
+      "move": "Sway",
+      "amount": 14,
+      "signal": "Speed",
+      "ease": 4,
+      "rate": 0.32
+     },
+     {
+      "move": "Sway",
+      "amount": 8,
+      "signal": "Boost",
+      "rate": 0.7
+     }
+    ]
+   }
+  },
+  "Schlundkrone": {
+   "pivot": [
+    0,
+    9.0,
+    24.6
+   ],
+   "parent": "Rumpf",
+   "stage": 1
+  },
+  "Grossschlund": {
+   "pivot": [
+    0,
+    9.0,
+    25.0
+   ],
+   "parent": "Rumpf",
+   "stage": 2
+  },
+  "Ring4": {
+   "pivot": [
+    0,
+    9.0,
+    25.0
+   ],
+   "parent": "Grossschlund",
+   "stage": 2,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -120,
+    "max": 120,
+    "unit": "deg/s",
+    "hint": "crystal halo round the lip (stage 2), turns against the throat rings",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -8,
+      "signal": "Always"
+     },
+     {
+      "move": "Spin",
+      "amount": -110,
+      "signal": "Dig",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Schubflossen": {
+   "pivot": [
+    0,
+    6.6,
+    -22.65
+   ],
+   "parent": "Segment3",
+   "stage": 3
+  },
+  "Strudel_L": {
+   "pivot": [
+    -7.6,
+    6.6,
+    -25.27
+   ],
+   "parent": "Schubflossen",
+   "stage": 3,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 900,
+    "unit": "deg/s",
+    "hint": "vortex impeller in the jet organ (stage 3)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -40,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Spin",
+      "amount": -700,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Spin",
+      "amount": -300,
+      "signal": "Boost",
+      "ease": 2
+     }
+    ]
+   }
+  },
+  "Strudel_R": {
+   "pivot": [
+    7.6,
+    6.6,
+    -25.27
+   ],
+   "parent": "Schubflossen",
+   "stage": 3,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 900,
+    "unit": "deg/s",
+    "hint": "vortex impeller in the jet organ (stage 3)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 40,
+      "signal": "Ridden",
+      "ease": 2
+     },
+     {
+      "move": "Spin",
+      "amount": 700,
+      "signal": "Speed",
+      "ease": 3
+     },
+     {
+      "move": "Spin",
+      "amount": 300,
+      "signal": "Boost",
+      "ease": 2
+     }
+    ]
+   }
+  }
+ },
+ "anchors": {
+  "Sitzpunkt": {
+   "point": [
+    0.0,
+    20.95,
+    11.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Augpunkt": {
+   "point": [
+    0.0,
+    21.73,
+    11.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Hand_L": {
+   "point": [
+    -0.32,
+    21.32,
+    12.2
+   ],
+   "parent": "Steuerkugel"
+  },
+  "Hand_R": {
+   "point": [
+    0.32,
+    21.32,
+    12.2
+   ],
+   "parent": "Steuerkugel"
+  },
+  "Schlundpunkt": {
+   "point": [
+    0,
+    9.0,
+    27.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Kamerapunkt": {
+   "point": [
+    0,
+    30.0,
+    -12.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Kernpunkt": {
+   "point": [
+    0,
+    9.0,
+    18.6
+   ],
+   "parent": "Schlundkern"
+  }
+ },
+ "size": [
+  31.092,
+  25.554,
+  67.665
+ ],
+ "lo": [
+  -15.546,
+  -3.651,
+  -36.877
+ ],
+ "hi": [
+  15.546,
+  21.903,
+  30.788
+ ],
+ "triangles": [
+  102588,
+  37749,
+  9330
+ ],
+ "moving": [
+  {
+   "name": "Segment0",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    9.0,
+    4.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "hint": "body segment 0 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Always",
+     "rate": 0.18,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": -2.5,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 1.2,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.19,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Segment1",
+   "parent": "Segment0",
+   "pivot": [
+    0,
+    9.0,
+    -4.5
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "hint": "body segment 1 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Always",
+     "rate": 0.18,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": -2.5,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 1.2,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.19,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Segment2",
+   "parent": "Segment1",
+   "pivot": [
+    0,
+    9.0,
+    -12.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "hint": "body segment 2 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Always",
+     "rate": 0.18,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": -2.5,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 1.2,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.19,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Segment3",
+   "parent": "Segment2",
+   "pivot": [
+    0,
+    9.0,
+    -18.5
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "hint": "body segment 3 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Always",
+     "rate": 0.18,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": -2.5,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 1.2,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.19,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Segment4",
+   "parent": "Segment3",
+   "pivot": [
+    0,
+    9.0,
+    -24.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "hint": "body segment 4 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Always",
+     "rate": 0.18,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": -2.5,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 1.2,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.19,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Segment5",
+   "parent": "Segment4",
+   "pivot": [
+    0,
+    9.0,
+    -28.5
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "hint": "body segment 5 (pivot = its front joint on the body axis, child of the part before): set 'Segment*' swims in a travelling wave (delay 0.14) that grows with the speed, the body bends into a curve; a small pitch wave (second row, own axis x) lets it rise and dive",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Always",
+     "rate": 0.18,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 3.0,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": -2.5,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 1.2,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.19,
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Schwanzflosse",
+   "parent": "Segment5",
+   "pivot": [
+    0,
+    9.0,
+    -31.0
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -18,
+   "max": 18,
+   "unit": "deg",
+   "hint": "tail fluke (pivot = its root in Segment5), beats up and down, + tips its trailing edge up",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 5,
+     "signal": "Always",
+     "rate": 0.18
+    },
+    {
+     "move": "Sway",
+     "amount": 14,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32
+    },
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Boost",
+     "rate": 0.7
+    }
+   ]
+  },
+  {
+   "name": "Ring",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    9.0,
+    23.6
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -240,
+   "max": 240,
+   "unit": "deg/s",
+   "hint": "tooth ring 1 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 6,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 150,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ring2",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    9.0,
+    21.2
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -240,
+   "max": 240,
+   "unit": "deg/s",
+   "hint": "tooth ring 2 in the throat, turns about z (counter-clockwise seen from the front), fast while the maw digs",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -6,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": -190,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ring3",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    9.0,
+    19.0
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -240,
+   "max": 240,
+   "unit": "deg/s",
+   "hint": "tooth ring 3 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 6,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 230,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Schlundkern",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    9.0,
+    17.4
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 1,
+   "min": 1,
+   "max": 1.4,
+   "unit": "factor",
+   "hint": "glowing core at the bottom of the throat: spins, swells while digging, pulses with the swim",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 12,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": 0.3,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Swell",
+     "amount": 0.06,
+     "signal": "Ridden",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Kiefer0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    15.3,
+    26.15
+   ],
+   "kind": "turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 45,
+   "unit": "deg",
+   "hint": "jaw petal 0 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 38,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.17
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig",
+     "rate": 1.1,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Kiefer1",
+   "parent": "Rumpf",
+   "pivot": [
+    5.456,
+    12.15,
+    26.15
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5,
+    0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 45,
+   "unit": "deg",
+   "hint": "jaw petal 1 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 38,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.17
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig",
+     "rate": 1.1,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Kiefer2",
+   "parent": "Rumpf",
+   "pivot": [
+    5.456,
+    5.85,
+    26.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5,
+    0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 45,
+   "unit": "deg",
+   "hint": "jaw petal 2 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 38,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.17
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig",
+     "rate": 1.1,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Kiefer3",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    2.7,
+    26.15
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 45,
+   "unit": "deg",
+   "hint": "jaw petal 3 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 38,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.17
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig",
+     "rate": 1.1,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Kiefer4",
+   "parent": "Rumpf",
+   "pivot": [
+    -5.456,
+    5.85,
+    26.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5,
+    -0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 45,
+   "unit": "deg",
+   "hint": "jaw petal 4 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 38,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.17
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig",
+     "rate": 1.1,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Kiefer5",
+   "parent": "Rumpf",
+   "pivot": [
+    -5.456,
+    12.15,
+    26.15
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5,
+    -0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 45,
+   "unit": "deg",
+   "hint": "jaw petal 5 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 38,
+     "signal": "Dig",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": -8,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.17
+    },
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Dig",
+     "rate": 1.1,
+     "delay": 0.17
+    }
+   ]
+  },
+  {
+   "name": "Lid_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -8.2,
+    14.0901,
+    19.6618
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1654,
+    -0.0547,
+    0.9847
+   ],
+   "rest": 0,
+   "min": -5,
+   "max": 60,
+   "unit": "deg",
+   "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 55,
+     "signal": "Parked",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 25,
+     "signal": "Dig",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -10.0728,
+    10.7637,
+    11.4064
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1709,
+    0.9853,
+    -0.0005
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 0 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L1",
+   "parent": "Rumpf",
+   "pivot": [
+    -10.0978,
+    10.7514,
+    9.7533
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1725,
+    0.985,
+    -0.0006
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 1 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L2",
+   "parent": "Rumpf",
+   "pivot": [
+    -10.1073,
+    10.7366,
+    8.0997
+   ],
+   "kind": "turn",
+   "axis": [
+    0.174,
+    0.9847,
+    -0.0005
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 2 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L3",
+   "parent": "Rumpf",
+   "pivot": [
+    -10.0505,
+    10.7252,
+    6.426
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1751,
+    0.9845,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 3 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Flosse_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -9.2,
+    6.1,
+    13.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Always",
+     "rate": 0.2
+    },
+    {
+     "move": "Sway",
+     "amount": 16,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Flosse_L1",
+   "parent": "Flosse_L",
+   "pivot": [
+    -12.475,
+    4.57,
+    14.1879
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.2,
+     "delay": 0.15
+    },
+    {
+     "move": "Sway",
+     "amount": 12,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.15
+    }
+   ]
+  },
+  {
+   "name": "Bartel_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -6.6,
+    6.2,
+    25.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "barbel segment 0 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -8,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Bartel_L1",
+   "parent": "Bartel_L0",
+   "pivot": [
+    -8.6,
+    5.0,
+    23.9
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "barbel segment 1 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -8,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Bartel_L2",
+   "parent": "Bartel_L1",
+   "pivot": [
+    -10.6,
+    3.9,
+    22.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "barbel segment 2 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": -8,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": -10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Ranke_L0",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.6,
+    1.2,
+    20.5
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 0 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ranke_L1",
+   "parent": "Ranke_L0",
+   "pivot": [
+    -3.0,
+    -0.4,
+    19.6
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 1 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ranke_L2",
+   "parent": "Ranke_L1",
+   "pivot": [
+    -3.3,
+    -1.9,
+    18.2
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 2 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ranke_L3",
+   "parent": "Ranke_L2",
+   "pivot": [
+    -3.4,
+    -2.9,
+    16.6
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 3 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Lid_R",
+   "parent": "Rumpf",
+   "pivot": [
+    8.2,
+    14.0901,
+    19.6618
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1654,
+    0.0547,
+    -0.9847
+   ],
+   "rest": 0,
+   "min": -5,
+   "max": 60,
+   "unit": "deg",
+   "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 55,
+     "signal": "Parked",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 25,
+     "signal": "Dig",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    10.0728,
+    10.7637,
+    11.4064
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1709,
+    -0.9853,
+    0.0005
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 0 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R1",
+   "parent": "Rumpf",
+   "pivot": [
+    10.0978,
+    10.7514,
+    9.7533
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1725,
+    -0.985,
+    0.0006
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 1 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R2",
+   "parent": "Rumpf",
+   "pivot": [
+    10.1073,
+    10.7366,
+    8.0997
+   ],
+   "kind": "turn",
+   "axis": [
+    0.174,
+    -0.9847,
+    0.0005
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 2 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R3",
+   "parent": "Rumpf",
+   "pivot": [
+    10.0505,
+    10.7252,
+    6.426
+   ],
+   "kind": "turn",
+   "axis": [
+    0.1751,
+    -0.9845,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "hint": "gill plate 3 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.3,
+     "delay": 0.25
+    },
+    {
+     "move": "Turn",
+     "amount": 4,
+     "signal": "Always",
+     "ease": 2
+    },
+    {
+     "move": "Turn",
+     "amount": 24,
+     "signal": "Dig",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Flosse_R",
+   "parent": "Rumpf",
+   "pivot": [
+    9.2,
+    6.1,
+    13.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 6,
+     "signal": "Always",
+     "rate": 0.2
+    },
+    {
+     "move": "Sway",
+     "amount": 16,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Steer",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "Parked",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Flosse_R1",
+   "parent": "Flosse_R",
+   "pivot": [
+    12.475,
+    4.57,
+    14.1879
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "Always",
+     "rate": 0.2,
+     "delay": 0.15
+    },
+    {
+     "move": "Sway",
+     "amount": 12,
+     "signal": "Speed",
+     "ease": 4,
+     "rate": 0.32,
+     "delay": 0.15
+    }
+   ]
+  },
+  {
+   "name": "Bartel_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    6.6,
+    6.2,
+    25.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "barbel segment 0 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Bartel_R1",
+   "parent": "Bartel_R0",
+   "pivot": [
+    8.6,
+    5.0,
+    23.9
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "barbel segment 1 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Bartel_R2",
+   "parent": "Bartel_R1",
+   "pivot": [
+    10.6,
+    3.9,
+    22.0
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -20,
+   "max": 20,
+   "unit": "deg",
+   "hint": "barbel segment 2 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 8,
+     "signal": "Always",
+     "rate": 0.35,
+     "delay": 0.22
+    },
+    {
+     "move": "Turn",
+     "amount": 10,
+     "signal": "Speed",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Ranke_R0",
+   "parent": "Rumpf",
+   "pivot": [
+    2.6,
+    1.2,
+    20.5
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 0 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ranke_R1",
+   "parent": "Ranke_R0",
+   "pivot": [
+    3.0,
+    -0.4,
+    19.6
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 1 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ranke_R2",
+   "parent": "Ranke_R1",
+   "pivot": [
+    3.3,
+    -1.9,
+    18.2
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 2 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Ranke_R3",
+   "parent": "Ranke_R2",
+   "pivot": [
+    3.4,
+    -2.9,
+    16.6
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "chin tendril segment 3 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 7,
+     "signal": "Always",
+     "rate": 0.4,
+     "delay": 0.2
+    },
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Turn",
+     "amount": 8,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Rueckenflosse0",
+   "parent": "Segment0",
+   "pivot": [
+    0.0,
+    18.1327,
+    0.05
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 10,
+   "unit": "deg",
+   "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 5,
+     "signal": "Speed",
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Rueckenflosse1",
+   "parent": "Segment1",
+   "pivot": [
+    0.0,
+    16.872,
+    -7.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 10,
+   "unit": "deg",
+   "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 5,
+     "signal": "Speed",
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Rueckenflosse2",
+   "parent": "Segment2",
+   "pivot": [
+    0.0,
+    15.6055,
+    -14.95
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -10,
+   "max": 10,
+   "unit": "deg",
+   "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+   "drive": [
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "Always",
+     "rate": 0.25,
+     "delay": 0.14
+    },
+    {
+     "move": "Sway",
+     "amount": 5,
+     "signal": "Speed",
+     "rate": 0.32,
+     "delay": 0.14
+    },
+    {
+     "move": "Turn",
+     "amount": 6,
+     "signal": "Steer",
+     "ease": 3
+    }
+   ]
+  },
+  {
+   "name": "Steuerkugel",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    21.1,
+    12.45
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 25,
+   "unit": "deg",
+   "hint": "steering orb with grips, + steers to the right; swells with the dig",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 25,
+     "signal": "Steer",
+     "ease": 8
+    }
+   ]
+  },
+  {
+   "name": "Ring4",
+   "parent": "Grossschlund",
+   "pivot": [
+    0,
+    9.0,
+    25.0
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -120,
+   "max": 120,
+   "unit": "deg/s",
+   "hint": "crystal halo round the lip (stage 2), turns against the throat rings",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -8,
+     "signal": "Always"
+    },
+    {
+     "move": "Spin",
+     "amount": -110,
+     "signal": "Dig",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Strudel_L",
+   "parent": "Schubflossen",
+   "pivot": [
+    -7.6,
+    6.6,
+    -25.27
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 900,
+   "unit": "deg/s",
+   "hint": "vortex impeller in the jet organ (stage 3)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -40,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Spin",
+     "amount": -700,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Spin",
+     "amount": -300,
+     "signal": "Boost",
+     "ease": 2
+    }
+   ]
+  },
+  {
+   "name": "Strudel_R",
+   "parent": "Schubflossen",
+   "pivot": [
+    7.6,
+    6.6,
+    -25.27
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 900,
+   "unit": "deg/s",
+   "hint": "vortex impeller in the jet organ (stage 3)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 40,
+     "signal": "Ridden",
+     "ease": 2
+    },
+    {
+     "move": "Spin",
+     "amount": 700,
+     "signal": "Speed",
+     "ease": 3
+    },
+    {
+     "move": "Spin",
+     "amount": 300,
+     "signal": "Boost",
+     "ease": 2
+    }
+   ]
+  }
+ ],
+ "stages": {
+  "1": [
+   "Schlundkrone"
+  ],
+  "2": [
+   "Grossschlund",
+   "Ring4"
+  ],
+  "3": [
+   "Schubflossen",
+   "Strudel_L",
+   "Strudel_R"
+  ]
+ },
+ "rig": {
+  "seat": [
+   0.0,
+   20.950000762939453,
+   11.300000190734863
+  ],
+  "fit": "SpawnFitted into 26 x 18 x 60 m (uniform scale, height-limited: about 0.69)",
+  "segments": 6,
+  "wave": "Segment* Sway 3.0 deg, rate 0.32 Hz, delay 0.14",
+  "bodyAxisY": 9.0,
+  "stages": {
+   "1": "Schlundkrone (Schlund r 20 m)",
+   "2": "Grossschlund + Ring4 (Schlund r 24 m)",
+   "3": "Schubflossen + Strudel_L/R (15/10 m/s)"
+  },
+  "signals": "Always, Ridden, Parked, Speed, Steer, Throttle, Brake, Boost, Dig (VehicleRig); heavy tables use Leans=false"
+ }
+}

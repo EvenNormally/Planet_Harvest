@@ -1,0 +1,2831 @@
+{
+ "name": "HoverBike",
+ "description": "Schwebe-Bike: zwei Mantelschrauben in Federgabel und Schwinge, Schubduese mit sechs Klappen, Satteltaschen, Turbo. Pivot = Boden.",
+ "fbx": "Assets/_Game/Art/Models/Vehicles/HoverBike.fbx",
+ "module": "f01_hoverbike",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0.9,
+    0
+   ],
+   "parent": null
+  },
+  "Lenkgabel": {
+   "pivot": [
+    0.0,
+    0.8,
+    0.44
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22,
+    "max": 22,
+    "unit": "deg",
+    "hint": "fork with the front fan, follows the handlebar a little slower (ease 3 instead of 6)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 22,
+      "signal": "steering"
+     }
+    ]
+   }
+  },
+  "Tauchgabel": {
+   "pivot": [
+    0,
+    0.69,
+    0.8
+   ],
+   "parent": "Lenkgabel",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -0.03,
+    "max": 0.03,
+    "unit": "m",
+    "hint": "front suspension, + pushes the fan up into the fork: dives on braking, floats a little while riding",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.025,
+      "signal": "brake"
+     },
+     {
+      "move": "Slide",
+      "amount": -0.012,
+      "signal": "throttle"
+     },
+     {
+      "move": "Bob",
+      "amount": 0.006,
+      "signal": "ridden"
+     }
+    ]
+   }
+  },
+  "Gondel0": {
+   "pivot": [
+    0.0,
+    0.49,
+    0.8
+   ],
+   "parent": "Tauchgabel",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "front fan on its gimbal, + tips its front edge down: forward on throttle, back on braking",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "brake"
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "always"
+     }
+    ]
+   }
+  },
+  "Schweber0": {
+   "pivot": [
+    0.0,
+    0.49,
+    0.8
+   ],
+   "parent": "Gondel0",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1400,
+    "unit": "deg/s",
+    "hint": "rotor; the old code turns it 60 deg/s parked and 360 deg/s ridden, faster looks better",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "always"
+     },
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": 900,
+      "signal": "speed"
+     }
+    ]
+   }
+  },
+  "Ring0": {
+   "pivot": [
+    0.0,
+    0.49,
+    0.8
+   ],
+   "parent": "Gondel0",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 90,
+    "unit": "deg/s",
+    "hint": "light ring below the duct, slowly against the rotor (the old code turns it with the rotor)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -25,
+      "signal": "always"
+     },
+     {
+      "move": "Spin",
+      "amount": -50,
+      "signal": "speed"
+     }
+    ]
+   }
+  },
+  "Schwinge": {
+   "pivot": [
+    0.0,
+    0.61,
+    -0.27
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -5,
+    "max": 5,
+    "unit": "deg",
+    "hint": "rear suspension, + lifts the rear fan towards the body (spring compressed): squats on throttle",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3.5,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": -3,
+      "signal": "brake"
+     },
+     {
+      "move": "Sway",
+      "amount": 0.6,
+      "signal": "ridden"
+     }
+    ]
+   }
+  },
+  "Gondel1": {
+   "pivot": [
+    0.0,
+    0.49,
+    -0.79
+   ],
+   "parent": "Schwinge",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 14,
+    "unit": "deg",
+    "hint": "rear fan, like Gondel0 with about 70 % of its angle",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 9,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": -9,
+      "signal": "brake"
+     },
+     {
+      "move": "Sway",
+      "amount": 1.5,
+      "signal": "always"
+     }
+    ]
+   }
+  },
+  "Schweber1": {
+   "pivot": [
+    0.0,
+    0.49,
+    -0.79
+   ],
+   "parent": "Gondel1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1400,
+    "unit": "deg/s",
+    "hint": "rotor; the old code turns it 60 deg/s parked and 360 deg/s ridden, faster looks better",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 90,
+      "signal": "always"
+     },
+     {
+      "move": "Spin",
+      "amount": 420,
+      "signal": "ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": 900,
+      "signal": "speed"
+     }
+    ]
+   }
+  },
+  "Ring1": {
+   "pivot": [
+    0.0,
+    0.49,
+    -0.79
+   ],
+   "parent": "Gondel1",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 90,
+    "unit": "deg/s",
+    "hint": "light ring below the duct, slowly against the rotor (the old code turns it with the rotor)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": -25,
+      "signal": "always"
+     },
+     {
+      "move": "Spin",
+      "amount": -50,
+      "signal": "speed"
+     }
+    ]
+   }
+  },
+  "Feder_L": {
+   "pivot": [
+    -0.232,
+    0.848,
+    -0.425
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.93,
+    "max": 1.07,
+    "unit": "factor",
+    "hint": "coil spring, pivot = upper eye. No row needed: unscaled its lower end stays hidden in the cup of the swing arm. Exact: scale y = 1 - 0.0134 x Schwinge angle in degrees",
+    "drive": []
+   }
+  },
+  "Feder_R": {
+   "pivot": [
+    0.232,
+    0.848,
+    -0.425
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "scale",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 1,
+    "min": 0.93,
+    "max": 1.07,
+    "unit": "factor",
+    "hint": "coil spring, pivot = upper eye. No row needed: unscaled its lower end stays hidden in the cup of the swing arm. Exact: scale y = 1 - 0.0134 x Schwinge angle in degrees",
+    "drive": []
+   }
+  },
+  "Lenker": {
+   "pivot": [
+    0.0,
+    1.215,
+    0.44
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -22,
+    "max": 22,
+    "unit": "deg",
+    "hint": "handlebar, + steers to the right",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 22,
+      "signal": "steering"
+     }
+    ]
+   }
+  },
+  "Gasgriff": {
+   "pivot": [
+    0.365,
+    1.27,
+    0.33
+   ],
+   "parent": "Lenker",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -40,
+    "max": 0,
+    "unit": "deg",
+    "hint": "throttle grip, - turns towards the rider",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -40,
+      "signal": "throttle"
+     }
+    ]
+   }
+  },
+  "Hebel_L": {
+   "pivot": [
+    -0.29,
+    1.27,
+    0.366
+   ],
+   "parent": "Lenker",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -14,
+    "max": 0,
+    "unit": "deg",
+    "hint": "left lever, - pulls it to the grip",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "brake"
+     }
+    ]
+   }
+  },
+  "Hebel_R": {
+   "pivot": [
+    0.29,
+    1.27,
+    0.366
+   ],
+   "parent": "Lenker",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 14,
+    "unit": "deg",
+    "hint": "brake lever, + pulls it to the grip",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "brake"
+     }
+    ]
+   }
+  },
+  "Zeiger": {
+   "pivot": [
+    0.0,
+    1.205,
+    0.59
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.7379,
+     -0.6749
+    ],
+    "rest": 0,
+    "min": -120,
+    "max": 120,
+    "unit": "deg",
+    "hint": "speed needle, + is clockwise for the rider; rest = straight up, so zero needs the constant row",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -120,
+      "signal": "always"
+     },
+     {
+      "move": "Turn",
+      "amount": 200,
+      "signal": "speed"
+     },
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Lid_L": {
+   "pivot": [
+    -0.088,
+    0.945,
+    0.962
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 68,
+    "unit": "deg",
+    "hint": "lamp lid, + closes: half shut while parked, wide open on sprint (a blink would need a pulse signal)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Kieme_L": {
+   "pivot": [
+    -0.196,
+    0.61,
+    0.335
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 32,
+    "unit": "deg",
+    "hint": "mirror image of Kieme_R",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 26,
+      "signal": "speed"
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Staender_L": {
+   "pivot": [
+    -0.185,
+    0.44,
+    0.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 0,
+    "unit": "deg",
+    "hint": "stand leg: 0 = folded under the engine, -90 = foot on the ground (y 0.007 of the model)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -90,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     }
+    ]
+   }
+  },
+  "Fussraste_L": {
+   "pivot": [
+    -0.2,
+    0.52,
+    -0.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -50,
+    "max": 0,
+    "unit": "deg",
+    "hint": "mirror image of Fussraste_R",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -50,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     }
+    ]
+   }
+  },
+  "Bremsklappe_L": {
+   "pivot": [
+    -0.24,
+    1.052,
+    -1.03
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 45,
+    "unit": "deg",
+    "hint": "like Bremsklappe_R, the steering part the other way",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 45,
+      "signal": "brake"
+     },
+     {
+      "move": "Turn",
+      "amount": -12,
+      "signal": "steering"
+     }
+    ]
+   }
+  },
+  "Lid_R": {
+   "pivot": [
+    0.088,
+    0.945,
+    0.962
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -15,
+    "max": 68,
+    "unit": "deg",
+    "hint": "lamp lid, + closes: half shut while parked, wide open on sprint (a blink would need a pulse signal)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 40,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     },
+     {
+      "move": "Turn",
+      "amount": -15,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Kieme_R": {
+   "pivot": [
+    0.196,
+    0.61,
+    0.335
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -32,
+    "max": 0,
+    "unit": "deg",
+    "hint": "radiator gill, - opens outwards with speed, flutters on sprint",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -26,
+      "signal": "speed"
+     },
+     {
+      "move": "Sway",
+      "amount": 4,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Staender_R": {
+   "pivot": [
+    0.185,
+    0.44,
+    0.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -90,
+    "max": 0,
+    "unit": "deg",
+    "hint": "stand leg: 0 = folded under the engine, -90 = foot on the ground (y 0.007 of the model)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -90,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     }
+    ]
+   }
+  },
+  "Fussraste_R": {
+   "pivot": [
+    0.2,
+    0.52,
+    -0.15
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 50,
+    "unit": "deg",
+    "hint": "foot peg, + folds up while parked",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 50,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     }
+    ]
+   }
+  },
+  "Bremsklappe_R": {
+   "pivot": [
+    0.24,
+    1.052,
+    -1.03
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -25,
+    "max": 45,
+    "unit": "deg",
+    "hint": "air brake behind the winglet, + lifts its rear edge: both up on braking, against each other in curves",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 45,
+      "signal": "brake"
+     },
+     {
+      "move": "Turn",
+      "amount": 12,
+      "signal": "steering"
+     }
+    ]
+   }
+  },
+  "Schubklappe0": {
+   "pivot": [
+    -0.0,
+    1.057,
+    -1.085
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 24,
+    "unit": "deg",
+    "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3,
+      "signal": "ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Schubklappe1": {
+   "pivot": [
+    0.1057,
+    0.996,
+    -1.085
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5,
+     -0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 24,
+    "unit": "deg",
+    "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3,
+      "signal": "ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Schubklappe2": {
+   "pivot": [
+    0.1057,
+    0.874,
+    -1.085
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5,
+     -0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 24,
+    "unit": "deg",
+    "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3,
+      "signal": "ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Schubklappe3": {
+   "pivot": [
+    0.0,
+    0.813,
+    -1.085
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 24,
+    "unit": "deg",
+    "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3,
+      "signal": "ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Schubklappe4": {
+   "pivot": [
+    -0.1057,
+    0.874,
+    -1.085
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     -0.5,
+     0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 24,
+    "unit": "deg",
+    "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3,
+      "signal": "ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Schubklappe5": {
+   "pivot": [
+    -0.1057,
+    0.996,
+    -1.085
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.5,
+     0.866,
+     0.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 24,
+    "unit": "deg",
+    "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": 3,
+      "signal": "ridden"
+     },
+     {
+      "move": "Turn",
+      "amount": 7,
+      "signal": "throttle"
+     },
+     {
+      "move": "Turn",
+      "amount": 14,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Schubrad": {
+   "pivot": [
+    0,
+    0.935,
+    -1.05
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1800,
+    "unit": "deg/s",
+    "hint": "turbine wheel in the jet",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 200,
+      "signal": "ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": 1400,
+      "signal": "throttle"
+     }
+    ]
+   }
+  },
+  "Schubkern": {
+   "pivot": [
+    0,
+    0.935,
+    -1.081
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -0.075,
+    "max": 0.03,
+    "unit": "m",
+    "hint": "glowing flame core: - pushes it out of the jet, + draws it in (dark jet while parked)",
+    "drive": [
+     {
+      "move": "Slide",
+      "amount": 0.03,
+      "signal": {
+       "Staender_L": -90,
+       "Staender_R": -90,
+       "Fussraste_R": 50,
+       "Fussraste_L": -50,
+       "Lid_L": 45,
+       "Lid_R": 45
+      }
+     },
+     {
+      "move": "Slide",
+      "amount": -0.035,
+      "signal": "throttle"
+     },
+     {
+      "move": "Slide",
+      "amount": -0.04,
+      "signal": "sprint"
+     },
+     {
+      "move": "Swell",
+      "amount": 0.25,
+      "signal": "sprint"
+     }
+    ]
+   }
+  },
+  "Antenne0": {
+   "pivot": [
+    -0.112,
+    1.072,
+    -0.69
+   ],
+   "parent": "Rumpf",
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "rest": 0,
+    "min": -18,
+    "max": 18,
+    "unit": "deg",
+    "hint": "whip aerial, - bends it back: with speed, always trembling a little (a second Sway about z looks livelier)",
+    "drive": [
+     {
+      "move": "Turn",
+      "amount": -14,
+      "signal": "speed"
+     },
+     {
+      "move": "Sway",
+      "amount": 3,
+      "signal": "always"
+     }
+    ]
+   }
+  },
+  "Turbo": {
+   "pivot": [
+    0,
+    0.955,
+    0.56
+   ],
+   "parent": "Rumpf",
+   "stage": 1
+  },
+  "Turborad_L": {
+   "pivot": [
+    -0.292,
+    0.955,
+    0.72
+   ],
+   "parent": "Turbo",
+   "stage": 1,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1800,
+    "unit": "deg/s",
+    "hint": "compressor wheel of the turbo (stage 1)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 250,
+      "signal": "ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": 1300,
+      "signal": "speed"
+     }
+    ]
+   }
+  },
+  "Satteltasche_L": {
+   "pivot": [
+    -0.2,
+    0.968,
+    -0.733
+   ],
+   "parent": "Rumpf",
+   "stage": 2
+  },
+  "Taschendeckel_L": {
+   "pivot": [
+    -0.219,
+    1.0,
+    -0.733
+   ],
+   "parent": "Satteltasche_L",
+   "stage": 2,
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": -75,
+    "max": 0,
+    "unit": "deg",
+    "hint": "mirror image of Taschendeckel_R",
+    "drive": []
+   }
+  },
+  "Turborad_R": {
+   "pivot": [
+    0.292,
+    0.955,
+    0.72
+   ],
+   "parent": "Turbo",
+   "stage": 1,
+   "motion": {
+    "kind": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 1800,
+    "unit": "deg/s",
+    "hint": "compressor wheel of the turbo (stage 1)",
+    "drive": [
+     {
+      "move": "Spin",
+      "amount": 250,
+      "signal": "ridden"
+     },
+     {
+      "move": "Spin",
+      "amount": 1300,
+      "signal": "speed"
+     }
+    ]
+   }
+  },
+  "Satteltasche_R": {
+   "pivot": [
+    0.2,
+    0.968,
+    -0.733
+   ],
+   "parent": "Rumpf",
+   "stage": 2
+  },
+  "Taschendeckel_R": {
+   "pivot": [
+    0.219,
+    1.0,
+    -0.733
+   ],
+   "parent": "Satteltasche_R",
+   "stage": 2,
+   "motion": {
+    "kind": "turn",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "rest": 0,
+    "min": 0,
+    "max": 75,
+    "unit": "deg",
+    "hint": "lid of the case (stage 2), + opens. None of today's signals fits (it wants 'cargo is being moved'); leave it shut until there is one",
+    "drive": []
+   }
+  },
+  "Sprintmodul": {
+   "pivot": [
+    0,
+    1.08,
+    -0.79
+   ],
+   "parent": "Rumpf",
+   "stage": 3
+  }
+ },
+ "anchors": {
+  "Sitzpunkt": {
+   "point": [
+    0,
+    1.112,
+    -0.23
+   ],
+   "parent": "Rumpf"
+  },
+  "Hand_L": {
+   "point": [
+    -0.365,
+    1.27,
+    0.33
+   ],
+   "parent": "Lenker"
+  },
+  "Fuss_L": {
+   "point": [
+    -0.275,
+    0.538,
+    -0.15
+   ],
+   "parent": "Rumpf"
+  },
+  "Turbopunkt_L": {
+   "point": [
+    -0.292,
+    0.955,
+    0.39
+   ],
+   "parent": "Turbo"
+  },
+  "Sprintpunkt_L": {
+   "point": [
+    -0.072,
+    1.168,
+    -1.09
+   ],
+   "parent": "Sprintmodul"
+  },
+  "Hand_R": {
+   "point": [
+    0.365,
+    1.27,
+    0.33
+   ],
+   "parent": "Lenker"
+  },
+  "Fuss_R": {
+   "point": [
+    0.275,
+    0.538,
+    -0.15
+   ],
+   "parent": "Rumpf"
+  },
+  "Turbopunkt_R": {
+   "point": [
+    0.292,
+    0.955,
+    0.39
+   ],
+   "parent": "Turbo"
+  },
+  "Sprintpunkt_R": {
+   "point": [
+    0.072,
+    1.168,
+    -1.09
+   ],
+   "parent": "Sprintmodul"
+  },
+  "Augpunkt": {
+   "point": [
+    0,
+    1.85,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Schubpunkt": {
+   "point": [
+    0,
+    0.935,
+    -1.255
+   ],
+   "parent": "Rumpf"
+  },
+  "Schwebepunkt0": {
+   "point": [
+    0.0,
+    0.386,
+    0.8
+   ],
+   "parent": "Gondel0"
+  },
+  "Schwebepunkt1": {
+   "point": [
+    0.0,
+    0.386,
+    -0.79
+   ],
+   "parent": "Gondel1"
+  },
+  "Lichtpunkt": {
+   "point": [
+    0,
+    0.945,
+    1.02
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  1.024,
+  1.134,
+  2.482
+ ],
+ "lo": [
+  -0.512,
+  0.386,
+  -1.281
+ ],
+ "hi": [
+  0.512,
+  1.52,
+  1.202
+ ],
+ "triangles": [
+  54468,
+  18321,
+  4294
+ ],
+ "moving": [
+  {
+   "name": "Lenker",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    1.215,
+    0.44
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22,
+   "max": 22,
+   "unit": "deg",
+   "hint": "handlebar, + steers to the right",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 22,
+     "signal": "steering"
+    }
+   ]
+  },
+  {
+   "name": "Lenkgabel",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.8,
+    0.44
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -22,
+   "max": 22,
+   "unit": "deg",
+   "hint": "fork with the front fan, follows the handlebar a little slower (ease 3 instead of 6)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 22,
+     "signal": "steering"
+    }
+   ]
+  },
+  {
+   "name": "Tauchgabel",
+   "parent": "Lenkgabel",
+   "pivot": [
+    0,
+    0.69,
+    0.8
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -0.03,
+   "max": 0.03,
+   "unit": "m",
+   "hint": "front suspension, + pushes the fan up into the fork: dives on braking, floats a little while riding",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.025,
+     "signal": "brake"
+    },
+    {
+     "move": "Slide",
+     "amount": -0.012,
+     "signal": "throttle"
+    },
+    {
+     "move": "Bob",
+     "amount": 0.006,
+     "signal": "ridden"
+    }
+   ]
+  },
+  {
+   "name": "Gondel0",
+   "parent": "Tauchgabel",
+   "pivot": [
+    0.0,
+    0.49,
+    0.8
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "front fan on its gimbal, + tips its front edge down: forward on throttle, back on braking",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "brake"
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "always"
+    }
+   ]
+  },
+  {
+   "name": "Gondel1",
+   "parent": "Schwinge",
+   "pivot": [
+    0.0,
+    0.49,
+    -0.79
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "hint": "rear fan, like Gondel0 with about 70 % of its angle",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 9,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": -9,
+     "signal": "brake"
+    },
+    {
+     "move": "Sway",
+     "amount": 1.5,
+     "signal": "always"
+    }
+   ]
+  },
+  {
+   "name": "Schweber0",
+   "parent": "Gondel0",
+   "pivot": [
+    0.0,
+    0.49,
+    0.8
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1400,
+   "unit": "deg/s",
+   "hint": "rotor; the old code turns it 60 deg/s parked and 360 deg/s ridden, faster looks better",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "always"
+    },
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": 900,
+     "signal": "speed"
+    }
+   ]
+  },
+  {
+   "name": "Ring0",
+   "parent": "Gondel0",
+   "pivot": [
+    0.0,
+    0.49,
+    0.8
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 90,
+   "unit": "deg/s",
+   "hint": "light ring below the duct, slowly against the rotor (the old code turns it with the rotor)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -25,
+     "signal": "always"
+    },
+    {
+     "move": "Spin",
+     "amount": -50,
+     "signal": "speed"
+    }
+   ]
+  },
+  {
+   "name": "Schweber1",
+   "parent": "Gondel1",
+   "pivot": [
+    0.0,
+    0.49,
+    -0.79
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1400,
+   "unit": "deg/s",
+   "hint": "rotor; the old code turns it 60 deg/s parked and 360 deg/s ridden, faster looks better",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 90,
+     "signal": "always"
+    },
+    {
+     "move": "Spin",
+     "amount": 420,
+     "signal": "ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": 900,
+     "signal": "speed"
+    }
+   ]
+  },
+  {
+   "name": "Ring1",
+   "parent": "Gondel1",
+   "pivot": [
+    0.0,
+    0.49,
+    -0.79
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 90,
+   "unit": "deg/s",
+   "hint": "light ring below the duct, slowly against the rotor (the old code turns it with the rotor)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": -25,
+     "signal": "always"
+    },
+    {
+     "move": "Spin",
+     "amount": -50,
+     "signal": "speed"
+    }
+   ]
+  },
+  {
+   "name": "Schwinge",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.61,
+    -0.27
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -5,
+   "max": 5,
+   "unit": "deg",
+   "hint": "rear suspension, + lifts the rear fan towards the body (spring compressed): squats on throttle",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3.5,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": -3,
+     "signal": "brake"
+    },
+    {
+     "move": "Sway",
+     "amount": 0.6,
+     "signal": "ridden"
+    }
+   ]
+  },
+  {
+   "name": "Feder_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.232,
+    0.848,
+    -0.425
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.93,
+   "max": 1.07,
+   "unit": "factor",
+   "hint": "coil spring, pivot = upper eye. No row needed: unscaled its lower end stays hidden in the cup of the swing arm. Exact: scale y = 1 - 0.0134 x Schwinge angle in degrees",
+   "drive": []
+  },
+  {
+   "name": "Feder_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.232,
+    0.848,
+    -0.425
+   ],
+   "kind": "scale",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 1,
+   "min": 0.93,
+   "max": 1.07,
+   "unit": "factor",
+   "hint": "coil spring, pivot = upper eye. No row needed: unscaled its lower end stays hidden in the cup of the swing arm. Exact: scale y = 1 - 0.0134 x Schwinge angle in degrees",
+   "drive": []
+  },
+  {
+   "name": "Gasgriff",
+   "parent": "Lenker",
+   "pivot": [
+    0.365,
+    1.27,
+    0.33
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -40,
+   "max": 0,
+   "unit": "deg",
+   "hint": "throttle grip, - turns towards the rider",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -40,
+     "signal": "throttle"
+    }
+   ]
+  },
+  {
+   "name": "Hebel_R",
+   "parent": "Lenker",
+   "pivot": [
+    0.29,
+    1.27,
+    0.366
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 14,
+   "unit": "deg",
+   "hint": "brake lever, + pulls it to the grip",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "brake"
+    }
+   ]
+  },
+  {
+   "name": "Hebel_L",
+   "parent": "Lenker",
+   "pivot": [
+    -0.29,
+    1.27,
+    0.366
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -14,
+   "max": 0,
+   "unit": "deg",
+   "hint": "left lever, - pulls it to the grip",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "brake"
+    }
+   ]
+  },
+  {
+   "name": "Zeiger",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    1.205,
+    0.59
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.7379,
+    -0.6749
+   ],
+   "rest": 0,
+   "min": -120,
+   "max": 120,
+   "unit": "deg",
+   "hint": "speed needle, + is clockwise for the rider; rest = straight up, so zero needs the constant row",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -120,
+     "signal": "always"
+    },
+    {
+     "move": "Turn",
+     "amount": 200,
+     "signal": "speed"
+    },
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Lid_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.088,
+    0.945,
+    0.962
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 68,
+   "unit": "deg",
+   "hint": "lamp lid, + closes: half shut while parked, wide open on sprint (a blink would need a pulse signal)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Lid_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.088,
+    0.945,
+    0.962
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -15,
+   "max": 68,
+   "unit": "deg",
+   "hint": "lamp lid, + closes: half shut while parked, wide open on sprint (a blink would need a pulse signal)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 40,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    },
+    {
+     "move": "Turn",
+     "amount": -15,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Kieme_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.196,
+    0.61,
+    0.335
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -32,
+   "max": 0,
+   "unit": "deg",
+   "hint": "radiator gill, - opens outwards with speed, flutters on sprint",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -26,
+     "signal": "speed"
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Kieme_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.196,
+    0.61,
+    0.335
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 32,
+   "unit": "deg",
+   "hint": "mirror image of Kieme_R",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 26,
+     "signal": "speed"
+    },
+    {
+     "move": "Sway",
+     "amount": 4,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Staender_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.185,
+    0.44,
+    0.15
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 0,
+   "unit": "deg",
+   "hint": "stand leg: 0 = folded under the engine, -90 = foot on the ground (y 0.007 of the model)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -90,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    }
+   ]
+  },
+  {
+   "name": "Staender_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.185,
+    0.44,
+    0.15
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -90,
+   "max": 0,
+   "unit": "deg",
+   "hint": "stand leg: 0 = folded under the engine, -90 = foot on the ground (y 0.007 of the model)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -90,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    }
+   ]
+  },
+  {
+   "name": "Fussraste_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.2,
+    0.52,
+    -0.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 50,
+   "unit": "deg",
+   "hint": "foot peg, + folds up while parked",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 50,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    }
+   ]
+  },
+  {
+   "name": "Fussraste_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.2,
+    0.52,
+    -0.15
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -50,
+   "max": 0,
+   "unit": "deg",
+   "hint": "mirror image of Fussraste_R",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -50,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    }
+   ]
+  },
+  {
+   "name": "Bremsklappe_R",
+   "parent": "Rumpf",
+   "pivot": [
+    0.24,
+    1.052,
+    -1.03
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 45,
+   "unit": "deg",
+   "hint": "air brake behind the winglet, + lifts its rear edge: both up on braking, against each other in curves",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 45,
+     "signal": "brake"
+    },
+    {
+     "move": "Turn",
+     "amount": 12,
+     "signal": "steering"
+    }
+   ]
+  },
+  {
+   "name": "Bremsklappe_L",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.24,
+    1.052,
+    -1.03
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -25,
+   "max": 45,
+   "unit": "deg",
+   "hint": "like Bremsklappe_R, the steering part the other way",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 45,
+     "signal": "brake"
+    },
+    {
+     "move": "Turn",
+     "amount": -12,
+     "signal": "steering"
+    }
+   ]
+  },
+  {
+   "name": "Schubklappe0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.0,
+    1.057,
+    -1.085
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 24,
+   "unit": "deg",
+   "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3,
+     "signal": "ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Schubklappe1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.1057,
+    0.996,
+    -1.085
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5,
+    -0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 24,
+   "unit": "deg",
+   "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3,
+     "signal": "ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Schubklappe2",
+   "parent": "Rumpf",
+   "pivot": [
+    0.1057,
+    0.874,
+    -1.085
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5,
+    -0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 24,
+   "unit": "deg",
+   "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3,
+     "signal": "ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Schubklappe3",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    0.813,
+    -1.085
+   ],
+   "kind": "turn",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 24,
+   "unit": "deg",
+   "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3,
+     "signal": "ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Schubklappe4",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.1057,
+    0.874,
+    -1.085
+   ],
+   "kind": "turn",
+   "axis": [
+    -0.5,
+    0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 24,
+   "unit": "deg",
+   "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3,
+     "signal": "ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Schubklappe5",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.1057,
+    0.996,
+    -1.085
+   ],
+   "kind": "turn",
+   "axis": [
+    0.5,
+    0.866,
+    0.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 24,
+   "unit": "deg",
+   "hint": "jet petal (0 = top, clockwise seen from behind), + opens; every petal has its own axis",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": 3,
+     "signal": "ridden"
+    },
+    {
+     "move": "Turn",
+     "amount": 7,
+     "signal": "throttle"
+    },
+    {
+     "move": "Turn",
+     "amount": 14,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Schubrad",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    0.935,
+    -1.05
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1800,
+   "unit": "deg/s",
+   "hint": "turbine wheel in the jet",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 200,
+     "signal": "ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": 1400,
+     "signal": "throttle"
+    }
+   ]
+  },
+  {
+   "name": "Schubkern",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    0.935,
+    -1.081
+   ],
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -0.075,
+   "max": 0.03,
+   "unit": "m",
+   "hint": "glowing flame core: - pushes it out of the jet, + draws it in (dark jet while parked)",
+   "drive": [
+    {
+     "move": "Slide",
+     "amount": 0.03,
+     "signal": {
+      "Staender_L": -90,
+      "Staender_R": -90,
+      "Fussraste_R": 50,
+      "Fussraste_L": -50,
+      "Lid_L": 45,
+      "Lid_R": 45
+     }
+    },
+    {
+     "move": "Slide",
+     "amount": -0.035,
+     "signal": "throttle"
+    },
+    {
+     "move": "Slide",
+     "amount": -0.04,
+     "signal": "sprint"
+    },
+    {
+     "move": "Swell",
+     "amount": 0.25,
+     "signal": "sprint"
+    }
+   ]
+  },
+  {
+   "name": "Antenne0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.112,
+    1.072,
+    -0.69
+   ],
+   "kind": "turn",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0,
+   "min": -18,
+   "max": 18,
+   "unit": "deg",
+   "hint": "whip aerial, - bends it back: with speed, always trembling a little (a second Sway about z looks livelier)",
+   "drive": [
+    {
+     "move": "Turn",
+     "amount": -14,
+     "signal": "speed"
+    },
+    {
+     "move": "Sway",
+     "amount": 3,
+     "signal": "always"
+    }
+   ]
+  },
+  {
+   "name": "Turborad_L",
+   "parent": "Turbo",
+   "pivot": [
+    -0.292,
+    0.955,
+    0.72
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1800,
+   "unit": "deg/s",
+   "hint": "compressor wheel of the turbo (stage 1)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": 1300,
+     "signal": "speed"
+    }
+   ]
+  },
+  {
+   "name": "Turborad_R",
+   "parent": "Turbo",
+   "pivot": [
+    0.292,
+    0.955,
+    0.72
+   ],
+   "kind": "spin",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 1800,
+   "unit": "deg/s",
+   "hint": "compressor wheel of the turbo (stage 1)",
+   "drive": [
+    {
+     "move": "Spin",
+     "amount": 250,
+     "signal": "ridden"
+    },
+    {
+     "move": "Spin",
+     "amount": 1300,
+     "signal": "speed"
+    }
+   ]
+  },
+  {
+   "name": "Taschendeckel_R",
+   "parent": "Satteltasche_R",
+   "pivot": [
+    0.219,
+    1.0,
+    -0.733
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": 0,
+   "max": 75,
+   "unit": "deg",
+   "hint": "lid of the case (stage 2), + opens. None of today's signals fits (it wants 'cargo is being moved'); leave it shut until there is one",
+   "drive": []
+  },
+  {
+   "name": "Taschendeckel_L",
+   "parent": "Satteltasche_L",
+   "pivot": [
+    -0.219,
+    1.0,
+    -0.733
+   ],
+   "kind": "turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0,
+   "min": -75,
+   "max": 0,
+   "unit": "deg",
+   "hint": "mirror image of Taschendeckel_R",
+   "drive": []
+  }
+ ],
+ "stages": {
+  "1": [
+   "Turbo",
+   "Turborad_L",
+   "Turborad_R"
+  ],
+  "2": [
+   "Satteltasche_L",
+   "Satteltasche_R",
+   "Taschendeckel_L",
+   "Taschendeckel_R"
+  ],
+  "3": [
+   "Sprintmodul"
+  ]
+ },
+ "rig": {
+  "groundClearance": 0.386,
+  "standFootY": 0.007,
+  "springPerDegree": -0.0134,
+  "petals": 6,
+  "needleZero": -120,
+  "needleFull": 120,
+  "seat": [
+   0,
+   1.112,
+   -0.23
+  ],
+  "eye": [
+   0,
+   1.85,
+   0
+  ]
+ }
+}
