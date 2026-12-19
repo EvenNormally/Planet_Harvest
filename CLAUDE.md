@@ -95,4 +95,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - Nach einem Arbeitsschritt wird ein Statusbericht `Docs/STAND_<Datum>[a-d].md` angelegt (Branch, Umsetzungstabelle, Hinweise,
   Offenes). Designentscheidungen werden fortlaufend nummeriert in `ENTSCHEIDUNGEN.md` festgehalten, Bildraten-Messungen als
   `Docs/Reports/QA-NNN-*.md`. `README.md` (Steuerung) und `ARCHITECTURE.md` bei Verhaltensänderungen aktualisieren.
+- KI-Nutzung für Steam: Neue Inhalte aus generativen Modellen (Bilder, Texturen, Audio, Modelle, Shopmaterial) und jede
+  neue Art KI-gestützter Inhalte vor dem Einchecken in `Docs/KI_NUTZUNG.md` eintragen; KI zur Laufzeit nur nach eigener
+  Entscheidung (ändert die Steam-Angabe).
 - PRs folgen `.github/pull_request_template.md`. PRs nur auf ausdrücklichen Auftrag öffnen.

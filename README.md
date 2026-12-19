@@ -130,6 +130,6 @@ Maßgebliches Design-Dokument ist
 (Konzeptversion 1.0); bei Widersprüchen zu älteren Markdown-Dokumenten gilt dieses.
 
 Weitere Dokumente: [Aktuelle Spielrichtung](Docs/CURRENT_GAME_DIRECTION.md), [Architektur](ARCHITECTURE.md),
-[Spielkonzept](Docs/GAME_CONCEPT.md), [Codex-Implementierungsplan](Docs/IMPLEMENTATION_PLAN.md),
+[KI-Nutzung und Steam-Offenlegung](Docs/KI_NUTZUNG.md), [Spielkonzept](Docs/GAME_CONCEPT.md), [Codex-Implementierungsplan](Docs/IMPLEMENTATION_PLAN.md),
 [Roadmap](DEVELOPMENT_ROADMAP.md), Archiv: [Spielidee (historisch)](Docs/Archive/GAME_DESIGN.md),
 [Prüfbericht](Docs/Archive/SETUP_REPORT.md).
