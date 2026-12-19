@@ -1262,11 +1262,14 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
-        /// <summary>Guest driving a heavy vehicle: steer, throttle and pitch/floor axes plus the dig flag; the host simulates.</summary>
-        public void RequestDrive(Vector3 axes, bool dig)
+        /// <summary>
+        /// Guest driving a heavy vehicle: steer, throttle and pitch/floor axes plus the flags of
+        /// <see cref="Vehicles.HeavyControl.Flags"/> (dig, strafe); the host simulates.
+        /// </summary>
+        public void RequestDrive(Vector3 axes, int flags)
         {
             if (!link.Joined || !ready) return;
-            var command = Pose("vehicle_drive", dig ? 1 : 0);
+            var command = Pose("vehicle_drive", flags);
             command.target = axes;
             Send(command);
         }
@@ -1723,16 +1726,19 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "vehicle_drive")
             {
-                miner.Vehicles.RemoteDrive(m.Seat, p.target, p.choice != 0);
+                miner.Vehicles.RemoteDrive(m.Seat, p.target, p.choice);
                 return;
             }
-            if (p.kind == "vehicle_ramp")
+            if (p.kind == "vehicle_mode")
             {
-                // Tunnel borer stage 1+: R switches tube and ramp profile; only for the vehicle the guest rides.
+                // Heavy vehicles (#254): R (contact.x 0) switches drive and work mode, T (1) the dig pattern; only for the
+                // vehicle the guest rides. The driver answers with the same notices as for the host.
                 var ridden = miner.Vehicles.RiddenBy(m.Seat);
                 if (ridden == null || (int)ridden.Value != p.choice) return;
                 var driver = miner.Vehicles.Driver(ridden.Value);
-                if (driver != null && driver.ToggleRamp()) Notice(m, driver.RampMode ? "heavy.rampOn" : "heavy.rampOff");
+                if (driver == null) return;
+                if (p.contact.x == 0) driver.RequestMode(m.Seat);
+                else driver.RequestPattern(m.Seat);
                 return;
             }
             if (p.kind == "teleport")

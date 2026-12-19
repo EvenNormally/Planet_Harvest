@@ -33,6 +33,8 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Planet-local hub position at the end of the last job (metres), valid while <see cref="HasHub"/>.</summary>
         public Vector3 LastHub { get; private set; }
         public bool HasHub { get; private set; }
+        /// <summary>Manual pattern: the slew moves only by <see cref="Turn"/>; <see cref="Step"/> leaves it where it is.</summary>
+        public bool Manual { get; set; }
 
         /// <summary>Slew limit (± degrees) and rate (degrees per second) of the current stage.</summary>
         public void Configure(float limit, float rate)
@@ -64,12 +66,34 @@ namespace PlanetHarvest.Vehicles
             if (seconds > 0) pending += seconds;
         }
 
-        /// <summary>Advances the slew by the accumulated time, at most <see cref="MaxStepDegrees"/>. Returns the step.</summary>
+        /// <summary>Manual pattern: slews by <paramref name="degrees"/> (positive right) within ±<see cref="Limit"/>. Returns the change.</summary>
+        public float Turn(float degrees)
+        {
+            if (float.IsNaN(degrees)) return 0;
+            float next = Mathf.Clamp(Angle + degrees, -Limit, Limit);
+            float taken = next - Angle;
+            Angle = next;
+            if (taken != 0) Direction = taken > 0 ? 1 : -1;
+            return taken;
+        }
+
+        /// <summary>Drive mode: the boom swings back towards the middle by at most <paramref name="degrees"/>.</summary>
+        public void Home(float degrees)
+        {
+            if (!(degrees > 0)) return;
+            Angle = Mathf.MoveTowards(Angle, 0, degrees);
+            pending = 0;
+        }
+
+        /// <summary>
+        /// Advances the slew by the accumulated time, at most <see cref="MaxStepDegrees"/> (manual pattern: no step).
+        /// Returns the step.
+        /// </summary>
         public float Step()
         {
             float step = Mathf.Min(Rate * pending, MaxStepDegrees);
             pending = 0;
-            if (!(Limit > 0) || !(step > 0)) return 0;
+            if (Manual || !(Limit > 0) || !(step > 0)) return 0;
             float next = Angle + Direction * step;
             if (next >= Limit) { next = Limit; Direction = -1; }
             else if (next <= -Limit) { next = -Limit; Direction = 1; }

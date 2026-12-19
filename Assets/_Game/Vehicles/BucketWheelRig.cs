@@ -9,11 +9,14 @@ namespace PlanetHarvest.Vehicles
     /// the wheel ("Schaufelrad") while it digs or slews. Seat and camera anchors ("BW_Seat", "BW_Cam") follow the
     /// superstructure. The imported hierarchy is flat (Blender groups become children of the model root), so every node
     /// is posed in the vehicle's space each frame and set absolutely, which also overrides any imported clip. Without
-    /// the nodes (placeholder body, older model) nothing moves and one warning is logged.
+    /// the nodes (placeholder body, older model) nothing moves and one warning is logged. In drive mode the boom is
+    /// raised to its travel position and the wheel stands; the change-over to work mode lowers it onto the hub (#254).
     /// </summary>
     public sealed class BucketWheelRig : MonoBehaviour
     {
         public const float SpinDegreesPerSecond = 40, MaxLuff = 30;
+        /// <summary>Boom raise in drive mode (degrees over the rest pose).</summary>
+        public const float TravelLuff = 20;
 
         private VehicleBay bay;
         private VehicleKind kind;
@@ -24,6 +27,8 @@ namespace PlanetHarvest.Vehicles
         private Vector3 oberbauPos, auslegerPos, radPos, camPos, seatPos;
         private Quaternion oberbauRot, auslegerRot, radRot, camRot, seatRot;
         private float restElevation, spin, lastSlew;
+        /// <summary>Shown share of work mode (0 travel … 1 work), eased over the change-over time.</summary>
+        private float work;
         private bool ready;
         private static bool warned;
 
@@ -80,13 +85,18 @@ namespace PlanetHarvest.Vehicles
             if (seat) Set(seat, Slewed(seatPos, s), s * seatRot);
             if (!ausleger) return;
 
-            // Luff: the boom turns about its pivot so the wheel centre lies on the hub (planet-radial, at the level).
-            float luff = 0;
-            if (rad)
+            // Luff: the boom turns about its pivot so the wheel centre lies on the hub (planet-radial, at the level plus
+            // the cut height); in drive mode it rises to the travel position, the change-over blends between both.
+            var mode = bay.Mode(kind);
+            float target = mode == HeavyMode.Work || mode == HeavyMode.Arming ? 1 : 0;
+            work = Mathf.MoveTowards(work, target, Time.deltaTime / HeavyControl.ExcavatorArmSeconds);
+            float luff = TravelLuff;
+            if (rad && work > 0)
             {
                 Vector3 hub = transform.InverseTransformPoint(HubWorld(slew));
                 Vector3 unslewed = Quaternion.Inverse(s) * (hub - oberbauPos) + oberbauPos;
-                luff = Mathf.Clamp(Elevation(unslewed - auslegerPos) - restElevation, -MaxLuff, MaxLuff);
+                float cut = Mathf.Clamp(Elevation(unslewed - auslegerPos) - restElevation, -MaxLuff, MaxLuff);
+                luff = Mathf.Lerp(TravelLuff, cut, work);
             }
             Quaternion l = Quaternion.AngleAxis(-luff, Vector3.right);
             Set(ausleger, Slewed(auslegerPos, s), s * l * auslegerRot);
@@ -114,6 +124,7 @@ namespace PlanetHarvest.Vehicles
             Vector3 heading = planet.transform.InverseTransformDirection(transform.forward);
             float level = bay.WorkLevel(kind);
             if (!(level > 0)) level = local.magnitude + BucketWheelSweep.FloorOverlap;
+            else level += bay.Aim(kind);
             return planet.transform.TransformPoint(BucketWheelSweep.Hub(local, heading, slew, VehicleUpgrades.ExcavatorBoom, level, stage.CutRadius));
         }
     }

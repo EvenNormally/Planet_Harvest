@@ -100,6 +100,13 @@ namespace PlanetHarvest.Player
         private float flyVertical;
         /// <summary>Factor on the walking speed (vehicles).</summary>
         public float SpeedFactor { get; set; } = 1;
+        /// <summary>Change of the tangential velocity on foot (m/s²): walking reaches its speed at once.</summary>
+        public const float WalkAcceleration = 50;
+        /// <summary>
+        /// How fast the tangential velocity follows the input (m/s²): <see cref="WalkAcceleration"/> on foot, lower on
+        /// heavy hover vehicles, which drift on (<see cref="Vehicles.VehicleBay.Handling"/>).
+        /// </summary>
+        public float Acceleration { get; set; } = WalkAcceleration;
         /// <summary>
         /// Heavy vehicles: the body rides a seat that the vehicle driver moves (kinematic, no collision, no gravity);
         /// look input stays with the camera, yaw is taken by the driver (<see cref="TakeYaw"/>).
@@ -366,7 +373,7 @@ namespace PlanetHarvest.Player
                     body.linearVelocity = frameVelocity + radial + Vector3.ClampMagnitude(relative - radial, limit);
                     current = Vector3.ProjectOnPlane(body.linearVelocity - frameVelocity, IsGrounded ? groundNormal : up);
                 }
-                body.AddForce(Vector3.ClampMagnitude(target - current, 50 * Time.fixedDeltaTime), ForceMode.VelocityChange);
+                body.AddForce(Vector3.ClampMagnitude(target - current, Acceleration * Time.fixedDeltaTime), ForceMode.VelocityChange);
             }
             wasDashing = dashing;
             // Keep the capsule on the actual mesh at contacts between chunk colliders.

@@ -229,7 +229,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 25;
+        public const int CurrentVersion = 26;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -607,6 +607,12 @@ namespace PlanetHarvest.Core
                 // Water lines carry packets up to 200 m³ (#244). Every version 24 state is valid as it is; the number keeps
                 // older builds from loading (or joining) a state whose packets they would refuse.
                 version = 25;
+            }
+            if (version == 25)
+            {
+                // Heavy vehicles get modes and dig patterns (vehicles[].mode, .pattern, .aim, #254). Missing fields load as
+                // drive mode with the first pattern; the number keeps older builds from joining with the old controls.
+                version = 26;
             }
         }
 
