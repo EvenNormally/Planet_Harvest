@@ -1,0 +1,151 @@
+# KI-Nutzung in Planet Harvest · Dokumentation für Steam
+
+Stand: 19.12.2026. Pflegen bei jeder neuen KI-Nutzung (siehe Abschnitt 7) und vor jeder Einreichung bei Steam prüfen.
+Diese Datei ist eine interne Arbeitsgrundlage, keine Rechtsberatung.
+
+## 1. Kurzfassung
+
+| Frage im Steam-Fragebogen | Antwort für Planet Harvest |
+| --- | --- |
+| **Vorab erzeugte Inhalte (Pre-Generated)**: Inhalte, die mit dem Spiel ausgeliefert, von Spielern genutzt und während der Entwicklung mit Hilfe von KI-Werkzeugen erstellt wurden | **Ja.** 3D-Modelle (aus KI-geschriebenen Blender-Skripten), Spieltexte und Übersetzung Deutsch/Englisch, synthetisierte Klänge, prozedurale Welt, Symbole. Konzeptbilder aus ChatGPT dienten als Vorlage für das Aussehen. |
+| **Live erzeugte Inhalte (Live-Generated)**: Inhalte, die während des Spiels mit KI erzeugt werden | **Nein.** Das Spiel enthält kein KI-Modell und ruft keinen KI-Dienst auf. |
+| Was nicht im Fokus der Offenlegung steht | KI als reines Effizienzwerkzeug bei der Entwicklung (Programmierassistenten Claude Code und Codex, Unity-MCP-Werkzeuge). Hier trotzdem intern dokumentiert. |
+
+Vorgeschlagener Text für den Fragebogen und die Shopseite: Abschnitt 4.
+
+## 2. Was Steam verlangt
+
+Quelle: Steamworks-Dokumentation „Content Survey“, <https://partner.steamgames.com/doc/gettingstarted/contentsurvey>
+(gelesen am 19.12.2026). Zitate im Original.
+
+- Der Inhaltsfragebogen (Content Survey) muss vor der Prüfung ausgefüllt sein. Sein dritter Teil heißt **„Generative
+  Artificial Intelligence Content“**: „The third part of the survey deals with generative artificial intelligence in your
+  development or product.“
+- Zwei Kategorien:
+  - **Pre-Generated:** „Any kind of content that ships with your game and is consumed by players that is created with the
+    help of AI tools during development.“
+  - **Live-Generated:** „Any kind of content created with the help of AI tools while the game is running.“ Hier verlangt
+    Valve eine Beschreibung der Schutzmaßnahmen: „you'll need to tell us what kind of guardrails you're putting on your AI
+    to ensure it's not generating illegal content.“ Live erzeugte sexuelle Inhalte für Erwachsene veröffentlicht Valve
+    derzeit nicht.
+- **Was nicht im Fokus steht:** „We are aware that many modern game development environments have AI powered tools built
+  into them. Efficiency gains through the use of these tools is not the focus of this section. Instead, it is concerned
+  with the use of AI in creating content that ships with your game, and is consumed by players. This includes content such
+  as artwork, sound, narrative, localization, etc.“ Programmierassistenten werden dort nicht ausdrücklich genannt. Wir
+  behandeln sie deshalb als Effizienzwerkzeug, legen aber offen, wo ihr Ergebnis Inhalt wurde (Modelle, Texte, Klänge).
+- **Rechte und Prüfung:** „Under the Steam Distribution Agreement, you promise Valve that your game will not include
+  illegal or infringing content, and that your game will be consistent with your marketing materials.“ Die Prüfung vor der
+  Veröffentlichung bewertet KI-Inhalte wie alle anderen Inhalte. Die Inhaltsregeln gelten auch für Inhalte, die nicht
+  offengelegt wurden.
+- **Änderungen nach der Freigabe:** Einige Antworten lassen sich nach der Freigabe nur über den Steam-Support ändern
+  (<https://help.steampowered.com/wizard/HelpWithPublishing?issueid=901>), mit einer Zusammenfassung der Änderung, dem
+  betroffenen Teil des Fragebogens und einer Anleitung, wie Prüfer den Inhalt im Spiel erreichen.
+- **Shopseite:** Die Angaben erscheinen öffentlich auf der Shopseite im Abschnitt „AI Generated Content Disclosure“. Diese
+  Darstellung ist nicht auf der gelesenen Valve-Seite beschrieben, sondern stammt aus Drittquellen; beim Ausfüllen prüfen.
+
+Nicht bestätigt: Mehrere Blogs sprechen von einer Neufassung des KI-Abschnitts im Jahr 2026. Eine offizielle Valve-Seite
+dazu wurde nicht gefunden; die Ankündigung vom Januar 2024 (<https://store.steampowered.com/news/group/4145017/view/3862463747997849618>)
+ließ sich nicht maschinell lesen. Vor der Einreichung die Fragen im Steamworks-Fragebogen selbst gegen diese Datei halten.
+
+## 3. Bestandsaufnahme
+
+Ermittelt aus dem Repository am 19.12.2026: Git-Historie (Co-Autor-Angaben), Paketliste, Asset-Ordner, Bildmetadaten (C2PA).
+
+### 3.1 Inhalte, die mit dem Spiel ausgeliefert werden (offenlegungspflichtig)
+
+| Bereich | Wie KI beteiligt war | Ausgeliefert | Nachweis |
+| --- | --- | --- | --- |
+| **3D-Modelle** (Gebäude, Fahrzeuge, Werkzeuge, Roboter, Pflanzen, Landschaft, Küstenstädte, Alien-Technik, Space Elevator; 200+ Dateien unter `Assets/_Game/Art/Models`) | Die Modelle werden von Python-Skripten in Blender erzeugt (`Tools/Blender/**`). Die Skripte wurden mit Claude Code geschrieben (alle 26 Commits in `Tools/Blender` mit Claude als Co-Autor). Keine Modelle aus einem Bild-zu-3D-Generator. | ja | `git log -- Tools/Blender`, Manifeste in `Tools/Blender/*/manifest.json` |
+| **Visuelle Vorlagen** | Konzept- und Referenzbilder von ChatGPT (Bildmodell gpt-image) legten Stil, Küstenstädte, Teleporter und Space Elevator fest; die Modelle wurden danach gebaut. Die Bilder selbst liegen nur in `Docs/` und werden **nicht** ausgeliefert. | nein (nur Einfluss auf ausgelieferte Modelle) | C2PA-Signatur „ChatGPT / gpt-image / trainedAlgorithmicMedia“ in `Docs/Art/Kuestenplanet/01–03*.png`, `Docs/Art/Referenzen/Konzept_Teleporter_Space_Elevator.png`; `Referenz_Inventar.png` mit C2PA „Claude provided this file“; `Referenz_Bergbau.png` ohne Herkunftsangabe |
+| **Symbole** (`Assets/_Game/Art/Icons`, 55 Dateien) | Aus den Modellen gerendert (`Editor/IconBaker`, mit Claude geschrieben). | ja | ENTSCHEIDUNGEN/Commit 524c9a7 |
+| **Texturen** (`Assets/_Game/Art/Textures`: CargoPanel, DispatchStripes, RegolithGrain) | **Herkunft nicht geklärt** (keine Metadaten, eingecheckt mit dem Projektstart). | ja | offen, siehe Abschnitt 8 |
+| **Spieltexte und Übersetzung** (alle Menü-, HUD-, Hilfe-, Auftrags-, Finale- und Kommentartexte, Deutsch und Englisch, `UI/Localization*.cs`) | Mit Claude Code und Codex geschrieben und übersetzt, von den Entwicklern beauftragt und geprüft. Valve nennt „narrative, localization“ ausdrücklich. | ja | Git-Historie |
+| **Klänge** (`Audio/ExpeditionAudio`) | Kein Audiomaterial im Projekt; alle Klänge werden zur Laufzeit synthetisiert. Die Synthese ist Code, der mit Claude geschrieben wurde (5 von 6 Commits). Kein KI-Audiomodell. | ja (als Code) | `git log -- Assets/_Game/Audio` |
+| **Welt und Level** (Küstenplanet `World/Kuestenplanet.bytes`, Biome, Höhlen, Erzverteilung, Städte) | Prozeduraler Generator, mit Claude geschrieben; die Welt wird einmal gebacken und ausgeliefert. Kein KI-Modell zur Laufzeit. | ja | `Planets/CoastWorldGenerator`, `Editor/WorldBakeTool` |
+| **Shader, Effekte, Benutzeroberfläche** | Code und Layout mit Claude/Codex geschrieben. | ja | Git-Historie |
+
+### 3.2 Werkzeuge der Entwicklung (Effizienz, nicht im Fokus der Offenlegung)
+
+| Werkzeug | Einsatz | Umfang |
+| --- | --- | --- |
+| Claude Code (Anthropic; Modelle Claude Opus 5.5, Claude Fable 5.2) | Programmierung, Blender-Skripte, Texte, Tests, Dokumentation, Prüfungen | 149 von 168 Commits tragen einen Claude-Co-Autor (Stand 19.12.2026) |
+| Codex CLI (OpenAI) | Programmierung nach `AGENTS.md` und `Docs/IMPLEMENTATION_PLAN.md`, vor allem in der Anfangsphase | in der Git-Historie nicht als Co-Autor ausgewiesen |
+| ChatGPT-Bildmodell (OpenAI, gpt-image) | Konzept- und Referenzbilder (nicht ausgeliefert, siehe 3.1) | 5 signierte Bilder in `Docs/Art` |
+| Unity MCP (`com.coplaydev.unity-mcp`) | Steuerung des Editors durch den Assistenten (Kompilieren, Tests, Szenen) | Editor-Werkzeug |
+| Unity AI Assistant (`com.unity.ai.assistant`) | Editor-Paket aus der Vorlage; die Generatoren melden „NoSubscription“ (kein Abo), eine Nutzung für Inhalte ist nicht bekannt | Editor-Paket |
+
+### 3.3 KI zur Laufzeit
+
+Keine. Im Spielcode gibt es keinen Verweis auf `Unity.InferenceEngine`/`Unity.Sentis` oder auf einen KI-Dienst. Das Paket
+`com.unity.ai.inference` ist aus der Projektvorlage installiert, wird aber nicht genutzt. `com.unity.ai.navigation` ist die
+Wegfindung (NavMesh) und keine generative KI.
+
+## 4. Textvorschlag für den Steam-Fragebogen
+
+**Pre-Generated: Ja.** Vorschlag (Englisch für den Fragebogen, Deutsch zur Abstimmung):
+
+> Generative AI tools were used during development to help create content that ships with the game. The 3D models are
+> generated by Blender scripts written with an AI coding assistant (Claude), based on concept images created with an
+> image model (ChatGPT). In-game text and its German and English localization were written with AI assistance. Sound
+> effects are synthesized by code written with AI assistance. All content was directed, reviewed and edited by the
+> developers. The game does not generate any content with AI while it is running.
+
+> Bei der Entwicklung wurden generative KI-Werkzeuge eingesetzt, um Inhalte zu erstellen, die mit dem Spiel ausgeliefert
+> werden. Die 3D-Modelle entstehen aus Blender-Skripten, die mit einem KI-Programmierassistenten (Claude) geschrieben
+> wurden, nach Konzeptbildern aus einem Bildmodell (ChatGPT). Spieltexte und ihre deutsche und englische Fassung wurden mit
+> KI-Unterstützung geschrieben. Die Klänge werden von Code synthetisiert, der mit KI-Unterstützung geschrieben wurde. Alle
+> Inhalte wurden von den Entwicklern beauftragt, geprüft und überarbeitet. Das Spiel erzeugt während des Spielens keine
+> Inhalte mit KI.
+
+**Live-Generated: Nein.** Keine Schutzmaßnahmen nötig, solange Abschnitt 3.3 gilt.
+
+Anpassen, falls sich bis zur Einreichung etwas ändert: Shopseiten-Material (Kapselbilder, Trailer, Screenshots) gehört zu
+den ausgelieferten bzw. beworbenen Inhalten. Wird dafür KI genutzt, den Text ergänzen.
+
+## 5. Weitere Pflichten und Hinweise
+
+- **Rechte:** Wir sichern Valve zu, dass nichts Rechtsverletzendes im Spiel ist. Deshalb keine KI-Ergebnisse übernehmen, die
+  erkennbar fremde Marken, Figuren, Logos oder Stile bestimmter lebender Künstler nachbilden; Vorlagen aus `Docs/Art` dienen
+  nur als Stilrichtung. Das Projekt verbietet ohnehin Nachbauten bestehender Spiele und das Nachahmen echter Personen oder
+  Firmen.
+- **Nutzungsbedingungen der Werkzeuge:** Vor der Veröffentlichung prüfen, dass die genutzten Konten (Anthropic, OpenAI) die
+  kommerzielle Nutzung der Ergebnisse erlauben, und den Kontotyp hier vermerken.
+- **Urheberrecht an KI-Ergebnissen:** Rein KI-erzeugte Inhalte sind in der EU nach derzeitiger Rechtsauffassung meist nicht
+  urheberrechtlich geschützt, weil die menschliche Schöpfung fehlt. Die menschliche Leitung, Auswahl und Bearbeitung
+  (Abschnitt 4) deshalb weiter festhalten: Entscheidungen in `ENTSCHEIDUNGEN.md`, Aufträge in `AUFTRAG*.md`, Prüfungen in
+  den Statusberichten.
+- **EU-KI-Verordnung (Art. 50, Transparenz):** Betrifft vor allem Deepfakes und KI-Texte zur Information der Öffentlichkeit.
+  Bei offensichtlich künstlerischen Werken wie einem Spiel genügt eine Offenlegung, die das Werk nicht stört. Die
+  Steam-Angabe deckt das nach unserer Einschätzung ab; ohne Live-KI und ohne echte Personen besteht kein weiterer Bedarf.
+  Bei Zweifeln rechtlich prüfen lassen.
+- **Ehrlichkeit gegenüber Spielern:** Die Angabe muss zu Shopseite und Werbung passen. Die Shopseite darf keine
+  KI-Bilder als Spielszenen ausgeben.
+
+## 6. Prüfliste vor der Einreichung
+
+- [ ] Fragebogen-Abschnitt „Generative Artificial Intelligence Content“ gegen Abschnitt 4 ausgefüllt, Text aktualisiert
+- [ ] Offene Punkte aus Abschnitt 8 geklärt
+- [ ] Shopseiten-Material (Kapselbilder, Trailer, Screenshots): Herkunft hier eingetragen
+- [ ] Musik oder Sprachaufnahmen, falls hinzugekommen: Herkunft eingetragen
+- [ ] Im Build keine KI-Laufzeit (Abschnitt 3.3); ungenutzte KI-Pakete (`com.unity.ai.inference`, `com.unity.ai.assistant`) entfernt oder bewusst behalten
+- [ ] Kontotypen und Nutzungsbedingungen der KI-Werkzeuge vermerkt
+- [ ] Diese Datei mit Datum der Einreichung versehen und eingefroren (Kopie zum Release-Commit)
+
+## 7. Pflege: so wird neue KI-Nutzung erfasst
+
+- **Code und Texte:** Commits mit KI-Hilfe tragen die Zeile `Co-Authored-By:` des Assistenten. Das ist der Nachweis;
+  hier nur neue Werkzeuge oder neue Inhaltsarten nachtragen.
+- **Bilder, Texturen, Audio, Modelle aus generativen Modellen:** vor dem Einchecken hier in Abschnitt 3.1 eintragen
+  (Datei, Werkzeug, Datum, wofür), Original mit Metadaten (C2PA) aufbewahren und nicht herausrechnen.
+- **Neue Inhaltsart, die mit dem Spiel ausgeliefert wird** (z. B. Musik, Sprachausgabe, Shopbilder): Abschnitt 4 anpassen.
+- **KI zur Laufzeit:** Nur nach eigener Entscheidung in `ENTSCHEIDUNGEN.md`. Dann wird die Antwort „Live-Generated: Ja“,
+  Valve verlangt eine genaue Beschreibung samt Schutzmaßnahmen. Nach einer Freigabe geht das nur über den Steam-Support.
+
+## 8. Offene Punkte
+
+- Herkunft der drei Texturen in `Assets/_Game/Art/Textures` (CargoPanel, DispatchStripes, RegolithGrain) klären.
+- Herkunft von `Docs/Art/Referenzen/Referenz_Bergbau.png`, `Docs/Art/Alien_Tech_Vorschau.png`, dem Konzeptbild im
+  Design-Dokument (`Docs/Design/…docx`, auch `E:\Planet_Miner\Planet_Harvest_Visuelle_Referenz.png`) und den
+  Vergleichsbildern in `Docs/Art/Vergleich` vermerken (vermutlich Renderings aus Blender/Unity bzw. KI-Konzepte).
+- Codex-Anteil: welche frühen Commits mit Codex entstanden, ist in der Historie nicht markiert; bei Bedarf nachtragen.
+- Kontotypen der KI-Werkzeuge (Abschnitt 5) eintragen.
