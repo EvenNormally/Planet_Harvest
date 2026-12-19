@@ -179,7 +179,9 @@ namespace PlanetHarvest.Tests
             string hello = "{\"kind\":\"hello\",\"world\":\"" + planet.WorldKey.Replace("\\", "\\\\").Replace("\"", "\\\"") +
                 "\",\"version\":" + ExpeditionSnapshot.CurrentVersion + "}";
             CrewConnection guest = null;
-            long received = 0;
+            // received: everything the guest gets in the join window (snapshot plus the running stream, QA figure);
+            // joined: only the join itself (terrain parts and the world packet), which must carry the mined cells.
+            long received = 0, joined = 0;
             IEnumerator Join()
             {
                 guest?.Dispose();
@@ -187,8 +189,14 @@ namespace PlanetHarvest.Tests
                 guest = new CrewConnection();
                 var link = guest;
                 received = 0;
+                joined = 0;
                 link.Opened += () => link.Send(hello);
-                link.Received += json => received += System.Text.Encoding.UTF8.GetByteCount(json) + 4;
+                link.Received += json =>
+                {
+                    long bytes = System.Text.Encoding.UTF8.GetByteCount(json) + 4;
+                    received += bytes;
+                    if (json.StartsWith("{\"kind\":\"terrain\"") || json.StartsWith("{\"kind\":\"world\"")) joined += bytes;
+                };
                 link.Join("127.0.0.1", ExpeditionCrew.Port, Time.unscaledTime);
                 for (float limit = Time.realtimeSinceStartup + 30; !crew.Paired && Time.realtimeSinceStartup < limit;)
                 {
@@ -210,7 +218,7 @@ namespace PlanetHarvest.Tests
                 crew.Host();
                 yield return Join();
                 Assert.IsTrue(crew.Paired, crew.Status);
-                long firstJoin = received;
+                long firstJoin = received, firstWorld = joined;
                 game.Hold(Key.C);
                 yield return new WaitForSeconds(2.5f);
                 game.Release();
@@ -235,7 +243,8 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(guest.Connected);
                 Debug.Log($"[QA] leviathan coop: join {firstJoin / 1024} KB fresh, stream {stream / 1024} KB for {cut} m³ in 5 s " +
                     $"({stream / 5 / 1024} KB/s), join {received / 1024} KB after {planet.Data.RemovedCount} removed cells");
-                Assert.Greater(received, firstJoin, "the second join carries the mined cells");
+                Debug.Log($"[QA] leviathan coop: join packets {firstWorld / 1024} KB fresh, {joined / 1024} KB after the maw");
+                Assert.Greater(joined, firstWorld + cut / 64, "the second join carries the mined cells");
             }
             finally
             {
