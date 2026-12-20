@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using PlanetHarvest.Art;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets;
@@ -15,7 +16,10 @@ namespace PlanetHarvest.Editor
     /// </summary>
     public static class ShaderLookShots
     {
-        public const string Folder = "Docs/Art/ShaderLook/Aufnahmen";
+        public const string DefaultFolder = "Docs/Art/ShaderLook/Aufnahmen";
+
+        /// <summary>Where <see cref="Shoot"/> writes (a later acceptance can point it at its own folder).</summary>
+        public static string Folder = DefaultFolder;
 
         /// <summary>
         /// Puts the player's eye at a point of a frame ("pit": the developer pit of <see cref="ShowcaseScenario"/>,
@@ -99,12 +103,75 @@ namespace PlanetHarvest.Editor
             new View("hafen", "harbour.towers", new Vector3(14, -1.3f, 25), new Vector3(-6, -3, 18)),
             new View("wasserlinie", "harbour.lowerQuay", new Vector3(0, 3.4f, -1), new Vector3(2, -2, 40)),
             new View("unterwasser", "harbour.lowerQuay", new Vector3(0, 1.5f, 10), new Vector3(0, 1.5f, 40)),
+            // Technik: the exhibit row of Exhibit() beside the elevator.
+            new View("technik", "elevator", new Vector3(30, 1.9f, -48), new Vector3(52, 3, -20)),
+            new View("technik_nah", "elevator", new Vector3(44, 1.9f, -36), new Vector3(52, 3, -24)),
+            new View("roboter", "elevator", new Vector3(76, 1.9f, -16), new Vector3(64, 1.2f, -25)),
+            new View("elevator_fuss", "elevator", new Vector3(14, 1.9f, -22), new Vector3(0, 6, 0)),
         };
 
+        /// <summary>Models of the exhibit row and their place in the elevator frame (metres, yaw in degrees).</summary>
+        private static readonly (string model, GameModel? game, Vector3 at, float yaw)[] Exhibits =
+        {
+            ("Building_Workshop", null, new Vector3(48, 0, -18), 200),
+            ("Building_Depot", null, new Vector3(58, 0, -30), 230),
+            ("Building_BallTank", null, new Vector3(40, 0, -8), 180),
+            (null, GameModel.DrillRobot, new Vector3(64, 0, -25), 210),
+            (null, GameModel.HoverHauler, new Vector3(70, 0, -32), 250),
+            (null, GameModel.TractorMast, new Vector3(54, 0, -40), 0),
+            (null, GameModel.CrawlerExcavator, new Vector3(36, 0, -30), 150),
+        };
+
+        private static GameObject exhibit;
+
         /// <summary>
-        /// Sets the look for a stage without storing it: "vorher" (the look before this work: Variante A without contours
-        /// and dot raster, every other value was the fixed code value), "nachher" (Variante A), "ohne_konturen",
-        /// "ohne_raster".
+        /// Puts a row of industrial models (buildings, a robot, a vehicle, a mast) on the ground beside the elevator, through
+        /// the same <see cref="ModelLibrary.Spawn(GameObject, Transform, Material, bool)"/> path the game uses. Only for the
+        /// pictures: no placement, no save data, removed again by <see cref="ClearExhibit"/>.
+        /// </summary>
+        public static string Exhibit()
+        {
+            if (!Application.isPlaying) return "nur im Play Mode";
+            var mining = UnityEngine.Object.FindFirstObjectByType<EarthMining>();
+            if (!mining || !mining.Elevator) return "kein Elevator";
+            var models = UnityEditor.AssetDatabase.LoadAssetAtPath<ModelLibrary>("Assets/_Game/ScriptableObjects/ModelLibrary.asset");
+            if (!models) return "keine Modellbibliothek";
+            ClearExhibit();
+            var planet = mining.Planet;
+            exhibit = new GameObject("Shader-Look Ausstellung");
+            var finish = new Material(Shader.Find("Planet Harvest/Field Finish")) { enableInstancing = true };
+            Vector3 origin = planet.transform.InverseTransformPoint(mining.Elevator.transform.position);
+            Quaternion rotation = Quaternion.Inverse(planet.transform.rotation) * mining.Elevator.transform.rotation;
+            int placed = 0;
+            foreach (var (model, game, at, yaw) in Exhibits)
+            {
+                Vector3 world = planet.transform.TransformPoint(origin + rotation * at);
+                Vector3 up = (world - planet.transform.position).normalized;
+                planet.EnsureLoadedAround(world, 40);
+                planet.FlushAllNow();
+                Physics.SyncTransforms();
+                Vector3 ground = Physics.Raycast(world + up * 40, -up, out var hit, 90, ~0, QueryTriggerInteraction.Ignore) ? hit.point : world;
+                var holder = new GameObject(model ?? game.ToString()).transform;
+                holder.SetParent(exhibit.transform, false);
+                Vector3 forward = Vector3.ProjectOnPlane(planet.transform.rotation * rotation * (Quaternion.Euler(0, yaw, 0) * Vector3.forward), up);
+                holder.SetPositionAndRotation(ground, Quaternion.LookRotation(forward.normalized, up));
+                Transform spawned = model != null ? (models.Buildings ? models.Buildings.Spawn(model, holder, finish, false) : null)
+                    : models.Spawn(game.Value, holder, finish);
+                if (spawned) placed++;
+            }
+            return $"Ausstellung: {placed} Modelle";
+        }
+
+        public static void ClearExhibit()
+        {
+            if (exhibit) UnityEngine.Object.Destroy(exhibit);
+            exhibit = null;
+        }
+
+        /// <summary>
+        /// Sets the look for a stage without storing it: "vorher" (the factory look without contours, dot raster and ink
+        /// lines), "nachher" (the factory look, Variante B), "ohne_konturen", "ohne_raster", "ohne_tusche" (no ink lines),
+        /// "ohne_verschleiss" (worn metal without wear, rust, scratches, relief).
         /// </summary>
         public static void Stage(string stage)
         {
@@ -112,6 +179,8 @@ namespace PlanetHarvest.Editor
             look.CopyFrom(Art.ShaderLook.Factory);
             if (stage == "vorher" || stage == "ohne_konturen") look.contours = false;
             if (stage == "vorher" || stage == "ohne_raster") look.dots = false;
+            if (stage == "vorher" || stage == "ohne_tusche") look.ink = false;
+            if (stage == "ohne_verschleiss") { look.wear = 0; look.rust = 0; look.scratches = 0; look.relief = 0; look.roughness = 0; }
             Art.ShaderLook.Push();
         }
 

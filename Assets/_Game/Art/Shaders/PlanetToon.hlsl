@@ -19,8 +19,8 @@ half4 _PH_ShadowTint;        // albedo multiplier on the shadow side (never grey
 float4 _PH_Look;             // x = 1 when set, y = width of the light terminator, z = cast shadow intensity, w = contact shadow
 float4 _PH_LookLight;        // x = indirect fill, y = highlights
 float4 _PH_Dots;             // x = pitch, y = largest radius, z = edge softness (pixels at 1080 lines), w = opacity (0 = off)
-float4 _PH_DotsShade;        // x = onset, y = strength in cast shadows, z = strength in form shadows
-float4 _PH_DotsAxis;         // xy = cosine and sine of the raster angle
+float4 _PH_DotsShade;        // x = onset, y = strength in cast shadows, z = strength in form shadows, w = density (0 = one raster)
+float4 _PH_DotsAxis;         // xy = cosine and sine of the raster angle, z = share of the contact shadows
 half4 _PH_DotColor;          // linear multiplier inside a dot
 
 // Shadow side keeps colour: a cool violet-blue tint instead of grey (art bible: "Schatten nie grau").
@@ -72,23 +72,47 @@ PlanetMaterial PlanetMatte(half3 albedo)
     return m;
 }
 
-// Round halftone dots in screen space: a square raster turned by the raster angle (45 degrees gives the diagonally
-// staggered rows of the references). The dots grow with the depth of the shadow and fade out in the half shadow.
-// Screen space keeps them round and equally dense at every distance, so there is no moire on far ground.
+// Distance in pixels to the nearest point of a square lattice of this pitch, shifted by a part of a cell.
+float PlanetLatticeDistance(float2 turned, float pitch, float2 shift)
+{
+    float2 cell = frac(turned / pitch + shift) - 0.5;
+    return length(cell) * pitch;
+}
+
+// Round halftone dots in screen space, size AND density following the depth of the shadow (ENTSCHEIDUNGEN #273).
+// Three nested square rasters turned by the raster angle (45 degrees gives the diagonally staggered rows of the
+// references): A has the coarse pitch, B sits in the centres of A (together: pitch / sqrt 2), C on the edge centres
+// (all three: pitch / 2). Light half shadow shows a few small dots of A, deeper shadow lets them grow and brings in B,
+// the deepest shadow C as well. Every raster starts at radius 0, so nothing pops. The radius is limited by the finest
+// pitch in use, so the dots stay round and apart. Screen space keeps them equally dense at every distance (no moire).
 half PlanetDots(float2 pixel, half darkness)
 {
     half depth = saturate((darkness - _PH_DotsShade.x) / max(1 - _PH_DotsShade.x, 1e-3));
     float2 turned = float2(dot(pixel, _PH_DotsAxis.xy), dot(pixel, float2(-_PH_DotsAxis.y, _PH_DotsAxis.x)));
     // Authored at 1080 lines, drawn in pixels of this camera's target.
     float scale = max(_ScaledScreenParams.y / 1080.0, 0.25);
-    float pitch = max(_PH_Dots.x * scale, 2.5);
-    float2 cell = frac(turned / pitch) - 0.5;
-    float away = length(cell) * pitch;
-    // Area grows linearly with the shadow depth (radius by the square root), like a printed raster.
-    float radius = min(_PH_Dots.y * scale, pitch * 0.46) * sqrt(depth);
+    float pitch = max(_PH_Dots.x * scale, 4.0);
+    half density = _PH_DotsShade.w;
+    float finest = density > 0.001 ? pitch * 0.5 : pitch;
+    float largest = min(_PH_Dots.y * scale, finest * 0.46);
     float soft = max(_PH_Dots.z * max(scale, 1), 0.35);
-    half spot = 1 - smoothstep(radius - soft, radius + soft, away);
-    return spot * saturate(depth * 5) * _PH_Dots.w;
+    // Onset of the second and third raster: later with less density (never at 0).
+    half onsetB = lerp(1.2h, 0.28h, density), onsetC = lerp(1.6h, 0.56h, density);
+    // Area grows linearly with the depth of each raster (radius by the square root), like a printed raster.
+    float rA = largest * sqrt(depth);
+    float rB = largest * sqrt(saturate((depth - onsetB) / max(1 - onsetB, 1e-3)));
+    float rC = largest * sqrt(saturate((depth - onsetC) / max(1 - onsetC, 1e-3)));
+    half spot = 1 - smoothstep(rA - soft, rA + soft, PlanetLatticeDistance(turned, pitch, float2(0, 0)));
+    UNITY_BRANCH
+    if (rB > 0.01)
+        spot = max(spot, 1 - smoothstep(rB - soft, rB + soft, PlanetLatticeDistance(turned, pitch, float2(0.5, 0.5))));
+    UNITY_BRANCH
+    if (rC > 0.01)
+    {
+        float c = min(PlanetLatticeDistance(turned, pitch, float2(0.5, 0)), PlanetLatticeDistance(turned, pitch, float2(0, 0.5)));
+        spot = max(spot, 1 - smoothstep(rC - soft, rC + soft, c));
+    }
+    return spot * saturate(depth * 6) * _PH_Dots.w;
 }
 
 half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, float4 positionCS)
@@ -135,14 +159,17 @@ half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, f
         half fres = pow(1 - saturate(dot(normalWS, viewDir)), 3);
         color += env * lerp(albedo, half3(1, 1, 1), 1 - m.metallic) * m.specular * (m.metallic * 0.45h + fres * 0.35h) * occlusion * shine;
     }
-    // Dot raster from the light itself, not from the picture: real cast shadows (where the surface faces the sun) and,
-    // more gently, faces turned away from it. A dark paint in the sun stays clean.
+    // Dot raster from the light itself, not from the picture: real cast shadows (where the surface faces the sun),
+    // faces turned away from it (deeper the further they turn), and contact shadows in corners and under parts. The
+    // three add up like layers of shade, so the darkness has many steps. A dark paint in the sun stays clean.
     UNITY_BRANCH
     if (look && _PH_Dots.w > 0.001 && m.raster > 0.001h)
     {
         half inCast = (1 - sun.shadowAttenuation) * lit * _PH_DotsShade.y;
-        half inForm = (1 - lit) * _PH_DotsShade.z;
-        half dots = PlanetDots(positionCS.xy, saturate(max(inCast, inForm))) * m.raster;
+        half inForm = ((1 - lit) * 0.6h + saturate(-ndl * 1.6h) * 0.4h) * _PH_DotsShade.z;
+        half inContact = saturate((1 - occlusion) * 1.6h) * _PH_DotsAxis.z;
+        half darkness = 1 - (1 - saturate(inCast)) * (1 - saturate(inForm)) * (1 - inContact);
+        half dots = PlanetDots(positionCS.xy, darkness) * m.raster;
         color = lerp(color, color * _PH_DotColor.rgb, dots);
     }
     return color;

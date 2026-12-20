@@ -4,159 +4,237 @@ using UnityEngine;
 namespace PlanetHarvest.Art
 {
     /// <summary>
-    /// Colour scheme „Stahlflut“ for the industrial equipment (ENTSCHEIDUNGEN #269): deep petrol paint, graphite
-    /// structure, steel grey metal, oxide red drives, chalk white details and ice blue lights.
-    /// <para>The models carry their colours as vertex colours, so a part can only be repainted where the export kept one
-    /// material slot per colour: the slot's single source colour is turned into the target with the finish's
-    /// <c>_Tint</c> (target / source in linear space). Models with one mixed slot (<c>PH_finish</c>, <c>SE_Finish</c>:
-    /// vehicles, robots, buildings, masts, space elevator) cannot be repainted this way and keep their colours.</para>
-    /// Pure table plus a small material cache; only <see cref="ModelLibrary.Spawn(GameObject, Transform, Material, bool)"/> uses it.
+    /// Colour scheme of the industrial equipment (ENTSCHEIDUNGEN #275–#277): mostly bare and dark steel and cast iron,
+    /// paint only as faded remnants and warning colours, worn down by the shader <c>Planet Harvest/Field Finish Worn</c>.
+    /// <para>The models carry their colours as vertex colours, mostly many colours in one material slot (buildings, the
+    /// space elevator, vehicles, robots). A slot tint cannot repaint those, so the worn shader looks every vertex colour up
+    /// in a small 3D table (<see cref="Lut"/>): source colour (sRGB) → target colour and how much paint is left on it.
+    /// The table is built from rules (<see cref="Map"/>), not from a list of colours, so a new export with new colours
+    /// still gets a sensible metal or paint. Glass, crystal, wood, rubber and glowing slots keep their colours.</para>
+    /// Pure rules plus a material and texture cache; <see cref="ModelLibrary.Spawn(GameObject, Transform, Material, bool)"/>
+    /// hands the worn material to every industrial model.
     /// </summary>
     public static class IndustrialPalette
     {
-        // sRGB base colours before lighting.
-        public static readonly Color32 Petrol = Hex(0x20585C), Graphite = Hex(0x252D35), Steel = Hex(0x839497),
-            OxideRed = Hex(0x9E3040), Chalk = Hex(0xDADFD6), IceBlue = Hex(0x82E5F5);
-
-        // Shades of the six base colours, so neighbouring parts of one colour family still read as separate pieces.
-        private static readonly Color32 GraphitePaint = Hex(0x2D3741), GraphiteLight = Hex(0x353F49), GraphiteWorn = Hex(0x46525A),
-            SteelDark = Hex(0x66757A), SteelBit = Hex(0x74858A), SteelBright = Hex(0x9AABAE), SteelPanelDark = Hex(0x68777A),
-            RedBright = Hex(0xB03848), RedDark = Hex(0x7A2532);
-
-        /// <summary>One repainted slot: the colour baked into the model and the colour it gets.</summary>
-        public readonly struct Paint
+        /// <summary>The five role colours (sRGB) the rules mix from; set in the shader panel, group "Material".</summary>
+        public readonly struct Roles
         {
-            public readonly Color32 Source, Target;
-            public Paint(Color32 source, Color32 target) { Source = source; Target = target; }
+            public readonly Color Steel, Iron, Paint, Warn, Rust;
 
-            /// <summary>Linear factor per channel: the shader multiplies the linearised vertex colour with it.</summary>
-            public Vector3 Factor
+            public Roles(Color steel, Color iron, Color paint, Color warn, Color rust)
             {
-                get
-                {
-                    Color s = ((Color)Source).linear, t = ((Color)Target).linear;
-                    return new Vector3(t.r / Mathf.Max(s.r, 1e-4f), t.g / Mathf.Max(s.g, 1e-4f), t.b / Mathf.Max(s.b, 1e-4f));
-                }
+                Steel = steel; Iron = iron; Paint = paint; Warn = warn; Rust = rust;
             }
 
-            /// <summary>
-            /// Value for the <c>_Tint</c> colour property. Unity converts colour properties from sRGB to linear on upload
-            /// (also above 1), so the linear factor is stored gamma encoded and arrives in the shader as <see cref="Factor"/>.
-            /// </summary>
-            public Color Tint
+            public static Roles Of(ShaderLookSettings look) =>
+                new Roles(look.steelColor, look.ironColor, look.paintColor, look.warnColor, look.rustColor);
+
+            public bool Same(Roles other) =>
+                (Vector4)Steel == (Vector4)other.Steel && (Vector4)Iron == (Vector4)other.Iron &&
+                (Vector4)Paint == (Vector4)other.Paint && (Vector4)Warn == (Vector4)other.Warn && (Vector4)Rust == (Vector4)other.Rust;
+        }
+
+        /// <summary>Paint left on a warning colour (orange, yellow), a petrol colour and any other colour.</summary>
+        public const float WarnCover = .5f, PaintCover = .55f, OtherCover = .7f;
+
+        /// <summary>
+        /// The rule for one baked colour: rgb = the colour the part shows where its paint is still on (for bare metal:
+        /// the metal itself), a = how much paint is left before wear (0 = bare metal, 1 = fully painted). All sRGB.
+        /// <list type="bullet">
+        /// <item>Greys, creams, ivory and dark blue-greys become metal: dark ones cast iron, light ones steel, by brightness.</item>
+        /// <item>Orange and yellow become faded warning paint, teal and petrol faded petrol paint, every other strong
+        /// colour (blue water, violet, green, red status codes) keeps its hue, faded and darker, so it stays readable.</item>
+        /// </list>
+        /// Brightness steps inside a family (orange / dark orange) are kept.
+        /// </summary>
+        public static Color Map(Color source, Roles roles)
+        {
+            Color.RGBToHSV(source, out float h, out float s, out float v);
+            float luma = source.r * .3f + source.g * .59f + source.b * .11f;
+
+            // Metal by brightness: cast iron for the dark, steel for the light, a slight polish for near white.
+            float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.12f, .8f, luma));
+            Color metal = Color.Lerp(roles.Iron, roles.Steel, t) * Mathf.Lerp(1, 1.06f, Mathf.InverseLerp(.78f, .95f, luma));
+            metal *= Mathf.Lerp(.85f, 1, Mathf.InverseLerp(0, .2f, luma));
+
+            // How strongly coloured: saturated and not too dark. Dark blue-greys (#2B3D45) count as metal.
+            float paintiness = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.36f, .55f, s)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.1f, .22f, s * v));
+            if (paintiness <= 0) return new Color(Clamp(metal.r), Clamp(metal.g), Clamp(metal.b), 0);
+
+            // Faded own hue, then pulled towards a role colour by hue.
+            Color faded = Color.HSVToRGB(h, s * .55f, v * .8f);
+            float warm = Band(h, .045f, .17f, .03f);       // orange .. yellow
+            float petrol = Band(h, .4f, .54f, .04f);       // teal .. cyan
+            Color role = warm >= petrol ? roles.Warn : roles.Paint;
+            float pull = Mathf.Max(warm, petrol);
+            Color paint = Color.Lerp(faded, role, pull * .85f);
+            // Keep the brightness step of the family (role colours stand for the bright member, v ~ 0.9).
+            if (pull > 0) paint *= Mathf.Lerp(1, Mathf.Clamp(Mathf.Pow(v / .9f, .8f), .45f, 1.1f), pull);
+            float cover = Mathf.Lerp(OtherCover, warm >= petrol ? WarnCover : PaintCover, pull);
+
+            Color mixed = Color.Lerp(metal, paint, paintiness);
+            return new Color(Clamp(mixed.r), Clamp(mixed.g), Clamp(mixed.b), cover * paintiness);
+        }
+
+        /// <summary>1 inside [from, to] of the hue circle, soft edges of <paramref name="soft"/>.</summary>
+        private static float Band(float h, float from, float to, float soft)
+        {
+            float inner = Mathf.Min(Mathf.InverseLerp(from - soft, from, h), 1 - Mathf.InverseLerp(to, to + soft, h));
+            return Mathf.SmoothStep(0, 1, Mathf.Clamp01(inner));
+        }
+
+        private static float Clamp(float x) => Mathf.Clamp01(x);
+
+        /// <summary>Cells per edge of the 3D table.</summary>
+        public const int LutSize = 32;
+
+        /// <summary>
+        /// The table for the shader: <see cref="LutSize"/>³ cells over the sRGB cube (cell centres at (i + .5) / size),
+        /// rgb = target in linear space, a = paint left. Half floats keep the dark irons precise.
+        /// </summary>
+        public static Color[] BuildTable(Roles roles)
+        {
+            var cells = new Color[LutSize * LutSize * LutSize];
+            for (int b = 0; b < LutSize; b++)
+            for (int g = 0; g < LutSize; g++)
+            for (int r = 0; r < LutSize; r++)
             {
-                get
-                {
-                    var f = Factor;
-                    return new Color(Mathf.LinearToGammaSpace(f.x), Mathf.LinearToGammaSpace(f.y), Mathf.LinearToGammaSpace(f.z), 1);
-                }
+                var source = new Color((r + .5f) / LutSize, (g + .5f) / LutSize, (b + .5f) / LutSize);
+                Color mapped = Map(source, roles);
+                Color linear = new Color(mapped.r, mapped.g, mapped.b).linear;
+                cells[(b * LutSize + g) * LutSize + r] = new Color(linear.r, linear.g, linear.b, mapped.a);
             }
+            return cells;
+        }
+
+        private static Texture3D lut;
+        private static Roles lutRoles;
+
+        /// <summary>The shared table for these role colours; rebuilt only when they change (about 30k cells, once).</summary>
+        public static Texture3D Lut(Roles roles)
+        {
+            if (lut && lutRoles.Same(roles)) return lut;
+            if (!lut)
+                lut = new Texture3D(LutSize, LutSize, LutSize, TextureFormat.RGBAHalf, false)
+                {
+                    name = "Technik-Farbtabelle", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+            lut.SetPixels(BuildTable(roles));
+            lut.Apply(false);
+            lutRoles = roles;
+            return lut;
+        }
+
+        // ------------------------------------------------------------------------------------------- who is industrial
+
+        /// <summary>Single models by FBX name (prefixes cover the families below).</summary>
+        private static readonly HashSet<string> Models = new HashSet<string>
+        {
+            // Hand tools
+            "HandDrill", "LaserPick", "DrillGlove", "SuctionTrunk", "PlasmaDrill", "TwinRotorDrill", "ResidueScanner",
+            // Base equipment, masts, hoppers, pumps, robots
+            "Workbench", "TractorMast", "BeamHopper", "DrillRobot", "Pump", "MaterialSorter", "PowerCell",
+            "HoverNode", "HoverHopper", "RobotBox",
+            // Big drills and machines
+            "TunnelBorer", "LaserDrillTower", "SeismicHammer", "CoreDrillRig", "CrawlerExcavator", "BucketWheelDrill", "MegaDrillRing",
+            // Transport and vehicles
+            "SuctionTube_Straight", "SuctionTube_Bend", "SuctionTube_Inlet", "TowDrone", "GravitySling", "AntigravCart", "Rover",
+            "HoverBike", "HoverHauler", "DrillTank", "MiningMech", "OrbitalHarvester",
+            // Station
+            "SpaceStation", "TeleportPad", "FoundationBlock"
+        };
+
+        /// <summary>Families by name prefix: grid buildings, machines, the construction kit, the space elevator v4.</summary>
+        private static readonly string[] Prefixes = { "Building_", "Machine_", "Kit_", "SpaceElevator_v4" };
+
+        /// <summary>
+        /// True for the industrial models that get the worn metal. Alien tech, material containers (their colour is the
+        /// material), figures, plants, decoration and the coast towns keep the plain finish.
+        /// </summary>
+        public static bool IsIndustrial(string model)
+        {
+            if (string.IsNullOrEmpty(model)) return false;
+            if (Models.Contains(model)) return true;
+            foreach (var prefix in Prefixes)
+                if (model.StartsWith(prefix, System.StringComparison.Ordinal)) return true;
+            return false;
         }
 
         /// <summary>
-        /// Hand tool kit (Tools/Blender/werkzeuge, slot names without the <c>PH_</c> prefix). Source colours are the
-        /// kit's palette as measured in the imported meshes. Vents, screens, glass and warning lights stay as authored.
+        /// Parts that show a colour of the game rather than of the model: status lamps (tinted per state), the space
+        /// elevator's port tint and its see-through field keep the plain finish.
         /// </summary>
-        private static readonly Dictionary<string, Paint> ToolKit = new Dictionary<string, Paint>
+        public static bool KeepsPlainFinish(Renderer renderer, Material slot)
         {
-            // Painted housing and its collars, clamping rings, knobs and trigger ribs.
-            ["orange"] = new Paint(Hex(0xF76E0D), Petrol),
-            ["orange_dark"] = new Paint(Hex(0xC7540F), OxideRed),
-            // Side panels and grip shells.
-            ["cream"] = new Paint(Hex(0xDBC299), Steel),
-            ["cream_dark"] = new Paint(Hex(0xB89E75), SteelPanelDark),
-            ["cream_light"] = new Paint(Hex(0xE8D6B3), Chalk),
-            // Gearboxes, bases and other mechanical undersides.
-            ["gunmetal_dark"] = new Paint(Hex(0x404045), GraphitePaint),
-            ["gunmetal"] = new Paint(Hex(0x66666B), GraphiteWorn),
-            ["bronze_dark"] = new Paint(Hex(0x544D45), GraphitePaint),
-            ["motor"] = new Paint(Hex(0x85858A), Steel),
-            // Grips, rubber, hoses.
-            ["rubber"] = new Paint(Hex(0x303036), Graphite),
-            ["rubber_light"] = new Paint(Hex(0x45454A), GraphiteLight),
-            ["frame_dark"] = new Paint(Hex(0x292B33), Graphite),
-            ["pad"] = new Paint(Hex(0x4D4A4A), GraphiteLight),
-            ["hose"] = new Paint(Hex(0x7A6B61), GraphiteLight),
-            ["handle_metal"] = new Paint(Hex(0x807366), GraphiteWorn),
-            // Bare metal: bits, cutting edges, rings, screws.
-            ["steel"] = new Paint(Hex(0x999999), Steel),
-            ["steel_dark"] = new Paint(Hex(0x666669), SteelDark),
-            ["steel_warm"] = new Paint(Hex(0x948A7D), Steel),
-            ["bit"] = new Paint(Hex(0x7A736B), SteelBit),
-            ["brass"] = new Paint(Hex(0xBDA170), SteelBright),
-            ["carbide"] = new Paint(Hex(0xA89E8F), SteelBright),
-            ["crown_silver"] = new Paint(Hex(0xCCC4B8), SteelBright),
-            // Drive coils of the plasma drill.
-            ["copper"] = new Paint(Hex(0xDB7A38), OxideRed),
-            ["copper_bright"] = new Paint(Hex(0xF2944D), RedBright),
-            ["copper_dark"] = new Paint(Hex(0x8C4521), RedDark),
-            // Decorative operating lights (charge bars, lenses); amber warning lights are not listed.
-            ["glow_cyan"] = new Paint(Hex(0x1ADBFF), IceBlue),
-            ["glow_balken_1"] = new Paint(Hex(0x1ADBFF), IceBlue),
-            ["glow_balken_2"] = new Paint(Hex(0x1ADBFF), IceBlue),
-            ["glow_balken_3"] = new Paint(Hex(0x1ADBFF), IceBlue),
-            ["glow_linse"] = new Paint(Hex(0x1ADBFF), IceBlue),
-            ["glow_heck"] = new Paint(Hex(0x1ADBFF), IceBlue),
-            ["glow_tube"] = new Paint(Hex(0x0AC7EB), IceBlue),
-        };
-
-        /// <summary>Slots whose baked colour differs from the kit palette in one model.</summary>
-        private static readonly Dictionary<(string model, string slot), Paint> Exceptions = new Dictionary<(string, string), Paint>
-        {
-            [("SuctionTrunk", "cream_light")] = new Paint(Hex(0xFFF2D6), Chalk),
-            [("SuctionTrunk", "steel_warm")] = new Paint(Hex(0x94877A), Steel),
-        };
-
-        /// <summary>Models of the hand tool kit by FBX name. Alien tools, containers and figures are deliberately absent.</summary>
-        private static readonly HashSet<string> ToolModels = new HashSet<string>
-        {
-            "HandDrill", "LaserPick", "DrillGlove", "SuctionTrunk", "PlasmaDrill", "TwinRotorDrill", "ResidueScanner"
-        };
-
-        private const string SlotPrefix = "PH_";
-
-        /// <summary>
-        /// Repaint of one material slot (<paramref name="slot"/> = Blender material name, e.g. <c>PH_orange</c>) of a
-        /// model (<paramref name="model"/> = FBX name). False for every model and slot outside the scheme.
-        /// </summary>
-        public static bool TryPaint(string model, string slot, out Paint paint)
-        {
-            paint = default;
-            if (model == null || slot == null || !ToolModels.Contains(model) || !slot.StartsWith(SlotPrefix)) return false;
-            // Unity appends " (Instance)" or import suffixes only to copies; the imported slots carry the plain name.
-            string key = slot.Substring(SlotPrefix.Length);
-            return Exceptions.TryGetValue((model, key), out paint) || ToolKit.TryGetValue(key, out paint);
+            if (slot && (slot.name.StartsWith("SE_PortTint") || slot.name.StartsWith("SE_Field"))) return true;
+            if (!renderer) return false;
+            string name = renderer.name;
+            foreach (var prefix in LampNames)
+                if (name.StartsWith(prefix, System.StringComparison.Ordinal)) return true;
+            return name.Contains("_Light");
         }
 
+        /// <summary>Part names of lamps that the game tints per state (buildings, robots, robot box, elevator ports).</summary>
+        private static readonly string[] LampNames = { "Statuslampe", "Statusleuchte", "Leuchte", "Lampe" };
+
+        // ------------------------------------------------------------------------------------------- materials
+
+        public const string WornShaderName = "Planet Harvest/Field Finish Worn";
+        public const string PlainShaderName = "Planet Harvest/Field Finish";
         private static readonly int TintId = Shader.PropertyToID("_Tint"), GlowId = Shader.PropertyToID("_Glow");
-        private static readonly Dictionary<(Color32 source, Color32 target, bool glow), Material> Variants =
-            new Dictionary<(Color32, Color32, bool), Material>();
+        private static readonly int WearTileId = Shader.PropertyToID("_WearTile");
+        private static Material worn, wornSmall;
+
+        /// <summary>The hand tools: a few decimetres long, so their wear pattern is five times finer.</summary>
+        private static readonly HashSet<string> HandTools = new HashSet<string>
+            { "HandDrill", "LaserPick", "DrillGlove", "SuctionTrunk", "PlasmaDrill", "TwinRotorDrill", "ResidueScanner" };
+
+        public const float HandToolTile = 5;
 
         /// <summary>
-        /// Material for one slot of a spawned model: the repainted variant of the plain finish (or of the glow material
-        /// for glow slots), otherwise <paramref name="fallback"/>. A finish that is not the plain field finish (build
-        /// ghosts, holograms, icon bakes with their own tint) is kept, so previews keep their look.
-        /// Variants are shared, created once and live for the session, like <see cref="ModelLibrary.Glow"/>.
+        /// The worn finish for a colour slot of an industrial model: one shared material for the session (like
+        /// <see cref="ModelLibrary.Glow"/>). A finish that is not the plain field finish (build ghosts, holograms, icon bakes
+        /// with their own tint) is kept, so previews keep their look.
         /// </summary>
-        public static Material Finish(string model, Material slot, Material fallback, bool glow)
+        public static Material Finish(string model, Renderer renderer, Material slot, Material fallback)
         {
-            if (!slot || !fallback || !TryPaint(model, slot.name, out var paint) || !IsPlain(fallback, glow)) return fallback;
-            var key = (paint.Source, paint.Target, glow);
-            if (Variants.TryGetValue(key, out var variant) && variant) return variant;
-            variant = new Material(fallback.shader) { name = (glow ? "FieldGlow " : "FieldFinish ") + slot.name + " (Stahlflut)", enableInstancing = true };
-            variant.SetColor(TintId, paint.Tint);
-            variant.SetFloat(GlowId, glow ? ModelLibrary.GlowStrength : 0);
-            Variants[key] = variant;
-            return variant;
+            if (!fallback || !IsIndustrial(model) || KeepsPlainFinish(renderer, slot) || !IsPlain(fallback)) return fallback;
+            var shared = HandTools.Contains(model) ? WornSmall : Worn;
+            return shared ? shared : fallback;
         }
 
-        private static bool IsPlain(Material finish, bool glow)
+        /// <summary>The shared worn material of the hand tools (finer pattern).</summary>
+        public static Material WornSmall
         {
-            if (!finish.shader || finish.shader.name != "Planet Harvest/Field Finish") return false;
+            get
+            {
+                if (wornSmall) return wornSmall;
+                if (!Worn) return null;
+                wornSmall = new Material(Worn) { name = "FieldFinish Abgenutzt fein (Laufzeit)" };
+                wornSmall.SetFloat(WearTileId, HandToolTile);
+                return wornSmall;
+            }
+        }
+
+        /// <summary>The shared worn material (null when the shader is missing).</summary>
+        public static Material Worn
+        {
+            get
+            {
+                if (worn) return worn;
+                var shader = Resources.Load<Shader>("FieldFinishWorn");
+                if (!shader) return null;
+                worn = new Material(shader) { name = "FieldFinish Abgenutzt (Laufzeit)", enableInstancing = true };
+                return worn;
+            }
+        }
+
+        private static bool IsPlain(Material finish)
+        {
+            if (!finish.shader || finish.shader.name != PlainShaderName) return false;
             if (finish.GetColor(TintId) != Color.white) return false;
-            return glow || finish.GetFloat(GlowId) == 0;
+            return finish.GetFloat(GlowId) == 0;
         }
-
-        private static Color32 Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
     }
 }

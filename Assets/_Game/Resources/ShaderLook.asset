@@ -14,22 +14,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Art.ShaderLookConfig
   variantA:
     contours: 1
-    contourColor: {r: 0.21, g: 0.12, b: 0.34, a: 1}
-    contourOpacity: 0.7
-    contourWidth: 1.5
-    contourSensitivity: 9
-    contourFadeStart: 40
-    contourFadeEnd: 110
+    contourColor: {r: 0.13, g: 0.07, b: 0.2, a: 1}
+    contourOpacity: 0.85
+    contourWidth: 2
+    contourSensitivity: 4
+    contourMinStep: 0.25
+    contourCrease: 50
+    contourFadeStart: 70
+    contourFadeEnd: 220
     dots: 1
-    dotSpacing: 8.6
-    dotDiameter: 5.4
+    dotSpacing: 13
+    dotDiameter: 5.6
     dotAngle: 45
-    dotSoftness: 0.8
-    dotColor: {r: 0.5, g: 0.4, b: 0.68, a: 1}
-    dotOpacity: 0.55
-    dotThreshold: 0.2
+    dotSoftness: 0.7
+    dotColor: {r: 0.36, g: 0.26, b: 0.48, a: 1}
+    dotOpacity: 0.62
+    dotThreshold: 0.14
     dotCast: 1
-    dotForm: 0.5
+    dotForm: 0.8
+    dotDensity: 1
+    dotContact: 0.4
     shadowTint: {r: 0.66, g: 0.66, b: 0.88, a: 1}
     shadowIntensity: 0.82
     shadowSoftness: 0.34
@@ -42,3 +46,22 @@ MonoBehaviour:
     contrast: 10
     exposure: 0.1
     bloom: 0.55
+    ink: 1
+    inkColor: {r: 0.1, g: 0.07, b: 0.13, a: 1}
+    inkOpacity: 0.9
+    inkWidth: 1.6
+    inkCrease: 38
+    inkSensitivity: 3
+    inkFadeStart: 140
+    inkFadeEnd: 520
+    wear: 0.75
+    rust: 0.45
+    scratches: 0.6
+    roughness: 0.7
+    relief: 0.5
+    wearScale: 1.6
+    steelColor: {r: 0.46, g: 0.48, b: 0.5, a: 1}
+    ironColor: {r: 0.22, g: 0.22, b: 0.23, a: 1}
+    paintColor: {r: 0.26, g: 0.42, b: 0.42, a: 1}
+    warnColor: {r: 0.7, g: 0.55, b: 0.27, a: 1}
+    rustColor: {r: 0.5, g: 0.25, b: 0.13, a: 1}

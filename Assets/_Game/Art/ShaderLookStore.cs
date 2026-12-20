@@ -12,11 +12,14 @@ namespace PlanetHarvest.Art
     /// stay isolated). It is not part of an expedition, a save game or the repository and is never sent to the crew.
     /// A missing or damaged file yields the factory look and no presets; values out of range are clamped and damaged
     /// presets dropped one by one. Written atomically (temporary file, then replace, previous version kept as .bak).
+    /// <para>Version 2 (Variante B): an applied look of version 1 is dropped, so the new factory look shows; presets of
+    /// version 1 keep their meaning (one dot raster, the old fixed contour step, no ink lines) and get the new groups at
+    /// their factory values.</para>
     /// </summary>
     public sealed class ShaderLookStore
     {
         public const string FileName = "shader-look.json";
-        public const int Version = 1;
+        public const int Version = 2;
         public const int MaxPresets = 12;
         public const int MaxPresetName = 24;
 
@@ -112,15 +115,28 @@ namespace PlanetHarvest.Art
         private void Read(Data data, ShaderLookSettings factory)
         {
             if (data == null) return;
-            if (data.hasApplied && data.applied != null) applied = data.applied.Sanitize(factory);
+            bool old = data.version < 2;
+            if (data.hasApplied && data.applied != null && !old) applied = data.applied.Sanitize(factory);
             if (data.presets == null) return;
             foreach (var preset in data.presets)
             {
                 if (preset?.values == null || presets.Count >= MaxPresets) continue;
                 string name = CleanName(preset.name);
                 if (name.Length == 0 || Find(name) >= 0) continue;
+                if (old) FromVersion1(preset.values);
                 presets.Add(new Preset { name = name, values = preset.values.Sanitize(factory) });
             }
+        }
+
+        /// <summary>
+        /// A preset of version 1 as it looked then: one dot raster without contact shadows and the fixed contour step of
+        /// 0.8 m. Ink lines and worn metal did not exist; the preset gets them at their factory values.
+        /// </summary>
+        public static void FromVersion1(ShaderLookSettings values)
+        {
+            values.dotDensity = 0;
+            values.dotContact = 0;
+            values.contourMinStep = .8f;
         }
 
         public bool Save()

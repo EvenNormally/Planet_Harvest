@@ -11,8 +11,9 @@ using UnityEngine.Rendering;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// The stylised look (Docs/Art/ShaderLook/Prompt.md): value ranges, the local store with presets, apply / cancel /
-    /// reset, and the hard picture rule that only the terrain shader can ever be marked for contours.
+    /// The stylised look (Docs/Art/ShaderLook/Prompt.md, ENTSCHEIDUNGEN #272–#278): value ranges, the local store with
+    /// presets, apply / cancel / reset, and the picture rules: only the terrain shader can be marked for contours and only
+    /// the worn equipment shader for ink lines.
     /// </summary>
     public class ShaderLookTests
     {
@@ -38,11 +39,21 @@ namespace PlanetHarvest.Tests
         [Test]
         public void FactoryLookIsInRangeAndEveryValueIsExplainedInBothLanguages()
         {
-            var factory = ShaderLookSettings.VariantA();
-            Assert.IsTrue(factory.contours, "Variante A draws terrain contours");
-            Assert.IsTrue(factory.dots, "Variante A draws the dot raster");
+            var factory = ShaderLookSettings.VariantB();
+            Assert.IsTrue(factory.contours, "Variante B draws terrain contours");
+            Assert.IsTrue(factory.dots, "Variante B draws the dot raster");
+            Assert.IsTrue(factory.ink, "Variante B draws ink lines on the equipment");
+            Assert.Greater(factory.dotDensity, 0, "Variante B: deeper shadow brings more dots");
+            Assert.Greater(factory.wear, 0, "Variante B: the equipment is worn");
             Assert.IsTrue(factory.SameAs(factory.Clone().Sanitize()), "the factory values are already valid");
-            Assert.LessOrEqual(factory.contourWidth, 2, "fine lines: 1 to 2 pixels at 1080p");
+            Assert.LessOrEqual(factory.contourWidth, 2.5f, "lines of about 2 pixels at 1080p");
+            var groupSizes = new int[LookParams.GroupCount];
+            foreach (var p in LookParams.All) groupSizes[(int)p.Group]++;
+            foreach (int size in groupSizes)
+            {
+                Assert.Greater(size, 0, "every group has values");
+                Assert.LessOrEqual(size, LookParams.MaxGroupSize, "every group fits the panel page");
+            }
             var language = Localization.Language;
             try
             {
@@ -57,7 +68,10 @@ namespace PlanetHarvest.Tests
             }
             finally { Localization.Language = language; }
             for (int g = 0; g < LookParams.GroupCount; g++)
+            {
                 Assert.AreNotEqual("look.group." + (LookGroup)g, Localization.Text("look.group." + (LookGroup)g));
+                Assert.AreNotEqual("look.tab." + (LookGroup)g, Localization.Text("look.tab." + (LookGroup)g));
+            }
         }
 
         [Test]
@@ -72,11 +86,16 @@ namespace PlanetHarvest.Tests
         public void SanitizeKeepsDotsRoundAndRepairsBrokenValues()
         {
             var look = new ShaderLookSettings { dotSpacing = 6, dotDiameter = 20, contourFadeStart = 80, contourFadeEnd = 10, saturation = float.NaN,
-                exposure = float.PositiveInfinity, contourOpacity = 7, dotAngle = -30, dotColor = new Color(float.NaN, 0, 0) };
+                exposure = float.PositiveInfinity, contourOpacity = 7, dotAngle = -30, dotColor = new Color(float.NaN, 0, 0),
+                inkFadeStart = 300, inkFadeEnd = 20, wear = 4, rustColor = new Color(float.PositiveInfinity, 0, 0) };
             look.Sanitize();
-            var factory = ShaderLookSettings.VariantA();
-            Assert.LessOrEqual(look.dotDiameter, look.dotSpacing * ShaderLookSettings.MaxDotFill + 1e-4f, "dots never touch");
+            var factory = ShaderLookSettings.VariantB();
+            Assert.LessOrEqual(look.dotDiameter, look.dotSpacing * .5f * ShaderLookSettings.MaxDotFill + 1e-4f,
+                "dots never touch, also where all three rasters are in (half the pitch)");
             Assert.GreaterOrEqual(look.contourFadeEnd, look.contourFadeStart + ShaderLookSettings.MinFadeSpan);
+            Assert.GreaterOrEqual(look.inkFadeEnd, look.inkFadeStart + ShaderLookSettings.MinFadeSpan);
+            Assert.AreEqual(1, look.wear);
+            Assert.AreEqual(factory.rustColor, look.rustColor);
             Assert.AreEqual(factory.saturation, look.saturation);
             Assert.AreEqual(factory.exposure, look.exposure);
             Assert.AreEqual(1, look.contourOpacity);
@@ -87,14 +106,20 @@ namespace PlanetHarvest.Tests
         [Test]
         public void ValuesAreClampedRoundedAndTheDiameterFollowsThePitch()
         {
-            var look = ShaderLookSettings.VariantA();
+            var look = ShaderLookSettings.VariantB();
             var spacing = LookParams.Find("dotSpacing");
             var diameter = LookParams.Find("dotDiameter");
-            spacing.Set(look, 10.04f);
-            Assert.AreEqual(10f, look.dotSpacing, 1e-4f);
+            var density = LookParams.Find("dotDensity");
+            spacing.Set(look, 20.04f);
+            Assert.AreEqual(20f, look.dotSpacing, 1e-4f);
+            density.Set(look, 0);
             diameter.Set(look, 99);
-            Assert.AreEqual(9.2f, look.dotDiameter, 1e-4f, "92 % of the pitch");
-            Assert.AreEqual(9.2f, diameter.Limit(look), 1e-4f);
+            Assert.AreEqual(18.4f, look.dotDiameter, 1e-4f, "one raster: 92 % of the pitch");
+            Assert.AreEqual(18.4f, diameter.Limit(look), 1e-4f);
+            density.Set(look, 1);
+            Assert.AreEqual(9.2f, diameter.Limit(look), 1e-4f, "three rasters: 92 % of half the pitch");
+            diameter.Set(look, 99);
+            Assert.AreEqual(9.2f, look.dotDiameter, 1e-4f);
             spacing.Set(look, -5);
             Assert.AreEqual(spacing.Min, look.dotSpacing);
             spacing.Set(look, float.NaN);
@@ -145,7 +170,7 @@ namespace PlanetHarvest.Tests
             Assert.IsNull(broken.Applied);
             Assert.AreEqual(0, broken.PresetCount);
 
-            File.WriteAllText(ShaderLookStore.FilePath, "{\"version\":1,\"hasApplied\":true,\"applied\":{\"dotSpacing\":-400,\"dotDiameter\":1e9," +
+            File.WriteAllText(ShaderLookStore.FilePath, "{\"version\":2,\"hasApplied\":true,\"applied\":{\"dotSpacing\":-400,\"dotDiameter\":1e9," +
                 "\"contourWidth\":900,\"bloom\":-3},\"presets\":[{\"name\":\"\",\"values\":{}},{\"name\":\"ok\",\"values\":{\"haze\":50}},null," +
                 "{\"name\":\"ok\",\"values\":{}}]}");
             var clamped = ShaderLookStore.Load();
@@ -219,23 +244,88 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void OnlyTheTerrainShaderCanBeMarkedForContours()
+        public void OnlyTheTerrainShaderCanBeMarkedForContoursAndOnlyTheWornFinishForInk()
         {
-            var tag = new ShaderTagId("PHTerrainMask");
+            var terrain = new ShaderTagId("PHTerrainMask");
+            var ink = new ShaderTagId("PHInkMask");
             var light = new ShaderTagId("LightMode");
-            int marked = 0;
+            int marked = 0, inked = 0;
             foreach (string guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/_Game" }))
             {
                 var shader = AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(guid));
                 for (int pass = 0; pass < shader.passCount; pass++)
                 {
-                    if (shader.FindPassTagValue(pass, light) != tag) continue;
-                    marked++;
-                    Assert.AreEqual("Planet Harvest/Earth Terrain", shader.name, "tools, figures, buildings, grass and water never get a contour");
+                    var mode = shader.FindPassTagValue(pass, light);
+                    if (mode == terrain)
+                    {
+                        marked++;
+                        Assert.AreEqual("Planet Harvest/Earth Terrain", shader.name, "tools, figures, buildings, grass and water never get a terrain contour");
+                    }
+                    if (mode == ink)
+                    {
+                        inked++;
+                        Assert.AreEqual(IndustrialPalette.WornShaderName, shader.name, "figures, plants, containers, terrain and water never get an ink line");
+                    }
                 }
             }
             Assert.AreEqual(1, marked, "the terrain shader has the mask pass");
+            Assert.AreEqual(1, inked, "the worn equipment shader has the ink mask pass");
             Assert.IsNotNull(Resources.Load<Shader>("TerrainContour"));
+            Assert.IsNotNull(Resources.Load<Shader>("FieldFinishWorn"));
+            Assert.AreEqual(2, Resources.Load<Shader>("TerrainContour").passCount, "contour and ink");
+        }
+
+        [Test]
+        public void InkAndWearReachTheShadersAndSwitchIndependently()
+        {
+            ShaderLook.Push();
+            Assert.IsTrue(ShaderLook.InkActive);
+            Assert.AreEqual(1, Shader.GetGlobalVector("_PH_Wear").x, "the worn shader knows the look is set");
+            Assert.IsNotNull(Shader.GetGlobalTexture("_PH_PaletteLut"), "palette table");
+            Assert.IsNotNull(Shader.GetGlobalTexture("_PH_WearDetail"), "wear texture");
+            ShaderLook.Current.ink = false;
+            ShaderLook.Current.wear = .2f;
+            ShaderLook.Push();
+            Assert.IsFalse(ShaderLook.InkActive, "no ink pass while the ink lines are off");
+            Assert.IsTrue(ShaderLook.ContoursActive, "terrain contours stay on");
+            Assert.AreEqual(.2f, Shader.GetGlobalVector("_PH_Wear").y, 1e-4f);
+            ShaderLook.Current.ink = true;
+            ShaderLook.Current.inkOpacity = 0;
+            ShaderLook.Push();
+            Assert.IsFalse(ShaderLook.InkActive, "opacity 0 switches the pass off as well");
+            ShaderLook.Current.dotDensity = .4f;
+            ShaderLook.Current.dotContact = .3f;
+            ShaderLook.Push();
+            Assert.AreEqual(.4f, Shader.GetGlobalVector("_PH_DotsShade").w, 1e-4f, "density");
+            Assert.AreEqual(.3f, Shader.GetGlobalVector("_PH_DotsAxis").z, 1e-4f, "contact share");
+            ShaderLook.Cancel();
+        }
+
+        /// <summary>
+        /// A file of version 1 (Variante A): its applied look is dropped so the new factory look shows; its presets keep
+        /// what they meant (one raster, the old contour step) and get the new groups at their factory values.
+        /// </summary>
+        [Test]
+        public void OldFilesShowTheNewFactoryLookAndKeepTheirPresets()
+        {
+            File.WriteAllText(ShaderLookStore.FilePath, "{\"version\":1,\"hasApplied\":true,\"applied\":{\"dotSpacing\":8.6,\"dotDiameter\":5.4}," +
+                "\"presets\":[{\"name\":\"Alt\",\"values\":{\"dotSpacing\":8.6,\"dotDiameter\":5.4,\"contours\":true,\"bloom\":0.9}}]}");
+            var store = ShaderLookStore.Load();
+            Assert.IsNull(store.Applied, "the old applied look is dropped");
+            Assert.AreEqual(1, store.PresetCount);
+            var old = store.PresetValues(0);
+            var factory = ShaderLookSettings.VariantB();
+            Assert.AreEqual(8.6f, old.dotSpacing, 1e-4f);
+            Assert.AreEqual(5.4f, old.dotDiameter, 1e-4f, "one raster: the old diameter still fits");
+            Assert.AreEqual(.9f, old.bloom, 1e-4f);
+            Assert.AreEqual(0, old.dotDensity, "one raster as before");
+            Assert.AreEqual(.8f, old.contourMinStep, 1e-4f, "the old fixed contour step");
+            Assert.AreEqual(factory.ink, old.ink, "new groups at their factory values");
+            Assert.AreEqual(factory.inkWidth, old.inkWidth, 1e-4f);
+            Assert.AreEqual(factory.wear, old.wear, 1e-4f);
+            Assert.AreEqual(factory.steelColor, old.steelColor);
+            ShaderLook.Reload();
+            Assert.IsTrue(ShaderLook.Current.SameAs(ShaderLook.Factory), "the game starts with Variante B");
         }
 
         [Test]

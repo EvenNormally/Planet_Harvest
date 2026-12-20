@@ -14,16 +14,20 @@ namespace PlanetHarvest.UI
     /// <summary>
     /// Einstellungen → Grafik → Shader: a compact panel at the left edge that tunes the stylised look
     /// (<see cref="ShaderLook"/>) while the scene stays in view. Sliders with numbers and units, numeric fine input, a
-    /// colour picker and a short explanation per value; five groups (contours, dots, shadows, light, colours), each with
+    /// colour picker and a short explanation per value; seven groups (contours, dots, shadows, light, colours, ink lines on
+    /// the equipment, worn metal), each with
     /// its own reset. A/B switches between the applied and the edited values with the same camera; "Übernehmen" keeps
-    /// and stores them, "Abbrechen" (also Esc) puts the applied values back and closes. "Variante A" is the fixed factory look;
+    /// and stores them, "Abbrechen" (also Esc) puts the applied values back and closes. "Variante B" is the fixed factory look;
     /// own presets can be named, saved, loaded and deleted. H hides the panel for a free view.
     /// The panel is a menu (<see cref="FieldMenu.Shader"/>): the cursor is free and the drill gets no input while it is
     /// open; closing gives look control back like every other menu.
     /// </summary>
     public sealed class ShaderPanel : MonoBehaviour
     {
-        private const float Width = 430, Height = 652, RowHeight = 33, RowsTop = 90;
+        private const float Width = 430, RowHeight = 33, RowsTop = 90;
+        /// <summary>Room below the rows: the pages are as tall as the largest group.</summary>
+        private const float Below = RowHeight * (LookParams.MaxGroupSize - 10);
+        private const float Height = 652 + Below;
 
         private sealed class Row
         {
@@ -91,38 +95,42 @@ namespace PlanetHarvest.UI
             for (int g = 0; g < LookParams.GroupCount; g++)
             {
                 int index = g;
-                var (button, label) = UiKit.Button(panel, font, 12 + g * 82, 50, 78, 30, () => ShowGroup((LookGroup)index));
-                UiText.Apply(label, TextRole.Value, 13);
+                const float tab = (Width - 24) / LookParams.GroupCount;
+                var (button, label) = UiKit.Button(panel, font, 12 + g * tab, 50, tab - 3, 30, () => ShowGroup((LookGroup)index));
+                UiText.Apply(label, TextRole.Value, 12);
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 8;
+                label.fontSizeMax = 12;
                 tabs[g] = (Image)button.targetGraphic;
                 tabLabels[g] = label;
                 pages[g] = (RectTransform)new GameObject("Gruppe " + (LookGroup)g, typeof(RectTransform)).transform;
                 pages[g].SetParent(panel, false);
                 pages[g].anchorMin = pages[g].anchorMax = pages[g].pivot = Vector2.up;
                 pages[g].anchoredPosition = new Vector2(0, -RowsTop);
-                pages[g].sizeDelta = new Vector2(Width, RowHeight * 10);
+                pages[g].sizeDelta = new Vector2(Width, RowHeight * LookParams.MaxGroupSize);
                 int line = 0;
                 foreach (var param in LookParams.All)
                     if (param.Group == (LookGroup)g) rows.Add(BuildRow(pages[g], param, line++ * RowHeight));
             }
-            help = UiKit.Label(panel, font, 16, 424, Width - 32, 50, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
+            help = UiKit.Label(panel, font, 16, 424 + Below, Width - 32, 50, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
             help.textWrappingMode = TextWrappingModes.Normal;
             help.overflowMode = TextOverflowModes.Ellipsis;
-            resetGroup = Small(panel, 12, 478, 200, 30, () => { ShaderLook.ResetGroup(group); Say("look.status.resetGroup", Localization.Text("look.group." + group)); });
-            resetAll = Small(panel, 218, 478, 200, 30, () => { ShaderLook.ResetAll(); Say("look.status.resetAll"); });
-            UiKit.Box(panel, 16, 514, Width - 32, 2, new Color32(255, 255, 255, 60)).name = "Trenner";
-            Small(panel, 12, 522, 30, 30, () => StepPreset(-1)).text = "<";
-            presetName = UiKit.Label(panel, font, 46, 522, 214, 30, 14, UiKit.Mint, TextRole.Value, true, TextAlignmentOptions.Center);
-            Small(panel, 264, 522, 30, 30, () => StepPreset(1)).text = ">";
-            load = Small(panel, 300, 522, 118, 30, LoadPreset);
-            nameField = Field(panel, 12, 558, 186, 30, 14);
+            resetGroup = Small(panel, 12, 478 + Below, 200, 30, () => { ShaderLook.ResetGroup(group); Say("look.status.resetGroup", Localization.Text("look.group." + group)); });
+            resetAll = Small(panel, 218, 478 + Below, 200, 30, () => { ShaderLook.ResetAll(); Say("look.status.resetAll"); });
+            UiKit.Box(panel, 16, 514 + Below, Width - 32, 2, new Color32(255, 255, 255, 60)).name = "Trenner";
+            Small(panel, 12, 522 + Below, 30, 30, () => StepPreset(-1)).text = "<";
+            presetName = UiKit.Label(panel, font, 46, 522 + Below, 214, 30, 14, UiKit.Mint, TextRole.Value, true, TextAlignmentOptions.Center);
+            Small(panel, 264, 522 + Below, 30, 30, () => StepPreset(1)).text = ">";
+            load = Small(panel, 300, 522 + Below, 118, 30, LoadPreset);
+            nameField = Field(panel, 12, 558 + Below, 186, 30, 14);
             nameField.characterLimit = ShaderLookStore.MaxPresetName;
-            save = Small(panel, 204, 558, 104, 30, SavePreset);
-            delete = Small(panel, 314, 558, 104, 30, DeletePreset);
-            status = UiKit.Label(panel, font, 16, 590, Width - 32, 22, 12, UiKit.Mint, TextRole.Hint);
+            save = Small(panel, 204, 558 + Below, 104, 30, SavePreset);
+            delete = Small(panel, 314, 558 + Below, 104, 30, DeletePreset);
+            status = UiKit.Label(panel, font, 16, 590 + Below, Width - 32, 22, 12, UiKit.Mint, TextRole.Hint);
             status.overflowMode = TextOverflowModes.Ellipsis;
-            apply = Small(panel, 12, 612, 200, 32, Apply);
+            apply = Small(panel, 12, 612 + Below, 200, 32, Apply);
             ((Image)apply.transform.parent.GetComponent<Button>().targetGraphic).color = new Color32(46, 150, 120, 255);
-            cancel = Small(panel, 218, 612, 200, 32, Cancel);
+            cancel = Small(panel, 218, 612 + Below, 200, 32, Cancel);
             BuildPicker(screen);
             BuildChip(screen);
             panel.gameObject.SetActive(false);

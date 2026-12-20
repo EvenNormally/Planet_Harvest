@@ -5,7 +5,7 @@ namespace PlanetHarvest.Art
     /// <summary>
     /// The stylised look while the game runs: one source for the shaders, the light, the haze and the post-processing.
     /// <list type="bullet">
-    /// <item><see cref="Factory"/>: the project default from <see cref="ShaderLookConfig"/> ("Variante A").</item>
+    /// <item><see cref="Factory"/>: the project default from <see cref="ShaderLookConfig"/> ("Variante B").</item>
     /// <item><see cref="Applied"/>: what the player last applied (loaded from <see cref="ShaderLookStore"/>).</item>
     /// <item><see cref="Current"/>: the runtime copy the shader panel edits; cancelling puts <see cref="Applied"/> back.</item>
     /// </list>
@@ -20,7 +20,12 @@ namespace PlanetHarvest.Art
         private static readonly int LookId = Shader.PropertyToID("_PH_Look"), LookLightId = Shader.PropertyToID("_PH_LookLight"),
             DotsId = Shader.PropertyToID("_PH_Dots"), DotsShadeId = Shader.PropertyToID("_PH_DotsShade"),
             DotsAxisId = Shader.PropertyToID("_PH_DotsAxis"), DotColorId = Shader.PropertyToID("_PH_DotColor"),
-            ContourId = Shader.PropertyToID("_PH_Contour"), ContourColorId = Shader.PropertyToID("_PH_ContourColor");
+            ContourId = Shader.PropertyToID("_PH_Contour"), ContourColorId = Shader.PropertyToID("_PH_ContourColor"),
+            ContourMoreId = Shader.PropertyToID("_PH_ContourMore"),
+            InkId = Shader.PropertyToID("_PH_Ink"), InkMoreId = Shader.PropertyToID("_PH_InkMore"), InkColorId = Shader.PropertyToID("_PH_InkColor"),
+            WearId = Shader.PropertyToID("_PH_Wear"), WearMoreId = Shader.PropertyToID("_PH_WearMore"),
+            WearSteelId = Shader.PropertyToID("_PH_WearSteel"), WearRustId = Shader.PropertyToID("_PH_WearRust"),
+            PaletteLutId = Shader.PropertyToID("_PH_PaletteLut"), WearDetailId = Shader.PropertyToID("_PH_WearDetail");
 
         public static ShaderLookSettings Factory { get { Ensure(); return factory; } }
         public static ShaderLookSettings Applied { get { Ensure(); return applied; } }
@@ -40,6 +45,9 @@ namespace PlanetHarvest.Art
         /// <summary>True once the look has been pushed and the contours are switched on (read by the renderer feature).</summary>
         public static bool ContoursActive { get; private set; }
 
+        /// <summary>True once the look has been pushed and the ink lines on the equipment are switched on.</summary>
+        public static bool InkActive { get; private set; }
+
         /// <summary>Counts every push (tests, panels that mirror the values).</summary>
         public static int Revision { get; private set; }
 
@@ -47,7 +55,7 @@ namespace PlanetHarvest.Art
         {
             if (factory != null) return;
             var config = Resources.Load<ShaderLookConfig>(ShaderLookConfig.ResourceName);
-            factory = config ? config.Defaults() : ShaderLookSettings.VariantA();
+            factory = config ? config.Defaults() : ShaderLookSettings.VariantB();
             store = ShaderLookStore.Load(factory);
             applied = store.Applied ?? factory.Clone();
             current = applied.Clone();
@@ -130,16 +138,33 @@ namespace PlanetHarvest.Art
             float angle = s.dotAngle * Mathf.Deg2Rad;
             Shader.SetGlobalVector(LookId, new Vector4(1, s.shadowSoftness, s.shadowIntensity, s.contactShadow));
             Shader.SetGlobalVector(LookLightId, new Vector4(s.ambient, s.specular, 0, 0));
-            Shader.SetGlobalVector(DotsId, new Vector4(s.dotSpacing, Mathf.Min(s.dotDiameter, ShaderLookSettings.MaxDotDiameter(s.dotSpacing)) * .5f, s.dotSoftness, s.dots ? s.dotOpacity : 0));
-            Shader.SetGlobalVector(DotsShadeId, new Vector4(s.dotThreshold, s.dotCast, s.dotForm, 0));
-            Shader.SetGlobalVector(DotsAxisId, new Vector4(Mathf.Cos(angle), Mathf.Sin(angle), 0, 0));
+            Shader.SetGlobalVector(DotsId, new Vector4(s.dotSpacing, Mathf.Min(s.dotDiameter, ShaderLookSettings.MaxDotDiameter(s.dotSpacing, s.dotDensity)) * .5f, s.dotSoftness, s.dots ? s.dotOpacity : 0));
+            Shader.SetGlobalVector(DotsShadeId, new Vector4(s.dotThreshold, s.dotCast, s.dotForm, s.dotDensity));
+            Shader.SetGlobalVector(DotsAxisId, new Vector4(Mathf.Cos(angle), Mathf.Sin(angle), s.dotContact, 0));
             Shader.SetGlobalVector(DotColorId, s.dotColor.linear);
             Color line = s.contourColor.linear;
             line.a = s.contourOpacity;
             Shader.SetGlobalVector(ContourColorId, line);
             Shader.SetGlobalVector(ContourId, new Vector4(s.contourWidth, s.contourSensitivity * .01f, s.contourFadeStart,
                 Mathf.Max(s.contourFadeEnd, s.contourFadeStart + ShaderLookSettings.MinFadeSpan)));
+            // A crease of 90 degrees or more switches the folds off (cosine below -1 never matches).
+            Shader.SetGlobalVector(ContourMoreId, new Vector4(s.contourMinStep, s.contourCrease >= 89.5f ? -2 : Mathf.Cos(s.contourCrease * Mathf.Deg2Rad), 0, 0));
             ContoursActive = s.contours && s.contourOpacity > .001f;
+
+            Color ink = s.inkColor.linear;
+            ink.a = s.inkOpacity;
+            Shader.SetGlobalVector(InkColorId, ink);
+            Shader.SetGlobalVector(InkId, new Vector4(s.inkWidth, s.inkSensitivity * .01f, s.inkFadeStart,
+                Mathf.Max(s.inkFadeEnd, s.inkFadeStart + ShaderLookSettings.MinFadeSpan)));
+            Shader.SetGlobalVector(InkMoreId, new Vector4(Mathf.Cos(s.inkCrease * Mathf.Deg2Rad), 0, 0, 0));
+            InkActive = s.ink && s.inkOpacity > .001f;
+
+            Shader.SetGlobalVector(WearId, new Vector4(1, s.wear, s.rust, s.scratches));
+            Shader.SetGlobalVector(WearMoreId, new Vector4(s.roughness, s.relief, 1 / Mathf.Max(s.wearScale, .05f), 0));
+            Shader.SetGlobalVector(WearSteelId, s.steelColor.linear);
+            Shader.SetGlobalVector(WearRustId, s.rustColor.linear);
+            Shader.SetGlobalTexture(PaletteLutId, IndustrialPalette.Lut(IndustrialPalette.Roles.Of(s)));
+            Shader.SetGlobalTexture(WearDetailId, WearTextures.Detail);
             Planets.PlanetAtmosphere.ApplyLook(s);
             PostEffects.ApplyLook(s);
             Revision++;
@@ -151,6 +176,7 @@ namespace PlanetHarvest.Art
             factory = null;
             comparing = false;
             ContoursActive = false;
+            InkActive = false;
         }
     }
 }

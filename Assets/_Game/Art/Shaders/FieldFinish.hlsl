@@ -1,0 +1,259 @@
+// Planet Harvest · forward pass of the field finish, shared by "Planet Harvest/Field Finish" (every Blender model and
+// prop) and "Planet Harvest/Field Finish Worn" (industrial equipment, compiled with PH_WORN).
+//   vertex colour rgb  base colour (sRGB, from the Blender palette)
+//   vertex colour a    baked ambient occlusion (1 = open)
+//   uv1.x              material class + 1 (0 = legacy model without classes)
+//   uv1.y              edge / curvature mask (0..1)
+// Classes (0-based as below): 0 matte stone, 1 layered rock, 2 painted metal, 3 joint/rubber, 4 bare metal,
+// 5 glass (opaque fallback), 6 crystal, 7 wood, 8 foliage, 9 wet stone, 10 alien shell, 11 worn satin paint,
+// 12 anti-slip walking surface (uv1.y = walkway wear).
+// Worn (ENTSCHEIDUNGEN #275–#277): the vertex colour of metal and paint classes is looked up in the palette table of
+// Art/IndustrialPalette (target colour + paint left), then worn down per pixel from the triplanar wear texture
+// (Art/WearTextures): paint chips at edges and blotches, bare steel shows scratches and polish, dirt and rust sit in
+// corners, pits and streaks along the model's own up axis, and the surface changes between rough and smooth.
+// Without a pushed look (_PH_Wear.x = 0: editor previews, icon bakes) the worn shader draws like the plain one.
+// Include after the UnityPerMaterial CBUFFER (_Tint, _Glow; the worn shader also _WearTile: tiles per pattern tile,
+// higher for the small hand tools). Lighting from PlanetToon.hlsl.
+#ifndef PLANET_HARVEST_FIELD_FINISH_INCLUDED
+#define PLANET_HARVEST_FIELD_FINISH_INCLUDED
+
+#include "Assets/_Game/Art/Shaders/PlanetToon.hlsl"
+
+#if defined(PH_WORN)
+TEXTURE3D(_PH_PaletteLut); SAMPLER(sampler_PH_PaletteLut);
+TEXTURE2D(_PH_WearDetail); SAMPLER(sampler_PH_WearDetail);
+float4 _PH_Wear;        // x = 1 when set, y = wear, z = rust, w = scratches
+float4 _PH_WearMore;    // x = rough/smooth variation, y = relief, z = 1 / tile size in metres
+half4 _PH_WearSteel;    // linear colour of bare steel under paint
+half4 _PH_WearRust;     // linear rust colour
+#endif
+
+struct FieldInput
+{
+    float4 p : POSITION; float3 n : NORMAL; float4 c : COLOR; float2 uv1 : TEXCOORD1;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+
+struct FieldOutput
+{
+    float4 pos : SV_POSITION;
+    half4 color : TEXCOORD0;
+    float3 positionWS : TEXCOORD1;
+    half3 normalWS : TEXCOORD2;
+    half fog : TEXCOORD3;
+    float3 positionOS : TEXCOORD4;
+    half2 surface : TEXCOORD5;   // class, edge
+#if defined(PH_WORN)
+    half3 normalOS : TEXCOORD6;
+    half2 wear : TEXCOORD7;      // x = paint left (0 bare metal), y = 1 when the colour went through the palette
+#endif
+};
+
+int FieldClass(float x) { return (int)round(x) - 1; }
+
+FieldOutput FieldVert(FieldInput v)
+{
+    UNITY_SETUP_INSTANCE_ID(v);
+    FieldOutput o;
+    o.positionWS = TransformObjectToWorld(v.p.xyz);
+    o.pos = TransformWorldToHClip(o.positionWS);
+    o.normalWS = TransformObjectToWorldNormal(v.n);
+    // Blender vertex colours are authored in sRGB; the project renders in linear space.
+    o.color = half4(SRGBToLinear(v.c.rgb) * _Tint.rgb, v.c.a);
+    o.fog = ComputeFogFactor(o.pos.z);
+    o.positionOS = v.p.xyz;
+    o.surface = half2(v.uv1.x, v.uv1.y);
+#if defined(PH_WORN)
+    o.normalOS = v.n;
+    o.wear = half2(0, 0);
+    int cls = FieldClass(v.uv1.x);
+    // Metal and paint classes (and models without classes) take the palette; glass, crystal, rubber, wood keep theirs.
+    if (_PH_Wear.x > 0.5 && (cls < 0 || cls == 2 || cls == 4 || cls == 11 || cls == 12))
+    {
+        float3 uvw = saturate(v.c.rgb) * (31.0 / 32.0) + 0.5 / 32.0;
+        half4 mapped = SAMPLE_TEXTURE3D_LOD(_PH_PaletteLut, sampler_PH_PaletteLut, uvw, 0);
+        o.color.rgb = mapped.rgb * _Tint.rgb;
+        o.wear = half2(mapped.a, 1);
+    }
+#endif
+    return o;
+}
+
+float FieldHash(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
+float FieldNoise(float3 p)
+{
+    float3 i = floor(p); float3 f = frac(p); f = f * f * (3 - 2 * f);
+    return lerp(lerp(lerp(FieldHash(i), FieldHash(i + float3(1,0,0)), f.x), lerp(FieldHash(i + float3(0,1,0)), FieldHash(i + float3(1,1,0)), f.x), f.y),
+                lerp(lerp(FieldHash(i + float3(0,0,1)), FieldHash(i + float3(1,0,1)), f.x), lerp(FieldHash(i + float3(0,1,1)), FieldHash(i + float3(1,1,1)), f.x), f.y), f.z);
+}
+
+#if defined(PH_WORN)
+// Triplanar sample of the wear texture in object space (blend weights sharpened so flat faces read one plane).
+half4 WearSample(float3 p, half3 weights)
+{
+    return SAMPLE_TEXTURE2D(_PH_WearDetail, sampler_PH_WearDetail, p.yz) * weights.x
+         + SAMPLE_TEXTURE2D(_PH_WearDetail, sampler_PH_WearDetail, p.xz) * weights.y
+         + SAMPLE_TEXTURE2D(_PH_WearDetail, sampler_PH_WearDetail, p.xy) * weights.z;
+}
+
+// Bump from a height value through screen-space derivatives (Mikkelsen): no tangents, no extra samples.
+half3 WearBump(half3 normalWS, float3 positionWS, float height, float amount)
+{
+    float3 dpdx = ddx(positionWS), dpdy = ddy(positionWS);
+    float dhdx = ddx(height), dhdy = ddy(height);
+    float3 r1 = cross(dpdy, normalWS), r2 = cross(normalWS, dpdx);
+    float det = dot(dpdx, r1);
+    float3 gradient = sign(det) * (dhdx * r1 + dhdy * r2);
+    return normalize(abs(det) * normalWS - gradient * amount);
+}
+#endif
+
+half4 FieldFrag(FieldOutput i) : SV_Target
+{
+    half3 normalWS = normalize(i.normalWS);
+    int cls = FieldClass(i.surface.x);
+    half edge = saturate(i.surface.y);
+    PlanetMaterial m = PlanetMatte(i.color.rgb);
+    // Older models export alpha 1 or nothing; occlusion only darkens where Blender baked it.
+    m.occlusion = lerp(1.0h, i.color.a, 0.85h);
+    // Glowing parts (displays, status lights, crystals) take no dot raster.
+    m.raster = saturate(1 - _Glow);
+    float grain = FieldNoise(i.positionOS * 3.1) * 0.6 + FieldNoise(i.positionOS * 9.3) * 0.4;
+    half rim = cls == 3 ? 0.05h : 0.14h;
+    bool worn = false;
+#if defined(PH_WORN)
+    UNITY_BRANCH
+    if (_PH_Wear.x > 0.5)
+    {
+        // Two sizes of the same texture: the tile (about a metre and a half) and a quarter of it for fine detail, so
+        // the hand tools and the elevator both show wear at their own scale.
+        float3 p = i.positionOS * (_PH_WearMore.z * _WearTile);
+        half3 weights = pow(abs(normalize(i.normalOS)), 4.0h);
+        weights /= max(dot(weights, 1), 1e-3h);
+        half4 coarse = WearSample(p, weights);
+        half4 fine = WearSample(p * 4.0 + 0.37, weights);
+        half grunge = coarse.r * 0.65h + fine.r * 0.35h;
+        half scratch = max(coarse.g * 0.5h, fine.g) * _PH_Wear.w;
+        half pits = coarse.b * 0.45h + fine.b * 0.55h;
+        float height = coarse.a * 0.35 + fine.a * 0.65;
+        // Streaks run down the model's own up axis (never world Y): the grunge channel stretched along it.
+        half streak = SAMPLE_TEXTURE2D(_PH_WearDetail, sampler_PH_WearDetail,
+            float2(dot(p.xz, float2(0.71, 0.71)) * 2.3, p.y * 0.22)).r;
+        streak = smoothstep(0.68h, 0.92h, streak) * smoothstep(0.45h, 0.7h, coarse.r);   // patchy, not a pattern
+        half cavity = saturate((1 - i.color.a) * 1.8h);       // baked occlusion: corners, under parts
+        half wear = _PH_Wear.y, rustAmount = _PH_Wear.z, vary = _PH_WearMore.x;
+
+        // Relief of dents and hammer marks on everything that is metal, fading with distance (derivatives alias).
+        float distance = length(GetWorldSpaceViewDir(i.positionWS));
+        float amount = _PH_WearMore.y * 0.006 / max(_PH_WearMore.z * _WearTile, 0.05) * saturate(1 - distance / 45.0);
+        // Derivatives outside any per-pixel branch; glass and crystal stay smooth.
+        half3 bumped = WearBump(normalWS, i.positionWS, height, amount);
+        if (cls != 5 && cls != 6) normalWS = bumped;
+
+        if (i.wear.y > 0.5)
+        {
+            worn = true;
+            half paintLeft = i.wear.x;
+            // Bare metal: the palette colour itself where no paint was, steel under the paint elsewhere.
+            half3 bare = lerp(i.color.rgb, _PH_WearSteel.rgb * 0.82h * _Tint.rgb, saturate(paintLeft * 4));
+            bare *= 0.82h + 0.34h * grunge;                                  // mottled cast and rolled steel
+            bare *= 1 + edge * 0.45h * wear;                                 // edges rubbed bright
+            bare = lerp(bare, _PH_WearSteel.rgb * 1.45h, saturate(scratch * 0.8h));   // bright scratch lines
+            // Paint: chips at edges first, then in blotches; scratches cut through it.
+            half erosion = wear * (edge * 1.05h + grunge * 0.75h + scratch * 0.9h);
+            half remain = smoothstep(0.46h, 0.54h, paintLeft * 1.35h - erosion + 0.22h);
+            half3 paint = i.color.rgb * (0.82h + 0.3h * fine.r);           // faded, chalky
+            // Dirt in corners and the dark parts of the grunge.
+            half dirt = saturate(cavity * 0.9h + (1 - grunge) * 0.35h - 0.15h) * wear;
+            half3 albedo = lerp(bare, paint, remain) * lerp(1.0h, 0.55h, dirt);
+            // Rough and smooth patches: polished where rubbed and scratched, dull cast where the grunge is dark.
+            half polish = saturate(grunge * 1.25h - 0.25h + edge * 0.6h + scratch * 0.7h);
+            // A rough patch scatters: low and broad, so it must also be weak or the toon highlight paints it white.
+            half smooth = lerp(0.5h, lerp(0.14h, 0.86h, polish), vary);
+            m.specular = lerp(lerp(0.32h, lerp(0.06h, 0.7h, polish * polish), vary), 0.14h, remain);
+            m.smoothness = lerp(smooth, 0.24h + 0.08h * fine.r, remain);
+            m.metallic = lerp(0.85h, 0.0h, remain);
+            // Rust: pits, corners and streaks; less where the paint still protects, more at its chipped rim.
+            half chipRim = saturate(1 - abs(remain - 0.5h) * 2);
+            // Accents only: deep pits in a dirty corner or under a streak, the rim of chipped paint.
+            // Streaks only run from a pitted or dirty spot, so they stay rare runs instead of a pattern.
+            half rusty = (pits * 0.75h + cavity * 0.5h + streak * saturate(pits * 1.2h + cavity) * 0.35h + chipRim * 0.3h)
+                * (1 - remain * 0.6h) * (1.15h - grunge * 0.3h);
+            rusty = smoothstep(0.5h, 0.72h, rusty * rustAmount * 1.25h) * (1 - saturate(scratch * 1.5h));
+            half3 rustColour = _PH_WearRust.rgb * (0.65h + 0.6h * pits) * _Tint.rgb;
+            albedo = lerp(albedo, rustColour, rusty);
+            m.specular = lerp(m.specular, 0.06h, rusty);
+            m.smoothness = lerp(m.smoothness, 0.12h, rusty);
+            m.metallic = lerp(m.metallic, 0.0h, rusty);
+            if (cls == 12)
+            {
+                // Anti-slip deck: diamond tread, worn paths (uv1.y) bright and smooth.
+                float2 t = frac(i.positionOS.xz * 2.2);
+                half tread = step(abs(t.x - 0.5) + abs(t.y - 0.5) * 3.5, 0.45);
+                albedo *= 0.9h + 0.12h * tread + edge * 0.3h;
+                m.smoothness = lerp(m.smoothness * 0.6h, 0.7h, edge);
+            }
+            m.albedo = max(albedo, 0.02h);
+            rim = 0.08h;
+        }
+        else if (cls == 3)
+        {
+            // Rubber and joints: dusty, never shiny.
+            worn = true;
+            m.albedo = max(m.albedo * (0.85h + 0.3h * grunge) + half3(0.02, 0.018, 0.015) * cavity, 0.03h);
+            m.specular = 0.12h; m.smoothness = 0.2h + 0.15h * grunge;
+        }
+    }
+#endif
+    if (!worn)
+    {
+        if (cls < 0) m.albedo *= 0.95h + 0.1h * grain;
+        else if (cls == 0 || cls == 9)
+        {
+            // Matte and wet stone: chisel grain, lighter worn edges.
+            m.albedo *= 0.9h + 0.2h * grain;
+            m.albedo *= 1 + edge * 0.25h;
+            if (cls == 9) { m.albedo *= 0.72h; m.specular = 0.45h; m.smoothness = 0.75h; }
+        }
+        else if (cls == 1) { m.albedo *= (0.88h + 0.24h * grain) * (0.92h + 0.08h * step(0.5, frac(i.positionOS.y * 0.9 + grain * 0.3))); }
+        else if (cls == 2) { m.specular = 0.42h; m.smoothness = 0.55h; m.metallic = 0.12h; m.albedo *= 1 + edge * 0.18h; }
+        else if (cls == 3) { m.specular = 0.22h; m.smoothness = 0.35h; m.albedo = max(m.albedo, 0.035h); }
+        else if (cls == 4) { m.specular = 1.0h; m.smoothness = 0.72h; m.metallic = 1.0h; m.albedo *= 0.9h + 0.2h * edge; }
+        else if (cls == 5) { m.specular = 1.0h; m.smoothness = 0.9h; m.metallic = 0.0h; }
+        else if (cls == 6) { m.specular = 0.85h; m.smoothness = 0.8h; }
+        else if (cls == 7) { m.albedo *= 0.88h + 0.24h * FieldNoise(i.positionOS * float3(1.5, 14, 1.5)); }
+        else if (cls == 8) { m.specular = 0.08h; m.smoothness = 0.4h; }
+        else if (cls == 11)
+        {
+            // Worn satin paint (space elevator v5): chips only where the mask beats the grunge.
+            half grunge = FieldNoise(i.positionOS * 5.5) * 0.65h + FieldNoise(i.positionOS * 17.0) * 0.35h;
+            half chip = saturate((edge * 0.45h - grunge) / 0.06h);
+            m.albedo = lerp(m.albedo * (0.96h + 0.08h * grain), half3(0.34h, 0.36h, 0.39h), chip);
+            m.specular = lerp(0.5h, 1.0h, chip);
+            m.smoothness = lerp(0.6h, 0.68h, chip);
+            m.metallic = chip;
+        }
+        else if (cls == 12)
+        {
+            // Anti-slip deck: diamond tread breaks up the highlight, worn paths turn lighter and smoother.
+            float2 t = frac(i.positionOS.xz * 2.2);
+            half tread = step(abs(t.x - 0.5) + abs(t.y - 0.5) * 3.5, 0.45);
+            m.albedo *= (0.9h + 0.12h * grain + 0.06h * tread) * (1 + edge * 0.35h);
+            m.specular = 0.18h + 0.1h * tread;
+            m.smoothness = lerp(0.16h, 0.45h, edge);
+        }
+    }
+    half3 lit = PlanetToonLightFull(m, i.positionWS, normalWS, i.pos);
+    if (cls == 8)
+    {
+        // Foliage: light shining through from behind.
+        Light sun = GetMainLight();
+        half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
+        lit += m.albedo * sun.color * 0.3h * saturate(dot(-viewDir, sun.direction));
+    }
+    lit = PlanetRim(lit, normalWS, i.positionWS, rim);
+    lit += i.color.rgb * _Glow;
+    return half4(MixFog(lit, i.fog), 1);
+}
+
+#endif

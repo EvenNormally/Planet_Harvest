@@ -9,7 +9,7 @@ namespace PlanetHarvest.Editor
     /// <summary>
     /// Project side of the stylised look (Art/ShaderLook.cs), done through the asset database so nobody edits YAML by hand:
     /// enters <see cref="ShaderLookFeature"/> in the renderer assets, creates the project default
-    /// (Resources/ShaderLook.asset, "Variante A") and takes a tried-out look as the new project default.
+    /// (Resources/ShaderLook.asset, "Variante B") and takes a tried-out look as the new project default.
     /// Idempotent. Batch mode: <c>-executeMethod PlanetHarvest.Editor.ShaderLookSetup.Apply</c>.
     /// </summary>
     public static class ShaderLookSetup

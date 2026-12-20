@@ -7,13 +7,12 @@ using UnityEngine;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Colour scheme „Stahlflut“ (ENTSCHEIDUNGEN #269): the hand tools are repainted per colour slot, everything else
-    /// (alien tech, containers, figures, previews with their own finish) keeps its colours.
+    /// Worn metal of the industrial equipment (ENTSCHEIDUNGEN #275–#277): the colour rules of the palette table, which
+    /// models take the worn finish, and that previews, aliens, containers and status lamps keep the plain one.
     /// </summary>
     public class IndustrialPaletteTests
     {
-        private static readonly string[] Tools =
-            { "HandDrill", "LaserPick", "DrillGlove", "SuctionTrunk", "PlasmaDrill", "TwinRotorDrill", "ResidueScanner" };
+        private static IndustrialPalette.Roles Roles => IndustrialPalette.Roles.Of(ShaderLookSettings.VariantB());
 
         private static ModelLibrary Library()
         {
@@ -22,127 +21,172 @@ namespace PlanetHarvest.Tests
             return library;
         }
 
-        private static GameObject Model(string name)
+        private static Color Hex(string hex)
         {
-            foreach (var guid in AssetDatabase.FindAssets(name + " t:Model", new[] { "Assets/_Game/Art/Models" }))
+            Assert.IsTrue(ColorUtility.TryParseHtmlString(hex, out var colour), hex);
+            return colour;
+        }
+
+        private static float Luma(Color c) => c.r * .3f + c.g * .59f + c.b * .11f;
+
+        [Test]
+        public void GreysCreamsAndDarkBlueGreysBecomeBareMetalInTheirBrightnessOrder()
+        {
+            // Space elevator v5 and building kit: graphite, deep graphite, ivory, kit white, dark blue-grey.
+            string[] metals = { "#2B2F35", "#41464E", "#8B8B8C", "#D9D6CF", "#E9DFCB", "#F5F5ED", "#2B3D45", "#EDCC9E" };
+            foreach (var hex in metals)
+                Assert.AreEqual(0, IndustrialPalette.Map(Hex(hex), Roles).a, 1e-3f, hex + " is bare metal (no paint left)");
+            float deep = Luma(IndustrialPalette.Map(Hex("#2B2F35"), Roles));
+            float graphite = Luma(IndustrialPalette.Map(Hex("#41464E"), Roles));
+            float ivory = Luma(IndustrialPalette.Map(Hex("#E9DFCB"), Roles));
+            Assert.Less(deep, graphite, "darker cast iron stays darker");
+            Assert.Less(graphite, ivory, "light parts become steel, lighter than iron");
+            Assert.Less(ivory, .8f, "no white paint any more: steel is a mid tone");
+            var iron = IndustrialPalette.Map(Hex("#2B2F35"), Roles);
+            Assert.AreEqual(Luma(Roles.Iron), Luma(iron), .06f, "dark graphite is cast iron");
+        }
+
+        [Test]
+        public void StrongColoursBecomeFadedPaintThatStaysReadable()
+        {
+            var orange = IndustrialPalette.Map(Hex("#F2761B"), Roles);
+            Assert.AreEqual(IndustrialPalette.WarnCover, orange.a, .05f, "safety orange: warning paint, half chipped");
+            Assert.Greater(orange.r, orange.b + .2f, "warning paint stays warm");
+            var hazard = IndustrialPalette.Map(Hex("#F7C531"), Roles);
+            Assert.Greater(hazard.a, .3f);
+            Assert.Greater(hazard.g, hazard.b + .2f, "hazard yellow stays yellow");
+            var petrol = IndustrialPalette.Map(Hex("#1F8F93"), Roles);
+            Assert.AreEqual(IndustrialPalette.PaintCover, petrol.a, .05f, "petrol: faded paint remnants");
+            Assert.Greater(petrol.g, petrol.r, "petrol stays blue-green");
+            // Functional colours (water blue, sorter violet, receiver green, red status) keep their hue, faded.
+            var water = IndustrialPalette.Map(Hex("#2E86B8"), Roles);
+            Assert.Greater(water.b, water.r + .1f, "water blue stays blue");
+            var violet = IndustrialPalette.Map(Hex("#61478C"), Roles);
+            Assert.Greater(violet.b, violet.g, "violet stays violet");
+            var red = IndustrialPalette.Map(Hex("#CF4330"), Roles);
+            Assert.Greater(red.r, red.g + .15f, "red stays red");
+            Color.RGBToHSV(Hex("#2E86B8"), out _, out float sourceSaturation, out _);
+            Color.RGBToHSV(water, out _, out float saturation, out _);
+            Assert.Less(saturation, sourceSaturation, "faded");
+            // Brightness steps inside a family survive (orange and dark orange).
+            Assert.Less(Luma(IndustrialPalette.Map(Hex("#C95A12"), Roles)), Luma(orange));
+        }
+
+        [Test]
+        public void EveryColourBakedIntoTheEquipmentMapsIntoRange()
+        {
+            int colours = 0;
+            var seen = new HashSet<Color32>();
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/_Game/Art/Models" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                if (System.IO.Path.GetFileNameWithoutExtension(path) == name) return AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            }
-            Assert.Fail(name + ".fbx fehlt");
-            return null;
-        }
-
-        [Test]
-        public void TintTurnsTheBakedColourIntoThePaletteColour()
-        {
-            Assert.IsTrue(IndustrialPalette.TryPaint("HandDrill", "PH_orange", out var paint));
-            Assert.AreEqual(IndustrialPalette.Petrol, paint.Target);
-            Color source = ((Color)paint.Source).linear, target = ((Color)paint.Target).linear;
-            var factor = paint.Factor;
-            Assert.AreEqual(target.r, source.r * factor.x, 1e-4f);
-            Assert.AreEqual(target.g, source.g * factor.y, 1e-4f);
-            Assert.AreEqual(target.b, source.b * factor.z, 1e-4f);
-            // The colour property is converted from sRGB on upload: the stored value must decode to the factor.
-            var tint = paint.Tint;
-            Assert.AreEqual(factor.x, Mathf.GammaToLinearSpace(tint.r), factor.x * 1e-3f);
-            Assert.AreEqual(factor.z, Mathf.GammaToLinearSpace(tint.b), factor.z * 1e-3f);
-        }
-
-        [Test]
-        public void HousingAccentsMetalAndGripsFollowTheScheme()
-        {
-            Assert.IsTrue(IndustrialPalette.TryPaint("HandDrill", "PH_orange_dark", out var accent));
-            Assert.AreEqual(IndustrialPalette.OxideRed, accent.Target);
-            Assert.IsTrue(IndustrialPalette.TryPaint("HandDrill", "PH_steel", out var metal));
-            Assert.AreEqual(IndustrialPalette.Steel, metal.Target);
-            Assert.IsTrue(IndustrialPalette.TryPaint("HandDrill", "PH_rubber", out var grip));
-            Assert.AreEqual(IndustrialPalette.Graphite, grip.Target);
-            Assert.IsTrue(IndustrialPalette.TryPaint("LaserPick", "PH_glow_linse", out var light));
-            Assert.AreEqual(IndustrialPalette.IceBlue, light.Target);
-        }
-
-        [Test]
-        public void OtherModelsAndFunctionalSlotsKeepTheirColours()
-        {
-            Assert.IsFalse(IndustrialPalette.TryPaint("AlienTool_ResonanceFork", "PH_glow_cyan", out _), "Alien-Technik");
-            Assert.IsFalse(IndustrialPalette.TryPaint("AlienCrew", "PH_orange", out _), "Figuren");
-            Assert.IsFalse(IndustrialPalette.TryPaint("Container_OreHopper", "PH_orange", out _), "Materialcontainer");
-            Assert.IsFalse(IndustrialPalette.TryPaint("Workbench", "PH_orange", out _), "nicht im Schema");
-            Assert.IsFalse(IndustrialPalette.TryPaint("HandDrill", "PH_screen", out _), "Anzeige");
-            Assert.IsFalse(IndustrialPalette.TryPaint("ResidueScanner", "PH_glow_amber", out _), "Warnleuchte");
-            Assert.IsFalse(IndustrialPalette.TryPaint("SuctionTrunk", "PH_glass_amber", out _), "Schauglas");
-            Assert.IsFalse(IndustrialPalette.TryPaint("DrillTank", "PH_finish", out _), "gemischter Slot");
-            Assert.IsFalse(IndustrialPalette.TryPaint(null, null, out _));
-        }
-
-        /// <summary>
-        /// The tint only gives the palette colour when the slot really carries the source colour of the table. A new
-        /// export with other colours fails here instead of silently shifting hues.
-        /// </summary>
-        [Test]
-        public void TableSourcesMatchTheColoursBakedIntoTheToolMeshes()
-        {
-            foreach (var tool in Tools)
-            {
-                int painted = 0;
-                foreach (var renderer in Model(tool).GetComponentsInChildren<Renderer>(true))
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (!IndustrialPalette.IsIndustrial(model.name)) continue;
+                foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
                 {
-                    var mesh = renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh
-                        : renderer.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
-                    if (!mesh) continue;
-                    var colours = mesh.colors32;
-                    var slots = renderer.sharedMaterials;
-                    for (int s = 0; s < mesh.subMeshCount && s < slots.Length; s++)
+                    if (!filter.sharedMesh) continue;
+                    foreach (var c in filter.sharedMesh.colors32)
                     {
-                        if (!slots[s] || !IndustrialPalette.TryPaint(tool, slots[s].name, out var paint)) continue;
-                        painted++;
-                        foreach (int index in mesh.GetTriangles(s))
-                        {
-                            var c = colours[index];
-                            if (Mathf.Abs(c.r - paint.Source.r) > 1 || Mathf.Abs(c.g - paint.Source.g) > 1 || Mathf.Abs(c.b - paint.Source.b) > 1)
-                                Assert.Fail($"{tool} {slots[s].name}: Vertexfarbe #{c.r:X2}{c.g:X2}{c.b:X2}, Tabelle #{paint.Source.r:X2}{paint.Source.g:X2}{paint.Source.b:X2}");
-                        }
+                        if (!seen.Add(new Color32(c.r, c.g, c.b, 255))) continue;
+                        colours++;
+                        var mapped = IndustrialPalette.Map(c, Roles);
+                        foreach (float x in new[] { mapped.r, mapped.g, mapped.b, mapped.a })
+                            Assert.IsTrue(x >= 0 && x <= 1 && !float.IsNaN(x), $"{model.name} #{c.r:X2}{c.g:X2}{c.b:X2}");
+                        Assert.LessOrEqual(mapped.a, IndustrialPalette.OtherCover + 1e-4f, "paint is never complete");
                     }
                 }
-                Assert.Greater(painted, 5, tool);
             }
+            Assert.Greater(colours, 60, "the equipment models were found");
         }
 
         [Test]
-        public void SpawnRepaintsToolSlotsAndSharesTheVariants()
+        public void TableFollowsTheRulesAndIsRebuiltOnlyForNewRoleColours()
+        {
+            var roles = Roles;
+            var table = IndustrialPalette.BuildTable(roles);
+            int n = IndustrialPalette.LutSize;
+            Assert.AreEqual(n * n * n, table.Length);
+            foreach (var (r, g, b) in new[] { (0, 0, 0), (30, 14, 2), (7, 9, 11), (31, 31, 31), (19, 8, 24) })
+            {
+                var source = new Color((r + .5f) / n, (g + .5f) / n, (b + .5f) / n);
+                var rule = IndustrialPalette.Map(source, roles);
+                var cell = table[(b * n + g) * n + r];
+                var linear = new Color(rule.r, rule.g, rule.b).linear;
+                Assert.AreEqual(linear.r, cell.r, 1e-4f);
+                Assert.AreEqual(linear.b, cell.b, 1e-4f);
+                Assert.AreEqual(rule.a, cell.a, 1e-4f);
+            }
+            var lut = IndustrialPalette.Lut(roles);
+            Assert.AreEqual(n, lut.width);
+            Assert.AreEqual(n, lut.depth);
+            Assert.AreSame(lut, IndustrialPalette.Lut(roles), "same colours: no rebuild");
+            var look = ShaderLookSettings.VariantB();
+            look.steelColor = new Color(.9f, .2f, .2f);
+            Assert.AreSame(lut, IndustrialPalette.Lut(IndustrialPalette.Roles.Of(look)), "the one texture is refilled");
+            IndustrialPalette.Lut(roles);
+        }
+
+        [Test]
+        public void TheEquipmentFamiliesAreIndustrialAndNothingElse()
+        {
+            foreach (var model in new[] { "HandDrill", "PlasmaDrill", "Building_Workshop", "Building_Depot", "Machine_AreaSweeper", "Kit_Floor",
+                         "SpaceElevator_v4", "SpaceElevator_v4_LOD2", "DrillRobot", "RobotBox", "HoverHauler", "DrillTank", "TractorMast", "BeamHopper",
+                         "CrawlerExcavator", "TowDrone", "Workbench" })
+                Assert.IsTrue(IndustrialPalette.IsIndustrial(model), model);
+            foreach (var model in new[] { "AlienCrew", "AlienTool_ResonanceFork", "Container_OreHopper", "Container_GoldVault", "Rock", "TreePalm",
+                         "Harbor_TowerA", "Lock_Gate", "SpaceElevator_v3", null, "" })
+                Assert.IsFalse(IndustrialPalette.IsIndustrial(model), model ?? "null");
+            var library = Library();
+            Assert.NotNull(library.Buildings);
+            foreach (var building in library.Buildings.Models)
+                if (building) Assert.IsTrue(IndustrialPalette.IsIndustrial(building.name), building.name);
+            Assert.IsTrue(IndustrialPalette.IsIndustrial(library.Prefab(GameModel.SpaceElevator).name), "the elevator prefab");
+        }
+
+        [Test]
+        public void SpawnGivesTheEquipmentTheSharedWornFinish()
         {
             var library = Library();
-            var root = new GameObject("Stahlflut").transform;
-            var finish = new Material(Shader.Find("Planet Harvest/Field Finish"));
+            var root = new GameObject("Abgenutzt").transform;
+            var finish = new Material(Shader.Find(IndustrialPalette.PlainShaderName));
             try
             {
-                var first = library.Spawn(GameModel.HandDrill, root, finish);
-                var second = library.Spawn(GameModel.HandDrill, root, finish);
-                Assert.NotNull(first);
-                var source = library.Prefab(GameModel.HandDrill).GetComponentsInChildren<Renderer>();
-                var a = first.GetComponentsInChildren<Renderer>();
-                var b = second.GetComponentsInChildren<Renderer>();
-                var variants = new HashSet<Material>();
-                int repainted = 0, glow = 0;
-                for (int r = 0; r < a.Length; r++)
+                var worn = IndustrialPalette.Worn;
+                Assert.NotNull(worn, "Resources/FieldFinishWorn.shader");
+                Assert.AreEqual(IndustrialPalette.WornShaderName, worn.shader.name);
+                var spawned = new List<Transform>
                 {
-                    var names = source[r].sharedMaterials;
-                    var slots = a[r].sharedMaterials;
-                    CollectionAssert.AreEqual(slots, b[r].sharedMaterials, "Varianten werden geteilt");
-                    for (int s = 0; s < slots.Length; s++)
-                    {
-                        bool known = IndustrialPalette.TryPaint("HandDrill", names[s].name, out _);
-                        Assert.AreEqual(!known, slots[s] == finish || slots[s] == ModelLibrary.Glow, names[s].name);
-                        if (!known) continue;
-                        repainted++;
-                        variants.Add(slots[s]);
-                        if (ModelLibrary.IsGlow(names[s])) { glow++; Assert.IsTrue(ModelLibrary.IsGlow(slots[s]), "Leuchtslot bleibt Leuchtslot"); }
-                    }
+                    library.Spawn(GameModel.HandDrill, root, finish),
+                    library.Spawn(GameModel.SpaceElevator, root, finish, true),
+                    library.Spawn(GameModel.DrillRobot, root, finish),
+                    library.Buildings.Spawn("Building_Workshop", root, finish, false)
+                };
+                int wornSlots = 0, glow = 0, lamps = 0;
+                foreach (var model in spawned)
+                {
+                    Assert.NotNull(model);
+                    foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+                        foreach (var slot in renderer.sharedMaterials)
+                        {
+                            if (slot == worn || slot == IndustrialPalette.WornSmall) wornSlots++;
+                            else if (slot == ModelLibrary.Glow) glow++;
+                            else if (slot == finish)
+                            {
+                                Assert.IsTrue(IndustrialPalette.KeepsPlainFinish(renderer, null) || renderer.name.StartsWith("SE_"),
+                                    model.name + "/" + renderer.name + ": only lamps and the elevator's port tint keep the plain finish");
+                                if (IndustrialPalette.KeepsPlainFinish(renderer, null)) lamps++;
+                            }
+                            else Assert.IsTrue(ModelLibrary.IsVeil(slot), model.name + "/" + renderer.name + ": " + slot.name);
+                        }
                 }
-                Assert.Greater(repainted, 10);
-                Assert.Greater(glow, 0);
-                Assert.LessOrEqual(variants.Count, 20, "eine Variante je Farbe, nicht je Bauteil");
+                Assert.Greater(wornSlots, 20);
+                Assert.Greater(glow, 0, "lights keep their glow");
+                Assert.Greater(lamps, 0, "the workshop's status lamp keeps the plain finish for its state colour");
+                foreach (var renderer in spawned[0].GetComponentsInChildren<Renderer>())
+                    foreach (var slot in renderer.sharedMaterials)
+                        Assert.IsTrue(slot == IndustrialPalette.WornSmall || slot == ModelLibrary.Glow, "hand tools take the finer pattern: " + slot.name);
+                Assert.AreEqual(IndustrialPalette.HandToolTile, IndustrialPalette.WornSmall.GetFloat("_WearTile"), 1e-4f);
+                Assert.AreEqual(1, worn.GetFloat("_WearTile"), 1e-4f);
             }
             finally
             {
@@ -152,13 +196,13 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void PreviewFinishAndOtherModelsStayUntouched()
+        public void PreviewsAliensAndContainersKeepThePlainFinish()
         {
             var library = Library();
-            var root = new GameObject("Stahlflut Vorschau").transform;
-            var ghost = new Material(Shader.Find("Planet Harvest/Field Finish"));
+            var root = new GameObject("Vorschau").transform;
+            var ghost = new Material(Shader.Find(IndustrialPalette.PlainShaderName));
             ghost.SetColor("_Tint", new Color(.4f, 1f, .8f));
-            var finish = new Material(Shader.Find("Planet Harvest/Field Finish"));
+            var finish = new Material(Shader.Find(IndustrialPalette.PlainShaderName));
             try
             {
                 // A tinted finish (build ghost, hologram) is the caller's look: every colour slot keeps it.
@@ -166,12 +210,13 @@ namespace PlanetHarvest.Tests
                 foreach (var renderer in tool.GetComponentsInChildren<Renderer>())
                     foreach (var slot in renderer.sharedMaterials)
                         Assert.IsTrue(slot == ghost || ModelLibrary.IsGlow(slot), slot.name);
-                // Alien tools are not part of the scheme.
-                var alien = library.Spawn(GameModel.AlienResonanceFork, root, finish);
-                Assert.NotNull(alien);
-                foreach (var renderer in alien.GetComponentsInChildren<Renderer>())
-                    foreach (var slot in renderer.sharedMaterials)
-                        Assert.IsTrue(slot == finish || slot == ModelLibrary.Glow, slot.name);
+                foreach (var model in new[] { library.Spawn(GameModel.AlienResonanceFork, root, finish), library.SpawnContainer(Mining.ContainerKind.OreHopper, root, finish) })
+                {
+                    Assert.NotNull(model);
+                    foreach (var renderer in model.GetComponentsInChildren<Renderer>())
+                        foreach (var slot in renderer.sharedMaterials)
+                            Assert.IsTrue(slot == finish || slot == ModelLibrary.Glow || ModelLibrary.IsVeil(slot), model.name + ": " + slot.name);
+                }
             }
             finally
             {

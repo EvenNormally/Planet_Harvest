@@ -11,7 +11,9 @@ namespace PlanetHarvest.Art
         Dots = 1,
         Shadows = 2,
         Light = 3,
-        Colours = 4
+        Colours = 4,
+        Ink = 5,
+        Material = 6
     }
 
     public enum LookKind
@@ -23,7 +25,8 @@ namespace PlanetHarvest.Art
 
     /// <summary>
     /// Every value of the stylised look in one plain object (no Unity objects, JSON-serialisable): terrain contours,
-    /// dot raster, shadows, light and colour grade. The field initialisers are "Variante A", the factory look. The
+    /// dot raster, shadows, light, colour grade, ink lines on the industrial equipment and its worn metal. The field
+    /// initialisers are "Variante B", the factory look (ENTSCHEIDUNGEN #272–#278). The
     /// project default lives in <see cref="ShaderLookConfig"/>, the values a player tries out in a runtime copy
     /// (<see cref="ShaderLook"/>), the applied ones and own presets in <see cref="ShaderLookStore"/>.
     /// Lengths in pixels are meant at 1080 lines and scale with the resolution. Colours are sRGB.
@@ -33,25 +36,34 @@ namespace PlanetHarvest.Art
     {
         // Terrain contours (only the diggable terrain ever gets them).
         public bool contours = true;
-        public Color contourColor = new Color(.21f, .12f, .34f, 1);
-        public float contourOpacity = .7f;
-        public float contourWidth = 1.5f;
+        public Color contourColor = new Color(.13f, .07f, .20f, 1);
+        public float contourOpacity = .85f;
+        public float contourWidth = 2;
         /// <summary>Depth step that counts as an edge, in percent of the distance to the surface.</summary>
-        public float contourSensitivity = 9;
-        public float contourFadeStart = 40;
-        public float contourFadeEnd = 110;
+        public float contourSensitivity = 4;
+        /// <summary>Smallest depth step in metres that still draws a line (close to the eye).</summary>
+        public float contourMinStep = .25f;
+        /// <summary>Angle in degrees between two ground facets from which their fold gets a line (90 = folds off).</summary>
+        public float contourCrease = 50;
+        public float contourFadeStart = 70;
+        public float contourFadeEnd = 220;
 
         // Dot raster in shadows.
         public bool dots = true;
-        public float dotSpacing = 8.6f;
-        public float dotDiameter = 5.4f;
+        /// <summary>Pitch of the coarse raster; with full density the finest raster has half of it.</summary>
+        public float dotSpacing = 13;
+        public float dotDiameter = 5.6f;
         public float dotAngle = 45;
-        public float dotSoftness = .8f;
-        public Color dotColor = new Color(.50f, .40f, .68f, 1);
-        public float dotOpacity = .55f;
-        public float dotThreshold = .2f;
+        public float dotSoftness = .7f;
+        public Color dotColor = new Color(.36f, .26f, .48f, 1);
+        public float dotOpacity = .62f;
+        public float dotThreshold = .14f;
         public float dotCast = 1;
-        public float dotForm = .5f;
+        public float dotForm = .8f;
+        /// <summary>0 = one raster with growing dots, 1 = darker shadow also brings more dots (three nested rasters).</summary>
+        public float dotDensity = 1;
+        /// <summary>Share of the contact shadows (ambient occlusion) in the darkness that drives the dots.</summary>
+        public float dotContact = .4f;
 
         // Shadows.
         public Color shadowTint = new Color(.66f, .66f, .88f, 1);
@@ -70,6 +82,32 @@ namespace PlanetHarvest.Art
         public float contrast = 10;
         public float exposure = .1f;
         public float bloom = .55f;
+
+        // Ink lines on the industrial equipment (buildings, elevator, machines, vehicles, robots, tools).
+        public bool ink = true;
+        public Color inkColor = new Color(.10f, .07f, .13f, 1);
+        public float inkOpacity = .9f;
+        public float inkWidth = 1.6f;
+        /// <summary>Angle between two faces in degrees from which their shared edge gets a line.</summary>
+        public float inkCrease = 38;
+        /// <summary>Depth step between two parts that draws a line, in percent of the distance.</summary>
+        public float inkSensitivity = 3;
+        public float inkFadeStart = 140;
+        public float inkFadeEnd = 520;
+
+        // Worn metal of the industrial equipment.
+        public float wear = .75f;
+        public float rust = .45f;
+        public float scratches = .6f;
+        public float roughness = .7f;
+        public float relief = .5f;
+        /// <summary>Size of one tile of the wear pattern in metres (a second tile of a quarter adds the fine detail).</summary>
+        public float wearScale = 1.6f;
+        public Color steelColor = new Color(.46f, .48f, .50f, 1);
+        public Color ironColor = new Color(.22f, .22f, .23f, 1);
+        public Color paintColor = new Color(.26f, .42f, .42f, 1);
+        public Color warnColor = new Color(.70f, .55f, .27f, 1);
+        public Color rustColor = new Color(.50f, .25f, .13f, 1);
 
         /// <summary>Largest dot diameter as a part of the dot pitch: above it neighbouring dots would merge.</summary>
         public const float MaxDotFill = .92f;
@@ -106,17 +144,26 @@ namespace PlanetHarvest.Art
         {
             fallback ??= Factory;
             foreach (var p in LookParams.All) p.Sanitize(this, fallback);
-            dotDiameter = Mathf.Min(dotDiameter, MaxDotDiameter(dotSpacing));
+            dotDiameter = Mathf.Min(dotDiameter, MaxDotDiameter(dotSpacing, dotDensity));
             contourFadeEnd = Mathf.Max(contourFadeEnd, contourFadeStart + MinFadeSpan);
+            inkFadeEnd = Mathf.Max(inkFadeEnd, inkFadeStart + MinFadeSpan);
             return this;
         }
 
-        public static float MaxDotDiameter(float spacing) => Mathf.Floor(spacing * MaxDotFill * 10) / 10;
+        /// <summary>
+        /// Largest dot diameter: <see cref="MaxDotFill"/> of the finest pitch in use. With any density the three rasters
+        /// together have half the coarse pitch, so the dots stay round and apart in the deepest shadow too.
+        /// </summary>
+        public static float MaxDotDiameter(float spacing, float density) =>
+            Mathf.Floor(FinestPitch(spacing, density) * MaxDotFill * 10) / 10;
+
+        /// <summary>Distance of neighbouring dots in the deepest shadow.</summary>
+        public static float FinestPitch(float spacing, float density) => density > .001f ? spacing * .5f : spacing;
 
         private static readonly ShaderLookSettings Factory = new ShaderLookSettings();
 
-        /// <summary>A fresh copy of the built-in factory look "Variante A".</summary>
-        public static ShaderLookSettings VariantA() => new ShaderLookSettings();
+        /// <summary>A fresh copy of the built-in factory look "Variante B".</summary>
+        public static ShaderLookSettings VariantB() => new ShaderLookSettings();
     }
 
     /// <summary>One adjustable value: where it belongs, its range and how to read and write it.</summary>
@@ -163,7 +210,7 @@ namespace PlanetHarvest.Art
 
         /// <summary>Largest value allowed right now (the dot diameter depends on the pitch).</summary>
         public float Limit(ShaderLookSettings s) =>
-            Id == "dotDiameter" ? Mathf.Min(Max, ShaderLookSettings.MaxDotDiameter(s.dotSpacing)) : Max;
+            Id == "dotDiameter" ? Mathf.Min(Max, ShaderLookSettings.MaxDotDiameter(s.dotSpacing, s.dotDensity)) : Max;
 
         /// <summary>Writes a number, clamped to the range and rounded to the step.</summary>
         public void Set(ShaderLookSettings s, float value)
@@ -220,11 +267,14 @@ namespace PlanetHarvest.Art
             new LookParam("contourOpacity", LookGroup.Contours, 0, 1, .01f, 2, "", s => s.contourOpacity, (s, v) => s.contourOpacity = v),
             new LookParam("contourWidth", LookGroup.Contours, 1, 4, .1f, 1, "look.unit.px", s => s.contourWidth, (s, v) => s.contourWidth = v),
             new LookParam("contourSensitivity", LookGroup.Contours, .5f, 30, .1f, 1, "look.unit.percent", s => s.contourSensitivity, (s, v) => s.contourSensitivity = v),
+            new LookParam("contourMinStep", LookGroup.Contours, .05f, 2, .01f, 2, "look.unit.m", s => s.contourMinStep, (s, v) => s.contourMinStep = v),
+            new LookParam("contourCrease", LookGroup.Contours, 20, 90, 1, 0, "look.unit.deg", s => s.contourCrease, (s, v) => s.contourCrease = v),
             new LookParam("contourFadeStart", LookGroup.Contours, 2, 300, 1, 0, "look.unit.m", s => s.contourFadeStart, (s, v) => s.contourFadeStart = v),
             new LookParam("contourFadeEnd", LookGroup.Contours, 4, 400, 1, 0, "look.unit.m", s => s.contourFadeEnd, (s, v) => s.contourFadeEnd = v),
 
             new LookParam("dots", LookGroup.Dots, s => s.dots, (s, v) => s.dots = v),
-            new LookParam("dotSpacing", LookGroup.Dots, 4, 24, .1f, 1, "look.unit.px", s => s.dotSpacing, (s, v) => s.dotSpacing = v),
+            new LookParam("dotSpacing", LookGroup.Dots, 4, 32, .1f, 1, "look.unit.px", s => s.dotSpacing, (s, v) => s.dotSpacing = v),
+            new LookParam("dotDensity", LookGroup.Dots, 0, 1, .01f, 2, "", s => s.dotDensity, (s, v) => s.dotDensity = v),
             new LookParam("dotDiameter", LookGroup.Dots, 1, 22, .1f, 1, "look.unit.px", s => s.dotDiameter, (s, v) => s.dotDiameter = v),
             new LookParam("dotAngle", LookGroup.Dots, 0, 90, 1, 0, "look.unit.deg", s => s.dotAngle, (s, v) => s.dotAngle = v),
             new LookParam("dotSoftness", LookGroup.Dots, .4f, 3, .1f, 1, "look.unit.px", s => s.dotSoftness, (s, v) => s.dotSoftness = v),
@@ -233,6 +283,7 @@ namespace PlanetHarvest.Art
             new LookParam("dotThreshold", LookGroup.Dots, 0, .9f, .01f, 2, "", s => s.dotThreshold, (s, v) => s.dotThreshold = v),
             new LookParam("dotCast", LookGroup.Dots, 0, 1, .01f, 2, "", s => s.dotCast, (s, v) => s.dotCast = v),
             new LookParam("dotForm", LookGroup.Dots, 0, 1, .01f, 2, "", s => s.dotForm, (s, v) => s.dotForm = v),
+            new LookParam("dotContact", LookGroup.Dots, 0, 1, .01f, 2, "", s => s.dotContact, (s, v) => s.dotContact = v),
 
             new LookParam("shadowTint", LookGroup.Shadows, s => s.shadowTint, (s, v) => s.shadowTint = v),
             new LookParam("shadowIntensity", LookGroup.Shadows, 0, 1, .01f, 2, "", s => s.shadowIntensity, (s, v) => s.shadowIntensity = v),
@@ -247,7 +298,28 @@ namespace PlanetHarvest.Art
             new LookParam("saturation", LookGroup.Colours, -60, 60, 1, 0, "", s => s.saturation, (s, v) => s.saturation = v),
             new LookParam("contrast", LookGroup.Colours, -40, 40, 1, 0, "", s => s.contrast, (s, v) => s.contrast = v),
             new LookParam("exposure", LookGroup.Colours, -1.5f, 1.5f, .01f, 2, "look.unit.ev", s => s.exposure, (s, v) => s.exposure = v),
-            new LookParam("bloom", LookGroup.Colours, 0, 2, .01f, 2, "", s => s.bloom, (s, v) => s.bloom = v)
+            new LookParam("bloom", LookGroup.Colours, 0, 2, .01f, 2, "", s => s.bloom, (s, v) => s.bloom = v),
+
+            new LookParam("ink", LookGroup.Ink, s => s.ink, (s, v) => s.ink = v),
+            new LookParam("inkColor", LookGroup.Ink, s => s.inkColor, (s, v) => s.inkColor = v),
+            new LookParam("inkOpacity", LookGroup.Ink, 0, 1, .01f, 2, "", s => s.inkOpacity, (s, v) => s.inkOpacity = v),
+            new LookParam("inkWidth", LookGroup.Ink, 1, 4, .1f, 1, "look.unit.px", s => s.inkWidth, (s, v) => s.inkWidth = v),
+            new LookParam("inkCrease", LookGroup.Ink, 10, 90, 1, 0, "look.unit.deg", s => s.inkCrease, (s, v) => s.inkCrease = v),
+            new LookParam("inkSensitivity", LookGroup.Ink, .5f, 30, .1f, 1, "look.unit.percent", s => s.inkSensitivity, (s, v) => s.inkSensitivity = v),
+            new LookParam("inkFadeStart", LookGroup.Ink, 2, 800, 1, 0, "look.unit.m", s => s.inkFadeStart, (s, v) => s.inkFadeStart = v),
+            new LookParam("inkFadeEnd", LookGroup.Ink, 4, 1200, 1, 0, "look.unit.m", s => s.inkFadeEnd, (s, v) => s.inkFadeEnd = v),
+
+            new LookParam("wear", LookGroup.Material, 0, 1, .01f, 2, "", s => s.wear, (s, v) => s.wear = v),
+            new LookParam("rust", LookGroup.Material, 0, 1, .01f, 2, "", s => s.rust, (s, v) => s.rust = v),
+            new LookParam("scratches", LookGroup.Material, 0, 1, .01f, 2, "", s => s.scratches, (s, v) => s.scratches = v),
+            new LookParam("roughness", LookGroup.Material, 0, 1, .01f, 2, "", s => s.roughness, (s, v) => s.roughness = v),
+            new LookParam("relief", LookGroup.Material, 0, 1, .01f, 2, "", s => s.relief, (s, v) => s.relief = v),
+            new LookParam("wearScale", LookGroup.Material, .3f, 6, .05f, 2, "look.unit.m", s => s.wearScale, (s, v) => s.wearScale = v),
+            new LookParam("steelColor", LookGroup.Material, s => s.steelColor, (s, v) => s.steelColor = v),
+            new LookParam("ironColor", LookGroup.Material, s => s.ironColor, (s, v) => s.ironColor = v),
+            new LookParam("paintColor", LookGroup.Material, s => s.paintColor, (s, v) => s.paintColor = v),
+            new LookParam("warnColor", LookGroup.Material, s => s.warnColor, (s, v) => s.warnColor = v),
+            new LookParam("rustColor", LookGroup.Material, s => s.rustColor, (s, v) => s.rustColor = v)
         };
 
         public static LookParam Find(string id)
@@ -257,6 +329,9 @@ namespace PlanetHarvest.Art
             return null;
         }
 
-        public const int GroupCount = 5;
+        public const int GroupCount = 7;
+
+        /// <summary>Most values of one group (the panel's page height).</summary>
+        public const int MaxGroupSize = 12;
     }
 }
