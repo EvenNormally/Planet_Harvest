@@ -89,7 +89,12 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   zu Ports, **keine Förderbänder** (Designentscheidung).
 - **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts` (Deutsch ist Autorensprache, dazu Englisch).
   Layout über `UiKit`/`UiLayout`; Vollbildmenüs über `ScreenKit` im Stil von `Docs/Art/Referenzen/Referenz_Inventar.png`.
-- `Assets/_Game/Resources` enthält nur Shader, die per `Resources.Load` geladen werden. Keine großen Daten dort ablegen.
+- **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Punktraster, Schatten, Licht, Farben) stehen in
+  `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an. Konturen bekommt nur das Gelände
+  (Pass `PHTerrainMask` in `EarthTerrain.shader`), nie Werkzeuge, Figuren oder Gebäude. Werte liegen lokal in
+  `shader-look.json`, nicht im Spielstand. Renderer-Eintrag nur über `Editor/ShaderLookSetup`.
+- `Assets/_Game/Resources` enthält nur Shader, die per `Resources.Load` geladen werden (dazu Schriften und das kleine
+  Werk-Preset `ShaderLook.asset`). Keine großen Daten dort ablegen.
 - Entwicklermodus (`Core/DeveloperMode`): F12-Panel, F6-Flug, nur im Editor, in Development-Builds oder mit `-ph-dev`.
 
 ## Dokumentation und Arbeitsweise

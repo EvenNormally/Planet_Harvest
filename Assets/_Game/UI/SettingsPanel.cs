@@ -20,7 +20,7 @@ namespace PlanetHarvest.UI
         private RadialPlayer player;
         private TMP_FontAsset font;
         private RectTransform panel;
-        private TextMeshProUGUI title, volume, quality, scale, language, rebind, reset, close, hint;
+        private TextMeshProUGUI title, volume, quality, scale, language, rebind, reset, close, hint, shader;
         private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom, autosaveName, autosave;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
         public GameSettings Settings { get; private set; }
@@ -38,7 +38,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 520), UiKit.Ink);
+            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 570), UiKit.Ink);
             panel.gameObject.AddComponent<FitToScreen>();
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
@@ -48,10 +48,12 @@ namespace PlanetHarvest.UI
             (languageName, language) = Row(210, ToggleLanguage, ToggleLanguage);
             (bloomName, bloom) = Row(260, ToggleBloom, ToggleBloom);
             (autosaveName, autosave) = Row(310, () => StepAutosave(-1), () => StepAutosave(1));
-            rebind = UiKit.Button(panel, font, 22, 368, 230, 36, StartRebind).label;
-            reset = UiKit.Button(panel, font, 268, 368, 230, 36, ResetBindings).label;
-            close = UiKit.Button(panel, font, 22, 430, 476, 36, () => mining.CloseMenu()).label;
-            hint = UiKit.Label(panel, font, 22, 478, 476, 30, 14, UiKit.Muted);
+            // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
+            shader = UiKit.Button(panel, font, 22, 364, 476, 36, () => mining.OpenMenu(FieldMenu.Shader)).label;
+            rebind = UiKit.Button(panel, font, 22, 418, 230, 36, StartRebind).label;
+            reset = UiKit.Button(panel, font, 268, 418, 230, 36, ResetBindings).label;
+            close = UiKit.Button(panel, font, 22, 480, 476, 36, () => mining.CloseMenu()).label;
+            hint = UiKit.Label(panel, font, 22, 528, 476, 30, 14, UiKit.Muted);
             panel.gameObject.SetActive(false);
         }
 
@@ -170,6 +172,7 @@ namespace PlanetHarvest.UI
                 : Localization.Text("settings.off");
             rebind.text = $"{Localization.Text("settings.rebind")} ({InteractBinding()})";
             reset.text = Localization.Text("settings.reset");
+            shader.text = Localization.Text("settings.shader");
             close.text = Localization.Text("settings.close");
             hint.text = UiText.Keys(Localization.Text("settings.hint"));
         }

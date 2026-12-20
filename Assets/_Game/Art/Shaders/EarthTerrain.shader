@@ -432,6 +432,43 @@ Shader "Planet Harvest/Earth Terrain"
             ENDHLSL
         }
 
+        // Terrain mask for the stylised contours (Art/ShaderLookFeature.cs): eye depth of the terrain where it is the visible
+        // surface, nothing elsewhere. Only this shader has the pass, so every chunk (new, changed, reused) and the far view
+        // are marked without any bookkeeping, and no other object can ever get a contour.
+        Pass
+        {
+            Name "TerrainMask"
+            Tags { "LightMode"="PHTerrainMask" }
+            ZWrite Off ZTest Always Cull Back
+            HLSLPROGRAM
+            #pragma vertex MaskVert
+            #pragma fragment MaskFrag
+            #pragma multi_compile_local _ _PH_FAR_SHELL
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Assets/_Game/Art/Shaders/PlanetFarCut.hlsl"
+
+            struct MaskVaryings { float4 positionCS : SV_POSITION; float3 positionOS : TEXCOORD0; };
+
+            MaskVaryings MaskVert(float4 positionOS : POSITION)
+            {
+                MaskVaryings o;
+                o.positionCS = TransformObjectToHClip(positionOS.xyz);
+                o.positionOS = positionOS.xyz;
+                return o;
+            }
+
+            float MaskFrag(MaskVaryings i) : SV_Target
+            {
+                PlanetFarCut(i.positionOS);
+                float eye = LinearEyeDepth(i.positionCS.z, _ZBufferParams);
+                float scene = LinearEyeDepth(LoadSceneDepth((uint2)i.positionCS.xy), _ZBufferParams);
+                // Hidden behind anything (a tool, a building, other terrain): not marked.
+                clip(scene * 1.002 + 0.01 - eye);
+                return eye;
+            }
+            ENDHLSL
+        }
+
         Pass
         {
             Name "DepthNormals"

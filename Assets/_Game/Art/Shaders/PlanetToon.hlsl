@@ -14,6 +14,15 @@ half4 _PH_SkyAmbient;        // light from the sky half
 half4 _PH_GroundAmbient;     // warm bounce from the ground half
 half4 _PH_ShadowTint;        // albedo multiplier on the shadow side (never grey)
 
+// Shader look (Art/ShaderLook.cs, set in the game under Einstellungen > Grafik > Shader). While nothing has been
+// pushed (_PH_Look.x = 0: editor previews, icon bakes) the constants of the original look apply and no dots are drawn.
+float4 _PH_Look;             // x = 1 when set, y = width of the light terminator, z = cast shadow intensity, w = contact shadow
+float4 _PH_LookLight;        // x = indirect fill, y = highlights
+float4 _PH_Dots;             // x = pitch, y = largest radius, z = edge softness (pixels at 1080 lines), w = opacity (0 = off)
+float4 _PH_DotsShade;        // x = onset, y = strength in cast shadows, z = strength in form shadows
+float4 _PH_DotsAxis;         // xy = cosine and sine of the raster angle
+half4 _PH_DotColor;          // linear multiplier inside a dot
+
 // Shadow side keeps colour: a cool violet-blue tint instead of grey (art bible: "Schatten nie grau").
 half3 PlanetShadowTint()
 {
@@ -53,24 +62,53 @@ struct PlanetMaterial
     half specular;       // 0 matte .. 1 polished
     half smoothness;     // highlight tightness 0..1
     half metallic;       // tints the highlight and adds the environment gradient
+    half raster;         // 1 = takes the dot raster in shadow, 0 = stays clean (displays, pixel faces, glow)
 };
 
 PlanetMaterial PlanetMatte(half3 albedo)
 {
     PlanetMaterial m;
-    m.albedo = albedo; m.occlusion = 1; m.specular = 0; m.smoothness = 0.3h; m.metallic = 0;
+    m.albedo = albedo; m.occlusion = 1; m.specular = 0; m.smoothness = 0.3h; m.metallic = 0; m.raster = 1;
     return m;
+}
+
+// Round halftone dots in screen space: a square raster turned by the raster angle (45 degrees gives the diagonally
+// staggered rows of the references). The dots grow with the depth of the shadow and fade out in the half shadow.
+// Screen space keeps them round and equally dense at every distance, so there is no moire on far ground.
+half PlanetDots(float2 pixel, half darkness)
+{
+    half depth = saturate((darkness - _PH_DotsShade.x) / max(1 - _PH_DotsShade.x, 1e-3));
+    float2 turned = float2(dot(pixel, _PH_DotsAxis.xy), dot(pixel, float2(-_PH_DotsAxis.y, _PH_DotsAxis.x)));
+    // Authored at 1080 lines, drawn in pixels of this camera's target.
+    float scale = max(_ScaledScreenParams.y / 1080.0, 0.25);
+    float pitch = max(_PH_Dots.x * scale, 2.5);
+    float2 cell = frac(turned / pitch) - 0.5;
+    float away = length(cell) * pitch;
+    // Area grows linearly with the shadow depth (radius by the square root), like a printed raster.
+    float radius = min(_PH_Dots.y * scale, pitch * 0.46) * sqrt(depth);
+    float soft = max(_PH_Dots.z * max(scale, 1), 0.35);
+    half spot = 1 - smoothstep(radius - soft, radius + soft, away);
+    return spot * saturate(depth * 5) * _PH_Dots.w;
 }
 
 half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, float4 positionCS)
 {
+    bool look = _PH_Look.x > 0.5;
+    half terminator = look ? _PH_Look.y : 0.34h;
+    half castShadow = look ? _PH_Look.z : 0.82h;
+    half contact = look ? _PH_Look.w : 1.0h;
+    half fill = look ? _PH_LookLight.x : 1.0h;
+    half shine = look ? _PH_LookLight.y : 1.0h;
+
     float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
     Light sun = GetMainLight(shadowCoord);
     half2 ssao = PlanetOcclusion(positionCS);
+    // Contact shadows: the SSAO term, stronger or weaker by the look.
+    ssao = pow(max(ssao, 1e-3h), contact);
     half ndl = dot(normalWS, sun.direction);
     // Soft terminator: readable form without hard cel lines.
-    half lit = smoothstep(-0.04h, 0.30h, ndl);
-    half shadow = lerp(1.0h, sun.shadowAttenuation, 0.82h);
+    half lit = smoothstep(-0.04h, -0.04h + terminator, ndl);
+    half shadow = lerp(1.0h, sun.shadowAttenuation, castShadow);
     half band = lit * shadow * lerp(1.0h, ssao.y, 0.6h);
     half3 albedo = m.albedo;
     half3 shaded = albedo * PlanetShadowTint();
@@ -78,7 +116,7 @@ half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, f
     half3 color = lerp(shaded, sunny, band);
     half occlusion = m.occlusion * ssao.x;
     color *= lerp(0.55h, 1.0h, occlusion);
-    color += albedo * PlanetAmbient(normalWS, positionWS) * 0.38h * occlusion;
+    color += albedo * PlanetAmbient(normalWS, positionWS) * 0.38h * fill * occlusion;
 
     half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(positionWS));
     if (m.specular > 0.001h)
@@ -90,12 +128,22 @@ half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, f
         // Stylised: soft-stepped highlight so metal reads as painted toy metal, not chrome.
         highlight = smoothstep(0.08h, 0.6h, highlight) * 1.6h + highlight * 0.15h;
         half3 tint = lerp(half3(1, 1, 1), albedo * 1.4h + 0.1h, m.metallic);
-        color += tint * sun.color * highlight * m.specular * band;
+        color += tint * sun.color * highlight * m.specular * band * shine;
         // Environment: reflected direction against the radial sky/ground gradient.
         half3 r = reflect(-viewDir, normalWS);
         half3 env = PlanetAmbient(r, positionWS) * 1.4h;
         half fres = pow(1 - saturate(dot(normalWS, viewDir)), 3);
-        color += env * lerp(albedo, half3(1, 1, 1), 1 - m.metallic) * m.specular * (m.metallic * 0.45h + fres * 0.35h) * occlusion;
+        color += env * lerp(albedo, half3(1, 1, 1), 1 - m.metallic) * m.specular * (m.metallic * 0.45h + fres * 0.35h) * occlusion * shine;
+    }
+    // Dot raster from the light itself, not from the picture: real cast shadows (where the surface faces the sun) and,
+    // more gently, faces turned away from it. A dark paint in the sun stays clean.
+    UNITY_BRANCH
+    if (look && _PH_Dots.w > 0.001 && m.raster > 0.001h)
+    {
+        half inCast = (1 - sun.shadowAttenuation) * lit * _PH_DotsShade.y;
+        half inForm = (1 - lit) * _PH_DotsShade.z;
+        half dots = PlanetDots(positionCS.xy, saturate(max(inCast, inForm))) * m.raster;
+        color = lerp(color, color * _PH_DotColor.rgb, dots);
     }
     return color;
 }

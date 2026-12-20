@@ -72,6 +72,7 @@ Shader "Planet Harvest/Character Pixel Face"
                 PlanetMaterial m = PlanetMatte(_VisorColor.rgb);
                 m.specular = 1.0h;
                 m.smoothness = 0.88h;
+                m.raster = 0;   // the display stays free of the dot raster
                 half3 lit = PlanetToonLightFull(m, i.positionWS, normalWS, i.pos);
                 lit = PlanetRim(lit, normalWS, i.positionWS, 0.08);
 

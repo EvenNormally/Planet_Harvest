@@ -31,6 +31,34 @@ namespace PlanetHarvest.Planets
         /// <summary>Above this altitude (metres over the radius) the scene's own sun is used (orbit, station).</summary>
         public const float LocalSunAltitude = 120;
 
+        private static Light lookSun;
+        private static float hazeScale = 1;
+
+        /// <summary>Haze density of the planet's air with the player's look applied (the station thins it out further).</summary>
+        public static float CurrentHazeDensity => HazeDensity * hazeScale;
+
+        /// <summary>
+        /// The adjustable part of the light (Art/ShaderLook.cs): sun intensity, shadow tint and haze. Art.ShaderLook.Push
+        /// calls it after every change, so the values survive the next frame and every change of scene or camera.
+        /// </summary>
+        public static void ApplyLook(Art.ShaderLookSettings look)
+        {
+            if (look == null) return;
+            hazeScale = look.haze;
+            if (lookSun) lookSun.intensity = look.sunIntensity;
+            RenderSettings.fogDensity = CurrentHazeDensity * fogThinning;
+            Shader.SetGlobalVector(ShadowTintId, (Vector4)look.shadowTint.linear + new Vector4(0, 0, 0, 1));
+        }
+
+        private static float fogThinning = 1;
+
+        /// <summary>Thins the haze for a place (1 = planet air; aboard the station less) on top of the look.</summary>
+        public static void SetHazeThinning(float factor)
+        {
+            fogThinning = factor;
+            RenderSettings.fogDensity = CurrentHazeDensity * fogThinning;
+        }
+
         private static Quaternion sceneSun;
         private static bool hasSceneSun;
         private static Vector3 lastView, smoothedSun;
@@ -50,6 +78,7 @@ namespace PlanetHarvest.Planets
                 sun.shadowNormalBias = .6f;
                 sun.shadowBias = .04f;
                 RenderSettings.sun = sun;
+                lookSun = sun;
                 sceneSun = sun.transform.rotation;
                 hasSceneSun = true;
             }
@@ -67,6 +96,9 @@ namespace PlanetHarvest.Planets
             Shader.SetGlobalVector(ShadowTintId, (Vector4)ShadowTint.linear + new Vector4(0, 0, 0, 1));
             Shader.SetGlobalVector(PlanetCenterId, Vector4.zero);
             lastView = new Vector3(float.MaxValue, 0, 0);
+            fogThinning = 1;
+            // The player's look on top of the scene defaults (sun intensity, shadow tint, haze, shader values).
+            Art.ShaderLook.Push();
         }
 
         /// <summary>Direction towards the local sun at a planet-local up (unit), north from the planet axis.</summary>
