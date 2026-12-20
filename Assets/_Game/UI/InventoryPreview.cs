@@ -4,8 +4,8 @@ using UnityEngine;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// 3D figure for the inventory: the alien crew model (Blender, the same model the partner avatar uses) on a
-    /// small turntable far away from the planet, filmed by its own camera into a transparent render texture. The
+    /// 3D figure for the inventory: the player's own character (look from Characters/CharacterProfile, pack fill of the
+    /// real backpack; the alien crew model when the characters are not built) on a small turntable far away from the planet, filmed by its own camera into a transparent render texture. The
     /// camera renders only while the inventory is open, so the preview costs nothing during play.
     /// </summary>
     public sealed class InventoryPreview : MonoBehaviour
@@ -33,8 +33,14 @@ namespace PlanetHarvest.UI
             // Face the camera first (the model looks along +z, the camera sits on +z looking back).
             turntable.localRotation = Quaternion.identity;
             finish = FieldProps.Finish();
-            var figure = models ? models.Spawn(GameModel.AlienCrew, turntable, finish) : null;
-            if (figure)
+            var figure = models && !models.Characters ? models.Spawn(GameModel.AlienCrew, turntable, finish) : null;
+            if (models && models.Characters)
+            {
+                avatar = Characters.CharacterAvatar.Create("Figur", models, Characters.CharacterProfile.Current.Look, finish, turntable);
+                if (avatar.Rig && avatar.Rig.Animator) avatar.Rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                Characters.CharacterProfile.LookChanged += OnLookChanged;
+            }
+            else if (figure)
             {
                 if (models.CrewController)
                 {
@@ -68,6 +74,19 @@ namespace PlanetHarvest.UI
             light.transform.localPosition = new Vector3(1.6f, 2.2f, 2.6f);
         }
 
+        private Characters.CharacterAvatar avatar;
+
+        private void OnLookChanged(Characters.CharacterLook look)
+        {
+            if (avatar) avatar.Apply(look);
+        }
+
+        /// <summary>Shows the backpack's fill and materials in the figure's pack window.</summary>
+        public void ShowPack(Mining.HarvestInventory pack)
+        {
+            if (avatar && avatar.Rig && pack != null) avatar.Rig.SetPack(pack);
+        }
+
         /// <summary>Renders while shown; off otherwise.</summary>
         public void Show(bool shown)
         {
@@ -81,6 +100,7 @@ namespace PlanetHarvest.UI
 
         private void OnDestroy()
         {
+            Characters.CharacterProfile.LookChanged -= OnLookChanged;
             if (Texture) { Texture.Release(); Destroy(Texture); }
             if (finish) Destroy(finish);
         }

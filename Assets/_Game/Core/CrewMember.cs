@@ -47,6 +47,17 @@ namespace PlanetHarvest.Core
         public float GrantedUntil;
 
         public Transform Avatar;
+        /// <summary>The visible miner on <see cref="Avatar"/> (null while the avatar is the old fallback figure).</summary>
+        public Characters.CharacterAvatar Figure;
+        /// <summary>Cosmetic look of this member (CharacterLook text, validated); null until the member sent one.</summary>
+        public string Look;
+        /// <summary>When the host last accepted a look from this member (spam guard).</summary>
+        public float LookAt = -10;
+        /// <summary>Display flags of the member (network only, <see cref="ExpeditionCrew.ActMask"/>): hands, swimming,
+        /// riding, and the last one-shot gesture with its counter.</summary>
+        public int Act;
+        /// <summary>Gesture counter last played on this member's figure (-1: none seen yet, the first one only syncs).</summary>
+        public int GestureSeen = -1;
         public TMPro.TextMeshPro Tag;
 
         public CrewMember(int seat, UpgradeCatalog catalog)

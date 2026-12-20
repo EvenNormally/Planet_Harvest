@@ -116,17 +116,34 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
-                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, 326 + i * 184, 16, 176, 48, 18, () => ShowTab((InventoryTab)index));
-                var icon = UiKit.Box(tabs[i].GetComponent<RectTransform>(), 14, 11, 26, 26, Color.white);
-                icon.name = "Reiter-Symbol";
-                icon.sprite = icons[i];
-                tabLabels[i].rectTransform.anchoredPosition = new Vector2(44, -1);
-                tabLabels[i].rectTransform.sizeDelta = new Vector2(176 - 54, 46);
+                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, 326 + i * TabStride, 16, TabWidth, 48, 18, () => ShowTab((InventoryTab)index));
+                TabIcon(tabs[i], tabLabels[i], icons[i]);
             }
+            // Fifth tab: the character screen (its own menu; closing it comes back here).
+            (characterTab, characterTabLabel) = ScreenKit.Pill(card, 326 + tabs.Length * TabStride, 16, TabWidth, 48, 18,
+                () => mining.OpenMenu(FieldMenu.Character));
+            TabIcon(characterTab, characterTabLabel, IconKit.Get(Icon.Radius, UiKit.Paper));
+            ScreenKit.SetActive(characterTab, characterTabLabel, false);
             var coin = UiKit.Box(card, 1074, 24, 30, 30, Color.white);
             coin.name = "Credits-Symbol";
             coin.sprite = IconKit.Get(Icon.Credits);
             wallet = UiKit.Label(card, UiKit.Font, 1108, 20, 92, 38, 22, UiKit.Selection, TextRole.Value, true);
+        }
+
+        private const float TabStride = 148, TabWidth = 142;
+        private Button characterTab;
+        private TextMeshProUGUI characterTabLabel;
+
+        private static void TabIcon(Button tab, TextMeshProUGUI label, Sprite sprite)
+        {
+            var icon = UiKit.Box(tab.GetComponent<RectTransform>(), 12, 11, 26, 26, Color.white);
+            icon.name = "Reiter-Symbol";
+            icon.sprite = sprite;
+            label.rectTransform.anchoredPosition = new Vector2(40, -1);
+            label.rectTransform.sizeDelta = new Vector2(TabWidth - 48, 46);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 11;
+            label.fontSizeMax = 18;
         }
 
         private void BuildBackpack()
@@ -334,6 +351,7 @@ namespace PlanetHarvest.UI
             title.text = Localization.Text("inv.title").ToUpperInvariant();
             subtitle.text = Localization.Text("hud.brand");
             string[] tabKeys = { "inv.tabBackpack", "inv.tabTools", "inv.tabUpgrades", "inv.tabBlueprints" };
+            characterTabLabel.text = Localization.Text("inv.tabCharacter");
             for (int i = 0; i < tabLabels.Length; i++) tabLabels[i].text = Localization.Text(tabKeys[i]);
             string[] filterKeys = { "inv.filterAll", "inv.filterOres", "inv.filterLiquid", "inv.filterOrganic" };
             for (int i = 0; i < filterLabels.Length; i++) filterLabels[i].text = Localization.Text(filterKeys[i]);
@@ -702,6 +720,7 @@ namespace PlanetHarvest.UI
             }
             preview.Show(open && Tab == InventoryTab.Backpack);
             if (!open) return;
+            preview.ShowPack(mining.Inventory);
             // Tab switch: the new page fades in (it stays in place, so nothing ever leaves the card).
             float age = Time.unscaledTime - switchedAt;
             var page = Tab == InventoryTab.Backpack ? backpack : cards;

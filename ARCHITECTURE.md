@@ -622,6 +622,64 @@ Build-Szenen: `PlanetHarvest_Boot` (zuerst; startet Steam, wertet die Lobby-Star
 mit Titel), `PlanetHarvest_Earth` (einzige Spielszene, zeigt auch den Titel) und `PlanetHarvest_Lobby` (Lobbyraum,
 erzeugt von `Editor/LobbySceneBuilder`, nie von Hand neu speichern). Szeneigentümer pro Aufgabe abstimmen.
 
+## Startbildschirm und Spielstand-Plätze (Stand 19.12.2026, Spielstand v26 unverändert)
+
+Entscheidung #260.
+
+- **Plätze (`Core/SaveSlots`, statisch):** vier Plätze, je eine Speicher- und eine Autosave-Datei im Speicherordner
+  (`SaveSlots.Folder`; Tests setzen `FolderOverride`). Platz 0 trägt die Dateinamen von vor den Plätzen. `Active` ist
+  der Platz der laufenden Expedition; `ExpeditionCrew.SavePath`/`AutoPath`, F5, F9 und der Autosave folgen ihm.
+  `Describe` liest die Übersicht (`SlotInfo`) aus dem neueren der beiden Stände und wirft nie: unlesbare Dateien zeigen
+  als beschädigt, Stände neuerer Versionen als nicht ladbar. Kein Zusatzformat, keine Schemaänderung.
+- **Titel (`UI/TitleScreen`, erzeugt von `GameMenus`):** Seiten Hauptmenü, Plätze (auch als Platzwahl für die
+  Steam-Lobby) und Info, dazu die Löschfrage. `Play(slot)` wählt den Platz und schließt das Menü (leer) oder lädt
+  vorher (`Crew.Load`, ein Fehler bleibt mit Grund im Titel). `EarthMining.TitleOpen` gilt auch hinter den
+  Einstellungen, die aus dem Titel geöffnet wurden (`CloseMenu` führt dann zurück in den Titel); solange ruht die
+  Solowelt, F5/F9 und Autosave sind aus, Esc gehört dem Titel.
+- **Schau (`UI/TitleShow`):** leiht die Spielerkamera wie die Finale-Szene, findet den Boden per Raycast gegen den
+  Planeten (wartet bis zu 3 s auf das Gelände, der Titel blendet erst danach auf) und bewegt Aliens, Strahl,
+  Erzbrocken, Drohne und Kamera aus der ungebremsten Zeit, ohne Allokationen pro Frame. Sie baut nichts ab und bucht
+  nichts; „oben“ ist überall die Richtung vom Planetenzentrum weg.
+- **Zurück zum Titel:** `ExpeditionCrew.LeaveToTitle` (Pausemenü, Abspann) sichert in den Autosave des Platzes, beendet
+  die Sitzung und lädt die Planetenszene mit Titel neu. Der Titel steht dadurch immer auf einer unberührten Welt.
+- **Lobby:** `LobbyRoom` aktiviert an der Startkonsole nur die Wahl, die zum Platz passt (leer: neu, belegt: laden).
+
+## Spielbare Charaktere und Pixelgesicht (Stand 19.12.2026, Spielstand v26 unverändert)
+
+Entscheidung #261. Rein kosmetisch: Keine Figur spielt sich anders, nichts davon berührt Abbau, Buchhaltung oder Weltstand.
+
+- **Modelle (`Tools/Blender/charaktere`):** `char_specs.py` (Maße je Figur), `char_kit.py` (Formen, Materialplätze, Export),
+  `char_anims.py` (19 Clips, Bewegungsstil je Figur), `build_characters.py` (Bau, Renders, `--compare`, `--clipcheck`). Ein gemeinsames Skelett
+  (25 Knochen, Sockel `ToolSocket`, `HelmetSocket`, `BackpackSocket`), je Figur ein Skinned Mesh mit LOD0–2 und den
+  Materialplätzen `PH_finish` (Vertexfarben, Field Finish), `PH_glow_lamp`, `PH_visor`, `PH_pack`, `PH_glass`. UV0 trägt
+  Visierkoordinaten bzw. Rucksackcodes (Brocken: y = 0, x = Index; Anzeige: y = 1, x = Segment).
+- **Import (`Editor/CharacterModelImport`, `Editor/CharacterAssetBuilder`):** Generic-Rig, Clips mit Loop-Angaben aus
+  `Tools/Blender/charaktere/manifest/*.json`, LODGroup. Der Builder legt `MAT_CharacterVisor` (`SH_PixelFace`),
+  `MAT_CharacterPack`, `MAT_CharacterGlass`, den Controller `AC_PlayerCharacter` (Basis: 2D-Bewegung, Sprung/Fall/Landung,
+  Jubel, über `Mode` Schwimmen und Fahren; Oberkörper mit Maske: Halten, Bohren, Gesten inkl. Winken) mit Override je Figur, die Prefabs `PF_PlayerCharacter_<Name>` und
+  `PF_CharacterPreview`, die `CharacterDefinition`-Assets und den `CharacterCatalog` an; die `ModelLibrary` verweist darauf.
+- **Laufzeit (`Characters/`):** `PixelFace` (16 × 10, Format `F1.16.10.<Palette>.<160 Hex-Ziffern>`, höchstens 15 Farben,
+  vollständig geprüft beim Lesen), `FaceTemplates` (zwölf Vorlagen, Standardgesichter der vier Figuren), `CharacterLook`
+  (`L1|Figur|Gesicht`), `CharacterProfile` (Aussehen + acht Gesichter, atomar mit `.bak`, defekte Einträge fallen einzeln
+  weg), `PackDisplay` (Füllstand und Brockenfarben nach größtem Rest), `CharacterRig` (Gesichtstextur Point/ohne Mips über
+  MaterialPropertyBlock, nur bei Änderung neu geschrieben; Werkzeug am `ToolSocket` aus `FieldEquipment.HandModel`;
+  Animator-Parameter aus beobachteten Posen; glättet 10-Hz-Posen), `CharacterAvatar` (Wurzel = Kapselmitte, Figur darunter,
+  Tausch nur des Kinds), `CharacterPreview` (Bühne bei y = 6500, eigene Kamera nur bei geöffnetem Bildschirm).
+- **Netz:** Paket `look` (Gast → Host: eigenes Aussehen; Host → alle: Platz + Aussehen), nur beim Beitritt und bei
+  „Übernehmen“, höchstens alle 0,25 s je Mitglied angenommen. Der Host prüft mit `CharacterLook.TryDecode` und ordnet das
+  Aussehen dem Platz des Absenders zu, ein Gast kann also nur sein eigenes ändern. Beim Verlassen fällt der Platz auf das
+  Standardaussehen zurück. Posen tragen `act` (Bits 0–3: Werkzeug in der Hand, arbeitet, schwimmt, fährt; Bits 4–5 die
+  letzte Geste Interact/Deliver/Wave, Bits 6–8 ein Zähler, der bei jeder neuen Geste weiterspringt; der Empfänger spielt
+  sie, wenn sich der Zähler ändert, der erste gesehene Wert gleicht nur ab), `MinerSnapshot.act` nur im Netz;
+  Werkzeug und Rucksackfüllung kommen aus dem bestehenden Zustand. Der Lobbyraum hängt das Aussehen alle 2 s an Pose bzw.
+  Liste.
+- **UI (`UI/CharacterScreen`, `FieldMenu.Character`):** aus dem Titel und dem Inventar-Reiter erreichbar;
+  `EarthMining.OpenMenu` merkt sich die Rückkehr (Titel, Inventar). Bearbeitet wird ein Entwurf; erst „Übernehmen“ schreibt
+  das Profil und löst `CharacterProfile.LookChanged` aus (Crew, Inventarvorschau).
+- **Eigene Figur:** Der lokale Spieler bleibt in der Ego-Sicht ohne eigenen Körper (Werkzeug wie bisher über
+  `FieldEquipment`); andere sehen die ganze Figur. Titel-Schau, Lobby, Crew-Avatare und Inventarvorschau nutzen die Figuren;
+  ohne gebauten Katalog fällt alles auf das alte Alien zurück.
+
 ## Koop mit bis zu vier Spielern, Steam und Lobby (Stand 11.12.2026, Spielstand v23)
 
 Entscheidungen #220–#230. Host-autoritativ wie bisher: Gäste senden nur Absichten, der Host prüft sie mit denselben

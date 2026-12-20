@@ -42,6 +42,8 @@ namespace PlanetHarvest.UI
         private Image bar;
         private TextMeshProUGUI info;
         public SettingsPanel Settings { get; private set; }
+        /// <summary>Choice of the miner and the pixel face editor (title screen, inventory tab).</summary>
+        public CharacterScreen Character { get; private set; }
         public EndingScreen Ending { get; private set; }
         /// <summary>Full-screen canvas root (tests and screenshots).</summary>
         public RectTransform CanvasRoot { get; private set; }
@@ -306,6 +308,8 @@ namespace PlanetHarvest.UI
             SurveyMarker.Initialize(mining, root, compass, CompassHalfWidth);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
+            Character = gameObject.AddComponent<CharacterScreen>();
+            Character.Initialize(mining, screen);
             Ending = gameObject.AddComponent<EndingScreen>();
             Ending.Initialize(mining, screen, font);
             menus = gameObject.AddComponent<GameMenus>();

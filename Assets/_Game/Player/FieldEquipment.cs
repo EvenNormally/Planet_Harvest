@@ -74,6 +74,13 @@ namespace PlanetHarvest.Player
             (GameModel.AlienSingularityLauncher, 1f, new[] { "Ring" }),
         };
 
+        /// <summary>Hand model and its first-person scale for a tool (remote avatars hold the same model, Characters/CharacterRig).</summary>
+        public static (GameModel model, float scale) HandModel(MiningTool tool)
+        {
+            int i = Mathf.Clamp((int)tool, 0, ToolModels.Length - 1);
+            return (ToolModels[i].model, ToolModels[i].scale);
+        }
+
         private GameObject scanner, dynamite;
         private float scannerUntil;
         private Material finish;
@@ -344,9 +351,14 @@ namespace PlanetHarvest.Player
         /// <summary>A cut actually happened: hand swing plus the tool's work motion. Rejected uses never call this.</summary>
         public void Strike()
         {
+            lastStrike = Time.time;
             Swing();
             rigs[(int)Tools.Active]?.Strike();
         }
+
+        private float lastStrike = -10;
+        /// <summary>A cut happened a moment ago (other players see this miner work, Characters/CharacterRig).</summary>
+        public bool Working => Time.time - lastStrike < .45f;
 
         /// <summary>Hand swing only (throwing dynamite): the held tool's work motion stays at rest.</summary>
         public void Swing() => swing = 0.28f;

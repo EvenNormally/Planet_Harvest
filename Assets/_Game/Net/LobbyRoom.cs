@@ -39,6 +39,8 @@ namespace PlanetHarvest.Net
             public Vector3 Position;
             public Quaternion Rotation = Quaternion.identity;
             public bool Posed;
+            public string Look;
+            public Characters.CharacterAvatar Figure;
             public Transform Avatar;
             public TextMeshPro Tag;
         }
@@ -50,7 +52,9 @@ namespace PlanetHarvest.Net
         private Material finish, suit;
         private Transform hologram, console, view;
         private TextMeshPro consoleSign;
-        private float nextSend, nextHud;
+        private float nextSend, nextHud, nextLook;
+        /// <summary>Looks ride along with poses and rosters this often (seconds), not with every packet.</summary>
+        public const float LookInterval = 2;
         private int self = -1;
         private bool online;
 
@@ -189,6 +193,7 @@ namespace PlanetHarvest.Net
                 if (remote == null) return;
                 remote.Id = Clip(packet.id);
                 remote.Name = Clip(packet.name);
+                TakeLook(remote, packet.look);
                 if (Sane(packet.position, packet.rotation))
                 {
                     remote.Position = packet.position;
@@ -218,6 +223,7 @@ namespace PlanetHarvest.Net
                 if (remote == null) remotes.Add(remote = new Remote { Peer = entry.peer });
                 remote.Id = Clip(entry.id);
                 remote.Name = Clip(entry.name);
+                TakeLook(remote, entry.look);
                 if (Sane(entry.position, entry.rotation))
                 {
                     remote.Position = entry.position;
@@ -227,6 +233,15 @@ namespace PlanetHarvest.Net
             }
             for (int i = remotes.Count - 1; i >= 0; i--)
                 if (!scratchPeers.Contains(remotes[i].Peer)) OnPeerClosed(remotes[i].Peer);
+        }
+
+        /// <summary>A look from the wire: validated, applied only when it changed.</summary>
+        private static void TakeLook(Remote remote, string text)
+        {
+            if (string.IsNullOrEmpty(text) || text == remote.Look) return;
+            if (!Characters.CharacterLook.TryDecode(text, out var look)) return;
+            remote.Look = text;
+            if (remote.Figure) remote.Figure.Apply(look);
         }
 
         private bool Sane(Vector3 position, Quaternion rotation) =>
@@ -250,6 +265,8 @@ namespace PlanetHarvest.Net
                 if (now >= nextSend)
                 {
                     nextSend = now + SendInterval;
+                    sendLook = now >= nextLook;
+                    if (sendLook) nextLook = now + LookInterval;
                     if (CrewSession.Hosting) SendRoster();
                     else SendPose();
                 }
@@ -263,11 +280,21 @@ namespace PlanetHarvest.Net
                 if (!remote.Posed) continue;
                 if (!remote.Avatar)
                 {
-                    remote.Avatar = CrewAvatar.Create("Alien · Lobby", models, suit);
+                    Characters.CharacterLook.TryDecode(remote.Look, out var look);
+                    remote.Figure = Characters.CharacterAvatar.Create("Lobby · " + remote.Name, models, look, suit);
+                    remote.Avatar = remote.Figure.transform;
                     remote.Avatar.SetPositionAndRotation(remote.Position, remote.Rotation);
                     remote.Tag = CrewNameTag.Create(remote.Avatar, 1.55f);
+                    // who walks in waves once
+                    if (remote.Figure.Rig) remote.Figure.Rig.Play(Characters.Gesture.Wave);
                 }
-                remote.Avatar.SetPositionAndRotation(Vector3.Lerp(remote.Avatar.position, remote.Position, blend),
+                if (remote.Figure && remote.Figure.Rig)
+                {
+                    // the character rig smooths the 10 Hz poses itself and animates walking from them
+                    remote.Avatar.SetPositionAndRotation(remote.Position, remote.Rotation);
+                    remote.Figure.Rig.Observe(remote.Position, remote.Rotation, now);
+                }
+                else remote.Avatar.SetPositionAndRotation(Vector3.Lerp(remote.Avatar.position, remote.Position, blend),
                     Quaternion.Slerp(remote.Avatar.rotation, remote.Rotation, blend));
             }
             if (now >= nextHud) RefreshHud(now);
@@ -287,9 +314,12 @@ namespace PlanetHarvest.Net
             CrewSession.Transport.Send(CrewPeers.HostPeer, JsonUtility.ToJson(new LobbyPacket
             {
                 kind = CrewSession.PoseKind, version = ExpeditionSnapshot.CurrentVersion, id = CrewIdentity.Id, name = CrewIdentity.Name,
-                position = player.transform.position, rotation = player.transform.rotation
+                position = player.transform.position, rotation = player.transform.rotation,
+                look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null
             }));
         }
+
+        private bool sendLook;
 
         private void SendRoster()
         {
@@ -301,14 +331,16 @@ namespace PlanetHarvest.Net
             players[0] = new LobbyPlayer
             {
                 peer = CrewPeers.HostPeer, id = CrewIdentity.Id, name = CrewIdentity.Name,
-                position = player ? player.transform.position : transform.position, rotation = player ? player.transform.rotation : transform.rotation
+                position = player ? player.transform.position : transform.position, rotation = player ? player.transform.rotation : transform.rotation,
+                look = sendLook ? Characters.CharacterProfile.Current.Look.Encode() : null
             };
             int index = 1;
             foreach (var remote in remotes)
                 if (remote.Posed)
                     players[index++] = new LobbyPlayer
                     {
-                        peer = remote.Peer, id = remote.Id, name = remote.Name, position = remote.Position, rotation = remote.Rotation
+                        peer = remote.Peer, id = remote.Id, name = remote.Name, position = remote.Position, rotation = remote.Rotation,
+                        look = sendLook ? remote.Look : null
                     };
             var packet = new LobbyPacket { kind = CrewSession.RosterKind, players = players };
             foreach (var remote in remotes)
@@ -351,10 +383,14 @@ namespace PlanetHarvest.Net
 
             startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 300), UiKit.Navy);
             startHeading = UiKit.Label(startDialog, font, 20, 22, 380, 40, 24, UiKit.Paper, true, TextAlignmentOptions.Center);
+            // The slot was chosen on the title screen: an empty slot starts new, a used one continues (never overwritten).
+            bool used = Core.SaveSlots.HasSave(Core.SaveSlots.Folder, Core.SaveSlots.Active);
             var fresh = UiKit.Button(startDialog, font, 60, 84, 300, 48, () => CrewSession.StartGame(false));
             fresh.label.text = Localization.Text("lobby.new");
+            fresh.button.interactable = !used;
             var load = UiKit.Button(startDialog, font, 60, 144, 300, 48, () => CrewSession.StartGame(true));
             load.label.text = Localization.Text("lobby.load");
+            load.button.interactable = used;
             var back = UiKit.Button(startDialog, font, 60, 214, 300, 48, () => OpenStart(false));
             back.label.text = Localization.Text("lobby.back");
             startDialog.gameObject.SetActive(false);
@@ -373,7 +409,7 @@ namespace PlanetHarvest.Net
             {
                 language = Localization.Revision;
                 heading.text = Localization.Text("lobby.title");
-                startHeading.text = Localization.Text("lobby.startTitle");
+                startHeading.text = Localization.Format("title.slotName", Core.SaveSlots.Active + 1) + " · " + Localization.Text("lobby.startTitle");
                 consoleSign.text = Localization.Text("lobby.console");
             }
             if (!online) status.text = Localization.Text("lobby.offline");

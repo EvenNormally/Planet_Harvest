@@ -8,20 +8,24 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Title screen over the live planet and the Esc pause menu (resume, save, load, settings, title, quit) with the
-    /// crew section (host, join by address, disconnect; moved here from the old inventory, function unchanged).
+    /// The Esc pause menu (resume, save, load, settings, save and return to the title, quit) with the crew section
+    /// (host, join by address, disconnect); it also creates the start screen (<see cref="TitleScreen"/>).
     /// Solo games freeze while either is open; a connected crew keeps running (see EarthMining.FreezesTime).
     /// </summary>
     public sealed class GameMenus : MonoBehaviour
     {
         private EarthMining mining;
         private TMP_FontAsset font;
-        private RectTransform pause, title;
-        private TextMeshProUGUI pauseStatus, titleStatus, tagline, pauseTitle;
+        private RectTransform pause;
+        private TextMeshProUGUI pauseStatus, pauseTitle;
+        private bool leaveUnsaved;
+
+        /// <summary>The start screen (title, save slots).</summary>
+        public TitleScreen Title { get; private set; }
         private readonly System.Collections.Generic.List<(TextMeshProUGUI label, string key)> captions =
             new System.Collections.Generic.List<(TextMeshProUGUI, string)>();
         private int language = -1;
-        private Button pauseFirst, titleFirst;
+        private Button pauseFirst;
         private TMP_InputField address;
         private TextMeshProUGUI crewStatus, crewButton, crewHeading, crewHint;
         private float nextCrewRefresh;
@@ -34,40 +38,14 @@ namespace PlanetHarvest.UI
         {
             mining = owner;
             font = typeface;
-            title = BuildTitle(screen);
+            Title = gameObject.AddComponent<TitleScreen>();
+            Title.Initialize(mining, screen);
             pause = BuildPause(screen);
             if (GameBoot.ShowTitle)
             {
                 GameBoot.ShowTitle = false;
                 mining.OpenMenu(FieldMenu.Title);
             }
-        }
-
-        private RectTransform BuildTitle(RectTransform screen)
-        {
-            var veil = Fullscreen(screen, "Titelbild", new Color32(20, 16, 52, 120));
-            var card = UiKit.Panel(veil, "Titelkarte", new Vector2(500, 508), UiKit.Navy);
-            UiKit.Round(card.GetComponent<Image>(), 32);
-            card.gameObject.AddComponent<FitToScreen>();
-            var logo = UiKit.Label(card, font, 0, 26, 500, 60, 46, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
-            logo.text = Localization.Text("hud.brand");
-            tagline = UiKit.Label(card, font, 20, 86, 460, 26, 15, UiKit.Mint, TextRole.Body, false, TextAlignmentOptions.Center);
-            titleFirst = MenuButton(card, 128, "title.start", () => mining.CloseMenu(), 380);
-            MenuButton(card, 180, "title.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 380);
-            MenuButton(card, 232, "title.multiplayer", StartMultiplayer, 380);
-            MenuButton(card, 284, "title.settings", () => mining.OpenMenu(FieldMenu.Settings), 380);
-            MenuButton(card, 336, "title.quit", Application.Quit, 380);
-            titleStatus = UiKit.Label(card, font, 24, 392, 452, 96, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
-            veil.gameObject.SetActive(false);
-            return veil;
-        }
-
-        /// <summary>Title "Multiplayer": a Steam lobby with this player as host (the lobby room loads once it exists).</summary>
-        private void StartMultiplayer()
-        {
-            if (Net.CrewSession.Current != Net.CrewSession.Phase.None) return;
-            titleStatus.text = Localization.Text(Net.CrewSession.HostSteam() ? "lobby.creating" : "lobby.noSteam");
-            Net.CrewSession.TakeNotice();
         }
 
         private RectTransform BuildPause(RectTransform screen)
@@ -81,12 +59,23 @@ namespace PlanetHarvest.UI
             MenuButton(card, 126, "pause.save", () => { mining.Crew.Save(); pauseStatus.text = mining.Crew.LastFailed || mining.Crew.IsGuest ? mining.Crew.Status : Localization.Text("msg.saved"); }, 360);
             MenuButton(card, 176, "pause.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 360);
             MenuButton(card, 226, "pause.settings", () => mining.OpenMenu(FieldMenu.Settings), 360);
-            MenuButton(card, 276, "pause.title2", () => mining.OpenMenu(FieldMenu.Title), 360);
+            MenuButton(card, 276, "pause.title2", LeaveToTitle, 360);
             MenuButton(card, 326, "pause.quit", Application.Quit, 360);
             pauseStatus = UiKit.Label(card, font, 30, 378, 400, 40, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
             BuildCrew(card);
             veil.gameObject.SetActive(false);
             return veil;
+        }
+
+        /// <summary>
+        /// "Save and title screen": the game is saved to the slot's autosave and the planet loads again with the title.
+        /// When saving fails the menu says so and a second press leaves anyway.
+        /// </summary>
+        private void LeaveToTitle()
+        {
+            if (mining.Crew.LeaveToTitle(leaveUnsaved)) return;
+            leaveUnsaved = true;
+            pauseStatus.text = mining.Crew.Status + "\n" + Localization.Text("pause.titleUnsaved");
         }
 
         /// <summary>Crew section of the pause card: status, address, join, host/disconnect, save hint.</summary>
@@ -159,8 +148,6 @@ namespace PlanetHarvest.UI
             if (language == Localization.Revision) return;
             language = Localization.Revision;
             foreach (var (label, key) in captions) label.text = Localization.Text(key);
-            tagline.text = Localization.Text("title.tagline");
-            titleStatus.text = UiText.Keys(Localization.Text("title.controls"));
             pauseTitle.text = Localization.Text("pause.title");
             crewHeading.text = Localization.Text("pause.crewTitle");
             crewHint.text = UiText.Keys(Localization.Text("inv.saveHint"));
@@ -169,12 +156,6 @@ namespace PlanetHarvest.UI
         private void LateUpdate()
         {
             Translate();
-            // Session messages (failed lobby, closed connection) show on the title card.
-            if (mining && mining.Menu == FieldMenu.Title)
-            {
-                string notice = Net.CrewSession.TakeNotice();
-                if (notice != null) titleStatus.text = notice;
-            }
             if (mining && mining.Menu == FieldMenu.Pause && Time.unscaledTime >= nextCrewRefresh && mining.Crew)
             {
                 nextCrewRefresh = Time.unscaledTime + .2f;
@@ -187,13 +168,12 @@ namespace PlanetHarvest.UI
             if (!mining || mining.Menu == shown) return;
             shown = mining.Menu;
             pause.gameObject.SetActive(shown == FieldMenu.Pause);
-            title.gameObject.SetActive(shown == FieldMenu.Title);
             if (shown == FieldMenu.Pause)
             {
+                leaveUnsaved = false;
                 pauseStatus.text = Localization.Text(mining.Crew != null && mining.Crew.Paired ? "pause.crew" : "pause.solo");
                 EventSystem.current?.SetSelectedGameObject(pauseFirst.gameObject);
             }
-            if (shown == FieldMenu.Title) EventSystem.current?.SetSelectedGameObject(titleFirst.gameObject);
         }
     }
 }
