@@ -1,0 +1,114 @@
+{
+ "name": "CH_Player_Green",
+ "fbx": "Assets/_Game/Art/Models/Characters/CH_Player_Green.fbx",
+ "blend": "blend/CH_Player_Green.blend",
+ "triangles": {
+  "LOD0": 11800,
+  "LOD1": 4000,
+  "LOD2": 1399
+ },
+ "faceRect": [
+  0.0914,
+  0.12,
+  0.9086,
+  0.92
+ ],
+ "fps": 24,
+ "clips": [
+  {
+   "name": "Idle",
+   "frames": 240,
+   "loop": true
+  },
+  {
+   "name": "Walk",
+   "frames": 18,
+   "loop": true
+  },
+  {
+   "name": "Run",
+   "frames": 14,
+   "loop": true
+  },
+  {
+   "name": "WalkBack",
+   "frames": 20,
+   "loop": true
+  },
+  {
+   "name": "StrafeLeft",
+   "frames": 20,
+   "loop": true
+  },
+  {
+   "name": "StrafeRight",
+   "frames": 20,
+   "loop": true
+  },
+  {
+   "name": "JumpUp",
+   "frames": 10,
+   "loop": false
+  },
+  {
+   "name": "Fall",
+   "frames": 24,
+   "loop": true
+  },
+  {
+   "name": "Land",
+   "frames": 12,
+   "loop": false
+  },
+  {
+   "name": "Cheer",
+   "frames": 24,
+   "loop": true
+  },
+  {
+   "name": "Hold",
+   "frames": 48,
+   "loop": true
+  },
+  {
+   "name": "Drill",
+   "frames": 12,
+   "loop": true
+  },
+  {
+   "name": "Switch",
+   "frames": 16,
+   "loop": false
+  },
+  {
+   "name": "Interact",
+   "frames": 16,
+   "loop": false
+  },
+  {
+   "name": "Deliver",
+   "frames": 24,
+   "loop": false
+  },
+  {
+   "name": "Swim",
+   "frames": 30,
+   "loop": true
+  },
+  {
+   "name": "SwimTread",
+   "frames": 40,
+   "loop": true
+  },
+  {
+   "name": "Ride",
+   "frames": 48,
+   "loop": true
+  },
+  {
+   "name": "Wave",
+   "frames": 40,
+   "loop": false
+  }
+ ]
+}

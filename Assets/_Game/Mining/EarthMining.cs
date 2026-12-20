@@ -793,17 +793,38 @@ namespace PlanetHarvest.Mining
             if (landscape) Destroy(landscape.gameObject);
         }
 
-        public void CloseMenu() => SetMenu(FieldMenu.Closed);
+        /// <summary>
+        /// Closes the open menu. Settings and the character screen go back to where they were opened from (title screen,
+        /// inventory), otherwise into the game.
+        /// </summary>
+        public void CloseMenu() => SetMenu(IsSubMenu(Menu) ? menuReturn : FieldMenu.Closed);
 
-        /// <summary>Opens a menu from UI buttons (pause, title, settings).</summary>
-        public void OpenMenu(FieldMenu menu) => SetMenu(menu);
+        /// <summary>Opens a menu from UI buttons (pause, title, settings, character).</summary>
+        public void OpenMenu(FieldMenu menu)
+        {
+            // the return target first: SetMenu decides from it whether time stands still
+            if (IsSubMenu(menu) && !IsSubMenu(Menu))
+                menuReturn = Menu == FieldMenu.Title || (Menu == FieldMenu.Inventory && menu == FieldMenu.Character) ? Menu : FieldMenu.Closed;
+            SetMenu(menu);
+        }
+
+        private static bool IsSubMenu(FieldMenu menu) => menu == FieldMenu.Settings || menu == FieldMenu.Character;
+
+        /// <summary>Where settings or the character screen return to (Closed: into the game).</summary>
+        private FieldMenu menuReturn;
+        private bool FromTitle => IsSubMenu(Menu) && menuReturn == FieldMenu.Title;
+
+        /// <summary>The title screen is up (also behind its settings or character screen): the world rests, the camera shows the title scene.</summary>
+        public bool TitleOpen => Menu == FieldMenu.Title || FromTitle;
 
         /// <summary>Solo games freeze while pause or title is open; a connected crew keeps running (design ch. 11).</summary>
         public bool FreezesTime(FieldMenu menu) =>
-            (menu == FieldMenu.Pause || menu == FieldMenu.Title) && (Crew == null || !Crew.Paired);
+            (menu == FieldMenu.Pause || menu == FieldMenu.Title || (IsSubMenu(menu) && menuReturn == FieldMenu.Title)) &&
+            (Crew == null || !Crew.Paired);
 
         private void SetMenu(FieldMenu menu)
         {
+            if (!IsSubMenu(menu)) menuReturn = FieldMenu.Closed;
             Menu = menu;
             Time.timeScale = FreezesTime(menu) ? 0 : 1;
             player.SetMenuOpen(menu != FieldMenu.Closed);
@@ -1117,6 +1138,9 @@ namespace PlanetHarvest.Mining
             return -1;
         }
 
+        /// <summary>The local player is swimming (shown to the crew as the swim animation).</summary>
+        public bool Swimming => player && player.IsSwimming;
+
         /// <summary>Seconds E must be held at the intake: quick for a few m³, under 1.6 s for a full backpack.</summary>
         public float UnloadSeconds => .35f + 1.2f * Mathf.Clamp01(Inventory.Capacity > 0 ? (float)Inventory.Amount / Inventory.Capacity : 0);
 
@@ -1136,6 +1160,7 @@ namespace PlanetHarvest.Mining
             unloadDone = true;
             if (Crew.IsGuest) { Crew.Request("unload", 0); Notify(UI.Localization.Text("unload.sent")); }
             else Notify(UnloadAt(Inventory));
+            Crew.ShowGesture(Characters.Gesture.Deliver);
         }
 
         private void ResetUnload()
@@ -2581,7 +2606,7 @@ namespace PlanetHarvest.Mining
             if (Time.time < nextStuckCheck) return;
             nextStuckCheck = Time.time + Player.StuckRule.CheckSeconds;
             if (!player || !planet || planet.Data == null || Location != Station.CrewLocation.Planet || Riding != null ||
-                lift != null || player.Seated || player.Flying || Menu == FieldMenu.Cutscene || Menu == FieldMenu.Title)
+                lift != null || player.Seated || player.Flying || Menu == FieldMenu.Cutscene || TitleOpen)
             {
                 buriedChecks = 0;
                 return;
@@ -2653,7 +2678,7 @@ namespace PlanetHarvest.Mining
             FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
             float scale = FreezesTime(Menu) ? 0 : 1;
-            if (Time.timeScale != scale && (Menu == FieldMenu.Pause || Menu == FieldMenu.Title)) Time.timeScale = scale;
+            if (Time.timeScale != scale && (Menu == FieldMenu.Pause || TitleOpen)) Time.timeScale = scale;
             for (int i = 0; i < scanPings.Length; i++)
                 if (scanPings[i]) scanPings[i].gameObject.SetActive(i < scanPingCount && Time.time < scanPingUntil);
             StepResidueSearch();
@@ -2683,7 +2708,8 @@ namespace PlanetHarvest.Mining
             }
             if (keys?.f10Key.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Settings))
             {
-                SetMenu(Menu == FieldMenu.Settings ? FieldMenu.Closed : FieldMenu.Settings);
+                if (Menu == FieldMenu.Settings) CloseMenu();
+                else SetMenu(FieldMenu.Settings);
                 return;
             }
             bool pausePressed = keys?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true;
@@ -2715,6 +2741,8 @@ namespace PlanetHarvest.Mining
                 SetMenu(FieldMenu.Pause);
                 return;
             }
+            // The title screen handles its own keys (Esc/B step back a page, UI/TitleScreen); nothing here starts the game.
+            if (Menu == FieldMenu.Title) return;
             if (Menu == FieldMenu.Build)
             {
                 // Build panel: V/R3 (the panel key), RMB, Esc/Start, B and I close it; Tab, arrows and the d-pad move
@@ -2869,6 +2897,7 @@ namespace PlanetHarvest.Mining
             AimedCapsule = AimCapsule();
             if (AimedCapsule >= 0 && player.InteractPressed)
             {
+                Crew.ShowGesture(Characters.Gesture.Interact);
                 TakeCapsule(AimedCapsule);
                 Equipment.Select(Equipment.Slot, Inventory);
                 return;
@@ -3007,13 +3036,13 @@ namespace PlanetHarvest.Mining
             {
                 if (hit.distance > InteractReach) return;
                 AtTerminal = true;
-                if (player.InteractPressed) SetMenu(FieldMenu.Shipping);
+                if (player.InteractPressed) { Crew.ShowGesture(Characters.Gesture.Interact); SetMenu(FieldMenu.Shipping); }
                 return;
             }
             if (hit.collider.TryGetComponent(out Station.UpgradeBank bank))
             {
                 AtWorkshop = bank == Hub.Bank && hit.distance <= InteractReach;
-                if (AtWorkshop && player.InteractPressed) SetMenu(FieldMenu.Workshop);
+                if (AtWorkshop && player.InteractPressed) { Crew.ShowGesture(Characters.Gesture.Interact); SetMenu(FieldMenu.Workshop); }
                 return;
             }
             // Model colliders (hall walls, console) are children of the building root that carries the marker.
@@ -3025,6 +3054,7 @@ namespace PlanetHarvest.Mining
                 Buildings.Aim(building.Id);
                 if (player.InteractPressed)
                 {
+                    Crew.ShowGesture(Characters.Gesture.Interact);
                     Buildings.Use(building.Id);
                     Equipment.Select(Equipment.Slot, Inventory);
                 }

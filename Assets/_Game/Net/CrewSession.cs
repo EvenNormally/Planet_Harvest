@@ -17,6 +17,8 @@ namespace PlanetHarvest.Net
         public Vector3 position;
         public Quaternion rotation;
         public LobbyPlayer[] players;
+        /// <summary>Pose: the sender's character look (Characters.CharacterLook), only every <c>LobbyRoom.LookInterval</c>.</summary>
+        public string look;
     }
 
     [Serializable]
@@ -26,6 +28,8 @@ namespace PlanetHarvest.Net
         public string id, name;
         public Vector3 position;
         public Quaternion rotation;
+        /// <summary>Character look, only in every <c>LobbyRoom.LookInterval</c>-th roster; empty = unchanged.</summary>
+        public string look;
     }
 
     /// <summary>

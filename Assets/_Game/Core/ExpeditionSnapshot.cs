@@ -49,6 +49,8 @@ namespace PlanetHarvest.Core
         public string id, name;
         /// <summary>Network states only: the member is connected right now (saves write it, loading ignores it).</summary>
         public bool online;
+        /// <summary>Network states only: what the member's hands show (holding a tool, working; loading ignores it).</summary>
+        public int act;
 
         public static MinerSnapshot Capture(HarvestInventory pack, MiningTools tools, ToolUpgrades upgrades,
             Vector3 position, Quaternion rotation, DrillProfile profile)

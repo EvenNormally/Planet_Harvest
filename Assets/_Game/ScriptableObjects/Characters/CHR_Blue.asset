@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8554e246117454d1faa4bccf9de338c0, type: 3}
+  m_Name: CHR_Blue
+  m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Characters.CharacterDefinition
+  key: blue
+  prefab: {fileID: 9090950359630009941, guid: 3c9d091c6e76c48fca6fedf26587e0c8, type: 3}
+  suit: {r: 0.49019608, g: 0.6509804, b: 0.8235294, a: 1}
+  faceRect: {x: 0.0745, y: 0.12, z: 0.9255, w: 0.92}

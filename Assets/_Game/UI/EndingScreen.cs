@@ -36,7 +36,7 @@ namespace PlanetHarvest.UI
             crawl.gameObject.AddComponent<RectMask2D>();
             credits = UiKit.Label(crawl, font, 0, 120, 700, 240, 16, UiKit.Muted, false, TextAlignmentOptions.Top);
             first = Choice(50, 520, () => mining.CloseMenu(), out keepMining);
-            Choice(390, 520, () => mining.OpenMenu(FieldMenu.Title), out toTitle);
+            Choice(390, 520, () => mining.Crew.LeaveToTitle(true), out toTitle);
             hint = UiKit.Label(panel, font, 30, 572, 700, 26, 14, UiKit.Muted, false, TextAlignmentOptions.Center);
             panel.gameObject.SetActive(false);
         }

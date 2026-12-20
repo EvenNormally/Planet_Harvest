@@ -53,6 +53,8 @@ namespace PlanetHarvest.Core
         public global::PlanetHarvest.Drones.DroneView[] drones;
         /// <summary>Running number of the drone list; 0 = no drone list in this packet (unchanged).</summary>
         public int droneFrame;
+        /// <summary>"pose": what the sender's hands show (<see cref="ExpeditionCrew.ActHolding"/> | <see cref="ExpeditionCrew.ActWorking"/>).</summary>
+        public int act;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -266,9 +268,9 @@ namespace PlanetHarvest.Core
             statusArgument = null;
             statusReason = LoadErrorText.KeyFor(error, context);
         }
-        private string SaveDirectory => Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath;
-        public string SavePath => Path.Combine(SaveDirectory, "expedition-v1.json.gz");
-        private string AutoPath => Path.Combine(SaveDirectory, "expedition-crew-auto.json.gz");
+        /// <summary>Manual save and autosave of the active slot (<see cref="SaveSlots"/>; slot 0 = the files before slots).</summary>
+        public string SavePath => SaveSlots.SavePath(SaveSlots.Folder, SaveSlots.Active);
+        private string AutoPath => SaveSlots.AutoPath(SaveSlots.Folder, SaveSlots.Active);
 
         internal void Initialize(EarthMining mining)
         {
@@ -303,6 +305,7 @@ namespace PlanetHarvest.Core
 
         private void Start()
         {
+            Characters.CharacterProfile.LookChanged += OnLookChanged;
             var session = CrewSession.Adopt();
             if (session != null)
             {
@@ -364,6 +367,25 @@ namespace PlanetHarvest.Core
         {
             if (!IsGuest) SaveAutomatically();
             StopSession();
+        }
+
+        /// <summary>
+        /// Pause menu and ending screen "title screen": a solo or host game is saved to the slot's autosave, any session
+        /// ends, and the planet scene loads again with the title (the title always stands on an untouched world).
+        /// Returns false and stays when the save failed, unless <paramref name="evenUnsaved"/> (the player confirmed).
+        /// </summary>
+        public bool LeaveToTitle(bool evenUnsaved = false)
+        {
+            if (!IsGuest)
+            {
+                SaveAutomatically();
+                if (LastFailed && !evenUnsaved) return false;
+            }
+            StopSession();
+            Time.timeScale = 1;
+            GameBoot.ShowTitle = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(GameBoot.PlanetScene);
+            return true;
         }
 
         public void Host() => Host(Port);
@@ -544,6 +566,11 @@ namespace PlanetHarvest.Core
             member.Ready = false;
             member.Peer = -1;
             member.ResetActions();
+            // the next player on this seat brings its own look
+            member.Look = null;
+            member.Act = 0;
+            member.GestureSeen = -1;
+            if (member.Figure) member.Figure.Apply(Characters.CharacterLook.Default());
             if (member.Avatar) member.Avatar.gameObject.SetActive(false);
         }
 
@@ -642,6 +669,7 @@ namespace PlanetHarvest.Core
             host.id = CrewIdentity.Id;
             host.name = CrewIdentity.Name;
             host.online = true;
+            host.act = LocalAct();
             return new ExpeditionSnapshot
             {
                 sites = sitesChanged && miner.Sites != null ? miner.Sites.Capture() : Array.Empty<Planets.Placement.BuildSiteSnapshot>(),
@@ -698,6 +726,7 @@ namespace PlanetHarvest.Core
                 state.id = roster.IdOf(seat);
                 state.name = roster.NameOf(seat);
                 state.online = member.Ready;
+                state.act = member.Act;
                 list[index++] = state;
             }
             return list;
@@ -873,6 +902,7 @@ namespace PlanetHarvest.Core
                 }
                 ApplyMember(member, shown, full);
                 member.Ready = seat == CrewRoster.HostSeat || shown.online;
+                member.Act = shown.act & ActMask;
             }
         }
 
@@ -931,6 +961,9 @@ namespace PlanetHarvest.Core
         private void SaveAutomatically()
         {
             if (AutosaveBlockedByTests || TestGround.Active) return;
+            // Under the title screen stands an untouched world, not the slot's expedition: saving it (a Steam invite
+            // accepted on the title) would put an empty state in front of the player's save.
+            if (miner && miner.TitleOpen) return;
             Save(string.IsNullOrEmpty(AutosavePathOverride) ? AutoPath : AutosavePathOverride);
         }
 
@@ -947,7 +980,7 @@ namespace PlanetHarvest.Core
             bool handshake = IsGuest ? link.PeerCount > 0 && !ready : pendingPeers.Count > 0;
             bool blocked = AutosavePolicy.Blocked(IsGuest, miner.Elevator.PlatformAlarm,
                 miner.Finale && miner.Finale.Playing,
-                miner.Menu == Mining.FieldMenu.Title || miner.Menu == Mining.FieldMenu.Cutscene || handshake,
+                miner.TitleOpen || miner.Menu == Mining.FieldMenu.Cutscene || handshake,
                 Mining.DynamiteCharge.ActiveCount > 0 || Mining.SingularityCharge.ActiveCount > 0);
             if (!Autosave.Tick(Time.deltaTime, blocked)) return;
             SaveAutomatically();
@@ -1375,7 +1408,7 @@ namespace PlanetHarvest.Core
         {
             kind = kind, epoch = epoch, position = miner.CrewPosition, rotation = miner.CrewRotation, profile = miner.Profile,
             location = (int)miner.Location,
-            forward = miner.View.transform.forward, eye = miner.View.transform.position, choice = choice
+            forward = miner.View.transform.forward, eye = miner.View.transform.position, choice = choice, act = LocalAct()
         };
 
         /// <summary>Guest → host.</summary>
@@ -1414,8 +1447,10 @@ namespace PlanetHarvest.Core
         private void Update()
         {
             var keys = Keyboard.current;
-            if (keys?.f5Key.wasPressedThisFrame == true) Save();
-            if (keys?.f9Key.wasPressedThisFrame == true) Load();
+            // No quick save or load on the title screen: the slot is chosen there first.
+            bool onTitle = miner && miner.TitleOpen;
+            if (!onTitle && keys?.f5Key.wasPressedThisFrame == true) Save();
+            if (!onTitle && keys?.f9Key.wasPressedThisFrame == true) Load();
             TickAutosave();
             if (sessionLost) LeaveSession();
             try
@@ -1534,7 +1569,8 @@ namespace PlanetHarvest.Core
             var member = MemberOfPeer(peer);
             if (member != null)
             {
-                if (packet.epoch == member.Epoch) HandleIntent(member, packet);
+                if (packet.kind == LookKind) ReceiveLook(member, packet.text);
+                else if (packet.epoch == member.Epoch) HandleIntent(member, packet);
                 return;
             }
             PendingPeer waiting = null;
@@ -1569,6 +1605,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             SendWorld(seated, Capture(true));
+            SendLooksTo(seated);
             SetStatus("crew.hostCrew", CrewCount);
             RefreshAvatars();
         }
@@ -1588,6 +1625,11 @@ namespace PlanetHarvest.Core
             if (packet.kind == "notice")
             {
                 if (ready && !string.IsNullOrEmpty(packet.world)) miner.Notify(NoticeText(packet.world, packet.text));
+                return;
+            }
+            if (packet.kind == LookKind)
+            {
+                ApplyLook(packet.seat, packet.text);
                 return;
             }
             if (packet.kind == "finale")
@@ -1651,6 +1693,7 @@ namespace PlanetHarvest.Core
                 ready = true;
                 Status = "crew.guestLinked";
                 RefreshAvatars();
+                SendOwnLook();
             }
         }
 
@@ -1667,6 +1710,7 @@ namespace PlanetHarvest.Core
             m.Rotation = p.rotation;
             m.Profile = p.profile;
             m.Location = (Station.CrewLocation)p.location;
+            m.Act = p.act & ActMask;
             ShowMember(m);
             if (p.kind == "pose") return;
             bool atBank = m.Location == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
@@ -2365,7 +2409,8 @@ namespace PlanetHarvest.Core
             if (!member.Avatar)
             {
                 if (!suit) suit = FieldProps.Finish();
-                var avatar = member.Avatar = CrewAvatar.Create("Alien · Crew " + (member.Seat + 1), miner.Elevator.Models, suit);
+                member.Figure = Characters.CharacterAvatar.Create("Crew " + (member.Seat + 1), miner.Elevator.Models, LookOf(member), suit);
+                var avatar = member.Avatar = member.Figure.transform;
                 // The host streams terrain round every member too (its intents are checked against colliders there).
                 Voxel.VoxelPlanet.AddFocus(avatar);
                 member.Tag = CrewNameTag.Create(avatar, 1.55f);
@@ -2373,6 +2418,123 @@ namespace PlanetHarvest.Core
             if (member.Tag) member.Tag.text = NameOf(member.Seat);
             member.Avatar.gameObject.SetActive(true);
             PlaceMember(member);
+        }
+
+        // ---------------------------------------------------------------- character looks (cosmetic only)
+
+        /// <summary>Packet kind of a character look: guest → host (own look), host → guests (seat + look).</summary>
+        public const string LookKind = "look";
+        /// <summary>
+        /// Display flags of a pose (cosmetic, network only): a tool is out; the tool is cutting right now; swimming; riding.
+        /// Bits 4-5 carry the last one-shot gesture (<see cref="Characters.Gesture"/> Interact, Deliver, Wave as 1-3), bits 6-8
+        /// a counter that changes with every new gesture, so a gesture plays once on every other client even though
+        /// poses repeat ten times a second.
+        /// </summary>
+        public const int ActHolding = 1, ActWorking = 2, ActSwimming = 4, ActRiding = 8,
+            ActGestureShift = 4, ActCounterShift = 6, ActMask = 0x1FF;
+
+        private int gestureCode, gestureCounter;
+
+        /// <summary>The local player did something worth a gesture (unload, use a terminal or building, greet): the
+        /// crew sees it on this player's figure.</summary>
+        public void ShowGesture(Characters.Gesture gesture)
+        {
+            if (gesture == Characters.Gesture.Switch) return;
+            gestureCode = (int)gesture;
+            gestureCounter = (gestureCounter + 1) & 7;
+        }
+        /// <summary>Host: least time between two accepted looks of one member (the editor sends on "apply" only).</summary>
+        public const float LookInterval = .25f;
+
+        private int LocalAct()
+        {
+            int act = gestureCode << ActGestureShift | gestureCounter << ActCounterShift;
+            if (!miner) return act;
+            if (miner.Riding != null) return act | ActRiding;
+            if (miner.Swimming) act |= ActSwimming;
+            var equipment = miner.Equipment;
+            if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0) act |= ActHolding | (equipment.Working ? ActWorking : 0);
+            return act;
+        }
+
+        private static Characters.CharacterLook LookOf(CrewMember member) =>
+            member.Look != null && Characters.CharacterLook.TryDecode(member.Look, out var look) ? look : Characters.CharacterLook.Default();
+
+        /// <summary>The local look changed in the character screen: the host tells all guests, a guest tells the host.</summary>
+        private void OnLookChanged(Characters.CharacterLook look)
+        {
+            if (IsGuest)
+            {
+                if (ready) SendOwnLook();
+                return;
+            }
+            var host = members[CrewRoster.HostSeat];
+            if (host != null) host.Look = look.Encode();
+            if (link != null && link.Hosting && ReadyGuests > 0) SendToLinked(LookPacket(CrewRoster.HostSeat, host?.Look));
+        }
+
+        private void SendOwnLook() => Send(new CrewPacket { kind = LookKind, text = Characters.CharacterProfile.Current.Look.Encode() });
+
+        private static CrewPacket LookPacket(int seat, string look) => new CrewPacket { kind = LookKind, seat = seat, text = look };
+
+        /// <summary>Host: a member's own look. Invalid or too frequent looks are dropped; a member can only change its own seat.</summary>
+        private void ReceiveLook(CrewMember member, string text)
+        {
+            if (!Characters.CharacterLook.TryDecode(text, out var look)) return;
+            if (Time.unscaledTime - member.LookAt < LookInterval) return;
+            member.LookAt = Time.unscaledTime;
+            string clean = look.Encode();
+            if (clean == member.Look) return;
+            member.Look = clean;
+            if (member.Figure) member.Figure.Apply(look);
+            SendToLinked(LookPacket(member.Seat, clean));
+        }
+
+        /// <summary>Host: every known look to a member that just joined (late join, rejoin).</summary>
+        private void SendLooksTo(CrewMember joined)
+        {
+            var host = members[CrewRoster.HostSeat];
+            if (host != null) host.Look = Characters.CharacterProfile.Current.Look.Encode();
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat];
+                if (member == null || member == joined || member.Look == null) continue;
+                if (seat != CrewRoster.HostSeat && !member.Ready) continue;
+                SendTo(joined, LookPacket(seat, member.Look));
+            }
+        }
+
+        /// <summary>Guest: the host relays a member's look (validated again here).</summary>
+        private void ApplyLook(int seat, string text)
+        {
+            if ((uint)seat >= CrewRoster.MaxPlayers || seat == LocalSeat) return;
+            if (!Characters.CharacterLook.TryDecode(text, out var look)) return;
+            var member = members[seat];
+            if (member == null) return;
+            member.Look = look.Encode();
+            if (member.Figure) member.Figure.Apply(look);
+        }
+
+        /// <summary>Feeds a visible member's figure: motion from its poses, held tool, hand action and pack fill.</summary>
+        private void DriveFigure(CrewMember member)
+        {
+            var figure = member.Figure;
+            if (!figure) return;
+            var rig = figure.Rig;
+            if (!rig) return;
+            rig.Observe(member.Avatar.position, member.Avatar.rotation, Time.time);
+            int act = member.Act;
+            bool holding = (act & ActHolding) != 0;
+            figure.HoldTool(holding ? (int)member.Tools.Active : -1);
+            rig.SetUpper(!holding ? Characters.UpperAction.None
+                : (act & ActWorking) != 0 ? Characters.UpperAction.Drill : Characters.UpperAction.Hold);
+            rig.SetMode((act & ActRiding) != 0 ? Characters.BodyMode.Ride
+                : (act & ActSwimming) != 0 ? Characters.BodyMode.Swim : Characters.BodyMode.Ground);
+            rig.SetPack(member.Pack);
+            // one-shot gesture: plays when the counter moves (the first value seen only syncs, so a join replays nothing)
+            int counter = act >> ActCounterShift & 7, code = act >> ActGestureShift & 3;
+            if (member.GestureSeen >= 0 && counter != member.GestureSeen && code != 0) rig.Play((Characters.Gesture)code);
+            member.GestureSeen = counter;
         }
 
         /// <summary>Member pose follows the moving station every frame when the member is aboard.</summary>
@@ -2392,6 +2554,7 @@ namespace PlanetHarvest.Core
                 var member = members[seat];
                 if (member == null || !member.Ready || !member.Avatar || !member.Avatar.gameObject.activeSelf) continue;
                 PlaceMember(member);
+                DriveFigure(member);
                 if (member.Tag && view) CrewNameTag.Face(member.Tag.transform, view);
             }
         }
@@ -2416,6 +2579,7 @@ namespace PlanetHarvest.Core
             foreach (var member in members)
                 if (member?.Avatar) Destroy(member.Avatar.gameObject);
             if (suit) Destroy(suit);
+            Characters.CharacterProfile.LookChanged -= OnLookChanged;
             Application.runInBackground = previousBackground;
         }
     }

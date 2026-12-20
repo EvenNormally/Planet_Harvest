@@ -87,6 +87,11 @@ namespace PlanetHarvest.Art
         /// <summary>Building and construction kit models; null until imported (every user has a primitive fallback).</summary>
         public BuildingModelSet Buildings => buildings;
 
+        [Tooltip("Die vier spielbaren Charaktere (Editor/CharacterAssetBuilder).")]
+        [SerializeField] private Characters.CharacterCatalog characters;
+        /// <summary>The playable miners; null until built (avatars then fall back to the alien crew model).</summary>
+        public Characters.CharacterCatalog Characters => characters;
+
         public RuntimeAnimatorController CrewController => crewController;
         public UI.IconLibrary Icons => icons;
 

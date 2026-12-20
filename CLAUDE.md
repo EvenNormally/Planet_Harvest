@@ -37,6 +37,10 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - CI (`.github/workflows/repository-integrity.yml`) führt nur `Validate-Repository.ps1` aus. Unity-Tests laufen ausschließlich lokal.
 - Roboter und Wassergebäude haben eigene Skript-Kits mit Manifest (`Tools/Blender/roboter`, `Tools/Blender/pumpen`:
   `build_pump.py -- <modul>` exportiert direkt nach `Art/Models/Buildings`, Import über `RobotModelImport` + `BuildingModelImport`).
+- Spielbare Figuren: `Tools/Blender/charaktere` (`build_characters.py -- Orange Blue Yellow Green` exportiert nach
+  `Art/Models/Characters`; `--compare DIR` rendert neben `Docs/Art/Referenzen/Referenz_Charaktere.png`, `--clipcheck`
+  prüft alle Clips auf Durchdringung). Danach in Unity **Planet Harvest → Charaktere → Assets erzeugen**
+  (`Editor/CharacterAssetBuilder`: Materialien, Animator, Prefabs, `CharacterCatalog`).
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
   (`Editor/ModelImportTool`, `Editor/SpaceElevatorImport`, `Editor/IconBaker`) importiert.
@@ -66,9 +70,11 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v24), atomar geschrieben mit Sicherung. Schemaänderungen
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v26), atomar geschrieben mit Sicherung. Vier Plätze
+  (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
-  abgelehnt statt still verändert werden.
+  abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil
+  (`Characters/CharacterProfile`, `character-profile.json` im selben Ordner).
 - **Stabile IDs:** Die Zahlenwerte von `MaterialId` sind Save- und Netzformat und dürfen nie geändert werden.
   Konfiguration liegt in ScriptableObject-Assets (u. a. `ScriptableObjects/Materials/`, `ElevatorContracts_Akt1`,
   `ToolUpgrades`, `PlacementRules`, Planet `StarterEarth`); veränderlicher Zustand gehört in den Spielstand.
