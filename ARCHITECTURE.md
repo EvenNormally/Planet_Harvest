@@ -503,6 +503,11 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   (Tiefentextur für Wasser, Normalen für SSAO). Post-Processing (`Art/PostEffects`) zur Laufzeit.
 - **Modelle:** `Field Finish` liest Vertex-Alpha (AO) und UV1 (Materialklasse + 1, Kantenmaske); beides backt
   `BlenderExports/Scripts/ph_kit2.py` vor jedem Export. Kopien der Overhaul-Skripte in `Tools/Blender/overhaul/`.
+- **Farbschema „Stahlflut“ (#269–#271):** `Art/IndustrialPalette` färbt die Handwerkzeuge je Farbslot um (Petrol, Graphit,
+  Stahlgrau, Oxidrot, Kreideweiß, Eisblau). `ModelLibrary.Spawn` gibt jedem bekannten Slot (`PH_orange` …) eine geteilte
+  Finish-Variante mit `_Tint` = Ziel / Quelle; Farbwerte von Unity-Colour-Properties werden beim Hochladen von sRGB nach
+  linear gerechnet, deshalb liegt der Faktor gamma-kodiert im Material. Modelle mit einem gemischten Slot (`PH_finish`,
+  `SE_Finish`) lassen sich so nicht umfärben; dafür müssten die Blender-Paletten geändert und neu exportiert werden.
 - **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein).
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);

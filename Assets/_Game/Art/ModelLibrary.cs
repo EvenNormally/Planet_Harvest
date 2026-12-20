@@ -226,12 +226,15 @@ namespace PlanetHarvest.Art
                 }
             // Final exports have one submesh per colour material: every slot gets the vertex-colour finish,
             // glow slots keep their light through the emissive variant, see-through field slots keep their veil.
+            // Industrial models with one slot per colour are repainted per slot (IndustrialPalette, „Stahlflut“).
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
             {
                 var source = renderer.sharedMaterials;
                 var slots = new Material[Mathf.Max(1, source.Length)];
                 for (int i = 0; i < slots.Length; i++)
-                    slots[i] = i >= source.Length ? finish : IsVeil(source[i]) ? source[i] : IsGlow(source[i]) ? Glow : finish;
+                    slots[i] = i >= source.Length ? finish : IsVeil(source[i]) ? source[i]
+                        : IsGlow(source[i]) ? IndustrialPalette.Finish(prefab.name, source[i], Glow, true)
+                        : IndustrialPalette.Finish(prefab.name, source[i], finish, false);
                 renderer.sharedMaterials = slots;
             }
             return instance.transform;

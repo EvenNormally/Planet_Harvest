@@ -33,6 +33,7 @@ Konzeptbild, kein Gameplay-Beleg.
 | Eisen | `#FF9E24` Orange-Gold | Erzader, HUD-Chip „Fe“ |
 | Quarz / Kristall | `#F76BDB` Magenta | Adern, Kristalle, HUD-Chip „Xc“ |
 | Maschinen | Beige `#E8D2A6`, Petrol `#1F9C9C`, Gelb `#FFC93D`, Graphit `#2B2F45` | Gehäuse, Akzente, Warnstreifen |
+| Industrietechnik „Stahlflut“ (Ziel, #269) | Tiefpetrol `#20585C`, Graphit `#252D35`, Stahlgrau `#839497`, Oxidrot `#9E3040`, Kreideweiß `#DADFD6`, Eisblau `#82E5F5` | Lack, Tragwerk und Griffe, blankes Metall, Antriebe und Spannringe, kleine Details, Betriebsleuchten. Umgesetzt an den Handwerkzeugen (`Art/IndustrialPalette`); übrige Technik folgt erst mit neuen Blender-Exporten |
 | Himmel | Zenit `#3D33A8`, Horizont `#DBA8F0` | Skybox |
 | UI | Panel `#1C2140` (≈90 % deckend), Text `#F6F4DE`, Akzent Mint `#80E5BE`, Gelb `#FFD23F` | HUD |
 
