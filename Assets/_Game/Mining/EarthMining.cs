@@ -808,7 +808,7 @@ namespace PlanetHarvest.Mining
             SetMenu(menu);
         }
 
-        private static bool IsSubMenu(FieldMenu menu) => menu == FieldMenu.Settings || menu == FieldMenu.Character;
+        private static bool IsSubMenu(FieldMenu menu) => menu == FieldMenu.Settings || menu == FieldMenu.Character || menu == FieldMenu.Shader;
 
         /// <summary>Where settings or the character screen return to (Closed: into the game).</summary>
         private FieldMenu menuReturn;
@@ -828,7 +828,8 @@ namespace PlanetHarvest.Mining
             Menu = menu;
             Time.timeScale = FreezesTime(menu) ? 0 : 1;
             player.SetMenuOpen(menu != FieldMenu.Closed);
-            Equipment.gameObject.SetActive(menu == FieldMenu.Closed);
+            // The shader panel keeps the hand and tool in view: the look is judged on them too. Input stays with the menu.
+            Equipment.gameObject.SetActive(menu == FieldMenu.Closed || menu == FieldMenu.Shader);
         }
 
         public bool ChooseTool(MiningTool tool)
@@ -1214,7 +1215,7 @@ namespace PlanetHarvest.Mining
             if (!aboard && planet) planet.EnsureLoadedAround(world, 40);
             player.Teleport(world, rotation, aboard ? Hub.Gravity : null);
             // Space has no haze: the planet stays crisp in the panorama windows.
-            RenderSettings.fogDensity = aboard ? PlanetAtmosphere.HazeDensity * .2f : PlanetAtmosphere.HazeDensity;
+            PlanetAtmosphere.SetHazeThinning(aboard ? .2f : 1);
         }
 
         /// <summary>Restores a saved pose in save convention (station-local aboard the station).</summary>

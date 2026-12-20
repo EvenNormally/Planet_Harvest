@@ -85,6 +85,7 @@ Shader "Planet Harvest/Character Pack"
                     float segment = floor(i.uv.x * SEGMENTS);
                     half level = saturate(_Fill * SEGMENTS - segment);
                     PlanetMaterial m = PlanetMatte(_GaugeOff.rgb);
+                    m.raster = 0;   // display
                     lit = PlanetToonLightFull(m, i.positionWS, normalWS, i.pos);
                     lit = lerp(lit, _GaugeOn.rgb * _GaugeGlow, level);
                 }

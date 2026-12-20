@@ -125,6 +125,22 @@ namespace PlanetHarvest.Tests
             yield return null;
         }
 
+        /// <summary>Holds a mouse button for some seconds (drilling needs a held button), then releases it.</summary>
+        public IEnumerator HoldMouse(MouseButton button, float seconds)
+        {
+            if (mouse == null)
+            {
+                mouse = InputSystem.AddDevice<Mouse>();
+                yield return null;
+            }
+            mouse.MakeCurrent();
+            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(button));
+            yield return new WaitForSeconds(seconds);
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            yield return null;
+            yield return null;
+        }
+
         public IEnumerator HoldFor(float seconds, params Key[] held)
         {
             Hold(held);

@@ -90,6 +90,8 @@ Shader "Planet Harvest/Field Finish"
                 PlanetMaterial m = PlanetMatte(i.color.rgb);
                 // Older models export alpha 1 or nothing; occlusion only darkens where Blender baked it.
                 m.occlusion = lerp(1.0h, i.color.a, 0.85h);
+                // Glowing parts (displays, status lights, crystals) take no dot raster.
+                m.raster = saturate(1 - _Glow);
                 float grain = Noise(i.positionOS * 3.1) * 0.6 + Noise(i.positionOS * 9.3) * 0.4;
                 if (cls < 0) m.albedo *= 0.95h + 0.1h * grain;
                 else if (cls == 0 || cls == 9)

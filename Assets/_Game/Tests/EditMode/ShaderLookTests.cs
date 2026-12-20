@@ -1,0 +1,254 @@
+using System;
+using System.IO;
+using NUnit.Framework;
+using PlanetHarvest.Art;
+using PlanetHarvest.Core;
+using PlanetHarvest.UI;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>
+    /// The stylised look (Docs/Art/ShaderLook/Prompt.md): value ranges, the local store with presets, apply / cancel /
+    /// reset, and the hard picture rule that only the terrain shader can ever be marked for contours.
+    /// </summary>
+    public class ShaderLookTests
+    {
+        private string folder;
+
+        [SetUp]
+        public void UseTemporaryFolder()
+        {
+            folder = Path.Combine(Application.temporaryCachePath, "look-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            SaveSlots.FolderOverride = folder;
+            ShaderLook.Reload();
+        }
+
+        [TearDown]
+        public void RemoveFolder()
+        {
+            SaveSlots.FolderOverride = null;
+            ShaderLook.Reload();
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+
+        [Test]
+        public void FactoryLookIsInRangeAndEveryValueIsExplainedInBothLanguages()
+        {
+            var factory = ShaderLookSettings.VariantA();
+            Assert.IsTrue(factory.contours, "Variante A draws terrain contours");
+            Assert.IsTrue(factory.dots, "Variante A draws the dot raster");
+            Assert.IsTrue(factory.SameAs(factory.Clone().Sanitize()), "the factory values are already valid");
+            Assert.LessOrEqual(factory.contourWidth, 2, "fine lines: 1 to 2 pixels at 1080p");
+            var language = Localization.Language;
+            try
+            {
+                foreach (var p in LookParams.All)
+                foreach (GameLanguage l in Enum.GetValues(typeof(GameLanguage)))
+                {
+                    Localization.Language = l;
+                    Assert.AreNotEqual(p.NameKey, Localization.Text(p.NameKey), $"{p.Id}: name ({l})");
+                    Assert.AreNotEqual(p.HelpKey, Localization.Text(p.HelpKey), $"{p.Id}: explanation ({l})");
+                    if (p.Unit.Length > 0) Assert.AreNotEqual(p.Unit, Localization.Text(p.Unit), $"{p.Id}: unit ({l})");
+                }
+            }
+            finally { Localization.Language = language; }
+            for (int g = 0; g < LookParams.GroupCount; g++)
+                Assert.AreNotEqual("look.group." + (LookGroup)g, Localization.Text("look.group." + (LookGroup)g));
+        }
+
+        [Test]
+        public void ProjectDefaultAssetMatchesTheBuiltInFactoryLook()
+        {
+            var config = Resources.Load<ShaderLookConfig>(ShaderLookConfig.ResourceName);
+            Assert.IsNotNull(config, "Resources/ShaderLook.asset (Planet Harvest > Grafik > Shader-Look einrichten)");
+            Assert.IsTrue(config.Defaults().SameAs(ShaderLook.Factory), "the game uses the project default as factory look");
+        }
+
+        [Test]
+        public void SanitizeKeepsDotsRoundAndRepairsBrokenValues()
+        {
+            var look = new ShaderLookSettings { dotSpacing = 6, dotDiameter = 20, contourFadeStart = 80, contourFadeEnd = 10, saturation = float.NaN,
+                exposure = float.PositiveInfinity, contourOpacity = 7, dotAngle = -30, dotColor = new Color(float.NaN, 0, 0) };
+            look.Sanitize();
+            var factory = ShaderLookSettings.VariantA();
+            Assert.LessOrEqual(look.dotDiameter, look.dotSpacing * ShaderLookSettings.MaxDotFill + 1e-4f, "dots never touch");
+            Assert.GreaterOrEqual(look.contourFadeEnd, look.contourFadeStart + ShaderLookSettings.MinFadeSpan);
+            Assert.AreEqual(factory.saturation, look.saturation);
+            Assert.AreEqual(factory.exposure, look.exposure);
+            Assert.AreEqual(1, look.contourOpacity);
+            Assert.AreEqual(0, look.dotAngle);
+            Assert.AreEqual(factory.dotColor, look.dotColor);
+        }
+
+        [Test]
+        public void ValuesAreClampedRoundedAndTheDiameterFollowsThePitch()
+        {
+            var look = ShaderLookSettings.VariantA();
+            var spacing = LookParams.Find("dotSpacing");
+            var diameter = LookParams.Find("dotDiameter");
+            spacing.Set(look, 10.04f);
+            Assert.AreEqual(10f, look.dotSpacing, 1e-4f);
+            diameter.Set(look, 99);
+            Assert.AreEqual(9.2f, look.dotDiameter, 1e-4f, "92 % of the pitch");
+            Assert.AreEqual(9.2f, diameter.Limit(look), 1e-4f);
+            spacing.Set(look, -5);
+            Assert.AreEqual(spacing.Min, look.dotSpacing);
+            spacing.Set(look, float.NaN);
+            Assert.AreEqual(spacing.Min, look.dotSpacing, "NaN is ignored");
+            LookParams.Find("contours").Set(look, 0);
+            Assert.IsFalse(look.contours);
+            LookParams.Find("contourColor").Set(look, new Color(2, -1, .5f, .2f));
+            Assert.AreEqual(new Color(1, 0, .5f, 1), look.contourColor);
+        }
+
+        [Test]
+        public void StoreKeepsAppliedValuesAndNamedPresetsAcrossRestarts()
+        {
+            var store = ShaderLookStore.Load();
+            Assert.IsNull(store.Applied, "nothing applied yet: the factory look is used");
+            Assert.AreEqual(0, store.PresetCount);
+            var mine = new ShaderLookSettings { dotSpacing = 12, contourOpacity = .3f, dotColor = new Color(.2f, .4f, .6f) };
+            var other = new ShaderLookSettings { contours = false, bloom = 1.5f };
+            store.SetApplied(mine);
+            Assert.AreEqual(0, store.SavePreset("  Grube fein  ", mine));
+            Assert.AreEqual(1, store.SavePreset("Hafen", other));
+            Assert.AreEqual(0, store.SavePreset("grube FEIN", other), "the same name replaces the preset");
+            Assert.AreEqual(-1, store.SavePreset("   ", mine), "a preset needs a name");
+            Assert.IsTrue(store.Save());
+
+            var again = ShaderLookStore.Load();
+            Assert.IsTrue(mine.Clone().Sanitize().SameAs(again.Applied));
+            Assert.AreEqual(2, again.PresetCount);
+            Assert.AreEqual("Grube fein", again.PresetName(0));
+            Assert.IsTrue(other.SameAs(again.PresetValues(0)));
+            Assert.IsTrue(again.DeletePreset(0));
+            Assert.IsFalse(again.DeletePreset(5));
+            Assert.IsTrue(again.Save());
+            var third = ShaderLookStore.Load();
+            Assert.AreEqual(1, third.PresetCount);
+            Assert.AreEqual("Hafen", third.PresetName(0));
+
+            for (int i = 0; third.PresetCount < ShaderLookStore.MaxPresets; i++) third.SavePreset("P" + i, mine);
+            Assert.AreEqual(-1, third.SavePreset("zu viel", mine), "the list is limited");
+            Assert.AreEqual(ShaderLookStore.MaxPresetName, ShaderLookStore.CleanName(new string('x', 80)).Length);
+        }
+
+        [Test]
+        public void DamagedOrForeignFilesFallBackToSafeDefaults()
+        {
+            File.WriteAllText(ShaderLookStore.FilePath, "{ this is not json ");
+            var broken = ShaderLookStore.Load();
+            Assert.IsNull(broken.Applied);
+            Assert.AreEqual(0, broken.PresetCount);
+
+            File.WriteAllText(ShaderLookStore.FilePath, "{\"version\":1,\"hasApplied\":true,\"applied\":{\"dotSpacing\":-400,\"dotDiameter\":1e9," +
+                "\"contourWidth\":900,\"bloom\":-3},\"presets\":[{\"name\":\"\",\"values\":{}},{\"name\":\"ok\",\"values\":{\"haze\":50}},null," +
+                "{\"name\":\"ok\",\"values\":{}}]}");
+            var clamped = ShaderLookStore.Load();
+            Assert.IsNotNull(clamped.Applied);
+            Assert.AreEqual(LookParams.Find("dotSpacing").Min, clamped.Applied.dotSpacing);
+            Assert.LessOrEqual(clamped.Applied.dotDiameter, clamped.Applied.dotSpacing);
+            Assert.AreEqual(LookParams.Find("contourWidth").Max, clamped.Applied.contourWidth);
+            Assert.AreEqual(0, clamped.Applied.bloom);
+            Assert.AreEqual(1, clamped.PresetCount, "nameless, empty and duplicate presets are dropped");
+            Assert.AreEqual(LookParams.Find("haze").Max, clamped.PresetValues(0).haze);
+
+            File.WriteAllText(ShaderLookStore.FilePath, string.Empty);
+            Assert.IsNull(ShaderLookStore.Load().Applied);
+            ShaderLook.Reload();
+            Assert.IsTrue(ShaderLook.Current.SameAs(ShaderLook.Factory), "the game starts with the factory look");
+        }
+
+        [Test]
+        public void CancelRestoresApplyPersistsAndResetWorksPerGroup()
+        {
+            var factory = ShaderLook.Factory.Clone();
+            ShaderLook.Current.dotSpacing = 14;
+            ShaderLook.Current.contourOpacity = .2f;
+            ShaderLook.Current.saturation = -20;
+            ShaderLook.Push();
+            Assert.IsTrue(ShaderLook.Dirty);
+            Assert.AreEqual(14, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "changes reach the shaders at once");
+
+            ShaderLook.Comparing = true;
+            Assert.AreEqual(factory.dotSpacing, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "A shows the applied values");
+            ShaderLook.Comparing = false;
+            Assert.AreEqual(14, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "B shows the edited values");
+
+            ShaderLook.ResetGroup(LookGroup.Dots);
+            Assert.AreEqual(factory.dotSpacing, ShaderLook.Current.dotSpacing);
+            Assert.AreEqual(.2f, ShaderLook.Current.contourOpacity, "other groups keep their values");
+            ShaderLook.Cancel();
+            Assert.IsTrue(ShaderLook.Current.SameAs(factory), "cancel puts every previous value back");
+            Assert.IsFalse(File.Exists(ShaderLookStore.FilePath), "nothing is written without applying");
+
+            ShaderLook.Current.dotSpacing = 11;
+            ShaderLook.Current.contours = false;
+            Assert.IsTrue(ShaderLook.Apply());
+            Assert.IsFalse(ShaderLook.Dirty);
+            Assert.IsFalse(ShaderLook.ContoursActive, "no contour pass while contours are off");
+            ShaderLook.Reload();
+            Assert.AreEqual(11, ShaderLook.Applied.dotSpacing, "applied values are loaded at the next start");
+            Assert.IsFalse(ShaderLook.Applied.contours);
+            Assert.IsTrue(ShaderLook.Factory.SameAs(factory), "the factory look never changes");
+
+            ShaderLook.ResetAll();
+            Assert.IsTrue(ShaderLook.Current.SameAs(factory));
+            Assert.IsTrue(ShaderLook.Apply());
+            Assert.IsNull(ShaderLookStore.Load().Applied, "back on the factory look the player follows the project default again");
+        }
+
+        [Test]
+        public void DotsAndContoursSwitchIndependently()
+        {
+            ShaderLook.Current.dots = false;
+            ShaderLook.Push();
+            Assert.AreEqual(0, Shader.GetGlobalVector("_PH_Dots").w, "dots off");
+            Assert.IsTrue(ShaderLook.ContoursActive, "contours stay on");
+            ShaderLook.Current.dots = true;
+            ShaderLook.Current.contours = false;
+            ShaderLook.Push();
+            Assert.Greater(Shader.GetGlobalVector("_PH_Dots").w, 0, "dots on");
+            Assert.IsFalse(ShaderLook.ContoursActive);
+            Assert.AreEqual(1, Shader.GetGlobalVector("_PH_Look").x, "the shaders know the look is set");
+            ShaderLook.Cancel();
+        }
+
+        [Test]
+        public void OnlyTheTerrainShaderCanBeMarkedForContours()
+        {
+            var tag = new ShaderTagId("PHTerrainMask");
+            var light = new ShaderTagId("LightMode");
+            int marked = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/_Game" }))
+            {
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(guid));
+                for (int pass = 0; pass < shader.passCount; pass++)
+                {
+                    if (shader.FindPassTagValue(pass, light) != tag) continue;
+                    marked++;
+                    Assert.AreEqual("Planet Harvest/Earth Terrain", shader.name, "tools, figures, buildings, grass and water never get a contour");
+                }
+            }
+            Assert.AreEqual(1, marked, "the terrain shader has the mask pass");
+            Assert.IsNotNull(Resources.Load<Shader>("TerrainContour"));
+        }
+
+        [Test]
+        public void RenderersContainTheContourFeatureOnce()
+        {
+            // Entered by Editor/ShaderLookSetup (Planet Harvest > Grafik > Shader-Look einrichten).
+            foreach (string path in new[] { "Assets/Settings/PC_Renderer.asset", "Assets/Settings/Mobile_Renderer.asset" })
+            {
+                int features = 0;
+                foreach (var part in AssetDatabase.LoadAllAssetsAtPath(path))
+                    if (part && part.GetType().Name == "ShaderLookFeature") features++;
+                Assert.AreEqual(1, features, path);
+            }
+        }
+    }
+}

@@ -4,10 +4,11 @@ namespace PlanetHarvest.Mining
     // Cutscene: the finale (UI/FinaleCutscene) holds input and HUD; Esc skips instead of closing.
     // Build: the build panel (V with the build tool, UI/BuildPanel). Workshop: the station bank.
     // Building: the one window of every building, chain and robot (UI/BuildingScreen, ENTSCHEIDUNGEN.md #246).
+    // Shader: the live shader panel (UI/ShaderPanel, Einstellungen > Grafik > Shader); the scene stays in view.
     // Character: choice of the playable miner and the pixel face editor (UI/CharacterScreen, #261).
     public enum FieldMenu
     {
         Closed = 0, Inventory, Workshop, Settings, Ending, Pause, Title, Shipping, Skills, Minigame, Cutscene, Build,
-        Teleport = 14, Building = 17, Character = 18
+        Teleport = 14, Building = 17, Character = 18, Shader = 19
     }
 }

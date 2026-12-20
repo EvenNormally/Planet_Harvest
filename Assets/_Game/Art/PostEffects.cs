@@ -16,6 +16,7 @@ namespace PlanetHarvest.Art
         private static Volume volume;
         private static VolumeProfile profile;
         private static Bloom bloomEffect;
+        private static ColorAdjustments gradeEffect;
 
         public static Volume Volume => volume;
         public static bool BloomOn => bloomEffect && bloomEffect.active;
@@ -35,6 +36,20 @@ namespace PlanetHarvest.Art
             bloomEffect.active = bloom;
             var data = view ? (view.TryGetComponent(out UniversalAdditionalCameraData found) ? found : view.GetUniversalAdditionalCameraData()) : null;
             if (data) data.renderPostProcessing = true;
+            ApplyLook(ShaderLook.Active);
+        }
+
+        /// <summary>
+        /// The adjustable part of the grade (Art/ShaderLook.cs): saturation, contrast, exposure and bloom intensity.
+        /// Whether bloom runs at all stays the player's switch in the settings.
+        /// </summary>
+        public static void ApplyLook(ShaderLookSettings look)
+        {
+            if (look == null || !profile) return;
+            bloomEffect.intensity.Override(look.bloom);
+            gradeEffect.saturation.Override(look.saturation);
+            gradeEffect.contrast.Override(look.contrast);
+            gradeEffect.postExposure.Override(look.exposure);
         }
 
         private static VolumeProfile BuildProfile()
@@ -48,10 +63,10 @@ namespace PlanetHarvest.Art
             bloomEffect.highQualityFiltering.Override(false);
             var tone = built.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.Neutral);
-            var grade = built.Add<ColorAdjustments>(true);
-            grade.saturation.Override(14);
-            grade.contrast.Override(10);
-            grade.postExposure.Override(.1f);
+            gradeEffect = built.Add<ColorAdjustments>(true);
+            gradeEffect.saturation.Override(14);
+            gradeEffect.contrast.Override(10);
+            gradeEffect.postExposure.Override(.1f);
             var split = built.Add<ShadowsMidtonesHighlights>(true);
             split.shadows.Override(new Vector4(.94f, .96f, 1.08f, 0));
             split.midtones.Override(new Vector4(1f, 1f, 1f, 0));

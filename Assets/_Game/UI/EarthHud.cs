@@ -42,6 +42,7 @@ namespace PlanetHarvest.UI
         private Image bar;
         private TextMeshProUGUI info;
         public SettingsPanel Settings { get; private set; }
+        public ShaderPanel Shader { get; private set; }
         /// <summary>Choice of the miner and the pixel face editor (title screen, inventory tab).</summary>
         public CharacterScreen Character { get; private set; }
         public EndingScreen Ending { get; private set; }
@@ -68,7 +69,7 @@ namespace PlanetHarvest.UI
         private readonly System.Collections.Generic.List<Image> crosshair = new System.Collections.Generic.List<Image>(5);
         private bool crosshairLocked;
         private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
-        public bool EditingAddress => menus && menus.EditingAddress;
+        public bool EditingAddress => (menus && menus.EditingAddress) || (Shader && Shader.Editing);
         private bool initialized, showPerformance;
         private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue, linkSeen = int.MinValue;
         private float sampleTime, fps;
@@ -308,6 +309,8 @@ namespace PlanetHarvest.UI
             SurveyMarker.Initialize(mining, root, compass, CompassHalfWidth);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
+            Shader = gameObject.AddComponent<ShaderPanel>();
+            Shader.Initialize(mining, screen, font);
             Character = gameObject.AddComponent<CharacterScreen>();
             Character.Initialize(mining, screen);
             Ending = gameObject.AddComponent<EndingScreen>();
