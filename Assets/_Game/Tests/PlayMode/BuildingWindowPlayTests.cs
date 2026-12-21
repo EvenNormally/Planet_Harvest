@@ -25,7 +25,7 @@ namespace PlanetHarvest.Tests
         {
             BuildingKind.Workshop, BuildingKind.Survey, BuildingKind.Buffer, BuildingKind.Teleporter, BuildingKind.Depot, BuildingKind.PumpHub,
             BuildingKind.BallTank, BuildingKind.Sorter, BuildingKind.Merger, BuildingKind.DroneSender, BuildingKind.DroneReceiver, BuildingKind.Hangar,
-            BuildingKind.Silo, BuildingKind.GreatStore, BuildingKind.CargoDock
+            BuildingKind.Silo, BuildingKind.GreatStore, BuildingKind.CargoDock, BuildingKind.CollectorStation
         };
 
         private static void CheckTexts(EarthHud hud, string state, List<string> problems)

@@ -40,7 +40,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>Industrial store: 4 × 4 cells, four inlets and four outlets (#298).</summary>
         GreatStore = 17,
         /// <summary>Cargo dock: 4 × 4 cells and a free 4 × 4 pad; unloads or loads a parked vehicle (#305).</summary>
-        CargoDock = 18
+        CargoDock = 18,
+        /// <summary>Collection drone station: its drones empty robot boxes in a circle into its store (#306).</summary>
+        CollectorStation = 19
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -216,7 +218,7 @@ namespace PlanetHarvest.Buildings
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
         private static readonly string[] upgradeLines =
-            { "beam", "buffer", "silo", "greatstore", "dock", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
+            { "beam", "buffer", "silo", "greatstore", "dock", "collector", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
 
         static BuildingCatalog()
         {
@@ -250,6 +252,9 @@ namespace PlanetHarvest.Buildings
                 // Cargo dock of plan LOGISTIKNETZ §11.4 (#305): the pad on its left side stays free for the vehicle.
                 Grid("dock", BuildingKind.CargoDock, BuildingCategory.Logistics, new Vector2Int(4, 4), new Vector2Int(4, 4),
                     16, 2.2f, 10, new[] { 1200, 9000, 60000 }, new[] { 5, 8, 11 }, new[] { 2000, 8000, 30000 }),
+                // Collection drone station of plan LOGISTIKNETZ §11.5 (#306): the drone sender's kit, a pad on its roof.
+                Grid("collector", BuildingKind.CollectorStation, BuildingCategory.Logistics, new Vector2Int(3, 3), Vector2Int.zero,
+                    18, 2f, 10, new[] { 2000, 12000, 50000 }, new[] { 5, 8, 11 }, new[] { 240, 1000, 4000 }),
                 Grid("teleporter", BuildingKind.Teleporter, BuildingCategory.Base, new Vector2Int(2, 2), Vector2Int.zero,
                     20, 1.8f, 30, new[] { 500 }, new[] { 4 }),
                 Grid("depot", BuildingKind.Depot, BuildingCategory.Robots, new Vector2Int(3, 3), Vector2Int.zero,
@@ -366,6 +371,7 @@ namespace PlanetHarvest.Buildings
                 case "silo": return SiloLimit;
                 case "greatstore": return GreatStoreLimit;
                 case "dock": return DockLimit;
+                case "collector": return CollectorRules.StationLimit(completedContracts);
                 case "teleporter": return TeleporterRules.Limit(completedContracts);
                 case "depot": return DepotLimit;
                 case "pump": return PumpRules.ShoreLimit(completedContracts);

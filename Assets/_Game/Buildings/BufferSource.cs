@@ -45,7 +45,7 @@ namespace PlanetHarvest.Buildings
         /// <summary>Kinds that hand out to chains through this class.</summary>
         public static bool Hands(BuildingKind kind) =>
             StorageRules.IsStore(kind) || kind == BuildingKind.Merger || kind == BuildingKind.Sorter || kind == BuildingKind.DroneReceiver ||
-            kind == BuildingKind.CargoDock;
+            kind == BuildingKind.CargoDock || kind == BuildingKind.CollectorStation;
 
         /// <summary>The building behind the source, or null once it is gone (or this outlet does not exist for it).</summary>
         public Building Current
@@ -56,6 +56,7 @@ namespace PlanetHarvest.Buildings
                 if (building == null || building.Content == null || !Hands(building.Kind)) return null;
                 if (StorageRules.IsStore(building.Kind)) return Outlet < StorageRules.Outputs(building.Kind, building.Level) ? building : null;
                 if (building.Kind == BuildingKind.CargoDock) return Outlet < DockRules.Ports(building.Level) ? building : null;
+                if (building.Kind == BuildingKind.CollectorStation) return Outlet < CollectorRules.Outlets(building.Level) ? building : null;
                 return Outlet == 0 || building.Kind == BuildingKind.Sorter ? building : null;
             }
         }

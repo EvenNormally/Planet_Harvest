@@ -26,6 +26,7 @@ namespace PlanetHarvest.TestWorld
             new ChunkStation(),
             new RobotStation(),
             new UndermineStation(),
+            new CollectorStationTest(),
             new CoreStation(),
             new DirectChainStation(),
             new LongChainStation(),

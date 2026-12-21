@@ -129,9 +129,12 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>Flight length between two pads (planet-local): climb, great circle at cruise height, descent.</summary>
-        public static float FlightLength(Vector3 from, Vector3 to)
+        public static float FlightLength(Vector3 from, Vector3 to) => FlightLength(from, to, CruiseHeight);
+
+        /// <summary>Flight length at <paramref name="height"/> above the higher pad (collection drones, #306).</summary>
+        public static float FlightLength(Vector3 from, Vector3 to, float height)
         {
-            float radius = Mathf.Max(from.magnitude, to.magnitude) + CruiseHeight;
+            float radius = Mathf.Max(from.magnitude, to.magnitude) + height;
             float angle = Vector3.Angle(from, to) * Mathf.Deg2Rad;
             return (radius - from.magnitude) + radius * angle + (radius - to.magnitude);
         }
@@ -140,9 +143,11 @@ namespace PlanetHarvest.Buildings
         /// Position of a courier on its flight (planet-local), for <paramref name="t"/> 0 … 1 of the flight from
         /// <paramref name="from"/> to <paramref name="to"/>: radial climb, great circle, radial descent (world Y is never up).
         /// </summary>
-        public static Vector3 FlightPoint(Vector3 from, Vector3 to, float t)
+        public static Vector3 FlightPoint(Vector3 from, Vector3 to, float t) => FlightPoint(from, to, t, CruiseHeight);
+
+        public static Vector3 FlightPoint(Vector3 from, Vector3 to, float t, float height)
         {
-            float radius = Mathf.Max(from.magnitude, to.magnitude) + CruiseHeight;
+            float radius = Mathf.Max(from.magnitude, to.magnitude) + height;
             float climb = radius - from.magnitude, descent = radius - to.magnitude;
             float angle = Vector3.Angle(from, to) * Mathf.Deg2Rad;
             float total = Mathf.Max(climb + radius * angle + descent, .01f);

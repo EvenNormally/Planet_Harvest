@@ -55,7 +55,7 @@ namespace PlanetHarvest.Tests
             foreach (var at in TestWorldLayout.Sites)
                 Assert.AreEqual(SiteFounding.Founded, sites.Found(TestWorldLayout.Direction(at.x, at.y) * R, Vector3.ProjectOnPlane(Vector3.forward,
                     TestWorldLayout.Direction(at.x, at.y)).normalized, out _), "grid at " + at);
-            foreach (var id in new[] { "29", "34", "36", "4Aa", "4B", "51", "52", "53", "54", "55", "61", "62", "66", "67", "71", "4D" })
+            foreach (var id in new[] { "29", "34", "39", "36", "4Aa", "4B", "51", "52", "53", "54", "55", "61", "62", "66", "67", "71", "4D" })
                 Assert.GreaterOrEqual(sites.Find(TestWorldLayout.Direction(TestWorldLayout.Plot(id)) * R), 0, id + " lies on a building grid");
         }
 

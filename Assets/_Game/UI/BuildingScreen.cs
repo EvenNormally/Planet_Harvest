@@ -42,7 +42,7 @@ namespace PlanetHarvest.UI
         private readonly TextMeshProUGUI[] contentNames = new TextMeshProUGUI[ContentRows], contentValues = new TextMeshProUGUI[ContentRows];
         private readonly Button[] tabs = new Button[4];
         private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[4];
-        private readonly DevicePart[] specials = new DevicePart[10];
+        private readonly DevicePart[] specials = new DevicePart[11];
         private readonly CardFact[] facts = new CardFact[8];
         private readonly UpgradeFact[] steps = new UpgradeFact[6];
         private LinksPanel links;
@@ -108,6 +108,7 @@ namespace PlanetHarvest.UI
             specials[(int)SheetPart.Storage] = new StoragePart();
             specials[(int)SheetPart.Merging] = new MergerPart();
             specials[(int)SheetPart.Dock] = new DockPart();
+            specials[(int)SheetPart.Collect] = new CollectorPart();
             links = new LinksPanel();
             help = new HelpPanel();
             route = new RoutePart();

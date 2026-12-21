@@ -1735,7 +1735,8 @@ namespace PlanetHarvest.Mining
         {
             var store = Buildings ? Buildings.Ledger.Find(id) : null;
             if (store == null || (!PlanetHarvest.Buildings.StorageRules.IsStore(store.Kind) && store.Kind != PlanetHarvest.Buildings.BuildingKind.Merger &&
-                                  store.Kind != PlanetHarvest.Buildings.BuildingKind.CargoDock) || !Buildings.Ledger.SetConfig(id, config))
+                                  store.Kind != PlanetHarvest.Buildings.BuildingKind.CargoDock && store.Kind != PlanetHarvest.Buildings.BuildingKind.CollectorStation) ||
+                !Buildings.Ledger.SetConfig(id, config))
             {
                 NoticeTo(owner, "place.invalid");
                 return false;

@@ -772,6 +772,12 @@ namespace PlanetHarvest.Buildings
             if (building == null) { reason = "place.invalid"; return false; }
             // Its drones' loads would have nowhere to go (#240).
             if (building.Kind == BuildingKind.DroneSender && CourierRules.Away(ledger.Couriers, id) > 0) { reason = "courier.away"; return false; }
+            // Drones of a collection station land at once and hand over their loads with the content (E8, #306).
+            if (building.Kind == BuildingKind.CollectorStation && CollectorRules.Away(ledger.Collectors, id) > 0)
+            {
+                if (!CollectorRules.FitsWith(building, ledger.Collectors, catcher)) { reason = "building.catchFull"; return false; }
+                CollectorRules.Recall(ledger, id, catcher, null, default);
+            }
             var content = building.Content;
             if (content != null && content.Amount > 0 && !RobotHopper.TryEmptyInto(content, catcher))
             {
@@ -796,6 +802,12 @@ namespace PlanetHarvest.Buildings
             if (building == null) { reason = "place.invalid"; return false; }
             // Its drones' loads would have nowhere to go (#240).
             if (building.Kind == BuildingKind.DroneSender && CourierRules.Away(ledger.Couriers, id) > 0) { reason = "courier.away"; return false; }
+            if (building.Kind == BuildingKind.CollectorStation && CollectorRules.Away(ledger.Collectors, id) > 0)
+            {
+                bool capsule = capsules != null && capsules.CanDrop(capsulePosition);
+                if (!capsule && !CollectorRules.FitsWith(building, ledger.Collectors, pack)) { reason = "building.catchFull"; return false; }
+                CollectorRules.Recall(ledger, id, pack, capsule ? capsules : null, capsulePosition);
+            }
             var content = building.Content;
             if (content != null && content.Amount > 0)
             {

@@ -387,6 +387,8 @@ namespace PlanetHarvest.TestWorld
             for (int i = 0; i < ledger.Count; i++) if (Inside(plots, FootOf(ledger[i].Id))) audit.Count(ledger[i].Content);
             for (int i = 0; i < ledger.Couriers.Count; i++)
                 if (Inside(plots, FootOf(ledger.Couriers[i].Sender))) audit.Count(ledger.Couriers[i].Cargo);
+            for (int i = 0; i < ledger.Collectors.Count; i++)
+                if (Inside(plots, FootOf(ledger.Collectors[i].Station))) audit.Count(ledger.Collectors[i].Cargo);
             foreach (var type in Fleets)
             {
                 var fleet = Miner.FleetOf(type);

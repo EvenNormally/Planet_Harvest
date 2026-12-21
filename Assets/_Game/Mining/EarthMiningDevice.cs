@@ -196,6 +196,18 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.Hangar:
                     facts.Line = Drones != null ? Drones.HangarStatus(id) : null;
                     break;
+                case BuildingKind.CollectorStation:
+                {
+                    var collectors = ledger.Collectors;
+                    facts.Count = CollectorRules.Away(collectors, id);
+                    facts.Problem = CollectorRules.Problem(building, collectors);
+                    var pad = Buildings.PadOf(id);
+                    var crates = Buildings.Crates;
+                    int radius = CollectorRules.Radius(building.Config, building.Level);
+                    for (int i = 0; pad.HasValue && i < crates.Count; i++)
+                        if (CollectorRules.Selected(building.Config, crates[i].Key) && CollectorRules.InReach(pad.Value, crates[i], radius)) facts.Working++;
+                    break;
+                }
                 case BuildingKind.CargoDock:
                     facts.Count = DockRules.Mode(building.Config) == DockMode.Load ? 1 : 0;
                     if (Buildings.TryDocked(building, out var docked))

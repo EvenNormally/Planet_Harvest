@@ -415,6 +415,10 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `Takes`/`Room`/`Accept` für `BuildingEndpoint` sowie `Holds`/`Supply` für `BufferSource`. `IBeamEndpoint.SinkFor(line)` und `Open(line)` geben jeder ankommenden Kette ihren
   eigenen Eingang; `BeamNetwork.TargetRoom` zieht ab, was alle Ketten zum selben Ziel schon tragen. `PortFlow` (Laufzeit, nicht gespeichert) hält Vorrang und Höchstmenge je Minute.
   Fenster: `UI/StoragePart`; Gast-Absicht `building_config` (Zahlen als Text, `BuildingConfigText`), geprüft in `EarthMining.ConfigureStorage`.
+- **Sammeldrohnenstation (#306, Spielstand v29):** `Buildings/CollectorRules` (rein) wählt Kisten (Radius, Schwelle, Material, Liste), zählt Andockplätze
+  (`CrateClaims`) und fliegt die Drohnen (`Step` auf dem Host, `Animate` beim Gast). Die Drohnen stehen in `BuildingsSnapshot.collectors` und reisen mit dem
+  Gebäudeinhalt (`ContentRevision`). `BuildingRegistry.Crates` sammelt die Roboterkisten jedes Schritts in eine wiederverwendete Liste; `CourierViews` zeichnet
+  sie in einem eigenen Pool. Abbauen mit fliegenden Drohnen: `CollectorRules.Recall` in `BuildRules.Remove`. Fenster `UI/CollectorPart`.
 - **Frachtdock (#305, Spielstand v29):** `Buildings/DockRules` (rein) entscheidet Betriebsart, Filter, Umladeschritt und Standfläche; `BuildingEndpoint`
   und `BufferSource` lassen Ketten nur beim Beladen hinein und nur beim Entladen hinaus. `BuildingRegistry.TryDocked` sucht das Fahrzeug auf der
   reservierten Fläche (`Building.Reserved`, Ebenenpunkt der Baustelle), `StepDocks` lädt auf dem Host alle 0,25 s um. Fenster `UI/DockPart`,

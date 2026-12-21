@@ -314,6 +314,11 @@ namespace PlanetHarvest.Buildings
                     Put(into, ref n, FactKind.Capacity, CourierRules.LoadOf(0), 0, UnitCubicMetre, LabelLoad);
                     Put(into, ref n, FactKind.Speed, CourierRules.Speed, 0, UnitSpeed, LabelSpeed);
                     break;
+                case "collector":
+                    Put(into, ref n, FactKind.Count, CollectorRules.DronesOf(0), 0, UnitCount, LabelDrones);
+                    Put(into, ref n, FactKind.Capacity, CollectorRules.LoadOf(0), 0, UnitCubicMetre, LabelLoad);
+                    Put(into, ref n, FactKind.Radius, CollectorRules.RadiusOf(0), 0, UnitMetre, LabelRadius);
+                    break;
                 case "dronereceiver":
                     PutSize(into, ref n, entry);
                     Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
@@ -415,6 +420,13 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.DroneSender:
                     Change(into, ref n, FactKind.Count, CourierRules.DronesOf(level), CourierRules.DronesOf(next), UnitCount, LabelDrones);
                     Change(into, ref n, FactKind.Capacity, CourierRules.LoadOf(level), CourierRules.LoadOf(next), UnitCubicMetre, LabelLoad);
+                    break;
+                case BuildingKind.CollectorStation:
+                    Change(into, ref n, FactKind.Count, CollectorRules.DronesOf(level), CollectorRules.DronesOf(next), UnitCount, LabelDrones);
+                    Change(into, ref n, FactKind.Capacity, CollectorRules.LoadOf(level), CollectorRules.LoadOf(next), UnitCubicMetre, LabelLoad);
+                    Change(into, ref n, FactKind.Radius, CollectorRules.RadiusOf(level), CollectorRules.RadiusOf(next), UnitMetre, LabelRadius);
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
+                        UnitCubicMetre, LabelCapacity);
                     break;
                 case BuildingKind.Merger:
                 case BuildingKind.BallTank:

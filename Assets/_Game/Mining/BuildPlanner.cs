@@ -40,7 +40,9 @@ namespace PlanetHarvest.Mining
         /// <summary>Material silo and industrial store (#298).</summary>
         Silo, GreatStore,
         /// <summary>Cargo dock (#305).</summary>
-        CargoDock
+        CargoDock,
+        /// <summary>Collection drone station (#306).</summary>
+        CollectorStation
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>

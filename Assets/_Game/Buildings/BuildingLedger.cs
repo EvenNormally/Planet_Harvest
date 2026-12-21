@@ -69,6 +69,8 @@ namespace PlanetHarvest.Buildings
         public BuildingSnapshot[] buildings;
         /// <summary>Courier drones away from their senders (version 24, #240); their loads are a balance line.</summary>
         public CourierSnapshot[] couriers;
+        /// <summary>Collection drones away from their stations (version 29, #306); their loads are a balance line.</summary>
+        public CollectorSnapshot[] collectors;
     }
 
     /// <summary>
@@ -179,6 +181,15 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>A courier started, changed phase, moved its load or came home (network sync).</summary>
         internal void CourierChanged() => courierRevision++;
+
+        private readonly List<Collector> collectors = new List<Collector>();
+
+        /// <summary>Collection drones away from their stations (#306).</summary>
+        public IReadOnlyList<Collector> Collectors => collectors;
+        internal List<Collector> CollectorList => collectors;
+
+        /// <summary>A collection drone started, changed phase, moved its load or landed (network sync).</summary>
+        internal void CollectorChanged() => courierRevision++;
 
         /// <summary>Sum of the content revisions: changes whenever any stored material changes (network sync).</summary>
         public int ContentRevision
@@ -294,6 +305,7 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < buildings.Count; i++)
                 if (buildings[i].Content != null) total += buildings[i].Content.AmountOf(material);
             for (int i = 0; i < couriers.Count; i++) total += couriers[i].Cargo.AmountOf(material);
+            for (int i = 0; i < collectors.Count; i++) total += collectors[i].Cargo.AmountOf(material);
             return total;
         }
 
@@ -310,6 +322,7 @@ namespace PlanetHarvest.Buildings
             for (int i = 0; i < buildings.Count; i++) moved += Drain(buildings[i].Content, into, program);
             long flying = 0;
             for (int i = 0; i < couriers.Count; i++) flying += Drain(couriers[i].Cargo, into, program);
+            for (int i = 0; i < collectors.Count; i++) flying += Drain(collectors[i].Cargo, into, program);
             if (flying > 0) CourierChanged();
             return moved + flying;
         }
@@ -385,12 +398,14 @@ namespace PlanetHarvest.Buildings
         /// <summary>Settings a kind keeps: sorter (#238, #299) and merger rules (#299), drone sender settings (#240), storage rules (#297).</summary>
         public static bool ValidConfig(BuildingKind kind, int[] config) =>
             kind == BuildingKind.Sorter ? SorterRules.Valid(config) : kind == BuildingKind.Merger ? MergerRules.Valid(config) : StorageRules.IsStore(kind) ? StorageRules.Valid(kind, config)
-                : kind == BuildingKind.CargoDock ? DockRules.Valid(config) : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
+                : kind == BuildingKind.CargoDock ? DockRules.Valid(config) : kind == BuildingKind.CollectorStation ? CollectorRules.Valid(config)
+                : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
 
         private static int[] ConfigOrDefault(BuildingKind kind, int[] config) =>
             kind == BuildingKind.Sorter ? SorterRules.OrDefault(config) : kind == BuildingKind.Merger ? MergerRules.OrDefault(config)
                 : kind == BuildingKind.DroneSender ? CourierRules.OrDefault(config)
                 : kind == BuildingKind.CargoDock ? DockRules.OrDefault(config)
+                : kind == BuildingKind.CollectorStation ? CollectorRules.OrDefault(config)
                 : StorageRules.IsStore(kind) ? StorageRules.OrDefault(config) : Array.Empty<int>();
 
         private static bool SameConfig(BuildingKind kind, int[] a, int[] b)
@@ -437,6 +452,7 @@ namespace PlanetHarvest.Buildings
             if (index < 0) return false;
             // A sender with drones away stays (BuildRules refuses); drones of a receiver fly home with their load.
             if (buildings[index].Kind == BuildingKind.DroneSender && CourierRules.Away(couriers, id) > 0) return false;
+            if (buildings[index].Kind == BuildingKind.CollectorStation && CollectorRules.Away(collectors, id) > 0) return false;
             buildings.RemoveAt(index);
             Revision++;
             return true;
@@ -515,6 +531,7 @@ namespace PlanetHarvest.Buildings
                 };
             }
             state.couriers = CaptureCouriers();
+            state.collectors = CaptureCollectors();
             return state;
         }
 
@@ -551,6 +568,7 @@ namespace PlanetHarvest.Buildings
                 }
             buildings.Sort((a, b) => a.Id.CompareTo(b.Id));
             RestoreCouriers(state?.couriers);
+            RestoreCollectors(state?.collectors);
             NextId = Math.Max(Math.Max(1, state?.nextId ?? 1), highest + 1);
             Revision++;
         }
@@ -602,6 +620,7 @@ namespace PlanetHarvest.Buildings
                         if (saved[m] > 0) content.TryAdd((MaterialId)m, saved[m]);
             }
             RestoreCouriers(state?.couriers);
+            RestoreCollectors(state?.collectors);
             return true;
         }
 
@@ -624,6 +643,7 @@ namespace PlanetHarvest.Buildings
             {
                 if (state != null && state.nextId < 0) { error = "negative building id counter"; return false; }
                 if (state?.couriers != null && state.couriers.Length > 0) { error = "courier drones without a sender"; return false; }
+                if (state?.collectors != null && state.collectors.Length > 0) { error = "collection drones without a station"; return false; }
                 return true;
             }
             var list = state.buildings;
@@ -685,7 +705,84 @@ namespace PlanetHarvest.Buildings
                 int limit = BuildingCatalog.MaxLimit(entry);
                 if (count > limit) { error = $"too many buildings of kind {entry.Id} ({count} > {limit})"; return false; }
             }
-            return ValidCouriers(state.couriers, list, program, out error);
+            return ValidCouriers(state.couriers, list, program, out error) && ValidCollectors(state.collectors, list, program, out error);
+        }
+
+        // ------------------------------------------------------------------ collection drones (#306)
+
+        private CollectorSnapshot[] CaptureCollectors()
+        {
+            if (collectors.Count == 0) return Array.Empty<CollectorSnapshot>();
+            var saved = new CollectorSnapshot[collectors.Count];
+            for (int i = 0; i < collectors.Count; i++)
+            {
+                var c = collectors[i];
+                var cargo = new long[HarvestInventory.MaterialSlots];
+                for (int m = 1; m < cargo.Length; m++) cargo[m] = c.Cargo.AmountOf((MaterialId)m);
+                saved[i] = new CollectorSnapshot { station = c.Station, drone = c.Drone, phase = (int)c.Phase, crate = c.Crate, progress = c.Progress, cargo = cargo };
+            }
+            return saved;
+        }
+
+        /// <summary>Replaces the drones with validated data; one that keeps station, drone, phase and box keeps its flight.</summary>
+        private void RestoreCollectors(CollectorSnapshot[] saved)
+        {
+            int count = saved?.Length ?? 0;
+            bool same = count == collectors.Count;
+            for (int i = 0; same && i < count; i++)
+                same = collectors[i].Station == saved[i].station && collectors[i].Drone == saved[i].drone && (int)collectors[i].Phase == saved[i].phase &&
+                    collectors[i].Crate == saved[i].crate;
+            Collector[] kept = same && count > 0 ? collectors.ToArray() : null;
+            collectors.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                var s = saved[i];
+                var station = Find(s.station);
+                var c = new Collector(s.station, s.drone, s.crate, CollectorRules.Capacity(station?.Level ?? 0)) { Phase = (CollectorPhase)s.phase, Progress = s.progress };
+                if (kept != null)
+                {
+                    c.Distance = kept[i].Distance;
+                    c.Target = kept[i].Target;
+                    c.Origin = kept[i].Origin;
+                }
+                if (s.cargo != null)
+                    for (int m = 1; m < s.cargo.Length && m < HarvestInventory.MaterialSlots; m++)
+                        if (s.cargo[m] > 0) c.Cargo.TryAdd((MaterialId)m, s.cargo[m]);
+                collectors.Add(c);
+            }
+            courierRevision++;
+        }
+
+        private static bool ValidCollectors(CollectorSnapshot[] saved, BuildingSnapshot[] list, FreightProgram program, out string error)
+        {
+            error = null;
+            if (saved == null) return true;
+            if (saved.Length > CollectorRules.LateLimit * CollectorRules.DronesOf(int.MaxValue)) { error = "too many collection drones"; return false; }
+            for (int i = 0; i < saved.Length; i++)
+            {
+                var c = saved[i];
+                if (c == null) { error = $"collector {i} is missing"; return false; }
+                BuildingSnapshot station = null;
+                foreach (var b in list) if (b != null && b.id == c.station && b.kind == (int)BuildingKind.CollectorStation) station = b;
+                if (station == null) { error = $"collector {i} has no station"; return false; }
+                if (c.phase < 0 || c.phase > (int)CollectorPhase.Unloading || !(c.progress >= 0 && c.progress <= 1) || c.crate < 0 ||
+                    c.drone < 0 || c.drone >= CollectorRules.DronesOf(station.level) ||
+                    (c.crate == 0) != (c.phase == (int)CollectorPhase.Back || c.phase == (int)CollectorPhase.Unloading))
+                { error = $"collector {i} has an invalid flight"; return false; }
+                for (int j = 0; j < i; j++)
+                    if (saved[j] != null && saved[j].station == c.station && saved[j].drone == c.drone) { error = $"collector {i} is duplicated"; return false; }
+                if (c.cargo == null || c.cargo.Length == 0) continue;
+                if (c.cargo.Length != HarvestInventory.MaterialSlots || c.cargo[0] != 0) { error = $"collector {i} has an invalid load"; return false; }
+                long total = 0;
+                for (int m = 1; m < c.cargo.Length; m++)
+                {
+                    bool allowed = program != null ? program.Contains((MaterialId)m) : HarvestInventory.IsResource((MaterialId)m);
+                    if (c.cargo[m] < 0 || (c.cargo[m] > 0 && !allowed) || c.cargo[m] > CollectorRules.Capacity(station.level) - total)
+                    { error = $"collector {i} has an invalid load"; return false; }
+                    total += c.cargo[m];
+                }
+            }
+            return true;
         }
 
         // ------------------------------------------------------------------ courier drones (#240)
@@ -836,6 +933,9 @@ namespace PlanetHarvest.Buildings
             if (state.couriers != null)
                 foreach (var courier in state.couriers)
                     if (courier?.cargo != null && (int)material < courier.cargo.Length) total += courier.cargo[(int)material];
+            if (state.collectors != null)
+                foreach (var collector in state.collectors)
+                    if (collector?.cargo != null && (int)material < collector.cargo.Length) total += collector.cargo[(int)material];
             return total;
         }
 

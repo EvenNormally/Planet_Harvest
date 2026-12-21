@@ -226,7 +226,7 @@ namespace PlanetHarvest.Mining
 
         /// <summary>Stores whose filling counts in the footer and whose full state is a problem.</summary>
         public static bool IsStore(BuildingKind kind) =>
-            kind == BuildingKind.Buffer || kind == BuildingKind.Silo || kind == BuildingKind.GreatStore || kind == BuildingKind.BallTank || kind == BuildingKind.CargoDock ||
+            kind == BuildingKind.Buffer || kind == BuildingKind.Silo || kind == BuildingKind.GreatStore || kind == BuildingKind.BallTank || kind == BuildingKind.CargoDock || kind == BuildingKind.CollectorStation ||
             kind == BuildingKind.DroneReceiver;
 
         private void AddRobotProblems(RobotFleet kind)

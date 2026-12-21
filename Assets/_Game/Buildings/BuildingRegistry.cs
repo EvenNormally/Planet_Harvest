@@ -161,7 +161,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>Localization key of the last refusal of a local call (null after a success) and its argument.</summary>
         public string LastReason { get; private set; }
         public object LastArgument { get; private set; }
-        private CourierViews courierViews;
+        private CourierViews courierViews, collectorViews;
+        /// <summary>Robot boxes for the collection drones, filled again every step (reused, no allocation).</summary>
+        private readonly List<Crate> crates = new List<Crate>(64);
         private Func<int, Vector3?> padOf;
 
         /// <summary>The window of the first drone sender (button in the elevator's shipping terminal); its routes part lists them all.</summary>
@@ -174,12 +176,15 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Courier drones shown now (tests).</summary>
         public int CouriersShown => courierViews?.Visible ?? 0;
+        /// <summary>Collection drones shown now (tests).</summary>
+        public int CollectorsShown => collectorViews?.Visible ?? 0;
 
         /// <summary>Planet-local landing pad of a drone station, or null (no view yet, other kind).</summary>
         public Vector3? PadOf(int id)
         {
             var view = ViewOf(id);
-            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver)) return null;
+            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver &&
+                                               view.Kind != BuildingKind.CollectorStation)) return null;
             return planet.transform.InverseTransformPoint(PointOrTop(view, view.Points.Launch));
         }
 
@@ -204,6 +209,7 @@ namespace PlanetHarvest.Buildings
             lampBlock = new MaterialPropertyBlock();
             padOf = PadOf;
             courierViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
+            collectorViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
             voxelGround = new VoxelGround(planet);
             // Construction modules are left out of the physics overlap: the module ledger decides building volumes
             // (BuildWorld.Modules), so a plate above the roof or a wall along the outline does not block.
@@ -314,6 +320,7 @@ namespace PlanetHarvest.Buildings
             StepRigs(Time.deltaTime);
             StepCouriers(Time.deltaTime);
             StepDocks();
+            StepCollectors(Time.deltaTime);
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
@@ -541,6 +548,12 @@ namespace PlanetHarvest.Buildings
                         var lines = miner.Beams.Lines;
                         for (int i = 0; i < lines.Count; i++) if (lines[i].EndpointId == building.Id) input.Inlets++;
                     }
+                    break;
+                case BuildingKind.CollectorStation:
+                    var collectors = Ledger.Collectors;
+                    for (int i = 0; i < collectors.Count; i++)
+                        if (collectors[i].Station == building.Id && collectors[i].Phase == CollectorPhase.Unloading) input.Docked = true;
+                    input.Working |= input.Docked;
                     break;
                 case BuildingKind.DroneSender:
                 case BuildingKind.DroneReceiver:
@@ -1052,6 +1065,53 @@ namespace PlanetHarvest.Buildings
         }
 
         private float nextDock;
+
+        /// <summary>
+        /// Collection drones (#306): the host flies them and books their loads (pure <see cref="CollectorRules.Step"/>),
+        /// guests move the replicated drones on; both show them.
+        /// </summary>
+        private void StepCollectors(float seconds)
+        {
+            var collectors = Ledger.Collectors;
+            if (collectors.Count == 0 && Ledger.CountOf(BuildingKind.CollectorStation) == 0)
+            {
+                if (collectorViews.Visible > 0) collectorViews.Show(collectors, padOf, planet.transform, seconds);
+                return;
+            }
+            FillCrates();
+            CollectorRules.Measure(Ledger, crates, padOf);
+            if (Guest) CollectorRules.Animate(Ledger, seconds);
+            else CollectorRules.Step(Ledger, Wallet.Program, crates, padOf, seconds);
+            collectorViews.Show(collectors, padOf, planet.transform, seconds);
+        }
+
+        /// <summary>The robot boxes now: every placed robot with a box, keyed by its box link (<see cref="Machines.RobotBox.LinkId"/>).</summary>
+        public IReadOnlyList<Crate> Crates
+        {
+            get
+            {
+                FillCrates();
+                return crates;
+            }
+        }
+
+        private void FillCrates()
+        {
+            crates.Clear();
+            for (var kind = RobotFleet.Precision; kind <= RobotFleet.Giant; kind++)
+            {
+                if (!(miner.FleetOf(kind) is MiningRobotFleet fleet) || !fleet) continue;
+                for (int i = 0; i < fleet.Count; i++)
+                {
+                    var robot = fleet.Robot(i);
+                    if (robot.Box == Vector3.zero || robot.Id <= 0) continue;
+                    crates.Add(new Crate
+                    {
+                        Key = Machines.RobotBox.LinkId(fleet.Spec.Class, robot.Id), Class = fleet.Spec.Class, Local = robot.Box, Hopper = robot.Hopper
+                    });
+                }
+            }
+        }
 
         /// <summary>
         /// Cargo docks (#305): the host moves material between each dock and the vehicle a player parked on its pad, a

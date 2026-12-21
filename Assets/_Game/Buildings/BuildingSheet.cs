@@ -31,7 +31,7 @@ namespace PlanetHarvest.Buildings
     public enum SheetAction { None, Store, Take, Survey, Teleport, Fill, StartStop }
 
     /// <summary>The special part a building shows in the middle of its window.</summary>
-    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage, Merging, Dock }
+    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage, Merging, Dock, Collect }
 
     /// <summary>One status sentence: localization key with up to three arguments, its colour and the way out.</summary>
     public readonly struct SheetStatus
@@ -155,6 +155,10 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Survey: return new SheetStatus(SheetTone.Good, "sheet.survey.ready");
                 case BuildingKind.Teleporter: return new SheetStatus(SheetTone.Good, "sheet.teleporter.ready");
                 case BuildingKind.CargoDock: return Dock(f);
+                case BuildingKind.CollectorStation:
+                    if (f.Problem != null) return new SheetStatus(SheetTone.Warning, f.Problem, f.Out == 0 ? SheetFix.LinkOut : SheetFix.Take, f.Stored);
+                    if (f.Count > 0) return new SheetStatus(SheetTone.Good, "sheet.collector.flying", SheetFix.None, f.Count, f.Working);
+                    return new SheetStatus(SheetTone.Idle, "sheet.collector.waiting", SheetFix.None, f.Working);
                 default: return new SheetStatus(SheetTone.Good, "sheet.works");
             }
         }
@@ -230,12 +234,12 @@ namespace PlanetHarvest.Buildings
             kind == BuildingKind.DroneReceiver || kind == BuildingKind.BallTank;
 
         /// <summary>Its content can be taken into the backpack.</summary>
-        public static bool Hands(BuildingKind kind) => Stores(kind) || PumpRules.IsPump(kind);
+        public static bool Hands(BuildingKind kind) => Stores(kind) || PumpRules.IsPump(kind) || kind == BuildingKind.CollectorStation;
 
         public static SheetAction Main(BuildingKind kind)
         {
             if (Stores(kind)) return SheetAction.Store;
-            if (PumpRules.IsPump(kind)) return SheetAction.Take;
+            if (PumpRules.IsPump(kind) || kind == BuildingKind.CollectorStation) return SheetAction.Take;
             return kind == BuildingKind.Survey ? SheetAction.Survey : kind == BuildingKind.Teleporter ? SheetAction.Teleport : SheetAction.None;
         }
 
@@ -253,7 +257,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Works by itself and can therefore be switched off (the others only act when asked).</summary>
         public static bool Switchable(BuildingKind kind) => PumpRules.IsPump(kind) || Stores(kind) || kind == BuildingKind.Hangar ||
-            kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock;
+            kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock || kind == BuildingKind.CollectorStation;
 
         public static SheetPart Part(BuildingKind kind)
         {
@@ -269,6 +273,7 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Silo:
                 case BuildingKind.GreatStore: return SheetPart.Storage;
                 case BuildingKind.CargoDock: return SheetPart.Dock;
+                case BuildingKind.CollectorStation: return SheetPart.Collect;
                 default: return SheetPart.None;
             }
         }
@@ -281,7 +286,8 @@ namespace PlanetHarvest.Buildings
         public static int Outlets(Building building) => building == null || !HasOutlet(building.Kind) ? 0
             : building.Kind == BuildingKind.Sorter ? SorterRules.Outlets
             : StorageRules.IsStore(building.Kind) ? StorageRules.Outputs(building.Kind, building.Level)
-            : building.Kind == BuildingKind.CargoDock ? DockRules.Ports(building.Level) : 1;
+            : building.Kind == BuildingKind.CargoDock ? DockRules.Ports(building.Level)
+            : building.Kind == BuildingKind.CollectorStation ? CollectorRules.Outlets(building.Level) : 1;
 
         /// <summary>Chains can draw from it.</summary>
         public static bool HasOutlet(BuildingKind kind) => Hands(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.CargoDock;

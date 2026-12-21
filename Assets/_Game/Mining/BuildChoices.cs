@@ -53,6 +53,7 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.Silo: return BuildChoice.Silo;
                 case BuildingKind.GreatStore: return BuildChoice.GreatStore;
                 case BuildingKind.CargoDock: return BuildChoice.CargoDock;
+                case BuildingKind.CollectorStation: return BuildChoice.CollectorStation;
                 default: return BuildChoice.None;
             }
         }
@@ -80,6 +81,7 @@ namespace PlanetHarvest.Mining
                 case BuildChoice.Silo: return BuildingKind.Silo;
                 case BuildChoice.GreatStore: return BuildingKind.GreatStore;
                 case BuildChoice.CargoDock: return BuildingKind.CargoDock;
+                case BuildChoice.CollectorStation: return BuildingKind.CollectorStation;
                 default: return BuildingKind.None;
             }
         }
