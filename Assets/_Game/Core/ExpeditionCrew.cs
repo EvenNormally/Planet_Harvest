@@ -1133,32 +1133,21 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
-        /// <summary>Index of a chain in the (replicated) network, -1 if unknown. Guest and host keep the same order.</summary>
-        private int LineIndex(BeamLine line)
+        /// <summary>Host: the chain a guest named (stable id plus the node count it saw), or null when it changed or is gone.</summary>
+        private BeamLine LineFor(int id, int nodesSeen)
         {
-            if (line == null) return -1;
-            var lines = miner.Beams.Lines;
-            for (int i = 0; i < lines.Count; i++) if (lines[i] == line) return i;
-            return -1;
-        }
-
-        /// <summary>Host: the chain a guest named (index plus the node count it saw), or null when stale.</summary>
-        private BeamLine LineFor(int index, int nodesSeen)
-        {
-            var lines = miner.Beams.Lines;
-            if ((uint)index >= (uint)lines.Count) return null;
-            var line = lines[index];
-            return line.NodeCount == nodesSeen ? line : null;
+            var line = miner.Beams.FindLine(id);
+            return line != null && line.NodeCount == nodesSeen ? line : null;
         }
 
         /// <summary>
-        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select"). choice = chain index,
+        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select"). choice = chain id,
         /// contact = (node, node count seen, tier); the host refuses stale requests (the chain changed meanwhile).
         /// </summary>
         public void RequestBeamNode(string kind, BeamLine line, int node, int tier = -1)
         {
             if (!link.Joined || !ready || line == null) return;
-            var command = Pose(kind, LineIndex(line));
+            var command = Pose(kind, line.Id);
             command.contact = new Vector3Int(node, line.NodeCount, tier);
             Send(command);
         }
@@ -1170,7 +1159,7 @@ namespace PlanetHarvest.Core
         public void RequestBeamPlacement(string kind, BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal)
         {
             if (!link.Joined || !ready || line == null) return;
-            var command = Pose(kind, LineIndex(line));
+            var command = Pose(kind, line.Id);
             command.contact = new Vector3Int(node, line.NodeCount, miner.Beams.BuildTier);
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
@@ -1179,13 +1168,13 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Guest: a link intent of the link mode (#233). choice = chain index, contact = (node count seen, a, b), zone = c:
+        /// Guest: a link intent of the link mode (#233). choice = chain id, contact = (node count seen, a, b), zone = c:
         /// "link_feed"/"link_unfeed" a = device, b = id, c = outlet; "link_target" a = port, b = endpoint; "link_clear".
         /// </summary>
         public void RequestLink(string kind, BeamLine line, int a, int b, int c)
         {
             if (!link.Joined || !ready || line == null) return;
-            var command = Pose(kind, LineIndex(line));
+            var command = Pose(kind, line.Id);
             command.contact = new Vector3Int(line.NodeCount, a, b);
             command.zone = c;
             Send(command);
@@ -2122,7 +2111,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Host side of the guest's chain intents with the same calls as the host's own (EarthMining → BeamNetwork):
-        /// choice = chain index, contact = (node, node count the guest saw, tier). A chain that changed meanwhile is
+        /// choice = chain id, contact = (node, node count the guest saw, tier). A chain that changed meanwhile is
         /// refused ("place.gridChanged": aim again) instead of acting on the wrong node.
         /// </summary>
         private void HandleBeamIntent(CrewMember m, CrewPacket p)

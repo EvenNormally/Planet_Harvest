@@ -231,7 +231,7 @@ namespace PlanetHarvest.Core
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
 
-        public const int CurrentVersion = 26;
+        public const int CurrentVersion = 27;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -615,6 +615,13 @@ namespace PlanetHarvest.Core
                 // Heavy vehicles get modes and dig patterns (vehicles[].mode, .pattern, .aim, #254). Missing fields load as
                 // drive mode with the first pattern; the number keeps older builds from joining with the old controls.
                 version = 26;
+            }
+            if (version == 26)
+            {
+                // Stable ids of the beam chains (logistics.lines[].id, nextLine, #291): numbered in their order, nothing else
+                // changes. A single chain from before version 10 gets its id when the network takes it over.
+                logistics?.AssignIds();
+                version = 27;
             }
         }
 

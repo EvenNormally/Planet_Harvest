@@ -392,7 +392,8 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
   Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
-  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Jede Kette hat eine feste Kennung (`BeamLine.Id`,
+  `FindLine`, nie wiederverwendet, seit v27); Spielstand und Gast-Absichten nennen sie statt des Listenindex. `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
   Strahlnetz, Gebäude) und höchstens 4 Simulationsschritte je Frame; mehr Zeit verfällt. Trichter und Masten sinken bei Bodenverlust selbst.
   Darstellung (#247): `RenderLooks` stellt Breite, Farbe und Zustand je Strahl ein (Leerlauf, Fluss, Stau; Shader
   `Resources/TractorBeam`), `RenderCargo` legt die Frachtstücke um den Strahl, `BeamCargoRenderer` zeichnet sie je Material

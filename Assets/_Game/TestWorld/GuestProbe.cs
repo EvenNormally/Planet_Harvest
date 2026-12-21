@@ -11,7 +11,7 @@ namespace PlanetHarvest.TestWorld
     /// A guest without a game of its own: a second TCP link inside this process that says hello, receives the world and sends
     /// intents like a real guest. It shows what the host sends and decides; how a guest's screen looks needs a second instance.
     /// </summary>
-    internal sealed class GuestProbe : IDisposable
+    public sealed class GuestProbe : IDisposable
     {
         private readonly TcpCrewTransport link = new TcpCrewTransport();
         private readonly VoxelData data;
@@ -52,7 +52,7 @@ namespace PlanetHarvest.TestWorld
         }
 
         /// <summary>An intent from a guest that stands at <paramref name="feet"/> (world) and looks along <paramref name="forward"/>.</summary>
-        public void Send(string kind, Vector3 feet, Vector3 up, Vector3 forward, Action<CrewPacket> fill = null)
+        internal void Send(string kind, Vector3 feet, Vector3 up, Vector3 forward, Action<CrewPacket> fill = null)
         {
             var packet = new CrewPacket
             {
@@ -62,6 +62,14 @@ namespace PlanetHarvest.TestWorld
             fill?.Invoke(packet);
             link.Send(CrewPeers.HostPeer, JsonUtility.ToJson(packet));
         }
+
+        /// <summary>An intent on a chain node ("beam_upgrade" …) by a guest that stands at that node.</summary>
+        public void SendBeamNode(string kind, int chain, int node, int nodesSeen, int tier, Vector3 foot, Vector3 up) =>
+            Send(kind, foot, up, Vector3.Cross(up, Mathf.Abs(up.x) < .9f ? Vector3.right : Vector3.forward), packet =>
+            {
+                packet.choice = chain;
+                packet.contact = new Vector3Int(node, nodesSeen, tier);
+            });
 
         private void OnPacket(int peer, string json)
         {

@@ -14,6 +14,8 @@ namespace PlanetHarvest.Logistics
     [Serializable]
     public sealed class BeamLineSnapshot
     {
+        /// <summary>Version 27: stable id of the chain (&gt; 0, never reused). 0 in older saves: numbered on load.</summary>
+        public int id;
         /// <summary>Planet-local foot positions; index 0 is the hopper, the rest are masts.</summary>
         public Vector3[] nodes = Array.Empty<Vector3>();
         public float[] yaws;
@@ -51,6 +53,18 @@ namespace PlanetHarvest.Logistics
         public int active = -1;
         /// <summary>Highest licensed beam tier (0 = Mk I … 2 = Mk III); missing in older saves = 0.</summary>
         public int license;
+        /// <summary>Version 27: id the next new chain gets; 0 in older saves.</summary>
+        public int nextLine;
+
+        /// <summary>
+        /// Numbers the chains of a state from before version 27 in their order. States that carry ids stay as they are.
+        /// </summary>
+        public void AssignIds()
+        {
+            if (lines == null || nextLine > 0) return;
+            nextLine = 1;
+            foreach (var line in lines) if (line != null) line.id = nextLine++;
+        }
     }
 
     /// <summary>
@@ -215,6 +229,8 @@ namespace PlanetHarvest.Logistics
         public bool Feeds(BeamLinkRef link) => Feeders.Contains(link);
 
         public BeamChain Chain { get; }
+        /// <summary>Stable id of the chain (&gt; 0, never reused); saves and guest requests name it.</summary>
+        public int Id { get; internal set; }
         /// <summary>Port (= container plot index) this chain feeds; 0 = not connected yet.</summary>
         public int Port { get; internal set; }
         /// <summary>Endpoint id this chain feeds instead of a port; 0 = none.</summary>
@@ -277,7 +293,7 @@ namespace PlanetHarvest.Logistics
         /// proposed or dropped. Host and solo.
         /// </summary>
         public event Action<string, string> Notice;
-        private int active = -1;
+        private int active = -1, nextLine = 1;
         private int buildTier;
         private MaterialPropertyBlock tint;
         private VoxelPlanet planet;
@@ -499,6 +515,13 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>Kept for the HUD and older callers: reaches any usable port.</summary>
         public bool ReachesIntake(Vector3 foot) => BestPort(foot, Active, 0, out _, out _) > 0;
+
+        /// <summary>The chain with this id, or null (removed meanwhile).</summary>
+        public BeamLine FindLine(int id)
+        {
+            if (id > 0) foreach (var line in lines) if (line.Id == id) return line;
+            return null;
+        }
 
         /// <summary>The chain that feeds a port, or null.</summary>
         public BeamLine LineAt(int port)
@@ -1432,7 +1455,7 @@ namespace PlanetHarvest.Logistics
             var line = Active;
             if (line == null)
             {
-                line = new BeamLine(Settings, elevator.Freight) { Water = BuildWater };
+                line = new BeamLine(Settings, elevator.Freight) { Water = BuildWater, Id = nextLine++ };
                 line.Chain.TrySetTier(0, tier);
                 lines.Add(line);
                 active = lines.Count - 1;
@@ -1825,13 +1848,13 @@ namespace PlanetHarvest.Logistics
         // ------------------------------------------------------------------ save
         public BeamNetworkSnapshot Capture()
         {
-            var state = new BeamNetworkSnapshot { lines = new BeamLineSnapshot[lines.Count], active = active, license = License };
+            var state = new BeamNetworkSnapshot { lines = new BeamLineSnapshot[lines.Count], active = active, license = License, nextLine = nextLine };
             for (int i = 0; i < lines.Count; i++)
             {
                 var line = lines[i];
                 state.lines[i] = new BeamLineSnapshot
                 {
-                    nodes = line.Nodes.ToArray(), yaws = line.Yaws.ToArray(), foundations = line.Foundations.ToArray(),
+                    id = line.Id, nodes = line.Nodes.ToArray(), yaws = line.Yaws.ToArray(), foundations = line.Foundations.ToArray(),
                     chain = line.Chain.Capture(), port = line.Port, endpoint = line.EndpointId,
                     // A chain that still waits for its legacy links stays "older save" until they are adopted.
                     feeders = line.Feeders.ToArray(), linked = !line.LegacyFeeders, water = line.Water
@@ -1854,12 +1877,16 @@ namespace PlanetHarvest.Logistics
                 throw new System.IO.InvalidDataException("Ungültige Mastketten.");
             int masts = 0;
             var used = new HashSet<int>();
+            var ids = new HashSet<int>();
             // Mergers, ball tanks and drone senders take several chains (#238-#240); whether a building really does is
             // a matter of the running game, the save only bounds the number.
             var inputs = new Dictionary<int, int>();
             foreach (var line in state.lines)
             {
                 if (line == null) throw new System.IO.InvalidDataException("Ungültige Mastkette.");
+                // Before version 27 no chain had an id (nextLine 0); from then on every one has its own.
+                if (state.nextLine == 0 ? line.id != 0 : line.id <= 0 || line.id >= state.nextLine || !ids.Add(line.id))
+                    throw new System.IO.InvalidDataException("Ungültige Kettenkennung.");
                 ValidateLine(line.nodes, line.yaws, line.foundations, line.chain, settings, planetExtent, settings.MaximumMasts + 1);
                 if (line.nodes.Length == 0) throw new System.IO.InvalidDataException("Leere Mastkette.");
                 masts += line.nodes.Length - 1;
@@ -1951,15 +1978,18 @@ namespace PlanetHarvest.Logistics
                 incoming = state.nodes != null && state.nodes.Length > 0
                     ? new[] { new BeamLineSnapshot { nodes = state.nodes, yaws = state.yaws, foundations = state.foundations, chain = state.chain, port = -1 } }
                     : Array.Empty<BeamLineSnapshot>();
+                state.lines = incoming;
                 state.active = incoming.Length > 0 ? 0 : -1;
             }
+            state.AssignIds();
+            nextLine = Math.Max(1, state.nextLine);
             // Replicas keep their line objects (and visuals) when the layout did not change; only feet that fell move.
             bool sameLayout = incoming.Length == lines.Count;
             for (int i = 0; sameLayout && i < incoming.Length; i++)
             {
                 var s = incoming[i];
                 var line = lines[i];
-                sameLayout = s.yaws != null && s.foundations != null && s.nodes.Length == line.Nodes.Count && s.port == line.Port &&
+                sameLayout = s.id == line.Id && s.yaws != null && s.foundations != null && s.nodes.Length == line.Nodes.Count && s.port == line.Port &&
                     s.endpoint == line.EndpointId && SameFeeders(line, s) && WaterOf(s) == line.Water;
                 for (int k = 0; sameLayout && k < line.Nodes.Count; k++)
                     sameLayout = line.Yaws[k] == s.yaws[k] && line.Foundations[k] == s.foundations[k];
@@ -1993,7 +2023,7 @@ namespace PlanetHarvest.Logistics
             for (int n = 0; n < incoming.Length; n++)
             {
                 var s = incoming[n];
-                var kept = Replica ? TakeSame(old, s, n, incoming.Length) : null;
+                var kept = Replica ? TakeSame(old, s) : null;
                 if (kept != null)
                 {
                     kept.Chain.Restore(ChainOf(s));
@@ -2017,7 +2047,7 @@ namespace PlanetHarvest.Logistics
                     lines.Add(kept);
                     continue;
                 }
-                var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s) };
+                var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s), Id = s.id };
                 line.Chain.Restore(ChainOf(s));
                 bool posed = s.yaws != null && s.foundations != null;
                 for (int i = 0; i < s.nodes.Length; i++)
@@ -2069,29 +2099,20 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// The standing chain an incoming state describes, taken out of <paramref name="old"/>, or null: same medium and
-        /// nodes at the same places (feet may have sunk straight down); with an unchanged number of chains also the chain of
-        /// the same index whose nodes were only moved.
+        /// The standing chain an incoming state describes, taken out of <paramref name="old"/>, or null: same id with the same
+        /// medium and number of nodes (they may have moved or sunk).
         /// </summary>
-        private BeamLine TakeSame(List<BeamLine> old, BeamLineSnapshot s, int index, int total)
+        private BeamLine TakeSame(List<BeamLine> old, BeamLineSnapshot s)
         {
             if (s.yaws == null || s.foundations == null) return null;
-            bool water = WaterOf(s);
-            BeamLine found = null;
-            for (int i = 0; i < old.Count && found == null; i++)
-                if (old[i].Water == water && SamePlaces(old[i], s)) found = old[i];
-            if (found == null && total == index + old.Count && old.Count > 0 && old[0].Water == water && old[0].Nodes.Count == s.nodes.Length)
-                found = old[0];
-            if (found != null) old.Remove(found);
-            return found;
-        }
-
-        private static bool SamePlaces(BeamLine line, BeamLineSnapshot s)
-        {
-            if (line.Nodes.Count != s.nodes.Length) return false;
-            for (int k = 0; k < s.nodes.Length; k++)
-                if (Vector3.Cross(line.Nodes[k].normalized, s.nodes[k]).sqrMagnitude > .01f) return false;
-            return true;
+            for (int i = 0; i < old.Count; i++)
+            {
+                var line = old[i];
+                if (line.Id != s.id || line.Water != WaterOf(s) || line.Nodes.Count != s.nodes.Length) continue;
+                old.RemoveAt(i);
+                return line;
+            }
+            return null;
         }
 
         /// <summary>
