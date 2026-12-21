@@ -223,12 +223,12 @@ namespace PlanetHarvest.Tests
             try
             {
                 var bench = ModelLibrary.Spawn(library.Prefab(GameModel.Workbench), root, finish);
-                int glow = 0, plain = 0;
+                int glow = 0, worn = 0;
                 foreach (var renderer in bench.GetComponentsInChildren<Renderer>())
                     foreach (var slot in renderer.sharedMaterials)
-                        if (slot == ModelLibrary.Glow) glow++; else if (slot == finish) plain++;
+                        if (slot == ModelLibrary.Glow) glow++; else if (slot == IndustrialPalette.Worn) worn++;
                 Assert.Greater(glow, 0, "Workbench keeps its glowing status light and hologram.");
-                Assert.Greater(plain, 0);
+                Assert.Greater(worn, 0, "its body takes the shared worn metal (equipment, ENTSCHEIDUNGEN #276)");
             }
             finally
             {

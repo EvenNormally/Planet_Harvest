@@ -63,12 +63,12 @@ namespace PlanetHarvest.Tests
             var card = GameDriver.Find("Shader-Panel");
             Assert.IsTrue(card.activeInHierarchy);
 
-            panel.Change("dotSpacing", 13);
+            panel.Change("dotSpacing", 20);
             panel.Change("sunIntensity", 2);
             panel.Change("haze", 2);
             panel.Change("saturation", -30);
             panel.Change("shadowTint", new Color(.2f, .3f, .4f));
-            Assert.AreEqual(13, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f);
+            Assert.AreEqual(20, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f);
             Assert.AreEqual(2, RenderSettings.sun.intensity, 1e-4f);
             Assert.AreEqual(Planets.PlanetAtmosphere.HazeDensity * 2, RenderSettings.fogDensity, 1e-6f);
             Assert.AreEqual(new Color(.2f, .3f, .4f).linear.g, Shader.GetGlobalVector("_PH_ShadowTint").y, 1e-4f);
@@ -78,13 +78,20 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Planets.PlanetAtmosphere.HazeDensity * 2, RenderSettings.fogDensity, 1e-6f);
 
             panel.Change("dotDiameter", 50);
-            Assert.LessOrEqual(ShaderLook.Current.dotDiameter, 13 * ShaderLookSettings.MaxDotFill + 1e-3f, "the diameter is limited by the pitch");
+            Assert.LessOrEqual(ShaderLook.Current.dotDiameter, ShaderLookSettings.MaxDotDiameter(20, ShaderLook.Current.dotDensity) + 1e-3f,
+                "the diameter is limited by the finest pitch");
+            // The worn metal answers the panel too: a new steel colour rebuilds the palette table, the wear amount is pushed.
+            panel.Change("wear", .3f);
+            Assert.AreEqual(.3f, Shader.GetGlobalVector("_PH_Wear").y, 1e-4f);
+            panel.Change("steelColor", new Color(.6f, .3f, .3f));
+            Assert.AreEqual(new Color(.6f, .3f, .3f).linear.r, Shader.GetGlobalVector("_PH_WearSteel").x, 1e-4f);
+            Assert.IsNotNull(Shader.GetGlobalTexture("_PH_PaletteLut"));
 
             panel.ToggleCompare();
             Assert.AreEqual(factory.dotSpacing, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "A: the applied look");
             Assert.AreEqual(factory.sunIntensity, RenderSettings.sun.intensity, 1e-4f);
             panel.ToggleCompare();
-            Assert.AreEqual(13, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "B: the edited look");
+            Assert.AreEqual(20, Shader.GetGlobalVector("_PH_Dots").x, 1e-4f, "B: the edited look");
 
             panel.SetHidden(true);
             Assert.IsFalse(card.activeInHierarchy, "hidden for a free view");
@@ -153,7 +160,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, ShaderLook.Store.PresetCount, "deleted for good");
             panel.StepPreset(0);
             panel.LoadPreset();
-            Assert.IsTrue(ShaderLook.Current.SameAs(factory), "Variante A is always available");
+            Assert.IsTrue(ShaderLook.Current.SameAs(factory), "Variante B is always available");
             panel.Cancel();
             yield return null;
         }
@@ -165,27 +172,44 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             var mining = game.Miner;
             var panel = Object.FindFirstObjectByType<ShaderPanel>();
+            bool rendering = !Application.isBatchMode || SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
             yield return new WaitForSeconds(.3f);
-            int enqueued = ShaderLookFeature.Enqueued;
+            int enqueued = ShaderLookFeature.Enqueued, ink = ShaderLookFeature.InkEnqueued;
             yield return new WaitForSeconds(.3f);
-            if (!Application.isBatchMode || SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            Assert.IsTrue(ShaderLook.InkActive, "the factory look draws ink lines on the equipment");
+            if (rendering)
+            {
                 Assert.Greater(ShaderLookFeature.Enqueued, enqueued, "contours on: the pass is enqueued");
+                Assert.Greater(ShaderLookFeature.InkEnqueued, ink, "ink on: the equipment lines are drawn");
+            }
 
             game.Look(70);
             mining.OpenMenu(FieldMenu.Shader);
             yield return null;
+            // Terrain contours off, ink still on: only the equipment lines are drawn.
             panel.Change("contours", 0);
             yield return null;
             yield return null;
             enqueued = ShaderLookFeature.Enqueued;
+            ink = ShaderLookFeature.InkEnqueued;
             int removed = mining.Planet.Data.RemovedCount;
             yield return game.HoldMouse(MouseButton.Left, 1.2f);
-            Assert.AreEqual(enqueued, ShaderLookFeature.Enqueued, "contours off: nothing is enqueued");
+            Assert.AreEqual(enqueued, ShaderLookFeature.Enqueued, "contours off: no terrain lines");
+            if (rendering) Assert.Greater(ShaderLookFeature.InkEnqueued, ink, "the ink lines switch on their own");
             Assert.AreEqual(removed, mining.Planet.Data.RemovedCount, "clicking in the panel never drills");
+            // Both off: nothing at all.
+            panel.Change("ink", 0);
+            yield return null;
+            yield return null;
+            ink = ShaderLookFeature.InkEnqueued;
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(ink, ShaderLookFeature.InkEnqueued, "ink off: nothing is enqueued");
+            Assert.AreEqual(enqueued, ShaderLookFeature.Enqueued);
             panel.Cancel();
             yield return null;
             yield return null;
             Assert.IsTrue(ShaderLook.ContoursActive);
+            Assert.IsTrue(ShaderLook.InkActive);
         }
     }
 }

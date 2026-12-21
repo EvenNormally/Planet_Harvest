@@ -503,11 +503,16 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   (Tiefentextur für Wasser, Normalen für SSAO). Post-Processing (`Art/PostEffects`) zur Laufzeit.
 - **Modelle:** `Field Finish` liest Vertex-Alpha (AO) und UV1 (Materialklasse + 1, Kantenmaske); beides backt
   `BlenderExports/Scripts/ph_kit2.py` vor jedem Export. Kopien der Overhaul-Skripte in `Tools/Blender/overhaul/`.
-- **Farbschema „Stahlflut“ (#269–#271):** `Art/IndustrialPalette` färbt die Handwerkzeuge je Farbslot um (Petrol, Graphit,
-  Stahlgrau, Oxidrot, Kreideweiß, Eisblau). `ModelLibrary.Spawn` gibt jedem bekannten Slot (`PH_orange` …) eine geteilte
-  Finish-Variante mit `_Tint` = Ziel / Quelle; Farbwerte von Unity-Colour-Properties werden beim Hochladen von sRGB nach
-  linear gerechnet, deshalb liegt der Faktor gamma-kodiert im Material. Modelle mit einem gemischten Slot (`PH_finish`,
-  `SE_Finish`) lassen sich so nicht umfärben; dafür müssten die Blender-Paletten geändert und neu exportiert werden.
+- **Abgenutztes Metall (#275–#277, ersetzt „Stahlflut“ #269–#271):** `ModelLibrary.Spawn` fragt je Slot
+  `Art/IndustrialPalette.Finish`: Technikmodelle (`IsIndustrial`: Werkzeuge, `Building_*`, `Machine_*`, `Kit_*`,
+  `SpaceElevator_v4*`, Roboter, Fahrzeuge, Masten, Trichter, Pumpen …) bekommen statt des schlichten Finish die geteilte
+  Variante `IndustrialPalette.Worn` (Handwerkzeuge `WornSmall`, feineres Muster). Ausnahmen: Statuslampen, Port-Ringe,
+  Glow-Slots und jedes Material mit eigenem `_Tint` (Bauvorschau, Hologramm). `Resources/FieldFinishWorn.shader` teilt den
+  Code mit `FieldFinish` (`Art/Shaders/FieldFinish.hlsl`, `PH_WORN`): Im Vertex-Shader wird die Vertexfarbe über die
+  3D-Tabelle `_PH_PaletteLut` (`IndustrialPalette.Lut`, aus den Rollenfarben des Looks) in Metall oder Lackrest umgesetzt,
+  im Fragment-Shader kommen Lackabplatzer, Kratzer, Rost, Rauheitswechsel und Relief aus `_PH_WearDetail`
+  (`Art/WearTextures`, zur Laufzeit erzeugt, triplanar im Objektraum). Ohne gesetzten Look (`_PH_Wear.x = 0`) sieht der
+  Shader aus wie `FieldFinish`; Icons sind gebackene Bilder und zeigen weiter die Modellfarben.
 - **Gelände:** Vertex-G = √(Tiefe/220 m) für die Farbrampe in `EarthTerrain.shader`; Fels mit facettierten Normalen. Die Rampe hat scharfe Grenzen an den Härtegrenzen der Schichten (4 / 13 / 40 m, `Planets/Strata`) und je Schicht ein Bruchbild (`Fracture`: Lagen im Sedimentfels, Säulenfugen im Basalt, Facetten im Tiefengestein).
 - **Wasser:** `Resources/LakeWater.shader` transparent aus Opaque-/Tiefentextur (Absorption, Kaustik, Schaum, Glanz).
 - **Gras:** `VoxelPlanet.ChunkMeshed`/`ChunkUnloaded` → `Planets/GrassRenderer` (Instancing, `Resources/Grass.shader`);
@@ -517,26 +522,34 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   Schaugrube `Core/ShowcaseScenario`, Entwicklersitzung) als `vorher`/`nachher` und setzt Streifen
   „Referenz | vorher | nachher“ samt Farbmetriken zusammen. `FrameBenchmark` kennt `-ph-benchmark-harbor` und `-ph-benchmark-pit`, für das Endgame (QA-008) `-ph-benchmark-leviathan` (Leviathan per Autopilot `HeavyVehicleDriver.Autopilot`, echte Simulation) und `-ph-benchmark-singularity`; beide messen zusätzlich Scheduler-Zeit, Orbit-Lieferung und Spielstandgröße. Für den Tagebau (QA-009) `-ph-benchmark-bagger` (Schaufelradbagger per Autopilot in der Schaugrube, 90 s, prüft jede entfernte Zelle gegen die Arbeitsebene), mit `-ph-bagger-stage N` für eine Ausbaustufe.
 
-## Shader-Look „Variante A“ mit Live-Einstellungen (Stand 20.12.2026, Spielstand v26 unverändert)
+## Shader-Look „Variante B“ mit Live-Einstellungen (Stand 21.12.2026, Spielstand v26 unverändert)
 
-Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262–#268). Auftrag: `Docs/Art/ShaderLook/Prompt.md`.
+Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262–#268, überarbeitet #272–#278). Auftrag: `Docs/Art/ShaderLook/Prompt.md`.
 
-- **Eine Parameterquelle:** `Art/ShaderLookSettings` hält alle 29 Werte; die Tabelle `LookParams` (Kennung, Gruppe, Art,
-  Bereich, Schritt, Einheit) speist Panel, Speicherung, Begrenzung und Tests. `Sanitize` begrenzt jeden Wert, hält den
-  Punktdurchmesser unter 92 % des Punktabstands und die Ausblendstrecke mindestens 2 m lang.
+- **Eine Parameterquelle:** `Art/ShaderLookSettings` hält alle Werte in sieben Gruppen (Konturen, Punktraster, Schatten,
+  Licht, Farbe, Technikkonturen, Metall); die Tabelle `LookParams` (Kennung, Gruppe, Art, Bereich, Schritt, Einheit) speist
+  Panel, Speicherung, Begrenzung und Tests. `Sanitize` begrenzt jeden Wert, hält den Punktdurchmesser unter 92 % des
+  feinsten Punktabstands (`MaxDotDiameter`) und die Ausblendstrecken mindestens 2 m lang. `ShaderLookStore` Version 2:
+  ein übernommener Look aus Version 1 wird verworfen, Presets werden migriert (#278).
 - **Drei Stände:** Werk (`Resources/ShaderLook.asset`, `ShaderLookConfig`; fehlt das Asset, gelten die Feldvorgaben im
   Code), übernommen (`ShaderLookStore`, `shader-look.json` in `SaveSlots.Folder`, atomar mit `.bak`, defekte Datei →
   Werk) und aktuell (Laufzeitkopie in `Art/ShaderLook`). Im Play Mode wird kein Asset beschrieben. Der Inspector des
   Assets und das Spielmenü bearbeiten dieselbe Struktur; `OnValidate` schiebt Änderungen im Play Mode sofort ins Bild.
 - **Anwenden:** `ShaderLook.Push` setzt die Globals (`_PH_Look`, `_PH_LookLight`, `_PH_Dots`, `_PH_DotsShade`,
-  `_PH_DotsAxis`, `_PH_DotColor`, `_PH_Contour`, `_PH_ContourColor`) und ruft `PlanetAtmosphere.ApplyLook` (Sonne,
+  `_PH_DotsAxis`, `_PH_DotColor`, `_PH_Contour`, `_PH_ContourMore`, `_PH_ContourColor`, `_PH_Ink`, `_PH_InkMore`,
+  `_PH_InkColor`, `_PH_Wear`, `_PH_WearMore`, `_PH_WearSteel`, `_PH_WearRust`, `_PH_PaletteLut`, `_PH_WearDetail`) und ruft `PlanetAtmosphere.ApplyLook` (Sonne,
   Schattenton, Dunst) sowie `PostEffects.ApplyLook` (Sättigung, Kontrast, Belichtung, Bloom). `PlanetAtmosphere.Apply`
   und `PostEffects.Apply` rufen ihrerseits `Push` bzw. `ApplyLook`, damit die Werte Szenen-, Kamera- und Werkzeugwechsel
   überstehen. Die Station dünnt den Dunst über `PlanetAtmosphere.SetHazeThinning` aus, statt die Dichte direkt zu setzen.
 - **Punktraster:** in `PlanetToon.hlsl` (`PlanetDots`), also in jedem Shader, der `PlanetToonLightFull` nutzt (Gelände,
-  Modelle, Werkzeuge, Figuren, Gras). Bildschirmfestes, um den Winkel gedrehtes Raster; die Punktgröße folgt der
-  Schattentiefe aus dem Licht (Schlagschatten = Schattendämpfung des Hauptlichts, Formschatten = abgewandte Fläche),
-  getrennt gewichtet. Pixelmaße gelten bei 1080p und skalieren mit `_ScaledScreenParams.y / 1080`.
+  Modelle, Werkzeuge, Figuren, Gras). Drei verschachtelte, um den Winkel gedrehte Raster (Abstand P, P/√2, P/2): Mit der
+  Dunkelheit kommen Stufe für Stufe weitere Punkte dazu, und jede wächst von Radius 0 (#272). Die Dunkelheit legt
+  Schlagschatten (Schattendämpfung des Hauptlichts), Formschatten (abgewandte Fläche, tiefer je weiter abgewandt) und
+  Kontaktschatten (SSAO) übereinander. Die Raster sitzen **fest auf der Fläche** (#279): `PlanetToonLightFull` verankert
+  sie im Weltraum (Gelände, Gras), `PlanetToonLightAnchored` mit `PlanetDotAnchorObject` im Objektraum in Metern (alles,
+  was sich bewegt: `FieldFinish`, Rucksack). Projektion entlang der drei Achsen dieses Raums; der Abstand in Metern ist
+  eine Zweierpotenz nahe dem eingestellten Bildabstand (Pixel bei 1080p) und blendet mit der Entfernung zur nächsten
+  über. Die Objektgröße kommt aus dem Vertex-Shader (`PlanetObjectSize`), weil Instancing die Matrix nur dort setzt.
   `PlanetMaterial.raster` nimmt Flächen aus: Pixelgesicht, Anzeigen, leuchtende Teile. Himmel, Wasser, Effekte und UI
   nutzen die Funktion nicht.
 - **Geländekonturen:** `EarthTerrain.shader` hat als einziger Shader den Pass `LightMode = PHTerrainMask`. Das
@@ -544,17 +557,24 @@ Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262
   `Editor/ShaderLookSetup`) zeichnet damit vor den Transparenten eine R32F-Maske: Augentiefe des **sichtbaren** Geländes
   (Vergleich mit der Tiefentextur), sonst 0. `Resources/TerrainContour.shader` legt Linien nur dort, wo Mitte und beide
   Nachbarn sichtbares Gelände sind und der ferne Nachbar um mehr als die Schwelle hinter der Verlängerung der nahen
-  Fläche liegt (mindestens 0,8 m); die Linie sitzt auf der nahen Seite. Werkzeuge, Figuren, Gebäude, Pflanzen und Wasser
-  stehen nie in der Maske, bekommen also weder Linien noch erzeugen sie welche auf dem Gelände dahinter. Wasser und
-  Effekte werden danach gezeichnet und liegen über den Linien. Sind die Konturen aus, läuft kein Pass.
+  Fläche liegt (mindestens `contourMinStep`), an der Silhouette vor Himmel oder fernem Hintergrund und an Knicken der
+  Facettennormalen, die aus der Maskentiefe gerechnet werden (#273); die Linie sitzt auf der nahen Seite. Technik,
+  Figuren, Pflanzen und Wasser stehen nie in dieser Maske, bekommen also keine Geländelinie und erzeugen keine auf dem
+  Gelände dahinter. Wasser und Effekte werden danach gezeichnet und liegen über den Linien.
+- **Technikkonturen (#274):** Zweite Maske aus dem Pass `LightMode = PHInkMask`, den nur `FieldFinishWorn.shader` hat;
+  Pass 1 von `TerrainContour.shader` zeichnet Silhouetten (innen am Objekt), Tiefenstufen zwischen Bauteilen und Knicke
+  aus `_CameraNormalsTexture` (`ConfigureInput(Normal)` nur, solange die Tusche an ist). Jede Linienart wird nur
+  eingereiht, wenn sie eingeschaltet ist (`ShaderLook.ContoursActive`, `ShaderLook.InkActive`; Zähler
+  `ShaderLookFeature.Enqueued`/`InkEnqueued`).
 - **Panel:** `UI/ShaderPanel` (`FieldMenu.Shader = 19`, Untermenü der Einstellungen wie der Charakterbildschirm). Die
   Spielzeit läuft weiter, das Werkzeug bleibt sichtbar, Eingaben gehen an das Menü. Texte in `UI/LocalizationLook`.
 - **Vom Preset zum Projektstandard:** Look im Spiel übernehmen, Play Mode beenden, dann
   **Planet Harvest → Grafik → Shader-Look: übernommene Werte als Projektstandard** (`ShaderLookSetup.AdoptApplied`)
   schreibt ihn nach `Resources/ShaderLook.asset`; dieses Asset einchecken.
 - **Abnahmebilder:** `Editor/ShaderLookShots` (Spielerkamera mit Hand und Werkzeug, feste Ansichten `Views`, Stufen
-  `vorher`/`nachher`/`ohne_konturen`, Testgrube mit Tunnel über Chunkgrenzen: `Dig`). Bilder in
-  `Docs/Art/ShaderLook/Aufnahmen`.
+  `vorher`/`nachher`/`ohne_konturen`/`ohne_tusche`/`ohne_verschleiss`, Testgrube mit Tunnel über Chunkgrenzen: `Dig`,
+  Technikreihe neben dem Elevator über den echten `Spawn`-Weg: `Exhibit`/`ClearExhibit`). Bilder in
+  `Docs/Art/ShaderLook/Aufnahmen` und `Docs/Art/Stahlflut/Runde2`.
 
 ## Weitere Entwicklungsrichtung
 
