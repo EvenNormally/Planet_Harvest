@@ -405,9 +405,17 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Jede Kette hat eine feste Kennung (`BeamLine.Id`,
   `FindLine`, nie wiederverwendet, seit v27); Spielstand und Gast-Absichten nennen sie statt des Listenindex. `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
   Strahlnetz, Gebäude) und höchstens 4 Simulationsschritte je Frame; mehr Zeit verfällt. Trichter und Masten sinken bei Bodenverlust selbst.
-  Darstellung (#247): `RenderLooks` stellt Breite, Farbe und Zustand je Strahl ein (Leerlauf, Fluss, Stau; Shader
-  `Resources/TractorBeam`), `RenderCargo` legt die Frachtstücke um den Strahl, `BeamCargoRenderer` zeichnet sie je Material
-  instanziert aus `ModelLibrary.ResourceMesh`. Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
+  Darstellung (#247, #295): `BeamNetworkViews` (partial `BeamNetwork`). Strahlen (`BeamStrandRenderer`) und Fracht (`BeamCargoRenderer`)
+  sind instanziert; Farbe, Fluss und Stau stehen je Instanz in `_Tint`/`_Look` (Shader `Resources/TractorBeam`) und werden nur neu
+  berechnet, wenn sich Inhalt, Anschluss oder Übergabe ändert. Trichter und Masten haben ihr Modell nur nahe der Kamera
+  (`NearRange`/`KeepRange`), dahinter zeichnet `BeamFarRenderer` sie gebündelt. Zwischenspeicher für Weltpositionen gelten für eine
+  Lage des Planeten (`planetFrame`). Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
+  Bodenwacht: Ruhende Knoten werden nur geprüft, wenn neben ihnen abgebaut wurde (`VoxelPlanet.CellMined` → `WakeNodes`).
+- **Netz im Koop (#296):** `BeamNetworkSync` zählt mit `StampLayout` jede Änderung am Aufbau (Prüfsumme über Knoten, Stufen, Ziele, Regeln, Namen).
+  Das ganze Netz reist nur bei neuem Stempel (höchstens zweimal je Sekunde), dazwischen packt `BeamContentWriter` die Ketten, deren
+  Inhalt sich geändert hat (`CrewPacket.beamStamp/beamLayout/beamContent`). Mengen sind exakt. Ein Gast wendet Inhalt nur auf den
+  Stempel an, den er hat, und lässt die Fracht zwischen zwei Paketen weitergleiten (`BeamChain.Coast`). Wer neue Felder in den
+  Aufbau einer Kette aufnimmt, muss sie in `LayoutHash` ergänzen, sonst erfahren Gäste die Änderung nicht.
 - **Roboter (`Machines/`, #201–#205):** Ein Robotertyp ist ein `RobotSpec` im `RobotCatalog`, alle drei nutzen dieselbe
   Klasse. Reine Logik:
   - `ZoneGrid`: planetenfestes Würfelkugel-Raster, `RobotZone` = Adresse (Fläche, Tiefenstufe, Größe, Lage). Jede Voxelzelle
@@ -451,9 +459,9 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `Core/FrameMeter` misst je System (`BuildingRegistry`, `DroneFleet`, `BeamNetwork`, Roboterflotten) die Frame-Zeit
   und im Development-Build die Zahl der Allokationen (`LastFrameMs`, `LastFrameAllocations`); `-ph-benchmark-pit`
   nutzt dieselbe Sonde als Vergleichslauf.
-- **Lastverteilung (aus QA-010):** Ruhende Ketten prüfen ihren Boden reihum, eine je Physikschritt (fallende und neue
+- **Lastverteilung (aus QA-010, QA-020):** Ruhende Kettenknoten prüfen ihren Boden nur nach Abbau in ihrer Nähe (fallende und neue
   in jedem Schritt). Die Vermessungsstation frischt ihre Fundliste nach dem ersten Durchlauf mit 400 Zellen je Frame
-  auf. Die Leerlauf-Animation der Strahlen läuft nur bis 140 m um die Kamera.
+  auf. Die Leerlauf-Animation der Masten läuft nur bis 60 m um die Kamera.
 
 ## Baupanel, Werkstatt und Konstruktion (Stand 04.12.2026, Spielstand v19)
 

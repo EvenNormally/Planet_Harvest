@@ -230,6 +230,12 @@ namespace PlanetHarvest.Core
         /// (unchanged) sites out. Not saved.
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
+        /// <summary>
+        /// Updates between host and guest: layout number of the beam network, and the packed content of its chains when the
+        /// layout itself did not change (<see cref="logistics"/> is null then). Travels in the packet, never in a save.
+        /// </summary>
+        [NonSerialized] internal int beamStamp;
+        [NonSerialized] internal string beamContent;
 
         public const int CurrentVersion = 27;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>

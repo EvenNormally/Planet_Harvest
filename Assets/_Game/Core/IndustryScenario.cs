@@ -510,7 +510,7 @@ namespace PlanetHarvest.Core
                 float from = GiantAngles[k], to = GiantAngles[target];
                 float sweep = Mathf.DeltaAngle(from, to);
                 float angle = from;
-                for (int m = 0; m < 12 && beams.Active == line && beams.TotalMasts < beams.Settings.MaximumMasts; m++)
+                for (int m = 0; m < 12 && beams.Active == line && beams.TotalMasts < TargetMasts; m++)
                 {
                     int sender = line.Tier(line.MastCount);
                     beams.BuildTier = m % 2 == 0 ? BeamTiers.MkIII : BeamTiers.MkII;
@@ -555,7 +555,7 @@ namespace PlanetHarvest.Core
             int built = 0;
             for (int k = 0; k < ports.Count && built < wanted; k++)
             {
-                int masts = beams.Settings.MaximumMasts - beams.TotalMasts;
+                int masts = TargetMasts - beams.TotalMasts;
                 int left = wanted - built;
                 if (masts < left) { Notes.Add($"Masten: nur noch {masts} für {left} Ketten"); break; }
                 int planned = Mathf.Max(1, Mathf.RoundToInt(masts / (float)left));
@@ -586,7 +586,7 @@ namespace PlanetHarvest.Core
                 if (BuildNode(portPoint + outward * distance + side * shift, 0)) { hopper = true; break; }
             if (!hopper) { Notes.Add($"Port {port}: kein Trichter ({kit.LastReason})"); return 0; }
             var line = beams.Lines[beams.Lines.Count - 1];
-            for (int i = 1; i <= masts + 2 && beams.Active == line && beams.TotalMasts < beams.Settings.MaximumMasts; i++)
+            for (int i = 1; i <= masts + 2 && beams.Active == line && beams.TotalMasts < TargetMasts; i++)
             {
                 beams.BuildTier = tiers[Mathf.Min(i, masts)];
                 if (i >= masts && PortMast(port)) continue;

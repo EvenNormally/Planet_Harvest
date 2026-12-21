@@ -59,7 +59,7 @@ namespace PlanetHarvest.TestWorld.Stations
                 Miner.Crew.Host(GuestPort);
                 if (Miner.Crew.Hosting)
                 {
-                    guest = new GuestProbe(Kit.Planet, "testwelt-last");
+                    guest = new GuestProbe(Kit.Planet, "testwelt-last", Kit.Miner.Beams.Settings);
                     guest.Join(GuestPort);
                 }
                 else Notes.Add("Port " + GuestPort + " ist belegt");
@@ -82,12 +82,12 @@ namespace PlanetHarvest.TestWorld.Stations
             World.SwitchRobots(this, true);
         }
 
-        /// <summary>The twelfth merger of the crew takes four chains that use up the masts of the game.</summary>
+        /// <summary>One more merger takes four more chains.</summary>
         private void PlaceChains()
         {
             // Only the left edge of the field lies inside a building grid.
             int merger = Kit.Place(BuildingKind.Merger, Place, -24, -14);
-            for (int i = 0; i < Hoppers.Length && merger > 0 && World.MastCount < StationBudget.MastLimit; i++)
+            for (int i = 0; i < Hoppers.Length && merger > 0; i++)
                 Kit.Chain("Last " + (i + 1), At(Hoppers[i].x, Hoppers[i].y), 0, merger, tier: BeamTiers.MkII);
         }
 
@@ -151,7 +151,13 @@ namespace PlanetHarvest.TestWorld.Stations
             int robots = 0;
             for (int i = 0; i < Miner.Fleet.Count; i++) if (StationKit.Inside(Plots, Miner.Fleet.Robot(i).Stand)) robots++;
             if ((work & Work.Robots) != 0) report.Compare("testworld.row.giants", Giants.Length, robots, StationUnit.None);
-            if ((work & Work.Chains) != 0) report.Compare("testworld.row.masts", StationBudget.MastLimit, World.MastCount, StationUnit.None);
+            if ((work & Work.Chains) != 0) 
+            {
+                int chains = 0;
+                foreach (var line in Kit.Beams.Lines) if (Kit.Owns(Plots, line)) chains++;
+                report.Compare("testworld.row.loadChains", Hoppers.Length, chains, StationUnit.None);
+                report.Info("testworld.row.masts", World.MastCount);
+            }
             if ((work & Work.Terrain) != 0) report.Info("testworld.row.craters", craters);
             if ((work & Work.Guest) != 0) report.Info("testworld.row.guests", Miner.Crew.GuestCount);
         }

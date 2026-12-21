@@ -308,6 +308,35 @@ namespace PlanetHarvest.TestWorld
             finally { Beams.BuildTier = ownTier; }
         }
 
+        /// <summary>
+        /// A hand-filled chain from a hopper that joins mast <paramref name="node"/> of a standing one (#292). Null and a note
+        /// when the game refuses.
+        /// </summary>
+        public BeamLine Merge(string name, Vector3 hopperAt, BeamLine into, int node, int tier = BeamTiers.MkIII)
+        {
+            if (into == null || node >= into.NodeCount) { Notes.Add(name + ": keine Strecke zum Einmünden"); return null; }
+            if (Beams.Active != null && !Abandon(Beams.Active)) { Notes.Add(name + ": offene Kette blockiert"); return null; }
+            int ownTier = Beams.BuildTier;
+            Beams.BuildTier = tier;
+            try
+            {
+                if (!BuildNode(hopperAt, 0)) { Notes.Add($"{name}: Trichter abgelehnt ({LastReason})"); return null; }
+                var line = Beams.Lines[Beams.Lines.Count - 1];
+                for (int f = line.FeederList.Count - 1; f >= 0; f--) Beams.TryUnlinkFeeder(line, line.FeederList[f]);
+                for (int i = 0; i < 12; i++)
+                {
+                    if (Beams.TryMerge(line, into, node, Freight, out LastReason)) return line;
+                    Vector3 goal = World(into.NodeLocal(node));
+                    float left = Flat(Beams.LastFoot, goal).magnitude;
+                    if (Beams.Active != line || left < Beams.RangeOf(tier) * .8f || !Step(line, goal, left - 3, 0)) break;
+                }
+                Notes.Add($"{name}: mündet nicht ein ({LastReason})");
+                RemoveLine(line, new HarvestInventory(BinCapacity));
+                return null;
+            }
+            finally { Beams.BuildTier = ownTier; }
+        }
+
         /// <summary>Takes a junction mast down with everything that leaves it; one arriving chain stays as an open one.</summary>
         private bool RemoveJunction(JunctionMast junction, HarvestInventory bin)
         {

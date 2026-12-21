@@ -53,6 +53,13 @@ namespace PlanetHarvest.Core
         public global::PlanetHarvest.Drones.DroneView[] drones;
         /// <summary>Running number of the drone list; 0 = no drone list in this packet (unchanged).</summary>
         public int droneFrame;
+        /// <summary>
+        /// Host → guest ("world", "update"): number of the beam network's layout. <see cref="beamLayout"/>: the state carries
+        /// the whole network; otherwise <see cref="beamContent"/> holds what changed in its chains (empty = nothing).
+        /// </summary>
+        public int beamStamp;
+        public bool beamLayout;
+        public string beamContent;
         /// <summary>"pose": what the sender's hands show (<see cref="ExpeditionCrew.ActHolding"/> | <see cref="ExpeditionCrew.ActWorking"/>).</summary>
         public int act;
     }
@@ -128,6 +135,9 @@ namespace PlanetHarvest.Core
         private int sentBuildings = -1, sentContent = -1;
         /// <summary>Host: revision of the construction modules the guests have (updates carry them only after a change).</summary>
         private int sentModules = -1;
+        /// <summary>Layout of the beam network the guests have, and when a further change may be sent.</summary>
+        private int sentBeams = -1;
+        private float nextBeamLayout;
         /// <summary>Host: drone views of this tick and the list the guests have (updates carry drones only after a change).</summary>
         private readonly List<global::PlanetHarvest.Drones.DroneView> droneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
         private readonly List<global::PlanetHarvest.Drones.DroneView> sentDroneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
@@ -631,8 +641,11 @@ namespace PlanetHarvest.Core
                 sentBuildings = miner.Buildings.Ledger.Revision;
                 sentContent = miner.Buildings.Ledger.ContentRevision;
                 sentModules = miner.Modules ? miner.Modules.Revision : -1;
+                sentBeams = state.beamStamp;
+                miner.Beams.ContentSent();
             }
-            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat };
+            else sentBeams = -1; // The packed content builds on what was sent before, which this guest does not have.
+            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat, beamStamp = state.beamStamp, beamLayout = true };
             AttachDrones(world, true, alone);
             string json = JsonUtility.ToJson(world);
             bytes += json.Length;
@@ -678,6 +691,18 @@ namespace PlanetHarvest.Core
                 sentContent = ledger.ContentRevision;
                 if (parts != null) sentModules = parts.Revision;
             }
+            // The beam network: whole in every full state and after a change of its layout (at most every half second, a mast
+            // that sinks changes it all the time), otherwise only what its chains carry, packed.
+            int beamStamp = miner.Beams.StampLayout();
+            bool beamsChanged = full || (beamStamp != sentBeams && Time.unscaledTime >= nextBeamLayout);
+            string beamContent = null;
+            if (!full && beamsChanged)
+            {
+                sentBeams = beamStamp;
+                nextBeamLayout = Time.unscaledTime + .5f;
+                miner.Beams.ContentSent();
+            }
+            else if (!full && beamStamp == sentBeams) beamContent = miner.Beams.CaptureContent();
             var host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
                 miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location, miner.Equipment.Consumables, miner.Equipment.Pins);
             host.seat = CrewRoster.HostSeat;
@@ -717,7 +742,8 @@ namespace PlanetHarvest.Core
                 playSeconds = miner.PlaySeconds,
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
-                logistics = miner.Beams.Capture(),
+                logistics = beamsChanged ? miner.Beams.Capture() : null,
+                beamStamp = beamStamp, beamContent = beamContent,
                 fleet = miner.Fleet.Capture(),
                 waterWorks = miner.Water.Capture(),
                 plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
@@ -823,7 +849,12 @@ namespace PlanetHarvest.Core
             // Finished expeditions load (or join) without replaying the cutscene; updates leave it to the "finale" packet.
             if (full) miner.RestoreFinale(state.finaleDone);
             if (full) miner.RestorePlayTime(state.playSeconds);
-            miner.Beams.Restore(state.logistics);
+            if (full || state.logistics != null)
+            {
+                miner.Beams.Restore(state.logistics);
+                if (guest) miner.Beams.LayoutReceived(state.beamStamp);
+            }
+            else miner.Beams.ApplyContent(state.beamStamp, state.beamContent);
             miner.Fleet.Restore(state.fleet);
             miner.Precision.Restore(state.precision);
             miner.Sweepers.Restore(state.sweepers);
@@ -1550,7 +1581,8 @@ namespace PlanetHarvest.Core
             // Discovery unlock for the guests' backpacks too (host decides, replicas follow).
             for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
                 if (members[seat].Ready) miner.Elevator.Freight.Unlocks.Discover(members[seat].Pack);
-            var update = new CrewPacket { kind = "update", state = Capture(false) };
+            var state = Capture(false);
+            var update = new CrewPacket { kind = "update", state = state, beamStamp = state.beamStamp, beamLayout = state.logistics != null, beamContent = state.beamContent };
             AttachDrones(update, false);
             SendToLinked(update);
             pendingCells.Clear();
@@ -1731,6 +1763,10 @@ namespace PlanetHarvest.Core
                 epoch = packet.epoch;
                 LocalSeat = packet.seat;
             }
+            packet.state.beamStamp = packet.beamStamp;
+            packet.state.beamContent = packet.beamContent;
+            // JSON turns the missing network into an empty one: only a packet that says so replaces it.
+            if (!packet.beamLayout) packet.state.logistics = null;
             Apply(packet.state, full, true);
             // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
             if (packet.droneFrame > 0 && miner.Drones)

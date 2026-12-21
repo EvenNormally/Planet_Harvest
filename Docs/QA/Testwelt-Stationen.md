@@ -73,6 +73,10 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | 49 | Unterbrechung | Einen Mast herausnehmen und wieder einsetzen, dann das Ziel abreißen. Die Kette hält ihre Ladung und läuft von selbst weiter. | Mast herausnehmen · Mast wieder einsetzen · Ziel abreißen |
 | 4A | Drohnenkurier | Kurierdrohnen fliegen vom Sender zum Empfänger, von dort läuft eine Kette zum Kristall-Port. | Sender nachfüllen · Start nur mit voller Drohne · Start ab 5 m³ |
 | 4B | Wasser | Uferpumpe und Schwimmpumpe füllen über Wasserketten den Kugeltank, der zum Wasser-Port abgibt. Der Teich sinkt dabei. | Wasser in Feststoffkette (wird abgelehnt) · Teich fast leeren · Teich füllen |
+| 4C | Gemischte Hauptleitung | Drei Trichter mit vier Materialien, zwei Strecken münden in die Hauptleitung. Am Ende trennt ein Sortierer Erze von Erde und Stein. | Alle Trichter nachfüllen |
+| 4E | Blockade | Niemand nimmt das Eisen ab: Es staut bis zur Quelle. Das Kupfer auf derselben Leitung fließt mit vollen 480 m³/min weiter. | Leeren und neu stauen |
+| 4F | Streckenbau | Eine geplante Strecke steht in einem Schritt. Mastzahl und Preis stimmen mit der Vorschau überein. | Abbauen und neu verlegen · Unmögliche Strecke (wird abgelehnt) |
+| 4G | Umbau im Betrieb | Eine laufende Strecke wird aufgerüstet, bekommt eine Umgehung und verliert sie wieder. Kein Kubikmeter geht verloren. | Strecke aufrüsten · Umgehung bauen · Umgehung entfernen |
 
 ### 5x · Gebäude
 
@@ -122,7 +126,7 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 
 | Nr. | Station | Was zu sehen und zu prüfen ist | Szenarien |
 | --- | --- | --- | --- |
-| 111 | Lastfeld | Leer, bis ein Lastszenario startet. Messwerte stehen im Reiter Leistung. | Roboterlast: sechs Großroboter · Kettenlast: alle 64 Masten · Fahrzeuglast: schwere Fahrzeuge graben · Geländelast: zwei Krater je Sekunde · Alles zugleich, dazu ein Gast · Last beenden |
+| 111 | Lastfeld | Leer, bis ein Lastszenario startet. Messwerte stehen im Reiter Leistung. | Roboterlast: sechs Großroboter · Kettenlast: vier Ketten mehr, alle gefüllt · Fahrzeuglast: schwere Fahrzeuge graben · Geländelast: zwei Krater je Sekunde · Alles zugleich, dazu ein Gast · Last beenden |
 
 ## Koop mit zwei Spielinstanzen (Handprüfung)
 

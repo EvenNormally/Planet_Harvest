@@ -58,7 +58,7 @@ Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II–IV aus den Tabellen
 | Aufrüsten am Objekt (Differenz) | – | + 120 / + 90 Cr | + 480 / + 360 Cr (von Mk II) | + 1 920 / + 1 440 Cr (von Mk III) | `BeamTiers.UpgradePrice` [Code] |
 | Lizenz (einmalig) | – (Strahl ab Auftrag 1) | 600 Cr, ab Auftrag 4 | 6 000 Cr, ab Auftrag 9 | 40 000 Cr, ab Auftrag 12 | `LicensePrices`, `LicenseContractCounts`, `unlockAfterContracts` [Code] |
 | Schwebt (sinkt nie) | nein | nein | nein | ja, Anker 0–12 m über dem Boden | `BeamTiers.Hovers`, `HoverMaxHeight` [Code] |
-| Masten insgesamt | 64 | | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code] |
+| Masten insgesamt | 1 024 | | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code], #295 |
 
 - **Mk IV, Begründung der Zahlen:** In Akt 5 liefert ein Großroboter rund 6 100 m³/min roh. Eine Mk-III-Kette deckt
   31 % davon, eine Mk-IV-Kette 79 %. 4 800 m³/min liegen unter der Stein-Kabine von Akt 5 (12 000 m³/min), mehrere
@@ -121,8 +121,8 @@ getrennt durch „/“. Alle Werte [Code].
 | Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
 | Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
 | Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
-| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 5 | ein Eingang, drei Auslässe mit Filter, Anteil oder Rest (#238); Warteraum 200 m³ je Material |
-| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 3 / 7 | 12 | vier Eingänge, ein Auslass (#238); 40 / 160 m³ |
+| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 8 | ein Eingang, drei Auslässe mit Filter, Anteil oder Rest (#238); Warteraum 200 m³ je Material |
+| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 3 / 7 | 16 | vier Eingänge, ein Auslass (#238); 40 / 160 m³ |
 | Kugeltank | 2 × 2 (4 × 4) | 22° / 1,6 m / 6 m | 200 / 1 500 | 2 / 6 | – | nur Wasser, 500 / 2 500 m³ (#239) |
 | Drohnensender | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 500 / 6 000 / 18 000 | 5 / 8 / 11 | 6 | 80 / 240 / 480 m³ (#240) |
 | Drohnenempfänger | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 000 / 4 000 / 12 000 | 5 / 8 / 11 | 6 | 120 / 400 / 800 m³ (#240) |

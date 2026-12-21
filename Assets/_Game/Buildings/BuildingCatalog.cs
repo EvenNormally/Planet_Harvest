@@ -191,13 +191,13 @@ namespace PlanetHarvest.Buildings
     {
         /// <summary>No limit (hopper: one chain per port is the network's rule).</summary>
         public const int Unlimited = int.MaxValue;
-        public const int MastLimit = 64;
-        public const int SorterLimit = 5;
-        public const int MergerLimit = 12;
+        public const int MastLimit = 1024;
+        public const int SorterLimit = 8;
+        public const int MergerLimit = 16;
         public const int HangarLimit = 2;
         public const int GiantLimit = 6;
         /// <summary>Assumptions (not fixed by the plan): see the report of the building logic wave.</summary>
-        public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 8, DepotLimit = 1, PumpHubLimit = 1;
+        public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 12, DepotLimit = 1, PumpHubLimit = 1;
         /// <summary>Negative sink of the workshop: its foot lies this far above the highest ground point (metres).</summary>
         public const float WorkshopFloorLift = -.1f;
         /// <summary>Contracts from which a second field teleporter is allowed.</summary>

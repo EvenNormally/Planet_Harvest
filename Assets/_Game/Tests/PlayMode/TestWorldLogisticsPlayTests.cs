@@ -25,7 +25,7 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return TestWorldDriver.Load(game);
             // The stations run side by side: one wait covers them all.
-            string[] ids = { "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B" };
+            string[] ids = { "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B", "4C", "4E", "4F", "4G" };
             bool all = false;
             for (float end = Time.time + 70; Time.time < end && !all;)
             {
@@ -42,6 +42,39 @@ namespace PlanetHarvest.Tests
             foreach (string id in ids) if (!Ok(id)) off.Add(TestWorldDriver.Describe(TestWorldDriver.Station(id)));
             Assert.IsEmpty(off, string.Join("\n", off));
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+
+        /// <summary>Stations 4E, 4F and 4G: rebuilding in full flow, a route laid twice and one refused, iron that backs up again.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlRebuildingWhileRunningLosesNothing()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var director = TestWorldDriver.Director;
+            director.WatchBalance = true;
+            TestStation rebuild = TestWorldDriver.Station("4G"), route = TestWorldDriver.Station("4F"), blockade = TestWorldDriver.Station("4E");
+            yield return new WaitForSeconds(3);
+            TestWorldDriver.Run(route, "impossible");
+            yield return TestWorldDriver.Until(route, () => TestWorldDriver.Has(route, "routeRefused") && route.Report.State == StationState.Ok, 40, "refused and delivered");
+            TestWorldDriver.Run(route, "again");
+            yield return TestWorldDriver.Until(route, () => route.Report.State == StationState.Ok, 40, "the route laid again delivers");
+
+            TestWorldDriver.Run(rebuild, "branch");
+            yield return TestWorldDriver.Until(rebuild, () => TestWorldDriver.Row(rebuild, "branches").Actual == 2, 5, "the branch stands");
+            yield return new WaitForSeconds(5);
+            Assert.IsEmpty(director.CheckBalance(), "with a branch");
+            TestWorldDriver.Run(rebuild, "cut");
+            yield return TestWorldDriver.Until(rebuild, () => TestWorldDriver.Row(rebuild, "branches").Actual < 2, 5, "the branch is gone");
+            TestWorldDriver.Run(rebuild, "upgrade");
+            yield return TestWorldDriver.Until(rebuild, () => rebuild.Report.State == StationState.Ok && TestWorldDriver.Row(rebuild, "rate").HasExpected, 40, "the new rate");
+            Assert.AreEqual(480, TestWorldDriver.Row(rebuild, "rate").Expected, 1);
+
+            yield return TestWorldDriver.Until(blockade, () => TestWorldDriver.Row(blockade, "rate").HasExpected && blockade.Report.State == StationState.Ok, 90,
+                "copper keeps its full rate beside the iron");
+            foreach (var station in new[] { rebuild, route, blockade }) Assert.IsEmpty(station.Notes);
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+            director.CheckDrift();
+            Assert.IsEmpty(director.Drifts, string.Join("; ", director.Drifts));
         }
 
         [UnityTest, Timeout(300000)]
@@ -89,7 +122,7 @@ namespace PlanetHarvest.Tests
             yield return TestWorldDriver.Until(broken, () => broken.Report.State == StationState.Ok && TestWorldDriver.Has(broken, "noTarget"), 10, "no target");
 
             // A reset touches only its own station.
-            int buildings = game.Miner.Buildings.Ledger.Count, lines = game.Miner.Beams.Lines.Count;
+            int buildings = game.Miner.Buildings.Ledger.Count, lines = game.Miner.Beams.Lines.Count, junctions = game.Miner.Beams.Junctions.Count;
             Assert.IsTrue(director.Reset(direct));
             Assert.IsEmpty(direct.Notes);
             Assert.AreEqual(buildings, game.Miner.Buildings.Ledger.Count);
@@ -97,7 +130,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(director.Reset(TestWorldDriver.Station("47")));
             Assert.IsEmpty(TestWorldDriver.Station("47").Notes);
             Assert.AreEqual(lines, game.Miner.Beams.Lines.Count, "the junction station stands again");
-            Assert.AreEqual(1, game.Miner.Beams.Junctions.Count);
+            Assert.AreEqual(junctions, game.Miner.Beams.Junctions.Count);
             Assert.IsTrue(director.Reset(broken));
             Assert.IsEmpty(broken.Notes);
             Assert.AreEqual(buildings + 1, game.Miner.Buildings.Ledger.Count, "the demolished merger stands again");

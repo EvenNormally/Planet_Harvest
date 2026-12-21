@@ -17,10 +17,13 @@ namespace PlanetHarvest.Logistics
         public Vector3 Local { get; internal set; }
         internal float Yaw, Foundation, FallSpeed;
         internal int CheckedTerrain = -1;
+        /// <summary>Ground beside it was mined: looked at every physics step until then.</summary>
+        internal float AwakeUntil;
+        internal BeamNodeView View;
         internal bool Dirty = true;
         internal Transform Root;
-        internal readonly List<Transform> Rings = new List<Transform>(2);
-        internal readonly List<PartMotion> Motions = new List<PartMotion>(1);
+        internal float ShownYaw;
+        internal int ShownFrame;
         /// <summary>Order of the leaving chains (ids) for priority and overflow.</summary>
         internal readonly List<int> Order = new List<int>(BeamJunction.MaxOutlets);
         internal readonly List<BeamLine> Leaving = new List<BeamLine>(BeamJunction.MaxOutlets), Arriving = new List<BeamLine>(BeamJunction.MaxLinks);
@@ -45,7 +48,7 @@ namespace PlanetHarvest.Logistics
         private readonly List<JunctionMast> junctions = new List<JunctionMast>();
         private readonly List<BeamLine> order = new List<BeamLine>();
         private readonly HashSet<BeamLine> ordered = new HashSet<BeamLine>();
-        private int nextJunction = 1, orderedAt = -1, orderedLines = -1, junctionCursor;
+        private int nextJunction = 1, orderedAt = -1, orderedLines = -1;
         // Junction being judged by nodeRule (move), set only during one placement evaluation.
         private JunctionMast ruleJunction;
 
@@ -611,6 +614,8 @@ namespace PlanetHarvest.Logistics
         private void Discard(JunctionMast junction)
         {
             if (junction.Root) Destroy(junction.Root.gameObject);
+            junction.View = null;
+            farChanged = true;
             endpoints.Remove(junction.Logic);
             junctions.Remove(junction);
         }
@@ -689,22 +694,14 @@ namespace PlanetHarvest.Logistics
             line.LinksDirty = true;
         }
 
-        /// <summary>Junction masts sink like every other mast; resting ones are re-checked one per step after a terrain change.</summary>
+        /// <summary>Junction masts sink like every other mast: new, falling or beside ground that is being mined.</summary>
         private void SinkJunctions(PlacementFootprint footprint)
         {
-            bool restingChecked = false;
-            for (int n = 0; n < junctions.Count; n++)
+            for (int j = 0; j < junctions.Count; j++)
             {
-                int index = (junctionCursor + n) % junctions.Count;
-                var junction = junctions[index];
-                if (junction.CheckedTerrain == planet.MeshRebuilds) continue;
-                if (junction.CheckedTerrain >= 0)
-                {
-                    if (restingChecked) continue;
-                    restingChecked = true;
-                    junctionCursor = index + 1;
-                }
-                junction.CheckedTerrain = planet.MeshRebuilds;
+                var junction = junctions[j];
+                if (junction.CheckedTerrain >= 0 && Time.fixedTime >= junction.AwakeUntil) continue;
+                junction.CheckedTerrain = 0;
                 if (BeamTiers.Hovers(junction.Logic.Tier)) { junction.FallSpeed = 0; continue; }
                 Vector3 node = junction.Local;
                 if (!Sink(ref node, junction.Yaw, ref junction.FallSpeed, footprint, supportPoints)) continue;
@@ -712,84 +709,6 @@ namespace PlanetHarvest.Logistics
                 if (junction.Foundation > 0) { junction.Foundation = 0; junction.Dirty = true; LayoutRevision++; }
                 Place(junction, node);
             }
-        }
-
-        // ------------------------------------------------------------------ look
-        private void BuildJunctionProps()
-        {
-            for (int j = 0; j < junctions.Count; j++)
-            {
-                var junction = junctions[j];
-                Vector3 foot = planet.transform.TransformPoint(junction.Local);
-                var rotation = PlacementService.Frame(foot, planet.transform.position, planet.transform.forward, junction.Yaw);
-                junction.Logic.InletPosition = foot + Up(foot) * OrbHeight;
-                if (!junction.Dirty && junction.Root)
-                {
-                    if (junction.Root.position != foot || junction.Root.rotation != rotation) junction.Root.SetPositionAndRotation(foot, rotation);
-                    continue;
-                }
-                junction.Dirty = false;
-                if (junction.Root) Destroy(junction.Root.gameObject);
-                junction.Rings.Clear();
-                junction.Motions.Clear();
-                var root = junction.Root = new GameObject($"Knotenmast {junction.Id}").transform;
-                root.SetParent(transform, false);
-                root.SetPositionAndRotation(foot, rotation);
-                bool hovers = BeamTiers.Hovers(junction.Logic.Tier);
-                if (junction.Foundation > 0 && !hovers)
-                    Planets.Grounding.Foundation(root, new Vector2(-.5f, -.5f), new Vector2(.5f, .5f), junction.Foundation, models, finish);
-                var kind = hovers ? GameModel.HoverNode : GameModel.TractorMast;
-                var model = models ? models.Spawn(kind, root, finish) : null;
-                if (model)
-                {
-                    AddIfFound(junction.Rings, ModelLibrary.Find(model, "Ring"));
-                    var table = BeamDeviceMotions.Of(kind);
-                    var motion = table != null ? new PartMotion(model, table) : null;
-                    if (motion != null && motion.Parts > 0) junction.Motions.Add(motion);
-                }
-                else FieldProps.Part(root, "Mast", PrimitiveType.Cylinder, Vector3.up * 1.5f, new Vector3(.2f, 1.5f, .2f), MastColor, finish);
-                // Switch head until the Blender model of phase 10: a wide plate under the orb and one arm per connection side.
-                FieldProps.Part(root, "Weichenkopf", PrimitiveType.Cylinder, Vector3.up * (OrbHeight - .55f), new Vector3(1.5f, .06f, 1.5f),
-                    junction.Logic.Water ? WaterBlue : Mint, finish);
-                for (int arm = 0; arm < 4; arm++)
-                    FieldProps.Part(root, "Weichenarm", PrimitiveType.Cube, Vector3.up * (OrbHeight - .3f) + Quaternion.Euler(0, arm * 90 + 45, 0) * Vector3.forward * .68f,
-                        new Vector3(.12f, .5f, .12f), MastColor, finish);
-                foreach (var line in junction.Arriving) line.LayoutRevision++;
-                foreach (var line in junction.Leaving) line.LayoutRevision++;
-            }
-        }
-
-        /// <summary>The holding loop as cargo circling around the head; ring and fans run near the viewer.</summary>
-        private void RenderJunction(JunctionMast junction)
-        {
-            if (!junction.Root) return;
-            Vector3 orb = junction.Logic.InletPosition;
-            float away = viewer ? Vector3.Distance(viewer.position, orb) : 0;
-            var loop = junction.Logic.Loop;
-            if (cargo != null && loop.Amount > 0 && away < OrbitRange)
-            {
-                Vector3 up = Up(orb);
-                Frame(up, orb, out var side, out var over);
-                int piece = 0;
-                for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
-                {
-                    int pieces = BeamCargoRenderer.Pieces(loop.AmountOf((MaterialId)m));
-                    for (int k = 0; k < pieces; k++, piece++)
-                    {
-                        float angle = Time.time * 1.6f + piece * 2.4f;
-                        cargo.Add((MaterialId)m, orb + (side * Mathf.Cos(angle) + over * Mathf.Sin(angle)) * 1.05f,
-                            Quaternion.Euler(Time.time * 60 + piece * 40, Time.time * 45 + piece * 70, 0), .7f);
-                    }
-                }
-            }
-            if (away > LivingBeamRange) return;
-            foreach (var ring in junction.Rings) ring.Rotate(0, 90 * Time.deltaTime, 0, Space.Self);
-            if (junction.Motions.Count == 0) return;
-            deviceSignals[Buildings.BuildingRig.Always] = 1;
-            deviceSignals[Buildings.BuildingRig.Power] = junction.Arriving.Count > 0 && junction.Leaving.Count > 0 ? 1 : 0;
-            deviceSignals[Buildings.BuildingRig.Work] = loop.Amount > 0 ? 1 : 0;
-            deviceSignals[Buildings.BuildingRig.Fill] = loop.Capacity > 0 ? (float)((double)loop.Amount / loop.Capacity) : 0;
-            foreach (var motion in junction.Motions) motion.Step(Time.deltaTime, deviceSignals);
         }
 
         // ------------------------------------------------------------------ save

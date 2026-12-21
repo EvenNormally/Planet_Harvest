@@ -44,7 +44,7 @@ namespace PlanetHarvest.Logistics
     /// vanish; a slot is free only when its volume is 0. With Mk I everywhere and whole cubic metres this is exactly the
     /// former lump chain. A closed link (out of range) freezes its segment: nothing enters, moves in or leaves it.
     /// </summary>
-    public sealed class BeamChain
+    public sealed partial class BeamChain
     {
         public const long Lump = HarvestInventory.CubicMetre;
         /// <summary>Seconds the throughput (<see cref="CubicMetresPerMinute"/>) is averaged over.</summary>

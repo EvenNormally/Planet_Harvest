@@ -9,8 +9,11 @@ namespace PlanetHarvest.TestWorld
     /// </summary>
     public sealed class StationBudget
     {
-        /// <summary>Masts of all chains together (#74); the test world does not raise the limit.</summary>
-        public const int MastLimit = BuildingCatalog.MastLimit;
+        /// <summary>
+        /// Masts all stations may use together: far below the limit of the game (<see cref="BuildingCatalog.MastLimit"/>, #295),
+        /// so the world loads quickly and its measurements stay comparable.
+        /// </summary>
+        public const int MastLimit = 128;
 
         private readonly Dictionary<BuildingKind, int> buildings = new Dictionary<BuildingKind, int>();
         public int Masts { get; private set; }

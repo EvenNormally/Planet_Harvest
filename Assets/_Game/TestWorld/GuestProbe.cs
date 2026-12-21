@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using PlanetHarvest.Core;
+using PlanetHarvest.Logistics;
+using PlanetHarvest.Mining;
 using PlanetHarvest.Net;
 using PlanetHarvest.Voxel;
 using UnityEngine;
@@ -19,8 +21,9 @@ namespace PlanetHarvest.TestWorld
         private int epoch;
         private bool greeted;
 
-        public GuestProbe(VoxelPlanet planet, string id)
+        public GuestProbe(VoxelPlanet planet, string id, BeamSettings beams)
         {
+            this.beams = beams;
             data = planet.Data;
             world = planet.WorldKey;
             this.id = id;
@@ -32,7 +35,14 @@ namespace PlanetHarvest.TestWorld
         public int Seat { get; private set; }
         public HashSet<Vector3Int> Cells { get; } = new HashSet<Vector3Int>();
         public Buildings.BuildingsSnapshot Buildings { get; private set; }
-        public int Chains { get; private set; }
+        public int Chains => chains.Count;
+        /// <summary>How often the whole beam network arrived, and the characters of packed content in between.</summary>
+        public int Layouts { get; private set; }
+        public long BeamBytes { get; private set; }
+        private readonly BeamSettings beams;
+        private readonly List<BeamChain> chains = new List<BeamChain>();
+        private readonly List<HarvestInventory> loops = new List<HarvestInventory>();
+        private int beamStamp;
         public int Updates { get; private set; }
         /// <summary>Localization key of the last notice or refusal the host sent.</summary>
         public string Notice { get; private set; }
@@ -92,10 +102,12 @@ namespace PlanetHarvest.TestWorld
                     if (packet.epoch != epoch) { epoch = packet.epoch; Cells.Clear(); }
                     Take(packet.state);
                     Seat = packet.seat;
+                    TakeBeams(packet);
                     break;
                 case "update":
                     Updates++;
                     Take(packet.state);
+                    TakeBeams(packet);
                     break;
                 case "notice":
                 case "reject":
@@ -115,7 +127,44 @@ namespace PlanetHarvest.TestWorld
             if (state.removed != null) Cells.UnionWith(state.removed);
             Take(state.terrain);
             if (state.buildings != null && state.buildings.nextId > 0) Buildings = state.buildings;
-            if (state.logistics?.lines != null && state.logistics.lines.Length > 0) Chains = state.logistics.lines.Length;
+        }
+
+        /// <summary>The beam network the way a guest keeps it: the layout when it changed, otherwise the packed content.</summary>
+        private void TakeBeams(CrewPacket packet)
+        {
+            if (packet.beamLayout)
+            {
+                Layouts++;
+                beamStamp = packet.beamStamp;
+                chains.Clear();
+                loops.Clear();
+                foreach (var line in packet.state.logistics.lines ?? Array.Empty<BeamLineSnapshot>())
+                {
+                    var chain = new BeamChain(beams.HopperCubicMetres, beams.SlotsPerSegment, beams.StepSeconds) { Water = line.water };
+                    chain.Restore(line.chain);
+                    chains.Add(chain);
+                }
+                foreach (var junction in packet.state.logistics.junctions ?? Array.Empty<BeamJunctionSnapshot>())
+                {
+                    var loop = new BeamJunction(junction.id, junction.tier, junction.water).Loop;
+                    for (int m = 1; junction.loop != null && m < junction.loop.Length; m++) if (junction.loop[m] > 0) loop.TryAdd((MaterialId)m, junction.loop[m]);
+                    loops.Add(loop);
+                }
+            }
+            else if (packet.beamStamp == beamStamp && !string.IsNullOrEmpty(packet.beamContent))
+            {
+                BeamContentWriter.Read(packet.beamContent, chains, loops);
+                BeamBytes += packet.beamContent.Length;
+            }
+        }
+
+        /// <summary>Volume of a material in the beams (packets, hoppers, holding loops) as this guest knows it.</summary>
+        public long InBeams(MaterialId material)
+        {
+            long sum = 0;
+            foreach (var chain in chains) sum += chain.Lane.AmountOf(material) + chain.Hopper.AmountOf(material);
+            foreach (var loop in loops) sum += loop.AmountOf(material);
+            return sum;
         }
 
         public void Dispose()

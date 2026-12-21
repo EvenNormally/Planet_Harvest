@@ -63,7 +63,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(settings.HopperCubicMetres, BeamTiers.HopperCubicMetres(settings, BeamTiers.MkI));
                 Assert.AreEqual(settings.MastPrice, BeamTiers.MastPrice(settings, BeamTiers.MkI));
                 Assert.AreEqual(settings.HopperPrice, BeamTiers.HopperPrice(settings, BeamTiers.MkI));
-                Assert.AreEqual(64, settings.MaximumMasts);
+                Assert.AreEqual(Buildings.BuildingCatalog.MastLimit, settings.MaximumMasts);
                 // Mk IV (hover node, #197): 40 m³ per step, reach 20 m, hopper and prices × 4, licence after contract 12.
                 Assert.AreEqual(4, BeamTiers.Count);
                 float[] ranges = { 8, 12, 16, 20 }, portRanges = { 10, 13, 16, 20 };

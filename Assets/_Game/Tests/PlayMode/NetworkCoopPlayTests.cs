@@ -42,7 +42,7 @@ namespace PlanetHarvest.Tests
 
             game.Miner.Crew.Host(Port);
             Assert.IsTrue(game.Miner.Crew.Hosting);
-            using (var guest = new GuestProbe(game.Miner.Planet, "netz-probe"))
+            using (var guest = new GuestProbe(game.Miner.Planet, "netz-probe", beams.Settings))
             {
                 guest.Join(Port);
                 yield return Until(guest, () => guest.Ready, "the guest has the world");
@@ -96,7 +96,7 @@ namespace PlanetHarvest.Tests
             beams.BuildTier = trunk.Tier(1);
             Vector3 second = planet.TransformPoint(trunk.NodeLocal(2)), third = planet.TransformPoint(trunk.NodeLocal(3));
             miner.Crew.Host(Port);
-            using (var guest = new GuestProbe(miner.Planet, "netz-probe"))
+            using (var guest = new GuestProbe(miner.Planet, "netz-probe", beams.Settings))
             {
                 guest.Join(Port);
                 yield return Until(guest, () => guest.Ready, "the guest has the world");
@@ -125,6 +125,70 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
+        /// The network travels whole only when its layout changes; in between the guest keeps exactly the host's amounts from
+        /// the packed content (LOGISTIKNETZ_PLAN.md chapter 12).
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator NetTheLayoutTravelsOnceAndTheContentStaysExact()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            miner.Crew.Host(Port);
+            using (var guest = new GuestProbe(miner.Planet, "netz-probe", beams.Settings))
+            {
+                guest.Join(Port);
+                yield return Until(guest, () => guest.Ready, "the guest has the world");
+                var bin = new HarvestInventory(400 * HarvestInventory.CubicMetre);
+                var line = NetworkPlayTests.LongestChain(beams);
+                var material = line.Port > 0 ? beams.PortMaterial(line.Port) : MaterialId.Stone;
+                Assert.IsTrue(bin.TryAdd(material, bin.Capacity));
+                TestWorldDriver.Director.Ledger.Conjure(material, bin.Capacity);
+                bool Exact()
+                {
+                    for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                        if (guest.InBeams((MaterialId)m) != BeamNetwork.Holding(beams.Capture(), (MaterialId)m)) return false;
+                    return true;
+                }
+
+                yield return Until(guest, () => guest.Updates > 5 && Exact(), "the same amounts after joining");
+                int layouts = guest.Layouts;
+                long bytes = guest.BeamBytes, all = guest.BytesReceived;
+                int matches = 0;
+                float started = Time.time;
+                string Layout() => string.Join("\n", beams.Lines.Select(l => $"{l.Id} port {l.Port} end {l.EndpointId} feed {string.Join("/", l.FeederList)} nodes " +
+                    string.Join(" ", Enumerable.Range(0, l.NodeCount).Select(i => l.NodeLocal(i).ToString("F4") + l.Tier(i)))));
+                string before = Layout();
+                int changes = 0;
+                for (float end = Time.time + 10; Time.time < end;)
+                {
+                    beams.Feed(bin, miner.Planet.transform.TransformPoint(line.NodeLocal(0)), 2);
+                    guest.Tick();
+                    if (Exact()) matches++;
+                    string now = Layout();
+                    if (now != before) changes++;
+                    before = now;
+                    yield return null;
+                }
+                float seconds = Time.time - started;
+                Debug.Log($"Koop-Abgleich: Strahlinhalt {(guest.BeamBytes - bytes) / seconds / 1024:F1} KB/s von {(guest.BytesReceived - all) / seconds / 1024:F0} KB/s, " +
+                    $"{beams.Lines.Count} Ketten, {beams.TotalMasts} Masten, {matches} deckungsgleiche Bilder");
+                // A robot of the test world digs beside its hopper: that one may sink meanwhile, which is a change.
+                Assert.LessOrEqual(guest.Layouts - layouts, changes, "without a change the layout does not travel again");
+                Assert.LessOrEqual(guest.Layouts - layouts, seconds / .5f + 1, "and while something sinks at most twice a second");
+                Assert.Greater(guest.BeamBytes, bytes, "the content did");
+                Assert.Greater(matches, 20, "the guest caught up with the host again and again");
+                Assert.IsTrue(beams.TryNameRoute(line, "Abgleich"));
+                yield return Until(guest, () => guest.Layouts > layouts, "a changed name travels");
+                yield return Until(guest, Exact, "and the content after it");
+                TestWorldDriver.Director.Ledger.Discard(bin);
+            }
+            miner.Crew.StopSession();
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance());
+        }
+
+        /// <summary>
         /// A guest's route is planned again by the host and booked once; an order drawn on an older state of the chain and a
         /// broken one change nothing (scenario 22).
         /// </summary>
@@ -145,7 +209,7 @@ namespace PlanetHarvest.Tests
             TestWorldDriver.Director.Ledger.Discard(bin);
             yield return null;
             miner.Crew.Host(Port);
-            using (var guest = new GuestProbe(miner.Planet, "netz-probe"))
+            using (var guest = new GuestProbe(miner.Planet, "netz-probe", beams.Settings))
             {
                 guest.Join(Port);
                 yield return Until(guest, () => guest.Ready, "the guest has the world");

@@ -193,9 +193,9 @@ namespace PlanetHarvest.Tests
             }
             Assert.AreEqual(1, Limit("teleporter", 9, -1));
             Assert.AreEqual(2, Limit("teleporter", 10, -1));
-            Assert.AreEqual(5, Limit("sorter", 0, -1));
+            Assert.AreEqual(8, Limit("sorter", 0, -1));
             Assert.AreEqual(2, Limit("hangar", 15, 1));
-            Assert.AreEqual(64, Limit("mast", 0, -1));
+            Assert.AreEqual(1024, Limit("mast", 0, -1));
             Assert.AreEqual(1, Limit("robot", 0, -1));
             Assert.AreEqual(3, Limit("robot", 0, 0));
             Assert.AreEqual(5, Limit("robot", 0, 1));
