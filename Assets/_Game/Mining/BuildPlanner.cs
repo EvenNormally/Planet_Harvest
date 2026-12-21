@@ -34,7 +34,9 @@ namespace PlanetHarvest.Mining
         /// <summary>Merger (grid building <see cref="BuildingKind.Merger"/>, #238).</summary>
         Merger,
         /// <summary>Drone sender and receiver (#240).</summary>
-        DroneSender, DroneReceiver
+        DroneSender, DroneReceiver,
+        /// <summary>A whole route of the beam network, planned point by point (#294, <c>BuildPlannerRoutes.cs</c>).</summary>
+        Route
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>
@@ -262,6 +264,7 @@ namespace PlanetHarvest.Mining
             // The controls are live at once (a key pressed right after selecting must count).
             Input.Sync(true);
             if (Active == choice) return true;
+            ClearRoute();
             Active = choice;
             if (IsGrid) Yaw = BuildChoices.Turns(Yaw) * 90f;
             if (!ghost) ghost = PlacementGhost.Create(null);
@@ -279,6 +282,7 @@ namespace PlanetHarvest.Mining
             movingLine = null;
             movingRoot = null;
             heldZone = default;
+            ClearRoute();
             Active = BuildChoice.None;
             HasTarget = false;
             AimedPort = 0;
@@ -344,6 +348,7 @@ namespace PlanetHarvest.Mining
                 if (moving == BuildMove.Building) return Localization.Format("panel.moveTitle", Localization.Text(miner.Buildings.Hint(movingBuilding).NameKey));
                 if (moving == BuildMove.Node) return Localization.Format("panel.moveTitle", NodeName(movingNode));
                 if (IsRobot(Active)) return RobotTitle();
+                if (Active == BuildChoice.Route) return RouteTitle;
                 if (Active == BuildChoice.Module)
                 {
                     var part = ConstructionCatalog.Get(modulePart);
@@ -374,6 +379,7 @@ namespace PlanetHarvest.Mining
             get
             {
                 if (Active == BuildChoice.ElevatorBase) return Localization.Text("panel.displayOnly");
+                if (Active == BuildChoice.Route) return RouteStatus();
                 if (!HasTarget) return Localization.Text("place.noGround");
                 if (!Preview.Valid) return Localization.Format(Preview.Reason ?? "place.blocked", Preview.Argument);
                 if (jointLine != null) return Localization.Format(miner.Beams.HasHopper ? "build.mergeHere" : "build.branchHere", jointPrice);
@@ -404,6 +410,7 @@ namespace PlanetHarvest.Mining
                 if (IsRobot(Active))
                     return Localization.Format(RobotFleetShown is Machines.MiningRobotFleet shown && shown && shown.Spec.Filter
                         ? "robot.hintFilter" : "robot.hintSize", Localization.Text(Snap ? "settings.on" : "settings.off"));
+                if (Active == BuildChoice.Route) return RouteHint();
                 if (moving != BuildMove.None) return Localization.Text("panel.hintMove");
                 if (Active == BuildChoice.Module) return Localization.Text("panel.hintModule");
                 if (IsGrid) return Localization.Text("panel.hintGrid");
@@ -456,6 +463,7 @@ namespace PlanetHarvest.Mining
                         hash = hash * 31 + beams.License;
                     }
                     if (IsRobot(Active)) hash = hash * 31 + RobotSignature();
+                    if (Active == BuildChoice.Route) hash = (hash * 31 + routeSignature) * 31 + InputHints.Revision;
                     return hash;
                 }
             }
@@ -492,6 +500,7 @@ namespace PlanetHarvest.Mining
             if (Active == BuildChoice.None) return false;
             if (!ghost) ghost = PlacementGhost.Create(null);
             var mouse = Mouse.current;
+            if (Active == BuildChoice.Route) return TickRoute(cancelPressed, mouse?.scroll.ReadValue().y ?? 0);
             if (cancelPressed || Input.Cancel)
             {
                 bool wasMoving = moving != BuildMove.None;
@@ -791,6 +800,7 @@ namespace PlanetHarvest.Mining
             airTarget = false;
             if (miner.Beams) miner.Beams.PreviewPort = 0;
             if (Active == BuildChoice.ElevatorBase) { Preview = PlacementResult.Invalid("panel.displayOnly"); return; }
+            if (Active == BuildChoice.Route) { EvaluateRoute(); return; }
             if (Active == BuildChoice.Module) { EvaluateModule(); return; }
             if (IsGrid) { EvaluateGrid(); return; }
             var view = miner.View.transform;
@@ -989,6 +999,7 @@ namespace PlanetHarvest.Mining
 
         private void Show()
         {
+            if (Active == BuildChoice.Route) { ShowRoute(); return; }
             if (!HasTarget) { ghost.Hide(); HideGrid(); return; }
             var models = miner.Elevator.Models;
             var catalog = miner.Placement.Catalog;
@@ -1058,6 +1069,7 @@ namespace PlanetHarvest.Mining
         private void Confirm()
         {
             if (IsRobot(Active)) { ConfirmRobot(); return; }
+            if (Active == BuildChoice.Route) { ConfirmRoute(); return; }
             var view = miner.View.transform;
             if (Active == BuildChoice.Module) return; // Tick places parts itself (the preview stays).
             if (IsGrid) { ConfirmGrid(); return; }
@@ -1150,6 +1162,7 @@ namespace PlanetHarvest.Mining
             HideGrid();
             Input?.Dispose();
             if (ghost) Destroy(ghost.gameObject);
+            DestroyRoute();
         }
     }
 }

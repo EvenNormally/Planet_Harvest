@@ -35,6 +35,7 @@ namespace PlanetHarvest.UI
 
         public static string LineName(EarthMining mining, BeamLine line)
         {
+            if (!string.IsNullOrEmpty(line?.Name)) return line.Name;
             var lines = mining.Beams.Lines;
             for (int i = 0; i < lines.Count; i++) if (lines[i] == line) return Localization.Format("device.chain", i + 1);
             return string.Empty;

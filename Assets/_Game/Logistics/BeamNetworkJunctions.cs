@@ -216,6 +216,8 @@ namespace PlanetHarvest.Logistics
             junctions.Add(junction);
             endpoints.Add(junction.Logic);
             var tail = NewBranch(junction);
+            // Both halves still belong to the route the player named.
+            tail.Name = line.Name;
             line.Chain.SplitInto(node, tail.Chain);
             for (int i = node + 1; i < line.Nodes.Count; i++)
             {
@@ -420,6 +422,7 @@ namespace PlanetHarvest.Logistics
                         arriving.FallSpeeds.Add(onward.FallSpeeds[i]);
                     }
                     HandTarget(onward, arriving);
+                    if (arriving.Name.Length == 0) arriving.Name = onward.Name;
                     if (building == onward) building = arriving;
                     Discard(onward);
                 }

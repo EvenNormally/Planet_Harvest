@@ -3290,6 +3290,8 @@ namespace PlanetHarvest.Mining
         {
             var input = Planner.Input;
             bool move = input.Move, remove = input.Remove, upgrade = input.Upgrade;
+            // Pad Y finishes a started route.
+            if (Planner.RouteStarted && input.Finish) upgrade = false;
             if (!move && !remove && !upgrade) return false;
             if (remove)
             {

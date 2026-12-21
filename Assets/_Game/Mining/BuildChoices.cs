@@ -22,6 +22,7 @@ namespace PlanetHarvest.Mining
                 case "waterbeam":
                 case "mast":
                 case "hovernode": return BuildChoice.Beam;
+                case "route": return BuildChoice.Route;
                 case "robot": return BuildChoice.Robot;
                 case "giant": return BuildChoice.GiantRobot;
                 case "sweeper": return BuildChoice.Sweeper;
@@ -88,6 +89,7 @@ namespace PlanetHarvest.Mining
             string id = choice switch
             {
                 BuildChoice.Beam => "hopper",
+                BuildChoice.Route => "route",
                 BuildChoice.Robot => "robot",
                 BuildChoice.GiantRobot => "giant",
                 BuildChoice.Sweeper => "sweeper",

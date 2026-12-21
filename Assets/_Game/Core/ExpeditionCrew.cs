@@ -1153,6 +1153,44 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>Guest: a planned route; the host works it out again and builds all of it or nothing.</summary>
+        public void RequestRoute(RouteOrder order)
+        {
+            if (!link.Joined || !ready || order == null) return;
+            var command = Pose("route_build");
+            command.text = JsonUtility.ToJson(order);
+            Send(command);
+        }
+
+        /// <summary>Guest: a name for a route.</summary>
+        public void RequestRouteName(BeamLine line, string name)
+        {
+            if (!link.Joined || !ready || line == null) return;
+            var command = Pose("route_name", line.Id);
+            command.text = BeamNetwork.CleanName(name);
+            Send(command);
+        }
+
+        /// <summary>Longest order of a route a guest may send (32 points of three written numbers and the fixed fields).</summary>
+        private const int MaxRouteText = 4096;
+
+        /// <summary>Host: a guest's planned route or route name.</summary>
+        private void HandleRouteIntent(CrewMember m, CrewPacket p)
+        {
+            if (p.kind == "route_name")
+            {
+                var line = miner.Beams.FindLine(p.choice);
+                if (line == null) Notice(m, "place.gridChanged");
+                else miner.Beams.TryNameRoute(line, p.text);
+                return;
+            }
+            if (string.IsNullOrEmpty(p.text) || p.text.Length > MaxRouteText) return;
+            RouteOrder order;
+            try { order = JsonUtility.FromJson<RouteOrder>(p.text); }
+            catch (ArgumentException) { return; }
+            if (order != null) miner.BuildRoute(order, m.Seat);
+        }
+
         /// <summary>
         /// Guest: moving a node ("beam_move") or inserting a mast before it ("beam_insert") with the previewed pose
         /// (planet-local target and normal, yaw). contact = (node, node count seen, the guest's build tier).
@@ -1956,7 +1994,12 @@ namespace PlanetHarvest.Core
                 HandleRobotIntent(m, p);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" ||
+            if (p.kind == "route_build" || p.kind == "route_name")
+            {
+                HandleRouteIntent(m, p);
+                return;
+            }
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" || p.kind == "beam_route" ||
                 p.kind == "beam_move" || p.kind == "beam_insert" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 HandleBeamIntent(m, p);
@@ -2125,11 +2168,12 @@ namespace PlanetHarvest.Core
                 miner.SelectBeamLine(line, m.Seat);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_route" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 float distance = Vector3.Distance(miner.Planet.transform.TransformPoint(line.NodeLocal(node)), p.eye);
                 if (distance > NodeReach) { Notice(m, "place.reach"); return; }
                 if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, m.Seat);
+                else if (p.kind == "beam_route") miner.ChangeRoute(line, node, (RouteAction)p.contact.z, m.Pack, m.Seat);
                 else if (p.kind == "beam_branch") miner.BranchBeam(line, node, m.Seat);
                 else if (p.kind == "beam_rule") miner.SetJunction(line, node, p.contact.z, m.Pack, m.Seat);
                 else if (p.kind == "beam_merge")

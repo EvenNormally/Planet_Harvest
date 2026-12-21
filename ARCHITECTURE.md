@@ -394,6 +394,10 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Lage, Drehung und Stufe hält das Netz in allen gleich. Als Ziel hat er die Kennung `EndpointBase + Id`. Nach jeder
   Topologieänderung `Rewired()` aufrufen. Abgehende Ketten rechnen vor ankommenden (`OrderLines`). Knoten 0 eines Abzweigs ist kein
   Trichter: nie befüllen, nie als Quelle verknüpfen. `TotalMasts` zählt geteilte Masten einmal.
+- **Strecken (#294):** `RoutePlanner` (rein: Punkte → Mastplätze auf dem Großkreis, seitliche Ausweichplätze, höchstens 90 % der Reichweite) und
+  `BeamNetworkRoutes` (partial `BeamNetwork`: `PlanRoute`, `TryBuildRoute` alles oder nichts, `TryUpgradeRoute`, `TryReverseRoute`, `TryRemoveFrom`, `TryNameRoute`).
+  Vorschau, Host und Gast benutzen denselben `RouteOrder`; der Gast schickt ihn als `route_build`, der Host plant neu. `BuildPlannerRoutes` (partial `BuildPlanner`)
+  übersetzt Fadenkreuz (`EarthMining.AimRoute`) und Tasten in den Auftrag, `UI/RoutePart` ist der Reiter im Gerätefenster. Namen stehen in `BeamLineSnapshot.name` (v27).
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,

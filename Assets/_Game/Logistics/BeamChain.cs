@@ -259,6 +259,27 @@ namespace PlanetHarvest.Logistics
             tail.Revision++;
         }
 
+        /// <summary>
+        /// Turns the chain around: the last mast becomes the first node. Every packet stays in its place and every tier at its
+        /// node. False (nothing changed) when the hopper content does not fit the hopper at the new beginning.
+        /// </summary>
+        public bool TryReverse()
+        {
+            if (Segments == 0) return false;
+            long capacity = HopperCapacityFor(tiers[tiers.Count - 1]);
+            if (capacity < Hopper.Amount) return false;
+            Hopper.Resize(capacity);
+            tiers.Reverse();
+            slots.Reverse();
+            volumes.Reverse();
+            for (int i = 0; i < moved.Count; i++) moved[i] = false;
+            for (int k = 0; k < links.Count; k++) { links[k] = true; limited[k] = NeverLimited; }
+            Blocked = false;
+            ResetFlow();
+            Revision++;
+            return true;
+        }
+
         /// <summary>Moves the whole hopper content into <paramref name="spill"/>; all or nothing.</summary>
         public bool TrySpillHopper(HarvestInventory spill)
         {

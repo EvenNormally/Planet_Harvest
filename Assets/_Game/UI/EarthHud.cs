@@ -69,7 +69,7 @@ namespace PlanetHarvest.UI
         private readonly System.Collections.Generic.List<Image> crosshair = new System.Collections.Generic.List<Image>(5);
         private bool crosshairLocked;
         private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
-        public bool EditingAddress => (menus && menus.EditingAddress) || (Shader && Shader.Editing);
+        public bool EditingAddress => (menus && menus.EditingAddress) || (Shader && Shader.Editing) || (Building && Building.Editing);
         private bool initialized, showPerformance;
         private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue, linkSeen = int.MinValue;
         private float sampleTime, fps;

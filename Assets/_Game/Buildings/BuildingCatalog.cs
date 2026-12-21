@@ -216,6 +216,9 @@ namespace PlanetHarvest.Buildings
         {
             entries = new[]
             {
+                // The way into the beam network (#294): a whole route in one go. Its price is the one of a mast.
+                Device("route", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
+                    new[] { 40 }, new[] { 1 }),
                 Device("hopper", BuildingCategory.Logistics, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
                     new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
                 Device("mast", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
@@ -338,6 +341,7 @@ namespace PlanetHarvest.Buildings
             switch (entry.Id)
             {
                 case "hopper":
+                case "route":
                 case "waterbeam": return Unlimited;
                 case "mast":
                 case "hovernode": return MastLimit;

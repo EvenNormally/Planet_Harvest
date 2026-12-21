@@ -40,6 +40,7 @@ MonoBehaviour:
   robot: {fileID: 21300000, guid: 8cc70adc83432664897b2352c4a38147, type: 3}
   pump: {fileID: 21300000, guid: 0675e64ac73818e439697ed79e0eadfa, type: 3}
   buildIds:
+  - route
   - hopper
   - mast
   - hovernode
@@ -73,6 +74,7 @@ MonoBehaviour:
   - railing
   - corner
   buildSprites:
+  - {fileID: 21300000, guid: 8bc0e1071f5f243539083af5f8d0a734, type: 3}
   - {fileID: 21300000, guid: adc8c14ab573efa49a62bb7eee6ea99a, type: 3}
   - {fileID: 21300000, guid: 8ac62efb46fb4444ba405b27042c32d9, type: 3}
   - {fileID: 21300000, guid: 73e6167362069b24aa95a52d4d92347c, type: 3}

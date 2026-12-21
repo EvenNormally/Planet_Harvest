@@ -123,5 +123,61 @@ namespace PlanetHarvest.Tests
             miner.Crew.StopSession();
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance());
         }
+
+        /// <summary>
+        /// A guest's route is planned again by the host and booked once; an order drawn on an older state of the chain and a
+        /// broken one change nothing (scenario 22).
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator NetAGuestBuildsChangesAndNamesARoute()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var freight = miner.Elevator.Freight;
+            var planet = miner.Planet.transform;
+            var old = NetworkPlayTests.LongestChain(beams);
+            int port = old.Port, tier = old.Tier(1) - 1;
+            Vector3 from = old.NodeLocal(0), foot = planet.TransformPoint(from), up = (foot - planet.position).normalized;
+            var bin = new HarvestInventory(long.MaxValue / 8);
+            Assert.IsTrue(beams.TryRemoveFrom(old, 0, freight, bin, out string reason), reason);
+            TestWorldDriver.Director.Ledger.Discard(bin);
+            yield return null;
+            miner.Crew.Host(Port);
+            using (var guest = new GuestProbe(miner.Planet, "netz-probe"))
+            {
+                guest.Join(Port);
+                yield return Until(guest, () => guest.Ready, "the guest has the world");
+                void Send(string kind, int id, string text) => guest.SendText(kind, id, text, foot, up);
+                int lines = beams.Lines.Count;
+                var order = new RouteOrder { points = new[] { from }, port = port, tier = tier };
+                var plan = new RoutePlan();
+                Assert.IsTrue(beams.PlanRoute(order, plan), plan.Reason);
+                Send("route_build", 0, "{ broken");
+                Send("route_build", 0, JsonUtility.ToJson(order));
+                yield return Until(guest, () => beams.Lines.Count == lines + 1, "the guest's route stands");
+                var line = beams.Lines.First(l => l.Port == port);
+                Assert.AreEqual(plan.Masts, line.MastCount);
+                // The same order again: its places and its port are taken.
+                Send("route_build", 0, JsonUtility.ToJson(order));
+                Send("route_name", line.Id, "Gastleitung");
+                yield return Until(guest, () => line.Name == "Gastleitung", "the guest names it");
+                Assert.AreEqual(lines + 1, beams.Lines.Count, "built once");
+
+                int nodes = line.NodeCount;
+                Vector3 mast = planet.TransformPoint(line.NodeLocal(1));
+                guest.SendBeamNode("beam_route", line.Id, 1, nodes, (int)RouteAction.Upgrade, mast, up);
+                yield return Until(guest, () => line.Tier(1) == tier + 1, "the guest raises the whole route");
+                for (int n = 0; n < nodes; n++) Assert.AreEqual(tier + 1, line.Tier(n));
+                guest.SendBeamNode("beam_route", line.Id, 1, nodes - 1, (int)RouteAction.Remove, mast, up);
+                yield return Until(guest, () => guest.Notice == "place.gridChanged", "an action on an older state is refused");
+                Assert.AreEqual(nodes, line.NodeCount);
+                guest.SendBeamNode("beam_route", line.Id, 1, nodes, (int)RouteAction.Remove, mast, up);
+                yield return Until(guest, () => beams.Lines.Count == lines, "the guest takes it down");
+            }
+            miner.Crew.StopSession();
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance());
+        }
     }
 }

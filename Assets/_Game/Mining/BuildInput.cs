@@ -8,8 +8,8 @@ namespace PlanetHarvest.Mining
     /// The map is enabled only while building (preview running or build panel open), so its keys do nothing elsewhere.
     /// Reading the flags allocates nothing.
     /// <para>Keyboard/mouse: V panel, LMB/E confirm, RMB/Esc cancel, R/Q turn, G snapping, M move, N dismantle, T upgrade,
-    /// U build tier, PageUp/PageDown the working level of a construction part. Gamepad (plan §3.1): R3 panel, RT/A
-    /// confirm, B cancel, RB/LB turn, L3 snapping, X move, Y upgrade, d-pad right build tier, d-pad up/down the working
+    /// U build tier, Enter builds the planned route, PageUp/PageDown the working level of a construction part. Gamepad (plan §3.1): R3 panel, RT/A
+    /// confirm, B cancel, RB/LB turn, L3 snapping, X move (held: dismantle), Y upgrade or route done, d-pad right build tier, d-pad up/down the working
     /// level (only while building; on foot they stay Player/OpenBuildPanel and Player/CallCollector).</para>
     /// <para>Two field actions of the "Player" map belong here as well (ENTSCHEIDUNGEN.md #174): <c>OpenBuildPanel</c>
     /// (V / d-pad up: the build plan from anywhere on foot on the planet) and <c>CallCollector</c> (L / d-pad down: the
@@ -21,9 +21,11 @@ namespace PlanetHarvest.Mining
         public const string MapName = "Build";
         public const string FieldMapName = "Player";
         public const string OpenPanelAction = "OpenBuildPanel", CallCollectorAction = "CallCollector";
+        /// <summary>Builds a planned route as it is shown (#294).</summary>
+        public const string FinishAction = "Finish";
         public const string LevelUpAction = "LevelUp", LevelDownAction = "LevelDown";
         private readonly InputActionMap map;
-        private readonly InputAction panel, confirm, cancel, rotateRight, rotateLeft, snap, move, remove, upgrade, tier;
+        private readonly InputAction panel, confirm, cancel, rotateRight, rotateLeft, snap, move, remove, upgrade, tier, finish;
         private readonly InputAction levelUp, levelDown;
         private readonly bool owned;
         /// <summary>Level actions created in code when the asset's build map lacks them (null otherwise).</summary>
@@ -59,6 +61,7 @@ namespace PlanetHarvest.Mining
             remove = map.FindAction("Remove", false);
             upgrade = map.FindAction("Upgrade", false);
             tier = map.FindAction("Tier", false);
+            finish = map.FindAction(FinishAction, false);
             levelUp = map.FindAction(LevelUpAction, false);
             levelDown = map.FindAction(LevelDownAction, false);
             if (levelUp == null || levelDown == null)
@@ -92,10 +95,12 @@ namespace PlanetHarvest.Mining
             Add(created, "RotateRight", "<Keyboard>/r", "<Gamepad>/rightShoulder");
             Add(created, "RotateLeft", "<Keyboard>/q", "<Gamepad>/leftShoulder");
             Add(created, "Snap", "<Keyboard>/g", "<Gamepad>/leftStickPress");
-            Add(created, "Move", "<Keyboard>/m", "<Gamepad>/buttonWest");
-            Add(created, "Remove", "<Keyboard>/n");
+            // Pad X: a tap moves, held it dismantles.
+            Add(created, "Move", "<Keyboard>/m", "<Gamepad>/buttonWest|tap");
+            Add(created, "Remove", "<Keyboard>/n", "<Gamepad>/buttonWest|hold");
             Add(created, "Upgrade", "<Keyboard>/t", "<Gamepad>/buttonNorth");
             Add(created, "Tier", "<Keyboard>/u", "<Gamepad>/dpad/right");
+            Add(created, FinishAction, "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Gamepad>/buttonNorth");
             Add(created, LevelUpAction, "<Keyboard>/pageUp", "<Gamepad>/dpad/up");
             Add(created, LevelDownAction, "<Keyboard>/pageDown", "<Gamepad>/dpad/down");
             return created;
@@ -125,7 +130,12 @@ namespace PlanetHarvest.Mining
         private static void Add(InputActionMap target, string name, params string[] bindings)
         {
             var action = target.AddAction(name, InputActionType.Button);
-            foreach (var binding in bindings) action.AddBinding(binding);
+            foreach (var binding in bindings)
+            {
+                int bar = binding.IndexOf('|');
+                if (bar < 0) action.AddBinding(binding);
+                else action.AddBinding(binding.Substring(0, bar), binding.Substring(bar + 1));
+            }
         }
 
         /// <summary>Enables the map while building and disables it otherwise (call once per frame before reading).</summary>
@@ -151,10 +161,14 @@ namespace PlanetHarvest.Mining
         public bool RotateRight => Pressed(rotateRight);
         public bool RotateLeft => Pressed(rotateLeft);
         public bool Snap => Pressed(snap);
-        public bool Move => Pressed(move);
-        public bool Remove => Pressed(remove);
+        public bool Move => Performed(move);
+        public bool Remove => Performed(remove);
         public bool Upgrade => Pressed(upgrade);
         public bool Tier => Pressed(tier);
+        /// <summary>Route building: build what is shown (Enter, pad Y).</summary>
+        public bool Finish => Pressed(finish);
+        /// <summary>The cancel control is held down.</summary>
+        public bool CancelHeld => cancel != null && cancel.enabled && cancel.IsPressed();
         /// <summary>Construction preview: working level one storey up (PageUp, d-pad up while building).</summary>
         public bool LevelUp => Pressed(levelUp);
         /// <summary>Construction preview: working level one storey down (PageDown, d-pad down while building).</summary>
@@ -173,6 +187,9 @@ namespace PlanetHarvest.Mining
         public bool CallCollector => Pressed(callCollector);
 
         private static bool Pressed(InputAction action) => action != null && action.enabled && action.WasPressedThisFrame();
+
+        /// <summary>For actions with a tap or hold binding: the moment the interaction is complete (a plain key: the press).</summary>
+        private static bool Performed(InputAction action) => action != null && action.enabled && action.WasPerformedThisFrame();
 
         /// <summary>Releases the maps created in code (the asset maps belong to the player).</summary>
         public void Dispose()

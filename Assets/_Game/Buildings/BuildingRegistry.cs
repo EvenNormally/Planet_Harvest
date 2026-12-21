@@ -1181,6 +1181,7 @@ namespace PlanetHarvest.Buildings
             if (entry.IsGrid) return Ledger.CountOf(entry.Kind);
             switch (entry.Id)
             {
+                case "route":
                 case "hopper": return miner.Beams ? miner.Beams.Lines.Count : 0;
                 case "mast": return miner.Beams ? miner.Beams.TotalMasts : 0;
                 case "hovernode": return miner.Beams ? miner.Beams.HoveringNodes : 0;
@@ -1203,6 +1204,7 @@ namespace PlanetHarvest.Buildings
             switch (entry.Id)
             {
                 case "hopper": return miner.Beams ? miner.Beams.HopperPriceOf(miner.Beams.BuildTier) : entry.Price(0);
+                case "route": return miner.Beams ? miner.Beams.MastPriceOf(miner.Planner.RouteTier) : entry.Price(0);
                 case "mast": return miner.Beams ? miner.Beams.MastPriceOf(miner.Beams.BuildTier) : entry.Price(0);
                 case "hovernode":
                     return miner.Beams ? (miner.Beams.HasHopper ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV)
@@ -1229,6 +1231,7 @@ namespace PlanetHarvest.Buildings
             string problem = null;
             switch (entry.Id)
             {
+                case "route":
                 case "hopper":
                 case "mast":
                     if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }

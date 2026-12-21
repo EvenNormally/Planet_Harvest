@@ -37,6 +37,8 @@ namespace PlanetHarvest.Logistics
         public bool water;
         /// <summary>Version 27: junction mast the chain starts at instead of a hopper (its first node); 0 = none.</summary>
         public int from;
+        /// <summary>Version 27: name the player gave the route (empty = none).</summary>
+        public string name;
     }
 
     /// <summary>A junction mast of a save (version 27): chains end at it (<see cref="BeamLineSnapshot.endpoint"/>) and start from it.</summary>
@@ -259,6 +261,8 @@ namespace PlanetHarvest.Logistics
         public BeamChain Chain { get; }
         /// <summary>Stable id of the chain (&gt; 0, never reused); saves and guest requests name it.</summary>
         public int Id { get; internal set; }
+        /// <summary>Name the player gave the route (at most <see cref="BeamNetwork.MaxName"/> characters), empty = none.</summary>
+        public string Name { get; internal set; } = string.Empty;
         /// <summary>Port (= container plot index) this chain feeds; 0 = not connected yet.</summary>
         public int Port { get; internal set; }
         /// <summary>Endpoint id this chain feeds instead of a port; 0 = none.</summary>
@@ -303,7 +307,7 @@ namespace PlanetHarvest.Logistics
     {
         /// <summary>Chains beyond one per port that endpoints may add (save validation bound).</summary>
         public const int MaxEndpointChains = 64;
-        private const float OrbHeight = 3.2f;
+        public const float OrbHeight = 3.2f;
         /// <summary>Beam core of a hopper above its foot (sources are judged against it).</summary>
         public const float HopperHeight = 1.25f;
         /// <summary>Tolerance on the reach of a standing segment (metres), so rounding does not flicker a link.</summary>
@@ -1202,6 +1206,8 @@ namespace PlanetHarvest.Logistics
                 // Never back into the only building the chain draws from (its own ball tank or store beside the first mast).
                 if (d > range || (sorts && !endpoint.Sorts) || (sorts == endpoint.Sorts && d >= distance) ||
                     DrawsFromBuilding(line, endpoint.EndpointId) || EndpointProblem(line, endpoint) != null) continue;
+                // A hopper lets go of a source it would loop back into (#234); a branch cannot let go of its junction.
+                if (line != null && line.Branch && BeamLinks.TargetMakesCircle(this, lines.IndexOf(line), endpoint.EndpointId)) continue;
                 distance = d;
                 best = endpoint.EndpointId;
                 sorts = endpoint.Sorts;
@@ -1933,7 +1939,8 @@ namespace PlanetHarvest.Logistics
                     id = line.Id, nodes = line.Nodes.ToArray(), yaws = line.Yaws.ToArray(), foundations = line.Foundations.ToArray(),
                     chain = line.Chain.Capture(), port = line.Port, endpoint = line.EndpointId,
                     // A chain that still waits for its legacy links stays "older save" until they are adopted.
-                    feeders = line.Feeders.ToArray(), linked = !line.LegacyFeeders, water = line.Water, from = line.Branch ? line.From.Id : 0
+                    feeders = line.Feeders.ToArray(), linked = !line.LegacyFeeders, water = line.Water, from = line.Branch ? line.From.Id : 0,
+                    name = line.Name
                 };
             }
             return state;
@@ -2085,6 +2092,7 @@ namespace PlanetHarvest.Logistics
                     // A node upgraded to or from Mk IV changes its model (hover node), also on the guest.
                     if (HoveringChanges(line, chain.tiers)) line.LayoutRevision++;
                     line.Chain.Restore(chain);
+                    line.Name = CleanName(incoming[i].name);
                     line.LinksDirty = true;
                     for (int k = 0; k < line.Nodes.Count; k++)
                     {
@@ -2110,6 +2118,7 @@ namespace PlanetHarvest.Logistics
                 if (kept != null)
                 {
                     kept.Chain.Restore(ChainOf(s));
+                    kept.Name = CleanName(s.name);
                     for (int k = 0; k < s.nodes.Length; k++)
                     {
                         kept.Nodes[k] = s.nodes[k];
@@ -2131,7 +2140,7 @@ namespace PlanetHarvest.Logistics
                     lines.Add(kept);
                     continue;
                 }
-                var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s), Id = s.id, From = FindJunction(s.from)?.Logic };
+                var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s), Id = s.id, From = FindJunction(s.from)?.Logic, Name = CleanName(s.name) };
                 line.Chain.Restore(ChainOf(s));
                 bool posed = s.yaws != null && s.foundations != null;
                 for (int i = 0; i < s.nodes.Length; i++)

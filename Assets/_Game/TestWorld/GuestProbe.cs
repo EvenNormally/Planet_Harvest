@@ -71,6 +71,14 @@ namespace PlanetHarvest.TestWorld
                 packet.contact = new Vector3Int(node, nodesSeen, tier);
             });
 
+        /// <summary>An intent with an id and a text (a planned route, a name) by a guest that stands at <paramref name="foot"/>.</summary>
+        public void SendText(string kind, int id, string text, Vector3 foot, Vector3 up) =>
+            Send(kind, foot, up, Vector3.Cross(up, Mathf.Abs(up.x) < .9f ? Vector3.right : Vector3.forward), packet =>
+            {
+                packet.choice = id;
+                packet.text = text;
+            });
+
         private void OnPacket(int peer, string json)
         {
             var packet = JsonUtility.FromJson<CrewPacket>(json);
