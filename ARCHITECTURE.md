@@ -122,9 +122,23 @@ im Spielstand (`developer`, seit v12) und schaltet für diesen Stand die Materia
 nur Host/Solo. Spielstand v13 speichert zusätzlich die Blickrichtung des Bohrroboters. Bei `Replica` bauen oder buchen
 `BeamNetwork`, `DrillRobotUnit` und `PumpStation` nichts.
 `Progression/Balancing/CampaignModel` ist das Rechenmodell der Kampagnendauer (Docs/Balancing).
-Testgelände (#258): Szene `PlanetHarvest_Testgelaende` mit `Core/TestGround` (lädt die echte Erd-Szene ohne Titel, statisch
-`Active`), `TestGroundScenario` (Freischaltung über `DeveloperMode`, Stationen über die echten Host-Aufrufe, Bauhelfer in
-`ScenarioKit`, auch von `IndustryScenario` genutzt), `TestGroundPanel` (F8). `ExpeditionCrew` speichert und lädt dort nie.
+
+## Testwelt (Stand 21.12.2026, #281–#286)
+
+Szene `PlanetHarvest_Testgelaende` mit `Core/TestGround`: setzt `VoxelPlanet.SettingsOverride` auf `ScriptableObjects/TestWorld.asset`
+und lädt dann die echte Erd-Szene ohne Titel. `TestWorld/TestWorldDirector` (von `TestGround` getickt) schaltet über `DeveloperMode`
+frei, gründet die geplanten Bauraster und baut je Frame eine Station; `Core/TestGroundPanel` ist das Fenster (F8).
+
+- **Welt:** `TestWorldLayout` (rein) ist die eine Tabelle aus Plätzen, Rastern und Geländemaßen; `Planets/TestWorldGenerator` macht
+  daraus eine `BakedWorld`, `Editor/TestWorldBakeTool` schreibt `World/Testwelt.bytes`. Nach jeder Änderung an der Tabelle neu
+  backen, `TestWorldLayoutTests` vergleicht.
+- **Stationen:** `TestStation` mit `OnBuild`, `OnClear`, `OnTick`, `Collect` und Szenarien, aufgeführt in `TestWorldCatalog`. `StationKit`
+  (über `ScenarioKit`) baut, zählt und räumt über die Host-Aufrufe des Spiels. Teile werden über ihre Lage im Platz gefunden.
+- **Messung:** `StationReport` (Soll/Ist, Ampel), `StationAudit` (Bilanz der Station), `TestWorldLedger` (Bilanz der Welt),
+  `StationBudget` (Spielgrenzen aller Stationen zusammen), `TestWorldMeter` (Bildzeiten und Systemzeiten).
+- **Koop:** Beim Gast baut der Director nichts, er misst nur; Mengen erscheinen dort ohne Sollwert. `GuestProbe` ist ein roher
+  TCP-Gast im selben Prozess. Nach einem Zurücksetzen schickt `ExpeditionCrew.ResendWorld` den Vollzustand.
+- **Speichern:** nur in `TestGround.SaveFolder`; nach dem Laden setzt `Director.Loaded` die Bilanzen neu auf.
 
 ## Küstenplanet: gebackene Grundwelt, Streaming, Städte (Stand 01.12.2026)
 

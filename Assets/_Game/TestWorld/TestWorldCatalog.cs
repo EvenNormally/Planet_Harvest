@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+using PlanetHarvest.TestWorld.Stations;
+
+namespace PlanetHarvest.TestWorld
+{
+    /// <summary>Every station of the test world in the order they are built and listed. A new station is one line here.</summary>
+    public static class TestWorldCatalog
+    {
+        public static List<TestStation> Create() => new List<TestStation>
+        {
+            new StartStation(),
+            new EquipmentStation(),
+            new YardStation(),
+            new TrackStation(),
+            new RampStation(),
+            new StepStation(),
+            new VehicleMiningStation(),
+            new TransferStation(),
+            new DugGroundStation(),
+            new LeviathanStation(),
+            new GardenStation(),
+            new LayerStation(),
+            new WallStation(),
+            new TunnelStation(),
+            new ChunkStation(),
+            new RobotStation(),
+            new UndermineStation(),
+            new CoreStation(),
+            new DirectChainStation(),
+            new LongChainStation(),
+            new TierStation(),
+            new SorterStation(),
+            new ShareStation(),
+            new MergerStation(),
+            new BacklogStation(),
+            new InterruptStation(),
+            new CourierStation(),
+            new WaterStation(),
+            new MeadowStation(),
+            new TerraceStation(),
+            new InvalidStation(),
+            new ConstructionStation(),
+            new DemolitionStation(),
+            new StoreStation(),
+            new SharedStoreStation(),
+            new ElevatorStation(),
+            new ReservedStation("65"),
+            new FailureStation(),
+            new ReservedStation("72"),
+            new WholeChainStation(),
+            new CrewStation(),
+            new SaveStation(),
+            new LoadStation(),
+        };
+    }
+}

@@ -188,6 +188,30 @@ namespace PlanetHarvest.Voxel
             if (replace) Flush(int.MaxValue);
         }
 
+        /// <summary>
+        /// Puts every mined cell within <paramref name="radius"/> metres of the line from the planet centre through
+        /// <paramref name="localDirection"/> back (reset of a test world station, at any depth). The chunks rebuild under the
+        /// frame budget. Books nothing: every cell is reported to <paramref name="account"/>. Returns the number of cells.
+        /// </summary>
+        internal int RestoreColumn(Vector3 localDirection, float radius, System.Action<MaterialId, long> account)
+        {
+            Vector3 axis = localDirection.normalized;
+            var cells = new List<Vector3Int>();
+            foreach (var cell in Data.Removed)
+            {
+                Vector3 p = ((Vector3)cell + Vector3.one * .5f) * CellSize;
+                float along = Vector3.Dot(p, axis);
+                if (along > 0 && (p - axis * along).sqrMagnitude <= radius * radius) cells.Add(cell);
+            }
+            foreach (var cell in cells)
+            {
+                Data.RestoreCell(cell);
+                Changed(cell, false);
+                account(Data.OriginalMaterial(cell), (long)CellSize * CellSize * CellSize * HarvestInventory.CubicMetre);
+            }
+            return cells.Count;
+        }
+
         private void LateUpdate()
         {
             if (Streaming) UpdateStreaming();

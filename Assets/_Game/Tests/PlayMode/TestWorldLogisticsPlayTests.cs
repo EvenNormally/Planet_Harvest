@@ -1,0 +1,97 @@
+using System.Collections;
+using NUnit.Framework;
+using PlanetHarvest.Buildings;
+using PlanetHarvest.Mining;
+using PlanetHarvest.TestWorld;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>
+    /// Stations 41 to 4B of the test world with their real chains, sorters, mergers, drones and pumps: everything arrives
+    /// where it may, nothing gets lost, breaks and backlogs heal by themselves, a reset gives the start state back.
+    /// </summary>
+    public class TestWorldLogisticsPlayTests
+    {
+        [TearDown]
+        public void End() => TestWorldDriver.End();
+
+        private static bool Ok(string id) => TestWorldDriver.Station(id).Report.State == StationState.Ok || TestWorldDriver.Station(id).Report.State == StationState.Info;
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlEveryLogisticsStationReachesItsExpectedState()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            // The stations run side by side: one wait covers them all.
+            string[] ids = { "41", "42", "43", "44", "45", "46", "48", "49", "4A", "4B" };
+            bool all = false;
+            for (float end = Time.time + 70; Time.time < end && !all;)
+            {
+                all = true;
+                foreach (string id in ids)
+                {
+                    TestWorldDriver.Director.Measure(TestWorldDriver.Station(id));
+                    all &= Ok(id);
+                }
+                yield return new WaitForSeconds(.5f);
+            }
+            foreach (string id in ids) TestContext.WriteLine(TestWorldDriver.Describe(TestWorldDriver.Station(id)));
+            var off = new System.Collections.Generic.List<string>();
+            foreach (string id in ids) if (!Ok(id)) off.Add(TestWorldDriver.Describe(TestWorldDriver.Station(id)));
+            Assert.IsEmpty(off, string.Join("\n", off));
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlBacklogBreakLoopAndMixingBehaveAndResetRestoresAStation()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var director = TestWorldDriver.Director;
+            TestStation backlog = TestWorldDriver.Station("48"), broken = TestWorldDriver.Station("49"), share = TestWorldDriver.Station("45"),
+                water = TestWorldDriver.Station("4B"), direct = TestWorldDriver.Station("41"), tiers = TestWorldDriver.Station("43");
+
+            TestWorldDriver.Run(share, "circle");
+            TestWorldDriver.Run(water, "mixing");
+            yield return TestWorldDriver.Until(share, () => TestWorldDriver.Has(share, "circleRefused"), 5, "the loop was tried");
+            Assert.AreEqual(StationState.Ok, TestWorldDriver.Row(share, "circleRefused").State, TestWorldDriver.Describe(share));
+            yield return TestWorldDriver.Until(water, () => TestWorldDriver.Has(water, "mixingRefused"), 5, "mixing was tried");
+            Assert.AreEqual(StationState.Ok, TestWorldDriver.Row(water, "mixingRefused").State, TestWorldDriver.Describe(water));
+
+            // A mast out of reach interrupts, back in place the chain runs on by itself.
+            TestWorldDriver.Run(broken, "apart");
+            yield return TestWorldDriver.Until(broken, () => TestWorldDriver.Has(broken, "breakDistance"), 10, "the break is shown");
+            TestWorldDriver.Run(broken, "back");
+            yield return TestWorldDriver.Until(broken, () => broken.Report.State == StationState.Ok, 40, "everything arrives after the repair");
+
+            // Without a taker the chain backs up; opened it drains without loss.
+            yield return TestWorldDriver.Until(backlog, () => backlog.Report.State == StationState.Ok, 60, "the backlog reaches the hopper");
+            TestWorldDriver.Run(backlog, "open");
+            yield return TestWorldDriver.Until(backlog, () => backlog.Report.State == StationState.Ok, 60, "it drains completely");
+
+            // One slow node limits a fast chain.
+            TestWorldDriver.Run(tiers, "slowNode");
+            yield return TestWorldDriver.Until(tiers, () => tiers.Report.State == StationState.Ok &&
+                TestWorldDriver.Row(tiers, "rate").HasExpected, 40, "the slow node sets the pace");
+            Assert.AreEqual(120, TestWorldDriver.Row(tiers, "rate").Expected, 1);
+
+            // The target goes: the chain says so and keeps its load.
+            TestWorldDriver.Run(broken, "targetGone");
+            yield return TestWorldDriver.Until(broken, () => broken.Report.State == StationState.Ok && TestWorldDriver.Has(broken, "noTarget"), 10, "no target");
+
+            // A reset touches only its own station.
+            int buildings = game.Miner.Buildings.Ledger.Count, lines = game.Miner.Beams.Lines.Count;
+            Assert.IsTrue(director.Reset(direct));
+            Assert.IsEmpty(direct.Notes);
+            Assert.AreEqual(buildings, game.Miner.Buildings.Ledger.Count);
+            Assert.AreEqual(lines, game.Miner.Beams.Lines.Count);
+            Assert.IsTrue(director.Reset(broken));
+            Assert.IsEmpty(broken.Notes);
+            Assert.AreEqual(buildings + 1, game.Miner.Buildings.Ledger.Count, "the demolished merger stands again");
+            yield return TestWorldDriver.Until(direct, () => direct.Report.State == StationState.Ok, 40, "the rebuilt chain delivers");
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+    }
+}

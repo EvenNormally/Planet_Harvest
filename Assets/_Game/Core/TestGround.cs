@@ -1,5 +1,6 @@
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets;
+using PlanetHarvest.TestWorld;
 using PlanetHarvest.Voxel;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -7,16 +8,19 @@ using UnityEngine.SceneManagement;
 namespace PlanetHarvest.Core
 {
     /// <summary>
-    /// Bootstrap of the test ground scene (<c>PlanetHarvest_Testgelaende</c>, editor only, not in the build list): loads
-    /// the real planet scene without the title, so the test ground never drifts from the game, then builds the stations
-    /// of <see cref="TestGroundScenario"/> on the host and adds the <see cref="TestGroundPanel"/> (F8). While it lives,
-    /// <see cref="Active"/> is set: the expedition then neither saves (autosave, F5, pause menu) nor loads, so the
-    /// player's saves are never touched. A reload of the planet scene (panel) builds everything afresh.
+    /// Bootstrap of the test world scene (<c>PlanetHarvest_Testgelaende</c>, editor only, not in the build list): loads
+    /// the real planet scene without the title and with the small test planet, so the test world never drifts from the
+    /// game, then lets the <see cref="TestWorldDirector"/> build its stations and adds the <see cref="TestGroundPanel"/> (F8). While it lives,
+    /// <see cref="Active"/> is set: the expedition then saves and loads only in <see cref="SaveFolder"/> and never by itself,
+    /// so the player's saves are never touched. A reload of the planet scene (panel) builds everything afresh.
     /// </summary>
     public sealed class TestGround : MonoBehaviour
     {
-        /// <summary>True while a test ground runs: <see cref="ExpeditionCrew"/> refuses every save and load.</summary>
+        /// <summary>True while a test world runs: <see cref="ExpeditionCrew"/> saves and loads only in <see cref="SaveFolder"/>.</summary>
         public static bool Active { get; private set; }
+
+        /// <summary>Own folder of the test world's saves, beside the player's.</summary>
+        public static string SaveFolder => System.IO.Path.Combine(SaveSlots.Folder, "Testwelt");
 
         /// <summary>The running test ground (null without one).</summary>
         public static TestGround Current { get; private set; }
@@ -33,10 +37,10 @@ namespace PlanetHarvest.Core
         private int frames;
 
         /// <summary>Stations of the current planet scene (null until built, also for a guest).</summary>
-        public TestGroundScenario Scenario { get; private set; }
+        public TestWorldDirector Director { get; private set; }
 
         /// <summary>True once the stations of the current planet scene stand.</summary>
-        public bool Ready => Scenario != null && Scenario.Built && miner && Scenario.Miner == miner;
+        public bool Ready => Director != null && Director.Built && miner && Director.Miner == miner;
 
         // Without a domain reload on entering play mode the static state would outlive the session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -87,22 +91,30 @@ namespace PlanetHarvest.Core
         {
             if (!miner)
             {
-                Scenario = null;
+                Director = null;
                 frames = 0;
                 miner = FindFirstObjectByType<EarthMining>();
                 return;
             }
-            if (Scenario != null || miner.Crew == null || !miner.GetComponent<DeveloperMode>()) return;
-            if (++frames < SettleFrames) return;
-            if (miner.Crew.IsGuest)
+            if (Director != null && miner.Crew && Director.Guest != miner.Crew.IsGuest)
             {
-                // A guest sees the host's world; only the panel's teleports and hints.
-                Scenario = TestGroundScenario.Build(miner);
-                AddPanel();
+                // Joined a host: his stations are shown instead of the own ones. Back alone: everything is built afresh.
+                if (Director.Guest && loadPlanet)
+                {
+                    Reload();
+                    return;
+                }
+                Director.Dispose();
+                Director = new TestWorldDirector(miner);
+            }
+            if (Director != null)
+            {
+                Director.Tick(Time.deltaTime);
                 return;
             }
-            Scenario = TestGroundScenario.Build(miner);
-            Debug.Log("[Testgelände] " + Scenario.Summary());
+            if (miner.Crew == null || !miner.GetComponent<DeveloperMode>()) return;
+            if (++frames < SettleFrames) return;
+            Director = new TestWorldDirector(miner);
             AddPanel();
         }
 
@@ -118,15 +130,19 @@ namespace PlanetHarvest.Core
         {
             GameBoot.ShowTitle = false;
             miner = null;
-            Scenario = null;
+            Director = null;
             SceneManager.LoadScene(GameBoot.PlanetScene);
         }
+
+        /// <summary>A save of the test world was applied: the stations take up its state.</summary>
+        internal void Loaded() => Director?.Loaded();
 
         private void OnDestroy()
         {
             if (Current != this) return;
             Current = null;
             Active = false;
+            Director?.Dispose();
             if (loadPlanet) UseWorld(null);
         }
     }

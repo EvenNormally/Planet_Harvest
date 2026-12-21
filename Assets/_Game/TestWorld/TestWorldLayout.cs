@@ -46,7 +46,7 @@ namespace PlanetHarvest.TestWorld
         /// <summary>Landing direction (same as on the live planet) and the elevator direction derived from it.</summary>
         public static readonly Vector3 Spawn = new Vector3(0, Radius, -7).normalized;
         public static readonly Vector3 Centre = (Spawn * Radius + EarthElevator.BaseOffset).normalized;
-        private static readonly Vector3 North = Vector3.ProjectOnPlane(Vector3.forward, Centre).normalized;
+        internal static readonly Vector3 North = Vector3.ProjectOnPlane(Vector3.forward, Centre).normalized;
         private static readonly Vector3 East = Vector3.Cross(Centre, North);
 
         public static readonly IReadOnlyList<TestPlot> Plots = new[]
@@ -90,6 +90,7 @@ namespace PlanetHarvest.TestWorld
             new TestPlot("55", TestZone.Building, 160, 164, 17),
             new TestPlot("61", TestZone.Storage, 259, 78, 7),
             new TestPlot("62", TestZone.Storage, 300, 172, 14),
+            new TestPlot("64", TestZone.Storage, 100, 27, 3.5f),
             new TestPlot("65", TestZone.Storage, 120, 78, 7),
             new TestPlot("71", TestZone.Operation, 322, 158, 14),
             new TestPlot("72", TestZone.Operation, 355, 80, 7),
@@ -98,6 +99,17 @@ namespace PlanetHarvest.TestWorld
             new TestPlot("91", TestZone.Crew, 55, 70, 9),
             new TestPlot("101", TestZone.Save, 35, 74, 6),
             new TestPlot("111", TestZone.Load, 282, 112, 36),
+        };
+
+        /// <summary>
+        /// Centres of the building grids (bearing, distance). The game founds a grid of 64 m radius under the first building
+        /// outside every other one, and grids never overlap: where three meet, nothing can stand. These eight fit round the
+        /// elevator's grid so that every place the stations build on lies well inside one.
+        /// </summary>
+        public static readonly Vector2[] Sites =
+        {
+            new Vector2(10.5f, 165.8f), new Vector2(253.8f, 131.7f), new Vector2(109.7f, 234.9f), new Vector2(49.8f, 231.7f),
+            new Vector2(315, 134.2f), new Vector2(142, 144.8f), new Vector2(196.5f, 150.1f), new Vector2(80.1f, 132.9f)
         };
 
         public static bool TryPlot(string id, out TestPlot plot)

@@ -1341,10 +1341,14 @@ namespace PlanetHarvest.Buildings
         // ------------------------------------------------------------------ build, move, remove, upgrade, lower (local API)
 
         /// <summary>Checks a grid building at an aimed point without changing anything (ghost, panel; guest included).</summary>
-        public BuildCheck Preview(in BuildQuery query)
+        public BuildCheck Preview(in BuildQuery query) =>
+            Preview(query, miner.View ? miner.View.transform.position : miner.transform.position, EarthMining.BuildReach);
+
+        /// <summary>The same check for a builder at <paramref name="viewer"/> (world); reach 0 = from anywhere (test world).</summary>
+        internal BuildCheck Preview(in BuildQuery query, Vector3 viewer, float reach)
         {
             ignoredRoot = query.MovingId != 0 ? RootOf(query.MovingId) : null;
-            try { return BuildRules.Check(query, Ledger, Sites, Wallet, World(miner.View ? miner.View.transform.position : miner.transform.position, EarthMining.BuildReach), evaluate); }
+            try { return BuildRules.Check(query, Ledger, Sites, Wallet, World(viewer, reach), evaluate); }
             finally { ignoredRoot = null; }
         }
 

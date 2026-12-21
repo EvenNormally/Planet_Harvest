@@ -1,0 +1,67 @@
+using System.Collections;
+using NUnit.Framework;
+using PlanetHarvest.TestWorld;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace PlanetHarvest.Tests
+{
+    /// <summary>Stations 21 to 28 of the test world: seats, speed, ramps, steps, digging, transfer, dug ground and the leviathan.</summary>
+    public class TestWorldVehiclePlayTests
+    {
+        [TearDown]
+        public void End() => TestWorldDriver.End();
+
+        /// <summary>Runs scenarios of a station to their end and checks its rows after each.</summary>
+        private static IEnumerator Drive(string id, float seconds, params string[] scenarios)
+        {
+            var director = TestWorldDriver.Director;
+            var station = TestWorldDriver.Station(id);
+            Assert.IsTrue(director.Teleport(station), id);
+            yield return null;
+            foreach (string scenario in scenarios)
+            {
+                TestWorldDriver.Run(station, scenario);
+                yield return null;
+                yield return TestWorldDriver.Until(station, () => !station.Busy, seconds, scenario + " ends");
+                yield return TestWorldDriver.Until(station, () => station.Report.State == StationState.Ok, 8, scenario + " as expected");
+                TestContext.WriteLine(scenario + ": " + TestWorldDriver.Describe(station));
+            }
+            Assert.IsEmpty(station.Notes, id);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwvVehiclesClimbStepsAndFollowDugGround()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            yield return Drive("24", 60, "GiantDrill", "BucketWheel", "CrystalCrawler");
+            yield return Drive("27", 5, "crater");
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwvVehiclesBoardDriveAndCrossRamps()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            yield return Drive("21", 5, "seats");
+            yield return Drive("22", 40, "speed");
+            yield return Drive("23", 60, "ramps", "crawler");
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwvHoldsMatchTheGroundTheHopperAndTheOrbit()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            yield return Drive("25", 20, "borer", "wheel", "crawler", "together", "full");
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "holds");
+            yield return Drive("26", 45, "unload", "beam", "collect");
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "transfer");
+            yield return Drive("28", 20, "maw", "layer");
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "orbit");
+        }
+    }
+}

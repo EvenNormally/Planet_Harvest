@@ -269,8 +269,10 @@ namespace PlanetHarvest.Core
             statusReason = LoadErrorText.KeyFor(error, context);
         }
         /// <summary>Manual save and autosave of the active slot (<see cref="SaveSlots"/>; slot 0 = the files before slots).</summary>
-        public string SavePath => SaveSlots.SavePath(SaveSlots.Folder, SaveSlots.Active);
-        private string AutoPath => SaveSlots.AutoPath(SaveSlots.Folder, SaveSlots.Active);
+        public string SavePath => SaveSlots.SavePath(Folder, SaveSlots.Active);
+        private string AutoPath => SaveSlots.AutoPath(Folder, SaveSlots.Active);
+        /// <summary>The test world keeps its saves in a folder of its own, away from the player's.</summary>
+        private static string Folder => TestGround.Active ? TestGround.SaveFolder : SaveSlots.Folder;
 
         internal void Initialize(EarthMining mining)
         {
@@ -638,7 +640,20 @@ namespace PlanetHarvest.Core
             link.Send(member.Peer, json);
         }
 
-        private ExpeditionSnapshot Capture(bool full)
+        /// <summary>
+        /// Host: every linked guest gets the whole world again (test world, after a reset put mined ground back, which the
+        /// running deltas cannot express).
+        /// </summary>
+        internal void ResendWorld()
+        {
+            if (IsGuest || ReadyGuests == 0) return;
+            var world = Capture(true);
+            pendingCells.Clear();
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (members[seat].Ready) SendWorld(members[seat], world);
+        }
+
+        internal ExpeditionSnapshot Capture(bool full)
         {
             // Running excavations hold blasted material in their overflow until they end; full snapshots (save, join)
             // finish them first so the material balance closes.
@@ -990,7 +1005,7 @@ namespace PlanetHarvest.Core
         public void Save(string path)
         {
             if (IsGuest) { Status = "crew.hostSaves"; return; }
-            if (RefusedOnTestGround("crew.saveFailed", "testground.noSave")) return;
+            if (RefusedOnTestGround("crew.saveFailed", path)) return;
             try
             {
                 var state = Capture(true);
@@ -1006,12 +1021,19 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// The test ground (<see cref="TestGround"/>) never writes or reads a save: the player's saves stay untouched. The
-        /// refusal shows like a failed save or load with a localized reason.
+        /// The test world (<see cref="TestGround"/>) writes and reads only inside its own folder: the player's saves stay
+        /// untouched whatever path is asked for. The refusal shows like a failed save or load with a localized reason.
         /// </summary>
-        private bool RefusedOnTestGround(string key, string reason)
+        private bool RefusedOnTestGround(string key, string path)
         {
             if (!TestGround.Active) return false;
+            string folder = Path.GetFullPath(TestGround.SaveFolder);
+            if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), folder, StringComparison.Ordinal))
+            {
+                Directory.CreateDirectory(folder);
+                return false;
+            }
+            const string reason = "testworld.foreignSave";
             status = key;
             statusArgument = null;
             statusReason = reason;
@@ -1033,7 +1055,7 @@ namespace PlanetHarvest.Core
         public void Load(string path)
         {
             if (IsGuest) { Status = "crew.hostLoads"; return; }
-            if (RefusedOnTestGround("crew.loadFailed", "testground.noLoad")) return;
+            if (RefusedOnTestGround("crew.loadFailed", path)) return;
             try
             {
                 var state = ExpeditionSnapshot.Read(path);
@@ -1054,6 +1076,7 @@ namespace PlanetHarvest.Core
                         if (members[seat].Ready) SendWorld(members[seat], world);
                 }
                 RefreshAvatars();
+                if (TestGround.Current) TestGround.Current.Loaded();
                 Status = "crew.loaded";
             }
             catch (Exception e) { SetFailure("crew.loadFailed", e, LoadErrorText.Context.Load); }

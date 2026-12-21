@@ -9,12 +9,12 @@ using UnityEngine;
 namespace PlanetHarvest.Core
 {
     /// <summary>
-    /// Building blocks of the developer scenes (<see cref="IndustryScenario"/>, <see cref="TestGroundScenario"/>): places
+    /// Building blocks of the developer scenes (<see cref="IndustryScenario"/>, <see cref="TestWorld.StationKit"/>): places
     /// grid buildings, chain nodes and robots through the same host calls a player's build goes through (registry, beam
     /// network, robot fleets), so prices, rules and refusals are the real ones. Set-up only (allocates freely). Every
     /// refusal leaves its localized reason in <see cref="LastReason"/>. Host or solo only.
     /// </summary>
-    internal sealed class ScenarioKit
+    internal class ScenarioKit
     {
         public readonly EarthMining Miner;
         public readonly VoxelPlanet Planet;
