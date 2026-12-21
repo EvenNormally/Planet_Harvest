@@ -529,6 +529,7 @@ namespace PlanetHarvest.Planets
         {
             var field = planet.Earth;
             return (Settlements != null && Settlements.IsReserved(point)) ||
+                (TestWorldGenerator.Is(field) && TestWorld.TestWorldLayout.InCap(point)) ||
                 (point.y > field.Radius * .55f && point.z > -14 && point.z < 31 && point.x > -6 && point.x < 16) ||
                 (placement != null && (placement.IsProtected(transform.TransformPoint(point)) || placement.IsKept(transform.TransformPoint(point))));
         }

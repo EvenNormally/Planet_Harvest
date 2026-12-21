@@ -14,6 +14,15 @@ namespace PlanetHarvest.Voxel
         [SerializeField] private Material material;
         [SerializeField] private Material stoneMaterial;
         [SerializeField] private EarthPlanetSettings earthSettings;
+        /// <summary>
+        /// Planet the next scene loads instead of its serialized one (test world, <see cref="Core.TestGround"/>); null = the
+        /// scene's own. Only read in <see cref="Awake"/>, never saved.
+        /// </summary>
+        internal static EarthPlanetSettings SettingsOverride { get; set; }
+
+        // Without a domain reload on entering play mode the override would outlive the session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOverride() => SettingsOverride = null;
         [SerializeField] private Material ironMaterial;
         private string worldKey;
         /// <summary>
@@ -59,6 +68,7 @@ namespace PlanetHarvest.Voxel
         private void Awake()
         {
             if (editorPreview != null) editorPreview.SetActive(false);
+            if (SettingsOverride && earthSettings != null) earthSettings = SettingsOverride;
             Earth = earthSettings != null ? earthSettings.CreateField() : null;
             terrainMaterials = Earth != null ? new[] { material, stoneMaterial, ironMaterial,
                 // Ore colours match the HUD chips: copper turquoise, iron orange, quartz/crystal magenta.
@@ -176,6 +186,30 @@ namespace PlanetHarvest.Voxel
             foreach (var cell in cells)
                 if (Data.TryRemove(cell, out _)) Changed(cell, true);
             if (replace) Flush(int.MaxValue);
+        }
+
+        /// <summary>
+        /// Puts every mined cell within <paramref name="radius"/> metres of the line from the planet centre through
+        /// <paramref name="localDirection"/> back (reset of a test world station, at any depth). The chunks rebuild under the
+        /// frame budget. Books nothing: every cell is reported to <paramref name="account"/>. Returns the number of cells.
+        /// </summary>
+        internal int RestoreColumn(Vector3 localDirection, float radius, System.Action<MaterialId, long> account)
+        {
+            Vector3 axis = localDirection.normalized;
+            var cells = new List<Vector3Int>();
+            foreach (var cell in Data.Removed)
+            {
+                Vector3 p = ((Vector3)cell + Vector3.one * .5f) * CellSize;
+                float along = Vector3.Dot(p, axis);
+                if (along > 0 && (p - axis * along).sqrMagnitude <= radius * radius) cells.Add(cell);
+            }
+            foreach (var cell in cells)
+            {
+                Data.RestoreCell(cell);
+                Changed(cell, false);
+                account(Data.OriginalMaterial(cell), (long)CellSize * CellSize * CellSize * HarvestInventory.CubicMetre);
+            }
+            return cells.Count;
         }
 
         private void LateUpdate()
