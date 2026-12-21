@@ -162,6 +162,18 @@ namespace PlanetHarvest.Tests
                 var inlets = MergerRules.WithMode(null, MergerMode.Priority);
                 guest.SendText("building_config", merger.Id, BuildingConfigText.Format(inlets), foot, up);
                 yield return Until(guest, () => MergerRules.Mode(merger.Config) == MergerMode.Priority, "the guest's inlet rule arrives");
+
+                // The logistics statistic (#301) reaches the guest once a second and fits its chains.
+                yield return Until(guest, () => guest.LogisticsStats.Length > 0, "the host's statistic arrives");
+                var lines = miner.Beams.Lines;
+                var replica = new LogisticsStats();
+                replica.Begin(lines.Count);
+                for (int i = 0; i < lines.Count; i++) replica.Set(i, new LineFacts { Id = lines[i].Id, Masts = lines[i].MastCount });
+                replica.Finish();
+                Assert.IsTrue(replica.Apply(guest.LogisticsStats), guest.LogisticsStats);
+                int judged = 0;
+                for (int i = 0; i < lines.Count; i++) if (replica.State(i) != LineState.Off) judged++;
+                Assert.Greater(judged, 0, "the host's states replace the guest's");
             }
             miner.Crew.StopSession();
         }

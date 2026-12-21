@@ -2727,6 +2727,7 @@ namespace PlanetHarvest.Mining
                 foreach (var swarm in swarms)
                     if (swarm != null && swarm.Running)
                         alienFx.SwarmCloud(planet.transform.TransformPoint(AlienToolRules.Centre(swarm.Head)));
+            StepLogistics();
             var keys = Keyboard.current;
             var pad = Gamepad.current;
             bool inventoryPressed = keys?.tabKey.wasPressedThisFrame == true || keys?.iKey.wasPressedThisFrame == true || pad?.selectButton.wasPressedThisFrame == true;
@@ -2870,7 +2871,14 @@ namespace PlanetHarvest.Mining
                 return;
             }
             if (!player.Captured) return;
-            if (inventoryPressed) { Planner.Cancel(); SetMenu(FieldMenu.Inventory); return; }
+            // P: logistics mode in the world (#301); while it is on, Tab and Select open the overview (I stays the inventory).
+            if (keys?.pKey.wasPressedThisFrame == true && Location == Station.CrewLocation.Planet) SetLogisticsMode(!LogisticsMode);
+            if (inventoryPressed)
+            {
+                Planner.Cancel();
+                SetMenu(LogisticsMode && keys?.iKey.wasPressedThisFrame != true ? FieldMenu.Logistics : FieldMenu.Inventory);
+                return;
+            }
             if (Location != Station.CrewLocation.Planet || Riding != null) Planner.Cancel();
             if (demolishing)
             {

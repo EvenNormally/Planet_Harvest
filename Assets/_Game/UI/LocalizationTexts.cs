@@ -655,6 +655,7 @@ namespace PlanetHarvest.UI
             // Character screen (UI/CharacterScreen, #261)
             ["title.character"] = ("Charakter", "Character"),
             ["inv.tabCharacter"] = ("CHARAKTER", "CHARACTER"),
+            ["inv.tabLogistics"] = ("LOGISTIK", "LOGISTICS"),
             ["char.heading"] = ("Charakter", "Character"),
             ["char.subtitle"] = ("AUSSEHEN & PIXELGESICHT", "LOOK & PIXEL FACE"),
             ["char.choose"] = ("FIGUR", "MINER"),

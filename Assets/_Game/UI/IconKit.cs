@@ -9,7 +9,9 @@ namespace PlanetHarvest.UI
     {
         Credits, Gem, Drill, Laser, Glove, Trunk, Plasma, Rotor, Radius, Speed, Backpack, Bike, Hauler, Machine, Teleport, Lock, Star, Dynamite,
         // Alien tools and vehicles
-        Fork, Lash, Grapple, Splitter, Swarm, Singularity, Collector, Crawler, Leviathan
+        Fork, Lash, Grapple, Splitter, Swarm, Singularity, Collector, Crawler, Leviathan,
+        // States of the logistics mode (#301): read without the colour.
+        StateTick, StateTriangle, StateHourglass, StateCross, StateDrop, StateQuestion, StateRing
     }
 
     /// <summary>
@@ -66,7 +68,19 @@ namespace PlanetHarvest.UI
             return sprite;
         }
 
-        private static bool Highlight(Icon icon) => icon != Icon.Speed && icon != Icon.Lock;
+        private static bool Highlight(Icon icon) => icon != Icon.Speed && icon != Icon.Lock && icon < Icon.StateTick;
+
+        /// <summary>Symbol of a chain state in the logistics mode and overview (plan 7.5).</summary>
+        public static Icon Of(Logistics.LineState state) => state switch
+        {
+            Logistics.LineState.Normal => Icon.StateTick, Logistics.LineState.Busy => Icon.StateTriangle,
+            Logistics.LineState.Backlog => Icon.StateHourglass, Logistics.LineState.Broken => Icon.StateCross,
+            Logistics.LineState.Water => Icon.StateDrop, Logistics.LineState.NoTaker => Icon.StateQuestion,
+            _ => Icon.StateRing
+        };
+
+        /// <summary>State symbol in its state colour.</summary>
+        public static Sprite State(Logistics.LineState state) => Get(Of(state), Logistics.LogisticsStats.Colour(state));
 
         private static Color32 Default(Icon icon) => icon switch
         {
@@ -95,6 +109,13 @@ namespace PlanetHarvest.UI
             return new Vector2(Mathf.Max(q.x, 0), Mathf.Max(q.y, 0)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0) - round;
         }
         private static float Union(float a, float b) => Mathf.Min(a, b);
+        /// <summary>Stroke from a to b with half width r.</summary>
+        private static float Stroke(Vector2 p, Vector2 a, Vector2 b, float r)
+        {
+            Vector2 pa = p - a, ba = b - a;
+            float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+            return (pa - ba * h).magnitude - r;
+        }
         private static float Cut(float a, float b) => Mathf.Max(a, -b);
         private static Vector2 Rotate(Vector2 p, float degrees)
         {
@@ -119,6 +140,26 @@ namespace PlanetHarvest.UI
         {
             switch (icon)
             {
+                case Icon.StateTick:
+                    return Union(Stroke(p, new Vector2(-.6f, .02f), new Vector2(-.16f, -.48f), .17f), Stroke(p, new Vector2(-.16f, -.48f), new Vector2(.64f, .56f), .17f));
+                case Icon.StateTriangle:
+                    return Cut(Polygon(p, new Vector2(0, .8f), new Vector2(.84f, -.68f), new Vector2(-.84f, -.68f)),
+                        Union(Box(p, new Vector2(0, .02f), new Vector2(.09f, .3f), .05f), Circle(p, new Vector2(0, -.46f), .1f)));
+                case Icon.StateHourglass:
+                    return Union(Union(Polygon(p, new Vector2(-.5f, .66f), new Vector2(.5f, .66f), new Vector2(0, 0)),
+                            Polygon(p, new Vector2(0, 0), new Vector2(.5f, -.66f), new Vector2(-.5f, -.66f))),
+                        Union(Box(p, new Vector2(0, .74f), new Vector2(.62f, .1f), .05f), Box(p, new Vector2(0, -.74f), new Vector2(.62f, .1f), .05f)));
+                case Icon.StateCross:
+                    return Union(Stroke(p, new Vector2(-.58f, -.58f), new Vector2(.58f, .58f), .19f), Stroke(p, new Vector2(-.58f, .58f), new Vector2(.58f, -.58f), .19f));
+                case Icon.StateDrop:
+                    return Union(Circle(p, new Vector2(0, -.26f), .52f), Polygon(p, new Vector2(0, .86f), new Vector2(.47f, -.05f), new Vector2(-.47f, -.05f)));
+                case Icon.StateQuestion:
+                {
+                    float ring = Mathf.Max(Mathf.Abs(Circle(p, new Vector2(0, .3f), .36f)) - .14f, -Box(p, new Vector2(-.42f, -.02f), new Vector2(.42f, .32f)));
+                    return Union(Union(ring, Box(p, new Vector2(0, -.18f), new Vector2(.12f, .2f), .04f)), Circle(p, new Vector2(0, -.68f), .14f));
+                }
+                case Icon.StateRing:
+                    return Cut(Circle(p, Vector2.zero, .7f), Circle(p, Vector2.zero, .4f));
                 case Icon.Credits:
                     // Coin: ring plus an upright bar.
                     return Union(Cut(Circle(p, Vector2.zero, .8f), Circle(p, Vector2.zero, .56f)), Box(p, Vector2.zero, new Vector2(.11f, .4f), .06f));

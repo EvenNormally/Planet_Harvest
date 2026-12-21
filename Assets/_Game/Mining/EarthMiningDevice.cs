@@ -53,7 +53,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Opens the window (from the field, from another window or from the shipping terminal). False when the target is gone.</summary>
         public bool OpenDevice(in DeviceTarget target)
         {
-            if (Menu != FieldMenu.Closed && Menu != FieldMenu.Building && Menu != FieldMenu.Shipping) return false;
+            if (Menu != FieldMenu.Closed && Menu != FieldMenu.Building && Menu != FieldMenu.Shipping && Menu != FieldMenu.Logistics) return false;
             if (!DeviceExists(target)) return false;
             Device = target;
             deviceOpened = true;

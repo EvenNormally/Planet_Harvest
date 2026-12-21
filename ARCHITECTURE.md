@@ -838,6 +838,13 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Fensterteile `UI/SorterScreen` (Absicht `building_sorter`) und `UI/MergerPart` (Absicht `building_config`).
 - **Gemessene Raten (#300):** `PortFlow` zählt je Ein- und Ausgang in Sekundenfächern; `Rate` ist der Mittelwert der letzten
   zehn vollen Sekunden (nur Host und Solo). `IBeamSource.Rate` speist die Stufenempfehlung der Streckenvorschau (`BeamTiers.TierFor`).
+- **Logistikmodus und Übersicht (#301–#303):** `Logistics/LogisticsStats` (rein) beurteilt jede Kette (`LineState`, sieben Zustände
+  mit Farbe und Symbol), fasst Ketten über Union-Find zu Netzen (Knotenmast, gemeinsames Gebäude oder gemeinsame Quelle, nie
+  der Lift), summiert Netze und Gesamtwerte und führt die Problemliste (höchstens 64). `Mining/EarthMiningLogistics` füllt sie
+  einmal je Sekunde aus `BeamNetwork.Status`, Gebäuden und Robotern und misst Abbau und Orbitlieferung über zehn Sekunden.
+  Im Modus färbt `BeamNetwork.ShowStates` die Strahlen in `RefreshLook`, `Mining/LogisticsOverlay` setzt gepoolte Tafeln
+  (kleine Welt-Canvases) an die nächsten Ketten. `UI/LogisticsScreen` ist `FieldMenu.Logistics` (20). Gäste bekommen Zustände,
+  Raten und Summen des Hosts als Text (`CrewPacket.logisticsStats`, `LogisticsStats.Format/Apply`); nicht im Spielstand.
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.

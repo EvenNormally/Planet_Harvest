@@ -44,6 +44,8 @@ namespace PlanetHarvest.TestWorld
         private readonly List<HarvestInventory> loops = new List<HarvestInventory>();
         private int beamStamp;
         public int Updates { get; private set; }
+        /// <summary>The host's last logistics statistic (#301), empty until one arrived.</summary>
+        public string LogisticsStats { get; private set; } = string.Empty;
         /// <summary>Localization key of the last notice or refusal the host sent.</summary>
         public string Notice { get; private set; }
         public long BytesReceived => link.BytesReceived;
@@ -106,6 +108,7 @@ namespace PlanetHarvest.TestWorld
                     break;
                 case "update":
                     Updates++;
+                    if (!string.IsNullOrEmpty(packet.logisticsStats)) LogisticsStats = packet.logisticsStats;
                     Take(packet.state);
                     TakeBeams(packet);
                     break;

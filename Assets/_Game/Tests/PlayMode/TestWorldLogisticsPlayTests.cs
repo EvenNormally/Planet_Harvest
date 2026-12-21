@@ -1,8 +1,11 @@
 using System.Collections;
 using NUnit.Framework;
 using PlanetHarvest.Buildings;
+using PlanetHarvest.Core;
+using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.TestWorld;
+using PlanetHarvest.UI;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -125,6 +128,99 @@ namespace PlanetHarvest.Tests
                 Assert.IsEmpty(station.Notes);
             }
             Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+
+        /// <summary>
+        /// Logistics mode and overview (#301) over the whole test world: every chain is judged, networks join at junctions
+        /// and buildings, the backlog station shows up as a problem, P colours the beams and marks the nearest chains,
+        /// Tab opens the overview, every text fits in both languages, and a chain row opens the chain's window.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlLogisticsModeAndOverviewShowEveryChain()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var miner = game.Miner;
+            var hud = miner.GetComponent<EarthHud>();
+            TestStation backlog = TestWorldDriver.Station("48"), sorter = TestWorldDriver.Station("44");
+            yield return TestWorldDriver.Until(sorter, () => sorter.Report.State == StationState.Ok, 60, "as built");
+            yield return TestWorldDriver.Until(backlog, () => backlog.Report.State == StationState.Ok, 60, "as built");
+            yield return new WaitForSeconds(2.5f);
+            miner.RefreshLogistics();
+            var stats = miner.LogisticsStatus;
+            Assert.AreEqual(miner.Beams.Lines.Count, stats.Count, "every chain is judged");
+            Assert.Less(stats.Networks.Count, stats.Count, "chains join into networks");
+            bool backedUp = false, running = false;
+            for (int i = 0; i < stats.Count; i++)
+            {
+                backedUp |= stats.State(i) == LineState.Backlog;
+                running |= stats.State(i) == LineState.Normal || stats.State(i) == LineState.Busy;
+            }
+            Assert.IsTrue(running, "some chain runs");
+            Assert.IsTrue(backedUp, "the backlog station backs up");
+            Assert.IsNotEmpty(stats.Problems, "and is listed as a problem");
+            Assert.Greater(stats.Totals.Transport, 0, "material goes to the ports");
+            // The sorter feeds the merger over buildings: one network.
+            foreach (var junction in miner.Beams.Junctions)
+                if (junction.ArrivingLines.Count > 0 && junction.LeavingLines.Count > 0)
+                    Assert.AreEqual(stats.NetworkOf(stats.IndexOf(junction.ArrivingLines[0].Id)), stats.NetworkOf(stats.IndexOf(junction.LeavingLines[0].Id)),
+                        "a junction joins its chains");
+
+            // P: beams take the state colours, the nearest chains carry marks.
+            Assert.IsTrue(TestWorldDriver.Director.Teleport(sorter));
+            yield return new WaitForSeconds(.5f);
+            miner.SetLogisticsMode(true);
+            yield return new WaitForSeconds(.6f);
+            Assert.IsTrue(miner.Beams.ShowsStates);
+            var overlay = Object.FindFirstObjectByType<LogisticsOverlay>();
+            Assert.IsNotNull(overlay);
+            Assert.Greater(overlay.Shown, 0, "chains near the player carry marks");
+            Assert.LessOrEqual(overlay.Shown, LogisticsOverlay.MaxMarks);
+            yield return GameDriver.Evidence("logistikmodus", .3f);
+
+            // The overview: networks, chains, problems; every text fits in both languages.
+            miner.OpenMenu(FieldMenu.Logistics);
+            var problems = new System.Collections.Generic.List<string>();
+            var previous = Localization.Language;
+            foreach (var language in new[] { GameLanguage.English, GameLanguage.German })
+            {
+                Localization.Language = language;
+                yield return null;
+                yield return null;
+                GameDriver.Require(LogisticsScreen.ObjectName);
+                Assert.Greater(hud.Logistics.NetworkCount, 0);
+                Assert.Greater(hud.Logistics.ChainCount, 0);
+                Assert.Greater(hud.Logistics.ProblemCount, 0);
+                Canvas.ForceUpdateCanvases();
+                foreach (var label in hud.CanvasRoot.Find(LogisticsScreen.ObjectName).GetComponentsInChildren<TMPro.TMP_Text>())
+                {
+                    if (string.IsNullOrWhiteSpace(label.text)) continue;
+                    label.ForceMeshUpdate();
+                    if (label.isTextOverflowing || (label.isTextTruncated && label.overflowMode != TMPro.TextOverflowModes.Ellipsis))
+                        problems.Add($"{language}: {label.transform.parent.name}/{label.name} \"{label.text}\" is cut");
+                    if (label.text.Contains("{0") || label.text.Contains("logistics."))
+                        problems.Add($"{language}: {label.name} shows \"{label.text}\"");
+                }
+            }
+            yield return GameDriver.Evidence("logistikuebersicht", .2f);
+            // Another network is chosen by its row.
+            if (hud.Logistics.NetworkCount > 1)
+            {
+                int before = hud.Logistics.ChosenNetwork;
+                GameDriver.Click(LogisticsScreen.NetworkPrefix + 1);
+                yield return null;
+                Assert.AreNotEqual(before, hud.Logistics.ChosenNetwork);
+            }
+            // The world button switches the mode off; a chain row opens the chain's window.
+            GameDriver.Click(LogisticsScreen.WorldButton);
+            Assert.IsFalse(miner.LogisticsMode);
+            Assert.IsFalse(miner.Beams.ShowsStates);
+            GameDriver.Click(LogisticsScreen.ChainPrefix + 0);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Building, miner.Menu, "the chain's window opens");
+            miner.CloseMenu();
+            Localization.Language = previous;
+            Assert.IsEmpty(problems, string.Join("\n", problems));
         }
 
         [UnityTest, Timeout(300000)]

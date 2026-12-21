@@ -391,6 +391,21 @@ namespace PlanetHarvest.Logistics
         /// Look of every beam: cargo colour with running strands while something flows, faint and still when empty, amber and
         /// breathing when it is jammed. Only worked out when the content, the connection or the hand-over changed.
         /// </summary>
+        private LogisticsStats states;
+
+        /// <summary>
+        /// Logistics mode (#301): every beam shows the state of its chain in <paramref name="stats"/> (null = the normal
+        /// cargo look). Called once a second with the refreshed statistic; repaints every chain with its next frame.
+        /// </summary>
+        public void ShowStates(LogisticsStats stats)
+        {
+            states = stats;
+            for (int i = 0; i < lines.Count; i++) lines[i].ShownRevision = -1;
+        }
+
+        /// <summary>The state colours are shown (tests).</summary>
+        public bool ShowsStates => states != null;
+
         private void RefreshLook(BeamLine line, bool connected, bool streams)
         {
             var chain = line.Chain;
@@ -409,6 +424,14 @@ namespace PlanetHarvest.Logistics
                 span.Carried = link ? streams ? line.HandedOver : MaterialId.None : Carried(chain, k);
                 bool flows = span.Carried != MaterialId.None && !line.Jammed;
                 Color own = line.Water ? WaterBlue : Violet;
+                if (states != null && states.IndexOf(line.Id) is int index && index >= 0)
+                {
+                    // Logistics mode (#301): the state colour, bright; the strands still run with the flow.
+                    var state = states.State(index);
+                    line.SpanTint[k] = LogisticsStats.Colour(state).linear;
+                    line.SpanLook[k] = new Vector4(flows ? FlowSpeed : 0, state == LineState.Off ? .5f : 1.25f, state == LineState.Backlog || state == LineState.Broken ? 1 : 0, 1);
+                    continue;
+                }
                 line.SpanTint[k] = (line.Jammed ? Amber : flows ? Color.Lerp(own, CargoColour(span.Carried), .6f) : own).linear;
                 line.SpanLook[k] = new Vector4(flows ? FlowSpeed : 0, line.Jammed ? .9f : flows ? 1.1f : .45f, line.Jammed ? 1 : 0, 1);
             }

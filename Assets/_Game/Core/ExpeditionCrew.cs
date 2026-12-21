@@ -62,6 +62,11 @@ namespace PlanetHarvest.Core
         public string beamContent;
         /// <summary>"pose": what the sender's hands show (<see cref="ExpeditionCrew.ActHolding"/> | <see cref="ExpeditionCrew.ActWorking"/>).</summary>
         public int act;
+        /// <summary>
+        /// Host → guest ("update", once a second): states, rates and totals of the logistics overview
+        /// (<see cref="PlanetHarvest.Logistics.LogisticsStats.Format"/>, #301); empty in every other update.
+        /// </summary>
+        public string logisticsStats;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -143,6 +148,8 @@ namespace PlanetHarvest.Core
         private readonly List<global::PlanetHarvest.Drones.DroneView> sentDroneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
         /// <summary>Host: running drone list number; next time a moving drone may be resent (state changes go at once).</summary>
         private int droneFrame;
+        /// <summary>Next update that carries the logistics statistic (host).</summary>
+        private float nextStats;
         private float nextDroneMove;
         /// <summary>Seconds between two drone lists that only carry movement (the guest interpolates in between).</summary>
         public const float DroneMoveSeconds = .2f;
@@ -1593,6 +1600,11 @@ namespace PlanetHarvest.Core
             var state = Capture(false);
             var update = new CrewPacket { kind = "update", state = state, beamStamp = state.beamStamp, beamLayout = state.logistics != null, beamContent = state.beamContent };
             AttachDrones(update, false);
+            if (now >= nextStats)
+            {
+                nextStats = now + EarthMining.LogisticsSeconds;
+                update.logisticsStats = miner.HostLogistics;
+            }
             SendToLinked(update);
             pendingCells.Clear();
         }
@@ -1777,6 +1789,8 @@ namespace PlanetHarvest.Core
             // JSON turns the missing network into an empty one: only a packet that says so replaces it.
             if (!packet.beamLayout) packet.state.logistics = null;
             Apply(packet.state, full, true);
+            // Logistics statistic of the host (#301), once a second; the guest's replica measures nothing itself.
+            if (!string.IsNullOrEmpty(packet.logisticsStats)) miner.TakeHostLogistics(packet.logisticsStats);
             // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
             if (packet.droneFrame > 0 && miner.Drones)
             {

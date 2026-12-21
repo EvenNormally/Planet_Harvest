@@ -33,8 +33,8 @@ namespace PlanetHarvest.UI
         private readonly List<Row> shown = new List<Row>();
         private TextMeshProUGUI title, subtitle, wallet, listHeading, cabinHeading, cabin, remaining, queueHeading, queue,
             contractHeading, contract, contractLabel, footer, platformHeading, platformStatus, lowerLabel;
-        private Button contractButton, routesButton, lowerButton;
-        private TextMeshProUGUI routesLabel;
+        private Button contractButton, routesButton, lowerButton, logisticsButton;
+        private TextMeshProUGUI routesLabel, logisticsLabel;
         private float nextRefresh;
         private int language = -1, mask = -1;
         private bool open;
@@ -108,7 +108,10 @@ namespace PlanetHarvest.UI
             (lowerButton, lowerLabel) = ScreenKit.Pill(q, Width - 320, 10, 260, 40, 16, () => mining.RequestLowerPlatform());
             lowerButton.name = "Plattform absenken";
             ScreenKit.SetActive(lowerButton, lowerLabel, false);
-            footer = ScreenKit.KeyHint(card, 20, Height - 52, Width - 40, TextAlignmentOptions.MidlineRight);
+            // Logistics overview (#301), bottom left beside the key hints.
+            (logisticsButton, logisticsLabel) = ScreenKit.Pill(card, 20, Height - 50, 230, 36, 14, () => mining.OpenMenu(FieldMenu.Logistics));
+            logisticsButton.name = "Logistikübersicht";
+            footer = ScreenKit.KeyHint(card, 270, Height - 52, Width - 290, TextAlignmentOptions.MidlineRight);
         }
 
         private Row MakeRow(MaterialId material)
@@ -203,6 +206,7 @@ namespace PlanetHarvest.UI
             LayoutRows(freight);
             wallet.text = Localization.Format("inv.credits", freight.Credits);
             routesLabel.text = Localization.Text("courier.open");
+            logisticsLabel.text = Localization.Text("logistics.open");
             ScreenKit.SetActive(routesButton, routesLabel, mining.Buildings && mining.Buildings.Ledger.CountOf(Buildings.BuildingKind.DroneSender) > 0);
             foreach (var row in shown)
             {
