@@ -63,6 +63,7 @@ namespace PlanetHarvest.TestWorld
             new TestPlot("26", TestZone.Vehicles, 112, 53, 11.5f),
             new TestPlot("27", TestZone.Vehicles, 37, 160, 18),
             new TestPlot("28", TestZone.Vehicles, 90, 176, 34),
+            new TestPlot("29", TestZone.Vehicles, 10.5f, 184, 16),
             new TestPlot("31", TestZone.Mining, 78.8f, 112, 19.5f),
             new TestPlot("32", TestZone.Mining, 102.8f, 112, 26),
             new TestPlot("33", TestZone.Mining, 57, 160, 18),

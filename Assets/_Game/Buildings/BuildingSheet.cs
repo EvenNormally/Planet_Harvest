@@ -31,7 +31,7 @@ namespace PlanetHarvest.Buildings
     public enum SheetAction { None, Store, Take, Survey, Teleport, Fill, StartStop }
 
     /// <summary>The special part a building shows in the middle of its window.</summary>
-    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage, Merging }
+    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage, Merging, Dock }
 
     /// <summary>One status sentence: localization key with up to three arguments, its colour and the way out.</summary>
     public readonly struct SheetStatus
@@ -154,6 +154,7 @@ namespace PlanetHarvest.Buildings
                         : new SheetStatus(SheetTone.Good, "sheet.line", SheetFix.None, f.Line);
                 case BuildingKind.Survey: return new SheetStatus(SheetTone.Good, "sheet.survey.ready");
                 case BuildingKind.Teleporter: return new SheetStatus(SheetTone.Good, "sheet.teleporter.ready");
+                case BuildingKind.CargoDock: return Dock(f);
                 default: return new SheetStatus(SheetTone.Good, "sheet.works");
             }
         }
@@ -252,7 +253,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Works by itself and can therefore be switched off (the others only act when asked).</summary>
         public static bool Switchable(BuildingKind kind) => PumpRules.IsPump(kind) || Stores(kind) || kind == BuildingKind.Hangar ||
-            kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender;
+            kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock;
 
         public static SheetPart Part(BuildingKind kind)
         {
@@ -267,20 +268,39 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Buffer:
                 case BuildingKind.Silo:
                 case BuildingKind.GreatStore: return SheetPart.Storage;
+                case BuildingKind.CargoDock: return SheetPart.Dock;
                 default: return SheetPart.None;
             }
         }
 
         /// <summary>Chains can end at it.</summary>
         public static bool HasInlet(BuildingKind kind) => StorageRules.IsStore(kind) || kind == BuildingKind.Merger ||
-            kind == BuildingKind.BallTank || kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender;
+            kind == BuildingKind.BallTank || kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock;
 
         /// <summary>Number of outlets chains can draw from (sorter A/B/C, stores by level, every other source one).</summary>
         public static int Outlets(Building building) => building == null || !HasOutlet(building.Kind) ? 0
             : building.Kind == BuildingKind.Sorter ? SorterRules.Outlets
-            : StorageRules.IsStore(building.Kind) ? StorageRules.Outputs(building.Kind, building.Level) : 1;
+            : StorageRules.IsStore(building.Kind) ? StorageRules.Outputs(building.Kind, building.Level)
+            : building.Kind == BuildingKind.CargoDock ? DockRules.Ports(building.Level) : 1;
 
         /// <summary>Chains can draw from it.</summary>
-        public static bool HasOutlet(BuildingKind kind) => Hands(kind) || kind == BuildingKind.Sorter;
+        public static bool HasOutlet(BuildingKind kind) => Hands(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.CargoDock;
+
+        /// <summary>
+        /// Cargo dock (#305): <see cref="BuildingFacts.Line"/> names the vehicle on the pad (empty = none), <see cref="BuildingFacts.Count"/>
+        /// is 1 while it loads, <see cref="BuildingFacts.NoMaterial"/> means the transfer is blocked, <see cref="BuildingFacts.ForeignRest"/>
+        /// that nothing is left to move.
+        /// </summary>
+        private static SheetStatus Dock(in BuildingFacts f)
+        {
+            bool load = f.Count == 1;
+            if (string.IsNullOrEmpty(f.Line))
+                return new SheetStatus(SheetTone.Idle, load ? "sheet.dock.waitLoad" : "sheet.dock.waitUnload", SheetFix.None, f.Stored);
+            if (f.ForeignRest) return new SheetStatus(SheetTone.Good, load ? "sheet.dock.loaded" : "sheet.dock.unloaded", SheetFix.None, f.Line);
+            if (f.NoMaterial)
+                return load ? new SheetStatus(SheetTone.Warning, "sheet.dock.empty", SheetFix.LinkIn, f.Line)
+                    : new SheetStatus(SheetTone.Warning, "sheet.dock.full", SheetFix.LinkOut, f.Line);
+            return new SheetStatus(SheetTone.Good, load ? "sheet.dock.loading" : "sheet.dock.unloading", SheetFix.None, f.Line, f.Rate);
+        }
     }
 }

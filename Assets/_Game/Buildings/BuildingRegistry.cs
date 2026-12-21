@@ -313,6 +313,7 @@ namespace PlanetHarvest.Buildings
             StepPumps(Time.deltaTime);
             StepRigs(Time.deltaTime);
             StepCouriers(Time.deltaTime);
+            StepDocks();
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
@@ -1048,6 +1049,64 @@ namespace PlanetHarvest.Buildings
             if (Guest) CourierRules.Animate(Ledger, seconds);
             else CourierRules.Step(Ledger, Wallet.Program, padOf, seconds, Time.time);
             courierViews.Show(couriers, padOf, planet.transform, seconds);
+        }
+
+        private float nextDock;
+
+        /// <summary>
+        /// Cargo docks (#305): the host moves material between each dock and the vehicle a player parked on its pad, a
+        /// quarter second at a time (pure <see cref="DockRules.Transfer"/>). Guests see the replicated holds and stores.
+        /// </summary>
+        private void StepDocks()
+        {
+            if (Guest || Time.time < nextDock || Ledger.CountOf(BuildingKind.CargoDock) == 0) return;
+            nextDock = Time.time + DockRules.StepSeconds;
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var dock = Ledger[i];
+                if (dock.Kind != BuildingKind.CargoDock || dock.Paused || !TryDocked(dock, out var kind)) continue;
+                DockRules.Transfer(dock, miner.Vehicles.Cargo(kind), Wallet.Program, DockRules.StepSeconds);
+            }
+        }
+
+        /// <summary>
+        /// The vehicle with a hold that stands on a dock's pad: parked, or a heavy vehicle whose driver stopped there (a hover
+        /// vehicle someone rides is not docked). Its height must be near the dock's, so a vehicle in a tunnel below is not.
+        /// </summary>
+        public bool TryDocked(Building dock, out VehicleKind kind)
+        {
+            kind = default;
+            var bay = miner ? miner.Vehicles : null;
+            if (dock == null || dock.Kind != BuildingKind.CargoDock || bay == null || Sites == null || !Sites.TryGet(dock.Address.Site, out var site))
+                return false;
+            var pad = dock.Reserved;
+            var root = ViewOf(dock.Id)?.Root;
+            float floor = root ? SurfaceGrid.HeightAbovePlane(site, planet.transform.InverseTransformPoint(root.position)) : 0;
+            for (int i = 0; i < VehicleBay.Count; i++)
+            {
+                var candidate = (VehicleKind)i;
+                if (!bay.Owned(candidate) || bay.Cargo(candidate) == null) continue;
+                if (bay.Rider(candidate) >= 0 && !VehicleBay.Spec(candidate).Heavy) continue;
+                bay.Pose(candidate, out var position, out _);
+                Vector3 local = planet.transform.InverseTransformPoint(position);
+                if (Mathf.Abs(SurfaceGrid.HeightAbovePlane(site, local) - floor) > DockRules.PadHeight) continue;
+                if (!DockRules.OnPad(pad, SurfaceGrid.PlanePoint(site, local))) continue;
+                kind = candidate;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>World point in the middle of a dock's pad, on the site's tangent plane (tests, help arrows).</summary>
+        public bool TryPadCentre(int id, out Vector3 world)
+        {
+            world = default;
+            var dock = Ledger.Find(id);
+            if (dock == null || dock.Kind != BuildingKind.CargoDock || Sites == null || !Sites.TryGet(dock.Address.Site, out var site)) return false;
+            var pad = dock.Reserved;
+            var plane = new Vector2((pad.x + pad.width * .5f) * SurfaceGrid.CellSize, (pad.y + pad.height * .5f) * SurfaceGrid.CellSize);
+            world = planet.transform.TransformPoint(SurfaceGrid.PointOnPlane(site, plane));
+            return true;
         }
 
         /// <summary>World position of a named point at its final place (also while the lowering animates).</summary>

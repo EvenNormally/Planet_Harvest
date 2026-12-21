@@ -163,6 +163,13 @@ namespace PlanetHarvest.Tests
                 guest.SendText("building_config", merger.Id, BuildingConfigText.Format(inlets), foot, up);
                 yield return Until(guest, () => MergerRules.Mode(merger.Config) == MergerMode.Priority, "the guest's inlet rule arrives");
 
+                // And the cargo dock's mode and material (#305).
+                var dock = Of(BuildingKind.CargoDock);
+                var docking = DockRules.WithMaterial(DockRules.WithMode(null, DockMode.Load), MaterialId.Titanium);
+                guest.SendText("building_config", dock.Id, BuildingConfigText.Format(docking), foot, up);
+                yield return Until(guest, () => DockRules.Mode(dock.Config) == DockMode.Load && DockRules.Material(dock.Config) == MaterialId.Titanium,
+                    "the guest's dock setting arrives");
+
                 // The logistics statistic (#301) reaches the guest once a second and fits its chains.
                 yield return Until(guest, () => guest.LogisticsStats.Length > 0, "the host's statistic arrives");
                 var lines = miner.Beams.Lines;

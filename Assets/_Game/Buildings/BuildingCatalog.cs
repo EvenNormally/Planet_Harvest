@@ -38,7 +38,9 @@ namespace PlanetHarvest.Buildings
         /// <summary>Material silo: one material, four times the volume of a buffer store of its level (#298).</summary>
         Silo = 16,
         /// <summary>Industrial store: 4 × 4 cells, four inlets and four outlets (#298).</summary>
-        GreatStore = 17
+        GreatStore = 17,
+        /// <summary>Cargo dock: 4 × 4 cells and a free 4 × 4 pad; unloads or loads a parked vehicle (#305).</summary>
+        CargoDock = 18
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -201,7 +203,7 @@ namespace PlanetHarvest.Buildings
         public const int HangarLimit = 2;
         public const int GiantLimit = 6;
         /// <summary>Assumptions (not fixed by the plan): see the report of the building logic wave.</summary>
-        public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 16, SiloLimit = 12, GreatStoreLimit = 3, DepotLimit = 1, PumpHubLimit = 1;
+        public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 16, SiloLimit = 12, GreatStoreLimit = 3, DockLimit = DockRules.Limit, DepotLimit = 1, PumpHubLimit = 1;
         /// <summary>Negative sink of the workshop: its foot lies this far above the highest ground point (metres).</summary>
         public const float WorkshopFloorLift = -.1f;
         /// <summary>Contracts from which a second field teleporter is allowed.</summary>
@@ -214,7 +216,7 @@ namespace PlanetHarvest.Buildings
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
         private static readonly string[] upgradeLines =
-            { "beam", "buffer", "silo", "greatstore", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
+            { "beam", "buffer", "silo", "greatstore", "dock", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
 
         static BuildingCatalog()
         {
@@ -245,6 +247,9 @@ namespace PlanetHarvest.Buildings
                     20, 1.8f, 10, new[] { 400, 2400, 14000 }, new[] { 4, 7, 11 }, new[] { 1600, 6400, 25600 }),
                 Grid("greatstore", BuildingKind.GreatStore, BuildingCategory.Logistics, new Vector2Int(4, 4), Vector2Int.zero,
                     18, 2.4f, 10, new[] { 60000, 250000 }, new[] { 12, 15 }, new[] { 40000, 160000 }),
+                // Cargo dock of plan LOGISTIKNETZ §11.4 (#305): the pad on its left side stays free for the vehicle.
+                Grid("dock", BuildingKind.CargoDock, BuildingCategory.Logistics, new Vector2Int(4, 4), new Vector2Int(4, 4),
+                    16, 2.2f, 10, new[] { 1200, 9000, 60000 }, new[] { 5, 8, 11 }, new[] { 2000, 8000, 30000 }),
                 Grid("teleporter", BuildingKind.Teleporter, BuildingCategory.Base, new Vector2Int(2, 2), Vector2Int.zero,
                     20, 1.8f, 30, new[] { 500 }, new[] { 4 }),
                 Grid("depot", BuildingKind.Depot, BuildingCategory.Robots, new Vector2Int(3, 3), Vector2Int.zero,
@@ -360,6 +365,7 @@ namespace PlanetHarvest.Buildings
                 case "buffer": return BufferLimit;
                 case "silo": return SiloLimit;
                 case "greatstore": return GreatStoreLimit;
+                case "dock": return DockLimit;
                 case "teleporter": return TeleporterRules.Limit(completedContracts);
                 case "depot": return DepotLimit;
                 case "pump": return PumpRules.ShoreLimit(completedContracts);

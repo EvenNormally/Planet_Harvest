@@ -30,6 +30,25 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(station.Notes, id);
         }
 
+        /// <summary>Station 29: the cargo dock unloads and loads the hauler on its pad, stops when it leaves, waits when full (#305).</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwvCargoDockUnloadsLoadsAndStops()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            yield return Drive("29", 30, "unload");
+            // The window shows the hauler on the pad, its hold and the dock's buffer.
+            var miner = Object.FindAnyObjectByType<PlanetHarvest.Mining.EarthMining>();
+            int dock = 0;
+            var ledger = miner.Buildings.Ledger;
+            for (int i = 0; i < ledger.Count; i++) if (ledger[i].Kind == PlanetHarvest.Buildings.BuildingKind.CargoDock) dock = ledger[i].Id;
+            Assert.IsTrue(miner.OpenDevice(PlanetHarvest.Mining.DeviceTarget.Building(dock)));
+            yield return GameDriver.Evidence("frachtdock", .3f);
+            miner.CloseMenu();
+            yield return Drive("29", 30, "load", "away", "full");
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator TwvVehiclesClimbStepsAndFollowDugGround()
         {

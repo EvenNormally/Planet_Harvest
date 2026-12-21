@@ -237,7 +237,7 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 28;
+        public const int CurrentVersion = 29;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -634,6 +634,12 @@ namespace PlanetHarvest.Core
                 // Storage rules, silo and industrial store (buildings.buildings[].config, kinds 16 and 17, #297, #298). A buffer
                 // store without rules works as before; the number keeps older builds from loading rules they do not know.
                 version = 28;
+            }
+            if (version == 28)
+            {
+                // Cargo dock (kind 18, its mode and material in buildings.buildings[].config, #305) and the collection drone
+                // station (plan LOGISTIKNETZ §10): nothing to convert; the number keeps older builds from loading them.
+                version = 29;
             }
         }
 

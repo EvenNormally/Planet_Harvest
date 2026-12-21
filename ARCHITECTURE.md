@@ -415,6 +415,10 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `Takes`/`Room`/`Accept` für `BuildingEndpoint` sowie `Holds`/`Supply` für `BufferSource`. `IBeamEndpoint.SinkFor(line)` und `Open(line)` geben jeder ankommenden Kette ihren
   eigenen Eingang; `BeamNetwork.TargetRoom` zieht ab, was alle Ketten zum selben Ziel schon tragen. `PortFlow` (Laufzeit, nicht gespeichert) hält Vorrang und Höchstmenge je Minute.
   Fenster: `UI/StoragePart`; Gast-Absicht `building_config` (Zahlen als Text, `BuildingConfigText`), geprüft in `EarthMining.ConfigureStorage`.
+- **Frachtdock (#305, Spielstand v29):** `Buildings/DockRules` (rein) entscheidet Betriebsart, Filter, Umladeschritt und Standfläche; `BuildingEndpoint`
+  und `BufferSource` lassen Ketten nur beim Beladen hinein und nur beim Entladen hinaus. `BuildingRegistry.TryDocked` sucht das Fahrzeug auf der
+  reservierten Fläche (`Building.Reserved`, Ebenenpunkt der Baustelle), `StepDocks` lädt auf dem Host alle 0,25 s um. Fenster `UI/DockPart`,
+  Einstellung über dieselbe Absicht `building_config`.
 - **Netz im Koop (#296):** `BeamNetworkSync` zählt mit `StampLayout` jede Änderung am Aufbau (Prüfsumme über Knoten, Stufen, Ziele, Regeln, Namen).
   Das ganze Netz reist nur bei neuem Stempel (höchstens zweimal je Sekunde), dazwischen packt `BeamContentWriter` die Ketten, deren
   Inhalt sich geändert hat (`CrewPacket.beamStamp/beamLayout/beamContent`). Mengen sind exakt. Ein Gast wendet Inhalt nur auf den

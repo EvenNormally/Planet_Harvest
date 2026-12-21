@@ -196,6 +196,18 @@ namespace PlanetHarvest.Mining
                 case BuildingKind.Hangar:
                     facts.Line = Drones != null ? Drones.HangarStatus(id) : null;
                     break;
+                case BuildingKind.CargoDock:
+                    facts.Count = DockRules.Mode(building.Config) == DockMode.Load ? 1 : 0;
+                    if (Buildings.TryDocked(building, out var docked))
+                    {
+                        var hold = Vehicles.Cargo(docked);
+                        var program = Elevator.Freight.Program;
+                        facts.Line = global::PlanetHarvest.Vehicles.VehicleBay.Spec(docked).Name;
+                        facts.ForeignRest = DockRules.Done(building, hold, program);
+                        facts.NoMaterial = !facts.ForeignRest && DockRules.Blocked(building, hold, program);
+                        facts.Rate = DockRules.Rate(building.Level) * 60;
+                    }
+                    break;
             }
             return facts;
         }

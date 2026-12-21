@@ -38,7 +38,9 @@ namespace PlanetHarvest.Mining
         /// <summary>A whole route of the beam network, planned point by point (#294, <c>BuildPlannerRoutes.cs</c>).</summary>
         Route,
         /// <summary>Material silo and industrial store (#298).</summary>
-        Silo, GreatStore
+        Silo, GreatStore,
+        /// <summary>Cargo dock (#305).</summary>
+        CargoDock
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>

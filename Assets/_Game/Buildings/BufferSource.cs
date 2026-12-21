@@ -44,7 +44,8 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Kinds that hand out to chains through this class.</summary>
         public static bool Hands(BuildingKind kind) =>
-            StorageRules.IsStore(kind) || kind == BuildingKind.Merger || kind == BuildingKind.Sorter || kind == BuildingKind.DroneReceiver;
+            StorageRules.IsStore(kind) || kind == BuildingKind.Merger || kind == BuildingKind.Sorter || kind == BuildingKind.DroneReceiver ||
+            kind == BuildingKind.CargoDock;
 
         /// <summary>The building behind the source, or null once it is gone (or this outlet does not exist for it).</summary>
         public Building Current
@@ -54,6 +55,7 @@ namespace PlanetHarvest.Buildings
                 var building = ledger.Find(SourceId);
                 if (building == null || building.Content == null || !Hands(building.Kind)) return null;
                 if (StorageRules.IsStore(building.Kind)) return Outlet < StorageRules.Outputs(building.Kind, building.Level) ? building : null;
+                if (building.Kind == BuildingKind.CargoDock) return Outlet < DockRules.Ports(building.Level) ? building : null;
                 return Outlet == 0 || building.Kind == BuildingKind.Sorter ? building : null;
             }
         }
@@ -63,7 +65,8 @@ namespace PlanetHarvest.Buildings
             get
             {
                 var building = Current;
-                return building != null && !building.Paused && building.Content.Amount > 0;
+                return building != null && !building.Paused && building.Content.Amount > 0 &&
+                       (building.Kind != BuildingKind.CargoDock || DockRules.Outflows(building));
             }
         }
 
@@ -75,6 +78,7 @@ namespace PlanetHarvest.Buildings
             var building = Current;
             if (building == null || building.Content.AmountOf(material) <= 0 || !BufferRules.Takes(program, material)) return false;
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Offers(building, Outlet, material) > 0;
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Outflows(building);
             return building.Kind != BuildingKind.Sorter || SorterRules.Serves(building.Config, Outlet, material);
         }
 
@@ -84,6 +88,7 @@ namespace PlanetHarvest.Buildings
             if (building == null || !BufferRules.Takes(program, material)) return false;
             // An empty store still counts who asked: a less important outlet waits for a hungry one.
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Holds(building, Outlet, material, clock());
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Outflows(building) && building.Content.AmountOf(material) > 0;
             long waiting = building.Content.AmountOf(material);
             if (building.Kind != BuildingKind.Sorter) return waiting > 0;
             if (!SorterRules.Serves(building.Config, Outlet, material)) return false;
@@ -124,6 +129,12 @@ namespace PlanetHarvest.Buildings
             if (building == null || building.Paused || hopper == null) return 0;
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Supply(building, Outlet, hopper, material, limit, clock());
             float now = clock();
+            if (building.Kind == BuildingKind.CargoDock)
+            {
+                long docked = DockRules.Supply(building, program, hopper, material, limit);
+                building.Outflow.Count(Outlet + 1, docked, now);
+                return docked;
+            }
             if (building.Kind != BuildingKind.Sorter)
             {
                 long plain = BufferRules.Supply(building.Content, hopper, material, limit);

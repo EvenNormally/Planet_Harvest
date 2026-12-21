@@ -385,11 +385,12 @@ namespace PlanetHarvest.Buildings
         /// <summary>Settings a kind keeps: sorter (#238, #299) and merger rules (#299), drone sender settings (#240), storage rules (#297).</summary>
         public static bool ValidConfig(BuildingKind kind, int[] config) =>
             kind == BuildingKind.Sorter ? SorterRules.Valid(config) : kind == BuildingKind.Merger ? MergerRules.Valid(config) : StorageRules.IsStore(kind) ? StorageRules.Valid(kind, config)
-                : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
+                : kind == BuildingKind.CargoDock ? DockRules.Valid(config) : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
 
         private static int[] ConfigOrDefault(BuildingKind kind, int[] config) =>
             kind == BuildingKind.Sorter ? SorterRules.OrDefault(config) : kind == BuildingKind.Merger ? MergerRules.OrDefault(config)
                 : kind == BuildingKind.DroneSender ? CourierRules.OrDefault(config)
+                : kind == BuildingKind.CargoDock ? DockRules.OrDefault(config)
                 : StorageRules.IsStore(kind) ? StorageRules.OrDefault(config) : Array.Empty<int>();
 
         private static bool SameConfig(BuildingKind kind, int[] a, int[] b)

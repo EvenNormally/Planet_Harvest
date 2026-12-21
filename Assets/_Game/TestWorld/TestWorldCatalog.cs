@@ -16,6 +16,7 @@ namespace PlanetHarvest.TestWorld
             new StepStation(),
             new VehicleMiningStation(),
             new TransferStation(),
+            new DockStation(),
             new DugGroundStation(),
             new LeviathanStation(),
             new GardenStation(),

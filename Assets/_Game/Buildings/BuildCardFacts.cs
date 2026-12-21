@@ -141,7 +141,7 @@ namespace PlanetHarvest.Buildings
             LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
             LabelLoad = "fact.load", LabelCoupling = "fact.coupling", LabelOutlets = "fact.outlets", LabelInputs = "fact.inputs", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
-            LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
+            LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight", LabelTransfer = "fact.transfer";
 
         /// <summary>Upgrade line of the beam licence (<see cref="BuildingCatalog.UpgradeLines"/>).</summary>
         public const string BeamLine = "beam";
@@ -269,6 +269,11 @@ namespace PlanetHarvest.Buildings
                     PutSize(into, ref n, entry);
                     Put(into, ref n, FactKind.Count, StorageRules.Inputs(entry.Kind, 0), 0, UnitCount, LabelInputs);
                     break;
+                case "dock":
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    Put(into, ref n, FactKind.Rate, DockRules.Rate(0) * 60, 0, UnitRate, LabelTransfer);
+                    PutSize(into, ref n, entry);
+                    break;
                 case "buffer":
                     Put(into, ref n, FactKind.Capacity, CubicMetres(BufferRules.Capacity(0)), 0, UnitCubicMetre, LabelCapacity);
                     PutSize(into, ref n, entry);
@@ -380,6 +385,12 @@ namespace PlanetHarvest.Buildings
                         UnitCubicMetre, LabelCapacity);
                     Change(into, ref n, FactKind.Count, StorageRules.Inputs(entry.Kind, level), StorageRules.Inputs(entry.Kind, next), UnitCount, LabelInputs);
                     Change(into, ref n, FactKind.Count, StorageRules.Outputs(entry.Kind, level), StorageRules.Outputs(entry.Kind, next), UnitCount, LabelOutlets);
+                    break;
+                case BuildingKind.CargoDock:
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
+                        UnitCubicMetre, LabelCapacity);
+                    Change(into, ref n, FactKind.Rate, DockRules.Rate(level) * 60, DockRules.Rate(next) * 60, UnitRate, LabelTransfer);
+                    Change(into, ref n, FactKind.Count, DockRules.Ports(level), DockRules.Ports(next), UnitCount, LabelOutlets);
                     break;
                 case BuildingKind.Survey:
                     Change(into, ref n, FactKind.Radius, SurveyRadius(level), SurveyRadius(next), UnitMetre, LabelRadius);

@@ -39,7 +39,7 @@ namespace PlanetHarvest.Buildings
         /// <summary>Kinds that take chains.</summary>
         public static bool Receives(BuildingKind kind) =>
             StorageRules.IsStore(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
-            kind == BuildingKind.DroneSender;
+            kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock;
 
         /// <summary>The ball tank takes water lines, every other endpoint solid ones (#239).</summary>
         public bool Water => Current?.Kind == BuildingKind.BallTank;
@@ -70,6 +70,7 @@ namespace PlanetHarvest.Buildings
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water;
             if (material == MaterialId.Water) return false;
             if (building.Kind == BuildingKind.DroneSender) return CourierRules.Carries(freight.Program, building.Config, material);
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Inflows(building) && DockRules.Passes(freight.Program, building.Config, material);
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Takes(building, freight.Program, material);
             return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight.Program, building.Config, material)
                 : BufferRules.Takes(freight.Program, material);
@@ -83,6 +84,7 @@ namespace PlanetHarvest.Buildings
             BuildingKind.BallTank => PumpRules.TankInputs,
             BuildingKind.DroneSender => MergerRules.MaxInputs,
             BuildingKind.Sorter => 1,
+            BuildingKind.CargoDock => DockRules.Ports(Current.Level),
             _ => Current is Building store ? Math.Max(1, StorageRules.Inputs(store.Kind, store.Level)) : 1
         };
 
@@ -91,6 +93,7 @@ namespace PlanetHarvest.Buildings
         {
             var building = Current;
             if (building == null) return true;
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Inflows(building);
             return building.Kind == BuildingKind.Merger ? MergerRules.InletOn(building.Config, line)
                 : !StorageRules.IsStore(building.Kind) || StorageRules.InletOn(building.Config, line);
         }
@@ -122,6 +125,7 @@ namespace PlanetHarvest.Buildings
             if (building == null) return 0;
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water ? building.Content.FreeFor(MaterialId.Water) : 0;
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Room(building, material);
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Room(building, freight.Program, material);
             // A full merger stops every material alike: nothing to hold back there.
             return building.Kind == BuildingKind.Sorter ? SorterRules.Room(building.Content, material) : long.MaxValue;
         }
@@ -139,6 +143,12 @@ namespace PlanetHarvest.Buildings
                 return MergerRules.Accept(building, freight.Program, line, source, material, volume, clock());
             if (building.Kind == BuildingKind.BallTank)
                 return material == MaterialId.Water ? source.TransferTo(building.Content, MaterialId.Water, volume) : 0;
+            if (building.Kind == BuildingKind.CargoDock)
+            {
+                long docked = DockRules.Accept(building, freight.Program, source, material, volume);
+                building.Inflow.Count(Math.Max(1, line), docked, clock());
+                return docked;
+            }
             // A drone sender keeps room for the loads its drones bring back, or a returning drone could never land and the
             // sender would stay locked (no drone free, removal refused).
             if (building.Kind == BuildingKind.DroneSender)
