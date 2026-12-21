@@ -246,6 +246,7 @@ namespace PlanetHarvest.Logistics
     /// reach is interrupted (packets freeze) and resumes by itself once it fits again. The host simulates; a guest only
     /// shows the replicated state. The public "active" members describe the chain under construction.
     /// </summary>
+    [DefaultExecutionOrder(LogisticsClock.NetworkOrder)]
     public sealed class BeamNetwork : MonoBehaviour, IBeamLinkGraph
     {
         /// <summary>Chains beyond one per port that endpoints may add (save validation bound).</summary>
@@ -291,7 +292,8 @@ namespace PlanetHarvest.Logistics
         private ModelLibrary models;
         private readonly Dictionary<int, TextMeshPro> portLabels = new Dictionary<int, TextMeshPro>();
         private int portLabelLanguage = -1, portMask = -1;
-        private readonly float[] portFlow = new float[32];
+        // Seconds each port light still shows flow, by port index; grows with the ports of the lift model.
+        private float[] portFlow = Array.Empty<float>();
 
         public BeamSettings Settings { get; private set; }
         public bool Replica { get; set; }
@@ -1967,11 +1969,11 @@ namespace PlanetHarvest.Logistics
                 for (int i = 0; i < incoming.Length; i++)
                 {
                     var line = lines[i];
-                    int hovering = HoveringMask(line);
-                    line.Chain.Restore(ChainOf(incoming[i]));
-                    line.LinksDirty = true;
+                    var chain = ChainOf(incoming[i]);
                     // A node upgraded to or from Mk IV changes its model (hover node), also on the guest.
-                    if (HoveringMask(line) != hovering) line.LayoutRevision++;
+                    if (HoveringChanges(line, chain.tiers)) line.LayoutRevision++;
+                    line.Chain.Restore(chain);
+                    line.LinksDirty = true;
                     for (int k = 0; k < line.Nodes.Count; k++)
                     {
                         if (line.Nodes[k] == incoming[i].nodes[k]) continue;
@@ -2202,7 +2204,8 @@ namespace PlanetHarvest.Logistics
         private void Tick()
         {
             if (Settings == null) return;
-            float dt = Time.deltaTime;
+            float dt = LogisticsClock.Limit(Time.deltaTime, Settings.StepSeconds);
+            if (portFlow.Length <= PortCount) Array.Resize(ref portFlow, PortCount + 1);
             for (int p = 0; p < portFlow.Length; p++) portFlow[p] = Mathf.Max(0, portFlow[p] - dt);
             if (!Replica && legacyAdoptAt > 0 && Time.time >= legacyAdoptAt)
             {
@@ -2241,13 +2244,15 @@ namespace PlanetHarvest.Logistics
             UpdatePorts();
         }
 
-        /// <summary>Bit i set for every hovering node (Mk IV) among the first 31 nodes of a chain (model swaps).</summary>
-        private static int HoveringMask(BeamLine line)
+        /// <summary>
+        /// Whether a node of the chain starts or stops hovering (Mk IV) with the incoming tiers, so its model changes.
+        /// Missing tiers (older saves) mean Mk I. Covers chains of any length.
+        /// </summary>
+        private static bool HoveringChanges(BeamLine line, int[] tiers)
         {
-            int mask = 0;
-            for (int i = 0; i < line.Nodes.Count && i < 31; i++)
-                if (BeamTiers.Hovers(line.Tier(i))) mask |= 1 << i;
-            return mask;
+            for (int i = 0; i < line.Nodes.Count; i++)
+                if (BeamTiers.Hovers(line.Tier(i)) != (tiers != null && i < tiers.Length && BeamTiers.Hovers(tiers[i]))) return true;
+            return false;
         }
 
         // ------------------------------------------------------------------ visuals

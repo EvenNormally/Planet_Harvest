@@ -50,6 +50,7 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return TestWorldDriver.Load(game);
             var director = TestWorldDriver.Director;
+            director.WatchBalance = true;
             TestStation backlog = TestWorldDriver.Station("48"), broken = TestWorldDriver.Station("49"), share = TestWorldDriver.Station("45"),
                 water = TestWorldDriver.Station("4B"), direct = TestWorldDriver.Station("41"), tiers = TestWorldDriver.Station("43");
 
@@ -92,6 +93,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(buildings + 1, game.Miner.Buildings.Ledger.Count, "the demolished merger stands again");
             yield return TestWorldDriver.Until(direct, () => direct.Report.State == StationState.Ok, 40, "the rebuilt chain delivers");
             Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+            director.CheckDrift();
+            Assert.IsEmpty(director.Drifts, "nor at any moment on the way: " + string.Join("; ", director.Drifts));
         }
     }
 }

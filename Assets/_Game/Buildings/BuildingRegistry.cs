@@ -45,12 +45,13 @@ namespace PlanetHarvest.Buildings
     /// Scene side of the grid buildings (plan §3–§4, §8): owns the <see cref="BuildingLedger"/>, keeps one scene object per
     /// building (<c>Gebäude:&lt;id&gt;</c> at the middle of the front edge, forward out of the operating side, with the
     /// named points <c>Gebäude:&lt;id&gt;.Ausgabe</c>, <c>.Port_In</c>, <c>.Port_Out</c>), watches their support, and wires
-    /// every building into the existing systems (beam endpoints and sources, robot takers, pump hub, depot levels,
+    /// every building into the existing systems (beam endpoints and sources, pump hub, depot levels,
     /// workshop delivery, survey finds, field teleporter). The build panel calls the public API only: solo and host
     /// decide at once with <see cref="BuildRules"/>, a guest sends the same request as an intent (<c>building_*</c>) and
     /// the host decides with the same rules. Every refusal names exactly one localization key and its argument
     /// (<see cref="LastReason"/>, <see cref="LastArgument"/>, and the message shown).
     /// </summary>
+    [DefaultExecutionOrder(LogisticsClock.BuildingOrder)]
     public sealed class BuildingRegistry : MonoBehaviour, IBeamRoutes
     {
         /// <summary>Support checks per frame (plan §8).</summary>
@@ -128,13 +129,11 @@ namespace PlanetHarvest.Buildings
         private readonly List<BufferSource> sources = new List<BufferSource>(8);
         private readonly List<SurveySlot> surveys = new List<SurveySlot>(2);
         private readonly SupportWatch watch = new SupportWatch();
-        private readonly RobotTakers takers = new RobotTakers();
         private readonly long[] load = new long[HarvestInventory.MaterialSlots];
         private readonly Vector3[] zonePositions = new Vector3[WorkshopLayout.MaxAssemblyCandidates],
             zoneForwards = new Vector3[WorkshopLayout.MaxAssemblyCandidates];
         private bool legacyPending;
         private float nextLegacyTry;
-        private BufferTakers bufferTakers;
         private MaterialPropertyBlock lampBlock;
         private EarthMining miner;
         private VoxelPlanet planet;
@@ -159,8 +158,6 @@ namespace PlanetHarvest.Buildings
         public BuildingHint AimedHint => Hint(Aimed);
         /// <summary>Highest depot level (-1 = no depot, 0 = level 1, 1 = level 2).</summary>
         public int DepotLevel => DepotRules.LevelOf(Ledger);
-        /// <summary>Robot takers of the buildings (buffer stores), assigned to every robot and fleet as <c>ExtraTaker</c>.</summary>
-        public IRobotTaker Takers => takers;
         /// <summary>Localization key of the last refusal of a local call (null after a success) and its argument.</summary>
         public string LastReason { get; private set; }
         public object LastArgument { get; private set; }
@@ -214,8 +211,6 @@ namespace PlanetHarvest.Buildings
             deckCheck = (pose, entry) => miner.Placement.Obstruction(pose, entry.Footprint, ignoredRoot);
             remover = catcher => BuildRules.Remove(removingId, Ledger, Sites, Wallet, catcher, out removedRefund, out removeReason,
                 Modules);
-            bufferTakers = new BufferTakers(Ledger, Sites, Wallet.Program) { PlanetToWorld = PlanetToWorld };
-            takers.Add(bufferTakers);
             planet.CellMined += OnCellMined;
             if (miner.Beams) miner.Beams.Routes = this;
             Sync();
@@ -309,7 +304,6 @@ namespace PlanetHarvest.Buildings
         private void Tick()
         {
             if (!miner) return;
-            if (bufferTakers != null) bufferTakers.PlanetToWorld = PlanetToWorld;
             if (Ledger.Revision != shownRevision) Sync();
             CheckSupport();
             AnimateLowering();

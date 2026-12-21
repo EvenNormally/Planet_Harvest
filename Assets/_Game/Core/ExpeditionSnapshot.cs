@@ -855,15 +855,34 @@ namespace PlanetHarvest.Core
         /// </summary>
         public long Booked(MaterialId material)
         {
+            long total = 0;
+            for (int pool = 0; pool < LiveLedger.Pools; pool++) total += Booked(material, (BalancePool)pool);
+            return total;
+        }
+
+        /// <summary>One line of the material balance. Every new kind of container needs its line here (or belongs to one).</summary>
+        public long Booked(MaterialId material, BalancePool pool)
+        {
             int id = (int)material;
-            long packs = At(host?.amounts, id) + (version < 23 ? At(guest?.amounts, id) : 0);
-            if (guests != null) foreach (var member in guests) packs += At(member?.amounts, id);
-            return packs + At(freight?.loadsByMaterial, id) + At(freight?.deliveredByMaterial, id)
-                + (freight != null && freight.flying == material ? freight.cabinLoad : 0)
-                + BeamNetwork.Holding(logistics, material) + Machines.MiningRobot.Holding(fleet, material)
-                + Machines.MiningRobot.Holding(precision, material) + Machines.MiningRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
-                + SalvageCapsules.Holding(capsules, material) + Buildings.BuildingLedger.Holding(buildings, material)
-                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
+            switch (pool)
+            {
+                case BalancePool.Backpacks:
+                    long packs = At(host?.amounts, id) + (version < 23 ? At(guest?.amounts, id) : 0);
+                    if (guests != null) foreach (var member in guests) packs += At(member?.amounts, id);
+                    return packs;
+                case BalancePool.Containers: return At(freight?.loadsByMaterial, id);
+                case BalancePool.Cabin: return freight != null && freight.flying == material ? freight.cabinLoad : 0;
+                case BalancePool.Orbit: return At(freight?.deliveredByMaterial, id);
+                case BalancePool.Beams: return BeamNetwork.Holding(logistics, material);
+                case BalancePool.Robots:
+                    return Machines.MiningRobot.Holding(fleet, material) + Machines.MiningRobot.Holding(precision, material) +
+                        Machines.MiningRobot.Holding(sweepers, material);
+                case BalancePool.Vehicles: return Vehicles.VehicleBay.Holding(vehicles, material);
+                case BalancePool.Capsules: return SalvageCapsules.Holding(capsules, material);
+                case BalancePool.Buildings: return Buildings.BuildingLedger.Holding(buildings, material);
+                case BalancePool.Drones: return global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
+                default: throw new ArgumentOutOfRangeException(nameof(pool));
+            }
         }
 
         /// <summary>Version 23 crew: the host is seat 0, guests hold distinct seats 1–3 and distinct non-empty ids.</summary>

@@ -284,25 +284,32 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>
-        /// Finale settlement (Plan §8 F1): moves the stored material of every building whose material is in
-        /// <paramref name="program"/> (null: every resource) into <paramref name="into"/> as far as it fits; other
-        /// materials stay stored. Returns the moved volume (cm³). The layout (<see cref="Revision"/>) does not change.
+        /// Finale settlement (Plan §8 F1): moves the stored material of every building and the loads of the courier drones
+        /// under way, as far as the material is in <paramref name="program"/> (null: every resource) and fits into
+        /// <paramref name="into"/>; other materials stay where they are. Emptied couriers fly on and land without a load.
+        /// Returns the moved volume (cm³). The layout (<see cref="Revision"/>) does not change.
         /// </summary>
         public long DrainContents(HarvestInventory into, FreightProgram program)
         {
             if (into == null) return 0;
             long moved = 0;
-            for (int i = 0; i < buildings.Count; i++)
+            for (int i = 0; i < buildings.Count; i++) moved += Drain(buildings[i].Content, into, program);
+            long flying = 0;
+            for (int i = 0; i < couriers.Count; i++) flying += Drain(couriers[i].Cargo, into, program);
+            if (flying > 0) CourierChanged();
+            return moved + flying;
+        }
+
+        private static long Drain(HarvestInventory content, HarvestInventory into, FreightProgram program)
+        {
+            if (content == null || content.Amount == 0) return 0;
+            long moved = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
             {
-                var content = buildings[i].Content;
-                if (content == null || content.Amount == 0) continue;
-                for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
-                {
-                    var material = (MaterialId)m;
-                    long amount = content.AmountOf(material);
-                    if (amount <= 0 || (program != null ? !program.Contains(material) : !HarvestInventory.IsResource(material))) continue;
-                    moved += content.TransferTo(into, material, amount);
-                }
+                var material = (MaterialId)m;
+                long amount = content.AmountOf(material);
+                if (amount <= 0 || (program != null ? !program.Contains(material) : !HarvestInventory.IsResource(material))) continue;
+                moved += content.TransferTo(into, material, amount);
             }
             return moved;
         }

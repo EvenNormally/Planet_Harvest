@@ -1,6 +1,5 @@
 using System;
 using PlanetHarvest.Logistics;
-using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression;
@@ -112,70 +111,6 @@ namespace PlanetHarvest.Buildings
             return building.Kind == BuildingKind.Sorter
                 ? SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume)
                 : BufferRules.Accept(building.Content, freight.Program, source, material, volume);
-        }
-    }
-
-    /// <summary>
-    /// Robot taker for every buffer store of a ledger (pure, <see cref="IRobotTaker"/>): a robot unloads from the edge of its zone
-    /// into each working buffer within <see cref="BufferRules.InReach"/>. Positions are the buffers' canonical poses in
-    /// world space through <see cref="PlanetToWorld"/> (the scene sets it to the planet's localToWorldMatrix). Register it
-    /// next to the beam network with the robots. No allocation.
-    /// </summary>
-    public sealed class BufferTakers : IRobotTaker
-    {
-        private readonly BuildingLedger ledger;
-        private readonly BuildSites sites;
-        private readonly FreightProgram program;
-
-        public BufferTakers(BuildingLedger ledger, BuildSites sites, FreightProgram program)
-        {
-            this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
-            this.sites = sites ?? throw new ArgumentNullException(nameof(sites));
-            this.program = program ?? throw new ArgumentNullException(nameof(program));
-        }
-
-        public Matrix4x4 PlanetToWorld { get; set; } = Matrix4x4.identity;
-
-        public bool Takes(MaterialId material, in RobotReach reach)
-        {
-            if (!BufferRules.Takes(program, material)) return false;
-            for (int i = 0; i < ledger.Count; i++)
-                if (InReach(ledger[i], in reach)) return true;
-            return false;
-        }
-
-        public long Feed(HarvestInventory source, in RobotReach reach)
-        {
-            if (source == null || source.Amount == 0) return 0;
-            long moved = 0;
-            for (int i = 0; i < ledger.Count && source.Amount > 0; i++)
-            {
-                var building = ledger[i];
-                if (InReach(building, in reach)) moved += BufferRules.Feed(building.Content, program, source);
-            }
-            return moved;
-        }
-
-        public bool TryNearest(in RobotReach reach, out Vector3 world)
-        {
-            world = default;
-            float nearest = float.MaxValue;
-            for (int i = 0; i < ledger.Count; i++)
-            {
-                if (!InReach(ledger[i], in reach) || !BuildRules.TryPose(ledger[i], sites, PlanetToWorld, out Pose pose)) continue;
-                float distance = reach.Distance(pose.position);
-                if (distance >= nearest) continue;
-                nearest = distance;
-                world = pose.position;
-            }
-            return nearest < float.MaxValue;
-        }
-
-        private bool InReach(Building building, in RobotReach reach)
-        {
-            if (building.Kind != BuildingKind.Buffer || building.Paused || building.Content == null) return false;
-            if (!BuildRules.TryPose(building, sites, PlanetToWorld, out Pose pose)) return false;
-            return BufferRules.InReach(reach.Distance(pose.position), reach.Range);
         }
     }
 }

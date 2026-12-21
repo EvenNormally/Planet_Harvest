@@ -104,10 +104,9 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 | Freischaltung | Auftrag 3 [Code] | Auftrag 5, braucht Depot [Code] | Auftrag 6 [Code] |
 | Limit ohne / Depot St. 1 / St. 2 | 1 / 3 / 5 (erster Präzisionsroboter mitgezählt) [Code] | 0 / 2 / 4 [Code] | 6 / 6 / 6 [Code] |
 
-- Abnehmer: Trichter der Kette (nur Port-Material), Pufferlager (jedes Programm-Material, Reichweite
-  max(Roboterreichweite, 12 m), `BufferRules.IntakeRadius`), Sortierer. [Code]
-- Material ohne Abnehmer: ab halb vollem Trichter geht nur dieser Teil in eine Frachtkapsel am Zonenrand.
-  [Code `RobotHopper.MustSpill`/`TrySpill`]
+- Der Puffer steht als Roboterkiste neben der Zone (#237). Er wird nur auf drei Wegen leer: verknüpfte Kette mit Trichter
+  in 12 m, E am Roboter (Rucksack), Rückbau. Ein Roboter lädt nicht von selbst in Lager oder Trichter. [Code `RobotBoxSource`]
+- Volle Kiste: Der Roboter wartet. Material ohne Abnehmer bleibt in der Kiste, es entsteht keine Frachtkapsel. [Code]
 
 ## 5. Gebäudekatalog
 
@@ -122,7 +121,11 @@ getrennt durch „/“. Alle Werte [Code].
 | Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
 | Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
 | Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
-| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 5 | koppelt an Reserveport in max(10 m, Port-Reichweite); Warteraum 200 m³ je Material |
+| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 5 | ein Eingang, drei Auslässe mit Filter, Anteil oder Rest (#238); Warteraum 200 m³ je Material |
+| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 3 / 7 | 12 | vier Eingänge, ein Auslass (#238); 40 / 160 m³ |
+| Kugeltank | 2 × 2 (4 × 4) | 22° / 1,6 m / 6 m | 200 / 1 500 | 2 / 6 | – | nur Wasser, 500 / 2 500 m³ (#239) |
+| Drohnensender | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 500 / 6 000 / 18 000 | 5 / 8 / 11 | 6 | 80 / 240 / 480 m³ (#240) |
+| Drohnenempfänger | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 000 / 4 000 / 12 000 | 5 / 8 / 11 | 6 | 120 / 400 / 800 m³ (#240) |
 | Drohnenhangar | 3 × 3 (6 × 6) | 20° / 2 m / 30 m | 6 000 / 40 000 / 150 000 | 10 / 13 / 15 | 2 | Abschnitt 7 |
 
 Geräte (kein Raster): Trichter 1,8 × 1,8 m (30 / 120 / 480 Cr, ab 1 / 4 / 9), Mast 1 × 1 m (40 / 160 / 640 Cr,

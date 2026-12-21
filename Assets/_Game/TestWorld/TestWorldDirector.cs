@@ -134,6 +134,7 @@ namespace PlanetHarvest.TestWorld
             }
             Meter.Tick(Time.unscaledDeltaTime);
             if (!Guest) foreach (var station in stations) if (station.Built) station.Tick(seconds);
+            StepWatch(seconds);
             wait -= seconds;
             if (wait > 0 || stations.Count == 0) return;
             wait = MeasureInterval;
@@ -341,6 +342,37 @@ namespace PlanetHarvest.TestWorld
 
         // ------------------------------------------------------------------ balance
 
+        /// <summary>Seconds between two running balance checks while <see cref="WatchBalance"/> is on.</summary>
+        private const float WatchInterval = 5;
+        private readonly LiveLedger live = new LiveLedger();
+        private float watchWait;
+
+        /// <summary>
+        /// Checks the balance every few seconds and notes in which pools a difference appeared (<see cref="Drifts"/>).
+        /// Off by default: a check captures the whole world and would disturb the measured frame times.
+        /// </summary>
+        public bool WatchBalance { get; set; }
+        public List<LiveLedger.Drift> Drifts { get; } = new List<LiveLedger.Drift>();
+
+        private void StepWatch(float seconds)
+        {
+            if (!WatchBalance || Guest || !OnTestWorld || (watchWait -= seconds) > 0) return;
+            // A running excavation holds blasted material until it ends; the full capture would cut it short.
+            if (Miner.Excavations && Miner.Excavations.Active > 0) return;
+            watchWait = WatchInterval;
+            CheckDrift();
+        }
+
+        /// <summary>One running check now; the number of materials that drifted since the last one.</summary>
+        public int CheckDrift()
+        {
+            var state = Miner.Crew.Capture(true);
+            var mined = Extracted(state);
+            var program = kit.Freight.Program;
+            return live.Check((m, pool) => program.Contains(m) ? state.Booked(m, pool) : 0,
+                m => program.Contains(m) ? Ledger.Expected(m, mined[(int)m]) : 0, Drifts);
+        }
+
         /// <summary>Volume per material missing in the ground, drawn as water or taken from plants.</summary>
         private long[] Extracted(ExpeditionSnapshot state)
         {
@@ -377,6 +409,7 @@ namespace PlanetHarvest.TestWorld
             var mined = Extracted(state);
             var program = kit.Freight.Program;
             Ledger.Rebase(m => program.Contains(m) ? state.Booked(m) : 0, m => program.Contains(m) ? mined[(int)m] : 0);
+            live.Restart();
         }
 
         // ------------------------------------------------------------------ texts for the log

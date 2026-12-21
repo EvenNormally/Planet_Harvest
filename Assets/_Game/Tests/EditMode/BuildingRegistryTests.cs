@@ -96,64 +96,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(new Vector3Int(3, 4, 5), max);
         }
 
-        // ------------------------------------------------------------------ robot takers
-
-        private sealed class CountingTaker : IRobotTaker
-        {
-            public readonly MaterialId Accepts;
-            public int Fed;
-            public CountingTaker(MaterialId accepts) => Accepts = accepts;
-            public bool Takes(MaterialId material, in RobotReach reach) => material == Accepts;
-
-            public bool TryNearest(in RobotReach reach, out Vector3 world)
-            {
-                world = Vector3.one * (int)Accepts;
-                return true;
-            }
-
-            public long Feed(HarvestInventory source, in RobotReach reach)
-            {
-                Fed++;
-                var into = new HarvestInventory(1000 * Unit);
-                return source.TransferTo(into, Accepts);
-            }
-        }
-
-        [Test]
-        public void RobotTakersAskEveryTakerInOrderUntilTheSourceIsEmpty()
-        {
-            var takers = new RobotTakers();
-            var stone = new CountingTaker(MaterialId.Stone);
-            var soil = new CountingTaker(MaterialId.Soil);
-            takers.Add(stone);
-            takers.Add(stone);
-            takers.Add(null);
-            takers.Add(takers);
-            takers.Add(soil);
-            Assert.AreEqual(2, takers.Count, "repeats, null and itself are ignored");
-
-            var here = new RobotReach(Vector3.zero, 5);
-            Assert.IsTrue(takers.Takes(MaterialId.Soil, in here));
-            Assert.IsFalse(takers.Takes(MaterialId.IronOre, in here));
-            Assert.IsTrue(takers.TryNearest(in here, out var nearest));
-            Assert.AreEqual(Vector3.one * (int)MaterialId.Stone, nearest, "the first taker in reach");
-
-            var hopper = new HarvestInventory(100 * Unit);
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Stone, 3 * Unit));
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Soil, 2 * Unit));
-            Assert.AreEqual(5 * Unit, takers.Feed(hopper, in here));
-            Assert.AreEqual(0, hopper.Amount);
-
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Stone, Unit));
-            Assert.AreEqual(Unit, takers.Feed(hopper, in here));
-            Assert.AreEqual(2, stone.Fed);
-            Assert.AreEqual(1, soil.Fed, "an empty source is not offered to the next taker");
-            Assert.AreEqual(0, takers.Feed(null, in here));
-
-            Assert.IsTrue(takers.Remove(stone));
-            Assert.IsFalse(takers.Takes(MaterialId.Stone, in here));
-        }
-
         // ------------------------------------------------------------------ buffer store as a chain source
 
         [Test]

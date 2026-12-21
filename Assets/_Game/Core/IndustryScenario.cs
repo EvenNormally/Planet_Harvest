@@ -341,7 +341,7 @@ namespace PlanetHarvest.Core
                 if (k < BufferedGiants && giantBuffer[k] > 0 && buildingPoses.TryGetValue(giantBuffer[k], out var buffer))
                 {
                     float distance = Aside(fleet, giantRobot[k], buffer);
-                    if (!BufferRules.InReach(distance, fleet.Spec.UnloadRange))
+                    if (distance > Mathf.Max(BufferRules.IntakeRadius, fleet.Spec.UnloadRange))
                         Notes.Add($"Großroboter {k + 1}: Pufferlager {distance:F1} m vom Zonenrand, außer Reichweite {fleet.Spec.UnloadRange:F0} m");
                 }
             }

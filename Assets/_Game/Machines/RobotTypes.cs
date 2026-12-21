@@ -103,20 +103,6 @@ namespace PlanetHarvest.Machines
             grid != null ? grid.Distance(in zone, toPlanet.MultiplyPoint3x4(world)) : Vector3.Distance(point, world);
     }
 
-    /// <summary>
-    /// Further takers of robot loads next to the beam hoppers (buffer store …). Implementations move material only by
-    /// <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>, so every cubic metre stays booked once.
-    /// </summary>
-    public interface IRobotTaker
-    {
-        /// <summary>Whether a taker in reach accepts the material at all (full or not).</summary>
-        bool Takes(MaterialId material, in RobotReach reach);
-        /// <summary>World point of the nearest taker in reach of any material (preview); false without one.</summary>
-        bool TryNearest(in RobotReach reach, out Vector3 world);
-        /// <summary>Moves what the takers in reach accept from <paramref name="source"/>; returns the moved volume.</summary>
-        long Feed(HarvestInventory source, in RobotReach reach);
-    }
-
     /// <summary>Pure helpers shared by all robot types (hopper transfers, taker check, status).</summary>
     public static class RobotHopper
     {
@@ -141,25 +127,6 @@ namespace PlanetHarvest.Machines
                 volume += amount;
             }
             return first;
-        }
-
-        /// <summary>Material without a taker may fill half the hopper, then it has to go into a capsule.</summary>
-        public static bool MustSpill(HarvestInventory hopper, long untaken) => untaken > 0 && untaken * 2 >= hopper.Capacity;
-
-        /// <summary>
-        /// Moves every material without a taker into a salvage capsule at the planet-local <paramref name="point"/>;
-        /// <paramref name="spill"/> is an empty carrier of at least the hopper's size. False, with everything still in the
-        /// hopper, when no capsule can be dropped there. No allocation beyond a new capsule.
-        /// </summary>
-        public static bool TrySpill(HarvestInventory hopper, Func<MaterialId, bool> takes, HarvestInventory spill,
-            Logistics.SalvageCapsules capsules, UnityEngine.Vector3 point)
-        {
-            if (capsules == null || !capsules.CanDrop(point)) return false;
-            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
-                if (hopper.AmountOf((MaterialId)m) > 0 && !takes((MaterialId)m)) hopper.TransferTo(spill, (MaterialId)m);
-            if (capsules.Drop(point, spill) >= 0) return true;
-            for (int m = 1; m < HarvestInventory.MaterialSlots; m++) spill.TransferTo(hopper, (MaterialId)m);
-            return false;
         }
 
         /// <summary>Material with the largest volume in a hopper, <see cref="MaterialId.None"/> when it is empty.</summary>

@@ -372,8 +372,8 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Statuslampe, Bedienung per E, Panel-API `Preview/TryPlace/TryMove/TryRemove/TryUpgrade/TryLower/Use`,
   `TryUpgradeLine`, Werkstatt- und Depot-Ereignisse). Verhalten je Typ in kleinen reinen Klassen: `BufferRules`,
   `SorterRules` (Warteraum 200 m³ je Material, #204), `SurveyFinds`, `PumpHubRules` (stellt `WaterPump.SetInterval`), `DepotRules` (Roboterlimits),
-  `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `RobotTakers` macht Pufferlager zu Abnehmern der Roboter
-  (`IRobotTaker`), `BuildingEndpoint`/`BufferSource` zu Kettenendpunkt und -quelle.
+  `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `BuildingEndpoint`/`BufferSource` machen Gebäude zu
+  Kettenendpunkt und -quelle; Roboter geben nur über eine verknüpfte Kette, E oder den Rückbau ab (#237).
 - **Baumodus (`Mining/`):** `BuildChoices` ordnet Katalogeintrag ↔ `BuildChoice` ↔ `BuildingKind` zu; `BuildPlanner`
   ist der eine Modus für alles (Rastergebäude über `Buildings.Preview/TryPlace`, freie Geräte über die bestehenden
   Systeme, Umsetzen von Gebäude, Mast und Roboter, Konstruktionsteile mit Arbeitsebene). `BuildInput` liest die Action-Map „Build“
@@ -391,8 +391,9 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
-  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget` und Umhängen `TakeOver` (#204), `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
-  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
+  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
+  Strahlnetz, Gebäude) und höchstens 4 Simulationsschritte je Frame; mehr Zeit verfällt. Trichter und Masten sinken bei Bodenverlust selbst.
   Darstellung (#247): `RenderLooks` stellt Breite, Farbe und Zustand je Strahl ein (Leerlauf, Fluss, Stau; Shader
   `Resources/TractorBeam`), `RenderCargo` legt die Frachtstücke um den Strahl, `BeamCargoRenderer` zeichnet sie je Material
   instanziert aus `ModelLibrary.ResourceMesh`. Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
