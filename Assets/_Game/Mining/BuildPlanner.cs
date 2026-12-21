@@ -1071,16 +1071,17 @@ namespace PlanetHarvest.Mining
                 if (miner.MoveBeamNode(movingLine, movingNode, Target, Yaw, TargetNormal)) Cancel();
                 return;
             }
-            if (miner.Crew.IsGuest)
-            {
-                miner.Crew.RequestPlacement(airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
-                miner.Notify(Localization.Text("place.sentToHost"));
-                return;
-            }
+            // Before the guest's placement request: branch and merge send intents of their own.
             if (jointLine != null)
             {
                 if (miner.Beams.HasHopper) miner.MergeBeam(jointLine, jointNode);
                 else miner.BranchBeam(jointLine, jointNode);
+                return;
+            }
+            if (miner.Crew.IsGuest)
+            {
+                miner.Crew.RequestPlacement(airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
+                miner.Notify(Localization.Text("place.sentToHost"));
                 return;
             }
             bool hopperBuilt = !miner.Beams.HasHopper;
