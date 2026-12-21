@@ -160,6 +160,11 @@ namespace PlanetHarvest.Mining
             var ledger = Buildings.Ledger;
             switch (building.Kind)
             {
+                case BuildingKind.Silo:
+                    var only = StorageRules.Only(building.Config);
+                    facts.NoMaterial = only == MaterialId.None;
+                    facts.ForeignRest = !facts.NoMaterial && building.Content.Amount > building.Content.AmountOf(only);
+                    break;
                 case BuildingKind.Sorter:
                     facts.StuckOutlet = Buildings.StuckOutlet(id, out var stuck);
                     facts.StuckMaterial = stuck.Name();

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.TestWorld;
@@ -124,6 +125,41 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance());
         }
 
+        /// <summary>A guest sets the rules of a store from anywhere; broken numbers and other buildings are refused (#297).</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator NetAGuestSetsStorageRules()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var miner = game.Miner;
+            var planet = miner.Planet.transform;
+            Building Of(BuildingKind kind)
+            {
+                var ledger = miner.Buildings.Ledger;
+                for (int i = 0; i < ledger.Count; i++) if (ledger[i].Kind == kind) return ledger[i];
+                return null;
+            }
+            Building store = Of(BuildingKind.GreatStore), sorter = Of(BuildingKind.Sorter);
+            miner.Crew.Host(Port);
+            using (var guest = new GuestProbe(miner.Planet, "netz-probe", miner.Beams.Settings))
+            {
+                guest.Join(Port);
+                yield return Until(guest, () => guest.Ready, "the guest has the world");
+                Vector3 foot = planet.TransformPoint(miner.Beams.Lines[0].NodeLocal(0)), up = (foot - planet.position).normalized;
+                var rules = StorageRules.WithMin(null, MaterialId.IronOre, 1000);
+                guest.SendText("building_config", store.Id, BuildingConfigText.Format(rules), foot, up);
+                yield return Until(guest, () => StorageRules.Min(store.Config, MaterialId.IronOre) == 1000, "the guest's rule arrives");
+                guest.SendText("building_config", store.Id, "1,2,3", foot, up);
+                yield return Until(guest, () => guest.Notice == "place.invalid", "broken numbers are refused");
+                CollectionAssert.AreEqual(rules, store.Config);
+                var before = sorter.Config;
+                guest.SendText("building_config", sorter.Id, BuildingConfigText.Format(rules), foot, up);
+                for (float end = Time.realtimeSinceStartup + 1; Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
+                Assert.AreSame(before, sorter.Config, "a sorter takes no storage rules");
+            }
+            miner.Crew.StopSession();
+        }
+
         /// <summary>
         /// The network travels whole only when its layout changes; in between the guest keeps exactly the host's amounts from
         /// the packed content (LOGISTIKNETZ_PLAN.md chapter 12).
@@ -155,7 +191,17 @@ namespace PlanetHarvest.Tests
                 yield return Until(guest, () => guest.Updates > 5 && Exact(), "the same amounts after joining");
                 int layouts = guest.Layouts;
                 long bytes = guest.BeamBytes, all = guest.BytesReceived;
-                int matches = 0;
+                // The host changes in every frame somewhere, so the guest is compared with what the host held a moment ago:
+                // it has to show such a state exactly, never a mixture or an estimate.
+                var held = new System.Collections.Generic.Queue<(float at, string amounts)>();
+                string Amounts(System.Func<MaterialId, long> of) => string.Join(",", Enumerable.Range(1, HarvestInventory.MaterialSlots - 1).Select(m => of((MaterialId)m)));
+                void Remember()
+                {
+                    var state = beams.Capture();
+                    held.Enqueue((Time.time, Amounts(m => BeamNetwork.Holding(state, m))));
+                    while (held.Count > 0 && Time.time - held.Peek().at > 1) held.Dequeue();
+                }
+                int matches = 0, frames = 0;
                 float started = Time.time;
                 string Layout() => string.Join("\n", beams.Lines.Select(l => $"{l.Id} port {l.Port} end {l.EndpointId} feed {string.Join("/", l.FeederList)} nodes " +
                     string.Join(" ", Enumerable.Range(0, l.NodeCount).Select(i => l.NodeLocal(i).ToString("F4") + l.Tier(i)))));
@@ -163,9 +209,13 @@ namespace PlanetHarvest.Tests
                 int changes = 0;
                 for (float end = Time.time + 10; Time.time < end;)
                 {
+                    Remember();
                     beams.Feed(bin, miner.Planet.transform.TransformPoint(line.NodeLocal(0)), 2);
+                    Remember();
                     guest.Tick();
-                    if (Exact()) matches++;
+                    string shown = Amounts(guest.InBeams);
+                    frames++;
+                    if (held.Any(h => h.amounts == shown)) matches++;
                     string now = Layout();
                     if (now != before) changes++;
                     before = now;
@@ -173,12 +223,12 @@ namespace PlanetHarvest.Tests
                 }
                 float seconds = Time.time - started;
                 Debug.Log($"Koop-Abgleich: Strahlinhalt {(guest.BeamBytes - bytes) / seconds / 1024:F1} KB/s von {(guest.BytesReceived - all) / seconds / 1024:F0} KB/s, " +
-                    $"{beams.Lines.Count} Ketten, {beams.TotalMasts} Masten, {matches} deckungsgleiche Bilder");
+                    $"{beams.Lines.Count} Ketten, {beams.TotalMasts} Masten, {matches} von {frames} Bildern mit exaktem Hoststand");
                 // A robot of the test world digs beside its hopper: that one may sink meanwhile, which is a change.
                 Assert.LessOrEqual(guest.Layouts - layouts, changes, "without a change the layout does not travel again");
                 Assert.LessOrEqual(guest.Layouts - layouts, seconds / .5f + 1, "and while something sinks at most twice a second");
                 Assert.Greater(guest.BeamBytes, bytes, "the content did");
-                Assert.Greater(matches, 20, "the guest caught up with the host again and again");
+                Assert.Greater(matches, frames / 2, "the guest shows exactly what the host held a moment ago");
                 Assert.IsTrue(beams.TryNameRoute(line, "Abgleich"));
                 yield return Until(guest, () => guest.Layouts > layouts, "a changed name travels");
                 yield return Until(guest, Exact, "and the content after it");

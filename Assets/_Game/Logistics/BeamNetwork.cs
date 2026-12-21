@@ -119,6 +119,10 @@ namespace PlanetHarvest.Logistics
         int MaxInputs { get; }
         /// <summary>Takes water lines only (ball tank, #239); every other endpoint takes solid lines only.</summary>
         bool Water => false;
+        /// <summary>Where the packets of one chain arrive; endpoints that treat their chains alike have one sink for all.</summary>
+        IBeamSink SinkFor(int line) => Sink;
+        /// <summary>False while the player closed the inlet of a chain (stores): nothing is fed into that chain.</summary>
+        bool Open(int line) => true;
         /// <summary><see cref="Room"/> already leaves out what the chains carry towards the endpoint (junction mast).</summary>
         bool CountsUnderway => false;
     }
@@ -813,7 +817,7 @@ namespace PlanetHarvest.Logistics
                         var material = (MaterialId)m;
                         // The source is asked only for what the chain can take now (a sorter outlet counts this as live).
                         if (!Takes(line, material)) continue;
-                        long room = line.Port > 0 ? long.MaxValue : BeamIntake.Room(line.Chain, line.Endpoint, material);
+                        long room = line.Port > 0 ? long.MaxValue : TargetRoom(line, material);
                         if (room > 0 && source.Holds(material) && source.Supply(hopper, material, room) > 0) line.Served = supplyStep;
                     }
                 }
@@ -910,7 +914,7 @@ namespace PlanetHarvest.Logistics
                 holds = true;
                 if (!Takes(line, material)) continue;
                 taken = true;
-                if (line.Port > 0 || BeamIntake.Room(line.Chain, line.Endpoint, material) > 0) { room = true; break; }
+                if (line.Port > 0 || TargetRoom(line, material) > 0) { room = true; break; }
             }
             // A full hopper in front of a running beam is a busy chain, not a blocked one.
             bool running = Replica ? line.Chain.LumpCount > 0 : line.Chain.CubicMetresPerMinute > 0;
@@ -1303,6 +1307,22 @@ namespace PlanetHarvest.Logistics
             return Orb(line, line.Nodes.Count - 1);
         }
 
+        /// <summary>
+        /// How much more of a material may enter a chain that ends at an endpoint: what the endpoint wants, without what all
+        /// chains that end there already carry towards it; nothing while the player closed this chain's inlet.
+        /// </summary>
+        private long TargetRoom(BeamLine line, MaterialId material)
+        {
+            var endpoint = line.Endpoint;
+            if (endpoint == null || !endpoint.Open(line.Id)) return 0;
+            long room = BeamIntake.Room(line.Chain, endpoint, material);
+            if (room <= 0 || room == long.MaxValue || endpoint.CountsUnderway || endpoint.MaxInputs <= 1) return room;
+            for (int l = 0; l < lines.Count && room > 0; l++)
+                if (lines[l] != line && lines[l].EndpointId == line.EndpointId)
+                    room -= lines[l].Chain.Hopper.AmountOf(material) + lines[l].Chain.Lane.AmountOf(material);
+            return Math.Max(0, room);
+        }
+
         /// <summary>Whether the chain's hopper takes a material (what its port or endpoint takes; nothing without a target).</summary>
         public bool Takes(BeamLine line, MaterialId material)
         {
@@ -1312,7 +1332,7 @@ namespace PlanetHarvest.Logistics
             return line.EndpointId > 0 && line.Endpoint != null && line.Endpoint.Takes(material);
         }
 
-        private IBeamSink SinkOf(BeamLine line) => line.Port > 0 ? line.Sink : line.Into != null ? line.Into.InletOf(line.Id) : line.Endpoint?.Sink;
+        private IBeamSink SinkOf(BeamLine line) => line.Port > 0 ? line.Sink : line.Into != null ? line.Into.InletOf(line.Id) : line.Endpoint?.SinkFor(line.Id);
 
         private void Bind(BeamLine line, int port, IBeamEndpoint endpoint)
         {
@@ -1798,7 +1818,16 @@ namespace PlanetHarvest.Logistics
         private long FillHopper(HarvestInventory source, BeamLine line)
         {
             if (line.Port > 0) return source.TransferTo(line.Chain.Hopper, PortMaterial(line.Port));
-            return line.EndpointId > 0 ? BeamIntake.Fill(source, line.Chain, line.Endpoint) : 0;
+            if (line.EndpointId <= 0 || line.Endpoint == null) return 0;
+            long moved = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var material = (MaterialId)m;
+                if (source.AmountOf(material) == 0) continue;
+                long room = TargetRoom(line, material);
+                if (room > 0) moved += source.TransferTo(line.Chain.Hopper, material, room);
+            }
+            return moved;
         }
 
         /// <summary>Moves the chain's material from a backpack into its hopper (nothing before the chain has a target).</summary>

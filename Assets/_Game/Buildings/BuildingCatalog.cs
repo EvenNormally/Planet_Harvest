@@ -34,7 +34,11 @@ namespace PlanetHarvest.Buildings
         /// <summary>Drone sender: takes chains and sends by courier drones to a receiver (ENTSCHEIDUNGEN.md #240).</summary>
         DroneSender = 14,
         /// <summary>Drone receiver: hands out what courier drones bring, like a store (#240).</summary>
-        DroneReceiver = 15
+        DroneReceiver = 15,
+        /// <summary>Material silo: one material, four times the volume of a buffer store of its level (#298).</summary>
+        Silo = 16,
+        /// <summary>Industrial store: 4 × 4 cells, four inlets and four outlets (#298).</summary>
+        GreatStore = 17
     }
 
     /// <summary>Category tab of the build panel.</summary>
@@ -197,7 +201,7 @@ namespace PlanetHarvest.Buildings
         public const int HangarLimit = 2;
         public const int GiantLimit = 6;
         /// <summary>Assumptions (not fixed by the plan): see the report of the building logic wave.</summary>
-        public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 12, DepotLimit = 1, PumpHubLimit = 1;
+        public const int WorkshopLimit = 2, SurveyLimit = 2, BufferLimit = 16, SiloLimit = 12, GreatStoreLimit = 3, DepotLimit = 1, PumpHubLimit = 1;
         /// <summary>Negative sink of the workshop: its foot lies this far above the highest ground point (metres).</summary>
         public const float WorkshopFloorLift = -.1f;
         /// <summary>Contracts from which a second field teleporter is allowed.</summary>
@@ -210,7 +214,7 @@ namespace PlanetHarvest.Buildings
         private static readonly BuildingEntry[] entries;
         private static readonly BuildingEntry[] byKind;
         private static readonly string[] upgradeLines =
-            { "beam", "buffer", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
+            { "beam", "buffer", "silo", "greatstore", "survey", "depot", "pumphub", "hangar", "floatpump", "suctiontower", "balltank", "merger", "dronesender", "dronereceiver" };
 
         static BuildingCatalog()
         {
@@ -236,6 +240,11 @@ namespace PlanetHarvest.Buildings
                     22, 1.6f, 4, new[] { 350, 2500 }, new[] { 3, 9 }),
                 Grid("buffer", BuildingKind.Buffer, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 4, new[] { 250, 1500, 9000 }, new[] { 3, 6, 10 }, new[] { 400, 1600, 6400 }),
+                // Stores of plan LOGISTIKNETZ §11.3 (#298): the silo is cheap for its size but keeps one material only.
+                Grid("silo", BuildingKind.Silo, BuildingCategory.Logistics, new Vector2Int(2, 2), Vector2Int.zero,
+                    20, 1.8f, 10, new[] { 400, 2400, 14000 }, new[] { 4, 7, 11 }, new[] { 1600, 6400, 25600 }),
+                Grid("greatstore", BuildingKind.GreatStore, BuildingCategory.Logistics, new Vector2Int(4, 4), Vector2Int.zero,
+                    18, 2.4f, 10, new[] { 60000, 250000 }, new[] { 12, 15 }, new[] { 40000, 160000 }),
                 Grid("teleporter", BuildingKind.Teleporter, BuildingCategory.Base, new Vector2Int(2, 2), Vector2Int.zero,
                     20, 1.8f, 30, new[] { 500 }, new[] { 4 }),
                 Grid("depot", BuildingKind.Depot, BuildingCategory.Robots, new Vector2Int(3, 3), Vector2Int.zero,
@@ -349,6 +358,8 @@ namespace PlanetHarvest.Buildings
                 case "robot": return DepotRules.Limit(DepotRobot.Precision, depotLevel);
                 case "survey": return SurveyLimit;
                 case "buffer": return BufferLimit;
+                case "silo": return SiloLimit;
+                case "greatstore": return GreatStoreLimit;
                 case "teleporter": return TeleporterRules.Limit(completedContracts);
                 case "depot": return DepotLimit;
                 case "pump": return PumpRules.ShoreLimit(completedContracts);

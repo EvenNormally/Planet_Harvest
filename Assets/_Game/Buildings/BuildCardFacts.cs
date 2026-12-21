@@ -263,6 +263,12 @@ namespace PlanetHarvest.Buildings
                     Put(into, ref n, FactKind.Count, SurveyMarks(0), 0, UnitCount, LabelFinds);
                     PutSize(into, ref n, entry);
                     break;
+                case "silo":
+                case "greatstore":
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Count, StorageRules.Inputs(entry.Kind, 0), 0, UnitCount, LabelInputs);
+                    break;
                 case "buffer":
                     Put(into, ref n, FactKind.Capacity, CubicMetres(BufferRules.Capacity(0)), 0, UnitCubicMetre, LabelCapacity);
                     PutSize(into, ref n, entry);
@@ -368,8 +374,12 @@ namespace PlanetHarvest.Buildings
             switch (entry.Kind)
             {
                 case BuildingKind.Buffer:
-                    Change(into, ref n, FactKind.Capacity, CubicMetres(BufferRules.Capacity(level)), CubicMetres(BufferRules.Capacity(next)),
+                case BuildingKind.Silo:
+                case BuildingKind.GreatStore:
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelCapacity);
+                    Change(into, ref n, FactKind.Count, StorageRules.Inputs(entry.Kind, level), StorageRules.Inputs(entry.Kind, next), UnitCount, LabelInputs);
+                    Change(into, ref n, FactKind.Count, StorageRules.Outputs(entry.Kind, level), StorageRules.Outputs(entry.Kind, next), UnitCount, LabelOutlets);
                     break;
                 case BuildingKind.Survey:
                     Change(into, ref n, FactKind.Radius, SurveyRadius(level), SurveyRadius(next), UnitMetre, LabelRadius);

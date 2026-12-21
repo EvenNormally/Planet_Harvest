@@ -221,7 +221,7 @@ namespace PlanetHarvest.UI
         }
 
         private static string Lettered(EarthMining mining, in BeamLinkRef outlet, string name) =>
-            outlet.IsBuilding && mining.Buildings.Ledger.Find(outlet.id)?.Kind == BuildingKind.Sorter ? (char)('A' + outlet.outlet) + ":  " + name : name;
+            outlet.IsBuilding && BuildingSheet.Outlets(mining.Buildings.Ledger.Find(outlet.id)) > 1 ? (char)('A' + outlet.outlet) + ":  " + name : name;
 
         private static void Outlets(EarthMining mining, in DeviceTarget target)
         {
@@ -232,9 +232,7 @@ namespace PlanetHarvest.UI
                 if (index >= 0) outlets.Add(mining.FleetOf(target.Fleet).BoxLink(index));
                 return;
             }
-            var kind = mining.Buildings.Ledger.Find(target.Id)?.Kind ?? BuildingKind.None;
-            if (!BuildingSheet.HasOutlet(kind)) return;
-            int count = kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
+            int count = BuildingSheet.Outlets(mining.Buildings.Ledger.Find(target.Id));
             for (int o = 0; o < count; o++) outlets.Add(new BeamLinkRef(BeamDevice.Building, target.Id, o));
         }
 

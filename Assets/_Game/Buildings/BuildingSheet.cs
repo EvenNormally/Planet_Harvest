@@ -31,7 +31,7 @@ namespace PlanetHarvest.Buildings
     public enum SheetAction { None, Store, Take, Survey, Teleport, Fill, StartStop }
 
     /// <summary>The special part a building shows in the middle of its window.</summary>
-    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction }
+    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage }
 
     /// <summary>One status sentence: localization key with up to three arguments, its colour and the way out.</summary>
     public readonly struct SheetStatus
@@ -75,6 +75,8 @@ namespace PlanetHarvest.Buildings
         public int Count;
         /// <summary>Depot: robots at work; pump hub: extra rate in percent.</summary>
         public int Working;
+        /// <summary>Silo: its material is not chosen yet, or another material still lies in it.</summary>
+        public bool NoMaterial, ForeignRest;
         /// <summary>Ready-made line of a system with its own status text (hangar).</summary>
         public string Line;
     }
@@ -118,7 +120,11 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.ShorePump:
                 case BuildingKind.FloatPump:
                 case BuildingKind.SuctionTower: return Pump(f);
+                case BuildingKind.Silo when f.NoMaterial: return new SheetStatus(SheetTone.Stopped, "sheet.silo.choose", SheetFix.Part);
+                case BuildingKind.Silo when f.ForeignRest: return new SheetStatus(SheetTone.Warning, "sheet.silo.rest", SheetFix.Take);
                 case BuildingKind.Buffer:
+                case BuildingKind.Silo:
+                case BuildingKind.GreatStore:
                 case BuildingKind.Merger:
                 case BuildingKind.BallTank:
                 case BuildingKind.DroneReceiver: return Store(f);
@@ -219,7 +225,7 @@ namespace PlanetHarvest.Buildings
         public static string PortsKey(string id) => "building." + id + ".ports";
 
         /// <summary>The backpack can be emptied into it.</summary>
-        public static bool Stores(BuildingKind kind) => kind == BuildingKind.Buffer || kind == BuildingKind.Merger ||
+        public static bool Stores(BuildingKind kind) => StorageRules.IsStore(kind) || kind == BuildingKind.Merger ||
             kind == BuildingKind.DroneReceiver || kind == BuildingKind.BallTank;
 
         /// <summary>Its content can be taken into the backpack.</summary>
@@ -257,13 +263,21 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Sorter: return SheetPart.Sorting;
                 case BuildingKind.DroneSender: return SheetPart.Routes;
                 case BuildingKind.Teleporter: return SheetPart.Teleports;
+                case BuildingKind.Buffer:
+                case BuildingKind.Silo:
+                case BuildingKind.GreatStore: return SheetPart.Storage;
                 default: return SheetPart.None;
             }
         }
 
         /// <summary>Chains can end at it.</summary>
-        public static bool HasInlet(BuildingKind kind) => kind == BuildingKind.Buffer || kind == BuildingKind.Merger ||
+        public static bool HasInlet(BuildingKind kind) => StorageRules.IsStore(kind) || kind == BuildingKind.Merger ||
             kind == BuildingKind.BallTank || kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender;
+
+        /// <summary>Number of outlets chains can draw from (sorter A/B/C, stores by level, every other source one).</summary>
+        public static int Outlets(Building building) => building == null || !HasOutlet(building.Kind) ? 0
+            : building.Kind == BuildingKind.Sorter ? SorterRules.Outlets
+            : StorageRules.IsStore(building.Kind) ? StorageRules.Outputs(building.Kind, building.Level) : 1;
 
         /// <summary>Chains can draw from it.</summary>
         public static bool HasOutlet(BuildingKind kind) => Hands(kind) || kind == BuildingKind.Sorter;

@@ -25,9 +25,10 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return TestWorldDriver.Load(game);
             // The stations run side by side: one wait covers them all.
-            string[] ids = { "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B", "4C", "4E", "4F", "4G" };
+            string[] ids = { "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B", "4C", "4D", "4E", "4F", "4G", "66", "67" };
+            TestWorldDriver.Run(TestWorldDriver.Station("67"), "tour");
             bool all = false;
-            for (float end = Time.time + 70; Time.time < end && !all;)
+            for (float end = Time.time + 110; Time.time < end && !all;)
             {
                 all = true;
                 foreach (string id in ids)
@@ -41,6 +42,7 @@ namespace PlanetHarvest.Tests
             var off = new System.Collections.Generic.List<string>();
             foreach (string id in ids) if (!Ok(id)) off.Add(TestWorldDriver.Describe(TestWorldDriver.Station(id)));
             Assert.IsEmpty(off, string.Join("\n", off));
+            Assert.IsTrue(TestWorldDriver.Has(TestWorldDriver.Station("67"), "foreignRefused"), "the tour through all levels ran");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled in the whole world");
         }
 

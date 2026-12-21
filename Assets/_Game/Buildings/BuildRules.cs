@@ -148,6 +148,7 @@ namespace PlanetHarvest.Buildings
             switch (kind)
             {
                 case BuildingKind.Buffer:
+                case BuildingKind.Silo:
                 case BuildingKind.Sorter:
                 case BuildingKind.Survey:
                 case BuildingKind.Teleporter:

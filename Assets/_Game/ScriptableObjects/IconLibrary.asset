@@ -48,6 +48,8 @@ MonoBehaviour:
   - robot
   - survey
   - buffer
+  - silo
+  - greatstore
   - teleporter
   - depot
   - pump
@@ -82,6 +84,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: f742b7113f35402438e7cef4b5b1062a, type: 3}
   - {fileID: 21300000, guid: 23c28d181b2a6f440a329921d4ce66b4, type: 3}
   - {fileID: 21300000, guid: 57d69e7dc7a0a27439e726e6baea7ba0, type: 3}
+  - {fileID: 21300000, guid: c581c00ff5b5d4d368430f69f073263c, type: 3}
+  - {fileID: 21300000, guid: ef291a963312d4e8fa689c5b3095106c, type: 3}
   - {fileID: 21300000, guid: d4a73bbdc353cff46b5ef3dbef6a02bb, type: 3}
   - {fileID: 21300000, guid: d4d533b4b64a7534aa2a04cd3e3f77a8, type: 3}
   - {fileID: 21300000, guid: 872c1434df5a3c447b9fd160a4a0aa67, type: 3}

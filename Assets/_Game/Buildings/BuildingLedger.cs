@@ -53,7 +53,8 @@ namespace PlanetHarvest.Buildings
         /// <summary>Version 19 (optional): level of the deck top it stands on (<see cref="Construction.ConstructionCatalog"/> range); 0 when not on a deck.</summary>
         public int deckLevel;
         /// <summary>
-        /// Version 24 (optional): sorter rules (<see cref="SorterRules.ConfigLength"/> numbers: mode, mask, weight per outlet);
+        /// Version 24 (optional): sorter rules (<see cref="SorterRules.ConfigLength"/> numbers: mode, mask, weight per outlet),
+        /// drone sender settings (<see cref="CourierRules"/>), from version 28 storage rules (<see cref="StorageRules"/>);
         /// empty or null for every other kind and in older saves (the sorter then sends everything to outlet A).
         /// </summary>
         public int[] config;
@@ -100,8 +101,10 @@ namespace PlanetHarvest.Buildings
         public BuildingFlags Flags { get; internal set; }
         /// <summary>Kind-specific value of saves before version 24 (sorter: coupled reserve port); kept, no longer used.</summary>
         public int Link { get; internal set; }
-        /// <summary>Sorter rules (<see cref="SorterRules"/>, saved, version 24); null = the default (everything to outlet A).</summary>
+        /// <summary>Settings of sorters, drone senders and stores (<see cref="BuildingLedger.ValidConfig"/>, saved); null = the default.</summary>
         public int[] Config { get; internal set; }
+        /// <summary>Stores: runtime state of the inlets and outlets (limits per minute, priorities; not saved).</summary>
+        internal readonly PortFlow Inflow = new PortFlow(StorageRules.MaxPorts), Outflow = new PortFlow(StorageRules.MaxPorts);
         /// <summary>Sorter: runtime share of its outlets (not saved).</summary>
         public SorterSplit Split { get; } = new SorterSplit();
         /// <summary>Stands on a construction deck of its site (saved, version 19).</summary>
@@ -353,7 +356,7 @@ namespace PlanetHarvest.Buildings
             return true;
         }
 
-        /// <summary>New sorter rules (host; checked). Saved; false for other kinds or invalid rules.</summary>
+        /// <summary>New settings (host; checked for the kind). Saved; false for kinds without settings or invalid ones.</summary>
         public bool SetConfig(int id, int[] config)
         {
             var building = Find(id);
@@ -364,13 +367,14 @@ namespace PlanetHarvest.Buildings
             return true;
         }
 
-        /// <summary>Settings a kind keeps: sorter rules (#238) and drone sender settings (#240).</summary>
+        /// <summary>Settings a kind keeps: sorter rules (#238), drone sender settings (#240), storage rules (#297).</summary>
         public static bool ValidConfig(BuildingKind kind, int[] config) =>
-            kind == BuildingKind.Sorter ? SorterRules.Valid(config) : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
+            kind == BuildingKind.Sorter ? SorterRules.Valid(config) : StorageRules.IsStore(kind) ? StorageRules.Valid(kind, config)
+                : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
 
         private static int[] ConfigOrDefault(BuildingKind kind, int[] config) =>
             kind == BuildingKind.Sorter ? SorterRules.OrDefault(config) : kind == BuildingKind.DroneSender ? CourierRules.OrDefault(config)
-                : Array.Empty<int>();
+                : StorageRules.IsStore(kind) ? StorageRules.OrDefault(config) : Array.Empty<int>();
 
         private static bool SameConfig(BuildingKind kind, int[] a, int[] b)
         {

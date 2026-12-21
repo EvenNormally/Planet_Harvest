@@ -15,7 +15,7 @@ namespace PlanetHarvest.Tests
             { "hopper", "robot", "pump", "teleporter", "elevatorBase", "workshop", "sorter", "buffer", "pumphub", "survey" };
         private static readonly string[] PlanIds =
         {
-            "route", "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "teleporter", "depot", "pump", "pumphub", "floatpump",
+            "route", "hopper", "mast", "hovernode", "workshop", "robot", "survey", "buffer", "silo", "greatstore", "teleporter", "depot", "pump", "pumphub", "floatpump",
             "suctiontower", "balltank", "waterbeam", "sweeper", "sorter", "merger", "dronesender", "dronereceiver", "giant", "hangar", "elevatorBase"
         };
 
@@ -55,13 +55,16 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(13, (int)BuildingKind.Merger);
             Assert.AreEqual(14, (int)BuildingKind.DroneSender);
             Assert.AreEqual(15, (int)BuildingKind.DroneReceiver);
+            Assert.AreEqual(16, (int)BuildingKind.Silo);
+            Assert.AreEqual(17, (int)BuildingKind.GreatStore);
             var cells = new Dictionary<string, Vector2Int>
             {
                 ["workshop"] = new Vector2Int(7, 6), ["survey"] = new Vector2Int(2, 2), ["buffer"] = new Vector2Int(2, 2),
                 ["teleporter"] = new Vector2Int(2, 2), ["depot"] = new Vector2Int(3, 3), ["pumphub"] = new Vector2Int(2, 2),
                 ["sorter"] = new Vector2Int(2, 2), ["hangar"] = new Vector2Int(3, 3), ["pump"] = new Vector2Int(2, 2),
                 ["floatpump"] = new Vector2Int(3, 3), ["suctiontower"] = new Vector2Int(3, 3), ["balltank"] = new Vector2Int(2, 2),
-                ["merger"] = new Vector2Int(2, 2), ["dronesender"] = new Vector2Int(3, 3), ["dronereceiver"] = new Vector2Int(3, 3)
+                ["merger"] = new Vector2Int(2, 2), ["dronesender"] = new Vector2Int(3, 3), ["dronereceiver"] = new Vector2Int(3, 3),
+                ["silo"] = new Vector2Int(2, 2), ["greatstore"] = new Vector2Int(4, 4)
             };
             foreach (var entry in BuildingCatalog.Entries)
             {

@@ -1309,6 +1309,15 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
+        /// <summary>Guest: new rules of a store ("building_config", the numbers as text, #297).</summary>
+        public void RequestBuildingConfig(int id, int[] config)
+        {
+            if (!link.Joined || !ready || config == null) return;
+            var command = Pose("building_config", id);
+            command.text = Buildings.BuildingConfigText.Format(config);
+            Send(command);
+        }
+
         /// <summary>Guest: new settings of a drone sender ("building_courier", text "target,mask,start,threshold,enabled", #240).</summary>
         public void RequestCourierConfig(int id, int[] config)
         {
@@ -2327,6 +2336,13 @@ namespace PlanetHarvest.Core
                 // check; the ledger checks them.
                 var courier = Buildings.CourierRules.Parse(p.text);
                 if (courier != null) miner.ConfigureCourier(p.choice, courier, m.Seat);
+                return;
+            }
+            if (p.kind == "building_config")
+            {
+                // Storage rules need no reach either: they can be set from the overview.
+                var rules = Buildings.BuildingConfigText.Parse(p.text);
+                if (rules != null) miner.ConfigureStorage(p.choice, rules, m.Seat);
                 return;
             }
             if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice(m, "place.reach"); return; }

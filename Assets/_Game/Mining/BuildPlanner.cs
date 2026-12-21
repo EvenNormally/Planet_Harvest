@@ -36,7 +36,9 @@ namespace PlanetHarvest.Mining
         /// <summary>Drone sender and receiver (#240).</summary>
         DroneSender, DroneReceiver,
         /// <summary>A whole route of the beam network, planned point by point (#294, <c>BuildPlannerRoutes.cs</c>).</summary>
-        Route
+        Route,
+        /// <summary>Material silo and industrial store (#298).</summary>
+        Silo, GreatStore
     }
 
     /// <summary>What the build mode is moving instead of building (M on an existing object).</summary>

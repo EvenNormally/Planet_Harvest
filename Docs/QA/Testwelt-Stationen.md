@@ -74,6 +74,7 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | 4A | Drohnenkurier | Kurierdrohnen fliegen vom Sender zum Empfänger, von dort läuft eine Kette zum Kristall-Port. | Sender nachfüllen · Start nur mit voller Drohne · Start ab 5 m³ |
 | 4B | Wasser | Uferpumpe und Schwimmpumpe füllen über Wasserketten den Kugeltank, der zum Wasser-Port abgibt. Der Teich sinkt dabei. | Wasser in Feststoffkette (wird abgelehnt) · Teich fast leeren · Teich füllen |
 | 4C | Gemischte Hauptleitung | Drei Trichter mit vier Materialien, zwei Strecken münden in die Hauptleitung. Am Ende trennt ein Sortierer Erze von Erde und Stein. | Alle Trichter nachfüllen |
+| 4D | Überlauf | 700 m³ Stein in ein Lager mit Höchstbestand 400. Der Überlauf-Ausgang gibt genau 300 m³ an das Silo weiter. | Leeren und neu füllen |
 | 4E | Blockade | Niemand nimmt das Eisen ab: Es staut bis zur Quelle. Das Kupfer auf derselben Leitung fließt mit vollen 480 m³/min weiter. | Leeren und neu stauen |
 | 4F | Streckenbau | Eine geplante Strecke steht in einem Schritt. Mastzahl und Preis stimmen mit der Vorschau überein. | Abbauen und neu verlegen · Unmögliche Strecke (wird abgelehnt) |
 | 4G | Umbau im Betrieb | Eine laufende Strecke wird aufgerüstet, bekommt eine Umgehung und verliert sie wieder. Kein Kubikmeter geht verloren. | Strecke aufrüsten · Umgehung bauen · Umgehung entfernen |
@@ -96,6 +97,8 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | 62 | Mehrfachzugriff | Ein Lager mit einer füllenden und zwei leerenden Ketten. Nichts darf doppelt oder verloren sein. | Trichter nachfüllen · Zwanzigmal von Hand hinein und heraus |
 | 64 | Elevator und Versand | Container am Elevator, Versand und Kabine. Geliefert, geladen und in Fahrt ergeben zusammen die Ladung. | 20 m³ Alien-Legierung versenden · Container füllen, Auto-Versand |
 | 65 | Produktion | Platz für Maschinen und Rezepte, sobald es sie gibt. | – |
+| 66 | Lagerregeln | 1 400 m³ Eisenerz, Mindestbestand 1 000. Nur 400 m³ fließen ab, mit höchstens 480 m³/min. | Leeren und neu füllen |
+| 67 | Silo und Großlager | Alle Stufen füllen und leeren. Das Silo nimmt nur sein gewähltes Material an. | Alle Stufen füllen, überfüllen, leeren |
 
 ### 7x · Ausfall und Energie
 

@@ -1001,7 +1001,7 @@ namespace PlanetHarvest.Buildings
                 var endpoint = EndpointOf(building.Id);
                 if (endpoint == null)
                 {
-                    endpoint = new BuildingEndpoint(Ledger, building.Id, Wallet);
+                    endpoint = new BuildingEndpoint(Ledger, building.Id, Wallet, clock);
                     endpoints.Add(endpoint);
                 }
                 endpoint.InletPosition = PointOrTop(view, view?.Points.PortIn);
@@ -1012,9 +1012,9 @@ namespace PlanetHarvest.Buildings
                 var building = Ledger[i];
                 if (!BufferSource.Hands(building.Kind)) continue;
                 var view = ViewOf(building.Id);
-                // Outlets: one for the buffer store, the merger and the drone receiver, A/B/C for the sorter (#238); the
+                // Outlets: one for the merger and the drone receiver, up to four for a store, A/B/C for the sorter (#238); the
                 // ball tank hands out through its water source above (#239).
-                int outlets = building.Kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
+                int outlets = BuildingSheet.Outlets(building);
                 for (int outlet = 0; outlet < outlets; outlet++)
                 {
                     var source = SourceOf(building.Id, outlet);
@@ -1027,7 +1027,7 @@ namespace PlanetHarvest.Buildings
                     source.OutletPosition = PointOrTop(view, OutletPoint(view, outlet));
                     if (beams) beams.RegisterSource(source);
                     // Sorter outlets are linked by the player only: a proposal would send everything one way.
-                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter) beams.LinkNewSource(source);
+                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter && outlet == 0) beams.LinkNewSource(source);
                 }
             }
         }
@@ -1071,7 +1071,7 @@ namespace PlanetHarvest.Buildings
         }
 
         private static Transform OutletPoint(View view, int outlet) => view == null ? null
-            : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : view.Points.PortOut;
+            : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : outlet == 3 ? view.Points.PortOutD : view.Points.PortOut;
 
         private static readonly Func<float> clock = () => Time.time;
 
@@ -1630,6 +1630,7 @@ namespace PlanetHarvest.Buildings
             // A drone receiver keeps the room its incoming drones were promised, or they could never unload.
             long room = building.Kind == BuildingKind.DroneReceiver ? CourierRules.FreeRoom(building, Ledger.Couriers) : long.MaxValue;
             long moved = building.Kind == BuildingKind.BallTank ? PumpRules.Store(building, pack)
+                : StorageRules.IsStore(building.Kind) ? StorageRules.Feed(building, Wallet.Program, pack)
                 : BufferRules.Feed(building.Content, Wallet.Program, pack, room);
             if (moved <= 0) return Refuse(owner, building.Content.Free <= 0 || room <= 0 ? "sheet.storeFull" : "sheet.nothingToStore", null);
             Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount));

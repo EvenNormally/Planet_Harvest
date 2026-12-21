@@ -117,7 +117,9 @@ getrennt durch „/“. Alle Werte [Code].
 |---|---|---|---|---|---|---|
 | Werkstatt | 4 × 5 (8 × 10) + Ausfahrt 4 × 3 | 15° / 2,5 m / 6 m | 120 | 2 | 2 | Fertigungsaufträge (Abschnitt 6) |
 | Vermessung | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 350 / 2 500 | 3 / 9 | 2 | Suchradius 40 / 64 m (`SurveyFinds`) |
-| Pufferlager | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 250 / 1 500 / 9 000 | 3 / 6 / 10 | 8 | 400 / 1 600 / 6 400 m³, Annahme 12 m |
+| Pufferlager | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 250 / 1 500 / 9 000 | 3 / 6 / 10 | 16 (#298) | 400 / 1 600 / 6 400 m³, Annahme 12 m, 1/2/3 Ein- und 1/2/2 Ausgänge |
+| Materialsilo (#298) | 2 × 2 (4 × 4) | 20° / 1,8 m / 10 m | 400 / 2 400 / 14 000 | 4 / 7 / 11 | 12 | 1 600 / 6 400 / 25 600 m³, ein Material, 2 Ein- und 1/2/2 Ausgänge |
+| Industrie-Großlager (#298) | 4 × 4 (8 × 8) | 18° / 2,4 m / 10 m | 60 000 / 250 000 | 12 / 15 | 3 | 40 000 / 160 000 m³, 4 Ein- und 4 Ausgänge |
 | Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
 | Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
 | Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |

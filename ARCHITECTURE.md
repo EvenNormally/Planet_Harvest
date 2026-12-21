@@ -411,6 +411,10 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   (`NearRange`/`KeepRange`), dahinter zeichnet `BeamFarRenderer` sie gebündelt. Zwischenspeicher für Weltpositionen gelten für eine
   Lage des Planeten (`planetFrame`). Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
   Bodenwacht: Ruhende Knoten werden nur geprüft, wenn neben ihnen abgebaut wurde (`VoxelPlanet.CellMined` → `WakeNodes`).
+- **Lagerregeln (#297, #298, Spielstand v28):** `Buildings/StorageRules` (rein) liest die Regeln eines Lagers aus `Building.Config` (61 Zahlen) und beantwortet
+  `Takes`/`Room`/`Accept` für `BuildingEndpoint` sowie `Holds`/`Supply` für `BufferSource`. `IBeamEndpoint.SinkFor(line)` und `Open(line)` geben jeder ankommenden Kette ihren
+  eigenen Eingang; `BeamNetwork.TargetRoom` zieht ab, was alle Ketten zum selben Ziel schon tragen. `PortFlow` (Laufzeit, nicht gespeichert) hält Vorrang und Höchstmenge je Minute.
+  Fenster: `UI/StoragePart`; Gast-Absicht `building_config` (Zahlen als Text, `BuildingConfigText`), geprüft in `EarthMining.ConfigureStorage`.
 - **Netz im Koop (#296):** `BeamNetworkSync` zählt mit `StampLayout` jede Änderung am Aufbau (Prüfsumme über Knoten, Stufen, Ziele, Regeln, Namen).
   Das ganze Netz reist nur bei neuem Stempel (höchstens zweimal je Sekunde), dazwischen packt `BeamContentWriter` die Ketten, deren
   Inhalt sich geändert hat (`CrewPacket.beamStamp/beamLayout/beamContent`). Mengen sind exakt. Ein Gast wendet Inhalt nur auf den

@@ -353,9 +353,9 @@ namespace PlanetHarvest.Logistics
         /// How much more of a material a chain may take in (long.MaxValue = no limit). A port that takes nothing right now
         /// only counts the free first node, so a trunk does not fill up with what the port cannot take.
         /// </summary>
-        private static long RoomOf(BeamLine line, MaterialId material) => line.Port > 0
+        private long RoomOf(BeamLine line, MaterialId material) => line.Port > 0
             ? line.Chain.Blocked ? line.Chain.Hopper.FreeFor(material) : long.MaxValue
-            : BeamIntake.Room(line.Chain, line.Endpoint, material);
+            : TargetRoom(line, material);
 
         /// <summary>Order in which chains are stepped: those that leave a junction before those that arrive there.</summary>
         private void OrderLines()

@@ -237,7 +237,7 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 27;
+        public const int CurrentVersion = 28;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -628,6 +628,12 @@ namespace PlanetHarvest.Core
                 // changes. A single chain from before version 10 gets its id when the network takes it over.
                 logistics?.AssignIds();
                 version = 27;
+            }
+            if (version == 27)
+            {
+                // Storage rules, silo and industrial store (buildings.buildings[].config, kinds 16 and 17, #297, #298). A buffer
+                // store without rules works as before; the number keeps older builds from loading rules they do not know.
+                version = 28;
             }
         }
 

@@ -19,13 +19,16 @@ namespace PlanetHarvest.Buildings
     {
         private readonly BuildingLedger ledger;
         private readonly EarthFreight freight;
+        private readonly Func<float> clock;
+        private readonly System.Collections.Generic.Dictionary<int, Inlet> inlets = new System.Collections.Generic.Dictionary<int, Inlet>();
 
-        public BuildingEndpoint(BuildingLedger ledger, int buildingId, EarthFreight freight)
+        public BuildingEndpoint(BuildingLedger ledger, int buildingId, EarthFreight freight, Func<float> clock = null)
         {
             this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             this.freight = freight ?? throw new ArgumentNullException(nameof(freight));
             if (buildingId <= 0) throw new ArgumentOutOfRangeException(nameof(buildingId));
             EndpointId = buildingId;
+            this.clock = clock ?? (() => 0f);
         }
 
         public int EndpointId { get; }
@@ -35,7 +38,7 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Kinds that take chains.</summary>
         public static bool Receives(BuildingKind kind) =>
-            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
+            StorageRules.IsStore(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
             kind == BuildingKind.DroneSender;
 
         /// <summary>The ball tank takes water lines, every other endpoint solid ones (#239).</summary>
@@ -67,6 +70,7 @@ namespace PlanetHarvest.Buildings
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water;
             if (material == MaterialId.Water) return false;
             if (building.Kind == BuildingKind.DroneSender) return CourierRules.Carries(freight.Program, building.Config, material);
+            if (StorageRules.IsStore(building.Kind)) return StorageRules.Takes(building, freight.Program, material);
             return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight.Program, building.Config, material)
                 : BufferRules.Takes(freight.Program, material);
         }
@@ -78,23 +82,53 @@ namespace PlanetHarvest.Buildings
             BuildingKind.Merger => MergerRules.MaxInputs,
             BuildingKind.BallTank => PumpRules.TankInputs,
             BuildingKind.DroneSender => MergerRules.MaxInputs,
-            _ => 1
+            BuildingKind.Sorter => 1,
+            _ => Current is Building store ? Math.Max(1, StorageRules.Inputs(store.Kind, store.Level)) : 1
         };
+
+        /// <summary>False while the player closed the inlet of this chain (stores, #297).</summary>
+        public bool Open(int line) => !(Current is Building store) || !StorageRules.IsStore(store.Kind) || StorageRules.InletOn(store.Config, line);
+
+        /// <summary>The inlet of one chain: stores keep a priority and a limit for each.</summary>
+        public IBeamSink SinkFor(int line)
+        {
+            if (!inlets.TryGetValue(line, out var inlet)) inlets[line] = inlet = new Inlet(this, line);
+            return inlet;
+        }
+
+        private sealed class Inlet : IBeamSink
+        {
+            private readonly BuildingEndpoint endpoint;
+            private readonly int line;
+
+            public Inlet(BuildingEndpoint endpoint, int line)
+            {
+                this.endpoint = endpoint;
+                this.line = line;
+            }
+
+            public long Accept(HarvestInventory source, MaterialId material, long volume) => endpoint.Accept(line, source, material, volume);
+        }
 
         public long Room(MaterialId material)
         {
             var building = Current;
             if (building == null) return 0;
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water ? building.Content.FreeFor(MaterialId.Water) : 0;
-            // A full store or merger stops every material alike: nothing to hold back there.
+            if (StorageRules.IsStore(building.Kind)) return StorageRules.Room(building, material);
+            // A full merger stops every material alike: nothing to hold back there.
             return building.Kind == BuildingKind.Sorter ? SorterRules.Room(building.Content, material) : long.MaxValue;
         }
 
         /// <summary>Takes up to <paramref name="volume"/> of an arriving packet (partly when full); 0 while unavailable.</summary>
-        public long Accept(HarvestInventory source, MaterialId material, long volume)
+        public long Accept(HarvestInventory source, MaterialId material, long volume) => Accept(0, source, material, volume);
+
+        private long Accept(int line, HarvestInventory source, MaterialId material, long volume)
         {
             var building = Current;
             if (building == null || !Available || source == null || volume <= 0) return 0;
+            if (StorageRules.IsStore(building.Kind))
+                return StorageRules.Accept(building, freight.Program, line, source, material, volume, clock());
             if (building.Kind == BuildingKind.BallTank)
                 return material == MaterialId.Water ? source.TransferTo(building.Content, MaterialId.Water, volume) : 0;
             // A drone sender keeps room for the loads its drones bring back, or a returning drone could never land and the

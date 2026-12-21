@@ -1730,6 +1730,25 @@ namespace PlanetHarvest.Mining
             return ConfigureSorter(id, config, RiderId);
         }
 
+        /// <summary>New rules of a store (host and solo, #297); the ledger checks them.</summary>
+        public bool ConfigureStorage(int id, int[] config, int owner)
+        {
+            var store = Buildings ? Buildings.Ledger.Find(id) : null;
+            if (store == null || !PlanetHarvest.Buildings.StorageRules.IsStore(store.Kind) || !Buildings.Ledger.SetConfig(id, config))
+            {
+                NoticeTo(owner, "place.invalid");
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Local player: new rules of a store (a guest asks the host).</summary>
+        public bool ConfigureStorage(int id, int[] config)
+        {
+            if (Crew.IsGuest) { Crew.RequestBuildingConfig(id, config); return true; }
+            return ConfigureStorage(id, config, RiderId);
+        }
+
         /// <summary>New settings of a drone sender (host and solo, #240): receiver, materials, start rule, on/off.</summary>
         public bool ConfigureCourier(int id, int[] config, int owner)
         {
