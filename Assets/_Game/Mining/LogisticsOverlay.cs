@@ -87,12 +87,20 @@ namespace PlanetHarvest.Mining
         private int Choose(BeamNetwork beams, Vector3 eye)
         {
             int count = 0;
+            var stats = mining.LogisticsStatus;
+            int marked = mining.MarkedNetwork;
             var lines = beams.Lines;
             for (int i = 0; i < lines.Count; i++)
             {
                 if (lines[i].NodeCount == 0) continue;
                 float distance = (Anchor(beams, lines[i]) - eye).sqrMagnitude;
-                if (distance > ShowRange * ShowRange) continue;
+                if (marked >= 0)
+                {
+                    // A marked network (#304): its chains only, however far.
+                    int index = stats.IndexOf(lines[i].Id);
+                    if (index < 0 || stats.Networks[stats.NetworkOf(index)].Id != marked) continue;
+                }
+                else if (distance > ShowRange * ShowRange) continue;
                 if (count == MaxMarks && distance >= nearest[count - 1]) continue;
                 int at = count < MaxMarks ? count++ : count - 1;
                 while (at > 0 && nearest[at - 1] > distance)

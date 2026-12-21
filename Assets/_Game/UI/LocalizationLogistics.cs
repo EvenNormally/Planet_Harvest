@@ -304,6 +304,15 @@ namespace PlanetHarvest.UI
             ["logistics.hud"] = ("Logistikmodus  ·  {0} Ketten  ·  {1} Netze  ·  {2} Probleme", "Logistics mode  ·  {0} chains  ·  {1} networks  ·  {2} problems"),
             ["logistics.hudKeys"] = ("[P] Beenden   [Tab] Übersicht", "[P] Finish   [Tab] Overview"),
             ["logistics.open"] = ("Logistikübersicht", "Logistics overview"),
+            // Map, material path, marking, jam notice (#304).
+            ["logistics.map"] = ("Karte", "Map"),
+            ["logistics.list"] = ("Liste", "List"),
+            ["logistics.mapLegend"] = ("Norden oben · Dicke = Stufe · weißer Punkt = Knotenmast", "North up · thickness = tier · white dot = junction mast"),
+            ["logistics.filterAll"] = ("Materialweg: alle", "Material path: all"),
+            ["logistics.filter"] = ("Weg von: {0}", "Path of: {0}"),
+            ["logistics.noPath"] = ("In diesem Netz liegt oder fährt kein {0}.", "No {0} lies in or travels this network."),
+            ["logistics.mark"] = ("In der Welt markieren", "Mark in the world"),
+            ["logistics.jam"] = ("{0} steht: {1}", "{0} stopped: {1}"),
         };
     }
 }

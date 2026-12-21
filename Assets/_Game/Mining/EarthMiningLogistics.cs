@@ -26,6 +26,16 @@ namespace PlanetHarvest.Mining
         private float logisticsAt;
         private LogisticsOverlay logisticsOverlay;
         private string logisticsHost;
+        /// <summary>Seconds a marked network stays marked; between two jam notices; before a chain may report again.</summary>
+        public const float MarkSeconds = 60, JamNoticeGap = 8, JamNoticeRepeat = 120;
+        private readonly Dictionary<int, LineState> lastStates = new Dictionary<int, LineState>();
+        private readonly Dictionary<int, float> jamNoticed = new Dictionary<int, float>();
+        private float jamNoticeAt;
+        private bool statesKnown;
+
+        /// <summary>Network marked in the world (its id, the smallest chain id), -1 = none.</summary>
+        public int MarkedNetwork { get; private set; } = -1;
+        private float markUntil;
 
         /// <summary>States, networks, problems and totals of the last refresh.</summary>
         public LogisticsStats LogisticsStatus => logistics;
@@ -40,6 +50,32 @@ namespace PlanetHarvest.Mining
             logisticsAt = 0;
             if (Beams) Beams.ShowStates(on ? logistics : null);
             if (!on && logisticsOverlay) logisticsOverlay.Hide();
+            if (!on) MarkedNetwork = -1;
+        }
+
+        /// <summary>
+        /// "In der Welt markieren" (#304): closes the overview, switches the logistics mode on and gives every chain of the
+        /// network a mark, however far away, for <see cref="MarkSeconds"/>.
+        /// </summary>
+        public void MarkNetwork(int id)
+        {
+            SetLogisticsMode(true);
+            MarkedNetwork = id;
+            markUntil = Time.unscaledTime + MarkSeconds;
+            if (logisticsOverlay) logisticsOverlay.Touch();
+            if (Menu != FieldMenu.Closed) CloseMenu();
+        }
+
+        /// <summary>
+        /// The chain carries <paramref name="material"/> or delivers it: in its hopper or on its beams, or its port takes it
+        /// (#304, material path of the overview). Looks only at what the chain itself holds and where it ends.
+        /// </summary>
+        public bool ChainCarries(BeamLine line, MaterialId material)
+        {
+            if (line == null || material == MaterialId.None) return false;
+            var chain = line.Chain;
+            if (chain.Hopper.AmountOf(material) > 0 || chain.Lane.AmountOf(material) > 0) return true;
+            return line.Port > 0 && line.Into == null && Beams.PortMaterial(line.Port) == material;
         }
 
         /// <summary>Guest: the host's statistic text of the last update (<see cref="LogisticsStats.Format"/>).</summary>
@@ -64,6 +100,11 @@ namespace PlanetHarvest.Mining
         private void StepLogistics()
         {
             if (Time.unscaledTime >= logisticsAt) RefreshLogistics();
+            if (MarkedNetwork >= 0 && Time.unscaledTime >= markUntil)
+            {
+                MarkedNetwork = -1;
+                if (logisticsOverlay) logisticsOverlay.Touch();
+            }
             if (!LogisticsMode) return;
             if (Location != Station.CrewLocation.Planet) { SetLogisticsMode(false); return; }
             if (!logisticsOverlay) logisticsOverlay = LogisticsOverlay.Create(this);
@@ -134,7 +175,38 @@ namespace PlanetHarvest.Mining
             logistics.Totals.StoreFill = capacity > 0 ? (float)((double)stored / capacity) : 0;
             if (Crew != null && Crew.IsGuest && logisticsHost != null) logistics.Apply(logisticsHost);
             if (logisticsOverlay) logisticsOverlay.Touch();
+            NoticeJams();
         }
+
+        /// <summary>
+        /// Jam notice (#304): a chain that ran and now backs up or is interrupted says so once, at most every
+        /// <see cref="JamNoticeRepeat"/> seconds per chain and <see cref="JamNoticeGap"/> seconds overall. Only a change
+        /// counts, so loading a game with standing chains says nothing.
+        /// </summary>
+        private void NoticeJams()
+        {
+            float now = Time.unscaledTime;
+            for (int i = 0; i < logistics.Count; i++)
+            {
+                int id = logistics.Facts(i).Id;
+                var state = logistics.State(i);
+                bool had = lastStates.TryGetValue(id, out var before);
+                lastStates[id] = state;
+                if (!statesKnown || !had || (state != LineState.Backlog && state != LineState.Broken)) continue;
+                if (before != LineState.Normal && before != LineState.Busy && before != LineState.Water) continue;
+                if (now < jamNoticeAt || (jamNoticed.TryGetValue(id, out float last) && now - last < JamNoticeRepeat)) continue;
+                var line = Beams ? Beams.FindLine(id) : null;
+                if (line == null) continue;
+                jamNoticeAt = now + JamNoticeGap;
+                jamNoticed[id] = now;
+                LastJamNotice = UI.Localization.Format("logistics.jam", UI.DeviceLinks.LineName(this, line), UI.Localization.Text("logistics.state." + (int)state));
+                Notify(LastJamNotice);
+            }
+            statesKnown = true;
+        }
+
+        /// <summary>Text of the last jam notice (tests).</summary>
+        public string LastJamNotice { get; private set; }
 
         private void Join(ref int first, BeamLine line)
         {

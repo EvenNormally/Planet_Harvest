@@ -211,6 +211,20 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 Assert.AreNotEqual(before, hud.Logistics.ChosenNetwork);
             }
+            // The map draws the chosen network; the material path keeps only chains with that material.
+            GameDriver.Click(LogisticsScreen.MapButton);
+            yield return null;
+            Assert.IsTrue(hud.Logistics.ShowsMap);
+            Assert.Greater(hud.Logistics.Map.Segments, 0, "the chosen network is drawn");
+            yield return GameDriver.Evidence("logistikkarte", .2f);
+            GameDriver.Click(LogisticsScreen.MapButton);
+            GameDriver.Click(LogisticsScreen.FilterButton);
+            yield return null;
+            Assert.AreNotEqual(MaterialId.None, hud.Logistics.Filter);
+            for (int guard = 0; guard < 20 && hud.Logistics.Filter != MaterialId.None; guard++) GameDriver.Click(LogisticsScreen.FilterButton);
+            Assert.AreEqual(MaterialId.None, hud.Logistics.Filter, "the filter cycles back to all");
+            yield return null;
+
             // The world button switches the mode off; a chain row opens the chain's window.
             GameDriver.Click(LogisticsScreen.WorldButton);
             Assert.IsFalse(miner.LogisticsMode);
@@ -220,7 +234,39 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(FieldMenu.Building, miner.Menu, "the chain's window opens");
             miner.CloseMenu();
             Localization.Language = previous;
+
+            // Marking a network: the overview closes, the mode is on and only that network's chains carry marks.
+            miner.OpenMenu(FieldMenu.Logistics);
+            yield return null;
+            int marked = hud.Logistics.ChosenNetwork;
+            GameDriver.Click(LogisticsScreen.MarkButton);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
+            Assert.IsTrue(miner.LogisticsMode);
+            Assert.AreEqual(marked, miner.MarkedNetwork);
+            yield return new WaitForSeconds(.4f);
+            int inNetwork = 0;
+            for (int i = 0; i < stats.Count; i++) if (stats.Networks[stats.NetworkOf(i)].Id == marked) inNetwork++;
+            Assert.AreEqual(Mathf.Min(inNetwork, LogisticsOverlay.MaxMarks), overlay.Shown, "every chain of the marked network, however far");
+            miner.SetLogisticsMode(false);
+            Assert.AreEqual(-1, miner.MarkedNetwork);
+
+            // A running chain that starts to back up says so once.
+            TestWorldDriver.Run(backlog, "open");
+            yield return TestWorldDriver.Until(backlog, () => StatesOf(miner, LineState.Backlog) == 0, 40, "the backlog drains");
+            TestWorldDriver.Run(backlog, "close");
+            float until = Time.realtimeSinceStartup + 60;
+            while (string.IsNullOrEmpty(miner.LastJamNotice) && Time.realtimeSinceStartup < until) yield return null;
+            Assert.IsNotEmpty(miner.LastJamNotice, "the jam is reported");
+            StringAssert.Contains(Localization.Text("logistics.state." + (int)LineState.Backlog), miner.LastJamNotice);
             Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+
+        private static int StatesOf(EarthMining miner, LineState state)
+        {
+            miner.RefreshLogistics();
+            int count = 0;
+            for (int i = 0; i < miner.LogisticsStatus.Count; i++) if (miner.LogisticsStatus.State(i) == state) count++;
+            return count;
         }
 
         [UnityTest, Timeout(300000)]

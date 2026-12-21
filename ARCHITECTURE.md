@@ -845,6 +845,8 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Im Modus färbt `BeamNetwork.ShowStates` die Strahlen in `RefreshLook`, `Mining/LogisticsOverlay` setzt gepoolte Tafeln
   (kleine Welt-Canvases) an die nächsten Ketten. `UI/LogisticsScreen` ist `FieldMenu.Logistics` (20). Gäste bekommen Zustände,
   Raten und Summen des Hosts als Text (`CrewPacket.logisticsStats`, `LogisticsStats.Format/Apply`); nicht im Spielstand.
+  `UI/LogisticsMap` zeichnet ein Netz aus gepoolten Linien (Tangentialebene, Norden oben); `EarthMining.MarkNetwork` markiert ein
+  Netz in der Welt, `ChainCarries` ist der Materialweg, `NoticeJams` meldet Zustandswechsel zu Rückstau oder Unterbrechung (#304).
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
