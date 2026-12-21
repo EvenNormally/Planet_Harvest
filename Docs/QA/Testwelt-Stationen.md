@@ -130,9 +130,11 @@ braucht zwei Instanzen:
 
 1. **Planet Harvest → Koop-Testbuild erstellen** legt einen Development-Build mit der Testszene in `Builds/Testwelt` ab.
 2. Build mit `-ph-testwelt` starten, im Editor die Testszene starten.
-3. Eine Instanz hostet (Pausenmenü oder Station 91), die andere tritt bei. Beide brauchen dieselbe Testwelt.
+3. Eine Instanz hostet (Pausenmenü oder Station 91), die andere tritt bei. Beide brauchen dieselbe Testwelt. Ohne Menü geht es
+   mit `-harvestHost` bzw. `-harvestJoin 127.0.0.1` (Port über `-harvestPort`).
 4. Prüfen:
-   - Der Gast sieht alle Stationen, Schilder und Ampeln; Mengen zeigt er ohne Sollwert, weil nur der Host die Einspeisung kennt.
+   - Der Gast sieht alle Stationen, Schilder und Ampeln; Mengen und Durchsatz zeigt er ohne
+     Sollwert, Station 81 bleibt bei ihm gelb, weil nur der Host Einspeisung und Lieferungen zählt.
    - Beide bauen an Station 31 gleichzeitig ab: kein doppelter Abtrag, gleiche Oberfläche.
    - Jeder fährt ein Fahrzeug aus Station 21; dasselbe Fahrzeug nimmt nur einen Fahrer.
    - Beide bauen an Station 51 auf denselben Platz: nur einer bekommt ihn.

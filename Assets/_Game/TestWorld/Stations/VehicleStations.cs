@@ -271,6 +271,8 @@ namespace PlanetHarvest.TestWorld.Stations
 
         public StepStation() : base("24")
         {
+            // A guest never builds, but it measures.
+            Forget();
             foreach (var kind in Heavy)
             {
                 var driven = kind;
@@ -278,7 +280,9 @@ namespace PlanetHarvest.TestWorld.Stations
             }
         }
 
-        internal override void OnBuild()
+        internal override void OnBuild() => Forget();
+
+        private void Forget()
         {
             for (int v = 0; v < VehicleBay.Count; v++) for (int s = 0; s < TestWorldLayout.Steps.Length; s++) top[v, s] = -1;
         }

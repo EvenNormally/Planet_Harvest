@@ -37,7 +37,7 @@ namespace PlanetHarvest.TestWorld
         private readonly List<StationRow> rows = new List<StationRow>(16);
         public IReadOnlyList<StationRow> Rows => rows;
         public StationState State { get; private set; }
-        /// <summary>A guest does not know what the host conjured: volumes are shown without an expectation.</summary>
+        /// <summary>A guest knows neither what the host conjured nor its running throughput: both are shown without an expectation.</summary>
         internal bool Observer;
 
         public void Clear()
@@ -48,7 +48,7 @@ namespace PlanetHarvest.TestWorld
 
         private void Add(string key, MaterialId material, double expected, double actual, bool has, StationUnit unit, StationState state)
         {
-            if (Observer && has && unit == StationUnit.CubicMetres)
+            if (Observer && has && (unit == StationUnit.CubicMetres || unit == StationUnit.PerMinute))
             {
                 has = false;
                 state = StationState.Info;
