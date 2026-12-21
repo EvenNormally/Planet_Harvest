@@ -1075,6 +1075,11 @@ namespace PlanetHarvest.UI
                 argument = status.Material.Name();
                 return "chain.name";
             }
+            if (Logistics.BeamJunction.IsJunction(status.Endpoint))
+            {
+                argument = status.Endpoint - Logistics.BeamJunction.EndpointBase;
+                return "chain.nameJunction";
+            }
             if (status.Endpoint > 0)
             {
                 argument = status.Endpoint;

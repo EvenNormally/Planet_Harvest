@@ -433,6 +433,7 @@ namespace PlanetHarvest.UI
                 "[LMB]/[E] Place   [RMB]/[Esc] Done   [Q]/[R] Rotate   [PgUp]/[PgDn] Depth   [U] Filter   [G] Snap {0}"),
             // HUD chain line (plan 6.3): "Kette Stein · 120 m³/min · Engpass Mast 1 (Mk I) · Rückstau 136 m³"
             ["chain.name"] = ("Kette {0}", "Chain {0}"),
+            ["chain.nameJunction"] = ("Kette zu Knotenmast {0}", "Chain to junction mast {0}"),
             ["chain.nameEndpoint"] = ("Kette zu Ziel {0}", "Chain to target {0}"),
             ["chain.nameOpen"] = ("Kette im Bau", "Chain under construction"),
             ["chain.rate"] = ("{0:0} m³/min", "{0:0} m³/min"),

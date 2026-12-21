@@ -388,6 +388,12 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   (`WorkshopScreen`, `DepotScreen`, `SorterScreen`, `CourierScreen`, `TeleportPanel`, `LinksPanel`, `HelpPanel`); Zeilen der
   Verbindungen liefert `DeviceLinks`. Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
   `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, Texte `help.<id>`.
+- **Knotenmasten (#292):** `BeamJunction` (rein, `IBeamEndpoint`: Regel, Warteschleife, Nachfrage rückwärts über `Takes`/`Room`) und
+  `BeamNetworkJunctions` (partial `BeamNetwork`: `TryBranch`, `TryMerge`, `TryCut`, Rückbau, Umsetzen, Absinken, Spielstand, Modell).
+  Ein Knotenmast ist letzter Knoten der ankommenden und Knoten 0 der abgehenden Ketten (`BeamLine.Into`, `Branch`, `JunctionAt`);
+  Lage, Drehung und Stufe hält das Netz in allen gleich. Als Ziel hat er die Kennung `EndpointBase + Id`. Nach jeder
+  Topologieänderung `Rewired()` aufrufen. Abgehende Ketten rechnen vor ankommenden (`OrderLines`). Knoten 0 eines Abzweigs ist kein
+  Trichter: nie befüllen, nie als Quelle verknüpfen. `TotalMasts` zählt geteilte Masten einmal.
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,

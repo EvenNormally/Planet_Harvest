@@ -414,15 +414,7 @@ namespace PlanetHarvest.TestWorld
 
         // ------------------------------------------------------------------ texts for the log
 
-        public int MastCount
-        {
-            get
-            {
-                int masts = 0;
-                foreach (var line in kit.Beams.Lines) masts += line.MastCount;
-                return masts;
-            }
-        }
+        public int MastCount => kit.Beams.TotalMasts;
 
         public string Summary()
         {

@@ -1141,7 +1141,8 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select"). choice = chain id,
+        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select", "beam_branch", "beam_merge"
+        /// with the open chain's id as tier, "beam_rule" with the order of the junction as tier). choice = chain id,
         /// contact = (node, node count seen, tier); the host refuses stale requests (the chain changed meanwhile).
         /// </summary>
         public void RequestBeamNode(string kind, BeamLine line, int node, int tier = -1)
@@ -1956,7 +1957,7 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" ||
-                p.kind == "beam_move" || p.kind == "beam_insert")
+                p.kind == "beam_move" || p.kind == "beam_insert" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 HandleBeamIntent(m, p);
                 return;
@@ -2124,11 +2125,19 @@ namespace PlanetHarvest.Core
                 miner.SelectBeamLine(line, m.Seat);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove")
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 float distance = Vector3.Distance(miner.Planet.transform.TransformPoint(line.NodeLocal(node)), p.eye);
                 if (distance > NodeReach) { Notice(m, "place.reach"); return; }
                 if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, m.Seat);
+                else if (p.kind == "beam_branch") miner.BranchBeam(line, node, m.Seat);
+                else if (p.kind == "beam_rule") miner.SetJunction(line, node, p.contact.z, m.Pack, m.Seat);
+                else if (p.kind == "beam_merge")
+                {
+                    var open = miner.Beams.FindLine(p.contact.z);
+                    if (open == null) Notice(m, "place.gridChanged");
+                    else miner.MergeBeam(open, line, node, m.Seat);
+                }
                 else miner.RemoveBeamNode(line, node, m.Pack, m.Seat);
                 return;
             }

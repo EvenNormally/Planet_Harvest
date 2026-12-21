@@ -71,6 +71,9 @@ namespace PlanetHarvest.Mining
         public const float HoverStorey = 4;
         // Mast preview: port it would link to, why the nearest port in range is unusable, distance to the nearest port.
         private int statusPort, statusEndpoint;
+        /// <summary>Aimed mast of a standing chain: a branch starts there, or the open chain ends there (junction mast, #292).</summary>
+        private Logistics.BeamLine jointLine;
+        private int jointNode, jointPrice;
         private readonly System.Collections.Generic.List<Logistics.IBeamSource> feedPreview = new System.Collections.Generic.List<Logistics.IBeamSource>(8);
 
         /// <summary>Sources the previewed hopper would be linked to.</summary>
@@ -373,6 +376,7 @@ namespace PlanetHarvest.Mining
                 if (Active == BuildChoice.ElevatorBase) return Localization.Text("panel.displayOnly");
                 if (!HasTarget) return Localization.Text("place.noGround");
                 if (!Preview.Valid) return Localization.Format(Preview.Reason ?? "place.blocked", Preview.Argument);
+                if (jointLine != null) return Localization.Format(miner.Beams.HasHopper ? "build.mergeHere" : "build.branchHere", jointPrice);
                 if (IsRobot(Active)) return Localization.Text(takerNear ? "robot.takerNear" : "robot.takerNone");
                 if (Active == BuildChoice.Beam && moving == BuildMove.None && !miner.Beams.HasHopper)
                 {
@@ -431,6 +435,7 @@ namespace PlanetHarvest.Mining
                     hash = hash * 31 + ArgumentSignature(Preview.Argument);
                     hash = hash * 31 + statusPort;
                     hash = hash * 31 + statusEndpoint;
+                    hash = hash * 31 + (jointLine != null ? jointLine.Id * 64 + jointNode : 0);
                     for (int i = 0; i < feedPreview.Count; i++)
                         hash = hash * 31 + feedPreview[i].SourceId * 16 + feedPreview[i].Outlet * 2 + (int)feedPreview[i].Device;
                     hash = hash * 31 + (statusProblem != null ? statusProblem.GetHashCode() : 0);
@@ -778,6 +783,7 @@ namespace PlanetHarvest.Mining
             HasTarget = false;
             AimedPort = 0;
             statusPort = statusEndpoint = 0;
+            jointLine = null;
             feedPreview.Clear();
             statusProblem = null;
             statusDistance = float.MaxValue;
@@ -793,6 +799,7 @@ namespace PlanetHarvest.Mining
             bool hitSomething = Cast(view, mast ? PortAimReach : EarthMining.BuildReach, out var hit);
             int port = mast && hitSomething ? PortOf(hit.collider) : 0;
             if (port == 0 && hitSomething && hit.distance > EarthMining.BuildReach) hitSomething = false;
+            if (port == 0 && AimJoint(hitSomething ? hit.distance + .5f : EarthMining.BuildReach)) return;
             airTarget = !hitSomething && mast;
             if (!hitSomething && !airTarget) return;
             if (port > 0)
@@ -832,6 +839,33 @@ namespace PlanetHarvest.Mining
             Preview = Plan(target, Yaw, normal, view.position, EarthMining.BuildReach);
             EvaluatePortStatus();
             if (mast && Preview.Valid) miner.Beams.PreviewPort = statusPort;
+        }
+
+        /// <summary>
+        /// Hopper or mast card on a standing mast of another chain: with an open chain it ends there, without one a branch
+        /// starts there. The network's own rules give the reason when it does not work.
+        /// </summary>
+        private bool AimJoint(float reach)
+        {
+            var beams = miner.Beams;
+            if (Active != BuildChoice.Beam || moving != BuildMove.None || !miner.MastOnRay(reach, out var line, out int node)) return false;
+            // The chain being built is extended on the ground, never at its own masts.
+            if (beams.HasHopper && (line == beams.Active || line.From != null && line.From == beams.Active.From && node == 0)) return false;
+            string problem = beams.HasHopper ? beams.MergeProblem(beams.Active, line, node, out jointPrice, out object argument)
+                : beams.BranchProblem(line, node, out jointPrice, out argument);
+            jointLine = line;
+            jointNode = node;
+            var planet = miner.Planet.transform;
+            Vector3 foot = planet.TransformPoint(line.NodeLocal(node));
+            Target = foot;
+            TargetNormal = Planets.RadialGravity.Up(foot, planet.position);
+            HasTarget = true;
+            Preview = new PlacementResult
+            {
+                Valid = problem == null, Reason = problem, Argument = argument,
+                Pose = new Pose(foot, PlacementService.Frame(foot, planet.position, planet.forward, 0))
+            };
+            return true;
         }
 
         /// <summary>Grid building: the registry's preview (same rule as the host) at the aimed ground point.</summary>
@@ -992,7 +1026,7 @@ namespace PlanetHarvest.Mining
             Vector3 foot = shown.Pose.position;
             if (Active == BuildChoice.Beam)
             {
-                bool hopper = moving == BuildMove.Node ? movingNode == 0 : !miner.Beams.HasHopper;
+                bool hopper = moving == BuildMove.Node ? movingNode == 0 && !movingLine.Branch : !miner.Beams.HasHopper && jointLine == null;
                 bool hovers = HoverPreview;
                 ghost.Show(hopper ? (hovers ? Art.GameModel.HoverHopper : Art.GameModel.BeamHopper)
                     : hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, models);
@@ -1041,6 +1075,12 @@ namespace PlanetHarvest.Mining
             {
                 miner.Crew.RequestPlacement(airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
                 miner.Notify(Localization.Text("place.sentToHost"));
+                return;
+            }
+            if (jointLine != null)
+            {
+                if (miner.Beams.HasHopper) miner.MergeBeam(jointLine, jointNode);
+                else miner.BranchBeam(jointLine, jointNode);
                 return;
             }
             bool hopperBuilt = !miner.Beams.HasHopper;

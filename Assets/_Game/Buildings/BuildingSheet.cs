@@ -31,7 +31,7 @@ namespace PlanetHarvest.Buildings
     public enum SheetAction { None, Store, Take, Survey, Teleport, Fill, StartStop }
 
     /// <summary>The special part a building shows in the middle of its window.</summary>
-    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports }
+    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction }
 
     /// <summary>One status sentence: localization key with up to three arguments, its colour and the way out.</summary>
     public readonly struct SheetStatus

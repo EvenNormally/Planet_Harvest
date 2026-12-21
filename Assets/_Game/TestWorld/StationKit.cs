@@ -287,6 +287,45 @@ namespace PlanetHarvest.TestWorld
             return tier;
         }
 
+        /// <summary>
+        /// A second chain from mast <paramref name="node"/> of a standing one (junction mast, #292) over one mast at
+        /// <paramref name="via"/> into a building. Null and a note when the game refuses.
+        /// </summary>
+        public BeamLine Branch(string name, BeamLine from, int node, Vector3 via, int endpoint, int tier = BeamTiers.MkIII)
+        {
+            if (from == null || !Beams.TryBranch(from, node, Freight, out LastReason)) { Notes.Add($"{name}: kein Abzweig ({LastReason})"); return null; }
+            var line = Beams.Active;
+            int ownTier = Beams.BuildTier;
+            Beams.BuildTier = tier;
+            try
+            {
+                foreach (float shift in Shifts)
+                    if (BuildNode(via + Vector3.Cross(Up(via), Flat(via, Beams.LastFoot).normalized) * shift, 0)) break;
+                if (line.EndpointId == endpoint || Beams.TryConnectEndpoint(line, endpoint, out LastReason)) return line;
+                Notes.Add($"{name}: nicht verbunden ({LastReason})");
+                return null;
+            }
+            finally { Beams.BuildTier = ownTier; }
+        }
+
+        /// <summary>Takes a junction mast down with everything that leaves it; one arriving chain stays as an open one.</summary>
+        private bool RemoveJunction(JunctionMast junction, HarvestInventory bin)
+        {
+            foreach (var line in new List<BeamLine>(junction.LeavingLines))
+            {
+                if (line.Into != null && !Beams.TryCut(line, bin, out LastReason)) return false;
+                if (Beams.FindLine(line.Id) != line) continue;
+                // Its masts from the far end, then the empty branch itself.
+                for (int node = line.MastCount; node >= 0; node--)
+                    if (!Beams.TryRemoveNode(line, node, Freight, bin, out LastReason)) return false;
+            }
+            for (int i = junction.ArrivingLines.Count - 1; i > 0; i--)
+                if (!Beams.TryCut(junction.ArrivingLines[i], bin, out LastReason)) return false;
+            if (junction.ArrivingLines.Count == 0) return Beams.FindJunction(junction.Id) == null;
+            var last = junction.ArrivingLines[0];
+            return Beams.TryRemoveNode(last, last.MastCount, Freight, bin, out LastReason);
+        }
+
         public bool RemoveLine(BeamLine line, HarvestInventory bin)
         {
             for (int node = line.MastCount; node >= 0; node--)
@@ -314,6 +353,7 @@ namespace PlanetHarvest.TestWorld
                 audit.Count(line.Chain.Lane);
                 if (line.Port > 0) audit.Count(Beams.PortMaterial(line.Port), line.Chain.Delivered);
             }
+            foreach (var junction in Beams.Junctions) if (Inside(plots, junction.Local)) audit.Count(junction.Logic.Loop);
             var ledger = Buildings;
             for (int i = 0; i < ledger.Count; i++) if (Inside(plots, FootOf(ledger[i].Id))) audit.Count(ledger[i].Content);
             for (int i = 0; i < ledger.Couriers.Count; i++)
@@ -424,6 +464,9 @@ namespace PlanetHarvest.TestWorld
         {
             var bin = new HarvestInventory(BinCapacity);
             if (Miner.Excavations) Miner.Excavations.CompleteAll();
+            for (int i = Beams.Junctions.Count - 1; i >= 0; i--)
+                if (i < Beams.Junctions.Count && Inside(plots, Beams.Junctions[i].Local) && !RemoveJunction(Beams.Junctions[i], bin))
+                    Notes.Add("Knotenmast bleibt stehen: " + LastReason);
             for (int i = Beams.Lines.Count - 1; i >= 0; i--)
                 if (i < Beams.Lines.Count && Owns(plots, Beams.Lines[i])) RemoveLine(Beams.Lines[i], bin);
             foreach (var type in Fleets)

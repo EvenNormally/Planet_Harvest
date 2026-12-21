@@ -51,6 +51,8 @@ namespace PlanetHarvest.Logistics
         public const float FlowSeconds = 10;
         /// <summary>Steps a node still counts as running at its full amount after it last did.</summary>
         private const int LimitMemory = 3;
+        /// <summary>Loads after which a material that fills no whole packet is taken anyway.</summary>
+        private const int PatientLoads = 16;
         private const long NeverLimited = long.MinValue / 4;
 
         private readonly List<MaterialId> slots = new List<MaterialId>();
@@ -63,6 +65,10 @@ namespace PlanetHarvest.Logistics
         private readonly long[] flow;
         private readonly long baseHopper;
         private int flowIndex, flowFilled;
+        /// <summary>Material loaded from the hopper last (0 = none yet); not saved.</summary>
+        private int lastLoaded;
+        /// <summary>Loads each material has been waiting for in the hopper; not saved.</summary>
+        private readonly int[] waited = new int[HarvestInventory.MaterialSlots];
         private long flowSum, steps;
         private float timer;
 
@@ -179,6 +185,78 @@ namespace PlanetHarvest.Logistics
             ResizeLane();
             Revision++;
             return true;
+        }
+
+        /// <summary>
+        /// Splits the chain at mast <paramref name="node"/> (a branch grows there): the segments from that mast on move with
+        /// their packets into <paramref name="tail"/>, a fresh chain whose first node is the same mast. Nothing is spilled;
+        /// this chain now ends at the mast.
+        /// </summary>
+        public void SplitInto(int node, BeamChain tail)
+        {
+            if (node < 1 || node > Segments) throw new ArgumentOutOfRangeException(nameof(node));
+            if (tail == null || tail.Segments != 0 || tail.Hopper.Amount != 0 || tail.SlotsPerSegment != SlotsPerSegment)
+                throw new ArgumentException("Die neue Kette muss leer sein.", nameof(tail));
+            int start = node * SlotsPerSegment;
+            tail.Water = Water;
+            tail.TrySetTier(0, tiers[node]);
+            tail.links[0] = links[node];
+            for (int k = node + 1; k < tiers.Count; k++)
+            {
+                tail.InsertNodeEntry(k - node, tiers[k]);
+                tail.links[k - node] = links[k];
+            }
+            for (int i = start; i < slots.Count; i++)
+            {
+                tail.slots.Add(slots[i]);
+                tail.volumes.Add(volumes[i]);
+                tail.moved.Add(moved[i]);
+            }
+            tail.ResizeLane();
+            for (int i = start; i < slots.Count; i++)
+                if (volumes[i] > 0) Lane.TransferTo(tail.Lane, slots[i], volumes[i]);
+            slots.RemoveRange(start, slots.Count - start);
+            volumes.RemoveRange(start, volumes.Count - start);
+            moved.RemoveRange(start, moved.Count - start);
+            while (tiers.Count > node + 1) RemoveNodeEntry(tiers.Count - 1);
+            links[node] = true;
+            ResizeLane();
+            tail.timer = timer;
+            tail.Blocked = Blocked;
+            Blocked = false;
+            Revision++;
+            tail.Revision++;
+        }
+
+        /// <summary>
+        /// Joins a chain that starts at this chain's last mast (the reverse of <see cref="SplitInto"/>): its segments and
+        /// packets move here. Its hopper must be empty; <paramref name="tail"/> is empty afterwards.
+        /// </summary>
+        public void Append(BeamChain tail)
+        {
+            if (tail == null || tail == this || Segments == 0 || tail.SlotsPerSegment != SlotsPerSegment)
+                throw new ArgumentException("Diese Ketten passen nicht aneinander.", nameof(tail));
+            if (tail.Hopper.Amount != 0) throw new InvalidOperationException("Der Eingang der zweiten Kette muss leer sein.");
+            int at = Segments;
+            links[at] = tail.links[0];
+            for (int k = 1; k < tail.tiers.Count; k++)
+            {
+                InsertNodeEntry(at + k, tail.tiers[k]);
+                links[at + k] = tail.links[k];
+            }
+            slots.AddRange(tail.slots);
+            volumes.AddRange(tail.volumes);
+            moved.AddRange(tail.moved);
+            ResizeLane();
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                if (tail.Lane.AmountOf((MaterialId)m) > 0) tail.Lane.TransferTo(Lane, (MaterialId)m, tail.Lane.AmountOf((MaterialId)m));
+            Blocked = tail.Blocked;
+            tail.slots.Clear();
+            tail.volumes.Clear();
+            tail.moved.Clear();
+            while (tail.tiers.Count > 1) tail.RemoveNodeEntry(tail.tiers.Count - 1);
+            Revision++;
+            tail.Revision++;
         }
 
         /// <summary>Moves the whole hopper content into <paramref name="spill"/>; all or nothing.</summary>
@@ -314,24 +392,42 @@ namespace PlanetHarvest.Logistics
                 long cap = BeamTiers.StepVolume(tiers[0], Water);
                 if (volumes[0] == 0)
                 {
-                    for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                    var material = NextToLoad(cap);
+                    long loaded = material == MaterialId.None ? 0 : Hopper.TransferTo(Lane, material, Math.Min(Hopper.AmountOf(material), cap));
+                    if (loaded > 0)
                     {
-                        var material = (MaterialId)m;
-                        long available = Hopper.AmountOf(material);
-                        if (available <= 0) continue;
-                        long loaded = Hopper.TransferTo(Lane, material, Math.Min(available, cap));
-                        if (loaded <= 0) break;
+                        lastLoaded = (int)material;
+                        waited[lastLoaded] = 0;
                         slots[0] = material;
                         volumes[0] = loaded;
                         moved[0] = true;
                         if (loaded == cap) MarkLimited(0);
-                        break;
                     }
                 }
                 else if (volumes[0] < cap) volumes[0] += Hopper.TransferTo(Lane, slots[0], cap - volumes[0]);
             }
             RecordFlow(delivered);
             Revision++;
+        }
+
+        /// <summary>
+        /// Material the hopper loads next (#288, E12): the waiting materials take turns, those that fill a whole packet first,
+        /// so a thin stream does not waste the beam; after <see cref="PatientLoads"/> loads a small rest goes anyway.
+        /// </summary>
+        private MaterialId NextToLoad(long cap)
+        {
+            const int kinds = HarvestInventory.MaterialSlots - 1;
+            int patient = 0, full = 0, any = 0;
+            for (int i = 0; i < kinds; i++)
+            {
+                int m = 1 + (lastLoaded + i) % kinds;
+                long available = Hopper.AmountOf((MaterialId)m);
+                if (available <= 0) { waited[m] = 0; continue; }
+                if (++waited[m] > PatientLoads && (patient == 0 || waited[m] > waited[patient])) patient = m;
+                if (full == 0 && available >= cap) full = m;
+                if (any == 0) any = m;
+            }
+            return (MaterialId)(patient != 0 ? patient : full != 0 ? full : any);
         }
 
         private void MarkLimited(int node) => limited[node] = steps;

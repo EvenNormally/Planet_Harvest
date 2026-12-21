@@ -42,7 +42,7 @@ namespace PlanetHarvest.UI
         private readonly TextMeshProUGUI[] contentNames = new TextMeshProUGUI[ContentRows], contentValues = new TextMeshProUGUI[ContentRows];
         private readonly Button[] tabs = new Button[3];
         private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[3];
-        private readonly DevicePart[] specials = new DevicePart[6];
+        private readonly DevicePart[] specials = new DevicePart[7];
         private readonly CardFact[] facts = new CardFact[8];
         private readonly UpgradeFact[] steps = new UpgradeFact[6];
         private LinksPanel links;
@@ -101,6 +101,7 @@ namespace PlanetHarvest.UI
             specials[(int)SheetPart.Sorting] = new SorterScreen();
             specials[(int)SheetPart.Routes] = new CourierScreen();
             specials[(int)SheetPart.Teleports] = new TeleportPanel();
+            specials[(int)SheetPart.Junction] = new JunctionPart();
             links = new LinksPanel();
             help = new HelpPanel();
             foreach (var part in specials) part?.Initialize(mining, this, card, MiddleX, PartY, MiddleWidth, PartHeight);
@@ -219,7 +220,10 @@ namespace PlanetHarvest.UI
         }
 
         private SheetPart Special => shown.Kind == DeviceKind.Robot ? SheetPart.Robots
-            : shown.Kind == DeviceKind.Building ? BuildingSheet.Part(mining.Buildings.Ledger.Find(shown.Id).Kind) : SheetPart.None;
+            : shown.Kind == DeviceKind.Building ? BuildingSheet.Part(mining.Buildings.Ledger.Find(shown.Id).Kind)
+            : Junction != null ? SheetPart.Junction : SheetPart.None;
+
+        private JunctionMast Junction => shown.Kind == DeviceKind.Node && mining.Beams ? mining.Beams.JunctionOf(shown.Line, shown.Node) : null;
 
         private bool HasLinks => DeviceLinks.HasInlet(mining, shown) || DeviceLinks.HasOutlet(mining, shown);
 
@@ -254,7 +258,7 @@ namespace PlanetHarvest.UI
         // ------------------------------------------------------------------ actions
 
         private SheetAction MainAction => shown.Kind == DeviceKind.Building ? BuildingSheet.Main(mining.Buildings.Ledger.Find(shown.Id).Kind)
-            : shown.Kind == DeviceKind.Robot ? SheetAction.StartStop : shown.Node == 0 ? SheetAction.Fill : SheetAction.None;
+            : shown.Kind == DeviceKind.Robot ? SheetAction.StartStop : shown.Node == 0 && Junction == null ? SheetAction.Fill : SheetAction.None;
 
         private SheetAction SecondAction => shown.Kind == DeviceKind.Building ? BuildingSheet.Second(mining.Buildings.Ledger.Find(shown.Id).Kind)
             : shown.Kind == DeviceKind.Robot ? SheetAction.Take : SheetAction.None;
@@ -458,7 +462,7 @@ namespace PlanetHarvest.UI
 
         private HarvestInventory Content => shown.Kind == DeviceKind.Building ? mining.Buildings.Ledger.Find(shown.Id).Content
             : shown.Kind == DeviceKind.Robot ? mining.FleetOf(shown.Fleet).Robot(mining.RobotIndex(shown)).Hopper
-            : shown.Node == 0 ? shown.Line.Chain.Hopper : null;
+            : Junction != null ? Junction.Logic.Loop : shown.Node == 0 ? shown.Line.Chain.Hopper : null;
 
         private int LevelIndex => shown.Kind == DeviceKind.Building ? mining.Buildings.Ledger.Find(shown.Id).Level
             : shown.Kind == DeviceKind.Node ? shown.Line.Tier(shown.Node) : 0;
@@ -539,7 +543,7 @@ namespace PlanetHarvest.UI
             }
             else if (shown.Kind == DeviceKind.Node && !maxed)
             {
-                price = BeamTiers.UpgradePrice(mining.Beams.Settings, shown.Node == 0, at, at + 1);
+                price = mining.Beams.UpgradePrice(shown.Line, shown.Node, at + 1);
                 if (at + 1 > mining.Beams.License) { problem = "beam.licenseNeeded"; argument = BeamTiers.Numeral(at + 1); }
                 else if (freight.Credits < price) { problem = "place.credits"; argument = price; }
             }

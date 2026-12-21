@@ -1599,22 +1599,12 @@ namespace PlanetHarvest.Mining
 
         /// <summary>
         /// What removing node <paramref name="node"/> of a chain spills (reused buffer): the hopper for node 0, else the
-        /// packets of the segment the mast sends (the last mast: the segment it receives), like BeamChain.TryRemoveNode.
+        /// packets of the segment the mast sends (the last mast: the segment it receives), a junction mast also its loop.
         /// </summary>
         private long[] LoadOf(BeamLine line, int node)
         {
-            var chain = line.Chain;
-            if (node == 0) return LoadOf(chain.Hopper);
             System.Array.Clear(load, 0, load.Length);
-            int masts = chain.Segments;
-            if (node < 1 || node > masts) return load;
-            int segment = node < masts ? node : masts - 1;
-            int start = segment * chain.SlotsPerSegment;
-            for (int i = start; i < start + chain.SlotsPerSegment && i < chain.SlotCount; i++)
-            {
-                var material = chain.Slot(i);
-                if (material != MaterialId.None && (int)material < load.Length) load[(int)material] += chain.SlotVolume(i);
-            }
+            Beams.AddLoadOf(line, node, load);
             return load;
         }
 
@@ -2128,6 +2118,77 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest) { Crew.RequestBeamNode("beam_upgrade", line, node, tier); return true; }
             return UpgradeBeamNode(line, node, tier, RiderId);
         }
+
+        /// <summary>Starts a branch at a mast (host and solo): the next mast extends it.</summary>
+        public bool BranchBeam(BeamLine line, int node, int owner)
+        {
+            if (!Beams.TryBranch(line, node, Elevator.Freight, out string reason)) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, "beam.branched");
+            return true;
+        }
+
+        /// <summary>Local player: starts a branch at a mast (a guest asks the host).</summary>
+        public bool BranchBeam(BeamLine line, int node)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_branch", line, node); return true; }
+            return BranchBeam(line, node, RiderId);
+        }
+
+        /// <summary>Lets the chain under construction end at a mast of another chain (host and solo).</summary>
+        public bool MergeBeam(BeamLine open, BeamLine into, int node, int owner)
+        {
+            if (!Beams.TryMerge(open, into, node, Elevator.Freight, out string reason)) { SayTo(owner, reason); return false; }
+            NoticeTo(owner, "beam.merged");
+            return true;
+        }
+
+        /// <summary>Local player: ends the open chain at a mast (a guest asks the host and names the open chain it saw).</summary>
+        public bool MergeBeam(BeamLine into, int node)
+        {
+            var open = Beams.Active;
+            if (open == null) return false;
+            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_merge", into, node, open.Id); return true; }
+            return MergeBeam(open, into, node, RiderId);
+        }
+
+        /// <summary>Orders for a junction mast above the rule values: raise the leaving chain at index order − this.</summary>
+        public const int RaiseOutlet = 16;
+        /// <summary>From here on: take the leaving chain at index order − this off the junction it ends at.</summary>
+        public const int CutOutlet = 32;
+
+        /// <summary>Sets the rule of a junction mast, or raises one of its leaving chains (host and solo).</summary>
+        public bool SetJunction(BeamLine line, int node, int order, HarvestInventory pack, int owner)
+        {
+            var junction = Beams.JunctionOf(line, node);
+            if (order >= CutOutlet) return CutBeam(junction, order - CutOutlet, pack, owner);
+            bool done = order >= RaiseOutlet ? Beams.TryRaiseOutlet(junction, order - RaiseOutlet) : Beams.TrySetJunctionRule(junction, (JunctionRule)order);
+            if (!done) NoticeTo(owner, "place.gridChanged");
+            return done;
+        }
+
+        /// <summary>Local player: rule or order of a junction mast (a guest asks the host).</summary>
+        public bool SetJunction(BeamLine line, int node, int order)
+        {
+            if (Crew.IsGuest) { Crew.RequestBeamNode("beam_rule", line, node, order); return true; }
+            return SetJunction(line, node, order, Inventory, RiderId);
+        }
+
+        /// <summary>Takes a leaving chain off the junction it ends at; its last packets go into pack or capsule.</summary>
+        private bool CutBeam(JunctionMast junction, int index, HarvestInventory pack, int owner)
+        {
+            var line = junction != null && index < junction.LeavingLines.Count ? junction.LeavingLines[index] : null;
+            if (line?.Into == null) { NoticeTo(owner, "place.gridChanged"); return false; }
+            System.Array.Clear(load, 0, load.Length);
+            Beams.AddCutLoad(line, load);
+            removeReason = null;
+            var outcome = RemoveWithLoad(load, line.NodeLocal(line.MastCount), pack, into => Beams.TryCut(line, into, out removeReason),
+                out long toPack, out long toCapsule);
+            return ReportRemoval(outcome, owner, toPack, toCapsule, "beam.cut", "build.partRemovedLoad", removeReason);
+        }
+
+        /// <summary>The mast the local player aims at, within build reach (build mode: branch and merge).</summary>
+        public bool MastOnRay(float reach, out BeamLine line, out int node) =>
+            NodeOnRay(view.transform.position, view.transform.forward, reach, out line, out node) && (node > 0 || line.Branch);
 
         /// <summary>Moves a node free of charge (host and solo); <paramref name="viewer"/> is the eye for the reach test.</summary>
         public bool MoveBeamNode(BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
@@ -3112,7 +3173,7 @@ namespace PlanetHarvest.Mining
                 return;
             }
             // A tractor mast under the crosshair: E opens the window of its chain; no allocation.
-            if (!aimsPlanet && hit.distance <= InteractReach && NodeOf(hit.collider, out var mastLine, out int mastNode) && mastNode > 0)
+            if (!aimsPlanet && hit.distance <= InteractReach && NodeOf(hit.collider, out var mastLine, out int mastNode) && (mastNode > 0 || mastLine.Branch))
             {
                 AimedMast = mastLine;
                 AimedMastNode = mastNode;

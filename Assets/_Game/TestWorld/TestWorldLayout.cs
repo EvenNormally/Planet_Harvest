@@ -78,6 +78,7 @@ namespace PlanetHarvest.TestWorld
             new TestPlot("44", TestZone.Logistics, 16, 54, 17),
             new TestPlot("45", TestZone.Logistics, 336, 54, 17),
             new TestPlot("46", TestZone.Logistics, 281, 46, 11),
+            new TestPlot("47", TestZone.Logistics, 250, 179, 13),
             new TestPlot("48", TestZone.Logistics, 137, 42, 10),
             new TestPlot("49", TestZone.Logistics, 149.5f, 59, 9.5f),
             new TestPlot("4A", TestZone.Logistics, 304, 50, 7),

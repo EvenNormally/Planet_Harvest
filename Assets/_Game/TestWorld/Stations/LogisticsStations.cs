@@ -374,6 +374,82 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
+    /// <summary>47: a junction mast hands one chain to two, evenly or by priority; both end in the same merger.</summary>
+    internal sealed class JunctionStation : ChainStation
+    {
+        /// <summary>Load, and how far an even split may be off: one step volume of the mast.</summary>
+        private const double Load = 24, Step = 4;
+
+        public JunctionStation() : base("47")
+        {
+            Scenario("even", () => Again(JunctionRule.Even));
+            Scenario("priority", () => Again(JunctionRule.Priority));
+        }
+
+        public override StationBudget Budget => new StationBudget().Beam(3, 3).Build(BuildingKind.Merger);
+
+        private JunctionMast Junction
+        {
+            get
+            {
+                foreach (var junction in Kit.Beams.Junctions) if (TestWorldLayout.Contains(Place, junction.Local)) return junction;
+                return null;
+            }
+        }
+
+        private double waiting;
+        private long first, second;
+
+        internal override void OnBuild()
+        {
+            int merger = Kit.Place(BuildingKind.Merger, Place, 0, -11);
+            if (merger <= 0) return;
+            var line = Kit.Chain("Zulauf und Abgang 1", At(0, 11), 0, merger, null, BeamTiers.MkII, false, At(0, 4), At(-6, -4));
+            Kit.Branch("Abgang 2", line, 1, At(6, -4), merger, BeamTiers.MkII);
+            Count(JunctionRule.Even);
+        }
+
+        /// <summary>The merger is emptied, the rule set and the load sent again.</summary>
+        private void Again(JunctionRule rule)
+        {
+            var merger = Find(BuildingKind.Merger);
+            if (merger == null || Junction == null) return;
+            World.Ledger.Discard(merger.Content);
+            merger.Content.Empty();
+            Rebase();
+            Count(rule);
+        }
+
+        private void Count(JunctionRule rule)
+        {
+            var junction = Junction;
+            waiting = Load;
+            if (junction == null || junction.LeavingLines.Count < 2) return;
+            Kit.Beams.TrySetJunctionRule(junction, rule);
+            first = junction.LeavingLines[0].Chain.Delivered;
+            second = junction.LeavingLines[1].Chain.Delivered;
+        }
+
+        internal override void OnTick(float seconds)
+        {
+            if (waiting > 0) waiting -= Metres(Feed(Line(0, 11, 3), MaterialId.CopperOre, waiting));
+        }
+
+        internal override void Collect(StationReport report)
+        {
+            var junction = Junction;
+            bool stands = junction != null && junction.ArrivingLines.Count == 1 && junction.LeavingLines.Count == 2;
+            report.Check("testworld.row.connected", stands);
+            if (!stands) return;
+            var leaving = junction.LeavingLines;
+            bool even = junction.Logic.Rule == JunctionRule.Even;
+            report.Reach("testworld.row.way1", even ? Load / 2 : Load, Metres(leaving[0].Chain.Delivered - first), tolerance: even ? Step : 1e-3);
+            if (even) report.Reach("testworld.row.way2", Load / 2, Metres(leaving[1].Chain.Delivered - second), tolerance: Step);
+            else report.Compare("testworld.row.way2", 0, Metres(leaving[1].Chain.Delivered - second));
+            Balance(report);
+        }
+    }
+
     /// <summary>48: a chain into a store nobody empties backs up to its hopper; opening the outlet lets it drain.</summary>
     internal sealed class BacklogStation : ChainStation
     {

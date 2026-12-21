@@ -32,6 +32,7 @@ namespace PlanetHarvest.TestWorld
             new SorterStation(),
             new ShareStation(),
             new MergerStation(),
+            new JunctionStation(),
             new BacklogStation(),
             new InterruptStation(),
             new CourierStation(),

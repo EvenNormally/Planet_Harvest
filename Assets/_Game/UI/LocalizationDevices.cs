@@ -26,6 +26,7 @@ namespace PlanetHarvest.UI
             ["device.tab.Sorting"] = ("Sortierregeln", "Sorting rules"),
             ["device.tab.Routes"] = ("Drohnenrouten", "Drone routes"),
             ["device.tab.Teleports"] = ("Ziele", "Destinations"),
+            ["device.tab.Junction"] = ("Weiche", "Junction"),
             ["device.tab.Links"] = ("Verbindungen", "Connections"),
             ["device.tab.Help"] = ("So geht's", "How it works"),
 

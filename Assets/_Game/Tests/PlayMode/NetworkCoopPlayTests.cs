@@ -83,5 +83,45 @@ namespace PlanetHarvest.Tests
             CollectionAssert.AreEqual(kept, beams.Lines, "the same objects");
             Assert.AreEqual(state.nextLine, beams.Capture().nextLine);
         }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator NetAGuestBranchesMergesAndSetsTheRule()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var miner = game.Miner;
+            var beams = miner.Beams;
+            var planet = miner.Planet.transform;
+            var trunk = NetworkPlayTests.LongestChain(beams);
+            beams.BuildTier = trunk.Tier(1);
+            Vector3 second = planet.TransformPoint(trunk.NodeLocal(2)), third = planet.TransformPoint(trunk.NodeLocal(3));
+            miner.Crew.Host(Port);
+            using (var guest = new GuestProbe(miner.Planet, "netz-probe"))
+            {
+                guest.Join(Port);
+                yield return Until(guest, () => guest.Ready, "the guest has the world");
+                void Send(string kind, BeamLine line, int node, int value)
+                {
+                    Vector3 foot = planet.TransformPoint(line.NodeLocal(node)), up = (foot - planet.position).normalized;
+                    guest.SendBeamNode(kind, line.Id, node, line.NodeCount, value, foot, up);
+                }
+
+                Send("beam_branch", trunk, 2, 0);
+                yield return Until(guest, () => trunk.Into != null, "the guest's branch starts");
+                var junction = beams.JunctionOf(trunk, trunk.MastCount);
+                NetworkPlayTests.MastBeside(miner, second, third);
+                var branch = beams.Active;
+                var tail = junction.LeavingLines.First(l => l != branch);
+                Send("beam_merge", tail, 1, branch.Id);
+                yield return Until(guest, () => branch.Into != null, "the guest's branch joins");
+                Send("beam_rule", trunk, trunk.MastCount, (int)JunctionRule.Overflow);
+                yield return Until(guest, () => junction.Logic.Rule == JunctionRule.Overflow, "the guest sets the rule");
+                Send("beam_rule", trunk, trunk.MastCount, 9);
+                yield return Until(guest, () => guest.Notice == "place.gridChanged", "a rule that does not exist is refused");
+                Assert.AreEqual(JunctionRule.Overflow, junction.Logic.Rule);
+            }
+            miner.Crew.StopSession();
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance());
+        }
     }
 }

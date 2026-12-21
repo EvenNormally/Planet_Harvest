@@ -68,6 +68,7 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | 44 | Sortierer | Vier Materialien hinein: Ausgang A Eisen, B Kupfer, C der Rest. In keinem Lager darf Fremdes liegen. | Mischung nachfüllen |
 | 45 | Verteiler, auch in Reihe | Sortierer im Modus Anteil: 1 zu 1, dahinter 1 zu 3. Erwartet sind 50, 12,5 und 37,5 Prozent. | Weitere 80 m³ verteilen · Kreis schließen (wird abgelehnt) |
 | 46 | Zusammenführer | Drei Ketten verschiedener Stufen in einen Zusammenführer und weiter zum Quarz-Port. Jeder Eingang wird bedient. | Alle Trichter nachfüllen |
+| 47 | Knotenmast | Ein Mast mit zwei Abgängen. Gleichmäßig: 12 und 12 m³. Vorrang: alles über den ersten Abgang. | Gleichmäßig verteilen · Vorrang für Abgang 1 |
 | 48 | Rückstau | Kein Abnehmer: Das Lager füllt sich, die Kette staut bis zum Trichter. Nach dem Öffnen läuft alles ohne Verlust ab. | Ausgang öffnen · Ausgang schließen |
 | 49 | Unterbrechung | Einen Mast herausnehmen und wieder einsetzen, dann das Ziel abreißen. Die Kette hält ihre Ladung und läuft von selbst weiter. | Mast herausnehmen · Mast wieder einsetzen · Ziel abreißen |
 | 4A | Drohnenkurier | Kurierdrohnen fliegen vom Sender zum Empfänger, von dort läuft eine Kette zum Kristall-Port. | Sender nachfüllen · Start nur mit voller Drohne · Start ab 5 m³ |

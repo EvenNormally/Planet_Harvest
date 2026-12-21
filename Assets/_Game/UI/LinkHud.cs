@@ -71,6 +71,7 @@ namespace PlanetHarvest.UI
                 var material = mining.Beams.PortMaterial(line.Port);
                 return Localization.Format("link.port", material != Mining.MaterialId.None ? material.Name() : line.Port.ToString());
             }
+            if (line.Into != null) return Localization.Text("beam.junction") + " " + line.Into.Id;
             if (line.EndpointId > 0 && mining.Buildings)
             {
                 var hint = mining.Buildings.Hint(line.EndpointId);

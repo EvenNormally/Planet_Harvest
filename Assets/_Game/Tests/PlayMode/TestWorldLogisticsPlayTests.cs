@@ -25,7 +25,7 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return TestWorldDriver.Load(game);
             // The stations run side by side: one wait covers them all.
-            string[] ids = { "41", "42", "43", "44", "45", "46", "48", "49", "4A", "4B" };
+            string[] ids = { "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B" };
             bool all = false;
             for (float end = Time.time + 70; Time.time < end && !all;)
             {
@@ -72,6 +72,12 @@ namespace PlanetHarvest.Tests
             TestWorldDriver.Run(backlog, "open");
             yield return TestWorldDriver.Until(backlog, () => backlog.Report.State == StationState.Ok, 60, "it drains completely");
 
+            // The junction mast sends everything over the first way.
+            TestStation junction = TestWorldDriver.Station("47");
+            TestWorldDriver.Run(junction, "priority");
+            yield return TestWorldDriver.Until(junction, () => TestWorldDriver.Row(junction, "way1").Expected > 20 && junction.Report.State == StationState.Ok, 40,
+                "priority for the first way");
+
             // One slow node limits a fast chain.
             TestWorldDriver.Run(tiers, "slowNode");
             yield return TestWorldDriver.Until(tiers, () => tiers.Report.State == StationState.Ok &&
@@ -88,6 +94,10 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(direct.Notes);
             Assert.AreEqual(buildings, game.Miner.Buildings.Ledger.Count);
             Assert.AreEqual(lines, game.Miner.Beams.Lines.Count);
+            Assert.IsTrue(director.Reset(TestWorldDriver.Station("47")));
+            Assert.IsEmpty(TestWorldDriver.Station("47").Notes);
+            Assert.AreEqual(lines, game.Miner.Beams.Lines.Count, "the junction station stands again");
+            Assert.AreEqual(1, game.Miner.Beams.Junctions.Count);
             Assert.IsTrue(director.Reset(broken));
             Assert.IsEmpty(broken.Notes);
             Assert.AreEqual(buildings + 1, game.Miner.Buildings.Ledger.Count, "the demolished merger stands again");
