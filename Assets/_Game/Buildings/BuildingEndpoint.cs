@@ -86,8 +86,14 @@ namespace PlanetHarvest.Buildings
             _ => Current is Building store ? Math.Max(1, StorageRules.Inputs(store.Kind, store.Level)) : 1
         };
 
-        /// <summary>False while the player closed the inlet of this chain (stores, #297).</summary>
-        public bool Open(int line) => !(Current is Building store) || !StorageRules.IsStore(store.Kind) || StorageRules.InletOn(store.Config, line);
+        /// <summary>False while the player closed the inlet of this chain (stores #297, mergers #299).</summary>
+        public bool Open(int line)
+        {
+            var building = Current;
+            if (building == null) return true;
+            return building.Kind == BuildingKind.Merger ? MergerRules.InletOn(building.Config, line)
+                : !StorageRules.IsStore(building.Kind) || StorageRules.InletOn(building.Config, line);
+        }
 
         /// <summary>The inlet of one chain: stores keep a priority and a limit for each.</summary>
         public IBeamSink SinkFor(int line)
@@ -129,6 +135,8 @@ namespace PlanetHarvest.Buildings
             if (building == null || !Available || source == null || volume <= 0) return 0;
             if (StorageRules.IsStore(building.Kind))
                 return StorageRules.Accept(building, freight.Program, line, source, material, volume, clock());
+            if (building.Kind == BuildingKind.Merger)
+                return MergerRules.Accept(building, freight.Program, line, source, material, volume, clock());
             if (building.Kind == BuildingKind.BallTank)
                 return material == MaterialId.Water ? source.TransferTo(building.Content, MaterialId.Water, volume) : 0;
             // A drone sender keeps room for the loads its drones bring back, or a returning drone could never land and the
@@ -142,9 +150,12 @@ namespace PlanetHarvest.Buildings
                 volume = Math.Min(volume, Math.Max(0, room));
                 if (volume <= 0) return 0;
             }
-            return building.Kind == BuildingKind.Sorter
-                ? SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume)
-                : BufferRules.Accept(building.Content, freight.Program, source, material, volume);
+            if (building.Kind != BuildingKind.Sorter) return BufferRules.Accept(building.Content, freight.Program, source, material, volume);
+            bool empty = building.Content.AmountOf(material) == 0;
+            long moved = SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume);
+            if (empty && moved > 0) building.Split.Arrived(material, clock());
+            building.Inflow.Count(Math.Max(1, line), moved, clock());
+            return moved;
         }
     }
 }

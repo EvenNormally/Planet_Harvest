@@ -79,6 +79,54 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(director.Drifts, string.Join("; ", director.Drifts));
         }
 
+        /// <summary>Stations 44 to 46: overflow past a closed store, priority instead of shares, a merger inlet closed and opened.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlSorterAndMergerRulesDistributeAsSet()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var director = TestWorldDriver.Director;
+            director.WatchBalance = true;
+            TestStation sorter = TestWorldDriver.Station("44"), share = TestWorldDriver.Station("45"), merger = TestWorldDriver.Station("46");
+            foreach (var station in new[] { sorter, share, merger })
+                yield return TestWorldDriver.Until(station, () => station.Report.State == StationState.Ok, 60, "as built");
+
+            TestWorldDriver.Run(sorter, "overflow");
+            TestWorldDriver.Run(share, "priority");
+            TestWorldDriver.Run(merger, "close");
+            yield return TestWorldDriver.Until(sorter, () => sorter.Report.State == StationState.Ok, 40, "the iron leaves over C");
+            yield return TestWorldDriver.Until(share, () => TestWorldDriver.Has(share, "first") && share.Report.State == StationState.Ok, 60, "nearly everything over A");
+            yield return TestWorldDriver.Until(merger, () => TestWorldDriver.Has(merger, "inletHolds"), 10, "the inlet is closed");
+            Assert.AreNotEqual(StationState.Ok, merger.Report.State, "its load is still missing at the port");
+
+            // The windows of both with real chains behind them: every row readable in both languages.
+            var problems = new System.Collections.Generic.List<string>();
+            var ledger = game.Miner.Buildings.Ledger;
+            for (int i = 0, seen = 0; i < ledger.Count; i++)
+            {
+                var building = ledger[i];
+                bool shown = building.Kind == BuildingKind.Merger ? game.Miner.Beams.LinesAtEndpoint(building.Id) == 3
+                    : building.Kind == BuildingKind.Sorter && SorterRules.Mode(building.Config, 0) == SorterMode.Priority;
+                if (!shown) continue;
+                var before = building.Config;
+                if (building.Kind == BuildingKind.Merger) Assert.IsTrue(game.Miner.Buildings.Ledger.SetConfig(building.Id, MergerRules.WithMode(before, MergerMode.Priority)));
+                yield return BuildingWindowPlayTests.LookAt(game, DeviceTarget.Building(building.Id), building.Kind + "_Regeln" + seen++, problems);
+                if (building.Kind == BuildingKind.Merger) Assert.IsTrue(game.Miner.Buildings.Ledger.SetConfig(building.Id, before));
+            }
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+
+            TestWorldDriver.Run(sorter, "filter");
+            TestWorldDriver.Run(share, "share");
+            TestWorldDriver.Run(merger, "open");
+            foreach (var station in new[] { sorter, share, merger })
+            {
+                yield return TestWorldDriver.Until(station, () => station.Report.State == StationState.Ok, 60, "back to normal");
+                Assert.IsEmpty(station.Notes);
+            }
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator TwlBacklogBreakLoopAndMixingBehaveAndResetRestoresAStation()
         {

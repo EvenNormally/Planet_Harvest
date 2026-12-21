@@ -22,7 +22,8 @@ namespace PlanetHarvest.UI
         private const int Rows = HarvestInventory.MaterialSlots - 1, Ports = StorageRules.MaxPorts;
         private const float ListY = 38, HeadHeight = 22;
 
-        private sealed class Stepper
+        /// <summary>A value between − and + (also used by the sorter and merger rules).</summary>
+        internal sealed class Stepper
         {
             public GameObject Root;
             public TextMeshProUGUI Value;
@@ -106,7 +107,7 @@ namespace PlanetHarvest.UI
             return page;
         }
 
-        private static Stepper MakeStepper(RectTransform parent, string name, float x, float h, System.Action<int> step)
+        internal static Stepper MakeStepper(RectTransform parent, string name, float x, float h, System.Action<int> step)
         {
             var box = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             box.SetParent(parent, false);
@@ -280,7 +281,7 @@ namespace PlanetHarvest.UI
                 int chains = mining.Beams ? mining.Beams.LinkCount(new BeamLinkRef(BeamDevice.Building, store.Id, o)) : 0;
                 var mode = StorageRules.Mode(config, o);
                 row.Title.text = Localization.Format("sorter.outlet", (char)('A' + o));
-                row.State.text = chains > 0 ? Localization.Format("sorter.chains", chains) : Localization.Text("sorter.noChain");
+                row.State.text = chains > 0 ? Measured(store.Outflow.Rate(o + 1, Time.time)) : Localization.Text("sorter.noChain");
                 row.ModeLabel.text = Localization.Text("storage.mode." + (int)mode);
                 ScreenKit.SetActive(row.Mode, row.ModeLabel, mode != OutletMode.Off);
                 row.PriorityLabel.text = Localization.Format("storage.priority", StorageRules.OutletPriority(config, o));
@@ -299,7 +300,7 @@ namespace PlanetHarvest.UI
                 bool on = StorageRules.InletOn(config, line);
                 Show(row.Box, true);
                 row.Title.text = DeviceLinks.LineName(mining, lines[l]);
-                row.State.text = Localization.Text(on ? "storage.inlet.on" : "storage.inlet.off");
+                row.State.text = on ? Measured(store.Inflow.Rate(line, Time.time)) : Localization.Text("storage.inlet.off");
                 row.ModeLabel.text = Localization.Text(on ? "storage.on" : "storage.off");
                 ScreenKit.SetActive(row.Mode, row.ModeLabel, on);
                 row.PriorityLabel.text = Localization.Format("storage.priority", StorageRules.InletPriority(config, line));
@@ -314,9 +315,15 @@ namespace PlanetHarvest.UI
             noInlet.text = Localization.Text("storage.noInlet");
         }
 
-        private static string RateText(int rate) => rate == 0 ? Localization.Text("storage.noLimit") : Localization.Format("storage.rate", rate);
+        internal static string RateText(int rate) => rate == 0 ? Localization.Text("storage.noLimit") : Localization.Format("storage.rate", rate);
 
-        private static void Show(RectTransform box, bool visible)
+        /// <summary>Measured rate of a port; a guest does not measure.</summary>
+        internal static string Measured(EarthMining mining, float rate) =>
+            mining.Crew.IsGuest ? Localization.Text("storage.linked") : Localization.Format("storage.measured", Mathf.RoundToInt(rate));
+
+        private string Measured(float rate) => Measured(mining, rate);
+
+        internal static void Show(RectTransform box, bool visible)
         {
             if (box.gameObject.activeSelf != visible) box.gameObject.SetActive(visible);
         }

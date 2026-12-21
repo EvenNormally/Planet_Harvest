@@ -1021,7 +1021,7 @@ namespace PlanetHarvest.Buildings
                     bool fresh = source == null;
                     if (fresh)
                     {
-                        source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock);
+                        source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock, wanted ??= material => Wallet.NeededForContract(material) > 0);
                         sources.Add(source);
                     }
                     source.OutletPosition = PointOrTop(view, OutletPoint(view, outlet));
@@ -1074,6 +1074,7 @@ namespace PlanetHarvest.Buildings
             : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : outlet == 3 ? view.Points.PortOutD : view.Points.PortOut;
 
         private static readonly Func<float> clock = () => Time.time;
+        private Func<MaterialId, bool> wanted;
 
         private void SyncSurveys()
         {

@@ -362,7 +362,7 @@ namespace PlanetHarvest.UI
             ["building.suctiontower.purpose"] = ("Großpumpe mit langem Saugrohr für tiefes Wasser", "Large pump with a long suction pipe for deep water"),
             ["building.balltank.purpose"] = ("Speichert Wasser zwischen Wasserstrahlen", "Stores water between water beams"),
             ["building.sweeper.purpose"] = ("Räumt breite, flache Felder ab", "Clears wide, shallow fields"),
-            ["building.sorter.purpose"] = ("Teilt eine Kette auf drei Ausgänge: Filter, Anteile, Rest", "Splits a chain into three outlets: filter, shares, rest"),
+            ["building.sorter.purpose"] = ("Teilt eine Kette auf drei Ausgänge: Filter, Anteil, Vorrang, Überlauf", "Splits a chain into three outlets: filter, share, priority, overflow"),
             ["building.giant.purpose"] = ("Gräbt große Abraumvolumen", "Digs large volumes of overburden"),
             ["building.hangar.purpose"] = ("Drohnen räumen schwebende Reste ab", "Drones clear floating remnants"),
             ["building.elevatorBase.purpose"] = ("Liefert Material in den Orbit", "Delivers material to orbit"),

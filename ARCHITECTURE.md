@@ -830,9 +830,14 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Zusammenführer, Sortierer, Drohnensender, Kugeltanks). Gebäude: `Buildings/BuildingEndpoint`, `BufferSource`.
 - **Roboterkiste:** `Machines/RobotBox` (rein: Platz am Zonenrand, Versetzregel, Kennung je Roboter) und
   `RobotBoxSource`. Der Kisteninhalt ist der Robotertrichter, also keine neue Bilanzzeile; Roboter laden nur dort ab.
-- **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (`SorterConfig` als 9 Zahlen in
-  `BuildingSnapshot.config`: je Auslass Modus Aus/Filter/Anteil/Rest, Maske, Gewicht; Zuteilung nach Volumen-Defizit).
-  Fensterteil `UI/SorterScreen`, Absicht `building_sorter`.
+- **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (16 Zahlen in `BuildingSnapshot.config`:
+  je Auslass Modus, Maske, Gewicht; dann Höchstmenge und Blockadeverhalten je Auslass, „Auftragsmaterial zuerst“; 9 Zahlen
+  aus älteren Ständen hebt `SorterRules.Lift`). Wer darf, entscheidet `SorterSplit` (Laufzeit, nicht gespeichert): Defizit bei
+  Anteil, Vorrang nach Rang, Platz am Ziel, Überlauf erst, wenn niemand sonst fragt oder der Warteraum fast voll ist (#299).
+  Zusammenführer: 18 Zahlen, Eingänge nach fester Kettenkennung, Zuteilung in `InletSplit` nur bei Platzmangel.
+  Fensterteile `UI/SorterScreen` (Absicht `building_sorter`) und `UI/MergerPart` (Absicht `building_config`).
+- **Gemessene Raten (#300):** `PortFlow` zählt je Ein- und Ausgang in Sekundenfächern; `Rate` ist der Mittelwert der letzten
+  zehn vollen Sekunden (nur Host und Solo). `IBeamSource.Rate` speist die Stufenempfehlung der Streckenvorschau (`BeamTiers.TierFor`).
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.

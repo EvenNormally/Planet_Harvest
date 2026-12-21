@@ -43,7 +43,7 @@ namespace PlanetHarvest.Tests
             }
         }
 
-        private static IEnumerator LookAt(GameDriver game, DeviceTarget target, string name, List<string> problems)
+        internal static IEnumerator LookAt(GameDriver game, DeviceTarget target, string name, List<string> problems)
         {
             var miner = game.Miner;
             var hud = miner.GetComponent<EarthHud>();

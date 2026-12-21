@@ -103,10 +103,21 @@ namespace PlanetHarvest.Buildings
         public int Link { get; internal set; }
         /// <summary>Settings of sorters, drone senders and stores (<see cref="BuildingLedger.ValidConfig"/>, saved); null = the default.</summary>
         public int[] Config { get; internal set; }
-        /// <summary>Stores: runtime state of the inlets and outlets (limits per minute, priorities; not saved).</summary>
+        /// <summary>Runtime state of the inlets and outlets (limits per minute, priorities, measured rates; not saved).</summary>
         internal readonly PortFlow Inflow = new PortFlow(StorageRules.MaxPorts), Outflow = new PortFlow(StorageRules.MaxPorts);
+        private SorterSplit split;
+        private InletSplit inlets;
         /// <summary>Sorter: runtime share of its outlets (not saved).</summary>
-        public SorterSplit Split { get; } = new SorterSplit();
+        public SorterSplit Split => split ??= new SorterSplit();
+        /// <summary>Merger: runtime share of its inlets (not saved).</summary>
+        internal InletSplit Inlets => inlets ??= new InletSplit();
+
+        /// <summary>New rules: what the outlets or inlets handed out under the old ones no longer counts.</summary>
+        internal void ForgetSplit()
+        {
+            split = null;
+            inlets = null;
+        }
         /// <summary>Stands on a construction deck of its site (saved, version 19).</summary>
         public bool OnDeck { get; internal set; }
         /// <summary>Drone sender: time of the next interval start (runtime, not saved).</summary>
@@ -362,18 +373,23 @@ namespace PlanetHarvest.Buildings
             var building = Find(id);
             if (building == null || !ValidConfig(building.Kind, config)) return false;
             if (SameConfig(building.Kind, building.Config, config)) return true;
-            building.Config = (int[])config.Clone();
+            building.Config = Kept(building.Kind, config);
+            building.ForgetSplit();
             Revision++;
             return true;
         }
 
-        /// <summary>Settings a kind keeps: sorter rules (#238), drone sender settings (#240), storage rules (#297).</summary>
+        /// <summary>The copy a building keeps: sorter rules of older saves get today's length.</summary>
+        private static int[] Kept(BuildingKind kind, int[] config) => kind == BuildingKind.Sorter ? SorterRules.Lift(config) : (int[])config.Clone();
+
+        /// <summary>Settings a kind keeps: sorter (#238, #299) and merger rules (#299), drone sender settings (#240), storage rules (#297).</summary>
         public static bool ValidConfig(BuildingKind kind, int[] config) =>
-            kind == BuildingKind.Sorter ? SorterRules.Valid(config) : StorageRules.IsStore(kind) ? StorageRules.Valid(kind, config)
+            kind == BuildingKind.Sorter ? SorterRules.Valid(config) : kind == BuildingKind.Merger ? MergerRules.Valid(config) : StorageRules.IsStore(kind) ? StorageRules.Valid(kind, config)
                 : kind == BuildingKind.DroneSender && CourierRules.Valid(config);
 
         private static int[] ConfigOrDefault(BuildingKind kind, int[] config) =>
-            kind == BuildingKind.Sorter ? SorterRules.OrDefault(config) : kind == BuildingKind.DroneSender ? CourierRules.OrDefault(config)
+            kind == BuildingKind.Sorter ? SorterRules.OrDefault(config) : kind == BuildingKind.Merger ? MergerRules.OrDefault(config)
+                : kind == BuildingKind.DroneSender ? CourierRules.OrDefault(config)
                 : StorageRules.IsStore(kind) ? StorageRules.OrDefault(config) : Array.Empty<int>();
 
         private static bool SameConfig(BuildingKind kind, int[] a, int[] b)
@@ -528,7 +544,7 @@ namespace PlanetHarvest.Buildings
                         Address = saved.address, Foot = saved.foot, Foundation = saved.foundation, Level = saved.level,
                         Baseline = unchecked((ulong)saved.baseline), Flags = (BuildingFlags)saved.flags, Link = saved.link,
                         OnDeck = saved.onDeck, DeckLevel = saved.deckLevel,
-                        Config = ValidConfig(kind, saved.config) ? (int[])saved.config.Clone() : null
+                        Config = ValidConfig(kind, saved.config) ? Kept(kind, saved.config) : null
                     });
                     highest = Math.Max(highest, saved.id);
                 }

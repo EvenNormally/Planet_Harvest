@@ -156,6 +156,12 @@ namespace PlanetHarvest.Tests
                 guest.SendText("building_config", sorter.Id, BuildingConfigText.Format(rules), foot, up);
                 for (float end = Time.realtimeSinceStartup + 1; Time.realtimeSinceStartup < end;) { guest.Tick(); yield return null; }
                 Assert.AreSame(before, sorter.Config, "a sorter takes no storage rules");
+
+                // Merger rules travel the same way.
+                var merger = Of(BuildingKind.Merger);
+                var inlets = MergerRules.WithMode(null, MergerMode.Priority);
+                guest.SendText("building_config", merger.Id, BuildingConfigText.Format(inlets), foot, up);
+                yield return Until(guest, () => MergerRules.Mode(merger.Config) == MergerMode.Priority, "the guest's inlet rule arrives");
             }
             miner.Crew.StopSession();
         }

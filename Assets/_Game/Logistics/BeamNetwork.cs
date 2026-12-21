@@ -157,6 +157,8 @@ namespace PlanetHarvest.Logistics
         bool Stopped => false;
         /// <summary>Like <see cref="Holds"/> but only for display: never counts as a chain asking for material.</summary>
         bool Contains(MaterialId material) => Holds(material);
+        /// <summary>What the source brings (m³ per minute; 0 = unknown), for the preview of a route.</summary>
+        float Rate => 0;
     }
 
     /// <summary>Connections between buildings without a chain (courier routes), for the loop check of the links.</summary>

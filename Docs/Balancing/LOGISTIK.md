@@ -123,8 +123,8 @@ getrennt durch „/“. Alle Werte [Code].
 | Feld-Teleporter | 2 × 2 (4 × 4) | 20° / 1,8 m / 30 m | 500 | 4 | 1, ab Auftrag 10: 2 | – |
 | Roboterdepot | 3 × 3 (6 × 6) | 20° / 2 m / 4 m | 400 / 4 000 | 4 / 8 | 1 | Limits und Härte (Abschnitt 4) |
 | Pumpwerk | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 200 | 4 / 7 | 1 | Pumptakt 1,5 s → 1,0 / 0,6 s (40 → 60 / 100 m³/min) |
-| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 8 | ein Eingang, drei Auslässe mit Filter, Anteil oder Rest (#238); Warteraum 200 m³ je Material |
-| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 3 / 7 | 16 | vier Eingänge, ein Auslass (#238); 40 / 160 m³ |
+| Sortierer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 600 | 3 | 8 | ein Eingang, drei Auslässe mit Filter, Anteil, Vorrang, Nach Platz, Überlauf oder Rest (#238, #299), je Auslass eine Höchstmenge; Warteraum 200 m³ je Material |
+| Zusammenführer | 2 × 2 (4 × 4) | 22° / 1,6 m / 4 m | 300 / 1 800 | 3 / 7 | 16 | vier Eingänge, ein Auslass (#238), gleichmäßig, nach Vorrang oder Anteil (#299); 40 / 160 m³ |
 | Kugeltank | 2 × 2 (4 × 4) | 22° / 1,6 m / 6 m | 200 / 1 500 | 2 / 6 | – | nur Wasser, 500 / 2 500 m³ (#239) |
 | Drohnensender | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 500 / 6 000 / 18 000 | 5 / 8 / 11 | 6 | 80 / 240 / 480 m³ (#240) |
 | Drohnenempfänger | 3 × 3 (6 × 6) | 20° / 1,6 m / 8 m | 1 000 / 4 000 / 12 000 | 5 / 8 / 11 | 6 | 120 / 400 / 800 m³ (#240) |
@@ -270,7 +270,7 @@ Werte aus dem Code (`MergerRules`, `SorterRules`, `CourierRules`, `BuildingCatal
 | Kette | bis 8 Quellen, genau 1 Ziel | 8 reicht für einen Robotergürtel mit Lagern; ein Ziel hält Rückstau und Anzeige eindeutig. Vereinen nur per Zusammenführer, Aufteilen nur per Sortierer (Nutzerwunsch). |
 | Roboterkiste | Größe = bisheriger Robotertrichter, Reichweite zur Kette 12 m, höchstens 24 m neben der Zone | Kein neuer Speicher, also keine neue Bilanzzeile; 12 m wie Pufferlager. |
 | Zusammenführer | 2 × 2 Zellen, Lager 40 / 160 m³, 300 / 1 800 Credits, ab Auftrag 3 / 7, Limit 12, bis 4 Eingänge | Kleiner Puffer: er soll vereinen, nicht lagern. 4 Eingänge = eine Seite je Richtung. |
-| Sortierer | 1 Eingang, 3 Auslässe A/B/C, Anteile in 2-m³-Schritten, Wartemenge 200 m³ | Drei Auslässe decken „Filter / Rest / Überlauf“ und 50/50-Teilungen ab; ein Auslass, der 1,5 s nicht fragt, zählt nicht mit, damit ein voller Ausgang nicht alles stoppt. |
+| Sortierer | 1 Eingang, 3 Auslässe A/B/C, Anteile in 2-m³-Schritten, Wartemenge 200 m³ | Drei Auslässe decken „Filter / Rest / Überlauf“ und 50/50-Teilungen ab; ein Auslass, der 1,5 s nicht fragt, zählt nicht mit, damit ein voller Ausgang nicht alles stoppt (Voreinstellung, umstellbar auf „andere warten“, #299). |
 | Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Bei 22 m/s und 2 s Andocken braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
 | Drohnenempfänger | 3 × 3 Zellen, Lager 120 / 400 / 800 m³, 1 000 / 4 000 / 12 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Größer als der Sender, damit Ankünfte bei kurzem Rückstau der abgehenden Kette nicht warten. |
 | Wasserstrahl | Stufen, Preise und Lizenz der Traktorstrahlen; Pumpe/Tank → Saugmast 12 m, Schwimmpumpe 64 m | Keine zweite Lizenzleiter; 64 m wie die frühere Schwimmpumpen-Übergabe. |

@@ -329,13 +329,57 @@ namespace PlanetHarvest.Buildings
             public float FilledAt;
         }
 
+        /// <summary>Whole seconds the measured rate looks back.</summary>
+        public const int MeterSeconds = 10;
+
         private readonly Port[] ports;
         private readonly float[] shortAt;
+        // Meter: one volume per port and second, with the second it belongs to.
+        private readonly long[] volumes;
+        private readonly int[] seconds;
 
         public PortFlow(int capacity)
         {
             ports = new Port[capacity];
             shortAt = new float[capacity * HarvestInventory.MaterialSlots];
+            volumes = new long[capacity * (MeterSeconds + 1)];
+            seconds = new int[capacity * (MeterSeconds + 1)];
+        }
+
+        /// <summary>Counts a volume that went through the port.</summary>
+        public void Count(int id, long moved, float now)
+        {
+            if (moved <= 0) return;
+            int second = (int)now + 1, slot = IndexOf(id, now) * (MeterSeconds + 1) + second % (MeterSeconds + 1);
+            if (seconds[slot] != second) { seconds[slot] = second; volumes[slot] = 0; }
+            volumes[slot] += moved;
+        }
+
+        /// <summary>Measured volume of the port over the last ten whole seconds (m³ per minute).</summary>
+        public float Rate(int id, float now)
+        {
+            for (int i = 0; i < ports.Length; i++) if (ports[i].Id == id && id != 0) return RateAt(i, now);
+            return 0;
+        }
+
+        /// <summary>Measured volume of all ports together.</summary>
+        public float TotalRate(float now)
+        {
+            float sum = 0;
+            for (int i = 0; i < ports.Length; i++) if (ports[i].Id != 0) sum += RateAt(i, now);
+            return sum;
+        }
+
+        private float RateAt(int port, float now)
+        {
+            long sum = 0;
+            int second = (int)now + 1;
+            for (int i = 0; i <= MeterSeconds; i++)
+            {
+                int slot = port * (MeterSeconds + 1) + i, age = second - seconds[slot];
+                if (age >= 1 && age <= MeterSeconds) sum += volumes[slot];
+            }
+            return (float)(sum / (double)HarvestInventory.CubicMetre * (60.0 / MeterSeconds));
         }
 
         private int IndexOf(int id, float now)
@@ -350,6 +394,8 @@ namespace PlanetHarvest.Buildings
             int at = free >= 0 ? free : oldest;
             ports[at] = new Port { Id = id, FilledAt = now, Tokens = -1, Priority = 1 };
             for (int m = 0; m < HarvestInventory.MaterialSlots; m++) shortAt[at * HarvestInventory.MaterialSlots + m] = float.NegativeInfinity;
+            for (int i = 0; i <= MeterSeconds; i++) seconds[at * (MeterSeconds + 1) + i] = 0;
+            Array.Clear(volumes, at * (MeterSeconds + 1), MeterSeconds + 1);
             return at;
         }
 
@@ -379,6 +425,7 @@ namespace PlanetHarvest.Buildings
         {
             int at = IndexOf(id, now);
             ports[at].Priority = priority;
+            Count(id, moved, now);
             if (ports[at].Tokens > 0) ports[at].Tokens = Math.Max(0, ports[at].Tokens - moved);
             if (wanted > 0) shortAt[at * HarvestInventory.MaterialSlots + (int)material] = moved < wanted ? now : float.NegativeInfinity;
         }

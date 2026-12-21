@@ -20,9 +20,13 @@ namespace PlanetHarvest.Buildings
         private readonly BuildingLedger ledger;
         private readonly FreightProgram program;
         private readonly Func<float> clock;
+        private readonly Func<MaterialId, bool> wanted;
 
-        public BufferSource(BuildingLedger ledger, int buildingId, FreightProgram program, int outlet = 0, Func<float> clock = null)
+        /// <param name="wanted">Whether the current contract still needs a material (sorter rule "contract first").</param>
+        public BufferSource(BuildingLedger ledger, int buildingId, FreightProgram program, int outlet = 0, Func<float> clock = null,
+            Func<MaterialId, bool> wanted = null)
         {
+            this.wanted = wanted;
             this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             this.program = program;
             if (buildingId <= 0) throw new ArgumentOutOfRangeException(nameof(buildingId));
@@ -71,7 +75,7 @@ namespace PlanetHarvest.Buildings
             var building = Current;
             if (building == null || building.Content.AmountOf(material) <= 0 || !BufferRules.Takes(program, material)) return false;
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Offers(building, Outlet, material) > 0;
-            return building.Kind != BuildingKind.Sorter || (SorterRules.Candidates(building.Config, material) & (1 << Outlet)) != 0;
+            return building.Kind != BuildingKind.Sorter || SorterRules.Serves(building.Config, Outlet, material);
         }
 
         public bool Holds(MaterialId material)
@@ -80,24 +84,82 @@ namespace PlanetHarvest.Buildings
             if (building == null || !BufferRules.Takes(program, material)) return false;
             // An empty store still counts who asked: a less important outlet waits for a hungry one.
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Holds(building, Outlet, material, clock());
-            if (building.Content.AmountOf(material) <= 0) return false;
-            if (building.Kind != BuildingKind.Sorter) return true;
+            long waiting = building.Content.AmountOf(material);
+            if (building.Kind != BuildingKind.Sorter) return waiting > 0;
+            if (!SorterRules.Serves(building.Config, Outlet, material)) return false;
             float now = clock();
-            building.Split.Ask(Outlet, material, now);
-            return building.Split.MayHandOut(building.Config, Outlet, material, now);
+            var split = building.Split;
+            split.Ask(Outlet, material, now);
+            if (waiting <= 0)
+            {
+                // Nothing there: an outlet with priority goes short, so the next load is its own.
+                split.Served(Outlet, material, 1, 0, now);
+                return false;
+            }
+            if (!split.MayHandOut(building.Config, Outlet, material, now, waiting)) return false;
+            if (!WaitsForContract(building, material, now) && building.Outflow.Allowance(Outlet + 1, SorterRules.Rate(building.Config, Outlet), now) > 0) return true;
+            split.HoldBack(Outlet, material, now);
+            return false;
         }
+
+        /// <summary>Material of the current contract waits and this outlet's chain takes it: everything else comes later.</summary>
+        private bool WaitsForContract(Building sorter, MaterialId material, float now)
+        {
+            if (wanted == null || !SorterRules.ContractFirst(sorter.Config) || wanted(material)) return false;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+            {
+                var other = (MaterialId)m;
+                if (other != material && sorter.Content.AmountOf(other) > 0 && sorter.Split.Asked(Outlet, other, now) && wanted(other) &&
+                    sorter.Split.MayHandOut(sorter.Config, Outlet, other, now, sorter.Content.AmountOf(other))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>What the building behind the source takes in at the moment (m³ per minute).</summary>
+        public float Rate => Current?.Inflow.TotalRate(clock()) ?? 0;
 
         public long Supply(HarvestInventory hopper, MaterialId material, long limit)
         {
             var building = Current;
             if (building == null || building.Paused || hopper == null) return 0;
             if (StorageRules.IsStore(building.Kind)) return StorageRules.Supply(building, Outlet, hopper, material, limit, clock());
-            if (building.Kind != BuildingKind.Sorter) return BufferRules.Supply(building.Content, hopper, material, limit);
-            if (!building.Split.MayHandOut(building.Config, Outlet, material, clock())) return 0;
-            long moved = BufferRules.Supply(building.Content, hopper, material, 
-                Math.Min(limit, SorterSplit.StepFor(hopper.Capacity, SorterRules.Alone(building.Config, Outlet, material))));
-            building.Split.Note(Outlet, moved, SorterRules.Weight(building.Config, Outlet));
+            float now = clock();
+            if (building.Kind != BuildingKind.Sorter)
+            {
+                long plain = BufferRules.Supply(building.Content, hopper, material, limit);
+                building.Outflow.Count(Outlet + 1, plain, now);
+                return plain;
+            }
+            var config = building.Config;
+            var split = building.Split;
+            split.SetRoom(Outlet, material, limit, now);
+            long waiting = building.Content.AmountOf(material);
+            if (!split.MayHandOut(config, Outlet, material, now, waiting, true)) return 0;
+            bool spill = (SorterRules.Candidates(config, material) & (1 << Outlet)) == 0;
+            // An overflow beside outlets that still take the material gets only what the waiting room cannot hold.
+            if (spill && TakenElsewhere(building, material, now)) limit = Math.Min(limit, waiting - SorterRules.SpillVolume);
+            limit = Math.Min(limit, waiting - split.Reserved(config, Outlet, material, now));
+            var mode = SorterRules.Mode(config, Outlet);
+            long allowance = building.Outflow.Allowance(Outlet + 1, SorterRules.Rate(config, Outlet), now);
+            long step = SorterSplit.StepFor(hopper.Capacity, SorterRules.Alone(config, Outlet, material) || mode == SorterMode.Priority || spill);
+            long asked = Math.Min(Math.Min(limit, step), hopper.FreeFor(material)), take = Math.Min(asked, allowance);
+            long moved = BufferRules.Supply(building.Content, hopper, material, take);
+            split.Served(Outlet, material, take, moved, now);
+            if (allowance < asked) split.HoldBack(Outlet, material, now);
+            // Only shares keep score: what an outlet took in order or as overflow is no debt of the others.
+            split.Note(Outlet, mode == SorterMode.Share ? moved : 0, SorterRules.Weight(config, Outlet), material, now,
+                allowance < asked && !SorterRules.Waits(config, Outlet));
+            if (moved > 0) split.Handed(Outlet);
+            building.Outflow.Note(Outlet + 1, 1, material, 0, moved, now);
             return moved;
+        }
+
+        private static bool TakenElsewhere(Building sorter, MaterialId material, float now)
+        {
+            int candidates = SorterRules.Candidates(sorter.Config, material);
+            for (int o = 0; o < SorterRules.Outlets; o++)
+                if ((candidates & (1 << o)) != 0 && sorter.Split.Asked(o, material, now)) return true;
+            return false;
         }
     }
 }

@@ -293,8 +293,13 @@ namespace PlanetHarvest.Mining
                 : routePlan.Endpoint > 0 && miner.Buildings && miner.Buildings.Hint(routePlan.Endpoint).Valid
                     ? Localization.Format("route.toTarget", Localization.Text(miner.Buildings.Hint(routePlan.Endpoint).NameKey))
                     : Localization.Text("route.toOpen");
-            return Localization.Format("route.summary", Mathf.RoundToInt(routePlan.Length), routePlan.Masts,
+            string text = Localization.Format("route.summary", Mathf.RoundToInt(routePlan.Length), routePlan.Masts,
                 Mathf.RoundToInt(BeamTiers.CubicMetresPerMinute(routePlan.Tier, beams.Settings.StepSeconds, routePlan.Water)), target);
+            float rate = routeOrder.HasSource ? beams.FindSource(routeOrder.source)?.Rate ?? 0 : 0;
+            if (rate < 1) return text;
+            text += "\n" + Localization.Format("route.source", Mathf.RoundToInt(rate));
+            int better = BeamTiers.TierFor(rate, beams.Settings.StepSeconds, routePlan.Water);
+            return better > routePlan.Tier ? text + " · " + Localization.Format("route.better", BeamTiers.Numeral(better)) : text;
         }
 
         private string PortName(int port)
