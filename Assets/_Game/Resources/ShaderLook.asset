@@ -16,24 +16,24 @@ MonoBehaviour:
     contours: 1
     contourColor: {r: 0.13, g: 0.07, b: 0.2, a: 1}
     contourOpacity: 0.85
-    contourWidth: 2
-    contourSensitivity: 4
-    contourMinStep: 0.25
+    contourWidth: 1.9
+    contourSensitivity: 3.8
+    contourMinStep: 0.53
     contourCrease: 50
     contourFadeStart: 70
     contourFadeEnd: 220
     dots: 1
     dotSpacing: 13
-    dotDiameter: 5.6
+    dotDiameter: 5.9
     dotAngle: 45
     dotSoftness: 0.7
     dotColor: {r: 0.36, g: 0.26, b: 0.48, a: 1}
-    dotOpacity: 0.62
-    dotThreshold: 0.14
-    dotCast: 1
-    dotForm: 0.8
+    dotOpacity: 0.53
+    dotThreshold: 0.66
+    dotCast: 0.47
+    dotForm: 1
     dotDensity: 1
-    dotContact: 0.4
+    dotContact: 0.55
     shadowTint: {r: 0.66, g: 0.66, b: 0.88, a: 1}
     shadowIntensity: 0.82
     shadowSoftness: 0.34

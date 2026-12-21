@@ -26,7 +26,7 @@ namespace PlanetHarvest.Art
     /// <summary>
     /// Every value of the stylised look in one plain object (no Unity objects, JSON-serialisable): terrain contours,
     /// dot raster, shadows, light, colour grade, ink lines on the industrial equipment and its worn metal. The field
-    /// initialisers are "Variante B", the factory look (ENTSCHEIDUNGEN #272–#278). The
+    /// initialisers are "Variante B", the factory look (ENTSCHEIDUNGEN #272–#280). The
     /// project default lives in <see cref="ShaderLookConfig"/>, the values a player tries out in a runtime copy
     /// (<see cref="ShaderLook"/>), the applied ones and own presets in <see cref="ShaderLookStore"/>.
     /// Lengths in pixels are meant at 1080 lines and scale with the resolution. Colours are sRGB.
@@ -38,11 +38,11 @@ namespace PlanetHarvest.Art
         public bool contours = true;
         public Color contourColor = new Color(.13f, .07f, .20f, 1);
         public float contourOpacity = .85f;
-        public float contourWidth = 2;
+        public float contourWidth = 1.9f;
         /// <summary>Depth step that counts as an edge, in percent of the distance to the surface.</summary>
-        public float contourSensitivity = 4;
+        public float contourSensitivity = 3.8f;
         /// <summary>Smallest depth step in metres that still draws a line (close to the eye).</summary>
-        public float contourMinStep = .25f;
+        public float contourMinStep = .53f;
         /// <summary>Angle in degrees between two ground facets from which their fold gets a line (90 = folds off).</summary>
         public float contourCrease = 50;
         public float contourFadeStart = 70;
@@ -52,18 +52,18 @@ namespace PlanetHarvest.Art
         public bool dots = true;
         /// <summary>Pitch of the coarse raster; with full density the finest raster has half of it.</summary>
         public float dotSpacing = 13;
-        public float dotDiameter = 5.6f;
+        public float dotDiameter = 5.9f;
         public float dotAngle = 45;
         public float dotSoftness = .7f;
         public Color dotColor = new Color(.36f, .26f, .48f, 1);
-        public float dotOpacity = .62f;
-        public float dotThreshold = .14f;
-        public float dotCast = 1;
-        public float dotForm = .8f;
+        public float dotOpacity = .53f;
+        public float dotThreshold = .66f;
+        public float dotCast = .47f;
+        public float dotForm = 1;
         /// <summary>0 = one raster with growing dots, 1 = darker shadow also brings more dots (three nested rasters).</summary>
         public float dotDensity = 1;
         /// <summary>Share of the contact shadows (ambient occlusion) in the darkness that drives the dots.</summary>
-        public float dotContact = .4f;
+        public float dotContact = .55f;
 
         // Shadows.
         public Color shadowTint = new Color(.66f, .66f, .88f, 1);
