@@ -1,5 +1,6 @@
 using System;
 using PlanetHarvest.Core;
+using PlanetHarvest.Planets;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -26,7 +27,7 @@ namespace PlanetHarvest.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, mode);
             SceneManager.SetActiveScene(scene);
 
-            new GameObject("Testgelände").AddComponent<TestGround>();
+            AssignWorld(new GameObject("Testgelände").AddComponent<TestGround>());
             var camera = new GameObject("Kamera").AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(.04f, .05f, .09f);
@@ -41,6 +42,35 @@ namespace PlanetHarvest.Editor
                 SceneManager.SetActiveScene(previous);
                 EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        /// <summary>Points the bootstrap of the existing scene at the baked test world and saves that scene only.</summary>
+        [MenuItem("Planet Harvest/Testwelt-Szene aktualisieren")]
+        public static void Refresh()
+        {
+            bool open = SceneManager.GetSceneByPath(ScenePath).isLoaded;
+            var scene = open ? SceneManager.GetSceneByPath(ScenePath) : EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                foreach (var root in scene.GetRootGameObjects())
+                    if (root.TryGetComponent<TestGround>(out var ground) && AssignWorld(ground))
+                        EditorSceneManager.MarkSceneDirty(scene);
+                if (scene.isDirty && !EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException("Could not save the test ground scene.");
+            }
+            finally
+            {
+                if (!open) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        private static bool AssignWorld(TestGround ground)
+        {
+            var world = AssetDatabase.LoadAssetAtPath<EarthPlanetSettings>(TestWorldBakeTool.SettingsPath);
+            if (!world) throw new InvalidOperationException("Bake the test world first (Planet Harvest/Welt/Testwelt backen).");
+            var so = new SerializedObject(ground);
+            so.FindProperty("world").objectReferenceValue = world;
+            return so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

@@ -1,4 +1,6 @@
 using PlanetHarvest.Mining;
+using PlanetHarvest.Planets;
+using PlanetHarvest.Voxel;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -24,6 +26,8 @@ namespace PlanetHarvest.Core
 
         [SerializeField, Tooltip("Lädt beim Start die Planetenszene (aus der Testgelände-Szene); Tests hängen sich an eine geladene an.")]
         private bool loadPlanet = true;
+        [SerializeField, Tooltip("Planet der Testwelt (TestWorld.asset); leer = der Planet der Spielszene.")]
+        private EarthPlanetSettings world;
 
         private EarthMining miner;
         private int frames;
@@ -41,6 +45,12 @@ namespace PlanetHarvest.Core
             Active = false;
             Current = null;
         }
+
+        /// <summary>
+        /// The next planet scene loads this planet instead of its own (null = its own again). The scene file itself is
+        /// never changed. Tests call it before they load the scene and with null when they are done.
+        /// </summary>
+        public static void UseWorld(EarthPlanetSettings settings) => VoxelPlanet.SettingsOverride = settings;
 
         /// <summary>
         /// Starts a test ground on an already loaded planet scene (tests): no scene load, the stations are built once
@@ -68,6 +78,7 @@ namespace PlanetHarvest.Core
         private void Start()
         {
             if (Current != this || !loadPlanet) return;
+            if (world) UseWorld(world);
             GameBoot.ShowTitle = false;
             SceneManager.LoadScene(GameBoot.PlanetScene);
         }
@@ -116,6 +127,7 @@ namespace PlanetHarvest.Core
             if (Current != this) return;
             Current = null;
             Active = false;
+            if (loadPlanet) UseWorld(null);
         }
     }
 }

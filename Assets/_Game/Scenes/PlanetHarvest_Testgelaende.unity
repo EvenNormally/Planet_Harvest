@@ -329,6 +329,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Core.TestGround
   loadPlanet: 1
+  world: {fileID: 11400000, guid: db5f332de3ffd409289a6395badd91d7, type: 2}
 --- !u!4 &1862298604
 Transform:
   m_ObjectHideFlags: 0
