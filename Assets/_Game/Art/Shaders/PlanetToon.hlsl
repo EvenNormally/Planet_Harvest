@@ -72,30 +72,54 @@ PlanetMaterial PlanetMatte(half3 albedo)
     return m;
 }
 
-// Distance in pixels to the nearest point of a square lattice of this pitch, shifted by a part of a cell.
+// Where the dot raster is fixed (ENTSCHEIDUNGEN #279): a position in metres and a normal in the same frame. Things
+// that stand still (terrain, grass) use the world; anything that moves (equipment, vehicles, the backpack) its own
+// object space scaled to metres, so the dots travel with it instead of sliding over it.
+struct PlanetDotAnchor
+{
+    float3 position;
+    half3 normal;
+};
+
+PlanetDotAnchor PlanetDotAnchorWorld(float3 positionWS, half3 normalWS)
+{
+    PlanetDotAnchor a;
+    a.position = positionWS; a.normal = normalWS;
+    return a;
+}
+
+// Scale of the object along its three axes; read in the vertex shader (instancing sets the matrix up there only).
+float3 PlanetObjectSize()
+{
+    float4x4 m = GetObjectToWorldMatrix();
+    return float3(length(m._m00_m10_m20), length(m._m01_m11_m21), length(m._m02_m12_m22));
+}
+
+PlanetDotAnchor PlanetDotAnchorObject(float3 positionOS, half3 normalOS, float3 size)
+{
+    PlanetDotAnchor a;
+    a.position = positionOS * size;
+    a.normal = normalize(normalOS / max(size, 1e-4));
+    return a;
+}
+
+// Distance to the nearest point of a square lattice of this pitch, shifted by a part of a cell (same unit as pitch).
 float PlanetLatticeDistance(float2 turned, float pitch, float2 shift)
 {
     float2 cell = frac(turned / pitch + shift) - 0.5;
     return length(cell) * pitch;
 }
 
-// Round halftone dots in screen space, size AND density following the depth of the shadow (ENTSCHEIDUNGEN #273).
-// Three nested square rasters turned by the raster angle (45 degrees gives the diagonally staggered rows of the
-// references): A has the coarse pitch, B sits in the centres of A (together: pitch / sqrt 2), C on the edge centres
-// (all three: pitch / 2). Light half shadow shows a few small dots of A, deeper shadow lets them grow and brings in B,
-// the deepest shadow C as well. Every raster starts at radius 0, so nothing pops. The radius is limited by the finest
-// pitch in use, so the dots stay round and apart. Screen space keeps them equally dense at every distance (no moire).
-half PlanetDots(float2 pixel, half darkness)
+// One octave of the raster at a fixed pitch in metres. Three nested square rasters: A has the pitch, B sits in the
+// centres of A (together: pitch / sqrt 2), C on the edge centres (all three: pitch / 2). Light half shadow shows a few
+// small dots of A, deeper shadow lets them grow and brings in B, the deepest shadow C as well. Every raster starts at
+// radius 0, so nothing pops. The radius grows with the pitch and is limited by the finest pitch in use, so the dots
+// stay round and apart.
+half PlanetDotsOctave(float2 turned, float pitch, float soft, half depth)
 {
-    half depth = saturate((darkness - _PH_DotsShade.x) / max(1 - _PH_DotsShade.x, 1e-3));
-    float2 turned = float2(dot(pixel, _PH_DotsAxis.xy), dot(pixel, float2(-_PH_DotsAxis.y, _PH_DotsAxis.x)));
-    // Authored at 1080 lines, drawn in pixels of this camera's target.
-    float scale = max(_ScaledScreenParams.y / 1080.0, 0.25);
-    float pitch = max(_PH_Dots.x * scale, 4.0);
     half density = _PH_DotsShade.w;
     float finest = density > 0.001 ? pitch * 0.5 : pitch;
-    float largest = min(_PH_Dots.y * scale, finest * 0.46);
-    float soft = max(_PH_Dots.z * max(scale, 1), 0.35);
+    float largest = min(pitch * _PH_Dots.y / max(_PH_Dots.x, 1e-3), finest * 0.46);
     // Onset of the second and third raster: later with less density (never at 0).
     half onsetB = lerp(1.2h, 0.28h, density), onsetC = lerp(1.6h, 0.56h, density);
     // Area grows linearly with the depth of each raster (radius by the square root), like a printed raster.
@@ -104,18 +128,74 @@ half PlanetDots(float2 pixel, half darkness)
     float rC = largest * sqrt(saturate((depth - onsetC) / max(1 - onsetC, 1e-3)));
     half spot = 1 - smoothstep(rA - soft, rA + soft, PlanetLatticeDistance(turned, pitch, float2(0, 0)));
     UNITY_BRANCH
-    if (rB > 0.01)
+    if (rB > soft * 0.05)
         spot = max(spot, 1 - smoothstep(rB - soft, rB + soft, PlanetLatticeDistance(turned, pitch, float2(0.5, 0.5))));
     UNITY_BRANCH
-    if (rC > 0.01)
+    if (rC > soft * 0.05)
     {
         float c = min(PlanetLatticeDistance(turned, pitch, float2(0.5, 0)), PlanetLatticeDistance(turned, pitch, float2(0, 0.5)));
         spot = max(spot, 1 - smoothstep(rC - soft, rC + soft, c));
     }
-    return spot * saturate(depth * 6) * _PH_Dots.w;
+    return spot;
 }
 
+// The raster on one projection plane, turned by the raster angle (45 degrees gives the diagonally staggered rows of the
+// references), cross-faded between the two power-of-two pitches around the wanted one.
+half PlanetDotsPlane(float2 plane, float pitchNear, half blend, float soft, half depth)
+{
+    float2 turned = float2(dot(plane, _PH_DotsAxis.xy), dot(plane, float2(-_PH_DotsAxis.y, _PH_DotsAxis.x)));
+    half spot = 0;
+    UNITY_BRANCH
+    if (blend < 0.999h)
+        spot += (1 - blend) * PlanetDotsOctave(turned, pitchNear, soft, depth);
+    UNITY_BRANCH
+    if (blend > 0.001h)
+        spot += blend * PlanetDotsOctave(turned, pitchNear * 2, soft, depth);
+    return spot;
+}
+
+// Round halftone dots fixed on the surface, size AND density following the depth of the shadow (ENTSCHEIDUNGEN #273,
+// #279). The raster is projected along the three axes of the anchor frame (the axis the surface faces most wins, a
+// short blend at the seams), so it stays put when the camera moves. Its pitch in metres is a power of two near the
+// pitch the look asks for on screen (pixels at 1080 lines) and cross-fades to the next one as the distance changes:
+// every coarse dot is also a dot of the finer raster, so the change of scale reads as dots fading in and out, and the
+// raster stays about equally dense on screen at every distance (no moire far away, no giant dots close up).
+half PlanetDots(PlanetDotAnchor anchor, float3 positionWS, half darkness)
+{
+    half depth = saturate((darkness - _PH_DotsShade.x) / max(1 - _PH_DotsShade.x, 1e-3));
+    // Metres per pixel at this point: the distance for a perspective camera, the fixed height for an orthographic one.
+    float4x4 projection = GetViewToHClipMatrix();
+    float span = unity_OrthoParams.w > 0.5 ? 1.0 : length(GetCameraPositionWS() - positionWS);
+    float metresPerPixel = span * 2.0 / (abs(projection._m11) * max(_ScaledScreenParams.y, 1.0));
+    float scale = max(_ScaledScreenParams.y / 1080.0, 0.25);
+    float wanted = max(_PH_Dots.x * scale, 4.0) * metresPerPixel;
+    float level = log2(max(wanted, 1e-5));
+    float pitchNear = exp2(floor(level));
+    half blend = smoothstep(0.2h, 0.8h, (half)frac(level));
+    float soft = max(_PH_Dots.z * max(scale, 1), 0.35) * metresPerPixel;
+
+    half3 weights = pow(abs(anchor.normal), 8.0h);
+    weights /= max(weights.x + weights.y + weights.z, 1e-4h);
+    float3 p = anchor.position;
+    half spot = 0;
+    UNITY_BRANCH
+    if (weights.x > 0.02h) spot += weights.x * PlanetDotsPlane(p.yz, pitchNear, blend, soft, depth);
+    UNITY_BRANCH
+    if (weights.y > 0.02h) spot += weights.y * PlanetDotsPlane(p.zx, pitchNear, blend, soft, depth);
+    UNITY_BRANCH
+    if (weights.z > 0.02h) spot += weights.z * PlanetDotsPlane(p.xy, pitchNear, blend, soft, depth);
+    return saturate(spot) * saturate(depth * 6) * _PH_Dots.w;
+}
+
+half3 PlanetToonLightAnchored(PlanetMaterial m, float3 positionWS, half3 normalWS, float4 positionCS, PlanetDotAnchor anchor);
+
+// Static surfaces: the dot raster is fixed in the world.
 half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, float4 positionCS)
+{
+    return PlanetToonLightAnchored(m, positionWS, normalWS, positionCS, PlanetDotAnchorWorld(positionWS, normalWS));
+}
+
+half3 PlanetToonLightAnchored(PlanetMaterial m, float3 positionWS, half3 normalWS, float4 positionCS, PlanetDotAnchor anchor)
 {
     bool look = _PH_Look.x > 0.5;
     half terminator = look ? _PH_Look.y : 0.34h;
@@ -169,7 +249,7 @@ half3 PlanetToonLightFull(PlanetMaterial m, float3 positionWS, half3 normalWS, f
         half inForm = ((1 - lit) * 0.6h + saturate(-ndl * 1.6h) * 0.4h) * _PH_DotsShade.z;
         half inContact = saturate((1 - occlusion) * 1.6h) * _PH_DotsAxis.z;
         half darkness = 1 - (1 - saturate(inCast)) * (1 - saturate(inForm)) * (1 - inContact);
-        half dots = PlanetDots(positionCS.xy, darkness) * m.raster;
+        half dots = PlanetDots(anchor, positionWS, darkness) * m.raster;
         color = lerp(color, color * _PH_DotColor.rgb, dots);
     }
     return color;

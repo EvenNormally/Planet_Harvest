@@ -38,6 +38,7 @@ Shader "Planet Harvest/Field Finish Worn"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma target 3.5
             #define PH_WORN 1
             #include "Assets/_Game/Art/Shaders/FieldFinish.hlsl"
             ENDHLSL

@@ -43,9 +43,12 @@ struct FieldOutput
     half fog : TEXCOORD3;
     float3 positionOS : TEXCOORD4;
     half2 surface : TEXCOORD5;   // class, edge
-#if defined(PH_WORN)
     half3 normalOS : TEXCOORD6;
+#if defined(PH_WORN)
     half2 wear : TEXCOORD7;      // x = paint left (0 bare metal), y = 1 when the colour went through the palette
+    float3 objectSize : TEXCOORD8;   // scale of the object, so the dot raster sits in object space in metres
+#else
+    float3 objectSize : TEXCOORD7;
 #endif
 };
 
@@ -63,8 +66,9 @@ FieldOutput FieldVert(FieldInput v)
     o.fog = ComputeFogFactor(o.pos.z);
     o.positionOS = v.p.xyz;
     o.surface = half2(v.uv1.x, v.uv1.y);
-#if defined(PH_WORN)
     o.normalOS = v.n;
+    o.objectSize = PlanetObjectSize();
+#if defined(PH_WORN)
     o.wear = half2(0, 0);
     int cls = FieldClass(v.uv1.x);
     // Metal and paint classes (and models without classes) take the palette; glass, crystal, rubber, wood keep theirs.
@@ -243,7 +247,8 @@ half4 FieldFrag(FieldOutput i) : SV_Target
             m.smoothness = lerp(0.16h, 0.45h, edge);
         }
     }
-    half3 lit = PlanetToonLightFull(m, i.positionWS, normalWS, i.pos);
+    // Equipment moves (tools in hand, vehicles, robots): the dot raster sits in its object space.
+    half3 lit = PlanetToonLightAnchored(m, i.positionWS, normalWS, i.pos, PlanetDotAnchorObject(i.positionOS, i.normalOS, i.objectSize));
     if (cls == 8)
     {
         // Foliage: light shining through from behind.

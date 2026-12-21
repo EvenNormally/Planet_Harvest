@@ -542,11 +542,14 @@ Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262
   und `PostEffects.Apply` rufen ihrerseits `Push` bzw. `ApplyLook`, damit die Werte Szenen-, Kamera- und Werkzeugwechsel
   überstehen. Die Station dünnt den Dunst über `PlanetAtmosphere.SetHazeThinning` aus, statt die Dichte direkt zu setzen.
 - **Punktraster:** in `PlanetToon.hlsl` (`PlanetDots`), also in jedem Shader, der `PlanetToonLightFull` nutzt (Gelände,
-  Modelle, Werkzeuge, Figuren, Gras). Drei verschachtelte, bildschirmfeste, um den Winkel gedrehte Raster (Abstand P,
-  P/√2, P/2): Mit der Dunkelheit kommen Stufe für Stufe weitere Punkte dazu, und jede wächst von Radius 0 (#272). Die
-  Dunkelheit legt Schlagschatten (Schattendämpfung des Hauptlichts), Formschatten (abgewandte Fläche, tiefer je weiter
-  abgewandt) und Kontaktschatten (SSAO) übereinander. Pixelmaße gelten bei 1080p und skalieren mit
-  `_ScaledScreenParams.y / 1080`.
+  Modelle, Werkzeuge, Figuren, Gras). Drei verschachtelte, um den Winkel gedrehte Raster (Abstand P, P/√2, P/2): Mit der
+  Dunkelheit kommen Stufe für Stufe weitere Punkte dazu, und jede wächst von Radius 0 (#272). Die Dunkelheit legt
+  Schlagschatten (Schattendämpfung des Hauptlichts), Formschatten (abgewandte Fläche, tiefer je weiter abgewandt) und
+  Kontaktschatten (SSAO) übereinander. Die Raster sitzen **fest auf der Fläche** (#279): `PlanetToonLightFull` verankert
+  sie im Weltraum (Gelände, Gras), `PlanetToonLightAnchored` mit `PlanetDotAnchorObject` im Objektraum in Metern (alles,
+  was sich bewegt: `FieldFinish`, Rucksack). Projektion entlang der drei Achsen dieses Raums; der Abstand in Metern ist
+  eine Zweierpotenz nahe dem eingestellten Bildabstand (Pixel bei 1080p) und blendet mit der Entfernung zur nächsten
+  über. Die Objektgröße kommt aus dem Vertex-Shader (`PlanetObjectSize`), weil Instancing die Matrix nur dort setzt.
   `PlanetMaterial.raster` nimmt Flächen aus: Pixelgesicht, Anzeigen, leuchtende Teile. Himmel, Wasser, Effekte und UI
   nutzen die Funktion nicht.
 - **Geländekonturen:** `EarthTerrain.shader` hat als einziger Shader den Pass `LightMode = PHTerrainMask`. Das

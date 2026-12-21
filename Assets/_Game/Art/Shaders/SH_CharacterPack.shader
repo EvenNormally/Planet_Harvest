@@ -61,11 +61,17 @@ Shader "Planet Harvest/Character Pack"
                 float3 positionWS : TEXCOORD2;
                 half3 normalWS : TEXCOORD3;
                 half fog : TEXCOORD4;
+                float3 positionOS : TEXCOORD5;   // the dot raster travels with the pack
+                half3 normalOS : TEXCOORD6;
+                float3 objectSize : TEXCOORD7;
             };
 
             Output Vert(Input v)
             {
                 Output o;
+                o.positionOS = v.p.xyz;
+                o.normalOS = v.n;
+                o.objectSize = PlanetObjectSize();
                 o.positionWS = TransformObjectToWorld(v.p.xyz);
                 o.pos = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.n);
@@ -99,7 +105,7 @@ Shader "Planet Harvest/Character Pack"
                     m.occlusion = lerp(1.0h, i.color.a, 0.85h);
                     m.specular = 0.25h;
                     m.smoothness = 0.35h;
-                    lit = PlanetToonLightFull(m, i.positionWS, normalWS, i.pos);
+                    lit = PlanetToonLightAnchored(m, i.positionWS, normalWS, i.pos, PlanetDotAnchorObject(i.positionOS, i.normalOS, i.objectSize));
                     lit = PlanetRim(lit, normalWS, i.positionWS, 0.12);
                 }
                 return half4(MixFog(lit, i.fog), 1);
