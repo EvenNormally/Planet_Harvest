@@ -22,8 +22,11 @@ namespace PlanetHarvest.UI
         public static readonly Color32 Navy = new Color32(28, 32, 45, 236);
         /// <summary>Lighter plate on a HUD plate: tracks, the active hotbar field.</summary>
         public static readonly Color32 NavyLight = new Color32(66, 76, 98, 246);
-        /// <summary>Plate of the full-screen menus and device windows.</summary>
-        public static readonly Color32 Deep = new Color32(25, 29, 41, 242);
+        /// <summary>
+        /// Plate of the full-screen menus and device windows. Fully opaque: in linear colour space a few percent of
+        /// bright sky show clearly through a dark plate and wash out the small text on it.
+        /// </summary>
+        public static readonly Color32 Deep = new Color32(25, 29, 41, 255);
         /// <summary>Tile on a menu plate: rows, cards, inactive tabs.</summary>
         public static readonly Color32 DeepTile = new Color32(42, 48, 65, 250);
         /// <summary>Tile under the pointer.</summary>
