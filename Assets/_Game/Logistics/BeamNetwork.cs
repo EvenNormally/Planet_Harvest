@@ -16,7 +16,7 @@ namespace PlanetHarvest.Logistics
     {
         /// <summary>Version 27: stable id of the chain (&gt; 0, never reused). 0 in older saves: numbered on load.</summary>
         public int id;
-        /// <summary>Planet-local foot positions; index 0 is the hopper, the rest are masts.</summary>
+        /// <summary>Planet-local foot positions; index 0 is the hopper (a mast with <see cref="mastStart"/>), the rest are masts.</summary>
         public Vector3[] nodes = Array.Empty<Vector3>();
         public float[] yaws;
         public float[] foundations;
@@ -39,6 +39,8 @@ namespace PlanetHarvest.Logistics
         public int from;
         /// <summary>Version 27: name the player gave the route (empty = none).</summary>
         public string name;
+        /// <summary>Version 30: node 0 is an ordinary mast instead of a funnel. False in older saves (their chains start at a funnel).</summary>
+        public bool mastStart;
     }
 
     /// <summary>A junction mast of a save (version 27): chains end at it (<see cref="BeamLineSnapshot.endpoint"/>) and start from it.</summary>
@@ -213,7 +215,10 @@ namespace PlanetHarvest.Logistics
         }
     }
 
-    /// <summary>One tractor-beam chain: a hopper, a row of masts and the port or endpoint it is connected to.</summary>
+    /// <summary>
+    /// One tractor-beam chain: its first node (a funnel for loading by hand, a mast, or a junction mast), a row of masts and the
+    /// port or endpoint it is connected to.
+    /// </summary>
     public sealed class BeamLine
     {
         internal readonly List<Vector3> Nodes = new List<Vector3>();
@@ -246,6 +251,8 @@ namespace PlanetHarvest.Logistics
         /// <summary>Last material handed to the target, and until when its stream into the target is shown (#247).</summary>
         internal MaterialId HandedOver;
         internal float StreamUntil;
+        /// <summary><see cref="BeamChain.Delivered"/> when the stream of a single mast was last looked at.</summary>
+        internal long ShownDelivered;
         internal int LabelPort = -2, LabelLanguage = -1;
         /// <summary>Explicit sources of the chain (version 24, <see cref="BeamLinks"/>).</summary>
         internal readonly List<BeamLinkRef> Feeders = new List<BeamLinkRef>(2);
@@ -264,9 +271,21 @@ namespace PlanetHarvest.Logistics
         public IReadOnlyList<BeamLinkRef> FeederList => Feeders;
         /// <summary>
         /// Water line (#239): starts at a suction mast instead of a hopper, carries only water, links only water sources and
-        /// delivers only into the elevator's water connection or a ball tank. Fixed when the chain is started.
+        /// delivers only into the elevator's water connection or a ball tank. The first source or target of an empty chain
+        /// sets it (<see cref="MediumOpen"/>); afterwards it is fixed.
         /// </summary>
         public bool Water { get => Chain.Water; internal set => Chain.Water = value; }
+        /// <summary>
+        /// The first node is an ordinary mast (saved): the chain draws only from sources the player linked, one mast is enough,
+        /// and <see cref="BeamChain.Hopper"/> is the unseen buffer of that mast.
+        /// </summary>
+        public bool MastStart { get => Chain.Direct; internal set => Chain.Direct = value; }
+        /// <summary>The node is a funnel: only there anything is loaded by hand or from a vehicle.</summary>
+        public bool IsFunnel(int node) => BeamBuild.IsFunnel(node, Branch, MastStart);
+        /// <summary>Neither source, target nor content yet: the first source or target decides between water and solids.</summary>
+        public bool MediumOpen => Nodes.Count > 0 && BeamBuild.MediumOpen(Branch, Feeders.Count, HasTarget, Chain.Hopper.Amount + Chain.Volume);
+        /// <summary>Something of this medium may be linked to the chain.</summary>
+        internal bool TakesMedium(bool water) => Water == water || MediumOpen;
         /// <summary>The chain draws from this source.</summary>
         public bool Feeds(BeamLinkRef link) => Feeders.Contains(link);
 
@@ -285,11 +304,18 @@ namespace PlanetHarvest.Logistics
         public BeamJunction Into => Endpoint as BeamJunction;
         /// <summary>The chain starts at a junction mast: it has no hopper of its own.</summary>
         public bool Branch => From != null;
-        /// <summary>Masts that belong to this chain alone (without the junction it ends at).</summary>
+        /// <summary>Masts behind the first node that belong to this chain alone (without the junction it ends at).</summary>
         public int OwnMasts => MastCount - (Into != null ? 1 : 0);
         /// <summary>The junction mast that is node <paramref name="node"/> of this chain, or null.</summary>
         public BeamJunction JunctionAt(int node) => node == 0 ? From : node == Nodes.Count - 1 ? Into : null;
+        /// <summary>Index of the last node: the masts behind the first node (<see cref="Masts"/> also counts a first mast).</summary>
         public int MastCount => Math.Max(0, Nodes.Count - 1);
+        /// <summary>Masts of the chain as the player counts them: every node but a funnel or the junction mast it starts at.</summary>
+        public int Masts => MastCount + (MastStart && Nodes.Count > 0 ? 1 : 0);
+        /// <summary>The last node is a mast, so the chain can hand over to a target.</summary>
+        public bool HasMast => Masts > 0;
+        /// <summary>Number of the mast at a node as the player counts them (1, 2 …; 0 = the funnel or junction at the start).</summary>
+        public int MastNumber(int node) => MastStart ? node + 1 : node;
         /// <summary>Hopper plus masts.</summary>
         public int NodeCount => Nodes.Count;
         public int LayoutRevision { get; internal set; }
@@ -306,10 +332,11 @@ namespace PlanetHarvest.Logistics
     }
 
     /// <summary>
-    /// The tractor-beam network (ENTSCHEIDUNGEN.md #72-#74): several chains, each from its own hopper over masts to one
-    /// beam port of the elevator or to an endpoint (buffer store, sorter). Every container plot of the platform has a
-    /// port; a chain connects when its last mast is within port range, and from then on its hopper only takes what the
-    /// target takes (port: its material, filter shown at the hopper) – nothing is lost or booked twice. Every node has a
+    /// The tractor-beam network (ENTSCHEIDUNGEN.md #72-#74): several chains, each over masts to one beam port of the elevator
+    /// or to an endpoint (buffer store, sorter). A chain starts at a mast that draws from the sources the player linked, at a
+    /// funnel for loading by hand, or at a junction. Nothing links by itself: sources and target are what the player chose.
+    /// Every container plot of the platform has a port; a chain with a target only takes in what the target takes (port:
+    /// its material, filter shown at the funnel) – nothing is lost or booked twice. Every node has a
     /// tier (Mk I-III, <see cref="BeamTiers"/>): reach and amount per step of what it sends. A segment out of its sender's
     /// reach is interrupted (packets freeze) and resumes by itself once it fits again. The host simulates; a guest only
     /// shows the replicated state. The public "active" members describe the chain under construction.
@@ -342,7 +369,7 @@ namespace PlanetHarvest.Logistics
         public IBeamRoutes Routes { get; set; }
         /// <summary>
         /// Links that changed without the player asking for it (key, argument): a target was demolished, a connection was
-        /// proposed or dropped. Host and solo.
+        /// dropped. Host and solo.
         /// </summary>
         public event Action<string, string> Notice;
         private int active = -1, nextLine = 1;
@@ -379,7 +406,7 @@ namespace PlanetHarvest.Logistics
             get
             {
                 int count = 0;
-                foreach (var line in lines) count += line.OwnMasts;
+                foreach (var line in lines) count += line.OwnMasts + (line.MastStart ? 1 : 0);
                 return count + junctions.Count;
             }
         }
@@ -396,13 +423,44 @@ namespace PlanetHarvest.Logistics
                 return count;
             }
         }
+        /// <summary>A chain is open: the next mast extends it.</summary>
         public bool HasHopper => Active != null;
+        /// <summary>Chains that have a target; only they count towards the number of chains (<see cref="BeamBuild.ChainLimit"/>).</summary>
+        public int TargetedLines
+        {
+            get
+            {
+                int count = 0;
+                foreach (var line in lines) if (line.HasTarget) count++;
+                return count;
+            }
+        }
+        /// <summary>No new chain may start (<see cref="BeamBuild.ChainsFull"/>).</summary>
+        private bool ChainsFull
+        {
+            get
+            {
+                int targeted = TargetedLines;
+                return BeamBuild.ChainsFull(targeted, lines.Count - targeted, BeamBuild.ChainLimit(PortCount, endpoints.Count, junctions.Count),
+                    Settings.MaximumMasts);
+            }
+        }
         public int LayoutRevision { get; private set; }
         /// <summary>Port a build preview would connect to (glows on the platform), 0 = none.</summary>
         public int PreviewPort { get; set; }
         public Vector3 MastEmitter(Vector3 foot) => foot + Up(foot) * OrbHeight;
-        /// <summary>Next thing the chain builds: a new hopper, then masts.</summary>
-        public PlaceableKind NextKind => HasHopper ? PlaceableKind.TractorMast : PlaceableKind.BeamHopper;
+        /// <summary>What a click without a named part builds (<see cref="BeamPart.Auto"/>).</summary>
+        public PlaceableKind NextKind => KindOf(BeamPart.Auto);
+        /// <summary>What a click sets: a funnel or a mast (footprint and model).</summary>
+        public PlaceableKind KindOf(BeamPart part, BeamLinkRef source = default) =>
+            BeamBuild.Resolve(part, HasHopper, source.Valid) == BeamPart.Funnel ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast;
+        /// <summary>What a click costs at <see cref="BuildTier"/>.</summary>
+        public int PriceOf(BeamPart part, BeamLinkRef source = default) =>
+            KindOf(part, source) == PlaceableKind.BeamHopper ? HopperPriceOf(BuildTier) : MastPriceOf(BuildTier);
+        /// <summary>The click starts a new chain instead of extending the open one.</summary>
+        public bool StartsChain(BeamPart part, BeamLinkRef source = default) => BeamBuild.StartsChain(part, HasHopper, source.Valid);
+        /// <summary>The chain <see cref="TryBuild"/> built last (its target tells whether the aimed one was bound), or null.</summary>
+        public BeamLine LastBuilt { get; private set; }
         /// <summary>World foot of the last node of the active chain.</summary>
         public Vector3 LastFoot => planet.transform.TransformPoint(Active.Nodes[Active.Nodes.Count - 1]);
         /// <summary>The chain shown in the HUD is connected to its port and in range.</summary>
@@ -463,7 +521,7 @@ namespace PlanetHarvest.Logistics
         }
 
         public bool Unlocked => elevator.Freight.CompletedContracts >= Settings.UnlockAfterContracts;
-        public int NextPrice => HasHopper ? MastPriceOf(BuildTier) : HopperPriceOf(BuildTier);
+        public int NextPrice => PriceOf(BeamPart.Auto);
 
         /// <summary>
         /// Buys the next licence tier (Mk II after 4, Mk III after 9 contracts; once each). The reason is localized.
@@ -492,7 +550,7 @@ namespace PlanetHarvest.Logistics
             int current = line.Tier(node);
             int target = tier < 0 ? current + 1 : tier;
             if (target <= current || target > BeamTiers.Highest) return -1;
-            return NodeFactor(line, node) * BeamTiers.UpgradePrice(Settings, node == 0 && !line.Branch, current, target);
+            return NodeFactor(line, node) * BeamTiers.UpgradePrice(Settings, line.IsFunnel(node), current, target);
         }
 
         /// <summary>
@@ -530,13 +588,31 @@ namespace PlanetHarvest.Logistics
 
         private Vector3 Foot(BeamLine line, int node) => planet.transform.TransformPoint(line.Nodes[node]);
 
+        /// <summary>Half the mast spacing: closer than this a new chain would stand in a node that is already there.</summary>
+        private float StartClearance => Settings.MinimumSpacing * .5f;
+
+        /// <summary>
+        /// A standing node of any chain is this close to a planet-local point. Masts block nothing physically, so the
+        /// first mast of a new chain asks here; without it the same order sent twice would build two chains in one place.
+        /// </summary>
+        private bool NodeStandsAt(Vector3 local)
+        {
+            float within = StartClearance * StartClearance;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var nodes = lines[i].Nodes;
+                for (int n = 0; n < nodes.Count; n++) if ((nodes[n] - local).sqrMagnitude < within) return true;
+            }
+            return false;
+        }
+
         /// <summary>World position of a node's beam emitter on the active chain.</summary>
         public Vector3 Orb(int node) => Orb(Active, node);
 
         public Vector3 Orb(BeamLine line, int node)
         {
             Vector3 local = line.Nodes[node];
-            bool low = node == 0 && !line.Branch;
+            bool low = line.IsFunnel(node);
             if (node >= line.Orbs.Length) Array.Resize(ref line.Orbs, Math.Max(node + 1, line.Nodes.Count));
             ref var known = ref line.Orbs[node];
             if (known.Frame == planetFrame && known.Low == low && known.Local.x == local.x && known.Local.y == local.y && known.Local.z == local.z)
@@ -611,7 +687,7 @@ namespace PlanetHarvest.Logistics
         /// <summary>The chain's last mast reaches its port or available endpoint with its own tier.</summary>
         public bool IsConnected(BeamLine line)
         {
-            if (line == null || line.MastCount == 0) return false;
+            if (line == null || !line.HasMast) return false;
             Vector3 last = Orb(line, line.Nodes.Count - 1);
             int tier = line.Tier(line.MastCount);
             if (line.Port > 0) return Vector3.Distance(last, PortPoint(line.Port)) <= PortRangeOf(tier);
@@ -632,7 +708,7 @@ namespace PlanetHarvest.Logistics
             var material = PortMaterial(port);
             if (material == MaterialId.None) return "build.portReserve";
             if (!elevator.Freight.Unlocks.IsUnlocked(material)) return "build.portLocked";
-            if (line != null && line.Water != (material == MaterialId.Water)) return "link.medium";
+            if (line != null && !line.TakesMedium(material == MaterialId.Water)) return "link.medium";
             if (line?.Port != port && LinesAt(port, line) >= PortLineLimit) return "build.portFull";
             if (line != null && Carries(line, material)) return "build.portMaterial";
             return null;
@@ -888,8 +964,8 @@ namespace PlanetHarvest.Logistics
         private static bool IsOwnTarget(BeamLine line, in BeamLinkRef link) => link.IsBuilding && link.id == line.EndpointId;
 
         /// <summary>
-        /// A new target drops the sources it would loop back into (the target itself, or a source fed through the target):
-        /// a hopper proposal may have linked the store the chain now delivers to.
+        /// A new target drops the sources it would loop back into (the target itself, or a source fed through the target).
+        /// <see cref="TargetProblem"/> already refuses such a target; this guards the ways that bind without asking it.
         /// </summary>
         private void PruneFeeders(BeamLine line)
         {
@@ -929,7 +1005,9 @@ namespace PlanetHarvest.Logistics
                 if (line.Port > 0 || TargetRoom(line, material) > 0) { room = true; break; }
             }
             // A full hopper in front of a running beam is a busy chain, not a blocked one.
-            bool running = Replica ? line.Chain.LumpCount > 0 : line.Chain.CubicMetresPerMinute > 0;
+            // A single mast has no packets on the way: on a guest its filled buffer in front of an open target counts.
+            bool running = !Replica ? line.Chain.CubicMetresPerMinute > 0
+                : line.Chain.SlotCount > 0 ? line.Chain.LumpCount > 0 : line.MastStart && line.Chain.Hopper.Amount > 0 && !line.Chain.Blocked;
             bool full = (!room || line.Chain.Hopper.FreeForOre <= 0) && !running;
             return BeamLinks.State(true, FeedDistance(line, source), source.SupplyRange, source.Stopped, IsConnected(line), holds, taken, full);
         }
@@ -950,7 +1028,18 @@ namespace PlanetHarvest.Logistics
             var source = FindSource(link);
             return BeamLinks.FeedProblem(source != null, line.Feeders.Contains(link), line.Feeders.Count, IsOwnTarget(line, link),
                 FeedDistance(line, source), source != null ? source.SupplyRange : 0, BeamLinks.FeedMakesCircle(this, index, link),
-                source != null && source.Water != line.Water);
+                source != null && !line.TakesMedium(source.Water), line.IsFunnel(0));
+        }
+
+        /// <summary>
+        /// Why a mast at <paramref name="foot"/> may not start a chain that draws from <paramref name="link"/> (localization
+        /// key), or null: the same rules as for a standing chain (<see cref="FeedProblem"/>). The preview asks this too.
+        /// </summary>
+        public string SourceProblem(Vector3 foot, in BeamLinkRef link, out float distance)
+        {
+            var source = FindSource(link);
+            distance = source != null ? Vector3.Distance(MastEmitter(foot), source.OutletPosition) : float.PositiveInfinity;
+            return BeamLinks.FeedProblem(source != null, false, 0, false, distance, source != null ? source.SupplyRange : 0, false);
         }
 
         /// <summary>Links a source to a chain (host and solo; the guest asks with "link_feed"). The reason is a localization key.</summary>
@@ -959,6 +1048,8 @@ namespace PlanetHarvest.Logistics
             if (Replica) { reason = "place.hostOnly"; return false; }
             reason = FeedProblem(line, link);
             if (reason != null) return false;
+            // The first source of an empty chain decides between water and solids (checked above).
+            line.Water = FindSource(link).Water;
             line.Feeders.Add(link);
             line.LegacyFeeders = false;
             line.LayoutRevision++;
@@ -976,6 +1067,9 @@ namespace PlanetHarvest.Logistics
             return true;
         }
 
+        /// <summary>Localization key: a funnel alone reaches no target, it needs a mast.</summary>
+        private const string NeedsMast = "link.needsMast";
+
         /// <summary>
         /// Why the chain may not deliver to <paramref name="port"/> or endpoint <paramref name="endpointId"/> (exactly one
         /// &gt; 0), or null: the chain needs a mast, the target must take what it carries, be free and in reach of its last
@@ -986,9 +1080,11 @@ namespace PlanetHarvest.Logistics
             argument = null;
             int index = line != null ? lines.IndexOf(line) : -1;
             if (index < 0) return "link.noLine";
-            if (line.MastCount == 0) return "build.portNeedsHopper";
+            if (!line.HasMast) return NeedsMast;
             if ((port > 0) == (endpointId > 0) || BeamJunction.IsJunction(endpointId)) return "link.noTarget";
             if (line.Into != null) return "beam.junctionEnds";
+            // Free chains do not count towards the number of chains, so the save's bound is kept where they get their target.
+            if (!line.HasTarget && TargetedLines >= PortCount + MaxEndpointChains) return "place.maxChains";
             Vector3 emitter = MastEmitter(Foot(line, line.MastCount));
             float range = PortRangeOf(line.Tier(line.MastCount));
             float distance;
@@ -1042,10 +1138,6 @@ namespace PlanetHarvest.Logistics
             return true;
         }
 
-        /// <summary>
-        /// Links every registered source whose outlet reaches the chain's first node (the proximity rule before version
-        /// 24): used once for chains of older saves and as the default of a new hopper. Returns the number linked.
-        /// </summary>
         /// <summary>True if the line already draws from another outlet of the same device (proposals take one outlet of a sorter).</summary>
         private static bool FeedsDevice(BeamLine line, BeamLinkRef link)
         {
@@ -1054,6 +1146,11 @@ namespace PlanetHarvest.Logistics
             return false;
         }
 
+        /// <summary>
+        /// Links every registered source whose outlet reaches the chain's first node (the proximity rule before version
+        /// 24): used once for chains of older saves (<see cref="AdoptLegacyFeeders"/>), never for a new one. Returns the
+        /// number linked.
+        /// </summary>
         private int LinkSourcesInReach(BeamLine line)
         {
             if (line.Branch) return 0;
@@ -1088,8 +1185,8 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Sources a hopper standing at <paramref name="foot"/> would be linked to (build preview; the same reach and outlet
-        /// choice as <see cref="LinkSourcesInReach"/>). Fills <paramref name="into"/> and returns the count.
+        /// Sources in reach of a first node at <paramref name="foot"/>, one outlet per device (display only: nothing is linked
+        /// by it). Fills <paramref name="into"/> and returns the count.
         /// </summary>
         public int SourcesNear(Vector3 foot, bool water, List<IBeamSource> into)
         {
@@ -1112,35 +1209,8 @@ namespace PlanetHarvest.Logistics
             return into.Count;
         }
 
-        /// <summary>Sources the hopper built last was linked to (message of the build mode).</summary>
-        public int LastProposal { get; private set; }
-
-        /// <summary>
-        /// A source that was just built links every hopper whose first node it reaches (a proposal like the hopper's own,
-        /// #233; the link mode takes it off again). Host and solo. Returns the number of chains linked.
-        /// </summary>
-        public int LinkNewSource(IBeamSource source)
-        {
-            if (Replica || source == null || !sources.Contains(source)) return 0;
-            var link = LinkOf(source);
-            int linked = 0;
-            for (int l = 0; l < lines.Count; l++)
-            {
-                var line = lines[l];
-                if (line.Nodes.Count == 0 || line.Branch || line.LegacyFeeders || line.Feeders.Count >= BeamLinks.MaxFeeders || line.Feeders.Contains(link)) continue;
-                if (source.Water != line.Water || IsOwnTarget(line, link) || FeedDistance(line, source) > source.SupplyRange ||
-                    BeamLinks.FeedMakesCircle(this, l, link)) continue;
-                line.Feeders.Add(link);
-                line.LayoutRevision++;
-                linked++;
-            }
-            if (linked > 0)
-            {
-                LayoutRevision++;
-                Notice?.Invoke("link.proposed", linked.ToString());
-            }
-            return linked;
-        }
+        /// <summary>Always 0: nothing is linked by itself any more. Only the message of the build mode still reads it.</summary>
+        public int LastProposal => 0;
 
         /// <summary>
         /// Chains of a save before version 24 fed from every source in reach: once the sources of the loaded world are
@@ -1215,7 +1285,7 @@ namespace PlanetHarvest.Logistics
         public string EndpointProblem(BeamLine line, IBeamEndpoint endpoint)
         {
             if (endpoint == null || !endpoint.Available) return "beam.endpointOffline";
-            if (line != null && line.Water != endpoint.Water) return "link.medium";
+            if (line != null && !line.TakesMedium(endpoint.Water)) return "link.medium";
             if (LinesAtEndpoint(endpoint.EndpointId, line) >= Math.Max(1, endpoint.MaxInputs))
                 return endpoint.MaxInputs > 1 ? "link.inputsFull" : "build.portTaken";
             if (line != null && CarriesRefused(line, endpoint)) return "build.portMaterial";
@@ -1300,7 +1370,7 @@ namespace PlanetHarvest.Logistics
         {
             if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
             var endpoint = BeamJunction.IsJunction(endpointId) || line?.Into != null ? null : FindEndpoint(endpointId);
-            if (line == null || line.MastCount == 0) { reason = UI.Localization.Text("build.portNeedsHopper"); return false; }
+            if (line == null || !line.HasMast) { reason = UI.Localization.Text(NeedsMast); return false; }
             string problem = EndpointProblem(line, endpoint);
             if (problem != null) { reason = UI.Localization.Text(problem); return false; }
             float distance = Vector3.Distance(MastEmitter(Foot(line, line.MastCount)), endpoint.InletPosition);
@@ -1346,8 +1416,10 @@ namespace PlanetHarvest.Logistics
 
         private IBeamSink SinkOf(BeamLine line) => line.Port > 0 ? line.Sink : line.Into != null ? line.Into.InletOf(line.Id) : line.Endpoint?.SinkFor(line.Id);
 
+        /// <summary>Binds a chain to a checked target (<see cref="TargetProblem"/>): the first one decides the medium of an empty chain.</summary>
         private void Bind(BeamLine line, int port, IBeamEndpoint endpoint)
         {
+            if (line.MediumOpen) line.Water = port > 0 ? PortMaterial(port) == MaterialId.Water : endpoint != null && endpoint.Water;
             line.Port = port;
             line.EndpointId = endpoint != null ? endpoint.EndpointId : 0;
             line.Endpoint = endpoint;
@@ -1360,24 +1432,28 @@ namespace PlanetHarvest.Logistics
             if (Active == line) active = -1;
         }
 
-        /// <summary>Connects a chain's last mast at <paramref name="foot"/> to its best target (<see cref="BestTarget"/>).</summary>
-        private void Connect(BeamLine line, Vector3 foot, int aimedPort)
-        {
-            if (BestTarget(foot, line, aimedPort, line.Tier(line.MastCount), out int port, out int endpoint, out _, out _))
-                Bind(line, port, FindEndpoint(endpoint));
-        }
-
         // ------------------------------------------------------------------ building
-        /// <summary>Chain rules on top of the ground check: unlock, mast count, range and spacing to the last node.</summary>
+        // What the click judged by ChainRule sets, set only during one placement evaluation.
+        private BeamPart rulePart;
+        private BeamLinkRef ruleSource;
+
+        /// <summary>Chain rules on top of the ground check: unlock, number of chains and masts, reach and spacing to the last node or the source.</summary>
         private PlacementResult ChainRule(PlacementResult result)
         {
             if (!Unlocked) return result.Reject("place.locked");
-            if (!HasHopper)
+            bool funnel = KindOf(rulePart, ruleSource) == PlaceableKind.BeamHopper;
+            if (!funnel && TotalMasts >= Settings.MaximumMasts) return result.Reject("place.maxMasts");
+            if (StartsChain(rulePart, ruleSource))
             {
-                if (lines.Count >= Math.Max(1, PortCount) + endpoints.Count + junctions.Count * BeamJunction.MaxOutlets) return result.Reject("place.maxChains");
-                return HeightRule(result, PlaceableKind.BeamHopper);
+                if (ChainsFull) return result.Reject("place.maxChains");
+                if (!funnel && NodeStandsAt(placement.ToLocal(result.Pose.position))) return result.Reject("place.blocked");
+                if (!funnel && ruleSource.Valid)
+                {
+                    string problem = SourceProblem(result.Pose.position, ruleSource, out float away);
+                    if (problem != null) return result.Reject(problem == "link.tooFar" ? "beam.sourceTooFar" : problem, away);
+                }
+                return HeightRule(result, funnel ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast);
             }
-            if (TotalMasts >= Settings.MaximumMasts) return result.Reject("place.maxMasts");
             float distance = Vector3.Distance(LastFoot, result.Pose.position);
             if (distance > NextRange) return result.Reject("place.tooFar", distance);
             if (distance < Settings.MinimumSpacing) return result.Reject("place.tooClose");
@@ -1433,7 +1509,7 @@ namespace PlanetHarvest.Logistics
                 if (distance > RangeOf(ownTier)) return result.Reject("place.tooFar", distance);
                 if (distance < Settings.MinimumSpacing) return result.Reject("place.tooClose");
             }
-            return HeightRule(result, !ruleInsert && ruleIndex == 0 ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast);
+            return HeightRule(result, !ruleInsert && line.IsFunnel(ruleIndex) ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast);
         }
 
         private PlacementResult EvaluateNode(in PlacementRequest request, BeamLine line, int index, bool insert, Transform ignored)
@@ -1447,13 +1523,23 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Evaluates the next hopper or mast at an aimed terrain point; preview and build use the same call.
-        /// <paramref name="reach"/> 0 skips the reach test (host replays, tests).
+        /// Evaluates a funnel or mast at an aimed terrain point; preview and build use the same call. <paramref name="part"/>
+        /// says which; a mast with a <paramref name="source"/> starts a new chain there that draws from it (in reach of its
+        /// outlet), without one it extends the open chain or stands free. <paramref name="reach"/> 0 skips the reach test
+        /// (host replays, tests).
         /// </summary>
         public PlacementResult Plan(Vector3 worldTarget, float yaw = 0, Vector3 normal = default,
-            Vector3 viewer = default, float reach = 0, bool inAir = false)
+            Vector3 viewer = default, float reach = 0, bool inAir = false, BeamPart part = BeamPart.Auto, BeamLinkRef source = default)
         {
-            var request = placement.Request(NextKind, worldTarget, yaw, normal, viewer, reach);
+            rulePart = part;
+            ruleSource = source;
+            try { return PlanNode(worldTarget, yaw, normal, viewer, reach, inAir); }
+            finally { rulePart = BeamPart.Auto; ruleSource = default; }
+        }
+
+        private PlacementResult PlanNode(Vector3 worldTarget, float yaw, Vector3 normal, Vector3 viewer, float reach, bool inAir)
+        {
+            var request = placement.Request(KindOf(rulePart, ruleSource), worldTarget, yaw, normal, viewer, reach);
             if (BeamTiers.Hovers(BuildTier))
             {
                 // A hover node stands where it is aimed (anchor in the air or on the ground), checked by the hover rule.
@@ -1463,7 +1549,8 @@ namespace PlanetHarvest.Logistics
             }
             if (inAir)
             {
-                if (!HasHopper) return PlacementResult.Invalid("place.noGround");
+                // The first node of a chain stands on the ground.
+                if (StartsChain(rulePart, ruleSource)) return PlacementResult.Invalid("place.noGround");
                 var local = placement.ToLocal(worldTarget);
                 if (local.magnitude >= planet.Data.Radius * 2 ||
                     planet.Data.IsSolid(Vector3Int.FloorToInt(local)) ||
@@ -1511,12 +1598,14 @@ namespace PlanetHarvest.Logistics
         /// Aiming at a port: proposes a mast site on the free ground in front of it, in port range (build tier) and within
         /// chain range of the last node, nearest to the aim first (Weiterentwicklung von PlanIntakeMast, ENTSCHEIDUNGEN.md #73).
         /// </summary>
-        public PlacementResult PlanPortMast(int port, Vector3 aim, Vector3 viewer, float reach, float yaw, out Vector3 target, out Vector3 normal)
+        public PlacementResult PlanPortMast(int port, Vector3 aim, Vector3 viewer, float reach, float yaw, out Vector3 target, out Vector3 normal,
+            BeamPart part = BeamPart.Auto, BeamLinkRef source = default)
         {
             target = PortPoint(port);
             normal = elevator.transform.up;
-            if (!HasHopper) return PlacementResult.Invalid("build.portNeedsHopper");
-            string problem = PortProblem(Active, port);
+            if (KindOf(part, source) == PlaceableKind.BeamHopper) return PlacementResult.Invalid(NeedsMast);
+            string problem = PortProblem(StartsChain(part, source) ? null : Active, port);
+            if (problem == null && FindSource(source) is IBeamSource from && from.Water != (PortMaterial(port) == MaterialId.Water)) problem = "link.medium";
             if (problem != null) return PlacementResult.Invalid(problem);
             int tier = BuildTier;
             float portRange = PortRangeOf(tier);
@@ -1534,10 +1623,11 @@ namespace PlanetHarvest.Logistics
                 Vector3 probe = receiver + outward * along + side * lateral;
                 if (!placement.Surface(placement.ToLocal(probe), out var foot, out var groundNormal)) continue;
                 if (!ReachesPort(foot, port, tier)) continue;
-                var candidate = Plan(foot, yaw, groundNormal, viewer, reach);
+                var candidate = Plan(foot, yaw, groundNormal, viewer, reach, false, part, source);
                 if (!candidate.Valid)
                 {
-                    if (candidate.Reason == "place.tooFar" || candidate.Reason == "place.tooClose" || candidate.Reason == "place.maxMasts")
+                    if (candidate.Reason == "place.tooFar" || candidate.Reason == "place.tooClose" || candidate.Reason == "place.maxMasts" ||
+                        candidate.Reason == "place.maxChains" || candidate.Reason == "beam.sourceTooFar")
                         result = candidate;
                     continue;
                 }
@@ -1555,25 +1645,34 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Builds the next node at <see cref="BuildTier"/> if the placement is valid and the wallet pays. The reason is
-        /// localized.
+        /// Builds a funnel or mast at <see cref="BuildTier"/> if the placement is valid and the wallet pays (<see cref="Plan"/>
+        /// with the same part and source). A mast stays the open end of its chain until it gets a target; a funnel the caller
+        /// named stands for itself, a mast is added after choosing it (<see cref="TrySelect"/>). The target the player aims at
+        /// (<paramref name="aimedPort"/> or <paramref name="aimedEndpoint"/>) is bound when the mast reaches it and the rules
+        /// allow it (<see cref="TargetProblem"/>), else the chain stays open; nothing else is linked. The reason is localized.
         /// </summary>
         public bool TryBuild(Vector3 worldTarget, EarthFreight wallet, out string reason, float yaw = 0, Vector3 normal = default,
-            Vector3 viewer = default, float reach = 0, bool inAir = false, int aimedPort = 0)
+            Vector3 viewer = default, float reach = 0, bool inAir = false, int aimedPort = 0, BeamPart part = BeamPart.Auto,
+            BeamLinkRef source = default, int aimedEndpoint = 0)
         {
             if (Replica) { reason = UI.Localization.Text("place.hostOnly"); return false; }
-            var plan = Plan(worldTarget, yaw, normal, viewer, reach, inAir);
+            var plan = Plan(worldTarget, yaw, normal, viewer, reach, inAir, part, source);
             if (!plan.Valid) { reason = UI.Localization.Format(plan.Reason, plan.Argument); return false; }
             int tier = BuildTier;
-            int price = NextPrice;
+            int price = PriceOf(part, source);
             if (!wallet.Spend(price)) { reason = UI.Localization.Format("place.credits", price); return false; }
+            bool funnel = KindOf(part, source) == PlaceableKind.BeamHopper;
             var line = Active;
-            if (line == null)
+            if (StartsChain(part, source))
             {
-                line = new BeamLine(Settings, elevator.Freight) { Water = BuildWater, Id = nextLine++ };
+                var from = funnel ? null : FindSource(source);
+                line = new BeamLine(Settings, elevator.Freight) { Water = from != null ? from.Water : BuildWater, Id = nextLine++, MastStart = !funnel };
                 line.Chain.TrySetTier(0, tier);
+                // The plan checked it: the mast stands in reach of the outlet.
+                if (from != null) line.Feeders.Add(source);
                 lines.Add(line);
-                active = lines.Count - 1;
+                active = part == BeamPart.Funnel ? -1 : lines.Count - 1;
+                DropEmptyBranches();
             }
             else line.Chain.AddSegment(tier);
             line.Nodes.Add(planet.transform.InverseTransformPoint(plan.Pose.position));
@@ -1582,9 +1681,11 @@ namespace PlanetHarvest.Logistics
             line.FallSpeeds.Add(0);
             line.CheckedTerrain = -1;
             line.LinksDirty = true;
-            if (line.MastCount > 0) Connect(line, plan.Pose.position, aimedPort);
-            // A new hopper links the sources in reach as a proposal (#233); the link tool takes them off again.
-            else LastProposal = LinkSourcesInReach(line);
+            LastBuilt = line;
+            if ((aimedPort > 0 || aimedEndpoint > 0) && TargetProblem(line, aimedPort, aimedPort > 0 ? 0 : aimedEndpoint, out _) == null)
+                Bind(line, aimedPort, aimedPort > 0 ? null : FindEndpoint(aimedEndpoint));
+            // A broken-off chain that reaches the target it already has is complete again.
+            else if (Active == line && line.HasTarget && IsConnected(line)) active = -1;
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;
@@ -1607,7 +1708,7 @@ namespace PlanetHarvest.Logistics
                 if (!line.Chain.TryRemoveSegment()) return false;
                 wallet.Refund(MastPriceOf(tier));
             }
-            else if (line.Chain.Hopper.Amount == 0) wallet.Refund(HopperPriceOf(line.Tier(0)));
+            else if (line.Chain.Hopper.Amount == 0) wallet.Refund(RefundOf(line, 0));
             else return false;
             line.Nodes.RemoveAt(line.Nodes.Count - 1);
             line.Yaws.RemoveAt(line.Yaws.Count - 1);
@@ -1616,7 +1717,7 @@ namespace PlanetHarvest.Logistics
             line.LinksDirty = true;
             active = lines.IndexOf(line);
             // The target stays reserved for this chain while it still holds material; an empty chain lets it go.
-            if (line.MastCount == 0 && line.Chain.LumpCount == 0 && line.Chain.Hopper.Amount == 0) Release(line);
+            if (!line.HasMast && line.Chain.LumpCount == 0 && line.Chain.Hopper.Amount == 0) Release(line);
             if (line.Nodes.Count == 0)
             {
                 DestroyLine(line);
@@ -1642,8 +1743,9 @@ namespace PlanetHarvest.Logistics
         /// Removes any node with full refund of its tier price. A mast's segment content (for the last mast: the segment
         /// it receives) first moves into <paramref name="spill"/>; the neighbours are joined and the joint is judged by
         /// range (interrupted if they do not reach each other). The hopper can only go once its masts are gone; its
-        /// content moves into <paramref name="spill"/> and the chain disappears. Nothing changes when the content does not
-        /// fit. The reason is localized.
+        /// content moves into <paramref name="spill"/> and the chain disappears. A first mast goes at any time: the next one
+        /// takes its place and keeps the buffer and the sources. Nothing changes when the content does not fit. The reason
+        /// is localized.
         /// </summary>
         public bool TryRemoveNode(BeamLine line, int node, EarthFreight wallet, HarvestInventory spill, out string reason)
         {
@@ -1658,12 +1760,28 @@ namespace PlanetHarvest.Logistics
             }
             var shared = line.JunctionAt(node);
             if (shared != null) return TryRemoveJunction(FindJunction(shared.Id), wallet, spill, out reason);
+            if (FirstMastOf(line, node))
+            {
+                int first = line.Tier(0);
+                if (!line.Chain.TryRemoveFirst(spill)) { reason = UI.Localization.Text("beam.spillFull"); return false; }
+                wallet.Refund(MastPriceOf(first));
+                line.Nodes.RemoveAt(0);
+                line.Yaws.RemoveAt(0);
+                line.Foundations.RemoveAt(0);
+                line.FallSpeeds.RemoveAt(0);
+                line.CheckedTerrain = -1;
+                line.LinksDirty = true;
+                line.LayoutRevision++;
+                LayoutRevision++;
+                reason = null;
+                return true;
+            }
             if (node == 0)
             {
                 if (line.OwnMasts > 0) { reason = UI.Localization.Text("beam.removeMastsFirst"); return false; }
                 if (line.Into != null && !LeaveJunction(line, spill)) { reason = UI.Localization.Text("beam.spillFull"); return false; }
                 if (!line.Chain.TrySpillHopper(spill)) { reason = UI.Localization.Text("beam.spillFull"); return false; }
-                wallet.Refund(HopperPriceOf(line.Tier(0)));
+                wallet.Refund(RefundOf(line, 0));
                 DestroyLine(line);
                 lines.RemoveAt(index);
                 if (active == index) active = -1;
@@ -1692,13 +1810,16 @@ namespace PlanetHarvest.Logistics
             {
                 // Like TryRemoveLast: the shortened chain can be extended again.
                 if (Active == null) active = index;
-                if (line.MastCount == 0 && line.Chain.LumpCount == 0 && line.Chain.Hopper.Amount == 0) Release(line);
+                if (!line.HasMast && line.Chain.LumpCount == 0 && line.Chain.Hopper.Amount == 0) Release(line);
             }
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;
             return true;
         }
+
+        /// <summary>The node is a first mast with a mast of the same chain behind it: without it the chain simply starts one mast later.</summary>
+        private static bool FirstMastOf(BeamLine line, int node) => node == 0 && line.MastStart && line.OwnMasts > 0;
 
         /// <summary>Checks moving node <paramref name="node"/> of a chain to a new pose (preview and move use the same call).</summary>
         public PlacementResult PlanMove(BeamLine line, int node, Vector3 worldTarget, float yaw = 0, Vector3 normal = default,
@@ -1707,7 +1828,7 @@ namespace PlanetHarvest.Logistics
             if (line == null || node < 0 || node >= line.Nodes.Count || !lines.Contains(line)) return PlacementResult.Invalid("place.blocked");
             var shared = line.JunctionAt(node);
             if (shared != null) return PlanMoveJunction(FindJunction(shared.Id), worldTarget, yaw, normal, viewer, reach);
-            var request = placement.Request(node == 0 ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast, worldTarget, yaw, normal, viewer, reach);
+            var request = placement.Request(line.IsFunnel(node) ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast, worldTarget, yaw, normal, viewer, reach);
             // A hover node moves through the air like it was built (the host derives the mode from the tier).
             if (BeamTiers.Hovers(line.Tier(node)))
             {
@@ -1719,8 +1840,8 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Moves a node to a checked pose, free of charge. Its packets stay in their slots; both neighbouring links are
-        /// judged by range afterwards. A moved last mast connects if it now reaches a target, and changes over to a free sorter
-        /// in reach. The reason is localized.
+        /// judged by range afterwards. Sources and target stay as the player set them, in reach or not; nothing is linked
+        /// anew. The reason is localized.
         /// </summary>
         public bool TryMoveNode(BeamLine line, int node, Vector3 worldTarget, out string reason, float yaw = 0, Vector3 normal = default,
             Vector3 viewer = default, float reach = 0)
@@ -1741,27 +1862,12 @@ namespace PlanetHarvest.Logistics
             line.FallSpeeds[node] = 0;
             line.CheckedTerrain = -1;
             line.LinksDirty = true;
-            if (node > 0 && node == line.MastCount && !IsConnected(line)) Connect(line, plan.Pose.position, 0);
-            // A hopper carried away from all its sources proposes those at its new place, like a new one.
-            if (node == 0 && !AnyFeederInReach(line))
-            {
-                int proposed = LinkSourcesInReach(line);
-                if (proposed > 0) Notice?.Invoke("link.proposed", proposed.ToString());
-            }
+            // Back in reach of the target it has: nothing left to build on.
+            if (Active == line && line.HasTarget && IsConnected(line)) active = -1;
             line.LayoutRevision++;
             LayoutRevision++;
             reason = null;
             return true;
-        }
-
-        private bool AnyFeederInReach(BeamLine line)
-        {
-            for (int f = 0; f < line.Feeders.Count; f++)
-            {
-                var source = FindSource(line.Feeders[f]);
-                if (source != null && FeedDistance(line, source) <= source.SupplyRange) return true;
-            }
-            return false;
         }
 
         /// <summary>Checks inserting a mast (build tier) between node <paramref name="node"/> − 1 and node <paramref name="node"/>.</summary>
@@ -1819,6 +1925,20 @@ namespace PlanetHarvest.Logistics
             return true;
         }
 
+        /// <summary>
+        /// Closes the open chain: the player left the tool, or started something else. It stays as it stands, the next mast
+        /// starts a chain of its own, and <see cref="TrySelect"/> opens it again. With <paramref name="line"/> only when that
+        /// chain is the open one (a guest names the chain it means). False when none is open.
+        /// </summary>
+        public bool TryEndOpen(BeamLine line = null)
+        {
+            if (Replica || Active == null || (line != null && line != Active)) return false;
+            active = -1;
+            DropEmptyBranches();
+            LayoutRevision++;
+            return true;
+        }
+
         /// <summary>The chain whose hopper carries a collider (player aims at it).</summary>
         public BeamLine LineOf(Collider hopper)
         {
@@ -1842,11 +1962,11 @@ namespace PlanetHarvest.Logistics
             return moved;
         }
 
-        /// <summary>Moves the chain's material from a backpack into its hopper (nothing before the chain has a target).</summary>
+        /// <summary>Moves the chain's material from a backpack into its funnel (nothing before the chain has a target).</summary>
         public long LoadHopper(HarvestInventory pack, BeamLine line = null)
         {
             line ??= StatusLine;
-            if (line == null || !line.HasTarget || line.Branch) return 0;
+            if (line == null || !line.HasTarget || !line.IsFunnel(0)) return 0;
             return FillHopper(pack, line);
         }
 
@@ -1861,7 +1981,7 @@ namespace PlanetHarvest.Logistics
             float bestDistance = reach.Range;
             foreach (var line in lines)
             {
-                if (line.Nodes.Count == 0 || !line.HasTarget || line.Branch) continue;
+                if (line.Nodes.Count == 0 || !line.HasTarget || !line.IsFunnel(0)) continue;
                 if (material != MaterialId.None && !Takes(line, material)) continue;
                 float d = reach.Distance(Orb(line, 0));
                 if (d <= bestDistance) { bestDistance = d; best = line; }
@@ -1878,7 +1998,7 @@ namespace PlanetHarvest.Logistics
             long moved = 0;
             foreach (var line in lines)
             {
-                if (line.Nodes.Count == 0 || !line.HasTarget || line.Branch || reach.Distance(Orb(line, 0)) > reach.Range) continue;
+                if (line.Nodes.Count == 0 || !line.HasTarget || !line.IsFunnel(0) || reach.Distance(Orb(line, 0)) > reach.Range) continue;
                 moved += FillHopper(source, line);
             }
             return moved;
@@ -1892,7 +2012,7 @@ namespace PlanetHarvest.Logistics
         public float LinkDistance(BeamLine line, int link)
         {
             if (link < line.MastCount) return Vector3.Distance(Foot(line, link), Foot(line, link + 1));
-            if (line.MastCount == 0 || (line.Port <= 0 && line.Endpoint == null)) return float.PositiveInfinity;
+            if (!line.HasMast || (line.Port <= 0 && line.Endpoint == null)) return float.PositiveInfinity;
             return Vector3.Distance(MastEmitter(Foot(line, line.MastCount)), TargetPoint(line));
         }
 
@@ -1906,7 +2026,7 @@ namespace PlanetHarvest.Logistics
             var chain = line.Chain;
             int masts = Math.Min(line.MastCount, chain.NodeCount - 1);
             for (int k = 0; k < masts; k++) chain.SetLinkOpen(k, LinkDistance(line, k) <= LinkRange(line, k) + LinkSlack);
-            if (masts > 0) chain.SetLinkOpen(masts, IsConnected(line));
+            if (line.HasMast) chain.SetLinkOpen(masts, IsConnected(line));
         }
 
         /// <summary>
@@ -1920,7 +2040,7 @@ namespace PlanetHarvest.Logistics
             foreach (var line in lines)
             {
                 int masts = Math.Min(line.MastCount, line.Chain.NodeCount - 1);
-                bool wasOpen = line.Port > 0 && masts > 0 && line.Chain.IsLinkOpen(masts);
+                bool wasOpen = line.Port > 0 && line.HasMast && line.Chain.IsLinkOpen(masts);
                 EvaluateLinks(line);
                 if (wasOpen && !line.Chain.IsLinkOpen(masts)) cut++;
             }
@@ -1940,7 +2060,7 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < lines.Count; i++)
             {
                 var line = lines[i];
-                if (line.Port <= 0 || line.MastCount == 0 || !IsConnected(line)) continue;
+                if (line.Port <= 0 || !IsConnected(line)) continue;
                 Vector3 emitter = MastEmitter(Foot(line, line.MastCount));
                 float range = PortRangeOf(line.Tier(line.MastCount));
                 if (Vector3.Distance(emitter, PortPoint(line.Port) + portShift) <= range) continue;
@@ -1956,7 +2076,7 @@ namespace PlanetHarvest.Logistics
             var status = new BeamLineStatus { BottleneckNode = -1, BottleneckTier = -1, BreakNode = -1 };
             if (line == null) return status;
             var chain = line.Chain;
-            status.Masts = line.MastCount;
+            status.Masts = line.Masts;
             status.Port = line.Port;
             status.Endpoint = line.EndpointId;
             status.Material = PortMaterial(line.Port);
@@ -1964,18 +2084,18 @@ namespace PlanetHarvest.Logistics
             status.CubicMetresPerMinute = chain.CubicMetresPerMinute;
             status.Bottleneck = chain.FindBottleneck(out int node);
             status.Backlog = chain.Backlog;
-            if (line.MastCount > 0 && !line.HasTarget)
+            if (line.HasMast && !line.HasTarget)
             {
                 status.Bottleneck = BeamBottleneck.NoTarget;
                 node = line.MastCount;
                 status.Backlog = chain.Hopper.Amount + chain.Volume;
             }
-            status.BottleneckNode = node;
+            status.BottleneckNode = node < 0 ? -1 : line.MastNumber(node);
             status.BottleneckTier = node >= 0 && node < chain.NodeCount ? chain.NodeTier(node) : -1;
             int broken = chain.FirstClosedLink;
             if (broken >= 0 && (broken < line.MastCount || line.HasTarget))
             {
-                status.BreakNode = broken;
+                status.BreakNode = line.MastNumber(broken);
                 status.BreakDistance = LinkDistance(line, broken);
                 status.BreakRange = LinkRange(line, broken);
             }
@@ -2010,7 +2130,7 @@ namespace PlanetHarvest.Logistics
                     chain = line.Chain.Capture(), port = line.Port, endpoint = line.EndpointId,
                     // A chain that still waits for its legacy links stays "older save" until they are adopted.
                     feeders = line.Feeders.ToArray(), linked = !line.LegacyFeeders, water = line.Water, from = line.Branch ? line.From.Id : 0,
-                    name = line.Name
+                    name = line.Name, mastStart = line.MastStart
                 };
             }
             return state;
@@ -2027,10 +2147,17 @@ namespace PlanetHarvest.Logistics
                 return;
             }
             int joints = state.junctions?.Length ?? 0;
-            if (state.lines.Length > ports + MaxEndpointChains + joints * BeamJunction.MaxOutlets || state.active < -1 || state.active >= Math.Max(1, state.lines.Length))
+            // Only chains with a target are bounded by the ports and endpoints. Free ones are bounded by the masts a network
+            // may have (twice, because a chain can lose its target after the last one was built).
+            int targeted = 0;
+            foreach (var line in state.lines) if (line != null && (line.port != 0 || line.endpoint > 0)) targeted++;
+            if (targeted > ports + MaxEndpointChains + joints * BeamJunction.MaxOutlets || state.lines.Length - targeted > settings.MaximumMasts * 2 ||
+                state.active < -1 || state.active >= Math.Max(1, state.lines.Length))
                 throw new System.IO.InvalidDataException("Ungültige Mastketten.");
             int masts = 0;
-            var used = new HashSet<int>();
+            // A port takes more chains the further the campaign is (LogisticsTiers); the save only bounds the number.
+            int perPort = LogisticsTiers.LinesPerPort(int.MaxValue);
+            var used = new Dictionary<int, int>();
             var ids = new HashSet<int>();
             // Mergers, ball tanks and drone senders take several chains (#238-#240); whether a building really does is
             // a matter of the running game, the save only bounds the number.
@@ -2043,9 +2170,15 @@ namespace PlanetHarvest.Logistics
                     throw new System.IO.InvalidDataException("Ungültige Kettenkennung.");
                 ValidateLine(line.nodes, line.yaws, line.foundations, line.chain, settings, planetExtent, settings.MaximumMasts + 1);
                 if (line.nodes.Length == 0) throw new System.IO.InvalidDataException("Leere Mastkette.");
-                masts += line.nodes.Length - 1;
-                if (line.port < -1 || line.port > ports || (line.port > 0 && !used.Add(line.port)))
-                    throw new System.IO.InvalidDataException("Ungültiger Port.");
+                if (line.mastStart && line.from != 0) throw new System.IO.InvalidDataException("Ungültiger Kettenanfang.");
+                masts += line.nodes.Length - (line.mastStart ? 0 : 1);
+                if (line.port < -1 || line.port > ports) throw new System.IO.InvalidDataException("Ungültiger Port.");
+                if (line.port > 0)
+                {
+                    used.TryGetValue(line.port, out int there);
+                    if (there >= perPort) throw new System.IO.InvalidDataException("Zu viele Ketten an einem Port.");
+                    used[line.port] = there + 1;
+                }
                 if (line.endpoint < 0 || (line.endpoint > 0 && line.port != 0))
                     throw new System.IO.InvalidDataException("Ungültiger Strahl-Endpunkt.");
                 if (line.endpoint > 0)
@@ -2149,7 +2282,7 @@ namespace PlanetHarvest.Logistics
                 var s = incoming[i];
                 var line = lines[i];
                 sameLayout = s.id == line.Id && s.yaws != null && s.foundations != null && s.nodes.Length == line.Nodes.Count && s.port == line.Port &&
-                    s.endpoint == line.EndpointId && s.from == (line.Branch ? line.From.Id : 0) && SameFeeders(line, s) && WaterOf(s) == line.Water;
+                    s.endpoint == line.EndpointId && s.from == (line.Branch ? line.From.Id : 0) && SameFeeders(line, s) && WaterOf(s) == line.Water && s.mastStart == line.MastStart;
                 for (int k = 0; sameLayout && k < line.Nodes.Count; k++)
                     sameLayout = line.Yaws[k] == s.yaws[k] && line.Foundations[k] == s.foundations[k];
             }
@@ -2210,7 +2343,8 @@ namespace PlanetHarvest.Logistics
                     lines.Add(kept);
                     continue;
                 }
-                var line = new BeamLine(Settings, elevator.Freight) { Water = WaterOf(s), Id = s.id, From = FindJunction(s.from)?.Logic, Name = CleanName(s.name) };
+                var line = new BeamLine(Settings, elevator.Freight)
+                    { Water = WaterOf(s), Id = s.id, From = FindJunction(s.from)?.Logic, Name = CleanName(s.name), MastStart = s.mastStart };
                 line.Chain.Restore(ChainOf(s));
                 bool posed = s.yaws != null && s.foundations != null;
                 for (int i = 0; i < s.nodes.Length; i++)
@@ -2252,19 +2386,17 @@ namespace PlanetHarvest.Logistics
             // Chains of an older save take their sources in reach as links once the world's sources are registered
             // (buildings and robot boxes sync in their first frames after loading).
             legacyAdoptAt = Time.time + LegacyAdoptDelay;
-            // An unconnected chain under construction stays active (also an interrupted one the player selected).
+            // An unconnected chain under construction stays active (also an interrupted one the player selected). Other
+            // chains without a target stand as they are until the player chooses one.
             active = state.active >= 0 && state.active < lines.Count &&
                 (!lines[state.active].HasTarget || !IsConnected(lines[state.active])) ? state.active : -1;
-            // A migrated chain without a target stays open for building.
-            if (active < 0)
-                for (int i = 0; i < lines.Count; i++) if (!lines[i].HasTarget) active = i;
             RefreshJunctions();
             LayoutRevision++;
         }
 
         /// <summary>
         /// The standing chain an incoming state describes, taken out of <paramref name="old"/>, or null: same id with the same
-        /// medium and number of nodes (they may have moved or sunk).
+        /// medium, beginning and number of nodes (they may have moved or sunk).
         /// </summary>
         private BeamLine TakeSame(List<BeamLine> old, BeamLineSnapshot s)
         {
@@ -2272,7 +2404,7 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < old.Count; i++)
             {
                 var line = old[i];
-                if (line.Id != s.id || line.Water != WaterOf(s) || line.Nodes.Count != s.nodes.Length) continue;
+                if (line.Id != s.id || line.Water != WaterOf(s) || line.MastStart != s.mastStart || line.Nodes.Count != s.nodes.Length) continue;
                 old.RemoveAt(i);
                 return line;
             }
@@ -2393,7 +2525,8 @@ namespace PlanetHarvest.Logistics
             if (line.JunctionAt(i) != null || BeamTiers.Hovers(line.Tier(i))) { line.FallSpeeds[i] = 0; return false; }
             Vector3 node = line.Nodes[i];
             float speed = line.FallSpeeds[i];
-            bool fell = Sink(ref node, line.Yaws[i], ref speed, i == 0 ? hopper : mast, i == 0 ? hopperPoints : supportPoints);
+            bool funnel = line.IsFunnel(i);
+            bool fell = Sink(ref node, line.Yaws[i], ref speed, funnel ? hopper : mast, funnel ? hopperPoints : supportPoints);
             line.FallSpeeds[i] = speed;
             if (!fell) return false;
             line.Nodes[i] = node;
@@ -2488,7 +2621,7 @@ namespace PlanetHarvest.Logistics
                 if (line.LinksDirty) EvaluateLinks(line);
                 bool connected = IsConnected(line);
                 // The hand-over follows the target every frame (the platform may sink, an endpoint may go offline).
-                if (line.MastCount > 0) line.Chain.SetLinkOpen(line.MastCount, connected);
+                if (line.HasMast) line.Chain.SetLinkOpen(line.MastCount, connected);
                 if (!Replica)
                 {
                     long before = line.Chain.Delivered;
@@ -2560,7 +2693,7 @@ namespace PlanetHarvest.Logistics
                 var line = LineAt(port.Index);
                 Color light;
                 float glow;
-                if (line != null && !IsConnected(line) && line.MastCount > 0)
+                if (line != null && !IsConnected(line) && line.HasMast)
                 {
                     light = Amber;
                     glow = Mathf.Repeat(time, .8f) < .4f ? ModelLibrary.GlowStrength * 1.3f : .2f;

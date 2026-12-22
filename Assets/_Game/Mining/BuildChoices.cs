@@ -9,8 +9,8 @@ namespace PlanetHarvest.Mining
     public static class BuildChoices
     {
         /// <summary>
-        /// Build mode choice of a catalogue entry: hopper and mast share the beam choice (the network decides which one comes
-        /// next), grid buildings their own value, the elevator none (display only).
+        /// Build mode choice of a catalogue entry: funnel and mast share the beam choice (<see cref="PartOf"/> tells them
+        /// apart), grid buildings their own value, the elevator none (display only).
         /// </summary>
         public static BuildChoice ForEntry(BuildingEntry entry)
         {
@@ -29,6 +29,10 @@ namespace PlanetHarvest.Mining
                 default: return BuildChoice.None;
             }
         }
+
+        /// <summary>What a beam card builds: the funnel card a funnel, every other one masts (never a funnel first).</summary>
+        public static Logistics.BeamPart PartOf(BuildingEntry entry) =>
+            entry != null && entry.Id == "hopper" ? Logistics.BeamPart.Funnel : Logistics.BeamPart.Mast;
 
         /// <summary>Choice of a grid building type (None for <see cref="BuildingKind.None"/> and unknown values).</summary>
         public static BuildChoice ForKind(BuildingKind kind)
@@ -89,14 +93,14 @@ namespace PlanetHarvest.Mining
         /// <summary>True for choices that snap to a build site (2 m cells, quarter turns).</summary>
         public static bool IsGrid(BuildChoice choice) => KindOf(choice) != BuildingKind.None;
 
-        /// <summary>Catalogue entry a choice stands for (beam: the hopper), or null (delivery field, none).</summary>
+        /// <summary>Catalogue entry a choice stands for (beam: the mast), or null (delivery field, none).</summary>
         public static BuildingEntry EntryOf(BuildChoice choice)
         {
             var kind = KindOf(choice);
             if (kind != BuildingKind.None) return BuildingCatalog.Get(kind);
             string id = choice switch
             {
-                BuildChoice.Beam => "hopper",
+                BuildChoice.Beam => "mast",
                 BuildChoice.Route => "route",
                 BuildChoice.Robot => "robot",
                 BuildChoice.GiantRobot => "giant",

@@ -251,7 +251,7 @@ namespace PlanetHarvest.Mining
                 {
                     if (line == null || node < 0 || node >= line.NodeCount) return default;
                     var junction = Beams.JunctionOf(line, node);
-                    var part = DemolishRules.ForNode(LineIndex(line), node, node == 0 && junction == null, line.OwnMasts,
+                    var part = DemolishRules.ForNode(LineIndex(line), node, line.IsFunnel(node), line.OwnMasts,
                         Beams.RefundOf(line, node), Total(LoadOf(line, node)), room);
                     if (junction != null)
                     {

@@ -11,8 +11,8 @@ namespace PlanetHarvest.Tests
         [SetUp] public void German() { previous = UI.Localization.Language; UI.Localization.Language = Core.GameLanguage.German; }
         [TearDown] public void Restore() => UI.Localization.Language = previous;
         private static string Step(long carried = 0, long lift = 0, long delivered = 0, int contracts = 0, long credits = 0,
-            int upgrades = 0, bool beam = false, bool hopper = false) =>
-            Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, hopper));
+            int upgrades = 0, bool beam = false, bool chain = false) =>
+            Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, chain));
 
         [Test]
         public void FirstStepSaysClickNotHold()
@@ -44,8 +44,10 @@ namespace PlanetHarvest.Tests
             StringAssert.Contains("Landevertrag", Step(delivered: 10));
             StringAssert.Contains("Sammle Credits", Step(delivered: 32, contracts: 1, credits: 5));
             StringAssert.Contains("Teleportiere zur Station", Step(delivered: 32, contracts: 1, credits: 25));
-            StringAssert.Contains("Sammeltrichter", Step(delivered: 32, contracts: 1, upgrades: 1, beam: true));
-            Assert.IsNull(Step(delivered: 32, contracts: 1, upgrades: 1, beam: true, hopper: true), "Basics done: no more nagging");
+            string beam = Step(delivered: 32, contracts: 1, upgrades: 1, beam: true);
+            StringAssert.Contains("Quelle", beam, "a chain starts at a source");
+            StringAssert.Contains("Port", beam, "and ends at the elevator");
+            Assert.IsNull(Step(delivered: 32, contracts: 1, upgrades: 1, beam: true, chain: true), "Basics done: no more nagging");
         }
 
         [Test]

@@ -27,7 +27,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("full", Full);
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(1, 3).Build(BuildingKind.CargoDock).Build(BuildingKind.Buffer);
+        public override StationBudget Budget => new StationBudget().Beam(1, 4).Build(BuildingKind.CargoDock).Build(BuildingKind.Buffer);
 
         private Building Dock => Kit.Find(Plots, BuildingKind.CargoDock, 0);
 

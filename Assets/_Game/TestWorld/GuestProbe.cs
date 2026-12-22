@@ -91,6 +91,23 @@ namespace PlanetHarvest.TestWorld
                 packet.text = text;
             });
 
+        /// <summary>
+        /// "build": a funnel or mast at a world point by a guest that stands at <paramref name="feet"/>, packed like
+        /// <see cref="ExpeditionCrew.RequestPlacement"/> does it (<paramref name="source"/> without an id = none).
+        /// </summary>
+        public void SendBuild(VoxelPlanet planet, Vector3 target, Vector3 normal, BeamPart part, BeamLinkRef source, int tier, int port,
+            int endpoint, Vector3 feet, Vector3 up) =>
+            Send("build", feet, up, target - feet, packet =>
+            {
+                packet.choice = port;
+                packet.target = planet.transform.InverseTransformPoint(target);
+                packet.normal = planet.transform.InverseTransformDirection(normal);
+                packet.contact = new Vector3Int(tier, (int)part << 1, endpoint);
+                packet.zone = source.id;
+                packet.depth = source.device;
+                packet.filter = source.outlet;
+            });
+
         private void OnPacket(int peer, string json)
         {
             var packet = JsonUtility.FromJson<CrewPacket>(json);
@@ -143,7 +160,7 @@ namespace PlanetHarvest.TestWorld
                 loops.Clear();
                 foreach (var line in packet.state.logistics.lines ?? Array.Empty<BeamLineSnapshot>())
                 {
-                    var chain = new BeamChain(beams.HopperCubicMetres, beams.SlotsPerSegment, beams.StepSeconds) { Water = line.water };
+                    var chain = new BeamChain(beams.HopperCubicMetres, beams.SlotsPerSegment, beams.StepSeconds) { Water = line.water, Direct = line.mastStart };
                     chain.Restore(line.chain);
                     chains.Add(chain);
                 }

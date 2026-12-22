@@ -148,14 +148,16 @@ namespace PlanetHarvest.Tests
             return default;
         }
 
-        private static void AimBuildPreview(EarthMining miner, Vector3 eye, Vector3 direction, out Vector3 target, out Vector3 normal, out int port)
+        private static void AimBuildPreview(EarthMining miner, BeamLine line, Vector3 eye, Vector3 direction, out Vector3 target, out Vector3 normal, out int port)
         {
             var view = miner.GetComponentInChildren<Camera>().transform;
             var previous = new Pose(view.position, view.rotation);
             try
             {
                 view.SetPositionAndRotation(eye, Quaternion.LookRotation(direction, miner.Elevator.transform.forward));
+                // Planner: the tool continues a chosen chain: its next mast stands in front of an aimed port.
                 miner.Planner.Toggle(BuildChoice.Beam);
+                Assert.IsTrue(miner.Planner.ContinueChain(line), miner.BuildMessage);
                 miner.Planner.Refresh();
                 Assert.IsTrue(miner.Planner.HasTarget, "the port preview has a target");
                 Assert.IsTrue(miner.Planner.Preview.Valid, miner.Planner.Status);
@@ -216,9 +218,13 @@ namespace PlanetHarvest.Tests
             Vector3 foot = beams.LastFoot;
             Vector3 up = (foot - miner.Planet.transform.position).normalized;
             Vector3 eye = foot + up * 1.8f;
-            AimBuildPreview(miner, eye, beams.PortPoint(port) - eye, out var site, out var normal, out int aimed);
+            AimBuildPreview(miner, line, eye, beams.PortPoint(port) - eye, out var site, out var normal, out int aimed);
             Assert.AreEqual(port, aimed, "The preview names the aimed port");
-            Assert.IsTrue(beams.TryBuild(site, freight, out reason, normal: normal, viewer: eye, reach: EarthMining.BuildReach, aimedPort: port), reason);
+            // The preview was put away, which ends the chain: it is chosen again for its last mast.
+            Assert.AreEqual(0, line.Port, "Nothing links by itself");
+            Assert.IsTrue(beams.TrySelect(line), "The unfinished chain can be chosen again");
+            Assert.IsTrue(beams.TryBuild(site, freight, out reason, normal: normal, viewer: eye, reach: EarthMining.BuildReach, aimedPort: port,
+                part: BeamPart.Mast), reason);
             Assert.AreEqual(port, line.Port, "Linked to the aimed port");
             Assert.IsTrue(beams.IsConnected(line));
             return line;
@@ -311,6 +317,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(BuildChoice.None, miner.Planner.Active, "a card click only selects");
             GameDriver.Click("Platzieren");
             yield return null;
+            // Planner: the funnel card starts the beam tool as BuildChoice.Beam.
             Assert.AreEqual(BuildChoice.Beam, miner.Planner.Active, "build mode is open");
 
             var first = new Built();
@@ -841,10 +848,13 @@ namespace PlanetHarvest.Tests
             foreach (float distance in new[] { 9.5f, 9f, 8.5f })
             {
                 Assert.IsTrue(beams.TryBuild(Ground(miner, BeyondPort(miner, port, distance)), freight, out reason), $"Mast at {distance} m: {reason}");
-                if (line.Port == port) break;
+                Assert.AreEqual(0, line.Port, "a mast in reach of the port does not link to it by itself");
+                Assert.AreSame(line, beams.Active, "the chain stays open");
+                if (beams.TrySetTarget(line, port, 0, out string refused, out _)) break;
+                Assert.AreEqual("build.portDistance", refused, "only the distance speaks against it");
                 Assert.IsTrue(beams.TryRemoveLast(freight), "try the last mast a bit closer");
             }
-            Assert.AreEqual(port, line.Port, "the last mast reaches the port");
+            Assert.AreEqual(port, line.Port, "the last mast is linked to the port it was given");
             Assert.IsTrue(beams.IsConnected(line));
             Assert.AreEqual(BeamTiers.MkI, line.Tier(line.MastCount), "precondition: a Mk I chain");
 

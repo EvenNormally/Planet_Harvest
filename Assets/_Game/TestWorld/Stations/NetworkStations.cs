@@ -16,7 +16,7 @@ namespace PlanetHarvest.TestWorld.Stations
         private readonly double[,] waiting = new double[3, 4];
 
         public TrunkStation() : base("4C") => Scenario("refill", Refill);
-        public override StationBudget Budget => new StationBudget().Beam(6, 8).Build(BuildingKind.Sorter).Build(BuildingKind.Buffer, 2);
+        public override StationBudget Budget => new StationBudget().Beam(6, 10).Build(BuildingKind.Sorter).Build(BuildingKind.Buffer, 2);
 
         internal override void OnBuild()
         {
@@ -79,7 +79,7 @@ namespace PlanetHarvest.TestWorld.Stations
         private float settled;
 
         public BlockadeStation() : base("4E") => Scenario("again", Again);
-        public override StationBudget Budget => new StationBudget().Beam(2, 3).Build(BuildingKind.Sorter).Build(BuildingKind.Buffer);
+        public override StationBudget Budget => new StationBudget().Beam(2, 4).Build(BuildingKind.Sorter).Build(BuildingKind.Buffer);
 
         internal override void OnBuild()
         {
@@ -152,7 +152,9 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
-    /// <summary>4F: a route planned over two points is built in one go; it stands and costs what the preview said.</summary>
+    /// <summary>
+    /// 4F: a route planned over two points is built in one go, all of it masts; it stands and costs what the preview said.
+    /// </summary>
     internal sealed class RouteStation : ChainStation
     {
         private const double Load = 12;
@@ -167,7 +169,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("impossible", Blocked);
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(1, 6).Build(BuildingKind.Sorter);
+        public override StationBudget Budget => new StationBudget().Beam(1, 7).Build(BuildingKind.Sorter);
 
         internal override void OnBuild()
         {
@@ -211,7 +213,7 @@ namespace PlanetHarvest.TestWorld.Stations
             waiting = .3f;
         }
 
-        /// <summary>The old hopper is gone from the scene only after the frame that removed it.</summary>
+        /// <summary>The old masts are gone from the scene only after the frame that removed them.</summary>
         internal override void OnTick(float seconds)
         {
             if (waiting > 0 && (waiting -= seconds) <= 0) Lay();

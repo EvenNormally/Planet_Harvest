@@ -362,7 +362,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("stop", () => World.SwitchRobots(this, false));
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(1, 1).Build(BuildingKind.Depot).Build(BuildingKind.Buffer);
+        public override StationBudget Budget => new StationBudget().Beam(1, 2).Build(BuildingKind.Depot).Build(BuildingKind.Buffer);
 
         internal override bool TakesMined(Vector3Int cell, MaterialId material)
         {

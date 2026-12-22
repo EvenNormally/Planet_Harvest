@@ -7,14 +7,15 @@ namespace PlanetHarvest.Progression
     {
         public readonly long CarriedCubicMetres, LoadedAtLiftCubicMetres, DeliveredCubicMetres, Credits, CheapestUpgrade;
         public readonly int CompletedContracts, UpgradesBought;
-        public readonly bool BeamUnlocked, HasHopper;
+        /// <summary>HasChain: a chain of masts ends at a target (a port of the elevator, a building).</summary>
+        public readonly bool BeamUnlocked, HasChain;
         /// <summary>The first building stands and its window was never opened (#246).</summary>
         public readonly bool NewBuilding;
         /// <summary>Ore of the current contract the player never had (#257, <see cref="OreGuide.Prospect"/>); None if there is none.</summary>
         public readonly Mining.MaterialId Prospect;
 
         public OnboardingState(long carried, long loadedAtLift, long delivered, int completedContracts, long credits,
-            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasHopper, bool newBuilding = false,
+            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasChain, bool newBuilding = false,
             Mining.MaterialId prospect = Mining.MaterialId.None)
         {
             Prospect = prospect;
@@ -26,7 +27,7 @@ namespace PlanetHarvest.Progression
             CheapestUpgrade = cheapestUpgrade;
             UpgradesBought = upgradesBought;
             BeamUnlocked = beamUnlocked;
-            HasHopper = hasHopper;
+            HasChain = hasChain;
             NewBuilding = newBuilding;
         }
     }
@@ -55,7 +56,8 @@ namespace PlanetHarvest.Progression
                 return s.Credits >= s.CheapestUpgrade
                     ? UI.Localization.Text("tip.teleport")
                     : UI.Localization.Text("tip.save");
-            if (s.BeamUnlocked && !s.HasHopper)
+            // The first chain: masts from a source (or a funnel filled by hand) to a port. Free masts do not count.
+            if (s.BeamUnlocked && !s.HasChain)
                 return UI.Localization.Text("tip.beam");
             return null;
         }

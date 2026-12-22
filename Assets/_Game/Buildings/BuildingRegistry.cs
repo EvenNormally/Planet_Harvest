@@ -121,8 +121,6 @@ namespace PlanetHarvest.Buildings
         private readonly List<View> views = new List<View>(16);
         private readonly List<PumpSlot> pumps = new List<PumpSlot>(8);
         private readonly List<WaterSource> waterSources = new List<WaterSource>(8);
-        /// <summary>Lowest building id placed after the last restore (sources of older buildings keep their saved links).</summary>
-        private int firstNewId = 1;
         private int shownWater = -1, hubLevel = -1;
         private int shownFloat = -1, floating;
         private readonly List<BuildingEndpoint> endpoints = new List<BuildingEndpoint>(8);
@@ -276,8 +274,6 @@ namespace PlanetHarvest.Buildings
         {
             if (contentOnly && Ledger.RestoreContent(state)) return;
             Ledger.Restore(state, Sites != null ? Sites.Capture() : null, Wallet.Program);
-            // Buildings from here on are new: their sources link the hoppers in reach as a proposal (#233).
-            firstNewId = Ledger.NextId;
             Sync();
             watch.MarkAll();
             // Workshops of saves before version 19 are rebuilt or refunded by the host with the next frame.
@@ -997,15 +993,13 @@ namespace PlanetHarvest.Buildings
                 var view = ViewOf(building.Id);
                 WaterSource source = null;
                 for (int s = 0; s < waterSources.Count; s++) if (waterSources[s].SourceId == building.Id) source = waterSources[s];
-                bool fresh = source == null;
-                if (fresh)
+                if (source == null)
                 {
                     source = new WaterSource(Ledger, building.Id);
                     waterSources.Add(source);
                 }
                 source.OutletPosition = PointOrTop(view, view?.Points.PortOut);
                 if (beams) beams.RegisterSource(source);
-                if (beams && fresh && !Guest && building.Id >= firstNewId) beams.LinkNewSource(source);
             }
             for (int i = 0; i < Ledger.Count; i++)
             {
@@ -1032,16 +1026,13 @@ namespace PlanetHarvest.Buildings
                 for (int outlet = 0; outlet < outlets; outlet++)
                 {
                     var source = SourceOf(building.Id, outlet);
-                    bool fresh = source == null;
-                    if (fresh)
+                    if (source == null)
                     {
                         source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock, wanted ??= material => Wallet.NeededForContract(material) > 0);
                         sources.Add(source);
                     }
                     source.OutletPosition = PointOrTop(view, OutletPoint(view, outlet));
                     if (beams) beams.RegisterSource(source);
-                    // Sorter outlets are linked by the player only: a proposal would send everything one way.
-                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter && outlet == 0) beams.LinkNewSource(source);
                 }
             }
         }
@@ -1301,8 +1292,12 @@ namespace PlanetHarvest.Buildings
             if (entry.IsGrid) return Ledger.CountOf(entry.Kind);
             switch (entry.Id)
             {
-                case "route":
-                case "hopper": return miner.Beams ? miner.Beams.Lines.Count : 0;
+                case "route": return miner.Beams ? miner.Beams.Lines.Count : 0;
+                case "hopper":
+                    int funnels = 0;
+                    if (miner.Beams)
+                        for (int i = 0; i < miner.Beams.Lines.Count; i++) if (miner.Beams.Lines[i].IsFunnel(0)) funnels++;
+                    return funnels;
                 case "mast": return miner.Beams ? miner.Beams.TotalMasts : 0;
                 case "hovernode": return miner.Beams ? miner.Beams.HoveringNodes : 0;
                 case "robot": return miner.Precision ? miner.Precision.Count : 0;
@@ -1326,9 +1321,7 @@ namespace PlanetHarvest.Buildings
                 case "hopper": return miner.Beams ? miner.Beams.HopperPriceOf(miner.Beams.BuildTier) : entry.Price(0);
                 case "route": return miner.Beams ? miner.Beams.MastPriceOf(miner.Planner.RouteTier) : entry.Price(0);
                 case "mast": return miner.Beams ? miner.Beams.MastPriceOf(miner.Beams.BuildTier) : entry.Price(0);
-                case "hovernode":
-                    return miner.Beams ? (miner.Beams.HasHopper ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV)
-                        : miner.Beams.HopperPriceOf(Logistics.BeamTiers.MkIV)) : entry.Price(0);
+                case "hovernode": return miner.Beams ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV) : entry.Price(0);
                 case "robot": return miner.Precision ? miner.Precision.Spec.Price : entry.Price(0);
                 case "sweeper": return miner.Sweepers ? miner.Sweepers.Spec.Price : entry.Price(0);
                 case "giant": return miner.Fleet ? miner.Fleet.Spec.Price : entry.Price(0);
@@ -1364,7 +1357,7 @@ namespace PlanetHarvest.Buildings
                         argument = Logistics.BeamTiers.Numeral(Logistics.BeamTiers.MkIV);
                         return "beam.licenseNeeded";
                     }
-                    if (miner.Beams && miner.Beams.TotalMasts >= miner.Beams.Settings.MaximumMasts && miner.Beams.HasHopper)
+                    if (miner.Beams && miner.Beams.TotalMasts >= miner.Beams.Settings.MaximumMasts)
                     {
                         argument = miner.Beams.Settings.MaximumMasts;
                         return "place.limit";

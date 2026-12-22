@@ -175,7 +175,7 @@ namespace PlanetHarvest.Tests
                 var lines = miner.Beams.Lines;
                 var replica = new LogisticsStats();
                 replica.Begin(lines.Count);
-                for (int i = 0; i < lines.Count; i++) replica.Set(i, new LineFacts { Id = lines[i].Id, Masts = lines[i].MastCount });
+                for (int i = 0; i < lines.Count; i++) replica.Set(i, new LineFacts { Id = lines[i].Id, Masts = lines[i].Masts });
                 replica.Finish();
                 Assert.IsTrue(replica.Apply(guest.LogisticsStats), guest.LogisticsStats);
                 int judged = 0;
@@ -203,6 +203,7 @@ namespace PlanetHarvest.Tests
                 yield return Until(guest, () => guest.Ready, "the guest has the world");
                 var bin = new HarvestInventory(400 * HarvestInventory.CubicMetre);
                 var line = NetworkPlayTests.LongestChain(beams);
+                Assert.IsTrue(line.IsFunnel(0), "precondition: a chain filled by hand");
                 var material = line.Port > 0 ? beams.PortMaterial(line.Port) : MaterialId.Stone;
                 Assert.IsTrue(bin.TryAdd(material, bin.Capacity));
                 TestWorldDriver.Director.Ledger.Conjure(material, bin.Capacity);
@@ -297,7 +298,8 @@ namespace PlanetHarvest.Tests
                 Send("route_build", 0, JsonUtility.ToJson(order));
                 yield return Until(guest, () => beams.Lines.Count == lines + 1, "the guest's route stands");
                 var line = beams.Lines.First(l => l.Port == port);
-                Assert.AreEqual(plan.Masts, line.MastCount);
+                Assert.IsTrue(line.MastStart, "a route starts with a mast");
+                Assert.AreEqual(plan.Masts, line.Masts);
                 // The same order again: its places and its port are taken.
                 Send("route_build", 0, JsonUtility.ToJson(order));
                 Send("route_name", line.Id, "Gastleitung");

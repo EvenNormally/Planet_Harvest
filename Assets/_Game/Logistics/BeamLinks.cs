@@ -97,15 +97,20 @@ namespace PlanetHarvest.Logistics
         /// <summary>Outlets one device may have (sorter: three).</summary>
         public const int MaxOutlets = 4;
 
+        /// <summary>Localization key: a funnel takes no source, it is loaded by hand.</summary>
+        public const string FunnelProblem = "link.funnelByHand";
+
         /// <summary>
         /// Why a source may not be linked to a line (localization key), or null. Checked in this order: the source must
-        /// exist, the line must not have it already, the line must have room for another source, the source must not be
-        /// the line's own target, the outlet must be in reach of the line's first node, and no circle may arise.
+        /// exist, the line must not have it already, it must not start at a funnel (loaded by hand only; sources linked there
+        /// in older saves stay), the line must have room for another source, the source must not be the line's own target, the
+        /// outlet must be in reach of the line's first node, and no circle may arise.
         /// </summary>
         public static string FeedProblem(bool sourceKnown, bool alreadyLinked, int feeders, bool ownTarget, float distance,
-            float range, bool circle, bool mediumDiffers = false)
+            float range, bool circle, bool mediumDiffers = false, bool funnel = false)
         {
             if (!sourceKnown) return "link.noSource";
+            if (funnel && !alreadyLinked) return FunnelProblem;
             if (mediumDiffers) return "link.medium";
             if (alreadyLinked) return "link.already";
             if (feeders >= MaxFeeders) return "link.maxFeeders";

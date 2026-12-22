@@ -237,7 +237,7 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 29;
+        public const int CurrentVersion = 30;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -640,6 +640,12 @@ namespace PlanetHarvest.Core
                 // Cargo dock (kind 18, its mode and material in buildings.buildings[].config, #305) and the collection drone
                 // station (plan LOGISTIKNETZ §10): nothing to convert; the number keeps older builds from loading them.
                 version = 29;
+            }
+            if (version == 29)
+            {
+                // Chains that start at a mast (logistics.lines[].mastStart, missing = false). Every standing chain keeps its
+                // funnel and its sources; the number keeps older builds from taking a first mast for a funnel.
+                version = 30;
             }
         }
 

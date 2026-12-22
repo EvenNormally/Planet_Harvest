@@ -61,11 +61,7 @@ namespace PlanetHarvest.TestWorld
                 float a = (k - 1) * Mathf.PI / 4, d = Ring(k, 1.5f);
                 Vector3 local = TestWorldLayout.Point(plot, x + Mathf.Cos(a) * d, z + Mathf.Sin(a) * d) * TestWorldLayout.Radius;
                 int id = PlaceBuildingAt(kind, local, facing.sqrMagnitude > 1e-6f ? facing : ToElevator(local), out _);
-                if (id > 0)
-                {
-                    Unlink(BeamDevice.Building, id);
-                    return id;
-                }
+                if (id > 0) return id;
                 reason ??= LastReason;
             }
             Notes.Add($"{plot.Id} {kind}: {reason}");
@@ -81,17 +77,6 @@ namespace PlanetHarvest.TestWorld
 
         /// <summary>Distance of try <paramref name="k"/>: the point itself, then eight directions per ring.</summary>
         private static float Ring(int k, float step) => k == 0 ? 0 : ((k - 1) / 8 + 1) * step;
-
-        /// <summary>
-        /// A new source proposes itself to every hopper in reach (#233), also to those of the neighbouring station: taken
-        /// back, the stations link their chains themselves.
-        /// </summary>
-        public void Unlink(BeamDevice device, int id)
-        {
-            foreach (var line in Beams.Lines)
-                for (int f = line.FeederList.Count - 1; f >= 0; f--)
-                    if (line.FeederList[f].device == (int)device && line.FeederList[f].id == id) Beams.TryUnlinkFeeder(line, line.FeederList[f]);
-        }
 
         public Building Find(IReadOnlyList<TestPlot> plots, BuildingKind kind, int index = 0)
         {
@@ -128,12 +113,22 @@ namespace PlanetHarvest.TestWorld
         // ------------------------------------------------------------------ chains
 
         /// <summary>
-        /// Builds a chain from a hopper at <paramref name="hopperAt"/> over the optional <paramref name="via"/> points to a
-        /// port or to a building, every node at <paramref name="tier"/>, drawing only from <paramref name="feeder"/>. Null
-        /// (and a note) when it could not be connected; the open chain is then taken down again.
+        /// Builds a chain at <paramref name="startAt"/> over the optional <paramref name="via"/> points to a port or to a
+        /// building, every node at <paramref name="tier"/>. With a <paramref name="feeder"/> it starts at a mast that draws
+        /// from it, without one at a funnel for hands and vehicles. Null (and a note) when it could not be connected; the
+        /// open chain is then taken down again.
         /// </summary>
-        public BeamLine Chain(string name, Vector3 hopperAt, int port, int endpoint, IBeamSource feeder = null, int tier = BeamTiers.MkIII,
-            bool water = false, params Vector3[] via)
+        public BeamLine Chain(string name, Vector3 startAt, int port, int endpoint, IBeamSource feeder = null, int tier = BeamTiers.MkIII,
+            bool water = false, params Vector3[] via) => Lay(name, startAt, port, endpoint, feeder, feeder != null, tier, water, via);
+
+        /// <summary>
+        /// The same chain from a mast that no source feeds yet: sources may be linked to it later (a funnel refuses them). The
+        /// station conjures its material straight into the first mast.
+        /// </summary>
+        public BeamLine MastChain(string name, Vector3 startAt, int port, int endpoint, int tier = BeamTiers.MkIII, params Vector3[] via) =>
+            Lay(name, startAt, port, endpoint, null, true, tier, false, via);
+
+        private BeamLine Lay(string name, Vector3 startAt, int port, int endpoint, IBeamSource feeder, bool mast, int tier, bool water, Vector3[] via)
         {
             var beams = Beams;
             if (beams.Active != null && !Abandon(beams.Active)) { Notes.Add(name + ": offene Kette blockiert"); return null; }
@@ -146,42 +141,38 @@ namespace PlanetHarvest.TestWorld
             beams.BuildWater = water;
             try
             {
-                Vector3 toward = Flat(hopperAt, via.Length > 0 ? via[0] : aim).normalized;
-                Vector3 across = Vector3.Cross(Up(hopperAt), toward);
-                bool hopper = false;
+                Vector3 toward = Flat(startAt, via.Length > 0 ? via[0] : aim).normalized;
+                Vector3 across = Vector3.Cross(Up(startAt), toward);
+                // A single mast may already reach the target; a chain with a given way goes over its points first.
+                bool straight = mast && via.Length == 0, started = false;
                 foreach (float shift in Shifts)
-                    if (BuildNode(hopperAt + across * shift, 0)) { hopper = true; break; }
-                if (!hopper) { Notes.Add($"{name}: Trichter abgelehnt ({LastReason})"); return null; }
-                var line = beams.Lines[beams.Lines.Count - 1];
-                // Only the wanted source: the proposals for sources in reach (#233) are taken back.
-                for (int f = line.FeederList.Count - 1; f >= 0; f--) beams.TryUnlinkFeeder(line, line.FeederList[f]);
+                    if (BuildNode(startAt + across * shift, straight ? port : 0, mast ? BeamPart.Mast : BeamPart.Funnel,
+                            feeder != null ? BeamNetwork.LinkOf(feeder) : default, straight ? endpoint : 0)) { started = true; break; }
+                if (!started) { Notes.Add($"{name}: {(mast ? "Mast" : "Trichter")} abgelehnt ({LastReason})"); return null; }
+                var line = beams.LastBuilt;
+                // A funnel stands for itself until it is chosen; then the masts go on from it.
+                if (!mast) beams.TrySelect(line);
+                // Every mast is aimed at the wanted target: the first one in its reach ends the chain.
                 foreach (var point in via)
-                    for (int i = 0; i < 12 && Open(line, port, endpoint); i++)
+                    for (int i = 0; i < 12 && beams.Active == line; i++)
                     {
                         float left = Flat(beams.LastFoot, point).magnitude;
                         if (left < beams.Settings.MinimumSpacing) break;
-                        if (!Step(line, point, left, 0)) break;
+                        if (!Step(line, point, left, port, endpoint)) break;
                     }
-                for (int i = 0; i < 20 && Open(line, port, endpoint); i++)
+                for (int i = 0; i < 20 && beams.Active == line; i++)
                 {
                     float distance = Flat(beams.LastFoot, aim).magnitude, portRange = beams.PortRangeOf(tier);
                     if (port > 0 && distance <= beams.RangeOf(line.Tier(line.MastCount)) + portRange && PortMast(port)) continue;
-                    if (target != null && line.MastCount > 0 && distance <= portRange * .8f && beams.TryConnectEndpoint(line, endpoint, out _)) break;
-                    if (Step(line, aim, target != null ? distance - 4 : distance - 2, port)) continue;
+                    if (Step(line, aim, target != null ? distance - 4 : distance - 2, port, endpoint)) continue;
                     if (port <= 0 || !PortMast(port)) break;
                 }
-                if (beams.Active == line)
+                if (!line.HasTarget && !beams.TrySetTarget(line, port, endpoint, out string reason, out _))
                 {
-                    Notes.Add($"{name}: nicht verbunden ({LastReason})");
+                    Notes.Add($"{name}: nicht verbunden ({reason}; {LastReason})");
                     RemoveLine(line, new HarvestInventory(BinCapacity));
                     return null;
                 }
-                if ((line.Port != Mathf.Max(0, port) || line.EndpointId != Mathf.Max(0, endpoint)) &&
-                    !beams.TrySetTarget(line, port, endpoint, out string reason, out _))
-                    Notes.Add($"{name}: falsches Ziel (Port {line.Port}, Gebäude {line.EndpointId}): {reason}");
-                // Last: while it was built the chain may have met its own source as the nearest inlet, which drops the link.
-                if (feeder != null && !beams.TryLinkFeeder(line, BeamNetwork.LinkOf(feeder), out string refusal))
-                    Notes.Add($"{name}: Quelle nicht verknüpft ({refusal})");
                 return line;
             }
             finally
@@ -191,22 +182,11 @@ namespace PlanetHarvest.TestWorld
             }
         }
 
-        /// <summary>
-        /// The chain still needs masts. A new mast connects to any inlet or port in its reach by itself: where that is not
-        /// the wanted target and the wanted one is still too far away, the chain is opened again and goes on.
-        /// </summary>
-        private bool Open(BeamLine line, int port, int endpoint)
-        {
-            if (Beams.Active == line) return true;
-            if (line.Port == Mathf.Max(0, port) && line.EndpointId == Mathf.Max(0, endpoint)) return false;
-            if (Beams.TrySetTarget(line, port, endpoint, out _, out _)) return false;
-            return Beams.TryClearTarget(line) && Beams.TrySelect(line);
-        }
-
         /// <summary>Places beside the direct way when something stands on it.</summary>
         private static readonly float[] Shifts = { 0, 1.5f, -1.5f, 3, -3 };
 
-        private bool Step(BeamLine line, Vector3 aim, float longest, int port)
+        /// <summary>The next mast of the open chain towards a point; it binds the port or endpoint once it reaches it.</summary>
+        private bool Step(BeamLine line, Vector3 aim, float longest, int port, int endpoint)
         {
             var beams = Beams;
             Vector3 last = beams.LastFoot, way = Flat(last, aim).normalized, across = Vector3.Cross(Up(last), way);
@@ -214,12 +194,15 @@ namespace PlanetHarvest.TestWorld
             foreach (float share in new[] { .9f, .7f, .5f })
             {
                 float step = Mathf.Max(beams.Settings.MinimumSpacing + .3f, Mathf.Min(reach * share, longest));
-                foreach (float shift in Shifts) if (BuildNode(last + way * step + across * shift, port)) return true;
+                foreach (float shift in Shifts) if (BuildNode(last + way * step + across * shift, port, BeamPart.Mast, default, endpoint)) return true;
             }
             return false;
         }
 
-        /// <summary>Chain from an outlet of a building: the hopper stands <paramref name="ahead"/> metres in front of it towards the target.</summary>
+        /// <summary>
+        /// Chain from an outlet of a building: its first mast stands <paramref name="ahead"/> metres in front of the outlet
+        /// towards the target and draws from it.
+        /// </summary>
         public BeamLine ChainFrom(string name, int building, int outlet, int port, int endpoint, int tier = BeamTiers.MkIII, float ahead = 4,
             bool water = false, params Vector3[] via)
         {
@@ -254,7 +237,7 @@ namespace PlanetHarvest.TestWorld
             return null;
         }
 
-        /// <summary>The chain whose hopper stands nearest to a world point, within <paramref name="range"/> metres.</summary>
+        /// <summary>The chain whose first node stands nearest to a world point, within <paramref name="range"/> metres.</summary>
         public BeamLine LineAt(Vector3 world, float range = 4)
         {
             BeamLine best = null;
@@ -268,8 +251,8 @@ namespace PlanetHarvest.TestWorld
         }
 
         /// <summary>
-        /// The chain belongs to the plots: its hopper stands there, or a building there feeds it (the hopper of a chain that
-        /// leads away may stand just outside).
+        /// The chain belongs to the plots: its first node stands there, or a building there feeds it (the first mast of a chain
+        /// that leads away may stand just outside).
         /// </summary>
         public bool Owns(IReadOnlyList<TestPlot> plots, BeamLine line)
         {
@@ -300,7 +283,7 @@ namespace PlanetHarvest.TestWorld
             try
             {
                 foreach (float shift in Shifts)
-                    if (BuildNode(via + Vector3.Cross(Up(via), Flat(via, Beams.LastFoot).normalized) * shift, 0)) break;
+                    if (BuildNode(via + Vector3.Cross(Up(via), Flat(via, Beams.LastFoot).normalized) * shift, 0, BeamPart.Mast, default, endpoint)) break;
                 if (line.EndpointId == endpoint || Beams.TryConnectEndpoint(line, endpoint, out LastReason)) return line;
                 Notes.Add($"{name}: nicht verbunden ({LastReason})");
                 return null;
@@ -309,10 +292,10 @@ namespace PlanetHarvest.TestWorld
         }
 
         /// <summary>
-        /// A hand-filled chain from a hopper that joins mast <paramref name="node"/> of a standing one (#292). Null and a note
+        /// A hand-filled chain from a funnel that joins mast <paramref name="node"/> of a standing one (#292). Null and a note
         /// when the game refuses.
         /// </summary>
-        public BeamLine Merge(string name, Vector3 hopperAt, BeamLine into, int node, int tier = BeamTiers.MkIII)
+        public BeamLine Merge(string name, Vector3 funnelAt, BeamLine into, int node, int tier = BeamTiers.MkIII)
         {
             if (into == null || node >= into.NodeCount) { Notes.Add(name + ": keine Strecke zum Einmünden"); return null; }
             if (Beams.Active != null && !Abandon(Beams.Active)) { Notes.Add(name + ": offene Kette blockiert"); return null; }
@@ -320,17 +303,17 @@ namespace PlanetHarvest.TestWorld
             Beams.BuildTier = tier;
             try
             {
-                if (!BuildNode(hopperAt, 0)) { Notes.Add($"{name}: Trichter abgelehnt ({LastReason})"); return null; }
-                // The chain being built (it need not be the last in the list once others were taken down).
-                var line = Beams.Active ?? Beams.Lines[Beams.Lines.Count - 1];
-                for (int f = line.FeederList.Count - 1; f >= 0; f--) Beams.TryUnlinkFeeder(line, line.FeederList[f]);
+                if (!BuildNode(funnelAt, 0, BeamPart.Funnel)) { Notes.Add($"{name}: Trichter abgelehnt ({LastReason})"); return null; }
+                var line = Beams.LastBuilt;
+                // A funnel stands for itself until it is chosen; then the masts go on from it.
+                Beams.TrySelect(line);
                 for (int i = 0; i < 12; i++)
                 {
                     if (Beams.TryMerge(line, into, node, Freight, out LastReason)) return line;
                     if (Beams.Active != line) break;
                     Vector3 goal = World(into.NodeLocal(node));
                     float left = Flat(Beams.LastFoot, goal).magnitude;
-                    if (Beams.Active != line || left < Beams.RangeOf(tier) * .8f || !Step(line, goal, left - 3, 0)) break;
+                    if (Beams.Active != line || left < Beams.RangeOf(tier) * .8f || !Step(line, goal, left - 3, 0, 0)) break;
                 }
                 Notes.Add($"{name}: mündet nicht ein ({LastReason}; Port {line.Port}, Ziel {line.EndpointId}, Knoten {line.NodeCount}, aktiv {Beams.Active == line})");
                 RemoveLine(line, new HarvestInventory(BinCapacity));
@@ -413,11 +396,7 @@ namespace PlanetHarvest.TestWorld
             {
                 float a = (k - 1) * Mathf.PI / 4, d = Ring(k, 3);
                 if (!Ground(TestWorldLayout.Point(plot, x + Mathf.Cos(a) * d, z + Mathf.Sin(a) * d), out var ground, out var normal)) continue;
-                if (PlaceRobot(fleet, ground, normal))
-                {
-                    Unlink(BeamDevice.RobotBox, fleet.BoxLink(fleet.Count - 1).id);
-                    return fleet.Count - 1;
-                }
+                if (PlaceRobot(fleet, ground, normal)) return fleet.Count - 1;
                 reason ??= LastReason;
             }
             Notes.Add($"{plot.Id} {fleet.Spec.Class}: {reason ?? "kein Boden"}");

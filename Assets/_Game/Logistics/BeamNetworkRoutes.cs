@@ -17,13 +17,13 @@ namespace PlanetHarvest.Logistics
     {
         /// <summary>Start at a standing node: chain id, node and the node count the player saw. 0 = no.</summary>
         public int startLine, startNode, startNodes;
-        /// <summary>Start at the outlet of a device: a hopper is placed in its reach. device 0 / id 0 = no.</summary>
+        /// <summary>Start at the outlet of a device: the first mast stands in its reach and draws from it. device 0 / id 0 = no.</summary>
         public BeamLinkRef source;
-        /// <summary>Points on the ground, planet-local. Without a start they begin with the hopper.</summary>
+        /// <summary>Points on the ground, planet-local. Without a start they begin with the first mast.</summary>
         public Vector3[] points = Array.Empty<Vector3>();
         /// <summary>End at a standing mast (it becomes a junction): chain id, node and the node count the player saw.</summary>
         public int endLine, endNode, endNodes;
-        /// <summary>End at a port or an endpoint; all zero = open end, or whatever the last mast reaches.</summary>
+        /// <summary>End at a port or an endpoint; all zero = open end (nothing is linked by itself).</summary>
         public int port, endpoint;
         public int tier;
         public bool water;
@@ -37,14 +37,18 @@ namespace PlanetHarvest.Logistics
     /// <summary>What a <see cref="RouteOrder"/> comes to: places, price, length, and the one reason when it does not work.</summary>
     public sealed class RoutePlan
     {
-        /// <summary>New nodes, planet-local. The first is the hopper when <see cref="Hopper"/> is set.</summary>
+        /// <summary>New masts, planet-local. The first one begins a chain of its own when <see cref="NewLine"/> is set.</summary>
         public readonly List<RouteNode> Nodes = new List<RouteNode>();
         public bool Valid => Reason == null;
         public string Reason;
         public object Argument;
         /// <summary>Index of the node that cannot stand, -1 when the reason is another one.</summary>
         public int BadNode = -1;
-        public bool Hopper, Water;
+        public bool Water;
+        /// <summary>The route is a new chain: its first node is a mast (fed by the source of the order, if any).</summary>
+        public bool NewLine;
+        /// <summary>Never: a route sets masts only, funnels are built one by one. The preview of the tool still asks.</summary>
+        public bool Hopper => false;
         public int Tier, Price;
         /// <summary>New junctions among the price (start, end).</summary>
         public int Junctions;
@@ -58,7 +62,7 @@ namespace PlanetHarvest.Logistics
         public bool HasEnd;
         /// <summary>Port or endpoint the finished route delivers to; both 0 for an open end or a junction.</summary>
         public int Port, Endpoint;
-        public int Masts => Nodes.Count - (Hopper ? 1 : 0);
+        public int Masts => Nodes.Count;
 
         internal BeamLine Line, Into;
         internal bool Extends;
@@ -69,7 +73,7 @@ namespace PlanetHarvest.Logistics
             Reason = null;
             Argument = null;
             BadNode = -1;
-            Hopper = Water = HasStart = HasEnd = Extends = false;
+            NewLine = Water = HasStart = HasEnd = Extends = false;
             Tier = Price = Junctions = Port = Endpoint = 0;
             Length = 0;
             Line = Into = null;
@@ -115,6 +119,8 @@ namespace PlanetHarvest.Logistics
             siteHover = BeamTiers.Hovers(plan.Tier) ? Mathf.Clamp(order.hover, 0, BeamTiers.HoverMaxHeight) : 0;
             way.Clear();
             way.AddRange(points);
+            // The masts of the last run are no neighbours of this one.
+            planned.Clear();
             sitePlan = plan;
             mastSite ??= MastSite;
             try { return PlanStart(order, plan) && PlanWay(order, plan); }
@@ -134,38 +140,56 @@ namespace PlanetHarvest.Logistics
                 plan.HasStart = true;
                 // The open or broken-off end of a chain simply goes on; everywhere else a branch starts.
                 plan.Extends = order.startNode == line.MastCount && line.JunctionAt(order.startNode) == null && !IsConnected(line);
-                if (plan.Extends) return true;
+                if (plan.Extends)
+                {
+                    if (line.MediumOpen && order.HasEnd) plan.Water = MediumOf(order);
+                    return true;
+                }
                 string problem = BranchProblem(line, order.startNode, out int price, out object argument);
                 if (problem != null) return plan.Fail(problem, argument);
                 plan.Price += price;
                 if (price > 0) plan.Junctions++;
                 return true;
             }
-            // A new chain with a hopper of its own.
-            if (lines.Count >= Math.Max(1, PortCount) + endpoints.Count + junctions.Count * BeamJunction.MaxOutlets) return plan.Fail("place.maxChains");
-            plan.Hopper = true;
-            RouteNode hopper;
+            // A new chain: its first node is a mast, fed by the source it starts at or standing free.
+            if (ChainsFull) return plan.Fail("place.maxChains");
+            plan.NewLine = true;
+            RouteNode first;
             if (order.HasSource)
             {
                 var source = FindSource(order.source);
                 if (source == null) return plan.Fail("link.noSource");
                 plan.Water = source.Water;
-                if (way.Count == 0 && !EndPoint(order, out _)) return plan.Fail("route.needPoint");
-                hopper = HopperAt(source, way.Count > 0 ? way[0] : EndPoint(order, out Vector3 end) ? end : default);
+                bool aims = EndPoint(order, out Vector3 end);
+                if (way.Count == 0 && !aims) return plan.Fail("route.needPoint");
+                // The first point is the first mast when the outlet reaches it; else one is set beside the outlet.
+                first = way.Count > 0 ? Site(way[0], PlaceableKind.TractorMast) : default;
+                if (way.Count > 0 && first.Reason == null && Supplies(source, first)) way.RemoveAt(0);
+                else first = way.Count > 0 ? FirstMastAt(source, way[0], false) : FirstMastAt(source, end, order.endLine == 0);
             }
             else
             {
                 if (way.Count == 0) return plan.Fail("route.needPoint");
-                plan.Water = order.water;
-                hopper = Site(way[0], PlaceableKind.BeamHopper);
+                plan.Water = MediumOf(order);
+                first = Site(way[0], PlaceableKind.TractorMast);
                 way.RemoveAt(0);
             }
-            hopper.Fixed = true;
-            plan.Nodes.Add(hopper);
-            plan.Price += HopperPriceOf(plan.Tier);
-            if (hopper.Reason == null) return true;
+            if (first.Reason == null && NodeStandsAt(first.Foot)) first.Reason = "place.blocked";
+            first.Fixed = true;
+            plan.Nodes.Add(first);
+            plan.Price += MastPriceOf(plan.Tier);
+            if (first.Reason == null) return true;
             plan.BadNode = 0;
-            return plan.Fail(hopper.Reason, hopper.Argument);
+            return plan.Fail(first.Reason, first.Argument);
+        }
+
+        /// <summary>Medium of an empty chain that ends where the order ends; with an open end the one the order names.</summary>
+        private bool MediumOf(RouteOrder order)
+        {
+            if (order.endLine > 0) return FindLine(order.endLine)?.Water ?? order.water;
+            if (order.port > 0) return PortMaterial(order.port) == MaterialId.Water;
+            var endpoint = FindEndpoint(order.endpoint);
+            return endpoint != null ? endpoint.Water : order.water;
         }
 
         /// <summary>Planet-local place of what the order ends at.</summary>
@@ -202,6 +226,8 @@ namespace PlanetHarvest.Logistics
                 end.Range = PortRangeOf(plan.Tier) - LinkSlack;
                 end.Emitter = OrbHeight;
             }
+            // One mast is enough between a source and its target. A lone mast without either is no route.
+            end.FromStart = plan.NewLine && (order.HasSource || order.HasEnd);
             bool stands = RoutePlanner.Plan(start, way, first - LinkSlack, RangeOf(plan.Tier) - LinkSlack, Settings.MinimumSpacing, mastSite, planned, end);
             plan.Nodes.AddRange(planned);
             plan.Price += planned.Count * MastPriceOf(plan.Tier);
@@ -222,20 +248,9 @@ namespace PlanetHarvest.Logistics
             }
             // A bare beam between two junctions would hold both of them in place.
             if (planned.Count == 0 && plan.HasStart && !plan.Extends) return plan.Fail("route.needPoint");
-            if (TotalMasts + planned.Count > Settings.MaximumMasts) return plan.Fail("place.maxMasts");
+            if (TotalMasts + plan.Masts > Settings.MaximumMasts) return plan.Fail("place.maxMasts");
             if (order.port > 0) plan.Port = order.port;
             else if (order.endpoint > 0) plan.Endpoint = order.endpoint;
-            else if (order.endLine == 0 && planned.Count > 0)
-            {
-                Vector3 last = planet.transform.TransformPoint(at);
-                if (BestTarget(last, Carrier(plan), 0, plan.Tier, out plan.Port, out plan.Endpoint, out _, out _) && plan.Endpoint > 0 && Closes(order, plan, plan.Endpoint))
-                    plan.Endpoint = 0;
-                if (plan.Port > 0 || plan.Endpoint > 0)
-                {
-                    plan.End = plan.Port > 0 ? PortPoint(plan.Port) : FindEndpoint(plan.Endpoint).InletPosition;
-                    plan.HasEnd = true;
-                }
-            }
             return true;
         }
 
@@ -267,7 +282,7 @@ namespace PlanetHarvest.Logistics
             if (into.NodeCount != order.endNodes) return "place.gridChanged";
             string problem = JunctionProblem(into, node, out argument);
             if (problem != null) return problem;
-            if (into.Water != plan.Water) return "link.medium";
+            if (!Carrier(plan).TakesMedium(into.Water)) return "link.medium";
             plan.Into = into;
             var junction = JunctionOf(into, node);
             var carried = Carrier(plan);
@@ -293,7 +308,6 @@ namespace PlanetHarvest.Logistics
             if (target <= 0) return false;
             if (plan.Line == null) return order.source.IsBuilding && order.HasSource && BeamLinks.Reaches(this, target, order.source.id);
             var shared = plan.Line.JunctionAt(order.startNode);
-            // A mixed hopper lets go of the source it would loop back into (#234); a junction cannot.
             return shared != null ? BeamLinks.Reaches(this, target, shared.EndpointId) : BeamLinks.TargetMakesCircle(this, lines.IndexOf(plan.Line), target);
         }
 
@@ -333,25 +347,44 @@ namespace PlanetHarvest.Logistics
             return node;
         }
 
-        /// <summary>The hopper of a route that starts at a device: in reach of its outlet, on the side the route leaves.</summary>
-        private RouteNode HopperAt(IBeamSource source, Vector3 goal)
+        /// <summary>A planned first mast stands in reach of the outlet.</summary>
+        private bool Supplies(IBeamSource source, in RouteNode node) =>
+            Vector3.Distance(MastEmitter(planet.transform.TransformPoint(node.Foot)), source.OutletPosition) <= source.SupplyRange - LinkSlack;
+
+        /// <summary>
+        /// The first mast of a route that starts at a device: in reach of its outlet, on the side the route leaves. With
+        /// <paramref name="device"/> the goal is the inlet the route ends at: a place that reaches both ends comes first.
+        /// </summary>
+        private RouteNode FirstMastAt(IBeamSource source, Vector3 goal, bool device)
         {
             Vector3 outlet = placement.ToLocal(source.OutletPosition);
+            var inlet = new RouteEnd { At = goal, Emitter = OrbHeight };
+            float range = PortRangeOf(sitePlan.Tier) - LinkSlack;
             var refused = default(RouteNode);
+            var near = default(RouteNode);
+            bool found = false;
             for (float along = 3; along <= source.SupplyRange; along += 1.5f)
             for (int side = 0; side < 5; side++)
             {
                 float aside = side == 0 ? 0 : (side + 1) / 2 * (side % 2 == 1 ? 2 : -2);
-                var node = Site(RoutePlanner.Along(outlet, goal, along, aside), PlaceableKind.BeamHopper);
+                Vector3 place = RoutePlanner.Along(outlet, goal, along, aside);
+                // Once a place is found, only those that save the second mast are worth a look at the ground.
+                if (found && inlet.Distance(place) > range) continue;
+                var node = Site(place, PlaceableKind.TractorMast);
+                if (node.Reason == null && !Supplies(source, node))
+                {
+                    node.Reason = "beam.sourceTooFar";
+                    node.Argument = Vector3.Distance(MastEmitter(planet.transform.TransformPoint(node.Foot)), source.OutletPosition);
+                }
                 if (node.Reason == null)
                 {
-                    Vector3 foot = planet.transform.TransformPoint(node.Foot);
-                    if (Vector3.Distance(foot + Up(foot) * HopperHeight, source.OutletPosition) <= source.SupplyRange - LinkSlack) return node;
-                    node.Reason = "link.tooFar";
+                    if (!device || inlet.Distance(node.Foot) <= range) return node;
+                    if (!found) near = node;
+                    found = true;
                 }
-                if (refused.Reason == null) refused = node;
+                else if (refused.Reason == null) refused = node;
             }
-            return refused;
+            return found ? near : refused;
         }
 
         // ------------------------------------------------------------------ building
@@ -369,10 +402,9 @@ namespace PlanetHarvest.Logistics
             var before = Active;
             BeamLine line, into = plan.Into;
             int node = order.endNode, next = 0;
-            if (plan.Hopper)
+            if (plan.NewLine)
             {
-                wallet.Spend(HopperPriceOf(plan.Tier));
-                line = new BeamLine(Settings, elevator.Freight) { Water = plan.Water, Id = nextLine++ };
+                line = new BeamLine(Settings, elevator.Freight) { Water = plan.Water, Id = nextLine++, MastStart = true };
                 line.Chain.TrySetTier(0, plan.Tier);
                 lines.Add(line);
                 AddNode(line, plan.Nodes[next++]);
@@ -409,10 +441,8 @@ namespace PlanetHarvest.Logistics
                 if (!TryMerge(line, into, node, wallet, out reason)) { Rewired(); built = line; return false; }
             }
             else if (plan.Port > 0 || plan.Endpoint > 0) Bind(line, plan.Port, FindEndpoint(plan.Endpoint));
-            // Linked after the target is known, so nothing is proposed that would run in a circle.
-            LastProposal = 0;
-            if (order.HasSource) TryLinkFeeder(line, order.source, out _);
-            else if (plan.Hopper) LastProposal = LinkSourcesInReach(line);
+            // The plan checked reach, medium and circle.
+            if (plan.NewLine && order.HasSource) TryLinkFeeder(line, order.source, out _);
             SetActive(!line.HasTarget ? line : before != null && lines.Contains(before) && !before.HasTarget ? before : null);
             DropEmptyBranches();
             Rewired();
@@ -488,23 +518,29 @@ namespace PlanetHarvest.Logistics
             return carrier;
         }
 
-        /// <summary>Outlet of the building the chain delivers to that could feed the turned chain, or null.</summary>
+        /// <summary>Outlet of the building the chain delivers to that could feed the turned chain (its last mast becomes the first), or null.</summary>
         private IBeamSource ReturnSource(BeamLine line)
         {
             if (line.Endpoint == null || line.Into != null) return null;
-            Vector3 foot = Foot(line, line.MastCount), orb = foot + Up(foot) * HopperHeight;
+            Vector3 emitter = MastEmitter(Foot(line, line.MastCount));
             IBeamSource best = null;
             float nearest = float.MaxValue;
             foreach (var source in sources)
             {
                 if (source.Device != BeamDevice.Building || source.SourceId != line.EndpointId || source.Water != line.Water) continue;
-                float distance = Vector3.Distance(orb, source.OutletPosition);
+                float distance = Vector3.Distance(emitter, source.OutletPosition);
                 if (distance > source.SupplyRange || distance >= nearest) continue;
                 nearest = distance;
                 best = source;
             }
             return best;
         }
+
+        /// <summary>
+        /// The turned chain begins with a funnel again: it had one and ends open. In every other case a mast begins it (fed by
+        /// the building it delivered to, or free) or the junction it ended at.
+        /// </summary>
+        private bool TurnsToFunnel(BeamLine line, IBeamSource source) => line.IsFunnel(0) && line.Into == null && source == null;
 
         /// <summary>
         /// Why a chain cannot run the other way (localization key), or null: both ends must carry the new direction (a device
@@ -535,11 +571,12 @@ namespace PlanetHarvest.Logistics
             }
             if (line.Chain.HopperCapacityFor(line.Tier(last)) < line.Chain.Hopper.Amount) return "route.reverseHopper";
             if (ReversedCircle(line, line.From != null ? line.From.EndpointId : target, line.Into != null ? line.Into.EndpointId : source?.SourceId ?? 0)) return "link.circle";
-            if (line.Into == null && !ReverseSite(line).Valid) return "route.reverseSite";
+            bool funnel = TurnsToFunnel(line, source);
+            if (funnel && !ReverseSite(line).Valid) return "route.reverseSite";
             for (int node = 0; node <= last; node++)
             {
                 if (line.JunctionAt(node) != null) continue;
-                bool hopperNow = node == 0, hopperThen = node == last;
+                bool hopperNow = line.IsFunnel(node), hopperThen = funnel && node == last;
                 price += (hopperThen ? HopperPriceOf(line.Tier(node)) : MastPriceOf(line.Tier(node))) - (hopperNow ? HopperPriceOf(line.Tier(node)) : MastPriceOf(line.Tier(node)));
             }
             return null;
@@ -580,7 +617,8 @@ namespace PlanetHarvest.Logistics
             var source = ReturnSource(line);
             int target = ReturnTarget(line, out _);
             BeamJunction from = line.From, into = line.Into;
-            float foundation = into == null ? ReverseSite(line).FoundationDepth : 0;
+            bool funnel = TurnsToFunnel(line, source);
+            float foundation = funnel ? ReverseSite(line).FoundationDepth : 0;
             into?.ForgetInlet(line.Id);
             Release(line);
             line.Sink.Material = MaterialId.None;
@@ -590,8 +628,9 @@ namespace PlanetHarvest.Logistics
             line.Yaws.Reverse();
             line.Foundations.Reverse();
             line.FallSpeeds.Reverse();
-            if (into == null) line.Foundations[0] = foundation;
+            if (funnel) line.Foundations[0] = foundation;
             line.From = into;
+            line.MastStart = into == null && !funnel;
             if (from != null) { line.EndpointId = from.EndpointId; line.Endpoint = from; }
             else if (target > 0) { line.EndpointId = target; line.Endpoint = FindEndpoint(target); }
             if (source != null) line.Feeders.Add(LinkOf(source));

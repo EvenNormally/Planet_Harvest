@@ -34,15 +34,15 @@ namespace PlanetHarvest.Core
         public const double TargetMinedShare = .70;
         /// <summary>Island cubes (2 × 2 × 2 cells) on a lattice inside the first bench: spacing, radius and depth of the cube centre (m).</summary>
         private const float IslandSpacing = 5, IslandRadius = 42, IslandDepth = 5;
-        /// <summary>Giants stand on the second bench floor; their buffers and hoppers on the first bench, 9 m higher.</summary>
+        /// <summary>Giants stand on the second bench floor; their buffers and first masts on the first bench, 9 m higher.</summary>
         private const float GiantRho = 56, TakerRho = 66;
         /// <summary>No building or chain within this angle of the parked bucket-wheel excavator (frame right, 0°).</summary>
         private const float ExcavatorClearDegrees = 28;
         private static readonly float[] GiantAngles = { 30, 90, 150, 210, 270, 330 };
-        /// <summary>Giants 0–3 unload into a buffer store next to them; giants 4 and 5 into a hopper whose chain ends at buffer 3 / 0.</summary>
+        /// <summary>Giants 0–3 unload into a buffer store next to them; the boxes of giants 4 and 5 feed a chain that ends at buffer 3 / 0.</summary>
         private const int BufferedGiants = 4;
         private static readonly int[] ChainTargetBuffer = { 3, 0 };
-        /// <summary>Unloading reach of the precision robot and sweeper from the stand to the hopper (m, inside their unload range).</summary>
+        /// <summary>Distance of the precision robot and sweeper from the first mast of their chain (m).</summary>
         private const float PrecisionOffset = 6, SweeperOffset = 11.5f;
         private const long Unit = HarvestInventory.CubicMetre;
 
@@ -288,8 +288,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// The sorter stands near the platform (it works on its own since #238, the spot only keeps the benchmark scene
-        /// comparable to earlier measurements). It is placed
-        /// after the base chains: a mast that reaches an endpoint before its own port would otherwise bind to the sorter.
+        /// comparable to earlier measurements). It is placed after the base chains, so it never takes the site of a mast.
         /// </summary>
         private void PlaceSorter()
         {
@@ -348,7 +347,7 @@ namespace PlanetHarvest.Core
             if (fleet.Count < TargetGiants) Deviations.Add($"Großroboter: {fleet.Count} von {TargetGiants} platziert.");
         }
 
-        /// <summary>Precision robots and sweepers next to the hoppers of the base chains (they unload into them).</summary>
+        /// <summary>Precision robots and sweepers next to the first masts of the base chains, which draw from their boxes.</summary>
         private void BaseRobots()
         {
             var sweepers = miner.Sweepers;
@@ -356,12 +355,12 @@ namespace PlanetHarvest.Core
             var soil = ChainOf(MaterialId.Soil, null);
             if (sweepers && soil != null)
             {
-                // Sweepers have no material filter and the soil hopper takes soil only: the rest goes into salvage capsules.
-                Vector3 hopper = HopperFoot(soil.Line);
-                Vector3 side = Vector3.Cross(Up(hopper), soil.Outward).normalized;
+                // Sweepers have no material filter and the soil chain takes soil only: the rest goes into salvage capsules.
+                Vector3 head = FirstFoot(soil.Line);
+                Vector3 side = Vector3.Cross(Up(head), soil.Outward).normalized;
                 for (int i = 0; i < TargetSweepers; i++)
                 {
-                    Vector3 site = hopper + side * (i == 0 ? SweeperOffset : -SweeperOffset);
+                    Vector3 site = head + side * (i == 0 ? SweeperOffset : -SweeperOffset);
                     sweepers.Choose(4, sweepers.Spec.Depths[0], MaterialFilter.All);
                     PlaceRobotNear(sweepers, site, side, "Flächenräumer", soil.Line);
                 }
@@ -374,21 +373,21 @@ namespace PlanetHarvest.Core
             if (soil != null) used.Add(soil);
             for (int i = 0; i < TargetPrecision; i++)
             {
-                // The chain whose port material is most common in the 8 × 8 × 8 m area in front of its hopper; the
-                // filter keeps the robot on that material, so it never waits with a load the hopper refuses.
+                // The chain whose port material is most common in the 8 × 8 × 8 m area in front of its first mast; the
+                // filter keeps the robot on that material, so it never waits with a load the chain refuses.
                 ChainPlan chain = null;
                 float best = 0;
                 foreach (var candidate in chains)
                 {
                     if (candidate.Role != "Basis" || used.Contains(candidate) || !candidate.Material.IsTerrain()) continue;
-                    float share = Share(HopperFoot(candidate.Line) + candidate.Outward * PrecisionOffset, 4, 8, candidate.Material);
+                    float share = Share(FirstFoot(candidate.Line) + candidate.Outward * PrecisionOffset, 4, 8, candidate.Material);
                     if (share > best) { best = share; chain = candidate; }
                 }
-                if (chain == null) { Notes.Add($"Präzisionsroboter {i + 1}: keine Kette, deren Material vor dem Trichter ansteht"); break; }
+                if (chain == null) { Notes.Add($"Präzisionsroboter {i + 1}: keine Kette, deren Material vor dem ersten Mast ansteht"); break; }
                 used.Add(chain);
                 precision.Choose(2, 8, MaterialFilter.Only(chain.Material));
-                Vector3 hopper = HopperFoot(chain.Line);
-                PlaceRobotNear(precision, hopper + chain.Outward * PrecisionOffset, Vector3.Cross(Up(hopper), chain.Outward).normalized,
+                Vector3 head = FirstFoot(chain.Line);
+                PlaceRobotNear(precision, head + chain.Outward * PrecisionOffset, Vector3.Cross(Up(head), chain.Outward).normalized,
                     $"Präzisionsroboter {chain.Material} ({best:P0} im Feld)", chain.Line);
             }
             if (precision.Count < TargetPrecision) Deviations.Add($"Präzisionsroboter: {precision.Count} von {TargetPrecision} platziert.");
@@ -443,12 +442,28 @@ namespace PlanetHarvest.Core
                 Vector3 local = planet.transform.InverseTransformPoint(world + lateral * shift);
                 if (!miner.Placement.Surface(local.normalized, out var ground, out var normal)) continue;
                 if (!TryPlace(fleet, ground, normal, out reason)) continue;
-                float distance = Aside(fleet, fleet.Count - 1, miner.Beams.Orb(feeds, 0));
-                if (distance > fleet.Spec.UnloadRange)
-                    Notes.Add($"{name}: Trichter {distance:F1} m vom Zonenrand, außer Reichweite {fleet.Spec.UnloadRange:F0} m");
+                if (!LinkBox(fleet, fleet.Count - 1, feeds, out string refused)) Notes.Add($"{name}: Kiste nicht verbunden ({refused})");
                 return;
             }
             Notes.Add($"{name}: nicht platziert ({reason ?? "kein Boden"})");
+        }
+
+        /// <summary>
+        /// The chain draws from the robot's box: nothing links by itself. A box out of reach of the first mast is set down
+        /// beside it (<see cref="RobotBox.MaxDistance"/> m from the zone at most).
+        /// </summary>
+        private bool LinkBox(MiningRobotFleet fleet, int index, BeamLine feeds, out string reason)
+        {
+            if (miner.Beams.TryLinkFeeder(feeds, fleet.BoxLink(index), out reason)) return true;
+            if (reason != "link.tooFar") return false;
+            Vector3 mast = FirstFoot(feeds), way = Vector3.ProjectOnPlane(fleet.BoxWorld(index) - mast, Up(mast)).normalized;
+            foreach (float away in new float[] { 6, 4, 8 })
+            {
+                Vector3 local = planet.transform.InverseTransformPoint(mast + way * away);
+                if (miner.Placement.Surface(local.normalized, out var ground, out _) && fleet.TryMoveBox(index, ground, out _) &&
+                    miner.Beams.TryLinkFeeder(feeds, fleet.BoxLink(index), out reason)) return true;
+            }
+            return false;
         }
 
         private ChainPlan ChainOf(MaterialId material, List<ChainPlan> skip)
@@ -481,17 +496,19 @@ namespace PlanetHarvest.Core
 
         private Vector3 Up(Vector3 world) => kit.Up(world);
 
-        private Vector3 HopperFoot(BeamLine line) => planet.transform.TransformPoint(line.NodeLocal(0));
+        private Vector3 FirstFoot(BeamLine line) => planet.transform.TransformPoint(line.NodeLocal(0));
 
-        /// <summary>Builds the next node on the ground below <paramref name="world"/> (its planet-local direction).</summary>
-        private bool BuildNode(Vector3 world, int aimedPort) => kit.BuildNode(world, aimedPort);
+        /// <summary>Builds the next node on the ground below <paramref name="world"/> (its planet-local direction); see <see cref="ScenarioKit.BuildNode"/>.</summary>
+        private bool BuildNode(Vector3 world, int aimedPort, BeamPart part, BeamLinkRef source = default, int aimedEndpoint = 0) =>
+            kit.BuildNode(world, aimedPort, part, source, aimedEndpoint);
 
         /// <summary>Tears down an unconnected chain (refund). False if it stays open: then no further chain may be started.</summary>
         private bool Abandon(BeamLine line) => kit.Abandon(line);
 
         /// <summary>
-        /// Chain of giant <paramref name="k"/> (4 or 5): Mk III hopper on the first bench next to it, masts along the bench
-        /// (Mk III / Mk II alternating) until the last one reaches the buffer store of another giant (endpoint).
+        /// Chains of the giants 4 and 5: the giant's box is set down on the first bench, a Mk III mast next to it draws from
+        /// it, and masts along the bench (Mk III / Mk II alternating) lead to the buffer store of another giant, which the
+        /// last one in reach is bound to.
         /// </summary>
         private void PitChains()
         {
@@ -502,13 +519,18 @@ namespace PlanetHarvest.Core
                 int target = ChainTargetBuffer[c];
                 if (giantRobot[k] < 0 || giantBuffer[target] <= 0) { Notes.Add($"Grubenkette {c + 1}: Großroboter oder Ziel-Puffer fehlt"); continue; }
                 beams.BuildTier = BeamTiers.MkIII;
-                bool hopper = false;
-                foreach (float turn in new float[] { 0, 2, -2, 4 })
-                    if (BuildNode(planet.transform.TransformPoint(PitPoint(TakerRho, GiantAngles[k] + turn)), 0)) { hopper = true; break; }
-                if (!hopper) { Notes.Add($"Grubenkette {c + 1}: kein Trichter ({kit.LastReason})"); continue; }
-                var line = beams.Lines[beams.Lines.Count - 1];
                 float from = GiantAngles[k], to = GiantAngles[target];
                 float sweep = Mathf.DeltaAngle(from, to);
+                // The box stands on the pit floor beside the giant: up to the bench with it, a few metres behind the first mast.
+                foreach (float back in new float[] { 5, 7, 3 })
+                    if (miner.Placement.Surface(PitPoint(TakerRho, from - back * Mathf.Sign(sweep)).normalized, out var boxSite, out _) &&
+                        miner.Fleet.TryMoveBox(giantRobot[k], boxSite, out _)) break;
+                var box = miner.Fleet.BoxLink(giantRobot[k]);
+                bool started = false;
+                foreach (float turn in new float[] { 0, 2, -2, 4 })
+                    if (BuildNode(planet.transform.TransformPoint(PitPoint(TakerRho, from + turn)), 0, BeamPart.Mast, box, giantBuffer[target])) { started = true; break; }
+                if (!started) { Notes.Add($"Grubenkette {c + 1}: kein Mast an der Kiste ({kit.LastReason})"); continue; }
+                var line = beams.LastBuilt;
                 float angle = from;
                 for (int m = 0; m < 12 && beams.Active == line && beams.TotalMasts < TargetMasts; m++)
                 {
@@ -519,7 +541,7 @@ namespace PlanetHarvest.Core
                     foreach (float share in new[] { .85f, .65f, .45f })
                     {
                         float step = 2 * Mathf.Asin(Mathf.Clamp01(reach * share / (2 * TakerRho))) * Mathf.Rad2Deg * Mathf.Sign(sweep);
-                        if (BuildNode(planet.transform.TransformPoint(PitPoint(TakerRho, angle + step)), 0))
+                        if (BuildNode(planet.transform.TransformPoint(PitPoint(TakerRho, angle + step)), 0, BeamPart.Mast, default, giantBuffer[target]))
                         {
                             angle += step;
                             built = true;
@@ -566,9 +588,11 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>1 = built, 0 = skipped, -1 = an open chain stays (stop building chains).</summary>
-        private int PortChain(int port, int index, int masts)
+        private int PortChain(int port, int index, int planned)
         {
             var beams = miner.Beams;
+            // The chain starts with a mast of its own; without a source yet (BaseRobots links the boxes).
+            int masts = Mathf.Max(1, planned - 1);
             Vector3 portPoint = beams.PortPoint(port);
             Vector3 axis = miner.Elevator.transform.position;
             Vector3 outward = Vector3.ProjectOnPlane(portPoint - axis, Up(axis));
@@ -581,11 +605,11 @@ namespace PlanetHarvest.Core
             for (int i = 0; i < masts; i++) distance += .85f * beams.RangeOf(tiers[i]);
             Vector3 side = Vector3.Cross(Up(portPoint), outward).normalized;
             beams.BuildTier = tiers[0];
-            bool hopper = false;
+            bool started = false;
             foreach (float shift in new float[] { 0, 3, -3, 6, -6 })
-                if (BuildNode(portPoint + outward * distance + side * shift, 0)) { hopper = true; break; }
-            if (!hopper) { Notes.Add($"Port {port}: kein Trichter ({kit.LastReason})"); return 0; }
-            var line = beams.Lines[beams.Lines.Count - 1];
+                if (BuildNode(portPoint + outward * distance + side * shift, 0, BeamPart.Mast)) { started = true; break; }
+            if (!started) { Notes.Add($"Port {port}: kein erster Mast ({kit.LastReason})"); return 0; }
+            var line = beams.LastBuilt;
             for (int i = 1; i <= masts + 2 && beams.Active == line && beams.TotalMasts < TargetMasts; i++)
             {
                 beams.BuildTier = tiers[Mathf.Min(i, masts)];
@@ -597,7 +621,7 @@ namespace PlanetHarvest.Core
                 float reach = beams.RangeOf(line.Tier(line.MastCount));
                 bool built = false;
                 foreach (float share in new[] { .85f, .65f, .45f })
-                    if (BuildNode(last + toward * reach * share, port)) { built = true; break; }
+                    if (BuildNode(last + toward * reach * share, port, BeamPart.Mast)) { built = true; break; }
                 if (!built && PortMast(port)) built = true;
                 if (!built) break;
             }

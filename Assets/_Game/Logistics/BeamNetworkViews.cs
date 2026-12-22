@@ -150,12 +150,13 @@ namespace PlanetHarvest.Logistics
                     line.Views.Add(null);
                     continue;
                 }
-                bool hovers = BeamTiers.Hovers(line.Tier(i));
-                var kind = i == 0 ? (hovers ? GameModel.HoverHopper : GameModel.BeamHopper) : hovers ? GameModel.HoverNode : GameModel.TractorMast;
+                bool hovers = BeamTiers.Hovers(line.Tier(i)), funnel = line.IsFunnel(i);
+                var kind = funnel ? (hovers ? GameModel.HoverHopper : GameModel.BeamHopper) : hovers ? GameModel.HoverNode : GameModel.TractorMast;
                 // A hover node (Mk IV) shows no foundation: it floats above its anchor.
                 float foundation = hovers ? 0 : line.Foundations[i];
-                var view = TakeView(kind, i == 0, line.Water, foundation, line.Nodes[i]) ?? NewView(line, kind, i == 0, foundation);
-                view.Root.name = i == 0 ? (line.Water ? "Saugmast" : "Sammeltrichter") : (line.Water ? $"Wassermast {i}" : $"Traktormast {i}");
+                var view = TakeView(kind, funnel, line.Water, foundation, line.Nodes[i]) ?? NewView(line, kind, funnel, foundation);
+                view.Root.name = funnel ? (line.Water ? "Saugmast" : "Sammeltrichter")
+                    : (line.Water ? "Wassermast " : "Traktormast ") + line.MastNumber(i);
                 Pose(view, line.Nodes[i], line.Yaws[i]);
                 line.Views.Add(view);
                 line.NodeRoots.Add(view.Root);
@@ -405,7 +406,7 @@ namespace PlanetHarvest.Logistics
             line.ShownConnected = connected;
             line.ShownStream = streams;
             line.Broken = chain.FirstClosedLink >= 0 && chain.FirstClosedLink < line.MastCount;
-            line.Jammed = chain.LumpCount > 0 && (chain.Blocked || line.Broken || !connected);
+            line.Jammed = (chain.LumpCount > 0 || Single(line) && chain.Hopper.Amount > 0) && (chain.Blocked || line.Broken || !connected);
             line.AllOpen = true;
             for (int k = 0; k <= line.MastCount && k < line.Spans.Length; k++)
             {
@@ -442,6 +443,9 @@ namespace PlanetHarvest.Logistics
             tint.Clear();
         }
 
+        /// <summary>One mast between its sources and its target: the chain has no section, only the hand-over.</summary>
+        private static bool Single(BeamLine line) => line.MastStart && line.Chain.SlotCount == 0;
+
         private void Render(BeamLine line, bool connected)
         {
             var chain = line.Chain;
@@ -453,6 +457,7 @@ namespace PlanetHarvest.Logistics
                 line.HandedOver = chain.Slot(last);
                 if (!chain.Blocked) line.StreamUntil = now + 1.2f;
             }
+            else if (connected && Single(line)) StreamSingle(line, now);
             if (line.Spans.Length <= line.MastCount) RefreshSpans(line);
             // The target may move (the platform sinks).
             if (connected && line.Into == null)
@@ -472,11 +477,27 @@ namespace PlanetHarvest.Logistics
                 else
                     for (int k = 0; k < line.MastCount; k++)
                         if (line.Spans[k].Open) strands.Add(line.SpanAt, line.SpanTint, line.SpanLook, k, 1);
-                if (line.MastCount > 0 && line.Spans[line.MastCount].Open && line.Spans[line.MastCount].Length > 0)
+                if (line.HasMast && line.Spans[line.MastCount].Open && line.Spans[line.MastCount].Length > 0)
                     strands.Add(line.SpanAt, line.SpanTint, line.SpanLook, line.MastCount, 1);
                 if (away < CargoRange) RenderCargo(line, connected);
             }
             if (away < LivingRange) Animate(line, connected);
+        }
+
+        /// <summary>
+        /// Stream of a single mast into its target. The host sees every delivery (the buffer is often empty again in the same
+        /// frame); a guest goes by the replicated buffer.
+        /// </summary>
+        private void StreamSingle(BeamLine line, float now)
+        {
+            var chain = line.Chain;
+            var material = MaterialId.None;
+            if (chain.Delivered != line.ShownDelivered) material = chain.LastLoaded;
+            else if (Replica && !chain.Blocked && chain.Hopper.Amount > 0) material = Feeding(line);
+            line.ShownDelivered = chain.Delivered;
+            if (material == MaterialId.None) return;
+            line.HandedOver = material;
+            line.StreamUntil = now + 1.2f;
         }
 
         private void RenderLabel(BeamLine line)
@@ -613,7 +634,7 @@ namespace PlanetHarvest.Logistics
             long most = 0;
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
                 if (line.Chain.Hopper.AmountOf((MaterialId)m) > most) { most = line.Chain.Hopper.AmountOf((MaterialId)m); best = (MaterialId)m; }
-            return best != MaterialId.None ? best : line.MastCount > 0 ? Carried(line.Chain, 0) : MaterialId.None;
+            return best != MaterialId.None ? best : line.MastCount > 0 ? Carried(line.Chain, 0) : line.HandedOver;
         }
 
         private void Frame(Vector3 axis, Vector3 at, out Vector3 side, out Vector3 over)
@@ -683,7 +704,7 @@ namespace PlanetHarvest.Logistics
             var hopper = line.Chain.Hopper;
             deviceSignals[Buildings.BuildingRig.Always] = 1;
             deviceSignals[Buildings.BuildingRig.Power] = connected ? 1 : 0;
-            deviceSignals[Buildings.BuildingRig.Work] = connected && !line.Jammed && line.Spans.Length > 0 && line.Chain.LumpCount > 0 ? 1 : 0;
+            deviceSignals[Buildings.BuildingRig.Work] = connected && !line.Jammed && line.Spans.Length > 0 && (line.Chain.LumpCount > 0 || line.ShownStream) ? 1 : 0;
             deviceSignals[Buildings.BuildingRig.Fill] = hopper.Capacity > 0 ? (float)((double)hopper.Amount / hopper.Capacity) : 0;
             float time = Time.time;
             for (int i = 0; i < line.Views.Count; i++)

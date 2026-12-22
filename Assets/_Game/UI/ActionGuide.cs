@@ -132,6 +132,7 @@ namespace PlanetHarvest.UI
             if (c.Dynamite && c.Hand != GuideHand.Consumable) into.Add(new GuideAction(null, GuideKey.QuickThrow, Icon.ActThrow, "guide.quickThrow", GuideTier.More));
             if (c.OnPlanet)
             {
+                into.Add(new GuideAction(null, GuideKey.Map, Icon.ActScan, "guide.map", GuideTier.More));
                 if (c.Collector) into.Add(new GuideAction(Collector, GuideKey.None, Icon.Collector, "guide.collector", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Beam, Icon.ActFlow, "guide.beam", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Link, Icon.ActLink, "guide.link", GuideTier.More));
@@ -156,6 +157,7 @@ namespace PlanetHarvest.UI
             into.Add(new GuideAction(Sprint, GuideKey.None, Icon.Speed, "guide.sprint", GuideTier.Hand, null, true));
             into.Add(new GuideAction(null, GuideKey.Inventory, Icon.Backpack, "guide.inventory", GuideTier.Common));
             into.Add(new GuideAction(null, GuideKey.Help, Icon.ActList, "guide.help", GuideTier.Common));
+            into.Add(new GuideAction(null, GuideKey.Map, Icon.ActScan, "guide.map", GuideTier.More));
             into.Add(new GuideAction(null, GuideKey.Pause, Icon.ActList, "guide.pause", GuideTier.More));
         }
 

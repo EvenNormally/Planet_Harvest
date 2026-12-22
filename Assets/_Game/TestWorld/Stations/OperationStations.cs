@@ -86,7 +86,10 @@ namespace PlanetHarvest.TestWorld.Stations
         private static readonly double[] Expected = { 400, 1600, 6400 };
     }
 
-    /// <summary>62: one store that a chain and a robot fill while two chains empty it; hands reach in as well.</summary>
+    /// <summary>
+    /// 62: one store that a chain fills while two chains empty it; hands reach in as well. A robot digs beside it, its box
+    /// stays unlinked.
+    /// </summary>
     internal sealed class SharedStoreStation : ChainStation
     {
         private int hands = -1;
@@ -97,7 +100,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("hands", Hands);
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(3, 3).Build(BuildingKind.Buffer).Build(BuildingKind.DroneSender, 2);
+        public override StationBudget Budget => new StationBudget().Beam(3, 5).Build(BuildingKind.Buffer).Build(BuildingKind.DroneSender, 2);
 
         internal override bool TakesMined(Vector3Int cell, MaterialId material)
         {
@@ -233,7 +236,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("lower", Lower);
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(2, 2).Build(BuildingKind.Buffer).Build(BuildingKind.Sorter);
+        public override StationBudget Budget => new StationBudget().Beam(2, 3).Build(BuildingKind.Buffer).Build(BuildingKind.Sorter);
 
         internal override void OnBuild()
         {
@@ -304,7 +307,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("repair", Repair);
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(7, 9).Build(BuildingKind.Buffer, 2).Build(BuildingKind.Sorter)
+        public override StationBudget Budget => new StationBudget().Beam(7, 16).Build(BuildingKind.Buffer, 2).Build(BuildingKind.Sorter)
             .Build(BuildingKind.Merger).Build(BuildingKind.DroneSender).Build(BuildingKind.DroneReceiver);
 
         internal override bool TakesMined(Vector3Int cell, MaterialId material)

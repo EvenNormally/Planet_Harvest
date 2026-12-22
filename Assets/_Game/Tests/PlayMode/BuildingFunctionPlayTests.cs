@@ -733,22 +733,30 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(3);
             Assert.AreEqual(0, near.Content.Amount, "no hand-over without a water beam");
 
-            // A water beam: suction mast at the pump's outlet, one mast beside the tank's inlet.
+            // A water beam: a mast that draws from the pump's outlet and ends at the tank's inlet, both chosen by hand.
             var pumpOut = beams.Sources.First(x => x.SourceId == pumpId);
             Assert.IsTrue(pumpOut.Water, "a pump feeds water beams");
             var tankIn = beams.FindEndpoint(nearId);
             Assert.IsNotNull(tankIn, "the ball tank takes water beams");
             Vector3 pumpOutlet = GroundAt(miner, pumpOut.OutletPosition), tankInlet = GroundAt(miner, tankIn.InletPosition);
             Vector3 along = Flat(miner, pumpOutlet, tankInlet).normalized;
-            yield return ChooseBeam(game, "waterbeam");
-            Assert.IsTrue(beams.BuildWater, "the water card starts water lines");
+            yield return ChooseBeam(game, "mast");
+            // Planner: the chosen source starts the chain, its water makes it a water line (there is no water card).
+            Assert.IsTrue(miner.Planner.ChooseSource(BeamNetwork.LinkOf(pumpOut)), miner.BuildMessage);
             yield return PlaceBeamPart(game, pumpOutlet + along * 2.5f, tankInlet);
             var feed = beams.Active;
-            Assert.IsTrue(feed.Water, "a water line");
-            Assert.IsTrue(feed.Feeds(BeamNetwork.LinkOf(pumpOut)), "the suction mast linked the pump in reach");
-            yield return ChooseBeam(game, "mast");
-            Vector3 beside = tankInlet + Vector3.Cross((tankInlet - miner.Planet.transform.position).normalized, along).normalized * 3;
-            yield return PlaceBeamPart(game, beside, tankInlet);
+            Assert.IsNotNull(feed, "the chain stays open for the next mast");
+            Assert.IsTrue(feed.MastStart, "the chain starts with a mast");
+            Assert.IsTrue(feed.Water, "a water line: its first source gives the medium");
+            Assert.IsTrue(feed.Feeds(BeamNetwork.LinkOf(pumpOut)), "the mast draws from the chosen pump");
+            Assert.AreEqual(0, feed.EndpointId, "the tank beside it was not chosen");
+            // Planner: a chosen target ends the chain at once, or as soon as a mast reaches it.
+            Assert.IsTrue(miner.Planner.ChooseTarget(0, nearId), miner.BuildMessage);
+            if (feed.EndpointId == 0)
+            {
+                Vector3 beside = tankInlet + Vector3.Cross((tankInlet - miner.Planet.transform.position).normalized, along).normalized * 3;
+                yield return PlaceBeamPart(game, beside, tankInlet);
+            }
             if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
             Assert.AreEqual(nearId, feed.EndpointId, $"the water beam ends at the ball tank: {miner.BuildMessage}");
             for (float end = Time.time + 90; Time.time < end && near.Content.Amount < 12 * Unit;) yield return new WaitForSeconds(.5f);
@@ -785,12 +793,8 @@ namespace PlanetHarvest.Tests
             Vector3 outlet = GroundAt(miner, source.OutletPosition);
 
             long arrived = AtElevator(freight, water);
-            yield return ChooseBeam(game, "waterbeam");
-            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            yield return StartAtSource(game, source, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
             var drain = beams.Active;
-            Assert.LessOrEqual(Vector3.Distance(beams.Orb(drain, 0), source.OutletPosition), source.SupplyRange,
-                "the hopper stands in the outlet's range");
-            yield return ChooseBeam(game, "mast");
             yield return MastsToPort(game, drain, port);
             if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
             Assert.AreEqual(port, drain.Port, $"the chain ends at the water port: {miner.BuildMessage}");
@@ -809,7 +813,7 @@ namespace PlanetHarvest.Tests
             after.AssertBalancedSince(before, game, "water chain");
             Assert.AreEqual(0, freight.Container(water).Amount);
             Assert.GreaterOrEqual(freight.Delivered(water), carried, "delivered straight away");
-            TestContext.WriteLine($"water: {carried / Unit} m³ pump → water beam → ball tank → backpack → ball tank → {drain.MastCount} masts → port {port}");
+            TestContext.WriteLine($"water: {carried / Unit} m³ pump → water beam → ball tank → backpack → ball tank → {drain.Masts} masts → port {port}");
         }
 
         // ------------------------------------------------------------------ tractor beam chains, buffer, sorter
@@ -847,14 +851,72 @@ namespace PlanetHarvest.Tests
             return Vector3.ProjectOnPlane(to - from, up);
         }
 
-        /// <summary>V → card → "Platzieren": the chain preview of the hopper or mast card runs.</summary>
+        /// <summary>V → card → "Platzieren": the preview of the hopper card (a funnel) or the mast card (the mast tool) runs.</summary>
         private static IEnumerator ChooseBeam(GameDriver game, string card)
         {
             yield return game.Press(Key.V);
             GameDriver.Require("Baupanel");
             GameDriver.ChooseBuild(card);
             yield return null;
+            // Planner: the card decides the part; no card builds a funnel first any more.
             Assert.AreEqual(BuildChoice.Beam, game.Miner.Planner.Active, card + ": chain preview after Platzieren");
+            Assert.AreEqual(card == "hopper" ? BeamPart.Funnel : BeamPart.Mast, game.Miner.Planner.Part, card + ": part");
+        }
+
+        /// <summary>The mast card, then the standing chain is chosen: a funnel is never extended by itself.</summary>
+        private static IEnumerator ContinueWithMasts(GameDriver game, BeamLine line)
+        {
+            yield return ChooseBeam(game, "mast");
+            // Planner: like a click on the chain's last node.
+            Assert.IsTrue(game.Miner.Planner.ContinueChain(line), game.Miner.BuildMessage);
+            Assert.AreSame(line, game.Miner.Beams.Active, "the chosen chain is open");
+        }
+
+        /// <summary>The mast card, a source and the first mast at <paramref name="spot"/>: a chain that draws from this source only.</summary>
+        private static IEnumerator StartAtSource(GameDriver game, IBeamSource source, Vector3 spot, Vector3 towards)
+        {
+            var miner = game.Miner;
+            var link = BeamNetwork.LinkOf(source);
+            yield return ChooseBeam(game, "mast");
+            // Planner: like a click on the source; the next mast starts the chain there.
+            Assert.IsTrue(miner.Planner.ChooseSource(link), miner.BuildMessage);
+            yield return PlaceBeamPart(game, spot, towards);
+            var line = miner.Beams.Active;
+            Assert.IsNotNull(line, "the new chain stays open for the next mast");
+            Assert.IsTrue(line.MastStart, "the chain starts with a mast");
+            Assert.AreEqual(1, line.FeederList.Count, "only the chosen source is linked");
+            Assert.IsTrue(line.Feeds(link), "the first mast draws from the chosen source");
+            Assert.LessOrEqual(Vector3.Distance(miner.Beams.Orb(line, 0), source.OutletPosition), source.SupplyRange,
+                "the first mast stands in the outlet's range");
+        }
+
+        /// <summary>
+        /// With the mast tool in hand: walks around a building until a click on it would do <paramref name="expected"/>, then
+        /// clicks (E).
+        /// </summary>
+        private static IEnumerator ClickBuilding(GameDriver game, int id, BeamClick expected)
+        {
+            var miner = game.Miner;
+            var root = miner.Buildings.RootOf(id);
+            var parts = root.GetComponentsInChildren<Collider>().Where(c => c.enabled && !c.isTrigger)
+                .OrderByDescending(c => c.bounds.size.sqrMagnitude).Take(4).ToArray();
+            Assert.IsNotEmpty(parts, root.name + " has solid parts");
+            bool aimed = false;
+            foreach (var side in new[] { root.forward, root.right, -root.right, -root.forward })
+            {
+                foreach (var part in parts)
+                {
+                    yield return AimAt(game, part, side, root.position);
+                    // Planner: a building under the crosshair is the source of a new chain or the target of the open one.
+                    miner.Planner.Refresh();
+                    aimed = miner.Planner.HasTarget && miner.Planner.Preview.Valid && miner.Planner.Click == expected;
+                    if (aimed) break;
+                }
+                if (aimed) break;
+            }
+            Assert.IsTrue(aimed, $"{root.name}: a click would {miner.Planner.Click}, not {expected}: {miner.Planner.Status} (sees {Seen(game)})");
+            yield return game.Press(Key.E);
+            yield return null;
         }
 
         /// <summary>
@@ -874,15 +936,23 @@ namespace PlanetHarvest.Tests
             {
                 Vector3 ground = GroundAt(miner, i == 0 ? spot : spot + Quaternion.AngleAxis((i - 1) * 45, up) * across * 1.4f);
                 yield return AimAtPoint(game, GroundAt(miner, ground - ahead * 2.4f) + up * 1.2f, ground);
+                // Planner: only a click on free ground builds; a device or mast under the crosshair means that one.
                 miner.Planner.Refresh();
-                if (!miner.Planner.HasTarget || !miner.Planner.Preview.Valid) { refused = miner.Planner.Status; continue; }
+                if (!miner.Planner.HasTarget || !miner.Planner.Preview.Valid || miner.Planner.Click != BeamClick.Place)
+                {
+                    refused = miner.Planner.Status;
+                    continue;
+                }
                 yield return game.Press(Key.E);
                 yield return null;
             }
             Assert.AreEqual(before + 1, Nodes(game), $"chain part near {spot}: {refused} (sees {Seen(game)})");
         }
 
-        /// <summary>The last mast: the player stands beside the chain's end, aims at the port ring and confirms.</summary>
+        /// <summary>
+        /// The end of the open chain: the player stands beside its last mast, aims at the port ring and confirms. A mast that
+        /// reaches the port is linked, else one more is set in front of it.
+        /// </summary>
         private static IEnumerator LinkToPort(GameDriver game, BeamLine line, int port)
         {
             var miner = game.Miner;
@@ -892,6 +962,7 @@ namespace PlanetHarvest.Tests
             Vector3 point = beams.PortPoint(port);
             Vector3 side = Vector3.Cross(up, Vector3.ProjectOnPlane(point - foot, up).normalized);
             yield return AimAtPoint(game, GroundAt(miner, foot + side * 1.3f) + up * 1.2f, point);
+            // Planner: a click on the ring: Target when the last mast reaches it, else Place in front of it.
             miner.Planner.Refresh();
             Assert.AreEqual(port, miner.Planner.AimedPort, $"the preview names the aimed port (sees {Seen(game)})");
             Assert.IsTrue(miner.Planner.Preview.Valid, miner.Planner.Status);
@@ -971,14 +1042,16 @@ namespace PlanetHarvest.Tests
             int lines = beams.Lines.Count;
             var before = BalanceProbe.Take(game);
 
-            // The hopper card starts the chain 30 m out, the mast card continues it; the last mast is aimed at the port.
+            // The hopper card sets a funnel 30 m out for loading by hand; the mast card goes on from it to the aimed port.
             yield return ChooseBeam(game, "hopper");
             yield return PlaceBeamPart(game, BeyondPort(miner, port, 30), ring);
             Assert.AreEqual(lines + 1, beams.Lines.Count, "one chain more");
-            var line = beams.Active;
+            var line = beams.LastBuilt;
             Assert.IsNotNull(line);
-            Assert.AreEqual(0, line.MastCount, "the first part is the hopper");
-            yield return ChooseBeam(game, "mast");
+            Assert.IsTrue(line.IsFunnel(0), "the first part is the hopper");
+            Assert.AreEqual(0, line.MastCount);
+            Assert.IsNull(beams.Active, "the hopper card builds only the hopper");
+            yield return ContinueWithMasts(game, line);
             yield return MastsToPort(game, line, port);
             Assert.GreaterOrEqual(line.MastCount, 2);
 
@@ -1025,17 +1098,20 @@ namespace PlanetHarvest.Tests
             var endpoint = beams.FindEndpoint(id.Value);
             var source = beams.Sources.FirstOrDefault(x => x.SourceId == id.Value);
             Assert.IsNotNull(endpoint, "the buffer is a chain target");
-            Assert.IsNotNull(source, "the buffer feeds hoppers");
+            Assert.IsNotNull(source, "the buffer feeds masts");
             Vector3 inlet = GroundAt(miner, endpoint.InletPosition), outlet = GroundAt(miner, source.OutletPosition);
             Vector3 away = -Flat(miner, inlet, ring).normalized;
 
-            // Chain 1: hopper behind the buffer, one mast within reach of the inlet.
+            // Chain 1: hopper behind the buffer, one mast within reach of the inlet, the buffer chosen as its target.
             yield return ChooseBeam(game, "hopper");
             yield return PlaceBeamPart(game, inlet + away * 13, inlet);
-            var feed = beams.Active;
-            yield return ChooseBeam(game, "mast");
+            var feed = beams.LastBuilt;
+            yield return ContinueWithMasts(game, feed);
             yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
-            Assert.AreEqual(id.Value, feed.EndpointId, $"the mast beside the inlet feeds the buffer: {miner.BuildMessage}");
+            Assert.AreEqual(0, feed.EndpointId, "a mast beside an inlet links nothing by itself");
+            // Planner: like a click on the buffer with the chain open.
+            Assert.IsTrue(miner.Planner.ChooseTarget(0, id.Value), miner.BuildMessage);
+            Assert.AreEqual(id.Value, feed.EndpointId, $"the chosen buffer is the chain's target: {miner.BuildMessage}");
 
             // 7 m³ in two loads (the hopper holds 6 m³).
             EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, material, 7);
@@ -1049,15 +1125,11 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(7 * Unit, buffer.Content.AmountOf(material), "the buffer holds the 7 m³ that came through the chain");
             Assert.AreEqual(0, InChain(feed, material));
 
-            // Chain 2: a hopper at the outlet, masts to the port. The buffer hands over by itself.
+            // Chain 2: masts straight from the buffer to the port, no hopper in between. The buffer hands over by itself.
             long arrived = AtElevator(freight, material);
-            yield return ChooseBeam(game, "hopper");
-            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            yield return StartAtSource(game, source, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
             var drain = beams.Active;
             Assert.AreNotSame(feed, drain);
-            Assert.LessOrEqual(Vector3.Distance(beams.Orb(drain, 0), source.OutletPosition), source.SupplyRange,
-                "the second hopper stands in the outlet's range");
-            yield return ChooseBeam(game, "mast");
             yield return MastsToPort(game, drain, port);
             if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
             bool between = false;
@@ -1075,11 +1147,11 @@ namespace PlanetHarvest.Tests
             var after = BalanceProbe.Take(game);
             Assert.AreEqual(7 * Unit, after.ExtractedSince(before, material));
             after.AssertBalancedSince(before, game, "buffer chains");
-            TestContext.WriteLine($"buffer: 7 m³ {material} in through a chain, out through {drain.MastCount} masts to port {port}");
+            TestContext.WriteLine($"buffer: 7 m³ {material} in through a chain, out through {drain.Masts} masts to port {port}");
         }
 
         [UnityTest]
-        public IEnumerator Fn14_LinksAreProposedStayVisibleAndLetGoOfADemolishedTarget()
+        public IEnumerator Fn14_NothingLinksByItselfClicksOnSourceAndTargetDoAndADemolishedBuildingIsLetGo()
         {
             using var game = new GameDriver();
             yield return game.Load();
@@ -1099,20 +1171,46 @@ namespace PlanetHarvest.Tests
             Vector3 outlet = GroundAt(miner, source.OutletPosition), inlet = GroundAt(miner, beams.FindEndpoint(id.Value).InletPosition);
             Vector3 away = -Flat(miner, inlet, ring).normalized;
 
-            // A chain into the buffer.
-            yield return ChooseBeam(game, "hopper");
-            yield return PlaceBeamPart(game, inlet + away * 13, inlet);
-            var feed = beams.Active;
+            // A free mast beside the inlet links nothing; a click on the buffer makes it the target of the open chain.
             yield return ChooseBeam(game, "mast");
             yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
+            var feed = beams.Active;
+            Assert.IsNotNull(feed, "the chain stays open for the next mast");
+            Assert.IsTrue(feed.MastStart, "a chain starts with a mast");
+            Assert.AreEqual(0, feed.EndpointId, "a mast beside an inlet has no target by itself");
+            Assert.AreEqual(0, feed.FeederList.Count, "and no source");
+            Assert.AreEqual(0, beams.LastProposal, "nothing is proposed");
+            yield return ClickBuilding(game, id.Value, BeamClick.Target);
             Assert.AreEqual(id.Value, feed.EndpointId, miner.BuildMessage);
+            Assert.AreEqual(0, feed.FeederList.Count, "the click gave a target, not a source");
 
-            // A hopper at the outlet takes the buffer as its source and says so; the empty buffer keeps a visible beam.
-            yield return ChooseBeam(game, "hopper");
-            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            // A free mast beside the outlet links nothing either.
+            Vector3 beside = outlet + Flat(miner, outlet, ring).normalized * 5;
+            yield return PlaceBeamPart(game, beside, ring);
             var drain = beams.Active;
-            Assert.IsTrue(drain.Feeds(link), "the hopper links the source in reach");
-            Assert.AreEqual(1, beams.LastProposal);
+            Assert.AreNotSame(feed, drain, "the first chain ended at its target");
+            Assert.AreEqual(0, drain.FeederList.Count, "a mast beside an outlet has no source by itself");
+            Assert.AreEqual(0, drain.EndpointId);
+            Assert.AreEqual(0, beams.LastProposal);
+
+            // A click on the buffer (no chain open) takes it as the source, a click on the mast links it.
+            miner.Planner.EndChain();
+            Assert.IsNull(beams.Active);
+            yield return ClickBuilding(game, id.Value, BeamClick.Source);
+            Assert.AreEqual(link, miner.Planner.Source, miner.BuildMessage);
+            Assert.AreEqual(0, drain.FeederList.Count, "choosing a source links nothing yet");
+            Vector3 foot = miner.Planet.transform.TransformPoint(drain.NodeLocal(0));
+            yield return AimAtPoint(game, GroundAt(miner, foot + Flat(miner, outlet, ring).normalized * 2.4f) + (foot - miner.Planet.transform.position).normalized * 1.2f, foot);
+            // Planner: a remembered source and the first mast of a chain: Feed.
+            miner.Planner.Refresh();
+            Assert.AreEqual(BeamClick.Feed, miner.Planner.Click, $"{miner.Planner.Status} (sees {Seen(game)})");
+            Assert.IsTrue(miner.Planner.Preview.Valid, miner.Planner.Status);
+            yield return game.Press(Key.E);
+            yield return null;
+            Assert.IsTrue(drain.Feeds(link), $"the clicked source is linked: {miner.BuildMessage}");
+            Assert.AreEqual(1, drain.FeederList.Count);
+
+            // The chain has no target yet; its empty source keeps a visible beam.
             if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
             Assert.AreEqual(BeamLinkState.NoTarget, beams.FeedState(drain, link));
             yield return new WaitForSeconds(.5f);
@@ -1122,7 +1220,8 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(miner.StartLinking());
             yield return new WaitForSeconds(.4f);
             Assert.Greater(miner.LinkMarks.Shown, 0, "the chains are marked");
-            Assert.IsTrue(miner.ChooseLinkLine(drain, 0));
+            // A single mast is both ends of its chain: its sources are asked for by name.
+            Assert.IsTrue(miner.ChooseLinkLine(drain, 0, true));
             yield return new WaitForSeconds(.4f);
             int possible = miner.LinkMarks.Possible;
             Assert.IsTrue(miner.LinkSource(drain, link, true));
@@ -1175,24 +1274,23 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(miner.ConfigureSorter(id.Value, rules));
             CollectionAssert.AreEqual(rules, sorter.Config);
 
-            // Chain in: hopper behind the sorter, one mast within reach of the inlet.
+            // Chain in: hopper behind the sorter, one mast within reach of the inlet, the sorter chosen as its target.
             Vector3 inlet = GroundAt(miner, endpoint.InletPosition), outlet = GroundAt(miner, outlets[0].OutletPosition);
             Vector3 away = -Flat(miner, inlet, ring).normalized;
             yield return ChooseBeam(game, "hopper");
             yield return PlaceBeamPart(game, inlet + away * 13, inlet);
-            var feed = beams.Active;
-            yield return ChooseBeam(game, "mast");
+            var feed = beams.LastBuilt;
+            yield return ContinueWithMasts(game, feed);
             yield return PlaceBeamPart(game, inlet + away * 6.5f, inlet);
-            Assert.AreEqual(id.Value, feed.EndpointId, $"the mast beside the inlet feeds the sorter: {miner.BuildMessage}");
+            Assert.AreEqual(0, feed.EndpointId, "a mast beside an inlet links nothing by itself");
+            // Planner: like a click on the sorter with the chain open.
+            Assert.IsTrue(miner.Planner.ChooseTarget(0, id.Value), miner.BuildMessage);
+            Assert.AreEqual(id.Value, feed.EndpointId, $"the chosen sorter is the chain's target: {miner.BuildMessage}");
 
-            // Chain out: a hopper at outlet A, masts to the port; linked to A only.
-            yield return ChooseBeam(game, "hopper");
-            yield return PlaceBeamPart(game, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
+            // Chain out: masts from outlet A to the port; B and C stay unlinked although they are in reach.
+            yield return StartAtSource(game, outlets[0], outlet + Flat(miner, outlet, ring).normalized * 5, ring);
             var drain = beams.Active;
             Assert.AreNotSame(feed, drain);
-            foreach (var source in outlets) beams.TryUnlinkFeeder(drain, BeamNetwork.LinkOf(source));
-            Assert.IsTrue(beams.TryLinkFeeder(drain, BeamNetwork.LinkOf(outlets[0]), out var refusal), refusal);
-            yield return ChooseBeam(game, "mast");
             yield return MastsToPort(game, drain, port);
             if (miner.Planner.Active != BuildChoice.None) yield return game.Press(Key.Escape);
 
@@ -1295,8 +1393,8 @@ namespace PlanetHarvest.Tests
             // A hopper with one mast (not connected) and a robot, all from the build plan.
             yield return ChooseBeam(game, "hopper");
             yield return PlaceBeamPart(game, BeyondPort(miner, port, 30), ring);
-            var line = beams.Active;
-            yield return ChooseBeam(game, "mast");
+            var line = beams.LastBuilt;
+            yield return ContinueWithMasts(game, line);
             yield return PlaceBeamPart(game, BeyondPort(miner, port, 23), ring);
             Assert.AreEqual(1, line.MastCount);
             Vector3 mastFoot = beams.LastFoot;

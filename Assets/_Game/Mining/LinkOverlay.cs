@@ -9,7 +9,7 @@ namespace PlanetHarvest.Mining
 {
     /// <summary>
     /// Marks of the link mode (#243): every partner near the player carries a light and a label, so nobody has to guess what
-    /// can be connected. Without a chosen chain the chains themselves are marked (hopper = sources, last mast = target);
+    /// can be connected. Without a chosen chain the chains themselves are marked (first node = sources, last mast = target);
     /// with one every source or target: green = LMB links it, blue = linked and fine, amber = linked but needs the player,
     /// grey = not possible, with the one reason and the distance. The marks are pooled, judged a few times a second and
     /// their texts rebuilt only when they would read differently.
@@ -95,14 +95,18 @@ namespace PlanetHarvest.Mining
             {
                 var line = beams.Lines[i];
                 if (line.NodeCount == 0) continue;
-                Vector3 hopper = beams.Orb(line, 0);
-                if (Near(hopper) && !line.Branch)
+                // A single mast is both ends: it asks for its source first, then for its target (EarthMining.ChooseLinkLine).
+                bool single = line.HasMast && line.MastCount == 0;
+                bool showsTarget = line.HasMast && (!single || line.FeederList.Count > 0);
+                Vector3 first = beams.Orb(line, 0);
+                if (Near(first) && !line.Branch && !(single && showsTarget))
                 {
-                    var mark = Next(hopper, line.FeederList.Count > 0 ? Tone.Chain : Tone.Attention);
+                    // A funnel without a source is filled by hand and in order.
+                    var mark = Next(first, line.FeederList.Count > 0 || line.IsFunnel(0) ? Tone.Chain : Tone.Attention);
                     if (mark != null && Changed(mark, 1, i, line.FeederList.Count, 0))
                         WorldLabel.Write(mark.Label, Localization.Format("link.markSources", i + 1, line.FeederList.Count));
                 }
-                if (line.MastCount == 0) continue;
+                if (!showsTarget) continue;
                 Vector3 mast = beams.Orb(line, line.MastCount);
                 if (!Near(mast)) continue;
                 var last = Next(mast, line.HasTarget ? Tone.Chain : Tone.Attention);

@@ -212,7 +212,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void SnapshotValidationRejectsTwoChainsOnOnePort()
+        public void SnapshotValidationBoundsTheChainsOnOnePort()
         {
             var settings = ScriptableObject.CreateInstance<BeamSettings>();
             try
@@ -224,8 +224,17 @@ namespace PlanetHarvest.Tests
                 };
                 var ok = new BeamNetworkSnapshot { lines = new[] { Line(1), Line(2) }, active = -1 };
                 BeamNetwork.Validate(ok, settings, 150, 17);
-                var doubled = new BeamNetworkSnapshot { lines = new[] { Line(2), Line(2) }, active = -1 };
-                Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(doubled, settings, 150, 17));
+                // A port takes several chains at the higher logistics tiers (LogisticsTiers); one more than the best tier is broken.
+                int most = LogisticsTiers.LinesPerPort(int.MaxValue);
+                Assert.Greater(most, 1, "precondition");
+                BeamNetworkSnapshot Crowded(int count)
+                {
+                    var state = new BeamNetworkSnapshot { lines = new BeamLineSnapshot[count], active = -1 };
+                    for (int i = 0; i < count; i++) state.lines[i] = Line(2);
+                    return state;
+                }
+                Assert.DoesNotThrow(() => BeamNetwork.Validate(Crowded(most), settings, 150, 17));
+                Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(Crowded(most + 1), settings, 150, 17));
                 var outside = new BeamNetworkSnapshot { lines = new[] { Line(30) }, active = -1 };
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(outside, settings, 150, 17));
             }

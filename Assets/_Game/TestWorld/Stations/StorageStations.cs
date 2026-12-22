@@ -13,7 +13,7 @@ namespace PlanetHarvest.TestWorld.Stations
         private double waiting;
 
         public OverflowStation() : base("4D") => Scenario("again", Again);
-        public override StationBudget Budget => new StationBudget().Beam(2, 2).Build(BuildingKind.Buffer).Build(BuildingKind.Silo);
+        public override StationBudget Budget => new StationBudget().Beam(2, 3).Build(BuildingKind.Buffer).Build(BuildingKind.Silo);
 
         internal override void OnBuild()
         {
@@ -70,7 +70,7 @@ namespace PlanetHarvest.TestWorld.Stations
         private float settled;
 
         public ReserveStation() : base("66") => Scenario("again", Again);
-        public override StationBudget Budget => new StationBudget().Beam(1, 1).Build(BuildingKind.Silo, 2);
+        public override StationBudget Budget => new StationBudget().Beam(1, 2).Build(BuildingKind.Silo, 2);
 
         internal override void OnBuild()
         {

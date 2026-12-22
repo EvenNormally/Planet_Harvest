@@ -2210,9 +2210,12 @@ namespace PlanetHarvest.Mining
             return ReportRemoval(outcome, owner, toPack, toCapsule, "beam.cut", "build.partRemovedLoad", removeReason);
         }
 
-        /// <summary>The mast the local player aims at, within build reach (build mode: branch and merge).</summary>
-        public bool MastOnRay(float reach, out BeamLine line, out int node) =>
-            NodeOnRay(view.transform.position, view.transform.forward, reach, out line, out node) && (node > 0 || line.Branch);
+        /// <summary>
+        /// The funnel or mast the local player aims at (mast tool: go on, branch and merge): the one the aimed collider belongs
+        /// to (null = none), else the one whose pole the view ray passes within <paramref name="reach"/>.
+        /// </summary>
+        internal bool NodeOnView(Collider aimed, float reach, out BeamLine line, out int node) =>
+            NodeOf(aimed, out line, out node) || NodeOnRay(view.transform.position, view.transform.forward, reach, out line, out node);
 
         /// <summary>Moves a node free of charge (host and solo); <paramref name="viewer"/> is the eye for the reach test.</summary>
         public bool MoveBeamNode(BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal, Vector3 viewer, int owner)
@@ -2265,6 +2268,65 @@ namespace PlanetHarvest.Mining
         {
             if (Crew.IsGuest) { Crew.RequestBeamNode("beam_select", line, 0); return true; }
             return SelectBeamLine(line, RiderId);
+        }
+
+        /// <summary>Crew member whose click built <see cref="BeamNetwork.LastBuilt"/> (host and solo), -1 = none yet.</summary>
+        private int beamBuilder = -1;
+
+        /// <summary>
+        /// Builds one funnel or mast (host and solo) and tells crew member <paramref name="owner"/> what came of it. A mast
+        /// with a <paramref name="source"/> starts a chain that draws from it, without one it extends the open chain or stands
+        /// free; <paramref name="port"/> or <paramref name="endpoint"/> is the target the player aims at (0 = none).
+        /// </summary>
+        public bool BuildBeam(Vector3 worldTarget, float yaw, Vector3 worldNormal, bool inAir, BeamPart part, BeamLinkRef source, int port,
+            int endpoint, Vector3 viewer, int owner)
+        {
+            if (!Beams.TryBuild(worldTarget, Elevator.Freight, out string reason, yaw, worldNormal, viewer, BuildReach, inAir, port, part, source, endpoint))
+            {
+                SayTo(owner, string.IsNullOrEmpty(reason) ? UI.Localization.Text("place.blocked") : reason);
+                return false;
+            }
+            beamBuilder = owner;
+            var line = Beams.LastBuilt;
+            if (line.Port > 0 && Beams.IsConnected(line)) NoticeTo(owner, "build.portConnected", Beams.PortMaterial(line.Port).Name());
+            else if (line.EndpointId > 0 && Beams.IsConnected(line))
+                NoticeTo(owner, Beams.FindEndpoint(line.EndpointId) is IBeamEndpoint store && store.Sorts ? "sorter.connected" : "build.storeConnected");
+            else
+                NoticeTo(owner, "build.built", line.IsFunnel(line.MastCount) ? UI.Localization.Text("build.hopper")
+                    : UI.Localization.Format("build.mast", line.MastNumber(line.MastCount)));
+            return true;
+        }
+
+        /// <summary>Local player: builds one funnel or mast (a guest asks the host with the pose it previewed).</summary>
+        public bool BuildBeam(Vector3 worldTarget, float yaw, Vector3 worldNormal, bool inAir, BeamPart part, BeamLinkRef source = default,
+            int port = 0, int endpoint = 0)
+        {
+            if (Crew.IsGuest)
+            {
+                Crew.RequestPlacement(inAir ? "build_air" : "build", worldTarget, yaw, worldNormal, port, part, source, endpoint);
+                Notify(UI.Localization.Text("place.sentToHost"));
+                return true;
+            }
+            return BuildBeam(worldTarget, yaw, worldNormal, inAir, part, source, port, endpoint, view.transform.position, RiderId);
+        }
+
+        /// <summary>
+        /// Closes the open chain (host and solo): the one with id <paramref name="line"/>, or, when the crew member did not see
+        /// it yet (its last build is still on the way back), the one it built itself. Never the chain somebody else is building.
+        /// </summary>
+        public bool EndBeamLine(int line, int owner)
+        {
+            var named = Beams.FindLine(line);
+            if (named != null && Beams.TryEndOpen(named)) return true;
+            return beamBuilder == owner && Beams.LastBuilt != null && Beams.TryEndOpen(Beams.LastBuilt);
+        }
+
+        /// <summary>Local player: closes the open chain when the tool is left (a guest asks the host). It can be chosen again.</summary>
+        public bool EndBeamLine()
+        {
+            int line = Beams.Active?.Id ?? 0;
+            if (Crew.IsGuest) { Crew.Request("beam_end", line); return true; }
+            return EndBeamLine(line, RiderId);
         }
 
         // ------------------------------------------------------------------ vehicle orders (Plan 4.1)
@@ -2759,6 +2821,8 @@ namespace PlanetHarvest.Mining
             if (linking && (Menu != FieldMenu.Closed || Location != Station.CrewLocation.Planet || Riding != null)) StopLinking();
             if (Planner) Planner.Input.Sync(Menu == FieldMenu.Build || (Menu == FieldMenu.Closed && Location == Station.CrewLocation.Planet &&
                 Riding == null && (demolishing || linking || Planner.Active != BuildChoice.None)));
+            // The build panel only interrupts the mast tool; closed any other way, the chain is closed as well.
+            if (Planner && Menu != FieldMenu.Build && Planner.Active == BuildChoice.None) Planner.EndChain();
             CheckEnding();
             CheckWorkshopGrant();
             RideLift();
@@ -2793,6 +2857,8 @@ namespace PlanetHarvest.Mining
                 SetMenu(Menu == FieldMenu.Skills ? FieldMenu.Closed : FieldMenu.Skills);
                 return;
             }
+            // M: the world map, on foot and in vehicles; the same key closes it. While building M moves the aimed object.
+            if (keys?.mKey.wasPressedThisFrame == true && (hud == null || !hud.EditingAddress) && ToggleMap()) return;
             if (keys?.f10Key.wasPressedThisFrame == true && (Menu == FieldMenu.Closed || Menu == FieldMenu.Settings))
             {
                 if (Menu == FieldMenu.Settings) CloseMenu();
@@ -3205,7 +3271,7 @@ namespace PlanetHarvest.Mining
                 return;
             }
             // A tractor mast under the crosshair: E opens the window of its chain; no allocation.
-            if (!aimsPlanet && hit.distance <= InteractReach && NodeOf(hit.collider, out var mastLine, out int mastNode) && (mastNode > 0 || mastLine.Branch))
+            if (!aimsPlanet && hit.distance <= InteractReach && NodeOf(hit.collider, out var mastLine, out int mastNode) && !mastLine.IsFunnel(mastNode))
             {
                 AimedMast = mastLine;
                 AimedMastNode = mastNode;
@@ -3221,7 +3287,7 @@ namespace PlanetHarvest.Mining
 
         /// <summary>Chain of the tractor mast under the crosshair (HUD chain line), null when none.</summary>
         public BeamLine AimedMast { get; private set; }
-        /// <summary>Node index of <see cref="AimedMast"/> (1 = first mast), -1 when none.</summary>
+        /// <summary>Node index of <see cref="AimedMast"/> (0 = the first mast of a chain that starts at one), -1 when none.</summary>
         public int AimedMastNode { get; private set; } = -1;
         /// <summary>Build choice that comes back when the build panel closes without a choice.</summary>
         private BuildChoice panelReturn;
@@ -3243,7 +3309,8 @@ namespace PlanetHarvest.Mining
             StopDemolish();
             StopLinking();
             panelReturn = Planner.Moving == BuildMove.None ? Planner.Active : BuildChoice.None;
-            Planner.Cancel();
+            // Not cancelled: from the mast to the hover node card the open chain goes on.
+            Planner.Suspend();
             SetMenu(FieldMenu.Build);
             Planner.Input.Sync(true);
             return true;
@@ -3257,6 +3324,20 @@ namespace PlanetHarvest.Mining
             var previous = panelReturn;
             panelReturn = BuildChoice.None;
             if (restore && previous != BuildChoice.None) Planner.Select(previous);
+            else Planner.EndChain();
+        }
+
+        /// <summary>
+        /// Opens the world map or closes it again (key M): on the planet, with no other menu, preview or mode running.
+        /// Returns false when nothing happened.
+        /// </summary>
+        public bool ToggleMap()
+        {
+            if (Menu == FieldMenu.Logistics) { CloseMenu(); return true; }
+            if (Menu != FieldMenu.Closed || Location != Station.CrewLocation.Planet || Planner.Active != BuildChoice.None || demolishing || linking)
+                return false;
+            SetMenu(FieldMenu.Logistics);
+            return true;
         }
 
         /// <summary>
@@ -3285,12 +3366,13 @@ namespace PlanetHarvest.Mining
             }
             panelReturn = BuildChoice.None;
             SetMenu(FieldMenu.Closed);
-            bool selected = Planner.Select(choice);
-            // The hover node card builds Mk IV; hopper and mast step back below it (#197).
-            if (selected && choice == BuildChoice.Beam) Planner.ChooseHover(entry.Id == "hovernode");
-            // The water card starts water lines, every other beam card solid ones; masts extend the open chain (#239).
-            if (selected && choice == BuildChoice.Beam) Beams.BuildWater = entry.Id == "waterbeam";
-            return selected;
+            if (choice != BuildChoice.Beam) return Planner.Select(choice);
+            if (!Planner.SelectBeam(BuildChoices.PartOf(entry))) return false;
+            // The hover node card builds Mk IV; funnel and mast step back below it (#197).
+            Planner.ChooseHover(entry.Id == "hovernode");
+            // A chain takes its medium from its first source or target, never from the card.
+            Beams.BuildWater = false;
+            return true;
         }
 
         /// <summary>

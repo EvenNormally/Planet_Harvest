@@ -140,7 +140,7 @@ namespace PlanetHarvest.UI
         }
 
         private static Sprite TileIcon(EarthMining mining, HotbarEntry entry) =>
-            entry.Kind == HotbarKind.Pin ? PinIcon(entry.Pin) : GameIcons.Entry(entry, mining.Beams && mining.Beams.HasHopper);
+            entry.Kind == HotbarKind.Pin ? PinIcon(entry.Pin) : GameIcons.Entry(entry, true);
 
         private static string Caption(HotbarEntry entry) => entry.Kind switch
         {

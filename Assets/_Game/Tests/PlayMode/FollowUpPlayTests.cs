@@ -199,9 +199,11 @@ namespace PlanetHarvest.Tests
             yield return game.Load();
             Assert.IsTrue(game.Miner.GetComponent<DeveloperMode>().ApplyPreset("mid"));
             long credits = game.Miner.Elevator.Freight.Credits;
-            // The build plan no longer starts a preview by itself (#174); B still starts the hopper/mast preview.
+            // The build plan no longer starts a preview by itself (#174); B still starts the mast tool.
             yield return game.Press(Key.B);
-            Assert.AreEqual(BuildChoice.Beam, game.Miner.Planner.Active, "B starts the hopper preview");
+            // Planner: B takes the mast tool, never a funnel.
+            Assert.AreEqual(BuildChoice.Beam, game.Miner.Planner.Active, "B starts the mast tool");
+            Assert.AreEqual(Logistics.BeamPart.Mast, game.Miner.Planner.Part);
             // Aim into the sky: no ground.
             game.Look(-80);
             yield return null;
@@ -209,6 +211,7 @@ namespace PlanetHarvest.Tests
             yield return game.Press(Key.E);
             Assert.AreEqual(credits, game.Miner.Elevator.Freight.Credits);
             Assert.IsFalse(game.Miner.Beams.HasHopper);
+            Assert.AreEqual(0, game.Miner.Beams.Lines.Count, "nothing was built");
         }
 
         /// <summary>Three Windows players of the same build join the editor host (build the player first).</summary>

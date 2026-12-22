@@ -42,6 +42,18 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void AFunnelTakesNoNewSourceButKeepsItsOldOnes()
+        {
+            string Problem(bool known, bool already, float distance) =>
+                BeamLinks.FeedProblem(known, already, already ? 1 : 0, false, distance, 10, false, funnel: true);
+            Assert.AreEqual(BeamLinks.FunnelProblem, Problem(true, false, 1));
+            Assert.AreEqual(BeamLinks.FunnelProblem, Problem(true, false, 99), "moving nearer would not help");
+            Assert.AreEqual("link.already", Problem(true, true, 1), "a source of an older save stays linked");
+            Assert.AreEqual("link.noSource", Problem(false, false, 1));
+            Assert.AreNotEqual(BeamLinks.FunnelProblem, UI.Localization.Text(BeamLinks.FunnelProblem), "the reason has a text");
+        }
+
+        [Test]
         public void ReachesFollowsLinesOverBuildings()
         {
             var graph = new Graph();

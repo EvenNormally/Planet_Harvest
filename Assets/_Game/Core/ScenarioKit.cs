@@ -84,20 +84,24 @@ namespace PlanetHarvest.Core
             return placed;
         }
 
-        /// <summary>Builds the next chain node on the ground below <paramref name="world"/> (its planet-local direction).</summary>
-        public bool BuildNode(Vector3 world, int aimedPort)
+        /// <summary>
+        /// Builds the next chain node on the ground below <paramref name="world"/> (its planet-local direction). Nothing links
+        /// by itself: a mast with a <paramref name="source"/> starts a chain that draws from it, and the chain gets the aimed
+        /// port or endpoint only when this node reaches it (else it stays open).
+        /// </summary>
+        public bool BuildNode(Vector3 world, int aimedPort, BeamPart part = BeamPart.Auto, BeamLinkRef source = default, int aimedEndpoint = 0)
         {
             if (!Ground(Local(world), out var ground, out var normal)) { LastReason = "kein Boden"; return false; }
-            return Miner.Beams.TryBuild(ground, Freight, out LastReason, 0, normal, default, 0, false, aimedPort);
+            return Miner.Beams.TryBuild(ground, Freight, out LastReason, 0, normal, default, 0, false, aimedPort, part, source, aimedEndpoint);
         }
 
-        /// <summary>The last mast of a chain, placed by the port rule next to port <paramref name="port"/>.</summary>
+        /// <summary>The last mast of the open chain, placed by the port rule next to port <paramref name="port"/> and bound to it.</summary>
         public bool PortMast(int port)
         {
             var beams = Miner.Beams;
-            var plan = beams.PlanPortMast(port, beams.PortPoint(port), default, 0, 0, out var target, out var normal);
+            var plan = beams.PlanPortMast(port, beams.PortPoint(port), default, 0, 0, out var target, out var normal, BeamPart.Mast);
             if (!plan.Valid) { LastReason = plan.Reason; return false; }
-            return beams.TryBuild(target, Freight, out LastReason, 0, normal, default, 0, false, port);
+            return beams.TryBuild(target, Freight, out LastReason, 0, normal, default, 0, false, port, BeamPart.Mast);
         }
 
         /// <summary>Tears down an unconnected chain (refund). False if it stays open: then no further chain may be started.</summary>

@@ -38,17 +38,20 @@ namespace PlanetHarvest.Tests
             return default;
         }
 
-        private static void AimBuildPreview(EarthMining miner, Vector3 eye, Vector3 direction, out Vector3 target, out Vector3 normal) =>
-            AimBuildPreview(miner, eye, direction, out target, out normal, out _);
+        private static void AimBuildPreview(EarthMining miner, BeamLine line, Vector3 eye, Vector3 direction, out Vector3 target, out Vector3 normal) =>
+            AimBuildPreview(miner, line, eye, direction, out target, out normal, out _);
 
-        private static void AimBuildPreview(EarthMining miner, Vector3 eye, Vector3 direction, out Vector3 target, out Vector3 normal, out int port)
+        /// <summary>The mast tool goes on with <paramref name="line"/> and previews its next mast; putting it away closes the chain.</summary>
+        private static void AimBuildPreview(EarthMining miner, BeamLine line, Vector3 eye, Vector3 direction, out Vector3 target, out Vector3 normal, out int port)
         {
             var view = miner.GetComponentInChildren<Camera>().transform;
             var previous = new Pose(view.position, view.rotation);
             try
             {
                 view.SetPositionAndRotation(eye, Quaternion.LookRotation(direction, miner.Elevator.transform.forward));
+                // Planner: the tool continues a chosen chain: its next mast in the air, or in front of an aimed port.
                 miner.Planner.Toggle(BuildChoice.Beam);
+                Assert.IsTrue(miner.Planner.ContinueChain(line), miner.BuildMessage);
                 miner.Planner.Refresh();
                 if (!miner.Planner.HasTarget && Physics.Raycast(eye, direction, out var obstacle, EarthMining.BuildReach, ~(1 << 2)))
                     Assert.Fail($"Aim hit {obstacle.collider.name} at {obstacle.distance:F1} m.");
@@ -91,12 +94,16 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(beams.Plan(hopper, inAir: true).Valid);
             UnlockBeams(miner);
             Assert.IsTrue(beams.TryBuild(hopper, freight, out var reason), reason);
+            var line = beams.Active;
             var ground = Ground(miner, new Vector3(30, 0, -8));
             var up = (ground - miner.Planet.transform.position).normalized;
             var eye = ground + up * 1.6f;
-            AimBuildPreview(miner, eye, up, out var air, out var airNormal);
+            AimBuildPreview(miner, line, eye, up, out var air, out var airNormal);
             Assert.AreEqual(Vector3.zero, airNormal, "Aiming into free space previews an airborne mast.");
-            Assert.IsTrue(beams.TryBuild(air, freight, out reason, viewer: eye, reach: EarthMining.BuildReach, inAir: true), reason);
+            // The preview was put away, which ends the chain: it is chosen again for its next mast.
+            Assert.IsTrue(beams.TrySelect(line), "The unfinished chain can be chosen again");
+            Assert.IsTrue(beams.TryBuild(air, freight, out reason, viewer: eye, reach: EarthMining.BuildReach, inAir: true, part: BeamPart.Mast), reason);
+            Assert.AreSame(line, beams.Active, "The mast extends the chain");
             Assert.Less(Vector3.Distance(air, beams.LastFoot), .01f);
             yield return new WaitForSeconds(1.2f);
             var landed = beams.LastFoot;
@@ -145,14 +152,19 @@ namespace PlanetHarvest.Tests
             var line = beams.Active;
             foreach (float distance in new[] { 23f, 16.5f, 10f })
                 Assert.IsTrue(beams.TryBuild(Ground(miner, BeyondPort(miner, port, distance)), freight, out reason), $"Mast at {distance} m: {reason}");
-            Assert.AreEqual(0, line.Port, "Not yet in port range");
+            Assert.AreEqual(0, line.Port, "Nothing links by itself");
+            Assert.AreEqual("build.portDistance", beams.TargetProblem(line, port, 0, out _), "Not yet in port range");
             Vector3 foot = beams.LastFoot;
             Vector3 up = (foot - miner.Planet.transform.position).normalized;
             Vector3 eye = foot + up * 1.8f;
             Physics.Raycast(eye, beams.PortPoint(port) - eye, out var first, 30, ~(1 << 2), QueryTriggerInteraction.Ignore);
-            AimBuildPreview(miner, eye, beams.PortPoint(port) - eye, out var site, out var normal, out int aimed);
+            AimBuildPreview(miner, line, eye, beams.PortPoint(port) - eye, out var site, out var normal, out int aimed);
             Assert.AreEqual(port, aimed, $"The preview names the aimed port (ray hit {(first.collider ? first.collider.name : "nothing")} at {first.distance:F1} m)");
-            Assert.IsTrue(beams.TryBuild(site, freight, out reason, normal: normal, viewer: eye, reach: EarthMining.BuildReach, aimedPort: port), reason);
+            Assert.AreEqual(0, line.Port, "The preview links nothing");
+            // The preview was put away, which ends the chain: it is chosen again for its last mast.
+            Assert.IsTrue(beams.TrySelect(line), "The unfinished chain can be chosen again");
+            Assert.IsTrue(beams.TryBuild(site, freight, out reason, normal: normal, viewer: eye, reach: EarthMining.BuildReach, aimedPort: port,
+                part: BeamPart.Mast), reason);
             Assert.AreEqual(port, line.Port, "Linked to the aimed port");
             Assert.IsTrue(beams.IsConnected(line));
             Assert.IsNull(beams.Active, "The next build starts a new chain");

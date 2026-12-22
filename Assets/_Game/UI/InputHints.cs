@@ -19,7 +19,7 @@ namespace PlanetHarvest.UI
     public enum GuideKey
     {
         None, Inventory, ToolOption, Scan, Sonar, Skills, Logistics, Demolish, Link, Robot, GiantRobot, Beam, QuickThrow,
-        CancelTool, Pause, Settings, Help, Slots
+        CancelTool, Pause, Settings, Help, Slots, Map
     }
 
     /// <summary>
@@ -168,6 +168,7 @@ namespace PlanetHarvest.UI
                 case GuideKey.Settings: return pad ? Unbound : "F10";
                 case GuideKey.Help: return pad ? Unbound : "F1";
                 case GuideKey.Slots: return pad ? "LB/RB" : "1-0";
+                case GuideKey.Map: return pad ? Unbound : "M";
                 default: return Unknown;
             }
         }

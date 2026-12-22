@@ -29,6 +29,7 @@ namespace PlanetHarvest.Core
         /// <summary>
         /// Robot orders: "robot_place" and "robot_move" carry the zone address (<see cref="Machines.RobotZone.Packed"/>),
         /// "robot_config" the zone size in <see cref="zone"/>; all three the depth (m, 0 = unlimited) and the material filter.
+        /// "build" and "build_air": id, device and outlet of the source a new chain draws from (id 0 = none).
         /// </summary>
         public int zone, depth, filter;
         /// <summary>Host → guest notice: localization key in <see cref="world"/>, argument here.</summary>
@@ -1155,9 +1156,12 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Guest build request with the full pose: the host checks the same planet-local target, normal and yaw with
-        /// the same placement call the guest preview used, and answers with a notice.
+        /// the same placement call the guest preview used, and answers with a notice. <paramref name="part"/> says funnel or
+        /// mast, <paramref name="source"/> what a new chain draws from, <paramref name="port"/> or <paramref name="endpoint"/>
+        /// the target the guest aims at.
         /// </summary>
-        public void RequestPlacement(string kind, Vector3 worldTarget, float yaw, Vector3 worldNormal, int port = 0)
+        public void RequestPlacement(string kind, Vector3 worldTarget, float yaw, Vector3 worldNormal, int port = 0,
+            BeamPart part = BeamPart.Auto, BeamLinkRef source = default, int endpoint = 0)
         {
             if (!link.Joined || !ready) return;
             var command = Pose(kind);
@@ -1166,8 +1170,14 @@ namespace PlanetHarvest.Core
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
             command.yaw = yaw;
             // Hopper and mast: the guest's chosen beam tier (contact.x); the host builds with it and keeps its own.
-            // contact.y = 1: a chain started now is a water line (#239).
-            if (kind == "build" || kind == "build_air") command.contact = new Vector3Int(miner.Beams.BuildTier, miner.Beams.BuildWater ? 1 : 0, 0);
+            // contact.y: bit 0 = a chain started now is a water line (#239), from bit 1 on the part; contact.z = aimed endpoint.
+            if (kind == "build" || kind == "build_air")
+            {
+                command.contact = new Vector3Int(miner.Beams.BuildTier, (miner.Beams.BuildWater ? 1 : 0) | (int)part << 1, endpoint);
+                command.zone = source.id;
+                command.depth = source.device;
+                command.filter = source.outlet;
+            }
             Send(command);
         }
 
@@ -2059,7 +2069,8 @@ namespace PlanetHarvest.Core
                 return;
             }
             if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" || p.kind == "beam_route" ||
-                p.kind == "beam_move" || p.kind == "beam_insert" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
+                p.kind == "beam_move" || p.kind == "beam_insert" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule" ||
+                p.kind == "beam_end")
             {
                 HandleBeamIntent(m, p);
                 return;
@@ -2219,6 +2230,8 @@ namespace PlanetHarvest.Core
         /// </summary>
         private void HandleBeamIntent(CrewMember m, CrewPacket p)
         {
+            // The guest left the tool: no node, no reach and no answer, its open chain just stands as it is.
+            if (p.kind == "beam_end") { miner.EndBeamLine(p.choice, m.Seat); return; }
             var line = LineFor(p.choice, p.contact.y);
             int node = p.contact.x;
             if (line == null || node < 0 || node >= line.NodeCount) { Notice(m, "place.gridChanged"); return; }
@@ -2479,6 +2492,9 @@ namespace PlanetHarvest.Core
         private void HandlePlacement(CrewMember m, CrewPacket p)
         {
             if (!(p.target.sqrMagnitude < 1e6f) || !(Mathf.Abs(p.yaw) <= 3600) || !(p.normal.sqrMagnitude <= 1.01f)) return;
+            var part = (BeamPart)(p.contact.y >> 1);
+            var source = p.zone > 0 ? new BeamLinkRef((BeamDevice)p.depth, p.zone, p.filter) : default;
+            if (part < BeamPart.Auto || part > BeamPart.Mast || p.zone > 0 && !source.Valid) return;
             var planet = miner.Planet.transform;
             Vector3 world = planet.TransformPoint(p.target);
             Vector3 normal = planet.TransformDirection(p.normal);
@@ -2487,22 +2503,14 @@ namespace PlanetHarvest.Core
             int ownTier = miner.Beams.BuildTier;
             bool ownWater = miner.Beams.BuildWater;
             miner.Beams.BuildTier = p.contact.x;
-            miner.Beams.BuildWater = p.contact.y == 1;
+            miner.Beams.BuildWater = (p.contact.y & 1) != 0;
             try
             {
-                var plan = miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air");
+                // Asked here first, so a refusal by the rules reaches the guest as a key in its own language.
+                var plan = miner.Beams.Plan(world, p.yaw, normal, p.eye, EarthMining.BuildReach, p.kind == "build_air", part, source);
                 if (!plan.Valid) { Notice(m, plan.Reason, plan.Argument); return; }
-                int mast = miner.Beams.MastCount + 1;
-                bool hopper = !miner.Beams.HasHopper;
-                var line = miner.Beams.Active;
-                // choice = port the guest aimed at (0 = none): the host connects to it when the mast reaches it.
-                bool built = miner.Beams.TryBuild(world, miner.Elevator.Freight, out string refused, p.yaw, normal, p.eye,
-                    EarthMining.BuildReach, p.kind == "build_air", p.choice);
-                // The real reason of a refusal (credits, a rule that changed since the plan …), already localized.
-                if (!built) SendText(m, string.IsNullOrEmpty(refused) ? UI.Localization.Text("place.blocked") : refused);
-                else if (line != null && line.Port > 0 && miner.Beams.IsConnected(line))
-                    Notice(m, "build.portConnected", miner.Beams.PortMaterial(line.Port).Name());
-                else Notice(m, "build.built", hopper ? UI.Localization.Text("build.hopper") : UI.Localization.Format("build.mast", mast));
+                // choice = port, contact.z = endpoint the guest aimed at (0 = none): the host connects to it when the mast reaches it.
+                miner.BuildBeam(world, p.yaw, normal, p.kind == "build_air", part, source, p.choice, p.contact.z, p.eye, m.Seat);
             }
             finally
             {

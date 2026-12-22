@@ -114,6 +114,11 @@ namespace PlanetHarvest.Buildings
         public bool NeedsDepot { get; }
         /// <summary>False for display entries (the elevator).</summary>
         public bool Selectable { get; }
+        /// <summary>
+        /// False for entries the build panel no longer shows: the suction mast (a chain takes its medium from its first source
+        /// or target). Its id stays for standing water funnels, hotbar pins and names.
+        /// </summary>
+        public bool Offered => Id != "waterbeam";
         /// <summary>Panel storage line: content capacity per level in m³ (empty = no storage).</summary>
         private readonly int[] storage;
         public string NameKey { get; }
@@ -231,7 +236,7 @@ namespace PlanetHarvest.Buildings
                     new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
                 Device("mast", BuildingCategory.Logistics, new Vector2(1, 1), PlaceableKind.TractorMast, GroundLoss.Sinks,
                     new[] { 40, 160, 640, 2560 }, new[] { 1, 4, 9, 12 }),
-                // Mk IV hover node (#197): a mast (or the first hopper) that floats in place; licence Mk IV after contract 12.
+                // Mk IV hover node (#197): a mast that floats in place; licence Mk IV after contract 12.
                 Device("hovernode", BuildingCategory.Logistics, new Vector2(1.2f, 1.2f), PlaceableKind.TractorMast, GroundLoss.Floats,
                     new[] { 2560 }, new[] { 12 }),
                 // The hall is walked and driven into: its thin floor lies above the highest ground point instead of
@@ -271,7 +276,7 @@ namespace PlanetHarvest.Buildings
                     20, 2f, 12, new[] { 12000, 45000 }, new[] { 9, 12 }, new[] { 120, 200 }),
                 Grid("balltank", BuildingKind.BallTank, BuildingCategory.Resources, new Vector2Int(2, 2), Vector2Int.zero,
                     22, 1.6f, 6, new[] { 200, 1500 }, new[] { 2, 6 }, new[] { 500, 2500 }),
-                // Water line (#239): a suction mast starts a chain that carries water only; its masts are the tractor masts.
+                // Water line (#239): the funnel of a water chain. Kept for names, icons and pins, no longer a card (Offered).
                 Device("waterbeam", BuildingCategory.Resources, new Vector2(1.8f, 1.8f), PlaceableKind.BeamHopper, GroundLoss.Sinks,
                     new[] { 30, 120, 480, 1920 }, new[] { 1, 4, 9, 12 }),
                 // The area sweeper places with its own 3 × 3 m body (PlaceableKind.Sweeper).
