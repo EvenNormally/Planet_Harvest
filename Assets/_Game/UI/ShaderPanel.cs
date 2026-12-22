@@ -84,7 +84,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Shader-Panel", new Vector2(Width, Height), UiKit.Ink);
+            panel = UiKit.Panel(screen, "Shader-Panel", new Vector2(Width, Height), UiKit.Navy);
             Dock(panel, 16);
             panel.gameObject.AddComponent<FitToScreen>();
             panel.GetComponent<Image>().raycastTarget = true;
@@ -101,8 +101,12 @@ namespace PlanetHarvest.UI
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 8;
                 label.fontSizeMax = 12;
+                // Eight narrow tabs: the caption uses nearly the whole tile instead of the kit's side margins.
+                label.rectTransform.anchoredPosition = new Vector2(3, -1);
+                label.rectTransform.sizeDelta = new Vector2(tab - 9, 28);
                 tabs[g] = (Image)button.targetGraphic;
                 tabLabels[g] = label;
+                ScreenKit.Light(tabs[g].rectTransform, 30);
                 pages[g] = (RectTransform)new GameObject("Gruppe " + (LookGroup)g, typeof(RectTransform)).transform;
                 pages[g].SetParent(panel, false);
                 pages[g].anchorMin = pages[g].anchorMax = pages[g].pivot = Vector2.up;
@@ -117,7 +121,7 @@ namespace PlanetHarvest.UI
             help.overflowMode = TextOverflowModes.Ellipsis;
             resetGroup = Small(panel, 12, 478 + Below, 200, 30, () => { ShaderLook.ResetGroup(group); Say("look.status.resetGroup", Localization.Text("look.group." + group)); });
             resetAll = Small(panel, 218, 478 + Below, 200, 30, () => { ShaderLook.ResetAll(); Say("look.status.resetAll"); });
-            UiKit.Box(panel, 16, 514 + Below, Width - 32, 2, new Color32(255, 255, 255, 60)).name = "Trenner";
+            UiGauges.Seam(panel, 16, 514 + Below, Width - 32).name = "Trenner";
             Small(panel, 12, 522 + Below, 30, 30, () => StepPreset(-1)).text = "<";
             presetName = UiKit.Label(panel, font, 46, 522 + Below, 214, 30, 14, UiKit.Mint, TextRole.Value, true, TextAlignmentOptions.Center);
             Small(panel, 264, 522 + Below, 30, 30, () => StepPreset(1)).text = ">";
@@ -129,7 +133,9 @@ namespace PlanetHarvest.UI
             status = UiKit.Label(panel, font, 16, 590 + Below, Width - 32, 22, 12, UiKit.Mint, TextRole.Hint);
             status.overflowMode = TextOverflowModes.Ellipsis;
             apply = Small(panel, 12, 612 + Below, 200, 32, Apply);
-            ((Image)apply.transform.parent.GetComponent<Button>().targetGraphic).color = new Color32(46, 150, 120, 255);
+            // Main action of the panel: warning paint with dark text.
+            ((Image)apply.transform.parent.GetComponent<Button>().targetGraphic).color = UiKit.Selection;
+            apply.color = UiKit.OnBright;
             cancel = Small(panel, 218, 612 + Below, 200, 32, Cancel);
             BuildPicker(screen);
             BuildChip(screen);
@@ -153,7 +159,7 @@ namespace PlanetHarvest.UI
         private Row BuildRow(RectTransform page, LookParam param, float y)
         {
             var row = new Row { Param = param };
-            var back = UiKit.Box(page, 8, y, Width - 16, RowHeight - 2, new Color32(255, 255, 255, 0));
+            var back = UiKit.Box(page, 8, y, Width - 16, RowHeight - 2, Color.clear);
             back.raycastTarget = true;
             back.name = param.Id;
             Hover(back.gameObject, param.HelpKey);
@@ -163,6 +169,7 @@ namespace PlanetHarvest.UI
             if (param.Kind == LookKind.Toggle)
             {
                 row.Toggle = Small(area, 166, 2, 96, RowHeight - 6, () => Change(row, row.Param.On(ShaderLook.Current) ? 0 : 1));
+                ScreenKit.Light((RectTransform)row.Toggle.transform.parent, RowHeight - 6);
                 Hover(row.Toggle.transform.parent.gameObject, param.HelpKey);
             }
             else if (param.Kind == LookKind.Number)
@@ -202,7 +209,7 @@ namespace PlanetHarvest.UI
 
         private void BuildPicker(RectTransform screen)
         {
-            picker = UiKit.Panel(screen, "Farbwahl", new Vector2(270, 156), UiKit.Ink);
+            picker = UiKit.Panel(screen, "Farbwahl", new Vector2(270, 156), UiKit.Navy);
             Dock(picker, 16 + Width + 10);
             picker.GetComponent<Image>().raycastTarget = true;
             pickerTitle = UiKit.Label(picker, font, 14, 8, 242, 26, 15, UiKit.Paper, TextRole.Heading, true);
@@ -234,14 +241,14 @@ namespace PlanetHarvest.UI
 
         private Slider MakeSlider(RectTransform parent, float x, float y, float w, float h)
         {
-            var back = UiKit.Box(parent, x, y, w, h, new Color32(20, 24, 56, 255));
+            var back = UiKit.Box(parent, x, y, w, h, UiKit.Ink);
             UiKit.Round(back, 6);
             back.raycastTarget = true;
             back.name = "Regler";
             var slider = back.gameObject.AddComponent<Slider>();
             var fillArea = Stretch(new GameObject("Füllbereich", typeof(RectTransform)), back.rectTransform, 3, 3);
             var fill = Stretch(new GameObject("Füllung", typeof(RectTransform)), fillArea, 0, 0).gameObject.AddComponent<Image>();
-            fill.color = UiKit.Mint;
+            fill.color = UiKit.Orange;
             fill.raycastTarget = false;
             UiKit.Round(fill, 6);
             var slideArea = Stretch(new GameObject("Griffbereich", typeof(RectTransform)), back.rectTransform, 7, 0);
@@ -441,6 +448,13 @@ namespace PlanetHarvest.UI
             if (picker) picker.gameObject.SetActive(false);
         }
 
+        /// <summary>Tab or switch: dark teal with the light strip while it is on.</summary>
+        private static void Lit(Image tile, bool on)
+        {
+            tile.color = on ? UiKit.TileActive : UiKit.Slate;
+            tile.transform.Find("Leuchte").gameObject.SetActive(on);
+        }
+
         /// <summary>Writes the edited values and all captions into the widgets.</summary>
         private void Sync()
         {
@@ -456,15 +470,18 @@ namespace PlanetHarvest.UI
             for (int g = 0; g < LookParams.GroupCount; g++)
             {
                 tabLabels[g].text = Localization.Text("look.tab." + (LookGroup)g);
-                tabs[g].color = g == (int)group ? (Color)UiKit.Selection : (Color)UiKit.Slate;
-                tabLabels[g].color = g == (int)group ? new Color32(40, 34, 20, 255) : UiKit.Paper;
+                Lit(tabs[g], g == (int)group);
                 pages[g].gameObject.SetActive(g == (int)group);
             }
             foreach (var row in rows)
             {
                 var p = row.Param;
                 row.Name.text = Localization.Text(p.NameKey);
-                if (p.Kind == LookKind.Toggle) row.Toggle.text = Localization.Text(p.On(look) ? "look.on" : "look.off");
+                if (p.Kind == LookKind.Toggle)
+                {
+                    row.Toggle.text = Localization.Text(p.On(look) ? "look.on" : "look.off");
+                    Lit((Image)row.Toggle.transform.parent.GetComponent<Button>().targetGraphic, p.On(look));
+                }
                 else if (p.Kind == LookKind.Number)
                 {
                     row.Slider.SetValueWithoutNotify(p.Number(look));

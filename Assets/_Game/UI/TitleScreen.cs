@@ -22,7 +22,7 @@ namespace PlanetHarvest.UI
     {
         public enum Page { Main, Slots, Info }
 
-        private const float ColumnWidth = 560, FadeSeconds = .7f;
+        private const float ColumnWidth = 560, FadeSeconds = .7f, MenuWidth = 300, MenuHeight = 42, MenuStep = 49, RowHeight = 78, RowStep = 86;
 
         private EarthMining mining;
         private RectTransform root, column, mainPage, slotsPage, infoPage, confirm;
@@ -35,7 +35,7 @@ namespace PlanetHarvest.UI
         private readonly SlotRow[] rows = new SlotRow[SaveSlots.Count];
         private readonly SlotInfo[] slots = new SlotInfo[SaveSlots.Count];
         private TitleShow show;
-        private int language = -1, pendingDelete = -1;
+        private int language = -1, pendingDelete = -1, hints = -1;
         private bool open, uiShown, statusIsHint;
         private float openedAt, fadeFrom = -1;
 
@@ -73,12 +73,12 @@ namespace PlanetHarvest.UI
             root = Stretch(screen, "Titelbild");
             // Invisible, but takes every click: nothing behind the title reacts.
             var blocker = root.gameObject.AddComponent<Image>();
-            blocker.color = new Color(0, 0, 0, 0);
+            blocker.color = Color.clear;
             blocker.raycastTarget = true;
 
             var shade = Stretch(root, "Verlauf").gameObject.AddComponent<Image>();
             shade.sprite = Gradient;
-            shade.color = new Color32(12, 14, 40, 255);
+            shade.color = FrameKit.Fade(UiKit.Ink, 255);
             shade.raycastTarget = false;
 
             column = (RectTransform)new GameObject("Spalte", typeof(RectTransform)).transform;
@@ -90,7 +90,7 @@ namespace PlanetHarvest.UI
 
             logo = UiKit.Label(column, UiKit.Font, 0, 0, ColumnWidth, 72, 60, UiKit.Paper, TextRole.Title, true);
             UiText.Readable(logo, .18f);
-            tagline = UiKit.Label(column, UiKit.Font, 4, 72, ColumnWidth - 8, 26, 17, UiKit.Mint, TextRole.Heading, false);
+            tagline = UiKit.Label(column, UiKit.Font, 4, 72, ColumnWidth - 8, 26, 17, UiKit.Cyan, TextRole.Heading, false);
             UiText.Readable(tagline, .16f);
 
             BuildMain();
@@ -124,25 +124,24 @@ namespace PlanetHarvest.UI
         private void BuildMain()
         {
             mainPage = PageRoot("Hauptmenü");
-            continueButton = mainButtons[0] = MenuButton(mainPage, "title.continue", ContinueLatest);
-            newButton = mainButtons[1] = MenuButton(mainPage, "title.new", StartNew);
-            mainButtons[2] = MenuButton(mainPage, "title.expeditions", () => OpenSlots(false));
-            mainButtons[3] = MenuButton(mainPage, "title.multiplayer", () => OpenSlots(true));
-            mainButtons[4] = MenuButton(mainPage, "title.character", () => mining.OpenMenu(FieldMenu.Character));
-            mainButtons[5] = MenuButton(mainPage, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
-            mainButtons[6] = MenuButton(mainPage, "title.info", () => ShowPage(Page.Info));
-            mainButtons[7] = MenuButton(mainPage, "title.quit", Application.Quit);
-            continueInfo = UiKit.Label(mainPage, UiKit.Font, 346, 0, ColumnWidth - 346, 50, 14, UiKit.Paper, TextRole.Value, false);
+            continueButton = mainButtons[0] = MenuButton(mainPage, Icon.ActWalk, "title.continue", ContinueLatest);
+            newButton = mainButtons[1] = MenuButton(mainPage, Icon.ActMine, "title.new", StartNew);
+            mainButtons[2] = MenuButton(mainPage, Icon.ActLoad, "title.expeditions", () => OpenSlots(false));
+            mainButtons[3] = MenuButton(mainPage, Icon.ActLink, "title.multiplayer", () => OpenSlots(true));
+            mainButtons[4] = MenuButton(mainPage, Icon.Glove, "title.character", () => mining.OpenMenu(FieldMenu.Character));
+            mainButtons[5] = MenuButton(mainPage, Icon.ActList, "title.settings", () => mining.OpenMenu(FieldMenu.Settings));
+            mainButtons[6] = MenuButton(mainPage, Icon.StateQuestion, "title.info", () => ShowPage(Page.Info));
+            mainButtons[7] = MenuButton(mainPage, Icon.ActPower, "title.quit", Application.Quit);
+            continueInfo = UiKit.Label(mainPage, UiKit.Font, MenuWidth + 16, 0, ColumnWidth - MenuWidth - 16, MenuHeight, 14, UiKit.Paper, TextRole.Value, false);
             UiText.Readable(continueInfo, .16f);
             // One status line for all pages; it lives in the column so it survives page changes.
             status = UiKit.Label(column, UiKit.Font, 0, 610, ColumnWidth, 50, 14, UiKit.Paper, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
             UiText.Readable(status, .16f);
         }
 
-        private Button MenuButton(RectTransform page, string key, UnityEngine.Events.UnityAction action)
+        private Button MenuButton(RectTransform page, Icon icon, string key, UnityEngine.Events.UnityAction action)
         {
-            var (button, label) = ScreenKit.Pill(page, 0, 0, 330, 50, 19, action);
-            ScreenKit.SetActive(button, label, false);
+            var (button, label) = FrameKit.Tile(page, 0, 0, MenuWidth, MenuHeight, 17, icon, action);
             captions.Add((label, key));
             return button;
         }
@@ -152,9 +151,8 @@ namespace PlanetHarvest.UI
             slotsPage = PageRoot("Expeditionen");
             slotsHeading = UiKit.Label(slotsPage, UiKit.Font, 0, 0, ColumnWidth, 36, 23, UiKit.Paper, TextRole.Heading, true);
             UiText.Readable(slotsHeading, .16f);
-            for (int i = 0; i < SaveSlots.Count; i++) rows[i] = BuildRow(i, 46 + i * 98);
-            var (back, backLabel) = ScreenKit.Pill(slotsPage, 0, 442, 200, 44, 17, Back);
-            ScreenKit.SetActive(back, backLabel, false);
+            for (int i = 0; i < SaveSlots.Count; i++) rows[i] = BuildRow(i, 46 + i * RowStep);
+            var (back, backLabel) = FrameKit.Tile(slotsPage, 0, 46 + SaveSlots.Count * RowStep, 200, 40, 16, Icon.ActOpen, Back);
             captions.Add((backLabel, "title.back"));
             slotsBack = back;
         }
@@ -162,31 +160,31 @@ namespace PlanetHarvest.UI
         private SlotRow BuildRow(int slot, float y)
         {
             var row = new SlotRow();
-            var panel = ScreenKit.Panel(slotsPage, "Platz " + (slot + 1), 0, y, ColumnWidth - 8, 88, 22);
+            var panel = ScreenKit.Panel(slotsPage, "Platz " + (slot + 1), 0, y, ColumnWidth - 8, RowHeight, 22);
             panel.color = Color.white;
             panel.raycastTarget = true;
             row.Play = panel.gameObject.AddComponent<Button>();
             row.Play.targetGraphic = panel;
             var colors = row.Play.colors;
-            colors.normalColor = UiKit.Deep;
-            colors.highlightedColor = new Color32(40, 56, 104, 246);
-            colors.selectedColor = new Color32(40, 56, 104, 246);
-            colors.pressedColor = new Color32(58, 132, 176, 255);
+            colors.pressedColor = UiKit.Selection;
             colors.colorMultiplier = 1;
             colors.fadeDuration = .08f;
             row.Play.colors = colors;
             row.Play.onClick.AddListener(() => Play(slot));
             var rect = panel.rectTransform;
-            row.Badge = UiKit.Box(rect, 14, 16, 56, 56, UiKit.Cyan);
+            row.Badge = UiKit.Box(rect, 14, 14, 50, 50, UiKit.Cyan);
             row.Badge.name = "Nummer";
-            UiKit.Round(row.Badge, 28);
-            row.Number = UiKit.Label(row.Badge.rectTransform, UiKit.Font, 0, 0, 56, 56, 26, new Color32(14, 24, 52, 255), TextRole.Title, true,
+            UiKit.Round(row.Badge, 25);
+            row.Number = UiKit.Label(row.Badge.rectTransform, UiKit.Font, 0, 0, 50, 50, 24, UiKit.OnBright, TextRole.Title, true,
                 TextAlignmentOptions.Center);
             row.Number.text = (slot + 1).ToString();
-            row.Name = UiKit.Label(rect, UiKit.Font, 84, 9, 330, 28, 20, UiKit.Paper, TextRole.Heading, true);
-            row.Stats = UiKit.Label(rect, UiKit.Font, 84, 37, ColumnWidth - 104, 22, 14, UiKit.Paper, TextRole.Value, false);
-            row.Saved = UiKit.Label(rect, UiKit.Font, 84, 59, ColumnWidth - 104, 20, 12, UiKit.Muted, TextRole.Caption, false);
-            var (delete, deleteLabel) = ScreenKit.Pill(rect, ColumnWidth - 8 - 112, 9, 100, 28, 13, () => AskDelete(slot));
+            row.Name = UiKit.Label(rect, UiKit.Font, 78, 6, 336, 26, 18, UiKit.Paper, TextRole.Heading, true);
+            row.Stats = UiKit.Label(rect, UiKit.Font, 78, 32, ColumnWidth - 98, 21, 14, UiKit.Paper, TextRole.Value, false);
+            row.Saved = UiKit.Label(rect, UiKit.Font, 78, 54, ColumnWidth - 98, 18, 12, UiKit.Muted, TextRole.Caption, false);
+            // The row lights up like every tile while it is selected.
+            ScreenKit.SetActive(row.Play, row.Name, false);
+            panel.gameObject.AddComponent<FocusLight>().Label = row.Name;
+            var (delete, deleteLabel) = ScreenKit.Pill(rect, ColumnWidth - 8 - 112, 7, 100, 26, 13, () => AskDelete(slot));
             ScreenKit.SetActive(delete, deleteLabel, false);
             captions.Add((deleteLabel, "title.delete"));
             row.Delete = delete;
@@ -202,8 +200,7 @@ namespace PlanetHarvest.UI
             infoBody = UiKit.Label(panel.rectTransform, UiKit.Font, 20, 16, ColumnWidth - 48, 218, 15, UiKit.Paper, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
             infoBody.lineSpacing = 12;
-            var (back, backLabel) = ScreenKit.Pill(infoPage, 0, 312, 200, 44, 17, Back);
-            ScreenKit.SetActive(back, backLabel, false);
+            var (back, backLabel) = FrameKit.Tile(infoPage, 0, 308, 200, 40, 16, Icon.ActOpen, Back);
             captions.Add((backLabel, "title.back"));
             infoBack = back;
         }
@@ -212,18 +209,18 @@ namespace PlanetHarvest.UI
         {
             confirm = ScreenKit.Veil(root, "Löschen bestätigen", out var card, new Vector2(500, 236));
             confirm.GetComponent<Image>().raycastTarget = true;
-            ScreenKit.Panel(card, "Karte", 0, 0, 500, 236, 26);
+            ScreenKit.Panel(card, "Karte", 0, 0, 500, 236, 26).color = UiKit.Navy;
             confirmText = UiKit.Label(card, UiKit.Font, 24, 22, 452, 40, 24, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
             confirmWarn = UiKit.Label(card, UiKit.Font, 32, 70, 436, 64, 15, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.Top);
             var (yes, yesLabel) = ScreenKit.Pill(card, 28, 160, 214, 46, 17, ConfirmDelete);
-            ScreenKit.SetActive(yes, yesLabel, false);
+            // The one red tile: it cannot be undone.
             var danger = yes.colors;
-            danger.normalColor = new Color32(150, 44, 64, 255);
-            danger.highlightedColor = danger.selectedColor = new Color32(196, 60, 84, 255);
+            danger.normalColor = UiKit.Pink;
+            danger.highlightedColor = danger.selectedColor = UiKit.Orange;
             yes.colors = danger;
+            yesLabel.color = UiKit.OnBright;
             captions.Add((yesLabel, "title.deleteYes"));
-            var (no, noLabel) = ScreenKit.Pill(card, 258, 160, 214, 46, 17, CancelDelete);
-            ScreenKit.SetActive(no, noLabel, false);
+            var (no, noLabel) = FrameKit.Tile(card, 258, 160, 214, 46, 17, Icon.StateCross, CancelDelete);
             captions.Add((noLabel, "title.cancel"));
             confirmNo = no;
         }
@@ -253,7 +250,7 @@ namespace PlanetHarvest.UI
                 {
                     float t = Mathf.Clamp01(x / (width * .62f));
                     float alpha = .9f * (1 - t * t * (3 - 2 * t));
-                    pixels[x] = new Color32(255, 255, 255, (byte)(alpha * 255));
+                    pixels[x] = FrameKit.Fade(Color.white, (byte)(alpha * 255));
                 }
                 texture.SetPixels32(pixels);
                 texture.Apply(false, true);
@@ -285,6 +282,12 @@ namespace PlanetHarvest.UI
                 if (ui) Focus();
             }
             if (!ui) return;
+            if (hints != InputHints.Revision)
+            {
+                // Other device or binding: the key names in hint line and info page follow.
+                hints = InputHints.Revision;
+                language = -1;
+            }
             Translate();
             string notice = Net.CrewSession.TakeNotice();
             if (notice != null) Say(notice);
@@ -331,7 +334,7 @@ namespace PlanetHarvest.UI
                 else return;
             }
             float alpha = 1 - Mathf.Clamp01((now - fadeFrom) / FadeSeconds);
-            fade.color = new Color(0, 0, 0, alpha * alpha);
+            fade.color = FrameKit.Fade(Color.black, (byte)(alpha * alpha * 255));
             if (alpha <= 0) fade.gameObject.SetActive(false);
         }
 
@@ -501,8 +504,18 @@ namespace PlanetHarvest.UI
         private void ShowHint()
         {
             statusIsHint = true;
-            status.text = UiText.Keys(Localization.Text(Multiplayer ? "title.multiHint" : "title.keys"));
+            bool pad = InputHints.Scheme == InputScheme.Gamepad;
+            status.text = Multiplayer ? Localization.Text("title.multiHint")
+                : UiText.Keys(Localization.Format("frame.titleKeys", pad ? PadSelect : DeskSelect, pad ? PadBack : InputHints.Raw(GuideKey.Pause)));
         }
+
+        /// <summary>Submit and back keys of the menus (event system and <see cref="ReadKeys"/>, no input actions).</summary>
+        private const string DeskSelect = "Enter", PadSelect = "A", PadBack = "B";
+
+        private static string Controls(string key, string walk, InputScheme scheme) => Localization.Format(key, walk,
+            InputHints.Key("Player/Attack", scheme), InputHints.Key("Player/Interact", scheme), InputHints.Raw(GuideKey.Pause, scheme));
+
+        private const string DeskWalk = "WASD", PadWalk = "L-Stick";
 
         private static string Number(long value)
         {
@@ -520,12 +533,13 @@ namespace PlanetHarvest.UI
             foreach (var (label, key) in captions) label.text = Localization.Text(key);
             string brand = Localization.Text("hud.brand");
             int space = brand.IndexOf(' ');
-            logo.text = space < 0 ? brand : brand.Substring(0, space) + " <color=#80ECC4>" + brand.Substring(space + 1) + "</color>";
+            logo.text = space < 0 ? brand : brand.Substring(0, space) + " " + UiKit.LightTag + brand.Substring(space + 1) + UiKit.EndTag;
             tagline.text = Localization.Text("title.tagline");
             version.text = Localization.Format("title.version", Application.version, ExpeditionSnapshot.CurrentVersion);
             slotsHeading.text = Localization.Text(Multiplayer ? "title.multiHeading" : "title.slotsHeading");
             infoHeading.text = Localization.Text("title.info");
-            infoBody.text = UiText.Keys(Localization.Text("title.controls") + "\n\n" + Localization.Text("title.infoSaves")) + "\n\n" +
+            infoBody.text = UiText.Keys(Controls("frame.controlsDesk", DeskWalk, InputScheme.KeyboardMouse) + "\n" +
+                Controls("frame.controlsPad", PadWalk, InputScheme.Gamepad) + "\n\n" + Localization.Text("title.infoSaves")) + "\n\n" +
                 Localization.Text("title.infoCredits");
             if (statusIsHint) ShowHint();
 
@@ -534,15 +548,17 @@ namespace PlanetHarvest.UI
             continueInfo.gameObject.SetActive(recent >= 0);
             if (recent >= 0)
                 continueInfo.text = SlotName(recent) + "\n" + SaveSlots.PlayTime(slots[recent].PlaySeconds);
-            // The first shown button is the bright one: continue when there is a save, else the new expedition.
+            // The first shown button carries the ochre symbol: continue when there is a save, else the new expedition.
             float y = 0;
             for (int i = 0; i < mainButtons.Length; i++)
             {
                 var button = mainButtons[i];
                 if (!button.gameObject.activeSelf) continue;
                 ((RectTransform)button.transform).anchoredPosition = new Vector2(0, -y);
-                ScreenKit.SetActive(button, captions[i].label, y == 0);
-                y += 58;
+                if (i < 2)
+                    button.transform.Find("Symbol").GetComponent<Image>().sprite =
+                        IconKit.Get(i == 0 ? Icon.ActWalk : Icon.ActMine, y == 0 ? UiKit.Selection : UiKit.Paper);
+                y += MenuStep;
             }
             for (int i = 0; i < rows.Length; i++) Describe(rows[i], slots[i], i);
         }
@@ -552,7 +568,8 @@ namespace PlanetHarvest.UI
             row.Name.text = SlotName(slot);
             bool used = info != null && info.Exists;
             row.Delete.gameObject.SetActive(used);
-            row.Badge.color = used ? (Color)UiKit.Cyan : new Color32(90, 100, 130, 255);
+            row.Badge.color = used ? UiKit.Cyan : UiKit.Ink;
+            row.Number.color = used ? UiKit.OnBright : UiKit.Muted;
             if (!used)
             {
                 row.Stats.text = Localization.Text("title.slotEmpty");
@@ -563,7 +580,7 @@ namespace PlanetHarvest.UI
             if (!info.Playable)
             {
                 row.Stats.text = Localization.Text(info.Newer ? "title.slotNewer" : "title.slotDamaged");
-                row.Stats.color = UiKit.Orange;
+                row.Stats.color = UiKit.Pink;
                 row.Saved.text = Localization.Format("title.slotSaved", Date(info.SavedUtc));
                 return;
             }

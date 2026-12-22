@@ -19,34 +19,54 @@ namespace PlanetHarvest.UI
         private RectTransform panel, crawl;
         private TextMeshProUGUI title, subtitle, stats, materials, credits, hint, keepMining, toTitle;
         private Button first;
+        private Glide minedRing, orbitRing;
+        private TextMeshProUGUI minedShare, orbitShare, minedName, orbitName;
         private float crawlOffset;
 
         public void Initialize(EarthMining owner, RectTransform screen, TMP_FontAsset typeface)
         {
             mining = owner;
             font = typeface;
-            panel = UiKit.Panel(screen, "Endsequenz", new Vector2(760, 610), UiKit.Ink);
+            panel = UiKit.Panel(screen, "Endsequenz", new Vector2(760, 610), UiKit.Navy);
             panel.gameObject.AddComponent<FitToScreen>();
+            UiKit.Raster(panel);
             title = UiKit.Label(panel, font, 30, 22, 700, 60, 44, UiKit.Mint, true, TextAlignmentOptions.Center);
             subtitle = UiKit.Label(panel, font, 30, 86, 700, 40, 18, UiKit.Paper, false, TextAlignmentOptions.Center);
             // Two columns: totals left, delivered volume per material right (12 materials do not fit one column).
-            stats = UiKit.Label(panel, font, 50, 140, 320, 240, 18, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            stats = UiKit.Label(panel, font, 50, 140, 320, 124, 17, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
             materials = UiKit.Label(panel, font, 390, 140, 330, 240, 16, UiKit.Paper, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            crawl = (RectTransform)UiKit.Box(panel, 30, 390, 700, 120, new Color(0, 0, 0, 0)).transform;
+            (minedRing, minedShare, minedName) = Share("Abgebaut", 72, UiKit.Orange);
+            (orbitRing, orbitShare, orbitName) = Share("Im Orbit", 214, UiKit.Cyan);
+            crawl = (RectTransform)UiKit.Box(panel, 30, 390, 700, 120, Color.clear).transform;
             crawl.gameObject.AddComponent<RectMask2D>();
             credits = UiKit.Label(crawl, font, 0, 120, 700, 240, 16, UiKit.Muted, false, TextAlignmentOptions.Top);
-            first = Choice(50, 520, () => mining.CloseMenu(), out keepMining);
-            Choice(390, 520, () => mining.Crew.LeaveToTitle(true), out toTitle);
+            first = Choice(50, 520, Icon.ActMine, () => mining.CloseMenu(), out keepMining);
+            Choice(390, 520, Icon.ActOpen, () => mining.Crew.LeaveToTitle(true), out toTitle);
             hint = UiKit.Label(panel, font, 30, 572, 700, 26, 14, UiKit.Muted, false, TextAlignmentOptions.Center);
             panel.gameObject.SetActive(false);
         }
 
-        private Button Choice(float x, float y, UnityEngine.Events.UnityAction action, out TextMeshProUGUI label)
+        /// <summary>Ring with its percentage inside and the name below.</summary>
+        private (Glide ring, TextMeshProUGUI share, TextMeshProUGUI name) Share(string name, float x, Color32 colour)
         {
-            var (button, caption) = UiKit.Button(panel, font, x, y, 320, 42, action);
-            UiKit.Round((Image)button.targetGraphic, 21);
+            const float size = 88, y = 274;
+            var ring = UiGauges.Ring(panel, name, x, y, size, colour, 8);
+            var share = UiKit.Label(panel, font, x + 12, y + 28, size - 24, 32, 18, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
+            var caption = UiKit.Label(panel, font, x - 20, y + size + 4, size + 40, 20, 12, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
+            return (ring, share, caption);
+        }
+
+        private Button Choice(float x, float y, Icon icon, UnityEngine.Events.UnityAction action, out TextMeshProUGUI label)
+        {
+            var (button, caption) = FrameKit.Tile(panel, x, y, 320, 42, 17, icon, action);
             label = caption;
             return button;
+        }
+
+        private static void Fill(Glide ring, TextMeshProUGUI label, float share)
+        {
+            ring.Snap(share);
+            label.text = Localization.Format("unit.percent", Mathf.FloorToInt(share * 100));
         }
 
         /// <summary>Fills the screen from the current expedition state.</summary>
@@ -82,12 +102,17 @@ namespace PlanetHarvest.UI
                     var freight = mining.Elevator.Freight;
                     title.text = Localization.Text("ending.title");
                     subtitle.text = Localization.Text(mining.FinaleDone ? "finale.subtitle" : "ending.subtitle");
-                    stats.text = Describe(freight, mining.MeasureProgress(0), (float)mining.PlaySeconds);
+                    var progress = mining.MeasureProgress(0);
+                    stats.text = Describe(freight, progress, (float)mining.PlaySeconds).TrimEnd();
+                    Fill(minedRing, minedShare, (float)progress.MinedFraction);
+                    Fill(orbitRing, orbitShare, (float)progress.OrbitFraction);
+                    minedName.text = Localization.Text("finale.mined");
+                    orbitName.text = Localization.Text("ending.orbit");
                     materials.text = DescribeMaterials(freight);
                     credits.text = Localization.Text("ending.crew") + "\n\n" + Localization.Text("ending.title");
                     keepMining.text = Localization.Text("finale.keepMining");
                     toTitle.text = Localization.Text("finale.toTitle");
-                    hint.text = UiText.Keys(Localization.Text("ending.continue"));
+                    hint.text = UiText.Keys(Localization.Format("frame.keepMining", InputHints.Raw(GuideKey.Pause)));
                     EventSystem.current?.SetSelectedGameObject(first.gameObject);
                 }
             }

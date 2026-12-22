@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using PlanetHarvest.Art;
 using PlanetHarvest.Core;
 using PlanetHarvest.Planets;
@@ -48,7 +47,6 @@ namespace PlanetHarvest.Net
         private readonly List<Remote> remotes = new List<Remote>(TcpCrewTransport.MaxGuests);
         private readonly List<(int peer, float at)> drops = new List<(int, float)>();
         private readonly List<int> scratchPeers = new List<int>(TcpCrewTransport.MaxGuests);
-        private readonly StringBuilder text = new StringBuilder(256);
         private Material finish, suit;
         private Transform hologram, console, view;
         private TextMeshPro consoleSign;
@@ -59,10 +57,13 @@ namespace PlanetHarvest.Net
         private bool online;
 
         private TMP_FontAsset font;
-        private TextMeshProUGUI heading, status, list, hint, startHeading;
+        private TextMeshProUGUI heading, status, hint, startHeading;
+        private readonly TextMeshProUGUI[] seatNames = new TextMeshProUGUI[CrewRoster.MaxPlayers];
+        private readonly Image[] seatLamps = new Image[CrewRoster.MaxPlayers];
+        private Image statusLamp;
         private GameObject inviteButton;
         private RectTransform startDialog;
-        private int language = -1;
+        private int language = -1, hints = -1;
 
         private void Awake()
         {
@@ -97,6 +98,8 @@ namespace PlanetHarvest.Net
                 int spot = online && !CrewSession.Hosting ? 1 : 0;
                 player.Teleport(transform.TransformPoint(Spawns[spot]), transform.rotation, new FlatGravity(transform));
             }
+            // Key names in the hints (coming from the boot scene nothing has attached the actions yet).
+            if (player && player.Actions) InputHints.Attach(player.Actions);
             BuildHud();
             if (online && CrewSession.Hosting)
                 foreach (int peer in CrewSession.OpenPeers) OnPeerOpened(peer);
@@ -364,34 +367,41 @@ namespace PlanetHarvest.Net
             var screen = (RectTransform)canvas.transform;
             if (!EventSystem.current) new GameObject("Menü-Eingabe", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
-            var card = UiKit.Box(screen, 24, 24, 460, 352, UiKit.Navy);
+            var card = UiKit.Box(screen, 24, 24, 460, 340, UiKit.Navy);
             UiKit.Round(card, 24);
             var panel = card.rectTransform;
-            heading = UiKit.Label(panel, font, 24, 14, 412, 36, 26, UiKit.Paper, true);
-            status = UiKit.Label(panel, font, 24, 54, 412, 24, 15, UiKit.Mint);
-            list = UiKit.Label(panel, font, 24, 84, 412, 128, 18, UiKit.Paper);
-            list.alignment = TextAlignmentOptions.TopLeft;
-            hint = UiKit.Label(panel, font, 24, 218, 412, 60, 14, UiKit.Muted);
-            hint.alignment = TextAlignmentOptions.TopLeft;
-            hint.textWrappingMode = TextWrappingModes.Normal;
-            var invite = UiKit.Button(panel, font, 24, 288, 200, 44, () => CrewSession.Lobby?.InviteFriends());
+            UiKit.Raster(panel);
+            heading = UiKit.Label(panel, font, 24, 12, 412, 34, 24, UiKit.Paper, true);
+            statusLamp = UiGauges.Lamp(panel, "Sitzungslampe", 24, 54);
+            status = UiKit.Label(panel, font, 44, 48, 392, 24, 14, UiKit.Paper);
+            for (int i = 0; i < seatNames.Length; i++)
+            {
+                var seat = UiKit.Box(panel, 24, 80 + i * 32, 412, 28, UiKit.DeepTile);
+                seat.name = "Platz " + (i + 1);
+                UiKit.Round(seat, 14);
+                seatLamps[i] = UiGauges.Lamp(seat.rectTransform, "Platzlampe", 12, 8);
+                seatNames[i] = UiKit.Label(seat.rectTransform, font, 34, 1, 366, 26, 15, UiKit.Paper, TextRole.Value, true);
+            }
+            hint = UiKit.Label(panel, font, 24, 214, 412, 58, 14, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
+            var invite = FrameKit.Tile(panel, 24, 282, 202, 40, 15, Icon.ActLink, () => CrewSession.Lobby?.InviteFriends());
             invite.label.text = Localization.Text("lobby.invite");
             inviteButton = invite.button.gameObject;
             inviteButton.SetActive(CrewSession.OverSteam);
-            var leave = UiKit.Button(panel, font, 236, 288, 200, 44, CrewSession.Leave);
+            var leave = FrameKit.Tile(panel, 234, 282, 202, 40, 15, Icon.ActOpen, CrewSession.Leave);
             leave.label.text = Localization.Text("lobby.leave");
 
-            startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 300), UiKit.Navy);
-            startHeading = UiKit.Label(startDialog, font, 20, 22, 380, 40, 24, UiKit.Paper, true, TextAlignmentOptions.Center);
+            startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 258), UiKit.Navy);
+            UiKit.Raster(startDialog);
+            startHeading = UiKit.Label(startDialog, font, 24, 16, 372, 38, 22, UiKit.Paper, true);
             // The slot was chosen on the title screen: an empty slot starts new, a used one continues (never overwritten).
             bool used = Core.SaveSlots.HasSave(Core.SaveSlots.Folder, Core.SaveSlots.Active);
-            var fresh = UiKit.Button(startDialog, font, 60, 84, 300, 48, () => CrewSession.StartGame(false));
+            var fresh = FrameKit.Tile(startDialog, 24, 68, 372, 46, 17, Icon.ActMine, () => CrewSession.StartGame(false));
             fresh.label.text = Localization.Text("lobby.new");
             fresh.button.interactable = !used;
-            var load = UiKit.Button(startDialog, font, 60, 144, 300, 48, () => CrewSession.StartGame(true));
+            var load = FrameKit.Tile(startDialog, 24, 124, 372, 46, 17, Icon.ActUnload, () => CrewSession.StartGame(true));
             load.label.text = Localization.Text("lobby.load");
             load.button.interactable = used;
-            var back = UiKit.Button(startDialog, font, 60, 214, 300, 48, () => OpenStart(false));
+            var back = FrameKit.Tile(startDialog, 24, 190, 372, 46, 17, Icon.StateCross, () => OpenStart(false));
             back.label.text = Localization.Text("lobby.back");
             startDialog.gameObject.SetActive(false);
         }
@@ -405,33 +415,44 @@ namespace PlanetHarvest.Net
         private void RefreshHud(float now)
         {
             nextHud = now + .2f;
-            if (language != Localization.Revision)
+            if (language != Localization.Revision || hints != InputHints.Revision)
             {
                 language = Localization.Revision;
+                hints = InputHints.Revision;
                 heading.text = Localization.Text("lobby.title");
                 startHeading.text = Localization.Format("title.slotName", Core.SaveSlots.Active + 1) + " · " + Localization.Text("lobby.startTitle");
-                consoleSign.text = Localization.Text("lobby.console");
+                string interact = InputHints.Chip("Player/Interact");
+                consoleSign.text = Localization.Format("frame.lobbyConsole", interact);
+                // Only the keyboard frees the mouse (RadialPlayer reads Esc directly).
+                string free = InputHints.Raw(GuideKey.Pause, InputScheme.KeyboardMouse);
+                hint.text = UiText.Keys(CrewSession.Hosting ? Localization.Format("frame.lobbyHost", interact, free)
+                    : Localization.Format("frame.lobbyGuest", free));
             }
+            UiGauges.SetLamp(statusLamp, online ? UiKit.Mint : UiKit.Steel, false);
             if (!online) status.text = Localization.Text("lobby.offline");
             else if (CrewSession.Hosting)
                 status.text = CrewSession.OverSteam ? Localization.Text("lobby.hostSteam") : Localization.Format("lobby.hostLan", ExpeditionCrew.Port);
             else status.text = Localization.Text(CrewSession.OverSteam ? "lobby.guestSteam" : "lobby.guestLan");
-            text.Clear();
-            int row = 1;
-            text.Append(row).Append(". ").Append(Display(CrewSession.Hosting || !online ? CrewIdentity.Name : HostName(), 0));
-            text.Append(CrewSession.Hosting || !online ? Localization.Text("lobby.youHost") : Localization.Text("lobby.hostTag")).Append('\n');
-            if (online && !CrewSession.Hosting)
-            {
-                text.Append(++row).Append(". ").Append(Display(CrewIdentity.Name, row - 1)).Append(Localization.Text("lobby.you")).Append('\n');
-            }
+            int row = 0;
+            bool first = CrewSession.Hosting || !online;
+            ShowSeat(row++, Display(first ? CrewIdentity.Name : HostName(), 0) + Localization.Text(first ? "lobby.youHost" : "lobby.hostTag"));
+            if (!first) ShowSeat(row, Display(CrewIdentity.Name, row++) + Localization.Text("lobby.you"));
             foreach (var remote in remotes)
             {
                 if (remote.Peer == CrewPeers.HostPeer && !CrewSession.Hosting) continue;
-                text.Append(++row).Append(". ").Append(Display(remote.Name, row - 1)).Append('\n');
+                ShowSeat(row, Display(remote.Name, row++));
             }
-            while (row < CrewRoster.MaxPlayers) text.Append(++row).Append(". ").Append(Localization.Text("lobby.empty")).Append('\n');
-            list.text = text.ToString();
-            hint.text = UiText.Keys(Localization.Text(CrewSession.Hosting ? "lobby.hintHost" : "lobby.hintGuest"));
+            while (row < CrewRoster.MaxPlayers) ShowSeat(row++, null);
+        }
+
+        /// <summary>One seat of the crew list: lit lamp and name, or an open seat (null).</summary>
+        private void ShowSeat(int seat, string name)
+        {
+            if (seat >= seatNames.Length) return;
+            bool taken = name != null;
+            seatNames[seat].text = taken ? name : Localization.Text("lobby.empty");
+            seatNames[seat].color = taken ? UiKit.Paper : UiKit.Muted;
+            UiGauges.SetLamp(seatLamps[seat], taken ? UiKit.Mint : UiKit.Steel, false);
         }
 
         private string HostName()

@@ -264,8 +264,8 @@ namespace PlanetHarvest.UI
             float bars = Smooth(Mathf.Clamp01(sequence.TotalElapsed / .8f)) * 86;
             topBar.sizeDelta = new Vector2(0, bars);
             bottomBar.sizeDelta = new Vector2(0, bars);
-            fade.color = new Color(0, 0, 0, phase == FinalePhase.Fade ? Smooth(t) : 0);
-            flash.color = new Color(1, .95f, .85f, .55f * FlashAmount(now));
+            fade.color = FrameKit.Fade(Color.black, (byte)(phase == FinalePhase.Fade ? Smooth(t) * 255 : 0));
+            flash.color = FrameKit.Fade(UiKit.Paper, (byte)(.55f * 255 * Mathf.Clamp01(FlashAmount(now))));
             if (captionPhase != phase || captionLanguage != Localization.Revision)
             {
                 captionPhase = phase;
@@ -278,7 +278,7 @@ namespace PlanetHarvest.UI
                     FinalePhase.Depart => Localization.Text("finale.depart"),
                     _ => string.Empty,
                 };
-                skipHint.text = UiText.Keys(Localization.Text("finale.skip"));
+                skipHint.text = UiText.Keys(Localization.Format("frame.skip", InputHints.Raw(GuideKey.Pause)));
             }
         }
 
@@ -330,7 +330,7 @@ namespace PlanetHarvest.UI
         {
             overlayFade -= Time.unscaledDeltaTime / 1.2f;
             if (overlayFade <= 0) { overlay.SetActive(false); return; }
-            fade.color = new Color(0, 0, 0, overlayFade);
+            fade.color = FrameKit.Fade(Color.black, (byte)(Mathf.Clamp01(overlayFade) * 255));
         }
 
         /// <summary>Cleans up if the scene ends mid-cutscene (scene unload, test teardown).</summary>

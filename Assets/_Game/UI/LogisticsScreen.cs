@@ -14,8 +14,9 @@ namespace PlanetHarvest.UI
     /// delivery and problems; the chains of the chosen network with measured and possible rate; the problem list; and the
     /// totals (mined, transported, into orbit, in transit, store filling). Every state carries its symbol, so it reads
     /// without the colour. A chain or problem row opens the one device window (#246). Opened by Tab in the logistics mode,
-    /// from the inventory and from the shipping terminal; Esc/B/Tab close it. Rows are a fixed pool; texts are rebuilt only
-    /// when the statistic, the choice or the language changed.
+    /// from the inventory and from the shipping terminal; Esc/B/Tab close it. A network row shows the load of its busiest
+    /// chain as a column, a chain row its share of the possible rate as a bar, the totals stand in five cells with symbols.
+    /// Rows are a fixed pool; texts are rebuilt only when the statistic, the choice or the language changed.
     /// </summary>
     public sealed class LogisticsScreen : MonoBehaviour
     {
@@ -33,6 +34,8 @@ namespace PlanetHarvest.UI
             public Button Button;
             public Image Symbol;
             public TextMeshProUGUI Label, State;
+            /// <summary>Share of the possible rate: a column (network) or a segment bar (chain); null in the problem list.</summary>
+            public Glide Gauge;
             public int Value;
             /// <summary>Narrow panel: the value goes under the name instead of beside it.</summary>
             public bool TwoLines;
@@ -42,9 +45,13 @@ namespace PlanetHarvest.UI
         private RectTransform veil, card;
         private readonly Row[] networkRows = new Row[Rows], chainRows = new Row[Rows], problemRows = new Row[Rows];
         private readonly int[] order = new int[256];
-        private TextMeshProUGUI title, subtitle, networkHeading, chainHeading, problemHeading, networkMore, chainMore, problemMore, totals, footer, empty;
+        private TextMeshProUGUI title, subtitle, networkHeading, chainHeading, problemHeading, networkMore, chainMore, problemMore, footer, empty;
         private Button worldButton, mapButton, filterButton, markButton;
         private TextMeshProUGUI worldLabel, mapLabel, filterLabel, markLabel;
+        private const int TotalCells = 5, StoreCell = 4;
+        private readonly TextMeshProUGUI[] totalNames = new TextMeshProUGUI[TotalCells], totalValues = new TextMeshProUGUI[TotalCells];
+        private Glide storeRing;
+        private Image problemLamp;
         private LogisticsMap map;
         private bool open, showMap;
         private MaterialId filter = MaterialId.None;
@@ -67,13 +74,12 @@ namespace PlanetHarvest.UI
             mining = owner;
             veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, Height));
             var background = card.gameObject.AddComponent<Image>();
-            background.color = new Color32(18, 26, 52, 240);
+            background.color = UiKit.Deep;
             background.raycastTarget = true;
             UiKit.Round(background, 30);
-            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
             var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
             logo.name = "Logo";
-            logo.sprite = IconKit.Get(Icon.StateTick, UiKit.Orange);
+            logo.sprite = IconKit.Get(Icon.ActFlow, UiKit.Orange);
             title = UiKit.Label(card, UiKit.Font, 86, 12, 240, 38, 30, UiKit.Paper, TextRole.Title, true);
             title.name = "Titel";
             subtitle = UiKit.Label(card, UiKit.Font, 88, 51, 240, 18, 12, UiKit.Muted, TextRole.Caption, true);
@@ -85,9 +91,11 @@ namespace PlanetHarvest.UI
             (markButton, markLabel) = ScreenKit.Pill(card, 612, 20, 296, 40, 15, Mark);
             markButton.name = MarkButton;
 
-            networkHeading = Panel("Netze", NetX, NetW, networkRows, ChooseNetwork, true, out networkMore, out _);
-            chainHeading = Panel("Ketten", ChainX, ChainW, chainRows, OpenChain, false, out chainMore, out var chainPanel);
-            problemHeading = Panel("Probleme", ProblemX, ProblemW, problemRows, OpenProblem, true, out problemMore, out _);
+            networkHeading = Panel("Netze", NetX, NetW, networkRows, ChooseNetwork, RowGauge.Column, out networkMore, out _);
+            chainHeading = Panel("Ketten", ChainX, ChainW, chainRows, OpenChain, RowGauge.Bar, out chainMore, out var chainPanel);
+            problemHeading = Panel("Probleme", ProblemX, ProblemW, problemRows, OpenProblem, RowGauge.None, out problemMore, out var problemPanel);
+            problemLamp = UiGauges.Lamp(problemPanel, "Problemlampe", ProblemW - 34, 21, 14);
+            problemHeading.rectTransform.sizeDelta = new Vector2(ProblemW - 32 - 24, problemHeading.rectTransform.sizeDelta.y);
             empty = UiKit.Label(chainPanel, UiKit.Font, 20, ListY + 8, ChainW - 40, 60, 16, UiKit.Muted, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
             empty.name = "Leer";
@@ -96,33 +104,88 @@ namespace PlanetHarvest.UI
             chainHeading.rectTransform.sizeDelta = new Vector2(ChainW - 32 - 150, chainHeading.rectTransform.sizeDelta.y);
             map = new LogisticsMap(chainPanel, 12, ListY, ChainW - 24, PanelHeight - ListY - 36);
             empty.textWrappingMode = TextWrappingModes.Normal;
-            totals = UiKit.Label(card, UiKit.Font, 28, BodyY + PanelHeight + 12, Width - 56, 32, 17, UiKit.Paper, TextRole.Value, true,
-                TextAlignmentOptions.Center);
-            totals.name = "Summen";
+            BuildTotals();
             footer = ScreenKit.KeyHint(card, 28, Height - 40, Width - 56, TextAlignmentOptions.Center);
             footer.name = "Fußzeile";
         }
 
-        private TextMeshProUGUI Panel(string name, float x, float w, Row[] rows, System.Action<Row> action, bool twoLines, out TextMeshProUGUI more, out RectTransform body)
+        /// <summary>The totals under the panels: symbol, name and value per cell; the stores as a ring.</summary>
+        private void BuildTotals()
+        {
+            var bar = (RectTransform)new GameObject("Summen", typeof(RectTransform)).transform;
+            bar.SetParent(card, false);
+            bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.up;
+            bar.anchoredPosition = new Vector2(NetX, -(BodyY + PanelHeight + 12));
+            bar.sizeDelta = new Vector2(Width - NetX * 2, 34);
+            Icon[] symbols = { Icon.ActMine, Icon.ActFlow, Icon.ActUnload, Icon.StateHourglass };
+            const float gap = 8, w = (Width - NetX * 2 - gap * (TotalCells - 1)) / TotalCells;
+            for (int i = 0; i < TotalCells; i++)
+            {
+                var cell = ScreenKit.Panel(bar, "Summe", i * (w + gap), 0, w, 34, 14).rectTransform;
+                if (i == StoreCell) storeRing = UiGauges.Ring(cell, "Lagerring", 9, 6, 22, UiKit.Orange, 4);
+                else UiKit.Picture(cell, "Symbol", IconKit.Get(symbols[i], UiKit.Cyan), 10, 8, 18, 18);
+                totalNames[i] = UiKit.Label(cell, UiKit.Font, 38, 2, 78, 30, 12, UiKit.Muted, TextRole.Caption);
+                totalNames[i].name = "Name";
+                totalValues[i] = UiKit.Label(cell, UiKit.Font, 118, 2, w - 118 - 12, 30, 14, UiKit.Paper, TextRole.Value, true,
+                    TextAlignmentOptions.MidlineRight);
+                totalValues[i].name = "Wert";
+            }
+        }
+
+        private void RefreshTotals(in LogisticsTotals t)
+        {
+            for (int i = 0; i < TotalCells; i++) totalNames[i].text = Localization.Text(TotalKeys[i]);
+            totalValues[0].text = Localization.Format("field.rate", t.Mined);
+            totalValues[1].text = Localization.Format("field.rate", t.Transport);
+            totalValues[2].text = Localization.Format("field.rate", t.Orbit);
+            totalValues[3].text = Localization.Format("field.volume", t.InTransit / HarvestInventory.CubicMetre);
+            totalValues[StoreCell].text = Localization.Format("field.share", t.StoreFill * 100);
+            storeRing.Set(t.StoreFill);
+            storeRing.Shape.color = t.StoreFill >= .98f ? UiKit.Selection : UiKit.Orange;
+        }
+
+        private static readonly string[] TotalKeys = { "field.total.mined", "field.total.transport", "field.total.orbit", "field.total.transit", "field.total.stores" };
+
+        /// <summary>State colour from the palette of the UI. States that share a colour differ by their symbol.</summary>
+        internal static Color32 Tone(LineState state) => state switch
+        {
+            LineState.Normal => UiKit.Mint, LineState.Busy => UiKit.Selection, LineState.Backlog => UiKit.Orange,
+            LineState.Water => IconKit.MaterialColor(MaterialId.Water), LineState.NoTaker => UiKit.Pink, LineState.Broken => UiKit.Pink,
+            _ => UiKit.Steel
+        };
+
+        internal static Sprite Symbol(LineState state) => IconKit.Get(IconKit.Of(state), Tone(state));
+
+        private static string Tag(LineState state) => state switch
+        {
+            LineState.Normal => UiKit.GoodTag, LineState.Busy => UiKit.WarnTag, LineState.Backlog => UiKit.WarnTag,
+            LineState.Broken => UiKit.BadTag, LineState.NoTaker => UiKit.BadTag, _ => UiKit.MutedTag
+        };
+
+        private enum RowGauge { None, Column, Bar }
+
+        private TextMeshProUGUI Panel(string name, float x, float w, Row[] rows, System.Action<Row> action, RowGauge gauge, out TextMeshProUGUI more, out RectTransform body)
         {
             var panel = ScreenKit.Panel(card, name, x, BodyY, w, PanelHeight);
             body = panel.rectTransform;
             var heading = ScreenKit.Heading(panel.rectTransform, null, 16, 12, w - 32);
-            for (int i = 0; i < rows.Length; i++) rows[i] = MakeRow(panel.rectTransform, w, ListY + i * (RowHeight + RowGap), action, twoLines);
+            for (int i = 0; i < rows.Length; i++) rows[i] = MakeRow(panel.rectTransform, w, ListY + i * (RowHeight + RowGap), action, gauge);
             more = UiKit.Label(panel.rectTransform, UiKit.Font, 16, PanelHeight - 30, w - 32, 22, 13, UiKit.Muted, TextRole.Caption, false,
                 TextAlignmentOptions.Center);
             more.name = "Weitere";
             return heading;
         }
 
-        private static Row MakeRow(RectTransform parent, float panelWidth, float y, System.Action<Row> action, bool twoLines)
+        private static Row MakeRow(RectTransform parent, float panelWidth, float y, System.Action<Row> action, RowGauge gauge)
         {
+            // Only the wide chain rows have room for the value beside the name.
+            bool twoLines = gauge != RowGauge.Bar;
             var row = new Row { TwoLines = twoLines };
             float w = panelWidth - 24;
             TextMeshProUGUI label;
             (row.Button, label) = ScreenKit.Pill(parent, 12, y, w, RowHeight, 14, () => action(row));
             label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.margin = new Vector4(36, 0, twoLines ? 8 : w * .5f, 0);
+            label.margin = new Vector4(36, 0, gauge == RowGauge.Column ? 18 : twoLines ? 8 : w * .5f, 0);
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.enableAutoSizing = true;
             label.fontSizeMin = 10;
@@ -133,10 +196,13 @@ namespace PlanetHarvest.UI
             row.Symbol.name = "Zustandssymbol";
             row.Symbol.preserveAspect = true;
             row.Symbol.raycastTarget = false;
-            row.State = UiKit.Label((RectTransform)row.Button.transform, UiKit.Font, w * .5f, 3, w * .5f - 14, RowHeight - 6, 12, UiKit.Muted,
+            row.State = UiKit.Label((RectTransform)row.Button.transform, UiKit.Font, w * .5f, 3, w * .5f - 14, RowHeight - 6 - 9, 12, UiKit.Muted,
                 TextRole.Body, false, TextAlignmentOptions.MidlineRight);
             row.State.name = "Zustand";
             row.State.raycastTarget = false;
+            var tile = (RectTransform)row.Button.transform;
+            if (gauge == RowGauge.Column) row.Gauge = UiGauges.Column(tile, "Auslastung", w - 22, 8, 8, RowHeight - 18, UiKit.Mint);
+            else if (gauge == RowGauge.Bar) row.Gauge = UiGauges.Segments(tile, "Auslastung", w * .5f, 36, w * .5f - 14, 5, 20, UiKit.Mint);
             row.Button.gameObject.SetActive(false);
             return row;
         }
@@ -241,9 +307,10 @@ namespace PlanetHarvest.UI
             markLabel.text = Localization.Text("logistics.mark");
             networkHeading.text = Localization.Text("logistics.networks");
             problemHeading.text = Localization.Format("logistics.problems", stats.Problems.Count + stats.MoreProblems);
-            footer.text = UiText.Keys(Localization.Text("logistics.footer"));
-            var t = stats.Totals;
-            totals.text = Localization.Format("logistics.totals", t.Mined, t.Transport, t.Orbit, t.InTransit / HarvestInventory.CubicMetre, t.StoreFill * 100);
+            UiGauges.SetLamp(problemLamp, stats.Problems.Count > 0 ? UiKit.Pink : UiKit.Mint, stats.Problems.Count > 0);
+            // The logistics key works in the world only, so it is not named here.
+            footer.text = UiText.Keys(Localization.Format("field.keysLogistics", MenuKeys.Submit, MenuKeys.Of(GuideKey.Pause) + "/" + MenuKeys.Of(GuideKey.Inventory)));
+            RefreshTotals(stats.Totals);
 
             // Networks: worst state first, then by id.
             int count = Mathf.Min(stats.Networks.Count, order.Length);
@@ -265,7 +332,7 @@ namespace PlanetHarvest.UI
                 var row = networkRows[i];
                 Show(row, NetworkPrefix, i, network.Id, network.Worst, NetworkName(stats, network),
                     network.Problems > 0 ? Localization.Format("logistics.networkProblems", network.Delivered, network.Problems)
-                        : Localization.Format("logistics.networkRate", network.Delivered, network.Load * 100));
+                        : Localization.Format("logistics.networkRate", network.Delivered, network.Load * 100), network.Load);
                 ScreenKit.SetActive(row.Button, row.Label, order[i] == chosen);
             }
             networkMore.text = count > Rows ? Localization.Format("logistics.more", count - Rows) : string.Empty;
@@ -281,7 +348,8 @@ namespace PlanetHarvest.UI
                 if (shownChains >= Rows || showMap) continue;
                 ref readonly var facts = ref stats.Facts(i);
                 Show(chainRows[shownChains++], ChainPrefix, shownChains - 1, facts.Id, stats.State(i), DeviceLinks.LineName(mining, line),
-                    Localization.Format("logistics.rate", facts.Rate, facts.Capacity) + "  ·  " + Localization.Text("logistics.state." + (int)stats.State(i)));
+                    Localization.Format("logistics.rate", facts.Rate, facts.Capacity) + "  ·  " + Tag(stats.State(i)) +
+                    Localization.Text("logistics.state." + (int)stats.State(i)) + UiKit.EndTag, facts.Capacity > 0 ? facts.Rate / facts.Capacity : 0);
             }
             for (int i = shownChains; i < Rows; i++) chainRows[i].Button.gameObject.SetActive(false);
             ChainCount = shownChains;
@@ -353,14 +421,17 @@ namespace PlanetHarvest.UI
             }
         }
 
-        private static void Show(Row row, string prefix, int slot, int value, LineState state, string label, string text)
+        private static void Show(Row row, string prefix, int slot, int value, LineState state, string label, string text, float share = 0)
         {
             row.Value = value;
             row.Button.name = prefix + slot.ToString(CultureInfo.InvariantCulture);
             row.Button.gameObject.SetActive(true);
-            row.Symbol.sprite = IconKit.State(state);
+            row.Symbol.sprite = Symbol(state);
             row.Label.text = row.TwoLines ? label + "\n<size=80%>" + text + "</size>" : label;
             row.State.text = row.TwoLines ? string.Empty : text;
+            if (!row.Gauge) return;
+            row.Gauge.Set(share);
+            row.Gauge.Shape.color = Tone(state);
         }
     }
 }

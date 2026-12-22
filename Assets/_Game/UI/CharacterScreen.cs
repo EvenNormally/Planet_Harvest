@@ -45,13 +45,14 @@ namespace PlanetHarvest.UI
         private readonly Texture2D[] presetTextures = new Texture2D[CharacterProfile.PresetCount];
         private readonly List<Texture2D> templateTextures = new List<Texture2D>();
         private readonly Image[] swatches = new Image[FaceTemplates.Palette.Length + 1];
+        private readonly Image[] swatchLights = new Image[FaceTemplates.Palette.Length + 1];
         private Button brushButton, eraserButton, closeUpButton;
         private TextMeshProUGUI brushLabel, eraserLabel, closeUpLabel;
 
         private readonly List<PixelFace> undo = new List<PixelFace>(UndoDepth);
         private readonly List<PixelFace> redo = new List<PixelFace>(UndoDepth);
         private CharacterLook draft;
-        private int shownCharacter = -1, shownRevision = -1, presetSlot, language = -1;
+        private int shownCharacter = -1, shownRevision = -1, presetSlot, language = -1, shownHints = -1;
         private float customHue = .55f, customSaturation = .8f, customValue = 1;
         private bool open, painting, turning;
         private Vector2 lastMouse;
@@ -80,15 +81,14 @@ namespace PlanetHarvest.UI
         {
             veil = ScreenKit.Veil(screen, "Charakter", out card, new Vector2(Width, Height));
             var background = card.gameObject.AddComponent<Image>();
-            background.color = new Color32(18, 26, 52, 244);
+            background.color = UiKit.Deep;
             background.raycastTarget = true;
             UiKit.Round(background, 30);
-            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
 
             var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
             logo.name = "Logo";
             logo.sprite = IconKit.Get(Icon.Radius, UiKit.Orange);
-            UiKit.Box(card, 84, 20, 2, 40, new Color32(255, 255, 255, 80)).name = "Trenner";
+            UiKit.Box(card, 84, 20, 2, 40, UiKit.Steel).name = "Trenner";
             title = UiKit.Label(card, UiKit.Font, 96, 12, 400, 38, 30, UiKit.Paper, TextRole.Title, true);
             subtitle = UiKit.Label(card, UiKit.Font, 98, 51, 400, 18, 11, UiKit.Muted, TextRole.Caption, true);
             subtitle.characterSpacing = 18;
@@ -116,7 +116,6 @@ namespace PlanetHarvest.UI
                 var dot = UiKit.Box(button.GetComponent<RectTransform>(), 12, 12, 24, 24, Suit(index));
                 dot.name = "Anzugfarbe";
                 UiKit.Round(dot, 12);
-                ScreenKit.Rim(dot, new Color32(255, 255, 255, 140), 2);
                 var note = UiKit.Label(button.GetComponent<RectTransform>(), UiKit.Font, 46, 24, 192, 20, 10.5f, UiKit.Muted, TextRole.Caption, false);
                 note.enableAutoSizing = true;
                 note.fontSizeMin = 8;
@@ -138,7 +137,7 @@ namespace PlanetHarvest.UI
                 label.alignment = TextAlignmentOptions.MidlineLeft;
                 label.rectTransform.anchoredPosition = new Vector2(12, -1);
                 label.rectTransform.sizeDelta = new Vector2(30, 32);
-                var frame = UiKit.Box(button.GetComponent<RectTransform>(), 44, 5, 64, 24, new Color32(8, 10, 18, 255));
+                var frame = UiKit.Box(button.GetComponent<RectTransform>(), 44, 5, 64, 24, UiKit.Ink);
                 frame.name = "Gesichtsrahmen";
                 UiKit.Round(frame, 6);
                 presetTextures[i] = FaceTexture("Platz " + (i + 1));
@@ -183,7 +182,7 @@ namespace PlanetHarvest.UI
                 var texture = FaceTexture(template.Key);
                 Write(texture, template.Create());
                 templateTextures.Add(texture);
-                var frame = UiKit.Box(button.GetComponent<RectTransform>(), 6, 4, 30, 19, new Color32(8, 10, 18, 255));
+                var frame = UiKit.Box(button.GetComponent<RectTransform>(), 6, 4, 30, 19, UiKit.Ink);
                 UiKit.Round(frame, 4);
                 Raw(frame.rectTransform, "Vorlage", 1, 1, 28, 17, texture);
                 captions.Add((label, template.NameKey));
@@ -196,18 +195,17 @@ namespace PlanetHarvest.UI
             faceHeading = ScreenKit.Heading(card, null, 732, 88, 300);
             colours = UiKit.Label(card, UiKit.Font, 1000, 88, 186, 22, 13, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
 
-            var visor = UiKit.Box(card, GridX - 6, GridY - 6, PixelFace.Width * Cell + 12, PixelFace.Height * Cell + 12, new Color32(6, 8, 14, 255));
+            var visor = UiKit.Box(card, GridX - 6, GridY - 6, PixelFace.Width * Cell + 12, PixelFace.Height * Cell + 12, UiKit.Ink);
             visor.name = "Visier";
             UiKit.Round(visor, 14);
-            ScreenKit.Rim(visor, new Color32(58, 224, 255, 60), 2);
             var cells = Raw(card, "Raster", GridX, GridY, PixelFace.Width * Cell, PixelFace.Height * Cell, CellTexture());
             cells.uvRect = new Rect(0, 0, PixelFace.Width, PixelFace.Height);
             grid = cells.rectTransform;
             faceTexture = FaceTexture("Editor");
             faceImage = Raw(grid, "Gesicht", 0, 0, PixelFace.Width * Cell, PixelFace.Height * Cell, faceTexture);
-            hover = UiKit.Box(grid, 0, 0, Cell, Cell, new Color32(255, 255, 255, 0));
+            hover = UiKit.Box(grid, 0, 0, Cell, Cell, UiKit.Paper);
             hover.name = "Zeiger";
-            ScreenKit.Rim(hover, new Color32(255, 255, 255, 200), 2);
+            UiKit.Outline(hover, 20);
             hover.gameObject.SetActive(false);
 
             float y = GridY + PixelFace.Height * Cell + 12;
@@ -242,6 +240,10 @@ namespace PlanetHarvest.UI
                 button.targetGraphic = swatch;
                 button.onClick.AddListener(() => PickSwatch(index));
                 swatches[i] = swatch;
+                // Light strip under the chosen colour (a frame would vanish on a cyan or white one).
+                swatchLights[i] = UiKit.Box(card, GridX + i * 44 + 3, y + 40, 32, 3, UiKit.Cyan);
+                swatchLights[i].name = "Leuchte";
+                swatchLights[i].gameObject.SetActive(!custom && PixelFace.Same(FaceTemplates.Palette[i], CurrentColor));
             }
             customSwatch = Raw(swatches[swatches.Length - 1].rectTransform, "Farbe", 6, 6, 26, 26, Texture2D.whiteTexture);
 
@@ -271,10 +273,18 @@ namespace PlanetHarvest.UI
             var cancel = ScreenKit.Pill(card, 874, Height - 70, 150, 46, 16, Cancel);
             captions.Add((cancel.label, "char.cancel"));
             var apply = ScreenKit.Pill(card, 1032, Height - 70, 168, 46, 17, Apply);
-            ScreenKit.SetActive(apply.button, apply.label, true);
+            // Main action: the ochre plate.
+            var main = apply.button.colors;
+            main.normalColor = UiKit.Selection;
+            main.highlightedColor = main.selectedColor = Color.Lerp(UiKit.Selection, UiKit.Paper, .35f);
+            main.pressedColor = UiKit.Orange;
+            apply.button.colors = main;
+            apply.label.color = UiKit.OnBright;
             captions.Add((apply.label, "char.apply"));
         }
 
+        // The figure is turned and zoomed with the mouse on every device.
+        private static readonly string MouseDrag = "[" + InputHints.Short("<Mouse>/leftButton") + "]", MouseZoom = "[" + InputHints.Short("<Mouse>/scroll") + "]";
         private static readonly string[] NameKeys = { "char.orange", "char.blue", "char.yellow", "char.green" };
         private static readonly string[] NoteKeys = { "char.orange.desc", "char.blue.desc", "char.yellow.desc", "char.green.desc" };
 
@@ -310,7 +320,7 @@ namespace PlanetHarvest.UI
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
-                    pixels[y * size + x] = x == 0 || y == 0 ? new Color32(4, 6, 10, 255) : new Color32(22, 28, 38, 255);
+                    pixels[y * size + x] = x == 0 || y == 0 ? ScreenKit.Well : UiKit.DeepTile;
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             templateTextures.Add(texture);
@@ -374,8 +384,9 @@ namespace PlanetHarvest.UI
 
         private void Translate()
         {
-            if (language == Localization.Revision) return;
+            if (language == Localization.Revision && shownHints == InputHints.Revision) return;
             language = Localization.Revision;
+            shownHints = InputHints.Revision;
             title.text = Localization.Text("char.heading").ToUpperInvariant();
             subtitle.text = Localization.Text("char.subtitle");
             chooseHeading.text = Localization.Text("char.choose");
@@ -383,7 +394,7 @@ namespace PlanetHarvest.UI
             faceHeading.text = Localization.Text("char.face");
             templateHeading.text = Localization.Text("char.templates");
             cosmetic.text = Localization.Text("char.cosmetic");
-            keys.text = UiText.Keys(Localization.Text("char.keys"));
+            keys.text = UiText.Keys(Localization.Format("field.keysCharacter", MenuKeys.Of(GuideKey.Pause), MouseDrag, MouseZoom));
             for (int i = 0; i < characterNames.Length; i++)
             {
                 characterNames[i].text = Localization.Text(NameKeys[i]);
@@ -509,7 +520,7 @@ namespace PlanetHarvest.UI
             {
                 bool custom = i == swatches.Length - 1;
                 bool chosen = custom ? !IsPalette(color) : PixelFace.Same(FaceTemplates.Palette[i], color);
-                ScreenKit.Rim(swatches[i], chosen ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 40), chosen ? 4 : 2);
+                swatchLights[i].gameObject.SetActive(chosen);
             }
         }
 
@@ -694,10 +705,7 @@ namespace PlanetHarvest.UI
             {
                 shownCharacter = draft.Character;
                 for (int i = 0; i < characterButtons.Length; i++)
-                {
                     ScreenKit.SetActive(characterButtons[i], characterNames[i], i == shownCharacter);
-                    characterNotes[i].color = i == shownCharacter ? new Color32(14, 24, 52, 220) : (Color32)UiKit.Muted;
-                }
                 shownRevision = -1;
             }
             if (draft.Face.Revision == shownRevision && preview.Avatar && preview.Avatar.Look != null
