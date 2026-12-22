@@ -898,6 +898,12 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   - Strahlgeräte: `Logistics/BeamDeviceMotions` für Mast, Trichter, Schwebeknoten, Schwebetrichter (Signale verbunden,
     Fracht fließt, Trichterfüllung; nur nahe am Betrachter) und die Roboterkiste (`MiningRobotFleet.MoveBoxes`).
     `Ring` und `Strahlkern` bewegt weiter `BeamNetwork` selbst.
+- **Geometrieprüfung der Fahrzeuge (#315–#322):** `build_fahrzeug.py -- <modul> --no-export --no-bake --audit <ordner>`
+  misst jede Detailstufe (`fahrzeuge/fahrzeug_audit.py`): Sauberkeit je Teil, flimmernde und zu nahe Flächen, streifende
+  Durchdringungen, sichtbare offene Ränder, schwebende Formen, Kollisionen in Bewegung. Befunde nennen Teil, Quellzeile
+  und Ort; Ausnahmen stehen als `AUDIT_ALLOW` im Modul. Der Bausatz bereinigt jede Form einzeln und entfernt verdeckte
+  Flächen innerhalb eines Teils (`fahrzeug_kit.Scratch`, `cull_buried`). Ein Modell gilt als fertig, wenn Stufe 0 ohne
+  Befund ist und das Manifest bis auf `triangles` dem alten gleicht. `--install` kopiert FBX, Manifest und `.blend`.
 - **Tests:** `BuildingRigTests`, `VehicleRigTests`, `DroneRigTests`, `BeamDeviceMotionTests` prüfen je Modell: jede
   Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
 - **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen weiter auf der Oberkante statt am

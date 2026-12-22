@@ -70,7 +70,7 @@ Ermittelt aus dem Repository am 19.12.2026: Git-Historie (Co-Autor-Angaben), Pak
 
 | Werkzeug | Einsatz | Umfang |
 | --- | --- | --- |
-| Claude Code (Anthropic; Modelle Claude Opus 5.5, Claude Fable 5.2) | Programmierung, Blender-Skripte, Texte, Tests, Dokumentation, Prüfungen | 149 von 168 Commits tragen einen Claude-Co-Autor (Stand 19.12.2026) |
+| Claude Code (Anthropic; Modelle Claude Opus 5.5, Claude Opus 5.6, Claude Fable 5.2) | Programmierung, Blender-Skripte, Texte, Tests, Dokumentation, Prüfungen | 149 von 168 Commits tragen einen Claude-Co-Autor (Stand 19.12.2026) |
 | Codex CLI (OpenAI) | Programmierung nach `AGENTS.md` und `Docs/IMPLEMENTATION_PLAN.md`, vor allem in der Anfangsphase | in der Git-Historie nicht als Co-Autor ausgewiesen |
 | ChatGPT-Bildmodell (OpenAI, gpt-image) | Konzept- und Referenzbilder (nicht ausgeliefert, siehe 3.1) | 6 signierte Bilder in `Docs/Art` (zuletzt `Referenz_Charaktere.png`, 19.12.2026) |
 | Unity MCP (`com.coplaydev.unity-mcp`) | Steuerung des Editors durch den Assistenten (Kompilieren, Tests, Szenen) | Editor-Werkzeug |
