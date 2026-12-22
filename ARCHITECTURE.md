@@ -902,3 +902,24 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
 - **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen weiter auf der Oberkante statt am
   `Sitzpunkt`, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.
+
+## Bodenstruktur, Bildrate und Bodenproben (Stand 22.12.2026, Spielstand v29 unverändert)
+
+Entscheidungen #308–#314, Messung `Docs/Reports/QA-022-Testwelt-Bildspitzen.md`.
+
+- **Bodenstruktur:** `Art/TerrainTextures.Detail` ist eine zur Laufzeit erzeugte, kachelnde `Texture3D` (64³, Mipmaps;
+  R Korn, G Klumpen, B weiche Flecken, A Höhe; jeder Kanal auf Mittel 0,5 normiert, damit die Helligkeit des Geländes
+  gleich bleibt). `ShaderLook.Push` setzt sie als `_PH_TerrainDetail` und `_PH_Terrain` (x Körnung, y Relief,
+  z 1/Kachel, w Kachel in m). `EarthTerrain.shader` fragt sie nur im Forward-Pass ab (`TerrainGrain`, zwei Maßstäbe,
+  Mischung je Material); Tiefen-, Masken- und Schattenpässe kennen sie nicht. Körnung 0 oder keine gepushten Werte
+  (Editor-Vorschau, Icon-Bake) ergibt das Bild ohne Struktur. Die Werte stehen als Gruppe `LookGroup.Terrain` (Reiter
+  „Boden“) in `LookParams`; es sind damit acht Gruppen.
+- **Bildrate:** `Core/FramePacing` übersetzt `GameSettings.frameLimit` (−1 VSync, 0 unbegrenzt, sonst Bilder je
+  Sekunde) in `QualitySettings.vSyncCount` und `Application.targetFrameRate`; angewandt in `SettingsPanel.Apply`.
+  `FramePacing.MeasureUnlimited` hebt die Grenze für Messungen auf.
+- **Bodenproben:** `VoxelPlanet.EnsureLoadedAlong` lädt entlang eines Strahls nur bis zum ersten Boden und merkt
+  Chunks außerhalb des Streaming-Radius für `HoldSeconds` (20 s) vor; `UnloadFar` lässt sie so lange stehen. Alle
+  Sofort-Ladewege (`BuildPending`, `EnsureLoadedLocal`, `EnsureLoadedAlong`) backen Collider gebündelt als Job und
+  weisen sie vor der Rückkehr zu: Der Collider steht weiterhin, bevor der Aufrufer weitermacht.
+- **Messung:** `TestWorld/FrameSpikes` ordnet Bilder ab 20 ms den Unity-Phasen und den eigenen `PH.*`-Markern zu
+  (`ProfilerRecorder`, kein eingeschalteter Profiler).

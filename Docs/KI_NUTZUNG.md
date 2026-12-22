@@ -64,6 +64,7 @@ Ermittelt aus dem Repository am 19.12.2026: Git-Historie (Co-Autor-Angaben), Pak
 | **Klänge** (`Audio/ExpeditionAudio`) | Kein Audiomaterial im Projekt; alle Klänge werden zur Laufzeit synthetisiert. Die Synthese ist Code, der mit Claude geschrieben wurde (5 von 6 Commits). Kein KI-Audiomodell. | ja (als Code) | `git log -- Assets/_Game/Audio` |
 | **Welt und Level** (Küstenplanet `World/Kuestenplanet.bytes`, Biome, Höhlen, Erzverteilung, Städte) | Prozeduraler Generator, mit Claude geschrieben; die Welt wird einmal gebacken und ausgeliefert. Kein KI-Modell zur Laufzeit. | ja | `Planets/CoastWorldGenerator`, `Editor/WorldBakeTool` |
 | **Shader, Effekte, Benutzeroberfläche** | Code und Layout mit Claude/Codex geschrieben. | ja | Git-Historie |
+| **Prozedurale Texturen** (`Art/TerrainTextures`, `Art/WearTextures`, `Art/WaterTextures`: Bodenkörnung, Verschleiß, Wasser) | Zur Laufzeit aus Rauschfunktionen berechnet; der Code ist mit Claude geschrieben. Kein Bildmodell, keine Bilddatei. | ja (als Code) | Git-Historie, ENTSCHEIDUNGEN #308 |
 
 ### 3.2 Werkzeuge der Entwicklung (Effizienz, nicht im Fokus der Offenlegung)
 
