@@ -27,7 +27,7 @@ namespace PlanetHarvest.UI
         {
             mining = owner;
             font = typeface;
-            panel = UiKit.Panel(screen, "Endsequenz", new Vector2(760, 610), UiKit.Navy);
+            panel = UiKit.Panel(screen, "Endsequenz", new Vector2(760, 610), UiKit.Deep);
             panel.gameObject.AddComponent<FitToScreen>();
             UiKit.Raster(panel);
             title = UiKit.Label(panel, font, 30, 22, 700, 60, 44, UiKit.Mint, true, TextAlignmentOptions.Center);

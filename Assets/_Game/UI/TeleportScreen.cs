@@ -109,7 +109,7 @@ namespace PlanetHarvest.UI
             mining = owner;
             veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, CardHeight(1)));
             var background = card.gameObject.AddComponent<Image>();
-            background.color = UiKit.Ink;
+            background.color = UiKit.Deep;
             background.raycastTarget = true;
             UiKit.Round(background, 22);
             // Light strip on the left edge, as on the device window.

@@ -209,7 +209,7 @@ namespace PlanetHarvest.UI
         {
             confirm = ScreenKit.Veil(root, "Löschen bestätigen", out var card, new Vector2(500, 236));
             confirm.GetComponent<Image>().raycastTarget = true;
-            ScreenKit.Panel(card, "Karte", 0, 0, 500, 236, 26).color = UiKit.Navy;
+            ScreenKit.Panel(card, "Karte", 0, 0, 500, 236, 26).color = UiKit.Deep;
             confirmText = UiKit.Label(card, UiKit.Font, 24, 22, 452, 40, 24, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
             confirmWarn = UiKit.Label(card, UiKit.Font, 32, 70, 436, 64, 15, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.Top);
             var (yes, yesLabel) = ScreenKit.Pill(card, 28, 160, 214, 46, 17, ConfirmDelete);

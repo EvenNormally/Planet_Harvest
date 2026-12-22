@@ -60,7 +60,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(Width, 552), UiKit.Navy);
+            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(Width, 552), UiKit.Deep);
             panel.gameObject.AddComponent<FitToScreen>();
             UiKit.Raster(panel);
             title = UiKit.Label(panel, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);

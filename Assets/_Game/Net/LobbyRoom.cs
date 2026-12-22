@@ -367,7 +367,7 @@ namespace PlanetHarvest.Net
             var screen = (RectTransform)canvas.transform;
             if (!EventSystem.current) new GameObject("Menü-Eingabe", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
-            var card = UiKit.Box(screen, 24, 24, 460, 340, UiKit.Navy);
+            var card = UiKit.Box(screen, 24, 24, 460, 340, UiKit.Deep);
             UiKit.Round(card, 24);
             var panel = card.rectTransform;
             UiKit.Raster(panel);
@@ -390,7 +390,7 @@ namespace PlanetHarvest.Net
             var leave = FrameKit.Tile(panel, 234, 282, 202, 40, 15, Icon.ActOpen, CrewSession.Leave);
             leave.label.text = Localization.Text("lobby.leave");
 
-            startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 258), UiKit.Navy);
+            startDialog = UiKit.Panel(screen, "Expeditionsstart", new Vector2(420, 258), UiKit.Deep);
             UiKit.Raster(startDialog);
             startHeading = UiKit.Label(startDialog, font, 24, 16, 372, 38, 22, UiKit.Paper, true);
             // The slot was chosen on the title screen: an empty slot starts new, a used one continues (never overwritten).

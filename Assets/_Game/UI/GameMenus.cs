@@ -56,7 +56,7 @@ namespace PlanetHarvest.UI
         private RectTransform BuildPause(RectTransform screen)
         {
             var veil = Fullscreen(screen, "Pause", FrameKit.Fade(UiKit.InkLine, 150));
-            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(CardWidth, 572), UiKit.Navy);
+            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(CardWidth, 572), UiKit.Deep);
             card.gameObject.AddComponent<FitToScreen>();
             UiKit.Raster(card);
             pauseTitle = UiKit.Label(card, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);

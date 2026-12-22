@@ -84,7 +84,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Shader-Panel", new Vector2(Width, Height), UiKit.Navy);
+            panel = UiKit.Panel(screen, "Shader-Panel", new Vector2(Width, Height), UiKit.Deep);
             Dock(panel, 16);
             panel.gameObject.AddComponent<FitToScreen>();
             panel.GetComponent<Image>().raycastTarget = true;
@@ -209,7 +209,7 @@ namespace PlanetHarvest.UI
 
         private void BuildPicker(RectTransform screen)
         {
-            picker = UiKit.Panel(screen, "Farbwahl", new Vector2(270, 156), UiKit.Navy);
+            picker = UiKit.Panel(screen, "Farbwahl", new Vector2(270, 156), UiKit.Deep);
             Dock(picker, 16 + Width + 10);
             picker.GetComponent<Image>().raycastTarget = true;
             pickerTitle = UiKit.Label(picker, font, 14, 8, 242, 26, 15, UiKit.Paper, TextRole.Heading, true);
