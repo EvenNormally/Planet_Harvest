@@ -66,7 +66,7 @@ def mir(v, s):
 
 # ------------------------------------------------------------------ body
 def core(r, body):
-    BODY.core(body, -0.985, 0.985, -0.004, "graphite_dark", 12, 16)
+    BODY.core(body, -0.985, 0.985, (-0.004, -0.004, -0.008)[r.lod], "graphite_dark", (12, 22, 17)[r.lod], 16)     # coarse levels: enough rows for the panels to sit on
     BELLY.core(body, -0.335, 0.350, 0.0, "graphite", 8, 24)
 
 
@@ -75,14 +75,14 @@ def fairing(r, body):
     S = BODY.skin
     # tank and nose: petrol back, light flanks, orange waist band between them
     S(body, 0.105, 0.485, 25, 88.5, "petrol", 0.016, corner=0.05, slant=(0.0, 0.05), res=0.036)
-    S(body, 0.500, 0.800, 40, 140, "petrol", 0.015, corner=0.035, slant=(0.0, 0.0), mirror=False, res=0.040)
+    S(body, 0.500, 0.800, 40, 140, "petrol", (0.013, 0.008, 0.013)[r.lod], corner=0.035, slant=(0.0, 0.0), mirror=False, res=0.040)
     S(body, 0.812, 0.945, 48, 132, "hull", 0.014, corner=0.03, mirror=False, res=0.036)
     S(body, 0.545, 0.925, -30, 34, "hull", 0.014, corner=0.04, slant=(-0.07, -0.05), res=0.040)
     S(body, 0.175, 0.470, -32, 20, "hull", 0.014, corner=0.045, slant=(0.05, -0.055), res=0.040)
     S(body, -0.065, 0.160, -34, 12, "petrol", 0.013, corner=0.035, slant=(-0.02, 0.05), res=0.040)
     S(body, 0.495, 0.530, -34, 30, "safety", 0.010, corner=0.006, slant=(-0.07, -0.07), res=0.030, lv=1)
     # tail: light flank, petrol shoulder, deck plate
-    S(body, -0.640, -0.095, -24, 24, "hull", 0.013, corner=0.04, slant=(-0.03, 0.0), res=0.050)
+    S(body, -0.640, -0.095, -26, 24, "hull", 0.013, corner=0.04, slant=(-0.03, 0.0), res=0.050)
     S(body, -0.955, -0.690, -28, 44, "petrol", 0.014, corner=0.04, slant=(0.02, -0.045), res=0.044)
     S(body, -0.965, -0.672, 54, 126, "hull", 0.012, corner=0.03, mirror=False, res=0.042)
     S(body, -0.680, -0.652, -24, 40, "safety", 0.010, corner=0.005, slant=(-0.03, -0.04), res=0.030, lv=1)
@@ -90,25 +90,25 @@ def fairing(r, body):
     for z in (0.760, 0.640, -0.500, -0.620, -0.740):
         S(body, z - 0.022, z + 0.022, -142, -38, "graphite", 0.010, corner=0.004, bevel=0.0, mirror=False, res=0.09, lv=0)
     # light lines along the flank (old bike: cyan side rails)
-    for z0, z1, a, w in ((0.580, 0.860, 4, 4.5), (0.215, 0.425, -4, 4.5), (-0.590, -0.150, 1, 5.5)):
-        S(body, z0 - 0.012, z1 + 0.012, a - w, a + w, "graphite_dark", 0.0155, corner=0.010, bevel=0.0, res=0.07, lv=0)
-        S(body, z0, z1, a - w * 0.55, a + w * 0.55, "glow_cyan", 0.0180, corner=0.006, bevel=0.0, res=0.07, lv=2)
+    for z0, z1, a, w, res in ((0.580, 0.860, 4, 4.5, 0.045), (0.215, 0.425, -4, 4.5, 0.07), (-0.590, -0.150, 1, 5.5, 0.07)):
+        S(body, z0 - 0.012, z1 + 0.012, a - w, a + w, "graphite_dark", 0.0162, corner=0.010, bevel=0.0, res=res, lv=0)
+        S(body, z0, z1, a - w * 0.55, a + w * 0.55, "glow_cyan", 0.0188, corner=0.006, bevel=0.0, res=res, lv=2)
     # tank spine with filler cap
-    S(body, 0.120, 0.470, 86.5, 93.5, "graphite", 0.012, corner=0.006, mirror=False, lv=1)
+    S(body, 0.120, 0.470, (86.5, 88.4)[r.lod > 0], (93.5, 91.6)[r.lod > 0], "graphite", 0.012, corner=0.006, mirror=False, lv=1)
     f = Pen(body, BODY.frame(0.270, 90, 0.010))
-    f.tube((0, 0, -0.004), (0, 0, 0.010), 0.044, "graphite", 24, open=1, lv=1)
+    f.tube((0, 0, -0.004), (0, 0, 0.010), 0.0465, "graphite", 24, chamfer=0.0015, open=1, lv=1)
     f.ring((0, 0, 0.006), Z, 0.026, 0.038, 0, 0.008, "safety", 24, lv=1)
     f.tube((0, 0, 0.008), (0, 0, 0.0155), 0.025, "chrome", 20, open=1, lv=0)
     f.box((0, 0, 0.018), (0.040, 0.009, 0.007), "graphite_dark", bevel=0.002, lv=0)
-    f.screws((0, 0, 0.0095), Z, 0.0405, 6, 0.0032)
+    f.screws((0, 0, 0.0095), Z, 0.0412, 6, 0.0026)
     # knee pads
     for s in (-1, 1):
         k = Pen(body, BODY.frame(0.050, 2 if s > 0 else 178, 0.013))
         for i in range(4):
             k.box((-0.045 + i * 0.030, 0.004, 0.003), (0.017, 0.085 - abs(i - 1.5) * 0.012, 0.010), "rubber", bevel=0, lv=0)
         # screws and stickers of the panels
-        for z, a, off in ((0.215, 13, 0.014), (0.415, 13, 0.014), (0.560, 27, 0.014), (0.820, 26, 0.014), (0.600, -23, 0.014), (-0.120, 17, 0.013),
-                          (-0.600, 17, 0.013), (-0.600, -18, 0.013), (-0.120, -18, 0.013), (-0.720, -20, 0.014), (-0.925, 33, 0.014), (-0.925, -20, 0.014)):
+        for z, a, off in ((0.234, 13, 0.014), (0.406, 13, 0.014), (0.560, 27, 0.014), (0.820, 26, 0.014), (0.600, -23, 0.014), (-0.120, 17, 0.013),
+                          (-0.600, 17, 0.013), (-0.600, -18, 0.013), (-0.120, -18, 0.013), (-0.7105, -20, 0.014), (-0.925, 33, 0.014), (-0.925, -20, 0.014)):
             q = Pen(body, BODY.frame(z, a if s > 0 else 180 - a, off))
             q.screw((0, 0, 0.0005), Z, 0.0066)
         q = Pen(body, BODY.frame(0.330, 180 + 24 if s < 0 else -24, 0.0142))
@@ -119,7 +119,7 @@ def fairing(r, body):
             q = Pen(body, BODY.frame(-0.900 + i * 0.030, 14 if s > 0 else 166, 0.0138))
             q.box((0, 0, 0), (0.015, 0.062, 0.004), "graphite_dark", (0, 0, 14 * s), 0.0015, lv=0)
         # warning stripes at the jet
-        q = Pen(body, BODY.frame(-0.800, -17 if s > 0 else 197, 0.0150))
+        q = Pen(body, BODY.frame(-0.8075, -17 if s > 0 else 197, 0.0150))
         q.hazard((0, 0, 0), (0.170, 0.026, 0.004), 6)
 
 
@@ -132,7 +132,7 @@ def nose(r, body):
         c = mir(EYE, s)
         b.tube(c + Vector((0, 0, 0.010)), c + Vector((0, 0, 0.066)), 0.0585, "graphite_dark", 26, 0.0575, open=1, lv=1)
         b.ring(c, Z, 0.044, 0.0615, 0.045, 0.072, "safety", 28, 0.003, lv=1)
-        b.lathe(c, Z, [(0.0455, 0.060), (0.0440, 0.068), (0.030, 0.078), (0.012, 0.083), (0, 0.084)], "glow_amber", 24, lv=2)
+        b.lathe(c, Z, [(0.0455, 0.045), (0.0440, 0.068), (0.030, 0.078), (0.012, 0.083), (0, 0.084)], "glow_amber", 24, lv=2)
         b.ring(c, Z, 0.0185, 0.0225, 0.070, 0.0815, "graphite", 20, 0.001, lv=0)
     b.box((0, 0.948, 0.984), (0.018, 0.062, 0.010), "hull", bevel=0.004, lv=1)
     b.box((0, 0.948, 0.990), (0.008, 0.044, 0.005), "glow_cyan", bevel=0, lv=0)
@@ -145,9 +145,9 @@ def cockpit(r, body):
     b = Pen(body)
     # binnacle on the nose
     g = Pen(body, gauge_frame())
-    g.plate(rounded_rect(0.270, 0.112, 0.040, 6), -0.060, -0.004, "graphite", 0.006, 2, lv=2)
+    g.plate(rounded_rect(0.270, 0.112, 0.040, (6, 6, 3)[r.lod]), -0.060, -0.004, "graphite", 0.006, 2, lv=2)
     g.plate(rounded_rect(0.282, 0.124, 0.046, 6), -0.018, -0.008, "safety", 0.002, lv=1)
-    g.tube((0, 0, -0.006), (0, 0, 0.012), 0.050, "graphite_dark", 28, open=1, lv=1)
+    g.tube((0, 0, -0.006), (0, 0, 0.0055), (0.050, 0.047, 0.047)[r.lod], "graphite_dark", 28, open=3, lv=1)        # ends inside the chrome ring
     g.ring((0, 0, 0.004), Z, 0.0425, 0.051, 0, 0.013, "chrome", 30, 0.002, lv=1)
     g.tube((0, 0, 0.011), (0, 0, 0.0128), 0.043, "dial", 28, chamfer=0, open=1, lv=1)
     for k in range(11):
@@ -176,20 +176,22 @@ def cockpit(r, body):
             return p + n * lift, n
         return fn
     patch(body, glass(0.0, 0.0), 14, 4, 0.007, "visor")
-    edge = [tuple(glass(0.0, 0.0)(0, v / 6)[0]) for v in range(7)] + [tuple(glass(0, 0)(u / 14, 1)[0]) for u in range(1, 14)] + \
-           [tuple(glass(0, 0)(1, 1 - v / 6)[0]) for v in range(7)]
+    edge = [tuple(glass(0.0, 0.0)(0, max(0.06, v / 6))[0]) for v in range(7)] + [tuple(glass(0, 0)(u / 14, 1)[0]) for u in range(1, 14)] + \
+           [tuple(glass(0, 0)(1, max(0.06, 1 - v / 6))[0]) for v in range(7)]
     if r.lod < 2:
-        body.add(K.geo_sweep(edge if r.lod == 0 else edge[::2] + [edge[-1]], circle(0.0065, 5 if r.lod == 0 else 4)), None, "safety", keep=True)
+        if r.lod:                       # on the points of the coarser glass
+            edge = [tuple(glass(0, 0)(u, v)[0]) for u, v in [(0, 0.06), (0, 0.5)] + [(k / 7, 1) for k in range(8)] + [(1, 0.5), (1, 0.06)]]
+        body.add(K.geo_sweep(edge, circle(0.0065, 5) if r.lod == 0 else circle(0.0085, 4)), None, "safety", keep=True)
     for s in (-1, 1):
         p = glass(0, 0)(0.5 + 0.5 * s, 0.12)[0]
         b.box(p - Vector((s * 0.004, 0.008, 0)), (0.026, 0.052, 0.046), "graphite", bevel=0.007, lv=1)
         b.screw(p + Vector((s * 0.009, 0.002, 0)), (s, 0, 0), 0.008)
     # steering head: socket in the tank for the column
-    b.tube((0, 1.140, STEER.z), (0, 1.186, STEER.z), 0.046, "graphite", 24, 0.040, open=1, lv=1)
-    b.ring((0, 1.160, STEER.z), Y, 0.040, 0.052, 0, 0.012, "safety", 24, lv=0)
+    b.tube((0, 1.120, STEER.z), (0, 1.186, STEER.z), 0.0486, "graphite", 24, 0.040, open=1, lv=1)
+    Pen(body, BODY.frame(STEER.z, 90, 0.016)).ring((0, 0, 0), Z, 0.040, 0.052, -0.010, 0.004, "safety", 24, lv=0)        # lies on the tank, square to it
     for s in (-1, 1):
-        # cables from the clamp into the fairing
-        b.hose([(s * 0.050, 1.150, 0.520), (s * 0.060, 1.205, 0.500), (s * 0.052, 1.222, 0.452)], 0.006, n=6, lv=0)
+        # cables from the steering head into the fairing, below everything that turns with the handlebar
+        b.hose([(s * 0.050, 1.125, 0.522), (s * 0.054, 1.178, 0.508), (s * 0.026, 1.176, 0.458)], 0.006, n=6, lv=0)
 
 
 def gauge_frame():
@@ -205,7 +207,7 @@ GAUGE_AXIS = tuple((Vector((0, 1.85, 0.0)) - Vector((0, 1.205, 0.590))).normaliz
 
 
 def saddle(r, body):
-    SEAT.core(body, -0.635, 0.080, -0.006, "aubergine_dark", 10, 16)
+    SEAT.core(body, -0.635, 0.080, (-0.006, -0.006, -0.018)[r.lod], "aubergine_dark", 10, 16)
     bands = [(-0.628, -0.508), (-0.500, -0.392), (-0.384, -0.276), (-0.268, -0.160), (-0.152, -0.044), (-0.036, 0.066)]
     for i, (z0, z1) in enumerate(bands):
         SEAT.skin(body, z0, z1, 22, 158, "aubergine", 0.010, 0.004, 0.018, 0.007, mirror=False, res=0.052, lv=2)
@@ -257,7 +259,7 @@ def engine(r, body):
             a = math.radians(90 + 60 * k)
             d = Vector((0, math.sin(a), math.cos(a))) * 0.056
             o = c + Vector((s * 0.0355, 0, 0))
-            b.tube(o - d, o + d, 0.0055, "graphite", 6, open=3, lv=0)
+            b.tube(o - d, o + d, 0.0055, "graphite", 6, chamfer=0, lv=0)
         b.tube(c + Vector((s * 0.030, 0, 0)), c + Vector((s * 0.043, 0, 0)), 0.017, "safety", 14, open=1, lv=0)
         b.screws(c + Vector((s * 0.0295, 0, 0)), (s, 0, 0), 0.093, 6, 0.0070)
         # battery cells behind the cover
@@ -272,19 +274,19 @@ def engine(r, body):
         b.hose([(s * 0.120, 0.720, 0.240), (s * 0.185, 0.760, 0.250), (s * 0.190, 0.800, 0.300), (s * 0.150, 0.850, 0.330)], 0.015, n=7, bend=0.03, lv=1)
         b.hose([(s * 0.150, 0.700, -0.200), (s * 0.196, 0.735, -0.200), (s * 0.196, 0.760, -0.110), (s * 0.196, 0.738, 0.000), (s * 0.150, 0.700, 0.030)], 0.0095, n=5, bend=0.03, lv=0)
         # peg bracket
-        b.box((s * 0.178, 0.520, PEG.z), (0.040, 0.066, 0.072), "safety", bevel=0.010, lv=1)
-        b.screw((s * 0.199, 0.543, PEG.z - 0.029), (s, 0, 0), 0.005)
-        b.screw((s * 0.199, 0.543, PEG.z + 0.029), (s, 0, 0), 0.005)
+        b.box((s * 0.178, 0.520, PEG.z), (0.040, 0.066, 0.072), "safety", bevel=0.007, lv=1)
+        b.screw((s * 0.1975, 0.5415, PEG.z - 0.0245), (s, 0, 0), 0.0044)
+        b.screw((s * 0.1975, 0.5415, PEG.z + 0.0245), (s, 0, 0), 0.0044)
         # stand bracket
         b.box((s * 0.166, 0.452, STAND.z), (0.030, 0.056, 0.066), "graphite_dark", bevel=0.006, lv=1)
         # swing arm bearing
-        b.tube((s * 0.130, ARM.y, ARM.z), (s * 0.184, ARM.y, ARM.z), 0.052, "graphite_dark", 20, open=1, lv=1)
+        b.tube((s * 0.130, ARM.y, ARM.z), (s * 0.1885, ARM.y, ARM.z), 0.052, "graphite_dark", 20, open=1, lv=1)
         # spring tower: upper eye and the damper tube
         x, y, z = SHOCK
         b.tube((s * 0.120, y + 0.014, z), (s * (x + 0.022), y + 0.014, z), 0.022, "graphite", 16, lv=1)
         b.cap((s * (x + 0.022), y + 0.014, z), (s, 0, 0), 0.018, "safety", 0.006, 14, 0)
         b.tube((s * x, y + 0.012, z), (s * x, y - 0.012, z), 0.036, "safety", 18, lv=1)
-        b.tube((s * x, y - 0.010, z), (s * x, y - 0.120, z), 0.0175, "hull_dark", 14, open=1, lv=1)
+        b.tube((s * x, y - 0.010, z), (s * x, y - 0.120, z), 0.0195, "hull_dark", 14, open=1, lv=1)
         # mounting rail of the saddlebags
         b.bar([(s * 0.140, 1.000, -0.560), (s * 0.183, 1.000, -0.580), (s * 0.183, 1.000, -0.860), (s * 0.140, 1.000, -0.890)], 0.0080, "chrome", 0.03, 6, lv=1)
         b.box((s * 0.1545, 0.872, -0.720), (0.030, 0.034, 0.100), "graphite", bevel=0.006, lv=1)
@@ -297,13 +299,13 @@ def tail(r, body):
     q = lambda z: Vector((0, JET.y, z))
     shell(body, q(0), (0, 0, -1), [(0.100, 0.960, "graphite"), (0.139, 0.960, "graphite"), (0.146, 0.975, "graphite"), (0.146, 1.004, "safety"), (0.150, 1.008, "safety"),
                                    (0.150, 1.030, "safety"), (0.146, 1.034, "graphite"), (0.143, 1.060, "graphite"), (0.133, 1.078, "graphite_dark"), (0.108, 1.078, "graphite_dark"), (0.100, 1.040, "vent")], 36)
-    b.tube(q(-1.000), q(-1.012), 0.104, "vent", 24, chamfer=0, lv=2)
+    b.tube(q(-1.000), q(-1.012), 0.104, "vent", 24, chamfer=0, open=1, lv=2)
     for k in range(12 if r.lod == 0 else 0):
         a = math.radians(15 + 30 * k)
         b.screw(q(-1.045) + Vector((math.cos(a), math.sin(a), 0)) * 0.1435, (math.cos(a), math.sin(a), 0), 0.0060)
     for s in (-1, 1):
         # winglet: fixed plane with an upright tip, the flap behind it is a part of its own
-        plane = [(s * 0.105, -0.925), (s * 0.370, -0.952), (s * 0.370, -1.010), (s * 0.160, -1.010), (s * 0.105, -0.990)]
+        plane = [(s * 0.092, -0.925), (s * 0.370, -0.952), (s * 0.370, -1.010), (s * 0.160, -1.010), (s * 0.092, -0.990)]        # root inside the jet housing
         top = Pen(body, bone_frame((0, 1.052, 0), X, Z, Y))
         top.plate(plane, -0.011, 0.011, "hull", 0.005, 1, lv=2)
         top.plate([(s * 0.180, -0.945), (s * 0.350, -0.963), (s * 0.350, -0.976), (s * 0.180, -0.960)], 0.009, 0.0130, "safety", 0, lv=0)
@@ -322,17 +324,18 @@ def tail(r, body):
     # rails for the sprint module on the deck
     for s in (-1, 1):
         b.box((s * 0.052, 1.076, -0.790), (0.016, 0.014, 0.190), "graphite", (9.0, 0, 0), 0.004, lv=1)
-        for z in (-0.725, -0.855):
-            b.screw((s * 0.052, 1.0815 - (z + 0.79) * -0.0, z), Y, 0.0060)
+        rail = Pen(body, trs((s * 0.052, 1.076, -0.790), (9.0, 0, 0)))
+        for z in (0.065, -0.065):
+            rail.screw((0, 0.0065, z), Y, 0.0060)
     # aerial socket
-    b.tube((-0.112, 1.030, -0.690), (-0.112, 1.072, -0.690), 0.015, "graphite", 14, 0.012, open=1, lv=1)
+    b.tube((-0.112, 0.995, -0.690), (-0.112, 1.072, -0.690), 0.0175, "graphite", 14, 0.012, open=1, lv=1)
 
 
 # ------------------------------------------------------------------ chassis
 def fork(r, g):
     """Steering column with the arch over the front fan; the fan hangs in the sliders."""
     b = Pen(g)
-    b.tube((0, 0.690, STEER.z), (0, 0.812, STEER.z), 0.050, "graphite", 24, lv=2)
+    b.tube((0, 0.690, STEER.z), (0, 0.840, STEER.z), (0.050, 0.050, 0.056)[r.lod], "graphite", 24, open=2, lv=2)
     b.ring((0, 0.752, STEER.z), Y, 0.049, 0.060, 0, 0.030, "safety", 24, 0.004, lv=1)
     for s in (-1, 1):
         limb(g, [(s * 0.020, 0.722, STEER.z, 0.090, 0.056), (s * 0.160, 0.722, 0.455, 0.092, 0.054), (s * 0.320, 0.718, 0.512, 0.082, 0.050), (s * 0.428, 0.706, 0.640, 0.066, 0.048),
@@ -341,38 +344,39 @@ def fork(r, g):
         b.tube((s * AX, 0.660, FRONT.z), (s * AX, 0.728, FRONT.z), 0.041, "graphite", 22, lv=2)
         b.cap((s * AX, 0.728, FRONT.z), Y, 0.030, "safety", 0.008, 18, 5)
         b.tube((s * AX, 0.560, FRONT.z), (s * AX, 0.664, FRONT.z), 0.021, "chrome", 16, open=3, lv=2)
-        b.hose([(s * 0.110, 0.752, 0.462), (s * 0.300, 0.775, 0.470), (s * 0.440, 0.765, 0.640), (s * 0.498, 0.700, 0.740), (s * 0.500, 0.590, 0.765)], 0.0065, n=5, lv=0)
+        b.hose([(s * 0.110, 0.752, 0.462), (s * 0.300, 0.775, 0.470), (s * 0.440, 0.765, 0.640), (s * 0.498, 0.700, 0.738), (s * 0.460, 0.505, 0.747)], 0.0065, n=5, lv=0)
 
 
 def slider(r, g):
     b = Pen(g)
     for s in (-1, 1):
         b.tube((s * AX, 0.470, FRONT.z), (s * AX, 0.602, FRONT.z), 0.033, "hull", 20, 0.030, lv=2)
-        b.band((s * AX, 0, FRONT.z), Y, 0.030, 0.0365, 0.584, 0.604, "safety", 20, lv=1)
+        b.band((s * AX, 0, FRONT.z), Y, 0.030, 0.0365, 0.578, 0.598, "safety", 20, lv=1)
         b.drum((s * AX, FRONT.y, FRONT.z), X, 0.052, 0.078, "safety", 26, 0)
         b.cap((s * (AX + 0.039), FRONT.y, FRONT.z), (s, 0, 0), 0.038, "graphite", 0.009, 20, 5)
         b.box((s * AX, 0.505, FRONT.z - 0.052), (0.050, 0.072, 0.030), "graphite", bevel=0.006, lv=1)
         b.box((s * AX, 0.515, FRONT.z + 0.0525), (0.030, 0.052, 0.010), "graphite_dark", bevel=0.003, lv=0)
-        b.box((s * AX, 0.515, FRONT.z + 0.058), (0.015, 0.036, 0.005), "glow_amber", bevel=0.001, lv=1)
+        b.box((s * AX, 0.515, FRONT.z + (0.058 if r.lod == 0 else 0.053)), (0.015, 0.036, 0.005 if r.lod == 0 else 0.015), "glow_amber", bevel=0.001, lv=1)      # without its frame it sits on the drum
 
 
 def swing(r, g):
     """Rear swing arm with the hoop behind the fan: number plate, stop lights."""
     b = Pen(g)
     for s in (-1, 1):
-        b.drum((s * 0.212, ARM.y, ARM.z), X, 0.058, 0.052, "safety", 26, 0)
+        b.drum((s * (0.212 if r.lod < 2 else 0.194), ARM.y, ARM.z), X, 0.058, 0.052 if r.lod < 2 else 0.088, "safety", 26, 0)       # last level: no bearing, the drum reaches the engine
         b.cap((s * 0.238, ARM.y, ARM.z), (s, 0, 0), 0.043, "graphite", 0.009, 20, 6)
         limb(g, [(s * 0.214, 0.608, -0.292, 0.044, 0.074), (s * 0.244, 0.598, -0.385, 0.048, 0.070), (s * 0.318, 0.574, -0.490, 0.050, 0.064), (s * 0.408, 0.532, -0.605, 0.050, 0.060),
                  (s * 0.452, 0.503, -0.700, 0.048, 0.060), (s * AX, 0.492, -0.790, 0.048, 0.062)], "hull", 2, 2, 0.36)
-        limb(g, [(s * 0.300, 0.611, -0.462, 0.024, 0.014), (s * 0.388, 0.574, -0.578, 0.024, 0.014), (s * 0.440, 0.540, -0.672, 0.022, 0.014)], "safety", 4, 1, lv=1)
+        up = 0.0 if r.lod == 0 else 0.0015                  # the coarser arm sags less than its stripe
+        limb(g, [(s * 0.300, 0.611 + up, -0.462, 0.024, 0.014), (s * 0.388, 0.574 + up, -0.578, 0.024, 0.014), (s * 0.440, 0.540 + up, -0.672, 0.022, 0.014)], "safety", 4, 1, lv=1)
         b.drum((s * AX, REAR.y, REAR.z), X, 0.052, 0.078, "safety", 26, 0)
         b.cap((s * (AX + 0.039), REAR.y, REAR.z), (s, 0, 0), 0.038, "graphite", 0.009, 20, 5)
         # lower spring seat, rod into the damper tube
         x, y, z = SHOCK
         b.box((s * (x + 0.004), 0.618, z), (0.052, 0.036, 0.060), "graphite", bevel=0.007, lv=1)
-        b.ring((s * x, 0.630, z), Y, 0.0355, 0.0420, 0, 0.040, "safety", 18, lv=1)
-        b.tube((s * x, 0.630, z), (s * x, 0.640, z), 0.036, "graphite_dark", 12, chamfer=0, open=1, lv=1)
-        b.tube((s * x, 0.640, z), (s * x, 0.775, z), 0.0100, "chrome", 12, open=1, lv=0)
+        b.ring((s * x, 0.630, z), Y, 0.0375, 0.0420, 0, 0.040, "safety", 18, lv=1)
+        b.tube((s * x, 0.633, z), (s * x, 0.640, z), 0.0395, "graphite_dark", 18, chamfer=0, lv=1)
+        b.tube((s * x, 0.636, z), (s * x, 0.757, z), 0.0095, "chrome", 12, 0.0060, open=1, lv=0)
     hoop = []
     for i in range(19):
         a = math.radians(-8 + 196 * i / 18)
@@ -380,7 +384,7 @@ def swing(r, g):
     if r.lod < 2:
         g.add(K.geo_sweep(hoop[::2] + [hoop[-1]] if r.lod == 0 else hoop[::3], circle(0.0145, 8 if r.lod == 0 else 5)), None, "graphite", keep=True)
     z = REAR.z - 0.465
-    b.box((0, 0.500, z - 0.004), (0.250, 0.058, 0.026), "graphite", bevel=0.008, lv=1)
+    b.box((0, 0.500 if r.lod == 0 else 0.506, z - 0.004), (0.250, 0.058 if r.lod == 0 else 0.046, 0.026), "graphite", bevel=0.008, lv=1)
     b.box((0, 0.452, z - 0.012), (0.190, 0.084, 0.008), "graphite_dark", (8, 0, 0), 0.003, lv=1)
     b.box((0, 0.452, z - 0.0165), (0.176, 0.070, 0.005), "plate", (8, 0, 0), 0.002, lv=1)
     p = Pen(g, trs((0, 0.452, z - 0.0195), (8, 0, 0)))
@@ -412,7 +416,7 @@ def pod(r, g, c, front):
     for k in range(7):
         sector(g, c, Y, [(0.3960, -0.030), (0.4022, -0.028), (0.4022, 0.014), (0.3960, 0.016)], mid - 23.4 + k * 6.7, mid - 23.4 + k * 6.7 + (6.7 if k < 6 else 6.7), "hazard" if k % 2 else "graphite_dark", 1, lv=0)
     for a in (mid + 64, mid - 64, mid + 112, mid - 112):
-        sector(g, c, Y, [(0.3920, -0.054), (0.4002, -0.020), (0.4002, 0.022), (0.3920, 0.050)], a - 0.45, a + 0.45, "graphite_dark", 1, lv=0)
+        sector(g, c, Y, [(0.3885, -0.056), (0.3943, -0.056), (0.4008, -0.020), (0.4008, 0.022), (0.3930, 0.050), (0.3870, 0.050)], a - 0.45, a + 0.45, "graphite_dark", 1, lv=0)
     # gimbal stubs
     for s in (-1, 1):
         b.tube(c + Vector((s * 0.385, 0, 0)), c + Vector((s * 0.4225, 0, 0)), 0.036, "graphite", 20, open=3, lv=1)
@@ -431,7 +435,7 @@ def pod(r, g, c, front):
 def rotor(r, g, c, turn):
     b = Pen(g)
     fan(g, c + Vector((0, 0.014, 0)), Y, 0.058, 0.292, 7, (0.092, 0.120), (40 * turn, 20 * turn), "chrome", "safety", sweep=-16 * turn, thick=0.11)
-    b.lathe(c, Y, [(0.066, -0.013), (0.072, -0.004), (0.072, 0.030), (0.062, 0.050), (0.040, 0.066), (0, 0.074)], "petrol", 28, lv=2)
+    b.lathe(c, Y, [(0.045, -0.0125), (0.0705, -0.0115), (0.072, 0.030), (0.062, 0.050), (0.040, 0.066), (0, 0.074)], "petrol", 28, lv=2)
     b.band(c, Y, 0.071, 0.0755, 0.002, 0.014, "safety", 28, lv=0)
     b.tube(c + Vector((0, 0.070, 0)), c + Vector((0, 0.080, 0)), 0.016, "chrome", 12, open=1, lv=0)
     for k in range(3 if r.lod == 0 else 0):        # marks on the dome: the turning can be seen
@@ -444,33 +448,33 @@ def light_ring(r, g, c):
     """Glowing ring under the duct: twelve lenses in a dark carrier."""
     shell(g, c, Y, [(0.3250, -0.0850, "graphite_dark"), (0.3270, -0.0980, "graphite_dark"), (0.3620, -0.0980, "graphite_dark"), (0.3640, -0.0850, "graphite_dark")], 44, lv=1)
     if r.lod == 2:
-        shell(g, c, Y, [(0.330, -0.088, "glow_cyan"), (0.330, -0.103, "glow_cyan"), (0.359, -0.103, "glow_cyan"), (0.359, -0.088, "glow_cyan")], 12)
+        shell(g, c, Y, [(0.336, -0.072, "glow_cyan"), (0.336, -0.103, "glow_cyan"), (0.362, -0.103, "glow_cyan"), (0.362, -0.072, "glow_cyan")], 12)
         return
     for k in range(12):
-        sector(g, c, Y, [(0.3300, -0.0960), (0.3330, -0.1040), (0.3560, -0.1040), (0.3590, -0.0960)], k * 30 - 11.5, k * 30 + 11.5, "glow_cyan", 3, lv=1)
+        sector(g, c, Y, [(0.3300, -0.0960), (0.3330, -0.1040), (0.3542, -0.1040), (0.3570, -0.0960)], k * 30 - 11.5, k * 30 + 11.5, "glow_cyan", 3, lv=1)
 
 
 # ------------------------------------------------------------------ rider's controls
 def handlebar(r, g):
     b = Pen(g)
-    b.tube((0, 1.168, HEAD.z), (0, 1.222, HEAD.z), 0.030, "graphite", 20, open=1, lv=1)
-    b.box((0, 1.232, HEAD.z - 0.004), (0.120, 0.034, 0.066), "hull", bevel=0.010, lv=1)
+    b.tube((0, (1.168, 1.168, 1.135)[r.lod], HEAD.z), (0, 1.222, HEAD.z), (0.030, 0.0275, 0.0275)[r.lod], "graphite", 20, open=1, lv=2)
+    b.box((0, 1.232, HEAD.z - 0.004), (0.120, 0.034, 0.066), "hull", bevel=0.010, lv=2)
     b.box((0, 1.250, HEAD.z - 0.004), (0.040, 0.008, 0.040), "safety", bevel=0.003, lv=0)
     for s in (-1, 1):
         b.screw((s * 0.042, 1.249, HEAD.z + 0.012), Y, 0.0065)
         b.screw((s * 0.042, 1.249, HEAD.z - 0.020), Y, 0.0065)
-        bar = [(s * 0.030, 1.236, HEAD.z - 0.006), (s * 0.125, 1.244, HEAD.z - 0.012), (s * 0.215, GRIP.y, GRIP.z + 0.030), (s * 0.290, GRIP.y, GRIP.z), (s * 0.440, GRIP.y, GRIP.z)]
-        b.bar(bar, 0.0135, "chrome", 0.05, 9, lv=2)
+        bar = [(s * 0.030, 1.230, HEAD.z - 0.006), (s * 0.125, 1.244, HEAD.z - 0.012), (s * 0.215, GRIP.y, GRIP.z + 0.030), (s * 0.290, GRIP.y, GRIP.z), (s * 0.446, GRIP.y, GRIP.z)]
+        b.bar(bar if r.lod < 2 else [bar[0], bar[1], bar[3], bar[4]], 0.0135, "chrome", 0.05, 9, lv=2)
         # switch block
         b.box((s * 0.283, GRIP.y, GRIP.z), (0.036, 0.046, 0.044), "graphite", bevel=0.008, lv=1)
         for i in range(2):
-            b.tube((s * 0.275 + s * 0.016 * i, GRIP.y + 0.020, GRIP.z - 0.010), (s * 0.275 + s * 0.016 * i, GRIP.y + 0.0275, GRIP.z - 0.010), 0.0058,
+            b.tube((s * 0.275 + s * 0.016 * i, GRIP.y + 0.012, GRIP.z - 0.010), (s * 0.275 + s * 0.016 * i, GRIP.y + 0.0275, GRIP.z - 0.010), 0.0058,
                    ("safety", "glow_cyan")[i], 10, chamfer=0.001, open=1, lv=0)
         b.box((s * 0.276, GRIP.y + 0.004, GRIP.z + 0.026), (0.034, 0.026, 0.020), "graphite_dark", bevel=0.004, lv=0)
         # hand guard
         limb(g, [(s * 0.300, GRIP.y - 0.004, GRIP.z + 0.062, 0.010, 0.030), (s * 0.370, GRIP.y, GRIP.z + 0.088, 0.010, 0.056), (s * 0.440, GRIP.y - 0.002, GRIP.z + 0.066, 0.010, 0.046),
                  (s * 0.470, GRIP.y - 0.002, GRIP.z + 0.012, 0.010, 0.026)], "petrol", 3, 2, 0.45, lv=1)
-        b.tube((s * 0.440, GRIP.y, GRIP.z), (s * 0.4760, GRIP.y, GRIP.z), 0.0165, "safety", 14, lv=1)
+        b.tube((s * 0.437, GRIP.y, GRIP.z), (s * 0.4760, GRIP.y, GRIP.z), 0.0165, "safety", 14, open=1, lv=1)
         # mirror on a stalk
         b.hose([(s * 0.250, GRIP.y + 0.006, GRIP.z + 0.015), (s * 0.270, 1.360, GRIP.z + 0.050), (s * 0.330, 1.410, GRIP.z + 0.045)], 0.0062, "graphite", 0.04, 7, lv=1)
         m = Pen(g, axis_frame(Vector((s * 0.362, 1.420, GRIP.z + 0.040)), Vector((-s * 0.12, 0.10, -1))))
@@ -487,15 +491,15 @@ def grip(b, s):
     for i in range(5):
         z = 0.014 + i * 0.0235
         prof += [(0.0195, z), (0.0178, z + 0.004), (0.0178, z + 0.009), (0.0195, z + 0.013)]
-    prof += [(0.0215, 0.130), (0.0215, 0.136), (0.014, 0.136)]
-    b.lathe((s * 0.303, GRIP.y, GRIP.z), (s, 0, 0), [(0.013, 0.0)] + (prof if b.lod == 0 else [(0.0200, 0.0), (0.0200, 0.136), (0.013, 0.136)]), "rubber", 16, lv=1)
+    prof += [(0.0215, 0.130), (0.0215, 0.136), (0.0105, 0.136)]
+    b.lathe((s * 0.303, GRIP.y, GRIP.z), (s, 0, 0), [(0.0105, 0.0)] + (prof if b.lod == 0 else [(0.0200, 0.0), (0.0200, 0.136), (0.0105, 0.136)]), "rubber", 16, lv=1)
 
 
 def lever(g, s):
     p = Vector((s * 0.290, GRIP.y, GRIP.z + 0.036))
     b = Pen(g)
     b.tube(p + Vector((0, -0.012, 0)), p + Vector((0, 0.014, 0)), 0.0105, "iron", 12, lv=0)
-    limb(g, [(p.x, p.y, p.z, 0.012, 0.011), (s * 0.335, p.y, p.z + 0.016, 0.010, 0.011), (s * 0.390, p.y, p.z + 0.018, 0.010, 0.011), (s * 0.432, p.y, p.z + 0.010, 0.010, 0.011)], "chrome", 2, 1, 0.3, lv=1)
+    limb(g, [(p.x, p.y, p.z - (0.020 if b.lod else 0.0), 0.012, 0.011), (s * 0.335, p.y, p.z + 0.019, 0.010, 0.011), (s * 0.385, p.y, p.z + 0.0245, 0.010, 0.011), (s * 0.418, p.y, p.z + 0.0235, 0.010, 0.011)], "chrome", 2, 1, 0.3, lv=1)
 
 
 def lid(g, s):
@@ -519,16 +523,19 @@ def gill(g, s):
     side = Pen(g, bone_frame((x, 0, 0), Z, Y, X))
     z0, z1 = 0.166, 0.326
     w = (-0.005, 0.005)
-    rails = [[(z0, 0.530), (z1 - 0.012, 0.530), (z1, 0.542), (z1, 0.556), (z0, 0.556)], [(z0, 0.664), (z1, 0.664), (z1, 0.680), (z1 - 0.012, 0.692), (z0, 0.692)]]
     if g.tool.lod == 2:
-        side.plate([(z0, 0.530), (z1, 0.530), (z1, 0.692), (z0, 0.692)], *w, "hull", 0, lv=2)
+        side.plate([(z0, 0.530), (z1, 0.530), (z1, 0.692), (z0, 0.692)], *((-0.030, 0.005) if s > 0 else (-0.005, 0.030)), "hull", 0, lv=2)          # stands in for the radiator core too
         return
-    for poly in rails:
-        side.plate(poly, *w, "hull", 0, lv=1)
-    side.plate([(z0, 0.552), (z0 + 0.020, 0.552), (z0 + 0.020, 0.668), (z0, 0.668)], *w, "hull", 0, lv=1)
-    side.plate([(z1 - 0.022, 0.552), (z1, 0.552), (z1, 0.668), (z1 - 0.022, 0.668)], *w, "hull", 0, lv=1)
+    # frame in one piece: outline and opening, front and back
+    rim = [(z0, 0.530), (z1 - 0.012, 0.530), (z1, 0.542), (z1, 0.680), (z1 - 0.012, 0.692), (z0, 0.692)]
+    hole = [(z0 + 0.020, 0.556), (z1 - 0.022, 0.556), (z1 - 0.022, 0.664), (z0 + 0.020, 0.664)]
+    verts = [side.at((u, v, h)) for h in w for u, v in rim + hole]
+    front = [(0, 1, 7, 6), (1, 2, 7), (2, 3, 8, 7), (3, 4, 8), (4, 5, 9, 8), (5, 0, 6, 9)]
+    faces = [tuple(i + 10 for i in f) for f in front] + [f[::-1] for f in front]
+    faces += [(i, (i + 1) % 6, (i + 1) % 6 + 10, i + 10) for i in range(6)] + [(6 + (i + 1) % 4, 6 + i, 16 + i, 16 + (i + 1) % 4) for i in range(4)]
+    add_faces(g, verts, faces, ["hull"] * len(faces))
     for i in range(4):
-        b.box((x + s * 0.003, 0.611, 0.201 + i * 0.0300), (0.004, 0.112, 0.026), "petrol", (0, s * 28, 0), 0, lv=1)
+        b.box((x + s * 0.003, 0.610, 0.201 + i * 0.0300), (0.004, 0.105, 0.026), "petrol", (0, s * 28, 0), 0, lv=1)
     b.tube((x, 0.545, z1 + 0.008), (x, 0.677, z1 + 0.008), 0.0075, "graphite", 10, lv=0)
     b.box((x + s * 0.0055, 0.540, z0 + 0.030), (0.004, 0.012, 0.034), "safety", bevel=0.001, lv=0)
 
@@ -539,10 +546,10 @@ def stand(g, s):
     b.drum(p, X, 0.028, 0.034, "safety", 20, 0)
     b.cap(p + Vector((s * 0.017, 0, 0)), (s, 0, 0), 0.020, "graphite", 0.006, 14, 0)
     foot = Vector((s * 0.262, p.y - 0.008, p.z - 0.415))
-    limb(g, [(p.x, p.y, p.z - 0.010, 0.030, 0.034), (s * 0.206, p.y - 0.001, p.z - 0.120, 0.028, 0.030), (s * 0.236, p.y - 0.005, p.z - 0.270, 0.025, 0.026), (foot.x, foot.y, foot.z, 0.024, 0.024)], "hull", 3, 2, 0.35)
+    limb(g, [(p.x, p.y, p.z - 0.010, 0.022, 0.034), (s * 0.206, p.y - 0.001, p.z - 0.120, 0.028, 0.030), (s * 0.236, p.y - 0.005, p.z - 0.270, 0.025, 0.026), (foot.x, foot.y, foot.z, 0.024, 0.024)], "hull", 3, 2, 0.35)
     limb(g, [(s * 0.212, p.y + 0.013, p.z - 0.140, 0.010, 0.006), (s * 0.238, p.y + 0.0085, p.z - 0.275, 0.010, 0.006)], "safety", 1, 1, lv=0)
     # foot plate: faces the ground when the leg is down
-    b.tube(foot + Vector((0, 0, 0.012)), foot + Vector((0, 0, -0.006)), 0.030, "graphite", 18, 0.040, lv=1)
+    b.tube(foot + Vector((0, 0, 0.012)), foot + Vector((0, 0, -0.009)), 0.030, "graphite", 18, 0.040, open=2, lv=1)
     b.tube(foot + Vector((0, 0, -0.006)), foot + Vector((0, 0, -0.018)), 0.042, "rubber", 18, lv=1)
     Pen(g).tube(p + Vector((-s * 0.004, 0.024, -0.030)), Vector((s * 0.196, p.y + 0.021, p.z - 0.105)), 0.0065, "iron", 7, chamfer=0, lv=0)
 
@@ -562,20 +569,22 @@ def petal(g, k):
     a0 = 90 + 60 * k
     c = Vector((0, JET.y, 0))
     z = -JET.z
-    prof = [(0.1180, z - 0.004), (0.1320, z - 0.004), (0.1290, z + 0.060), (0.1180, z + 0.125), (0.1050, z + 0.168), (0.0990, z + 0.168), (0.1090, z + 0.120), (0.1170, z + 0.060)]
+    lod = g.tool.lod
+    prof = [(0.1180, z - (0.004, 0.004, 0.0065)[lod]), (0.1320, z + (0.0015, 0.0015, -0.0065)[lod]), (0.1290, z + 0.060), (0.1180, z + 0.125), (0.1050, z + 0.168), (0.0990, z + 0.168), (0.1090, z + 0.120), (0.1170, z + 0.060)]
     # axis -z: the angle of the slice runs the other way round, the middle of the first one is on top
     sector(g, c, (0, 0, -1), prof, a0 - 27.5, a0 + 27.5, "graphite", 6, lv=2, bevel=0.0)
     plate = [(0.1290, z + 0.014), (0.1350, z + 0.016), (0.1325, z + 0.056), (0.1270, z + 0.092), (0.1215, z + 0.092), (0.1250, z + 0.056)]
     sector(g, c, (0, 0, -1), plate, a0 - 20, a0 + 20, "hull", 4, lv=1)
     tip = [(0.1090, z + 0.146), (0.1150, z + 0.140), (0.1070, z + 0.1685), (0.1010, z + 0.1705)]
-    sector(g, c, (0, 0, -1), tip, a0 - 27.5, a0 + 27.5, "safety", 5, lv=1)
+    sector(g, c, (0, 0, -1), tip, a0 - 28.6, a0 + 28.6, "safety", 6, lv=1)        # wraps the sides of the petal
     d = petal_dir(k)
     b = Pen(g)
     t = Vector((d.y, -d.x, 0))
-    h = Vector((0, JET.y, JET.z)) + d * 0.134
-    b.tube(h - t * 0.024, h + t * 0.024, 0.0085, "safety", 8, chamfer=0, lv=0)
+    h = Vector((0, JET.y, JET.z - 0.0055)) + d * 0.1315            # knuckle stays clear of the jet rim up to 24 degrees
+    b.tube(h - t * 0.024, h + t * 0.024, 0.0075, "safety", 8, chamfer=0, lv=0)
     for e in (-1, 1):
-        b.screw(h + t * e * 0.030 + Vector((0, 0, -0.034)) - d * 0.0005, d, 0.0050)
+        n = d * math.cos(math.radians(12.9)) + t * e * math.sin(math.radians(12.9))        # on the curved plate, not on its tangent
+        b.screw(Vector((0, JET.y, JET.z - 0.034)) + n * 0.1333, n, 0.0050)
 
 
 def petal_dir(k):
@@ -598,10 +607,10 @@ def turbo(r, g):
         shell(g, c, Z, [(0.054, 0.190, "graphite"), (0.060, 0.204, "safety"), (0.068, 0.204, "safety"), (0.0755, 0.188, "safety"), (0.0775, 0.160, "hull"), (0.0800, 0.085, "hull"),
                         (0.0790, 0.010, "petrol"), (0.0740, -0.060, "petrol"), (0.0660, -0.110, "graphite"), (0.0560, -0.160, "graphite"), (0.0490, -0.168, "graphite_dark"),
                         (0.0450, -0.140, "graphite_dark"), (0.0530, 0.120, "graphite_dark")], 30)
-        b.lathe(c, (0, 0, -1), [(0.047, 0.120), (0.036, 0.140), (0.016, 0.158), (0, 0.162)], "glow_cyan", 18, lv=2)
-        b.tube(c + Vector((0, 0, 0.130)), c + Vector((0, 0, 0.124)), 0.0535, "vent", 18, chamfer=0, lv=1)
-        b.band(c, Z, 0.078, 0.0845, -0.004, 0.020, "graphite", 30, lv=1)
-        b.band(c, Z, 0.066, 0.0790, -0.088, -0.074, "safety", 26, lv=0)
+        b.lathe(c, (0, 0, -1), [(0.0555, 0.1045), (0.036, 0.140), (0.016, 0.158), (0, 0.162)], "glow_cyan", 18, lv=2)
+        b.tube(c + Vector((0, 0, 0.124)), c + Vector((0, 0, 0.130)), 0.0535, "vent", 18, chamfer=0, open=1, lv=1)
+        b.band(c, Z, 0.078, 0.0862, -0.004, 0.020, "graphite", 30, lv=1)
+        b.band(c, Z, 0.066, 0.0790, -0.092, -0.078, "safety", 26, lv=0)
         b.screws(c + Vector((0, 0, 0.0195)), Z, 0.0800, 6, 0.0036)
         # struts into the shoulder
         for z in (-0.045, 0.110):
@@ -617,7 +626,7 @@ def turbo(r, g):
 def turbo_wheel(g, s):
     c = mir(NACELLE, s) + Vector((0, 0, 0.160))
     fan(g, c, Z, 0.014, 0.0505, 9, (0.018, 0.030), (46, 30), "chrome", sweep=14, thick=0.16, lv=1, fine=False)
-    Pen(g).lathe(c, Z, [(0.016, -0.014), (0.017, 0.006), (0.011, 0.022), (0, 0.030)], "safety", 14, lv=1)
+    Pen(g).lathe(c, Z, [(0.016, -0.033), (0.017, 0.006), (0.011, 0.022), (0, 0.030)], "safety", 14, lv=1)
 
 
 BAG_HULL = Hull([                                       # cross section of the right case, x centre in the last column
@@ -641,10 +650,10 @@ def bag(r, g, s):
     # fill gauge window
     b.box((s * 0.4545, 0.880, -0.735), (0.008, 0.092, 0.040), "graphite_dark", bevel=0.003, lv=0)
     for i in range(4):
-        b.box((s * 0.4590, 0.850 + i * 0.020, -0.735), (0.003, 0.013, 0.026), "glow_cyan", bevel=0, lv=1 if i == 0 else 0)
+        b.box((s * (0.4590 if r.lod == 0 else 0.4545), 0.850 + i * 0.020, -0.735), (0.003 if r.lod == 0 else 0.012, 0.013, 0.026), "glow_cyan", bevel=0, lv=1 if i == 0 else 0)
     # reflector, rear lamp and bracket to the rail
     b.box((s * 0.330, 0.880, -0.9235), (0.110, 0.030, 0.010), "graphite", bevel=0.003, lv=0)
-    b.box((s * 0.330, 0.880, -0.9280), (0.096, 0.018, 0.006), "glow_red", bevel=0.001, lv=1)
+    b.box((s * 0.330, 0.880, -0.9280 if r.lod == 0 else -0.9215), (0.096, 0.018, 0.006 if r.lod == 0 else 0.019), "glow_red", bevel=0.001, lv=1)
     for z in (-0.650, -0.820):
         b.box((s * 0.200, 0.985, z), (0.040, 0.030, 0.030), "graphite", bevel=0.005, lv=1)
     b.box((s * 0.196, 0.872, -0.720), (0.056, 0.030, 0.070), "graphite", bevel=0.005, lv=1)
@@ -656,7 +665,7 @@ def bag_lid(r, g, s):
     cut(g, BAG_HULL, s, 1, LID_Y + 0.001, "petrol", grow=0.006)
     for z in (-0.655, -0.815):
         b.box((s * 0.330, 1.0355, z), (0.170, 0.008, 0.030), "safety", bevel=0.003, lv=1)
-        b.box((s * 0.4570, 0.985, z), (0.012, 0.034, 0.026), "graphite", bevel=0.003, lv=0)
+        b.box((s * 0.4570, 0.9875, z), (0.012, 0.033, 0.026), "graphite", bevel=0.003, lv=0)
         b.tube((s * 0.219, 1.000, z - 0.022), (s * 0.219, 1.000, z + 0.022), 0.010, "graphite", 10, lv=0)
     b.bar([(s * 0.330, 1.030, -0.700), (s * 0.330, 1.054, -0.706), (s * 0.330, 1.054, -0.764), (s * 0.330, 1.030, -0.770)], 0.0065, "graphite", 0.012, 7, lv=0)
 
@@ -701,14 +710,15 @@ def sprint(r, g):
     """Stage 3: twin booster on the tail deck."""
     b = Pen(g)
     cy = 1.168
-    b.loft([[(-0.066, 1.079, -0.705), (0.066, 1.079, -0.705), (0.050, 1.125, -0.715), (-0.050, 1.125, -0.715)],
-            [(-0.066, 1.094, -0.885), (0.066, 1.094, -0.885), (0.050, 1.135, -0.880), (-0.050, 1.135, -0.880)]], "graphite", 0.005, lv=1)
+    low = 0.0 if r.lod < 2 else 0.015                   # no rails on the last level: the foot reaches the deck
+    b.loft([[(-0.066, 1.079 - low, -0.705), (0.066, 1.079 - low, -0.705), (0.050, 1.125, -0.715), (-0.050, 1.125, -0.715)],
+            [(-0.066, 1.094 - low, -0.885), (0.066, 1.094 - low, -0.885), (0.050, 1.135, -0.880), (-0.050, 1.135, -0.880)]], "graphite", 0.005, lv=2)
     for s in (-1, 1):
         c = Vector((s * 0.072, cy, -0.900))
         shell(g, c, (0, 0, -1), [(0.030, -0.170, "hull"), (0.047, -0.158, "hull"), (0.060, -0.130, "hull"), (0.0645, -0.090, "hull"), (0.0645, 0.030, "safety"), (0.0645, 0.062, "graphite"),
                                  (0.0560, 0.094, "graphite"), (0.0480, 0.110, "graphite_dark"), (0.0560, 0.160, "graphite_dark"), (0.0600, 0.182, "safety"), (0.0555, 0.186, "vent"), (0.0300, 0.100, "vent")], 28)
         b.lathe(c, Z, [(0.032, 0.166), (0.024, 0.186), (0.012, 0.196), (0, 0.198)], "safety", 18, lv=1)
-        b.lathe(c, (0, 0, -1), [(0.043, 0.118), (0.032, 0.142), (0.014, 0.168), (0, 0.176)], "glow_cyan", 18, lv=2)
+        b.lathe(c, (0, 0, -1), [(0.043, 0.118), (0.032, 0.142), (0.014, 0.168), (0, 0.176)] if r.lod < 2 else [(0, 0.118), (0.052, 0.118), (0.032, 0.142), (0, 0.176)], "glow_cyan", 18, lv=2)
         b.band(c, Z, 0.0640, 0.0690, 0.052, 0.068, "graphite", 28, lv=1)
         b.band(c, Z, 0.0640, 0.0690, -0.024, -0.008, "graphite", 28, lv=1)
         f = Pen(g, bone_frame(c + Vector((s * 0.0640, 0, 0.022)), Z, Y, X))
@@ -767,7 +777,8 @@ def build(r):
         peg(r.part("Fussraste_" + t, mir(PEG, s), body), s)
         f = r.part("Bremsklappe_" + t, mir(FLAP, s), body)
         top = Pen(f, bone_frame((0, FLAP.y, 0), X, Z, Y))
-        top.plate([(s * 0.180, -1.034), (s * 0.360, -1.034), (s * 0.360, -1.150), (s * 0.195, -1.118)], -0.0085, 0.0085, "petrol", 0.004, lv=2)
+        front = -1.034 if r.lod < 2 else -1.006              # without the hinge it starts in the winglet
+        top.plate([(s * 0.180, front), (s * 0.360, front), (s * 0.360, -1.150), (s * 0.195, -1.118)], -0.0085, 0.0085, "petrol", 0.004, lv=2)
         top.plate([(s * 0.200, -1.098), (s * 0.350, -1.126), (s * 0.350, -1.140), (s * 0.200, -1.110)], 0.0070, 0.0105, "hazard", 0, lv=0)
         Pen(f).tube((s * 0.188, FLAP.y, FLAP.z), (s * 0.332, FLAP.y, FLAP.z), 0.0105, "graphite", 12, lv=1)
 
@@ -776,9 +787,9 @@ def build(r):
         petal(r.part(f"Schubklappe{k}", Vector((0, JET.y, JET.z)) + d * PETAL_R, body), k)
     w = r.part("Schubrad", (0, JET.y, -1.050), body)
     fan(w, (0, JET.y, -1.050), (0, 0, -1), 0.030, 0.0970, 11, (0.026, 0.040), (44, 28), "chrome", sweep=12, thick=0.14, lv=1, fine=False)
-    Pen(w).lathe((0, JET.y, -1.050), (0, 0, -1), [(0.034, -0.012), (0.034, 0.010), (0.026, 0.028)], "safety", 18, lv=1)
+    Pen(w).lathe((0, JET.y, -1.050), (0, 0, -1), [(0.034, -0.0405), (0.034, 0.010), (0.026, 0.028), (0, 0.029)], "safety", 18, lv=1)
     j = r.part("Schubkern", (0, JET.y, -1.081), body)
-    Pen(j).lathe((0, JET.y, -1.081), (0, 0, -1), [(0, 0), (0.026, 0.000), (0.040, 0.018), (0.042, 0.034), (0.028, 0.090), (0.010, 0.130), (0, 0.136)], "glow_cyan", 20, lv=2)
+    Pen(j).lathe((0, JET.y, -1.081), (0, 0, -1), [(0, 0.032), (0.036, 0.030), (0.040, 0.012), (0.042, 0.034), (0.028, 0.090), (0.010, 0.130), (0, 0.136)], "glow_cyan", 20, lv=2)
 
     a = r.part("Antenne0", (-0.112, 1.072, -0.690), body)
     q = Pen(a)
@@ -881,6 +892,13 @@ CLEAR = [(pose, part, others) for pose in ("offen", "gegen") for part, others in
     ("Taschendeckel_R", ("Rumpf", "Sprintmodul")), ("Taschendeckel_L", ("Rumpf", "Sprintmodul")), ("Lid_R", ("Rumpf",)), ("Kieme_R", ("Lenkgabel",)),
     ("Schubklappe0", ("Sprintmodul", "Schubklappe1", "Schubklappe5")), ("Antenne0", ("Sprintmodul",)))] + \
     [("geparkt", "Staender_R", ("Gondel0", "Gondel1", "Schwinge")), ("geparkt", "Fussraste_R", ("Rumpf",))]
+
+# Contacts that are the mechanism itself (fahrzeug_audit.py)
+AUDIT_ALLOW = (
+    ("motion", "Tauchgabel", "Lenkgabel", None, 0, "telescopic fork: the rod slides in its sleeve and its lower end dips into the closed joint drum, the brake hose into its box, out of sight"),
+    ("motion", "Feder_?", "Schwinge", None, 0, "the coil only stretches together with the swing arm; alone its lower end sinks into the spring cup"),
+    ("motion", "Schwinge", "Feder_?", None, 0, "the swing arm lifts the spring cup over the lower end of the coil, which stays hidden in the cup (see the hint of Feder_L/R)"),
+)
 
 # seated figure of 1.8 m (right side, mirrored for the left): eyes at the game's camera
 RIDER = {"hip": (0, 1.205, -0.250), "chest": (0, 1.500, -0.135), "head": (0, 1.790, -0.050), "thigh": (0.105, 1.185, -0.220), "knee": (0.262, 1.010, 0.165), "ankle": (0.292, 0.610, -0.160),
