@@ -115,3 +115,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 62719a542fd07e743bc851044a215cb9, type: 3}
   - {fileID: 21300000, guid: 992adb2cb8c2cfa44b6c452220ee183f, type: 3}
   - {fileID: 21300000, guid: 5fea11c93974d944988e865f4ec2a591, type: 3}
+  vehicles:
+  - {fileID: 21300000, guid: 5b2b7180e3ebe42f38e27b0623ffc17f, type: 3}
+  - {fileID: 21300000, guid: 6085702207ab14784980f95991ed1c3c, type: 3}
+  - {fileID: 21300000, guid: f78c452c01bba46eca7847d467afa08b, type: 3}
+  - {fileID: 21300000, guid: 19790e6eadeb449c9885315da160013b, type: 3}
+  - {fileID: 21300000, guid: 233f5e4235ebc4687ab36bacbdb9d0e7, type: 3}
+  - {fileID: 21300000, guid: dca89a368d094461bada809ebfbc7de1, type: 3}
+  - {fileID: 21300000, guid: 5747d644134a9410a9405086a4315977, type: 3}
