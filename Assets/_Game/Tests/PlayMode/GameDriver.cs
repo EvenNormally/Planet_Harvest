@@ -167,7 +167,8 @@ namespace PlanetHarvest.Tests
             Directory.CreateDirectory(folder);
             string png = Path.Combine("Temp", "evidence-" + name + ".png");
             if (File.Exists(png)) File.Delete(png);
-            yield return new WaitForSeconds(settle);
+            // Real time: a pause menu stops the game clock, the picture is still due.
+            yield return new WaitForSecondsRealtime(settle);
             ScreenCapture.CaptureScreenshot(png);
             var image = new Texture2D(2, 2, TextureFormat.RGB24, false);
             bool loaded = false;

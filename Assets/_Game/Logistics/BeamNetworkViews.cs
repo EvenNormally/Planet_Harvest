@@ -265,15 +265,7 @@ namespace PlanetHarvest.Logistics
                 view.Status = FieldProps.Part(look, "Statusleuchte", PrimitiveType.Sphere, new Vector3(.75f, .7f, 0),
                     Vector3.one * .22f, Mint, finish).GetComponent<Renderer>();
             // Filter display above the hopper: the port's material (or that it still needs one).
-            var label = new GameObject("Filter").AddComponent<TextMeshPro>();
-            label.transform.SetParent(look, false);
-            label.transform.localPosition = Vector3.up * 2.4f;
-            label.fontSize = 3.2f;
-            label.alignment = TextAlignmentOptions.Center;
-            label.rectTransform.sizeDelta = new Vector2(6, 1.2f);
-            label.outlineWidth = .25f;
-            label.gameObject.AddComponent<UI.Billboard>();
-            view.Label = label;
+            view.Label = UI.WorldLabel.Create(look, "Filter", Vector3.up * 2.4f, new Vector2(6, 1.2f), TextAlignmentOptions.Center);
         }
 
         /// <summary>Measures a node against the viewer: near ones show their model, the others join the batches.</summary>
@@ -497,11 +489,12 @@ namespace PlanetHarvest.Logistics
             line.LabelLanguage = UI.Localization.Revision;
             var program = elevator.Freight.Program;
             var material = PortMaterial(line.Port);
-            label.text = material != MaterialId.None
+            UI.WorldLabel.Write(label, material != MaterialId.None
                 ? UI.Localization.Format("beam.hopperFilter", program.Material(material).Name)
-                : UI.Localization.Text(line.EndpointId > 0 ? "beam.hopperMixed" : "beam.hopperNoPort");
-            label.color = material != MaterialId.None ? (Color)program.Material(material).ContainerColor
-                : line.EndpointId > 0 ? Mint : Amber;
+                : UI.Localization.Text(line.EndpointId > 0 ? "beam.hopperMixed" : "beam.hopperNoPort"));
+            // Strip: the port's material, mint for a mixed target, ochre while the hopper still needs one.
+            UI.WorldLabel.Accent(label, material != MaterialId.None ? program.Material(material).ContainerColor
+                : (Color)(line.EndpointId > 0 ? UI.UiKit.Mint : UI.UiKit.Selection));
         }
 
         // ------------------------------------------------------------------ feed beams (#233)

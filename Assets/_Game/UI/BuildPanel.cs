@@ -28,8 +28,8 @@ namespace PlanetHarvest.UI
     /// Locked or unaffordable entries name exactly one reason (<see cref="BuildingRegistry.Problem"/>); browsing costs
     /// nothing. V/R3, RMB, Esc/Start, B, I and Select close the panel (<see cref="EarthMining"/>); while the hotbar
     /// overlay is open, <see cref="Modal"/> is true and Esc/B/RMB only close the overlay.</para>
-    /// <para>States that look different: active category (filled cyan pill), keyboard/pad focus (yellow ring), selected
-    /// card (cyan glow rim and lighter fill; it drives the detail view).</para>
+    /// <para>States that look different: active category and selected card (dark teal tile with the cyan light strip; the
+    /// card drives the detail view), keyboard/pad focus (ochre ring), locked (ochre padlock and reason).</para>
     /// <para>No per-frame allocation: texts are rebuilt only when a shown value changed (signature of credits,
     /// contracts, buildings, devices, pins, language and input device) or the selection changed.</para>
     /// <para>Names follow Docs/QA/Testvertrag.md: veil "Baupanel", balance "Guthaben", button "Abbauen", categories
@@ -58,7 +58,7 @@ namespace PlanetHarvest.UI
             BodyY = 116, BodyH = 524, GridX = 20, GridW = 792, DetailX = 824, DetailW = 336, FooterY = 656,
             CardW = 244, CardH = 196, GapX = 12, GapY = 14, Inset = 6, ViewportX = 12, ViewportY = 12, ViewportH = 500,
             BarW = 66, RowY = 200, RowStep = 21;
-        private const int Columns = 3, CardFacts = 2, Rows = 7, FactRowStart = 4;
+        private const int Columns = 3, CardFacts = 2, Rows = 7, FactRowStart = 4, BarSegments = 8;
         private const string CancelAction = "Build/Cancel", RemoveAction = "Build/Remove", MoveAction = "Build/Move",
             UpgradeAction = "Build/Upgrade";
 
@@ -71,17 +71,14 @@ namespace PlanetHarvest.UI
         private static readonly string[] SlotKeys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
         private static readonly Key[] DigitKeys =
             { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
-        private static readonly Color32 SelectedFill = new Color32(46, 70, 124, 250);
-        private static readonly Color32 SelectedRim = new Color32(58, 224, 255, 230);
-        private static readonly Color32 IdleRim = new Color32(255, 255, 255, 40);
-        private static readonly Color32 PictureGround = new Color32(18, 26, 52, 255);
-        private static readonly Color LockedPicture = new Color(.5f, .54f, .66f, 1);
+        /// <summary>Symbols of the category tabs, in the order of <see cref="CategoryIds"/>.</summary>
+        private static readonly Icon[] CategoryIcons = { Icon.ActFlow, Icon.ActMount, Icon.Crawler, Icon.ActMine, Icon.Machine, Icon.ActBuild };
 
         private sealed class FactView
         {
             public RectTransform Rect;
-            public Image Icon, Fill;
-            public GameObject Track;
+            public Image Icon;
+            public Glide Bar;
             public TextMeshProUGUI Text;
         }
 
@@ -96,7 +93,7 @@ namespace PlanetHarvest.UI
             public bool Licence;
             public RectTransform Rect;
             public Button Button;
-            public Image Frame, Picture, Lock, Ring;
+            public Image Frame, Picture, Lock, Ring, Light, Coin;
             public TextMeshProUGUI Name, Cost, Unlock, Status;
             public readonly FactView[] Facts = new FactView[CardFacts];
             public float LastClick = -10;
@@ -128,6 +125,9 @@ namespace PlanetHarvest.UI
         private TextMeshProUGUI title, wallet, closeHint, footer, demolishLabel, linkLabel;
         private Image detailPicture;
         private TextMeshProUGUI detailName, detailCount, detailPurpose, detailHint;
+        private Image detailState, priceCoin, upgradeCoin;
+        private readonly Glide[] rowBars = new Glide[Rows];
+        private Glide upgradeSteps;
         private readonly TextMeshProUGUI[] rowKeys = new TextMeshProUGUI[Rows], rowValues = new TextMeshProUGUI[Rows];
         private TextMeshProUGUI upgradeTitle, upgradePrice, upgradeFactsText, upgradeStatus, upgradeLabel;
         private Button upgradeButton, placeButton, pinButton;
@@ -202,7 +202,6 @@ namespace PlanetHarvest.UI
             background.color = UiKit.Deep;
             background.raycastTarget = true;
             UiKit.Round(background, 30);
-            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
             BuildHeader();
             BuildGrid();
             BuildDetail();
@@ -216,15 +215,18 @@ namespace PlanetHarvest.UI
         private void BuildHeader()
         {
             title = Text(sheet, "Titel", 28, 14, 300, 40, 30, UiKit.Paper, TextRole.Title, true);
-            wallet = Text(sheet, WalletName, 330, 18, 310, 34, 22, UiKit.Selection, TextRole.Value, true);
-            wallet.alignment = TextAlignmentOptions.MidlineRight;
+            var purse = ScreenKit.Panel(sheet, "Kontostand", 452, 16, 186, 38, 16).rectTransform;
+            UiKit.Picture(purse, "Credits", IconKit.Get(Icon.Credits), 12, 8, 22, 22);
+            wallet = Text(purse, WalletName, 42, 2, 134, 34, 20, UiKit.Selection, TextRole.Value, true);
             Button demolish;
             (demolish, demolishLabel) = ScreenKit.Pill(sheet, 816, 16, 150, 38, 16, Demolish);
             demolish.name = DemolishName;
+            Symbol(demolish, demolishLabel, Icon.StateCross, UiKit.Paper);
             demolish.navigation = new Navigation { mode = Navigation.Mode.None };
             Button linker;
             (linker, linkLabel) = ScreenKit.Pill(sheet, 652, 16, 150, 38, 16, Link);
             linker.name = LinkName;
+            Symbol(linker, linkLabel, Icon.ActLink, UiKit.Paper);
             linker.navigation = new Navigation { mode = Navigation.Mode.None };
             closeHint = ScreenKit.KeyHint(sheet, 978, 20, 178, TextAlignmentOptions.MidlineRight);
             closeHint.name = "Schließen";
@@ -234,8 +236,20 @@ namespace PlanetHarvest.UI
                 (pills[i], pillLabels[i]) = ScreenKit.Pill(sheet, PillX + i * (PillW + PillGap), PillY, PillW, PillH, 16,
                     () => ShowCategory(index, true));
                 pills[i].name = CategoryPrefix + CategoryIds[i];
+                Symbol(pills[i], pillLabels[i], CategoryIcons[i], UiKit.Paper);
                 pills[i].navigation = new Navigation { mode = Navigation.Mode.None };
             }
+        }
+
+        /// <summary>Puts a symbol at the left end of a tile; the caption keeps the rest.</summary>
+        private static void Symbol(Button tile, TextMeshProUGUI caption, Icon icon, Color32 colour)
+        {
+            var rect = (RectTransform)tile.transform;
+            Vector2 size = rect.sizeDelta;
+            UiKit.Picture(rect, "Symbol", IconKit.Get(icon, colour), 13, (size.y - 18) / 2, 18, 18);
+            caption.rectTransform.anchoredPosition = new Vector2(38, -1);
+            caption.rectTransform.sizeDelta = new Vector2(size.x - 48, size.y - 2);
+            caption.alignment = TextAlignmentOptions.MidlineLeft;
         }
 
         private void BuildGrid()
@@ -247,7 +261,7 @@ namespace PlanetHarvest.UI
             viewport.anchoredPosition = new Vector2(ViewportX, -ViewportY);
             viewport.sizeDelta = new Vector2(ContentWidth, ViewportH);
             var catcher = viewport.gameObject.AddComponent<Image>();
-            catcher.color = new Color(0, 0, 0, 0);
+            catcher.color = Color.clear;
             content = (RectTransform)new GameObject("Kartenraster", typeof(RectTransform)).transform;
             content.SetParent(viewport, false);
             content.anchorMin = content.anchorMax = content.pivot = new Vector2(0, 1);
@@ -284,6 +298,9 @@ namespace PlanetHarvest.UI
             visible = new Card[cards.Length];
         }
 
+        /// <summary>Price on a card: left end behind the coin and right end (without a coin the text starts at 10).</summary>
+        private const float CostX = 30, CostRight = 124;
+
         private static float ContentWidth => 2 * Inset + Columns * CardW + (Columns - 1) * GapX;
 
         private Card MakeCard(int index, string id, int cardCategory, BuildingEntry entry, ModuleEntry module, bool licence)
@@ -300,20 +317,13 @@ namespace PlanetHarvest.UI
             c.Rect = c.Frame.rectTransform;
             c.Button = c.Frame.gameObject.AddComponent<Button>();
             c.Button.targetGraphic = c.Frame;
-            var colors = c.Button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.1f, 1.18f, 1.3f);
-            colors.selectedColor = new Color(1.05f, 1.1f, 1.2f);
-            colors.pressedColor = new Color(.8f, 1.3f, 1.5f);
-            colors.disabledColor = new Color(.85f, .85f, .9f, 1);
-            colors.colorMultiplier = 1.2f;
-            colors.fadeDuration = .08f;
-            c.Button.colors = colors;
+            UiKit.Tint(c.Button);
             c.Button.onClick.AddListener(() => OnCardClick(c));
             c.Frame.gameObject.AddComponent<ButtonJuice>();
-            ScreenKit.Rim(c.Frame, IdleRim, 2);
+            c.Light = ScreenKit.Light(c.Rect, CardH);
+            c.Light.enabled = false;
 
-            var ground = UiKit.Box(c.Rect, 10, 10, 96, 84, PictureGround);
+            var ground = UiKit.Box(c.Rect, 10, 10, 96, 84, UiKit.Ink);
             ground.name = "Bildfeld";
             UiKit.Round(ground, 12);
             c.Picture = UiKit.Box(ground.rectTransform, 4, 4, 88, 76, Color.white);
@@ -321,24 +331,21 @@ namespace PlanetHarvest.UI
             c.Picture.preserveAspect = true;
             c.Lock = UiKit.Box(ground.rectTransform, 68, 4, 24, 24, Color.white);
             c.Lock.name = "Schloss";
-            c.Lock.sprite = IconKit.Get(Icon.Lock);
+            c.Lock.sprite = IconKit.Get(Icon.Lock, UiKit.Selection);
             c.Lock.preserveAspect = true;
             c.Lock.enabled = false;
             c.Status = Text(c.Rect, "Status", 112, 8, 122, 46, 12, UiKit.Mint, TextRole.Body, false);
             c.Status.alignment = TextAlignmentOptions.TopRight;
             c.Name = Text(c.Rect, "Name", 10, 98, 224, 22, 16, UiKit.Paper, TextRole.Heading, true);
             for (int k = 0; k < CardFacts; k++) c.Facts[k] = MakeFact(c.Rect, 10, 122 + k * 22, 224);
-            c.Cost = Text(c.Rect, "Kosten", 10, 168, 96, 20, 14, UiKit.Selection, TextRole.Value, true);
-            c.Unlock = Text(c.Rect, "Freischaltung", 110, 168, 124, 20, 13, UiKit.Mint, TextRole.Value, false);
+            c.Coin = UiKit.Picture(c.Rect, "Credits", IconKit.Get(Icon.Credits), 10, 170, 16, 16);
+            c.Cost = Text(c.Rect, "Kosten", CostX, 168, CostRight - CostX, 20, 14, UiKit.Selection, TextRole.Value, true);
+            c.Unlock = Text(c.Rect, "Freischaltung", 126, 168, 108, 20, 13, UiKit.Mint, TextRole.Value, false);
             c.Unlock.alignment = TextAlignmentOptions.MidlineRight;
-            // Focus ring: a rounded frame just outside the card (border only), yellow like the kit's selection colour.
-            c.Ring = UiKit.Box(c.Rect, -6, -6, CardW + 12, CardH + 12, new Color32(255, 210, 63, 235));
+            // Focus ring: the outline of a plate just outside the card, ochre like the kit's selection colour.
+            c.Ring = UiKit.Box(c.Rect, -4, -4, CardW + 8, CardH + 8, UiKit.Selection);
             c.Ring.name = "Fokusring";
-            c.Ring.sprite = UiKit.Rounded;
-            c.Ring.type = Image.Type.Sliced;
-            c.Ring.fillCenter = false;
-            c.Ring.pixelsPerUnitMultiplier = UiKit.SpriteRadius / 4f;
-            c.Ring.raycastTarget = false;
+            UiKit.Outline(c.Ring);
             c.Ring.enabled = false;
             return c;
         }
@@ -355,17 +362,17 @@ namespace PlanetHarvest.UI
             view.Icon.name = "Symbol";
             view.Icon.preserveAspect = true;
             view.Text = Text(view.Rect, "Zahl", 22, 0, w - 22 - BarW - 8, 20, 14, UiKit.Paper, TextRole.Value, true);
-            view.Fill = ScreenKit.Bar(view.Rect, w - BarW, 6, BarW, 8);
-            view.Fill.color = UiKit.Cyan;
-            view.Track = view.Fill.transform.parent.gameObject;
+            view.Bar = UiGauges.Segments(view.Rect, "Vergleich", w - BarW, 6, BarW, 8, BarSegments, UiKit.Orange);
             return view;
         }
+
+        private const float RowValueX = 156, RowValueW = 164;
 
         private void BuildDetail()
         {
             var image = ScreenKit.Panel(sheet, DetailName, DetailX, BodyY, DetailW, BodyH);
             detail = image.rectTransform;
-            var ground = UiKit.Box(detail, 16, 12, 304, 116, PictureGround);
+            var ground = UiKit.Box(detail, 16, 12, 304, 116, UiKit.Ink);
             ground.name = "Bildfeld";
             UiKit.Round(ground, 16);
             detailPicture = UiKit.Box(ground.rectTransform, 8, 4, 288, 108, Color.white);
@@ -376,29 +383,35 @@ namespace PlanetHarvest.UI
             detailCount.alignment = TextAlignmentOptions.MidlineRight;
             detailPurpose = Text(detail, "Zweck", 16, 162, 304, 34, 13, UiKit.Muted, TextRole.Body, false);
             detailPurpose.alignment = TextAlignmentOptions.TopLeft;
+            var price = UiKit.Box(detail, 150, RowY - 1, 170, RowStep, UiKit.DeepTile);
+            price.name = "Preiskachel";
+            UiKit.Round(price, 8);
+            priceCoin = UiKit.Picture(detail, "Credits", IconKit.Get(Icon.Credits), 156, RowY + 2, 16, 16);
             string[] names = { "Kosten", "Freischaltung", "Stellfläche", "Limit", "Wert", "Wert", "Wert" };
             for (int i = 0; i < Rows; i++)
             {
                 float y = RowY + i * RowStep;
                 rowKeys[i] = Text(detail, "Bezeichnung", 16, y, 136, 20, 13, UiKit.Muted, TextRole.Caption, false);
-                rowValues[i] = Text(detail, names[i], 156, y, 164, 20, 13, UiKit.Paper, TextRole.Value, true);
+                rowValues[i] = Text(detail, names[i], RowValueX, y, RowValueW, 20, 13, UiKit.Paper, TextRole.Value, true);
+                if (i >= FactRowStart) rowBars[i] = UiGauges.Segments(detail, "Vergleich", 262, y + 7, 58, 7, BarSegments, UiKit.Orange);
             }
             upgradeGroup = (RectTransform)new GameObject("Ausbau", typeof(RectTransform)).transform;
             upgradeGroup.SetParent(detail, false);
             upgradeGroup.anchorMin = upgradeGroup.anchorMax = upgradeGroup.pivot = Vector2.up;
             upgradeGroup.anchoredPosition = new Vector2(0, -352);
-            upgradeGroup.sizeDelta = new Vector2(DetailW, 100);
-            var line = UiKit.Box(upgradeGroup, 16, 0, DetailW - 32, 1, new Color32(255, 255, 255, 60));
-            line.name = "Trenner";
+            upgradeGroup.sizeDelta = new Vector2(DetailW, 104);
+            UiGauges.Seam(upgradeGroup, 16, 0, DetailW - 32).name = "Trenner";
+            upgradeCoin = UiKit.Picture(upgradeGroup, "Credits", IconKit.Get(Icon.Credits), 220, 6, 16, 16);
+            // One segment per level: reached ones are lit.
+            upgradeSteps = UiGauges.Segments(upgradeGroup, "Stufen", 16, 26, DetailW - 32, 6, 3, UiKit.Orange);
             upgradeTitle = Text(upgradeGroup, "Ausbaustufe", 16, 4, 200, 20, 14, UiKit.Paper, TextRole.Value, true);
-            upgradePrice = Text(upgradeGroup, "Ausbaupreis", 220, 4, 100, 20, 14, UiKit.Selection, TextRole.Value, true);
-            upgradePrice.alignment = TextAlignmentOptions.MidlineRight;
-            upgradeFactsText = Text(upgradeGroup, "Ausbauwerte", 16, 26, 304, 38, 12, UiKit.Mint, TextRole.Body, false);
+            upgradePrice = Text(upgradeGroup, "Ausbaupreis", 240, 4, 80, 20, 14, UiKit.Selection, TextRole.Value, true);
+            upgradeFactsText = Text(upgradeGroup, "Ausbauwerte", 16, 35, 304, 34, 12, UiKit.Mint, TextRole.Body, false);
             upgradeFactsText.alignment = TextAlignmentOptions.TopLeft;
             // Two lines: the longest lock reason ("Freischaltung nach 4 erfüllten Aufträgen") does not fit in one.
-            upgradeStatus = Text(upgradeGroup, "Ausbaustatus", 16, 65, 184, 35, 12, UiKit.Muted, TextRole.Body, false);
+            upgradeStatus = Text(upgradeGroup, "Ausbaustatus", 16, 70, 184, 34, 12, UiKit.Muted, TextRole.Body, false);
             upgradeStatus.alignment = TextAlignmentOptions.MidlineLeft;
-            (upgradeButton, upgradeLabel) = ScreenKit.Pill(upgradeGroup, 204, 66, 116, 32, 14, UpgradeSelected);
+            (upgradeButton, upgradeLabel) = ScreenKit.Pill(upgradeGroup, 204, 71, 116, 32, 14, UpgradeSelected);
             upgradeButton.navigation = new Navigation { mode = Navigation.Mode.None };
             var lines = BuildingCatalog.UpgradeLines;
             upgradeNames = new string[lines.Count];
@@ -412,11 +425,13 @@ namespace PlanetHarvest.UI
             (placeButton, placeLabel) = ScreenKit.Pill(detail, 16, 458, 146, 36, 15, PlaceSelected);
             placeButton.name = PlaceName;
             placeButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            Symbol(placeButton, placeLabel, Icon.ActBuild, UiKit.Paper);
             ScreenKit.SetActive(placeButton, placeLabel, true);
             (pinButton, pinLabel) = ScreenKit.Pill(detail, 170, 458, 150, 36, 15, () => OpenHotbarOverlay());
             pinButton.name = PinName;
             pinButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            detailHint = Text(detail, "Hinweis", 16, 498, 304, 22, 12, UiKit.Muted, TextRole.Body, false);
+            detailState = UiKit.Picture(detail, "Zustand", IconKit.Get(Icon.StateTick, UiKit.Mint), 16, 501, 16, 16);
+            detailHint = Text(detail, "Hinweis", 38, 498, 282, 22, 12, UiKit.Muted, TextRole.Body, false);
         }
 
         private void BuildOverlay()
@@ -439,7 +454,7 @@ namespace PlanetHarvest.UI
                 view.Caption = Text(box, "Inhalt", 10, 26, 128, 24, 13, UiKit.Paper, TextRole.Value, false);
                 view.Lock = UiKit.Box(box, 118, 6, 20, 20, Color.white);
                 view.Lock.name = "Schloss";
-                view.Lock.sprite = IconKit.Get(Icon.Lock);
+                view.Lock.sprite = IconKit.Get(Icon.Lock, UiKit.Steel);
                 view.Lock.preserveAspect = true;
                 slots[i] = view;
             }
@@ -544,8 +559,8 @@ namespace PlanetHarvest.UI
 
         private static void Look(Card c, bool chosen)
         {
-            c.Frame.color = chosen ? SelectedFill : UiKit.DeepTile;
-            ScreenKit.Rim(c.Frame, chosen ? SelectedRim : IdleRim, chosen ? 4 : 2);
+            c.Frame.color = chosen ? UiKit.TileActive : UiKit.DeepTile;
+            c.Light.enabled = chosen;
         }
 
         /// <summary>Scrolls the grid so the card is fully visible (keyboard and pad focus never leave the view).</summary>
@@ -892,7 +907,7 @@ namespace PlanetHarvest.UI
             if (!picturesSet || pictureSource != GameIcons.Library) SetPictures();
 
             title.text = Localization.Text("panel.title").ToUpperInvariant();
-            wallet.text = Localization.Format("panel.wallet", freight.Credits);
+            wallet.text = Localization.Format("panel.cost", freight.Credits);
             demolishLabel.text = Localization.Text("demolish.title");
             linkLabel.text = Localization.Text("panel.link");
             closeHint.text = UiText.Keys(Localization.Format("panel.close", InputHints.Chip(CancelAction)));
@@ -987,6 +1002,9 @@ namespace PlanetHarvest.UI
             return mining.Buildings ? mining.Buildings.PriceOf(c.Entry) : c.Entry.Price(0);
         }
 
+        /// <summary>The cost line shows an amount (not "already standing" or "highest level").</summary>
+        private bool HasPrice(Card c) => !(c.Entry != null && (!c.Entry.Selectable || c.Entry.Tiers == 0)) && !(c.Licence && PriceOf(c) <= 0);
+
         private string CostText(Card c, bool levels)
         {
             if (c.Entry != null && (!c.Entry.Selectable || c.Entry.Tiers == 0)) return Localization.Text("panel.noCost");
@@ -1013,7 +1031,7 @@ namespace PlanetHarvest.UI
             if (problem != null)
             {
                 c.Status.text = Localization.Format(problem, argument);
-                c.Status.color = info ? UiKit.Muted : UiKit.Pink;
+                c.Status.color = info ? UiKit.Muted : UiKit.Selection;
             }
             else
             {
@@ -1021,10 +1039,15 @@ namespace PlanetHarvest.UI
                 c.Status.color = UiKit.Mint;
             }
             c.Lock.enabled = locked;
-            c.Picture.color = locked ? LockedPicture : Color.white;
+            c.Picture.color = locked ? (Color)UiKit.Steel : Color.white;
             c.Cost.text = CostText(c, false);
+            bool priced = HasPrice(c);
+            c.Coin.enabled = priced;
+            float left = priced ? CostX : 10;
+            c.Cost.rectTransform.anchoredPosition = new Vector2(left, -168);
+            c.Cost.rectTransform.sizeDelta = new Vector2(CostRight - left, 20);
             c.Unlock.text = UnlockText(c, completed, out bool unlocked);
-            c.Unlock.color = unlocked ? UiKit.Mint : UiKit.Pink;
+            c.Unlock.color = unlocked ? UiKit.Mint : UiKit.Selection;
             int count = FactsOf(c);
             int shown = 0;
             for (int i = 0; i < count && shown < CardFacts; i++)
@@ -1043,8 +1066,8 @@ namespace PlanetHarvest.UI
             view.Rect.gameObject.SetActive(true);
             view.Icon.sprite = IconKit.Get(KindIcon(fact.Kind));
             view.Text.text = FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey);
-            view.Track.SetActive(fact.HasBar);
-            if (fact.HasBar) ScreenKit.SetBar(view.Fill, fact.Share, BarW);
+            view.Bar.gameObject.SetActive(fact.HasBar);
+            if (fact.HasBar) view.Bar.Snap(fact.Share);
         }
 
         private static Icon KindIcon(FactKind kind) => kind switch
@@ -1069,8 +1092,11 @@ namespace PlanetHarvest.UI
             detailCount.text = c.Module != null ? string.Empty : CountText(c, completed);
             detailPurpose.text = Localization.Text(c.PurposeKey);
             SetRow(0, "panel.rowCost", CostText(c, true), UiKit.Selection);
+            bool priced = HasPrice(c);
+            priceCoin.enabled = priced;
+            PlaceValue(0, priced ? RowValueX + 20 : RowValueX, priced ? RowValueW - 20 : RowValueW);
             string unlock = UnlockText(c, completed, out bool unlocked);
-            SetRow(1, "panel.rowUnlock", unlock, unlocked ? UiKit.Mint : UiKit.Pink);
+            SetRow(1, "panel.rowUnlock", unlock, unlocked ? UiKit.Mint : UiKit.Selection);
             SetRow(2, "panel.rowSize", SizeText(c), UiKit.Paper);
             SetRow(3, "panel.rowLimit", LimitText(c, completed), UiKit.Paper);
             int count = FactsOf(c);
@@ -1080,9 +1106,15 @@ namespace PlanetHarvest.UI
                 var fact = facts[i];
                 // Footprint and limit have their own rows.
                 if (fact.Kind == FactKind.Size || fact.LabelKey == BuildCardFacts.LabelLimit || !Shows(fact)) continue;
-                SetRow(row++, fact.LabelKey, FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), UiKit.Paper);
+                SetRow(row, fact.LabelKey, FactText.Value(fact.Kind, fact.Value, fact.Value2, fact.UnitKey), UiKit.Paper);
+                ShowBar(row, fact.HasBar, fact.Share);
+                row++;
             }
-            for (; row < Rows; row++) SetRow(row, null, null, UiKit.Paper);
+            for (; row < Rows; row++)
+            {
+                SetRow(row, null, null, UiKit.Paper);
+                ShowBar(row, false, 0);
+            }
             FillUpgrade(c);
             placeLabel.text = Localization.Text("panel.place");
             pinLabel.text = Localization.Text("panel.pin");
@@ -1090,7 +1122,25 @@ namespace PlanetHarvest.UI
             pinButton.interactable = c.Placeable;
             string problem = Problem(c, out object argument, out bool info);
             detailHint.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
-            detailHint.color = problem == null ? UiKit.Mint : info ? UiKit.Muted : UiKit.Pink;
+            detailHint.color = problem == null ? UiKit.Mint : info ? UiKit.Muted : UiKit.Selection;
+            detailState.sprite = problem == null ? IconKit.Get(Icon.StateTick, UiKit.Mint)
+                : info ? IconKit.Get(Icon.StateRing, UiKit.Muted) : IconKit.Get(Icon.Lock, UiKit.Selection);
+        }
+
+        private void PlaceValue(int row, float x, float w)
+        {
+            var rect = rowValues[row].rectTransform;
+            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
+            rect.sizeDelta = new Vector2(w, rect.sizeDelta.y);
+        }
+
+        /// <summary>Comparison bar of a number row (share of the largest value in the category); without one the text gets the room.</summary>
+        private void ShowBar(int row, bool on, float share)
+        {
+            var bar = rowBars[row];
+            if (bar.gameObject.activeSelf != on) bar.gameObject.SetActive(on);
+            if (on) bar.Set(share);
+            PlaceValue(row, RowValueX, on ? 102 : RowValueW);
         }
 
         /// <summary>One label/value row of the detail view; a null value hides the row.</summary>
@@ -1150,11 +1200,16 @@ namespace PlanetHarvest.UI
             upgradeTitle.text = Localization.Format("panel.upgradeTitle", step);
             int price = buildings ? buildings.UpgradePrice(upgradeLine) : 0;
             if (price <= 0 && !maxed && !beam && BuildingCatalog.TryGet(upgradeLine, out var entry)) price = entry.Price(level + 1);
-            upgradePrice.text = price > 0 && !maxed ? Localization.Format("panel.cost", price) : string.Empty;
+            bool priced = price > 0 && !maxed;
+            upgradePrice.text = priced ? Localization.Format("panel.cost", price) : string.Empty;
+            upgradeCoin.enabled = priced;
+            int levels = beam ? BeamTiers.Count : BuildingCatalog.TryGet(upgradeLine, out var line) ? line.Tiers : level + 1;
+            upgradeSteps.Shape.Count = levels;
+            upgradeSteps.Snap((level + 1) / (float)Mathf.Max(1, levels));
             int count = maxed ? 0 : BuildCardFacts.Upgrade(upgradeLine, level, context, upgradeFacts);
             upgradeFactsText.text = FactText.Upgrades(upgradeFacts, count, "  ·  ");
             upgradeStatus.text = problem != null ? Localization.Format(problem, argument) : Localization.Text("panel.ready");
-            upgradeStatus.color = problem == null ? UiKit.Mint : maxed ? UiKit.Muted : UiKit.Pink;
+            upgradeStatus.color = problem == null ? UiKit.Mint : maxed ? UiKit.Muted : UiKit.Selection;
             upgradeLabel.text = Localization.Text("panel.upgradeButton");
             upgradeButton.interactable = !maxed;
         }
@@ -1178,7 +1233,7 @@ namespace PlanetHarvest.UI
                     caption = Localization.Text(i == Hotbar.BuildPlanSlot ? "hotbar.buildPlan" : "panel.slotFree");
                 ScreenKit.SetActive(view.Button, view.Caption, i == mine);
                 view.Caption.text = caption;
-                view.Key.color = i == mine ? new Color32(14, 24, 52, 255) : UiKit.Selection;
+                view.Key.color = UiKit.Selection;
                 view.Lock.enabled = locked;
             }
             unpinLabel.text = Localization.Text("panel.unpin");
@@ -1186,7 +1241,8 @@ namespace PlanetHarvest.UI
             unpinButton.interactable = mine >= 0;
             overlayHint.text = overlayMessage ?? string.Empty;
             overlayHint.color = overlayMessageGood ? UiKit.Mint : UiKit.Pink;
-            overlayKeys.text = UiText.Keys(Localization.Format("panel.pinKeys", InputHints.Chip(CancelAction)));
+            overlayKeys.text = UiText.Keys(Localization.Format("frame.pinKeys",
+                InputHints.Scheme == InputScheme.Gamepad ? "A" : InputHints.Raw(GuideKey.Slots), InputHints.Chip(CancelAction)));
         }
     }
 }

@@ -11,6 +11,18 @@ namespace PlanetHarvest.UI
     public enum InputScheme { KeyboardMouse = 0, Gamepad = 1 }
 
     /// <summary>
+    /// Keys the game still reads directly from the device (<c>Keyboard.current</c>, <c>Gamepad.current</c>) instead of
+    /// through an input action. <see cref="InputHints.Raw(GuideKey)"/> names them for the scheme used last, so the key
+    /// list never prints a keyboard letter while a gamepad is in hand. The reading code is not changed by this table;
+    /// a key that moves there must move here (ActionGuideTests names every entry).
+    /// </summary>
+    public enum GuideKey
+    {
+        None, Inventory, ToolOption, Scan, Sonar, Skills, Logistics, Demolish, Link, Robot, GiantRobot, Beam, QuickThrow,
+        CancelTool, Pause, Settings, Help, Slots
+    }
+
+    /// <summary>
     /// Key hints that show the control that is really bound (ENTSCHEIDUNGEN.md #174): "V · Bauplan öffnen" on the
     /// keyboard becomes "D-Pad Up · …" on a gamepad and follows a rebind. An action is named by its path in the input
     /// asset ("Build/Panel"); the text is the first binding of the scheme used last. Texts are cached per action and
@@ -129,6 +141,47 @@ namespace PlanetHarvest.UI
             text = "[" + Key(actionPath, Scheme) + "]";
             cache[actionPath] = text;
             return text;
+        }
+
+        /// <summary>Name of a directly read key for the scheme used last; <see cref="Unbound"/> when the device has none.</summary>
+        public static string Raw(GuideKey key) => Raw(key, Scheme);
+
+        public static string Raw(GuideKey key, InputScheme scheme)
+        {
+            bool pad = scheme == InputScheme.Gamepad;
+            switch (key)
+            {
+                case GuideKey.Inventory: return pad ? "Select" : "Tab";
+                case GuideKey.ToolOption: return pad ? "D-Pad Right" : "R";
+                case GuideKey.Scan: return pad ? Unbound : "Z";
+                case GuideKey.Sonar: return pad ? Unbound : "X";
+                case GuideKey.Skills: return pad ? Unbound : "K";
+                case GuideKey.Logistics: return pad ? Unbound : "P";
+                case GuideKey.Demolish: return pad ? Unbound : "N";
+                case GuideKey.Link: return pad ? Unbound : "O";
+                case GuideKey.Robot: return pad ? "D-Pad Left" : "J";
+                case GuideKey.GiantRobot: return pad ? Unbound : "H";
+                case GuideKey.Beam: return pad ? Unbound : "B";
+                case GuideKey.QuickThrow: return pad ? Unbound : "G";
+                case GuideKey.CancelTool: return pad ? "LT" : "RMB";
+                case GuideKey.Pause: return pad ? "Start" : "Esc";
+                case GuideKey.Settings: return pad ? Unbound : "F10";
+                case GuideKey.Help: return pad ? Unbound : "F1";
+                case GuideKey.Slots: return pad ? "LB/RB" : "1-0";
+                default: return Unknown;
+            }
+        }
+
+        /// <summary>Glyph of a mouse control, so "LMB" reads as a picture; null for every other key.</summary>
+        public static Icon? Glyph(string key)
+        {
+            switch (key)
+            {
+                case "LMB": return Icon.MouseLeft;
+                case "RMB": return Icon.MouseRight;
+                case "Wheel": return Icon.MouseWheel;
+                default: return null;
+            }
         }
 
         /// <summary>First control bound to an action for a scheme; <see cref="Unbound"/> without one.</summary>

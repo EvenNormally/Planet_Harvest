@@ -14,6 +14,24 @@ namespace PlanetHarvest.UI
     public enum ResourceFilter { All, Ores, Liquid, Organic }
 
     /// <summary>
+    /// Key chips of the field menus (inventory, skills, logistics, character). Esc/Start, Tab/Select come from
+    /// <see cref="InputHints"/>; the tab, act and submit keys are read straight from the device by these screens and
+    /// cannot be rebound, so naming an action here would show a wrong key after a rebind. They follow the scheme.
+    /// </summary>
+    internal static class MenuKeys
+    {
+        private static bool Pad => InputHints.Scheme == InputScheme.Gamepad;
+        public static string Tabs => Pad ? "[LB]/[RB]" : "[Q]/[R]";
+        /// <summary>Acts on the focused tile or card of the inventory.</summary>
+        public static string Act => Pad ? "[A]" : "[E]";
+        /// <summary>Presses the focused button.</summary>
+        public static string Submit => Pad ? "[A]" : "[Enter]";
+        /// <summary>Buys or picks with the pointer.</summary>
+        public static string Click => Pad ? "[A]" : "[" + InputHints.Short("<Mouse>/leftButton") + "]";
+        public static string Of(GuideKey key) => "[" + InputHints.Raw(key) + "]";
+    }
+
+    /// <summary>
     /// Inventory after Docs/Art/Referenzen/Referenz_Inventar.png (FieldMenu.Inventory): header with logo, title,
     /// four tabs (backpack, tools, upgrades, blueprints) and credits; the backpack tab shows the collected resources
     /// as a filterable tile grid with amount badges and the backpack bar (m³), on the right the crew figure (3D
@@ -27,22 +45,25 @@ namespace PlanetHarvest.UI
         private const float LeftWidth = 700, RightX = 736, RightWidth = 464, BodyY = 84, BodyHeight = 476;
         private const int Columns = 4, MinimumTiles = 12, CardCount = 6;
         private const float TileW = 158, TileH = 100, TileGap = 12;
+        private const float CardW = 368, CardH = 200, CardText = 116, CardPipY = 112;
+        private const int MaxCardPips = 12;
 
         private sealed class Tile
         {
             public MaterialId Material;
             public Button Button;
-            public Image Frame, Icon;
+            public Image Frame, Icon, Light, Colour;
             public TextMeshProUGUI Badge, Plus;
         }
 
         private sealed class Card
         {
             public RectTransform Rect;
-            public Image Frame, Icon;
+            public Image Frame, Icon, Light, Coin, StatusIcon;
             public TextMeshProUGUI Name, Line1, Line2, Status, ActionLabel;
             public Button Action;
             public Image[] Pips;
+            public int PipCount = -1;
             public System.Action OnAction;
         }
 
@@ -62,13 +83,15 @@ namespace PlanetHarvest.UI
         private readonly Image[] upgradeIcons = new Image[UpgradeCatalog.AxisCount];
         private readonly TextMeshProUGUI[] upgradeNames = new TextMeshProUGUI[UpgradeCatalog.AxisCount];
         private readonly Image[][] upgradePips = new Image[UpgradeCatalog.AxisCount][];
-        private Image packFill, detailIcon, detailFrame;
+        private Image[] toolPips;
+        private Image detailIcon, detailFrame, detailColour;
+        private UiShape packBar;
         private RawImage figure;
         private InventoryPreview preview;
         private HotbarView hotbar;
         private bool open;
         private float nextRefresh, switchedAt = -10;
-        private int language = -1;
+        private int language = -1, footerShown = -1;
         private MaterialId selected = MaterialId.None;
         private readonly List<MaterialId> visible = new List<MaterialId>();
 
@@ -84,10 +107,9 @@ namespace PlanetHarvest.UI
             mining = owner;
             veil = ScreenKit.Veil(screen, "Inventar", out card, new Vector2(Width, Height));
             var background = card.gameObject.AddComponent<Image>();
-            background.color = new Color32(18, 26, 52, 240);
+            background.color = UiKit.Deep;
             background.raycastTarget = true;
             UiKit.Round(background, 30);
-            ScreenKit.Rim(background, new Color32(58, 224, 255, 110), 3);
             BuildHeader();
             BuildBackpack();
             BuildCards();
@@ -107,7 +129,7 @@ namespace PlanetHarvest.UI
             var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
             logo.name = "Logo";
             logo.sprite = IconKit.Get(Icon.Radius, UiKit.Orange);
-            var divider = UiKit.Box(card, 84, 20, 2, 40, new Color32(255, 255, 255, 80));
+            var divider = UiKit.Box(card, 84, 20, 2, 40, UiKit.Steel);
             divider.name = "Trenner";
             title = UiKit.Label(card, UiKit.Font, 96, 12, TabLeft - 102, 38, 30, UiKit.Paper, TextRole.Title, true);
             subtitle = UiKit.Label(card, UiKit.Font, 98, 51, TabLeft - 104, 18, 11, UiKit.Muted, TextRole.Caption, true);
@@ -186,19 +208,20 @@ namespace PlanetHarvest.UI
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 30;
             var catcher = gridViewport.gameObject.AddComponent<Image>();
-            catcher.color = new Color(0, 0, 0, 0);
+            catcher.color = Color.clear;
             int count = Mathf.Max(MinimumTiles, mining.Elevator.Freight.Program.Materials.Count);
             for (int i = 0; i < count; i++) tiles.Add(MakeTile(i));
             var packIcon = UiKit.Box(left, 16, 412, 36, 36, Color.white);
             packIcon.name = "Rucksack-Symbol";
             packIcon.sprite = IconKit.Get(Icon.Backpack, UiKit.Paper);
             packLabel = UiKit.Label(left, UiKit.Font, 60, 414, 250, 32, 17, UiKit.Paper, TextRole.Value, true);
-            packFill = ScreenKit.Bar(left, 318, 420, 290, 20);
+            // One part per material, in the colour of the mark on its tile.
+            packBar = UiGauges.Stack(left, "Füllung", 318, 423, 290, 14);
             packPercent = UiKit.Label(left, UiKit.Font, 614, 414, 70, 32, 16, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
 
             var right = ScreenKit.Panel(backpack, "Ausrüstung", RightX, 0, RightWidth, BodyHeight).rectTransform;
             equipmentHeading = ScreenKit.Heading(right, IconKit.Get(Icon.Star, UiKit.Cyan), 16, 12, 260);
-            var stage = UiKit.Box(right, 16, 46, 262, 176, new Color32(30, 44, 86, 255));
+            var stage = UiKit.Box(right, 16, 46, 262, 176, UiKit.DeepTile);
             stage.name = "Vorschau";
             UiKit.Round(stage, 16);
             figure = new GameObject("Figur", typeof(RectTransform)).AddComponent<RawImage>();
@@ -211,12 +234,14 @@ namespace PlanetHarvest.UI
                 var slot = UiKit.Box(right, 292, 46 + i * 60, 54, 54, UiKit.DeepTile);
                 slot.name = "Ausrüstungsplatz";
                 UiKit.Round(slot, 12);
-                ScreenKit.Rim(slot, new Color32(58, 224, 255, 90));
                 slotIcons[i] = UiKit.Box(slot.rectTransform, 7, 7, 40, 40, Color.white);
                 slotIcons[i].name = "Symbol";
                 slotIcons[i].preserveAspect = true;
-                slotCaptions[i] = UiKit.Label(right, UiKit.Font, 352, 50 + i * 60, 100, 46, 12, UiKit.Paper, TextRole.Body, true);
+                // The tool slot keeps room for its stage pips below the name.
+                slotCaptions[i] = UiKit.Label(right, UiKit.Font, 352, i == 0 ? 47 : 50 + i * 60, 100, i == 0 ? 32 : 46, 12, UiKit.Paper,
+                    TextRole.Body, true);
             }
+            toolPips = ScreenKit.Pips(right, 352, 84, MiningTools.MaxStage, 14);
             upgradesHeading = ScreenKit.Heading(right, IconKit.Get(Icon.Speed, UiKit.Cyan), 16, 230, 300);
             var upgrades = mining.Equipment.Upgrades;
             Icon[] axisIcons = { Icon.Radius, Icon.Speed, Icon.Backpack };
@@ -234,12 +259,12 @@ namespace PlanetHarvest.UI
             detailFrame = UiKit.Box(right, 16, 362, RightWidth - 32, 100, UiKit.DeepTile);
             detailFrame.name = "Detailkarte";
             UiKit.Round(detailFrame, 16);
-            ScreenKit.Rim(detailFrame, UiKit.CyanGlow, 4);
             detailIcon = UiKit.Box(detailFrame.rectTransform, 10, 10, 80, 80, Color.white);
             detailIcon.name = "Symbol";
             detailIcon.preserveAspect = true;
-            var line = UiKit.Box(detailFrame.rectTransform, 100, 12, 2, 76, new Color32(255, 255, 255, 70));
-            line.name = "Trenner";
+            // The divider carries the material colour (the same as in the backpack bar).
+            detailColour = UiKit.Box(detailFrame.rectTransform, 100, 12, 3, 76, UiKit.Steel);
+            detailColour.name = "Materialfarbe";
             detailName = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 6, 300, 26, 17, UiKit.Paper, TextRole.Heading, true);
             detailText = UiKit.Label(detailFrame.rectTransform, UiKit.Font, 112, 34, 306, 62, 12, UiKit.Muted, TextRole.Body, false,
                 TextAlignmentOptions.TopLeft);
@@ -255,25 +280,22 @@ namespace PlanetHarvest.UI
             tile.Frame.raycastTarget = true;
             tile.Button = tile.Frame.gameObject.AddComponent<Button>();
             tile.Button.targetGraphic = tile.Frame;
-            // Focus and hover lift the tile towards cyan (the selection itself gets the cyan rim).
-            var colors = tile.Button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(.9f, 1.15f, 1.3f);
-            colors.selectedColor = new Color(.9f, 1.15f, 1.3f);
-            colors.pressedColor = new Color(.7f, 1.3f, 1.5f);
-            colors.disabledColor = new Color(.85f, .85f, .9f, 1);
-            colors.colorMultiplier = 1;
-            colors.fadeDuration = .08f;
-            tile.Button.colors = colors;
+            UiKit.Tint(tile.Button);
             tile.Button.onClick.AddListener(() => Select(tile.Material));
             tile.Icon = UiKit.Box(tile.Frame.rectTransform, (TileW - 4 - 76) / 2, 6, 76, 76, Color.white);
             tile.Icon.name = "Symbol";
             tile.Icon.preserveAspect = true;
-            var badge = UiKit.Box(tile.Frame.rectTransform, TileW - 4 - 76, TileH - 30, 70, 24, new Color32(14, 20, 44, 230));
+            var badge = UiKit.Box(tile.Frame.rectTransform, TileW - 4 - 76, TileH - 30, 70, 24, UiKit.Ink);
             badge.name = "Mengenmarke";
             UiKit.Round(badge, 10);
             tile.Badge = UiKit.Label(badge.rectTransform, UiKit.Font, 4, 0, 62, 24, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
-            tile.Plus = UiKit.Label(tile.Frame.rectTransform, UiKit.Font, 0, 20, TileW - 4, 60, 44, new Color32(120, 140, 190, 255), TextRole.Title, true,
+            // Key to the backpack bar: the material's colour.
+            tile.Colour = UiKit.Box(tile.Frame.rectTransform, 10, TileH - 23, 12, 12, UiKit.Steel);
+            tile.Colour.name = "Materialfarbe";
+            UiKit.Round(tile.Colour, 6);
+            tile.Light = ScreenKit.Light(tile.Frame.rectTransform, TileH);
+            tile.Light.gameObject.SetActive(false);
+            tile.Plus = UiKit.Label(tile.Frame.rectTransform, UiKit.Font, 0, 20, TileW - 4, 60, 44, UiKit.Steel, TextRole.Title, true,
                 TextAlignmentOptions.Center);
             tile.Plus.text = "+";
             return tile;
@@ -295,8 +317,8 @@ namespace PlanetHarvest.UI
             (buildPanel, buildPanelLabel) = ScreenKit.Pill(panel, 330, 10, 250, 34, 14, () => OpenBuildPanel());
             buildPanel.name = "OpenBuildPanel";
             buildPanel.gameObject.SetActive(false);
-            cardsHint = UiKit.Label(panel, UiKit.Font, 600, 14, Width - 40 - 620, 28, 13, UiKit.Mint, TextRole.Hint, false, TextAlignmentOptions.MidlineRight);
-            const float w = 368, h = 200, gap = 14;
+            cardsHint = UiKit.Label(panel, UiKit.Font, 600, 14, Width - 40 - 620, 28, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineRight);
+            const float w = CardW, h = CardH, gap = 14;
             for (int i = 0; i < CardCount; i++)
             {
                 var view = new Card();
@@ -308,11 +330,15 @@ namespace PlanetHarvest.UI
                 view.Icon = UiKit.Box(view.Rect, 12, 14, 92, 92, Color.white);
                 view.Icon.name = "Symbol";
                 view.Icon.preserveAspect = true;
-                view.Name = UiKit.Label(view.Rect, UiKit.Font, 116, 12, w - 130, 28, 18, UiKit.Paper, TextRole.Heading, true);
-                view.Line1 = UiKit.Label(view.Rect, UiKit.Font, 116, 42, w - 130, 40, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-                view.Line2 = UiKit.Label(view.Rect, UiKit.Font, 116, 84, w - 130, 22, 13, UiKit.Selection, TextRole.Value, true);
-                view.Pips = ScreenKit.Pips(view.Rect, 116, 112, 5, 26);
-                view.Status = UiKit.Label(view.Rect, UiKit.Font, 14, 120, w - 28, 26, 13, UiKit.Mint, TextRole.Value, true);
+                view.Light = ScreenKit.Light(view.Rect, h);
+                view.Light.gameObject.SetActive(false);
+                view.Name = UiKit.Label(view.Rect, UiKit.Font, CardText, 12, w - 130, 28, 18, UiKit.Paper, TextRole.Heading, true);
+                view.Line1 = UiKit.Label(view.Rect, UiKit.Font, CardText, 42, w - 130, 40, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+                view.Coin = UiKit.Picture(view.Rect, "Credits-Symbol", IconKit.Get(Icon.Credits), CardText, 86, 18, 18);
+                view.Line2 = UiKit.Label(view.Rect, UiKit.Font, CardText, 84, w - 130, 22, 13, UiKit.Selection, TextRole.Value, true);
+                view.Pips = ScreenKit.Pips(view.Rect, CardText, CardPipY, MaxCardPips, 10);
+                view.StatusIcon = UiKit.Picture(view.Rect, "Zustandssymbol", IconKit.Get(Icon.StateTick, UiKit.Mint), 14, 129, 16, 16);
+                view.Status = UiKit.Label(view.Rect, UiKit.Font, 36, 124, w - 50, 26, 13, UiKit.Mint, TextRole.Value, true);
                 var current = view;
                 (view.Action, view.ActionLabel) = ScreenKit.Pill(view.Rect, 14, h - 46, w - 28, 36, 15, () => current.OnAction?.Invoke());
                 cardViews[i] = view;
@@ -376,13 +402,38 @@ namespace PlanetHarvest.UI
             Translate();
             var freight = mining.Elevator.Freight;
             wallet.text = freight.Credits.ToString();
-            footer.text = UiText.Keys(Localization.Text(Tab switch
-            {
-                InventoryTab.Tools => "inv.keysTools", InventoryTab.Blueprints => "inv.keysBlueprints", _ => "inv.keysBackpack"
-            }));
+            RefreshFooter();
             hotbar.Refresh(mining);
             if (Tab == InventoryTab.Backpack) RefreshBackpack(freight);
             else RefreshCards(freight);
+        }
+
+        /// <summary>Keys of the tab; rebuilt only when tab, language or input device changed.</summary>
+        private void RefreshFooter()
+        {
+            int signature = unchecked((Localization.Revision * 31 + InputHints.Revision) * 31 + (int)Tab);
+            if (signature == footerShown) return;
+            footerShown = signature;
+            string back = MenuKeys.Of(GuideKey.Pause);
+            footer.text = UiText.Keys(Tab == InventoryTab.Upgrades ? Localization.Format("field.keysTabs", MenuKeys.Tabs, back)
+                : Localization.Format(Tab switch
+                {
+                    InventoryTab.Tools => "field.keysTools", InventoryTab.Blueprints => "field.keysBlueprints", _ => "field.keysBackpack"
+                }, MenuKeys.Tabs, MenuKeys.Act, back));
+        }
+
+        /// <summary>The whole backpack by material (every filter), in program order like the bar of the HUD.</summary>
+        private void RefreshPackBar(EarthFreight freight, HarvestInventory pack)
+        {
+            // Ore may use its own compartment on top of the capacity: the bar is then full, never longer than its track.
+            float whole = System.Math.Max(1, System.Math.Max(pack.Capacity, pack.Amount));
+            int used = 0;
+            foreach (var spec in freight.Program.Materials)
+            {
+                long amount = pack.AmountOf(spec.Id);
+                if (amount > 0 && used < UiShape.MaxParts) packBar.SetPart(used++, amount / whole, IconKit.MaterialColor(spec.Id));
+            }
+            packBar.TrimParts(used);
         }
 
         private void RefreshBackpack(EarthFreight freight)
@@ -406,32 +457,37 @@ namespace PlanetHarvest.UI
                 tile.Material = filled ? visible[i] : MaterialId.None;
                 tile.Icon.gameObject.SetActive(filled);
                 tile.Badge.transform.parent.gameObject.SetActive(filled);
+                tile.Colour.gameObject.SetActive(filled);
                 tile.Plus.gameObject.SetActive(!filled);
                 tile.Button.interactable = filled;
                 if (filled)
                 {
                     tile.Icon.sprite = GameIcons.Material(tile.Material);
+                    tile.Colour.color = IconKit.MaterialColor(tile.Material);
                     tile.Badge.text = Localization.Format("inv.badge", pack.AmountOf(tile.Material) / unit);
                 }
                 bool chosen = filled && tile.Material == selected;
-                ScreenKit.Rim(tile.Frame, chosen ? UiKit.Cyan : new Color32(255, 255, 255, 30), chosen ? 4 : 2);
-                tile.Frame.color = chosen ? new Color32(40, 70, 120, 255) : UiKit.DeepTile;
+                tile.Light.gameObject.SetActive(chosen);
+                tile.Frame.color = chosen ? UiKit.TileActive : UiKit.DeepTile;
             }
             gridContent.sizeDelta = new Vector2(gridContent.sizeDelta.x, Mathf.CeilToInt(count / (float)Columns) * (TileH + TileGap) + 8);
             float share = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
             packLabel.text = Localization.Format("inv.pack", pack.Amount / unit, UiText.PackCapacity(pack));
-            ScreenKit.SetBar(packFill, share, 290);
+            RefreshPackBar(freight, pack);
             packPercent.text = $"{share * 100:F0} %";
+            packPercent.color = share >= 1 ? UiKit.Selection : UiKit.Paper;
             var tools = mining.Equipment.Tools;
             var upgrades = mining.Equipment.Upgrades;
             slotIcons[0].sprite = GameIcons.Tool(tools.Active);
             slotCaptions[0].text = MiningTools.Spec(tools.Active).Name;
+            ScreenKit.SetPips(toolPips, tools.Level(tools.Active));
             slotIcons[1].sprite = IconKit.Get(Icon.Backpack);
             int packLevel = upgrades.Level(UpgradeAxis.Capacity);
             slotCaptions[1].text = Localization.Format("inv.slotPack", upgrades.Capacity / unit, packLevel > 0 ? " " + ScreenKit.Roman(packLevel) : string.Empty);
             bool scanner = ResidueScanner.Unlocked(freight, mining.MinedFraction);
             slotIcons[2].sprite = scanner ? GameIcons.Scanner : IconKit.Get(Icon.Lock);
             slotCaptions[2].text = Localization.Text(scanner ? "inv.slotScanner" : "inv.slotSoon");
+            slotCaptions[2].color = scanner ? UiKit.Paper : UiKit.Selection;
             for (int i = 0; i < UpgradeCatalog.AxisCount; i++)
             {
                 var axis = (UpgradeAxis)i;
@@ -444,17 +500,19 @@ namespace PlanetHarvest.UI
             if (selected == MaterialId.None)
             {
                 detailIcon.sprite = IconKit.Get(Icon.Backpack);
+                detailColour.color = UiKit.Steel;
                 detailName.text = Localization.Text("inv.emptyTitle");
                 detailText.text = Localization.Text("inv.emptyText");
                 return;
             }
             var spec = freight.Program.Material(selected);
             detailIcon.sprite = GameIcons.Material(selected);
+            detailColour.color = IconKit.MaterialColor(selected);
             detailName.text = spec.Name.ToUpperInvariant();
             long need = freight.NeededForContract(selected);
             detailText.text = Localization.Format("inv.detail", spec.DensityKgPerCubicMetre, spec.MilliCreditsPerCubicMetre / 1000f,
                 pack.AmountOf(selected) / unit, freight.Container(selected).Amount / unit) +
-                (need > 0 ? "\n" + Localization.Format("inv.detailNeed", (need + unit - 1) / unit) : string.Empty);
+                (need > 0 ? "\n" + UiKit.WarnTag + Localization.Format("inv.detailNeed", (need + unit - 1) / unit) + UiKit.EndTag : string.Empty);
         }
 
         private static int Rank(EarthFreight freight, MaterialId material)
@@ -475,6 +533,47 @@ namespace PlanetHarvest.UI
         private void Show(Card view, bool shown)
         {
             view.Rect.gameObject.SetActive(shown);
+        }
+
+        /// <summary>Card of the thing in hand: dark teal with the light strip, like an active tab.</summary>
+        private static void SetCardActive(Card view, bool active)
+        {
+            view.Frame.color = active ? UiKit.TileActive : UiKit.DeepTile;
+            view.Light.gameObject.SetActive(active);
+        }
+
+        /// <summary>Level pips of a card, as wide as the count allows; 0 hides them.</summary>
+        private static void SetCardPips(Card view, int count, int reached)
+        {
+            count = Mathf.Min(count, view.Pips.Length);
+            if (count != view.PipCount)
+            {
+                view.PipCount = count;
+                float width = Mathf.Min(26, (CardW - 130 - 4 * (count - 1)) / Mathf.Max(1, count));
+                for (int i = 0; i < view.Pips.Length; i++)
+                {
+                    view.Pips[i].gameObject.SetActive(i < count);
+                    view.Pips[i].rectTransform.anchoredPosition = new Vector2(CardText + i * (width + 4), -CardPipY);
+                    view.Pips[i].rectTransform.sizeDelta = new Vector2(width, 10);
+                }
+            }
+            ScreenKit.SetPips(view.Pips, reached);
+        }
+
+        /// <summary>The value line shows a price: coin in front of it.</summary>
+        private static void SetPrice(Card view, bool price)
+        {
+            view.Coin.gameObject.SetActive(price);
+            float x = price ? CardText + 22 : CardText;
+            view.Line2.rectTransform.anchoredPosition = new Vector2(x, -84);
+            view.Line2.rectTransform.sizeDelta = new Vector2(CardW - 14 - x, 22);
+        }
+
+        /// <summary>Symbol and colour of the status line: ochre with a lock says why something cannot be used yet.</summary>
+        private static void SetStatus(Card view, Icon icon, Color32 tone)
+        {
+            view.StatusIcon.sprite = IconKit.Get(icon, tone);
+            view.Status.color = tone;
         }
 
         private Button cardsPage, buildPanel;
@@ -509,22 +608,23 @@ namespace PlanetHarvest.UI
                 var spec = MiningTools.Spec(tool);
                 bool owned = tools.Owns(tool), active = tools.Active == tool;
                 view.Icon.sprite = GameIcons.Tool(tool);
-                view.Icon.color = owned ? Color.white : new Color(1, 1, 1, .45f);
+                view.Icon.color = owned ? Color.white : (Color)UiKit.Steel;
                 view.Name.text = spec.Name;
                 view.Line1.text = spec.Description;
-                // Every tool has its own stage (Plan 3.3): stage, then its values (size, reach, hardness).
-                view.Line2.text = owned ? Localization.Format("tool.stageShort", tools.Level(tool)) + "  ·  " +
-                        BankToolCards.Summary(tool, tools.Level(tool))
-                    : Localization.Format("bank.price", spec.Price);
-                foreach (var pip in view.Pips) pip.gameObject.SetActive(false);
+                // Every tool has its own stage (Plan 3.3): its values (size, reach, hardness), the stage as pips below.
+                view.Line2.text = owned ? BankToolCards.Summary(tool, tools.Level(tool)) : Localization.Format("bank.price", spec.Price);
+                SetPrice(view, !owned);
+                SetCardPips(view, owned ? MiningTools.MaxStage : 0, owned ? tools.Level(tool) : 0);
+                bool sold = owned || MiningTools.Unlocked(tool, freight);
                 view.Status.text = active ? Localization.Text("bank.equipped") : owned ? Localization.Text("bank.owned")
-                    : MiningTools.Unlocked(tool, freight) ? Localization.Text("inv.buyAtBank") : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
-                view.Status.color = active ? (Color)UiKit.Cyan : owned ? (Color)UiKit.Mint : UiKit.Muted;
+                    : sold ? Localization.Text("inv.buyAtBank") : Localization.Format("bank.lockedAfter", spec.RequiredContracts);
+                SetStatus(view, sold ? owned ? Icon.StateTick : Icon.StateRing : Icon.Lock,
+                    active ? UiKit.Cyan : owned ? UiKit.Mint : sold ? UiKit.Muted : UiKit.Selection);
                 view.Action.gameObject.SetActive(owned);
                 view.Action.interactable = owned && !active;
                 view.ActionLabel.text = Localization.Text(active ? "bank.equipped" : "bank.equip");
                 ScreenKit.SetActive(view.Action, view.ActionLabel, active);
-                ScreenKit.Rim(view.Frame, active ? UiKit.Cyan : new Color32(255, 255, 255, 30), active ? 4 : 2);
+                SetCardActive(view, active);
                 view.OnAction = () => mining.EquipTool(tool);
             }
         }
@@ -551,12 +651,12 @@ namespace PlanetHarvest.UI
                 view.Line1.text = upgrades.IsMaxed(axis) ? Localization.Format("inv.upgradeMax", now)
                     : Localization.Format("inv.upgradeNext", now, Describe(axis, upgrades.Catalog.Step(axis, level + 1).Value));
                 view.Line2.text = upgrades.IsMaxed(axis) ? string.Empty : Localization.Format("bank.price", upgrades.NextPrice(axis));
-                for (int p = 0; p < view.Pips.Length; p++) view.Pips[p].gameObject.SetActive(p < max);
-                ScreenKit.SetPips(view.Pips, level);
+                SetPrice(view, !upgrades.IsMaxed(axis));
+                SetCardPips(view, max, level);
                 view.Status.text = Localization.Format("inv.level", level, max);
-                view.Status.color = UiKit.Mint;
+                SetStatus(view, upgrades.IsMaxed(axis) ? Icon.StateTick : Icon.ActUpgrade, UiKit.Mint);
                 view.Action.gameObject.SetActive(false);
-                ScreenKit.Rim(view.Frame, new Color32(255, 255, 255, 30));
+                SetCardActive(view, false);
             }
         }
 
@@ -576,9 +676,9 @@ namespace PlanetHarvest.UI
                 var view = cardViews[i];
                 Show(view, i < 4);
                 if (i >= 4) continue;
-                foreach (var pip in view.Pips) pip.gameObject.SetActive(false);
-                view.Icon.color = Color.white;
-                ScreenKit.Rim(view.Frame, new Color32(255, 255, 255, 30));
+                SetCardPips(view, 0, 0);
+                SetPrice(view, true);
+                SetCardActive(view, false);
                 bool unlocked;
                 bool buildable;
                 BuildChoice choice = BuildChoice.None;
@@ -643,8 +743,8 @@ namespace PlanetHarvest.UI
                         break;
                     }
                 }
-                view.Status.color = unlocked ? (Color)UiKit.Mint : UiKit.Muted;
-                view.Icon.color = unlocked || buildable ? Color.white : new Color(1, 1, 1, .45f);
+                SetStatus(view, unlocked ? Icon.StateTick : Icon.Lock, unlocked ? UiKit.Mint : UiKit.Selection);
+                view.Icon.color = unlocked || buildable ? Color.white : (Color)UiKit.Steel;
                 view.Action.gameObject.SetActive(choice != BuildChoice.None);
                 view.Action.interactable = buildable && onPlanet && mining.Riding == null;
                 view.ActionLabel.text = Localization.Text("inv.bpBuild");

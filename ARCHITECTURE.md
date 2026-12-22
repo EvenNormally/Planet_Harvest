@@ -262,15 +262,33 @@ exportiert, Unity backt die Achsumrechnung (`bakeAxisConversion`).
 
 ## UI
 
-`UiKit` + `UI/UiLayout`: Textrollen (Wrap, Auto-Size-Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen` (Panels
-passen bei jeder UI-Skalierung), `HudScaler` (HUD mindestens 1080×600 Layoutpixel), `SafeArea`, Tasten-Chips, Kontrast-
-Hilfen. Meldungen laufen über `EarthMining.Notify` in den `Toaster` (eigener Bereich). Alle sichtbaren Texte kommen aus
-`Localization` (Schlüssel) bzw. `Localization.Data` (Datentexte, Deutsch als Autorensprache).
-Vollbildmenüs im Stil von `Docs/Art/Referenzen/Referenz_Inventar.png` bauen auf `ScreenKit` auf (Panel mit Cyan-Rand,
-aktive Pille cyan, Fortschritt orange, Pips): `InventoryScreen` (vier Reiter, Raster, Detailkarte, `InventoryPreview` mit
-eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu` (Terminal), `BankMenu`. HUD-Bausteine: `OreList`
-(freigeschaltete Rohstoffe, ab 7 zweispaltig), `HotbarView` (HUD und Inventar). Icons kommen aus `IconLibrary`
-(`Editor/IconBaker` rendert sie aus den Blender-Modellen), Rückfall `IconKit`.
+Gestaltung „Feldgerät“ (#328–#347). Baukasten: `UiKit` (Palette, Platte mit abgeschrägten Ecken über `Round`, Raster,
+`Label`, `Box`), `ScreenKit` (Wanne, `Veil` für Vollbildmenüs, `Dock` für das angedockte Gerätefenster, Kachelknopf `Pill`
+mit Leuchtleiste über `SetActive`, Pips), `UiShape` + `UiGauges` (Ring, Segment-, Stapelbalken, Säule mit Marken,
+Flussstriche, Verlaufslinie, Lampe, Tastenkappe; Mesh nur bei Wertänderung), `UiMotion` (Einblenden, `Glide`, `Pulse`,
+`CountUp`; `UiMotion.Reduced` aus der Einstellung „Bewegung reduzieren“). `UI/UiLayout`: Textrollen (Wrap, Auto-Size-
+Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen`, `HudScaler` (HUD mindestens 1080×600 Layoutpixel),
+`SafeArea`, Kontrast-Hilfen. Absolute Anker, keine Layoutgruppen (#29). Alle sichtbaren Texte kommen aus `Localization`
+(Schlüssel; die Texte des Neuaufbaus stehen in `LocalizationField`) bzw. `Localization.Data` (Datentexte).
+
+**HUD** (`EarthHud` setzt zusammen und füllt alle 0,08 s; Teile in `HudParts`): `ContractStrip` (Auftrag), Tippplatte
+„Nächster Schritt“, Kompass, `StatusChips`, `HotbarView` (kleine Felder), `PackBar` (Rucksack gestapelt nach Material),
+`AimCard` (Blickkarte am Visier), `ActionList` (Tastenliste), `OreList` (Fundzeile), Fahrzeugkarte, `Toaster`.
+`HudCoveragePlayTests` hält die Fläche bei höchstens 9 % in Ruhe.
+
+**Was man jetzt tun kann:** `ActionGuide` (rein) baut aus einem `GuideContext` die Liste `GuideAction`; `Resolve` holt die
+Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
+zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
+
+**Gerätefenster:** `BuildingScreen` (schmal 440×600 oder breit 880×600, rechts angedockt) mit Übersichtsspalte und den
+`DevicePart`-Teilen (je 416×404). **Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit
+eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu`, `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen`.
+Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Blender-Modellen); `IconKit` zeichnet Rückfall-,
+Aktions-, Zustands- und Maussymbole aus Code.
+
+**Schilder in der Welt** (Container, Trichterfilter, Ports am Space Elevator, Verbindungs- und Logistikanzeige) bekommen
+ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel` (`Create`, `Dress`, `Write`, `Accent`; in
+`Billboard.cs`). Die Stationsschilder (`Station/SpaceStationHub.RefreshSigns`) folgen Sprache und Eingabegerät.
 
 ## Großabbau, Dynamit, Unterwelt und Finale (Stand 01.12.2026)
 

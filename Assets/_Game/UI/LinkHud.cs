@@ -12,10 +12,17 @@ namespace PlanetHarvest.UI
     public static class LinkHud
     {
         public const string ApplyAction = "Build/Confirm", BackAction = "Build/Cancel";
-        private const string Ok = "#7CFFA0", Refused = "#FF8A80", Amber = "#FFB74D", Muted = "#A9B7BD";
+        private const string Ok = "#78E8B0", Refused = "#FF7A68", Amber = "#F0BA42", Muted = "#C4CCDE";
         private static readonly StringBuilder text = new StringBuilder(256);
 
-        public static string Compose(EarthMining mining)
+        /// <summary>The controls with the keys really bound, as a key line for <see cref="ActionGuide.Parse(string, System.Collections.Generic.List{GuideRow})"/>.</summary>
+        public static string KeyLine() => Localization.Format("link.hint", InputHints.Chip(ApplyAction), InputHints.Chip(BackAction));
+
+        /// <summary>Body and keys in one text.</summary>
+        public static string Compose(EarthMining mining) => Body(mining) + "\n<size=85%>" + UiText.Keys(KeyLine()) + "</size>";
+
+        /// <summary>The chosen chain, the aimed object with what the confirm key does, and the linked sources. No keys.</summary>
+        public static string Body(EarthMining mining)
         {
             text.Clear();
             text.Append(Localization.Text("link.title")).Append("  ·  ");
@@ -58,8 +65,6 @@ namespace PlanetHarvest.UI
                 }
             }
             if (line != null && mining.LinkFeeds && beams) AppendSources(mining, line);
-            string keys = UiText.Keys(Localization.Format("link.hint", InputHints.Chip(ApplyAction), InputHints.Chip(BackAction)));
-            text.Append("\n<size=85%>").Append(keys).Append("</size>");
             return text.ToString();
         }
 

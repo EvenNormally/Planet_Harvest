@@ -781,7 +781,6 @@ namespace PlanetHarvest.UI
             ["vehicle.maw"] = ("Schlund r {0} m", "Maw r {0} m"),
             ["leviathan.swallowed"] = ("Leviathan: {0} m³ in den Orbit", "Leviathan: {0} m³ to orbit"),
             ["bank.page"] = ("Seite {0} / {1}", "Page {0} / {1}"),
-            ["hint.alienTool"] = ("[LMB] {0} ({1})", "[LMB] {0} ({1})"),
             // --- Dynamit ---
             ["hotbar.consumable0"] = ("Dynamit", "Dynamite"),
             ["hotbar.count"] = ("×{0}", "×{0}"),

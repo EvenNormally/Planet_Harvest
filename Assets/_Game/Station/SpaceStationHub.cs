@@ -33,7 +33,8 @@ namespace PlanetHarvest.Station
         private Vector3 axisA, axisB, normal;
         private Material finish;
         private Transform ring, harvester;
-        private TextMeshPro board, bankScreen;
+        private TextMeshPro board, bankScreen, scrapballSign, sorterSign;
+        private int signLanguage = -1, signKeys = -1;
         private Animator[] crew = new Animator[0];
         private int cheeredContracts = -1;
         private bool returning;
@@ -157,15 +158,27 @@ namespace PlanetHarvest.Station
             Hologram.Initialize(planet.Data);
             board = Text("Statusanzeige", new Vector3(0, 3.25f, 0), .85f, new Vector2(3.4f, 1.2f));
             bankScreen = Text("Bankanzeige", new Vector3(0, 2.1f, 5.5f), 1.25f, new Vector2(2.6f, 1.2f));
-            bankScreen.text = "<b>UPGRADE-BANK</b>\nE · Werkzeuge, Upgrades,\nFahrzeuge und Maschinen";
             SpawnCrew(models);
             SpawnHarvester(models);
-            Arcade("Minispiel:Schrottball", ScrapballLocal, "SCHROTTBALL\nE · Schwerelos werfen", new Color(.98f, .6f, .16f));
-            Arcade("Minispiel:Frachtsortierer", CargoSorterLocal, "FRACHTAMT 7-B\nE · Formulare stempeln", new Color(.38f, .84f, .68f));
+            scrapballSign = Arcade("Minispiel:Schrottball", ScrapballLocal, new Color(.98f, .6f, .16f));
+            sorterSign = Arcade("Minispiel:Frachtsortierer", CargoSorterLocal, new Color(.38f, .84f, .68f));
+            RefreshSigns();
+        }
+
+        /// <summary>Signs of the bank and the arcade machines: written again when the language or the key changed.</summary>
+        private void RefreshSigns()
+        {
+            if (signLanguage == UI.Localization.Revision && signKeys == UI.InputHints.Revision) return;
+            signLanguage = UI.Localization.Revision;
+            signKeys = UI.InputHints.Revision;
+            string key = UI.InputHints.Key("Player/Interact");
+            if (bankScreen) bankScreen.text = UI.Localization.Format("station.bankSign", key);
+            if (scrapballSign) scrapballSign.text = UI.Localization.Format("station.scrapballSign", key);
+            if (sorterSign) sorterSign.text = UI.Localization.Format("station.sorterSign", key);
         }
 
         /// <summary>A simple cabinet with a sign; its forward points to the deck centre.</summary>
-        private void Arcade(string name, Vector3 local, string label, Color colour)
+        private TextMeshPro Arcade(string name, Vector3 local, Color colour)
         {
             var root = new GameObject(name).transform;
             root.SetParent(transform, false);
@@ -185,7 +198,7 @@ namespace PlanetHarvest.Station
             sign.fontSize = 1.4f;
             sign.alignment = TextAlignmentOptions.Center;
             sign.color = new Color(.85f, 1f, .95f);
-            sign.text = label;
+            return sign;
         }
 
         /// <summary>The arcade machine within reach of a station-local position: 1 scrapball, 2 cargo sorter, 0 none.</summary>
@@ -311,6 +324,7 @@ namespace PlanetHarvest.Station
         private void RefreshBoard()
         {
             nextBoard = Time.unscaledTime + .5f;
+            RefreshSigns();
             if (!board) return;
             var progress = PlanetProgress.Measure(planet.Data.InitialCount, freight, 0);
             var contract = freight.Contracts.Current;

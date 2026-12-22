@@ -87,8 +87,13 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Space Elevator:** `SpaceElevatorRig` liest alle Maße, Plätze (`SE_Slot_XX`), Ports (`SE_Port_XX`) und Beine aus dem
   importierten Blender-Modell; nicht hart codieren. Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`)
   zu Ports, **keine Förderbänder** (Designentscheidung).
-- **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts` (Deutsch ist Autorensprache, dazu Englisch).
-  Layout über `UiKit`/`UiLayout`; Vollbildmenüs über `ScreenKit` im Stil von `Docs/Art/Referenzen/Referenz_Inventar.png`.
+- **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts`/`LocalizationField` (Deutsch ist
+  Autorensprache, dazu Englisch). Gestaltung „Feldgerät“ (ENTSCHEIDUNGEN #328–#347): Farben nur als Rollen aus `UiKit`,
+  Platten über `UiKit.Round`, Anzeigen über `UiGauges`/`UiShape`, Bewegung über `UiMotion`; absolute Anker, keine
+  Layoutgruppen. Tasten in Hinweisen immer über `InputHints`, nie fest im Text. Was man gerade tun kann, liefert die reine
+  Klasse `UI/ActionGuide` (Tastenliste, Blickkarte). Das HUD (`EarthHud` + `HudParts`) darf in Ruhe höchstens 9 % des
+  Bildes bedecken (`HudCoveragePlayTests`). Geräte öffnen das angedockte `BuildingScreen`; ihre Teile (`DevicePart`) sind
+  416×404 groß. Schilder in der Welt bekommen ihre Platte über `UI/WorldLabel`.
 - **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Technikkonturen, Punktraster, abgenutztes Metall,
   Schatten, Licht, Farben) stehen in `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an.
   Linien bekommen nur das Gelände (Pass `PHTerrainMask` in `EarthTerrain.shader`) und die Technik (Pass `PHInkMask`, nur in

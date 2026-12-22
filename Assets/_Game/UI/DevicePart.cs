@@ -44,6 +44,12 @@ namespace PlanetHarvest.UI
             if (root.gameObject.activeSelf != visible) root.gameObject.SetActive(visible);
         }
 
+        /// <summary>The window puts the part into the column that is free (narrow: the only one, wide: the right one).</summary>
+        public void MoveTo(float x)
+        {
+            if (root.anchoredPosition.x != x) root.anchoredPosition = new Vector2(x, root.anchoredPosition.y);
+        }
+
         public void Refresh(in DeviceTarget shown)
         {
             target = shown;

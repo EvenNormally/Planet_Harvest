@@ -11,7 +11,12 @@ namespace PlanetHarvest.UI
         // Alien tools and vehicles
         Fork, Lash, Grapple, Splitter, Swarm, Singularity, Collector, Crawler, Leviathan,
         // States of the logistics mode (#301): read without the colour.
-        StateTick, StateTriangle, StateHourglass, StateCross, StateDrop, StateQuestion, StateRing
+        StateTick, StateTriangle, StateHourglass, StateCross, StateDrop, StateQuestion, StateRing,
+        // Action glyphs of the key list and the device window (flat, one colour): what a key does, read without the text.
+        ActOpen, ActLoad, ActUnload, ActMove, ActLink, ActUpgrade, ActPower, ActMount, ActRotate, ActScan, ActBuild, ActMine,
+        ActList, ActThrow, ActWalk, ActJump, ActFlow,
+        // Mouse glyphs: the pressed part is cut out of the body.
+        MouseLeft, MouseRight, MouseWheel
     }
 
     /// <summary>
@@ -53,7 +58,9 @@ namespace PlanetHarvest.UI
                 float px = 2f / Size;
                 float inside = Mathf.Clamp01(.5f - d / px);
                 float rim = Mathf.Clamp01(.5f - (d - .09f) / px);
-                Color c = Color.Lerp(Outline, body, inside);
+                bool glyph = IsGlyph(icon);
+                Color c = glyph ? body : Color.Lerp(Outline, body, inside);
+                if (glyph) rim = inside;
                 // Highlight: upper left part of the fill.
                 float shine = Mathf.Clamp01(.5f - (Shape(icon, p + new Vector2(.11f, -.11f)) + .13f) / px);
                 if (Highlight(icon)) c = Color.Lerp(c, light, shine * inside * .65f);
@@ -98,6 +105,7 @@ namespace PlanetHarvest.UI
             Icon.Swarm => new Color32(200, 255, 80, 255), Icon.Singularity => new Color32(124, 104, 196, 255),
             Icon.Collector => new Color32(90, 220, 255, 255), Icon.Crawler => new Color32(250, 120, 230, 255),
             Icon.Leviathan => new Color32(255, 130, 60, 255),
+            >= Icon.ActOpen => new Color32(244, 240, 226, 255),
             _ => new Color32(255, 230, 120, 255)
         };
 
@@ -136,6 +144,18 @@ namespace PlanetHarvest.UI
             return sign * Mathf.Sqrt(d);
         }
 
+        /// <summary>Open tray: the lower half of a box outline.</summary>
+        private static float Tray(Vector2 p) =>
+            Cut(Box(p, new Vector2(0, -.5f), new Vector2(.78f, .34f), .08f), Box(p, new Vector2(0, -.34f), new Vector2(.56f, .34f)));
+
+        private static float Chevron(Vector2 p, float y) =>
+            Union(Stroke(p, new Vector2(-.56f, y - .12f), new Vector2(0, y + .4f), .12f), Stroke(p, new Vector2(0, y + .4f), new Vector2(.56f, y - .12f), .12f));
+
+        private static float MouseBody(Vector2 p) => Box(p, new Vector2(0, 0), new Vector2(.56f, .84f), .5f);
+
+        /// <summary>Glyphs (action and mouse symbols) are drawn in one colour without the dark comic outline.</summary>
+        public static bool IsGlyph(Icon icon) => icon >= Icon.ActOpen;
+
         private static float Shape(Icon icon, Vector2 p)
         {
             switch (icon)
@@ -160,6 +180,104 @@ namespace PlanetHarvest.UI
                 }
                 case Icon.StateRing:
                     return Cut(Circle(p, Vector2.zero, .7f), Circle(p, Vector2.zero, .4f));
+                case Icon.ActOpen:
+                {
+                    // Arrow into an open frame.
+                    float frame = Cut(Box(p, new Vector2(.2f, 0), new Vector2(.6f, .7f), .1f), Union(Box(p, new Vector2(.2f, 0), new Vector2(.36f, .46f), .04f),
+                        Box(p, new Vector2(-.5f, 0), new Vector2(.3f, .3f))));
+                    float arrow = Union(Box(p, new Vector2(-.42f, 0), new Vector2(.42f, .11f)),
+                        Polygon(p, new Vector2(.34f, 0), new Vector2(-.04f, .36f), new Vector2(-.04f, -.36f)));
+                    return Union(frame, arrow);
+                }
+                case Icon.ActLoad:
+                    // Arrow down into a tray.
+                    return Union(Tray(p), Union(Box(p, new Vector2(0, .46f), new Vector2(.12f, .34f)),
+                        Polygon(p, new Vector2(0, -.2f), new Vector2(.4f, .22f), new Vector2(-.4f, .22f))));
+                case Icon.ActUnload:
+                    // Arrow up out of a tray.
+                    return Union(Tray(p), Union(Box(p, new Vector2(0, .2f), new Vector2(.12f, .34f)),
+                        Polygon(p, new Vector2(0, .86f), new Vector2(.4f, .44f), new Vector2(-.4f, .44f))));
+                case Icon.ActMove:
+                {
+                    // Four arrows from the centre.
+                    float d = Union(Box(p, Vector2.zero, new Vector2(.56f, .1f)), Box(p, Vector2.zero, new Vector2(.1f, .56f)));
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var q = Rotate(p, i * 90);
+                        d = Union(d, Polygon(q, new Vector2(.88f, 0), new Vector2(.5f, .3f), new Vector2(.5f, -.3f)));
+                    }
+                    return d;
+                }
+                case Icon.ActLink:
+                {
+                    // Two chain links.
+                    var q = Rotate(p, 40);
+                    float a = Cut(Box(q, new Vector2(-.34f, 0), new Vector2(.5f, .32f), .3f), Box(q, new Vector2(-.34f, 0), new Vector2(.28f, .1f), .1f));
+                    float b = Cut(Box(q, new Vector2(.34f, 0), new Vector2(.5f, .32f), .3f), Box(q, new Vector2(.34f, 0), new Vector2(.28f, .1f), .1f));
+                    return Union(a, b);
+                }
+                case Icon.ActUpgrade:
+                    // Two chevrons pointing up.
+                    return Union(Chevron(p, .2f), Chevron(p, -.36f));
+                case Icon.ActPower:
+                    return Union(Cut(Cut(Circle(p, new Vector2(0, -.08f), .7f), Circle(p, new Vector2(0, -.08f), .46f)), Box(p, new Vector2(0, .6f), new Vector2(.28f, .4f))),
+                        Box(p, new Vector2(0, .4f), new Vector2(.11f, .42f), .08f));
+                case Icon.ActMount:
+                {
+                    // Steering wheel.
+                    float rim = Cut(Circle(p, Vector2.zero, .8f), Circle(p, Vector2.zero, .58f));
+                    float spokes = Union(Box(p, new Vector2(0, .02f), new Vector2(.62f, .1f)), Box(p, new Vector2(0, -.34f), new Vector2(.1f, .3f)));
+                    return Union(Union(rim, spokes), Circle(p, Vector2.zero, .2f));
+                }
+                case Icon.ActRotate:
+                {
+                    // Open ring with an arrow head.
+                    float arc = Cut(Cut(Circle(p, Vector2.zero, .72f), Circle(p, Vector2.zero, .48f)), Box(p, new Vector2(.5f, .5f), new Vector2(.5f, .5f)));
+                    return Union(arc, Polygon(p, new Vector2(.6f, -.06f), new Vector2(.28f, .46f), new Vector2(.94f, .46f)));
+                }
+                case Icon.ActScan:
+                {
+                    // Point with two wave fronts.
+                    var c = new Vector2(-.52f, -.52f);
+                    float waves = Mathf.Min(Mathf.Abs(Circle(p, c, .62f)) - .09f, Mathf.Abs(Circle(p, c, 1.08f)) - .09f);
+                    waves = Mathf.Max(waves, .12f - Mathf.Min(p.x - c.x, p.y - c.y));
+                    return Union(Circle(p, c, .24f), waves);
+                }
+                case Icon.ActBuild:
+                {
+                    // Hammer.
+                    var q = Rotate(p, 45);
+                    return Union(Box(q, new Vector2(0, -.2f), new Vector2(.1f, .68f), .06f), Box(q, new Vector2(0, .56f), new Vector2(.5f, .22f), .08f));
+                }
+                case Icon.ActMine:
+                {
+                    // Pick: curved head on a handle.
+                    var q = Rotate(p, 45);
+                    float head = Cut(Cut(Circle(q, new Vector2(0, -.3f), 1f), Circle(q, new Vector2(0, -.46f), .96f)), Box(q, new Vector2(0, -.7f), new Vector2(1.2f, .86f)));
+                    return Union(head, Box(q, new Vector2(0, -.2f), new Vector2(.1f, .72f), .06f));
+                }
+                case Icon.ActList:
+                    return Union(Union(Box(p, new Vector2(0, .5f), new Vector2(.7f, .11f), .08f), Box(p, Vector2.zero, new Vector2(.7f, .11f), .08f)),
+                        Box(p, new Vector2(0, -.5f), new Vector2(.7f, .11f), .08f));
+                case Icon.ActThrow:
+                    // Ball with a throw arc.
+                    return Union(Circle(p, new Vector2(.42f, .34f), .3f), Mathf.Max(Mathf.Abs(Circle(p, new Vector2(.1f, -.9f), 1.1f)) - .08f,
+                        Mathf.Max(p.x - .1f, -(p.y + .5f))));
+                case Icon.ActWalk:
+                    // Arrow forward.
+                    return Union(Box(p, new Vector2(-.2f, 0), new Vector2(.5f, .14f), .06f), Polygon(p, new Vector2(.84f, 0), new Vector2(.2f, .5f), new Vector2(.2f, -.5f)));
+                case Icon.ActJump:
+                    return Union(Box(p, new Vector2(0, -.3f), new Vector2(.14f, .42f), .06f), Polygon(p, new Vector2(0, .84f), new Vector2(.5f, .14f), new Vector2(-.5f, .14f)));
+                case Icon.ActFlow:
+                    // Three dashes: material on its way.
+                    return Union(Union(Box(p, new Vector2(-.6f, 0), new Vector2(.2f, .13f), .08f), Box(p, new Vector2(-.02f, 0), new Vector2(.2f, .13f), .08f)),
+                        Polygon(p, new Vector2(.88f, 0), new Vector2(.4f, .38f), new Vector2(.4f, -.38f)));
+                case Icon.MouseLeft:
+                    return Cut(MouseBody(p), Box(p, new Vector2(-.27f, .46f), new Vector2(.2f, .26f), .06f));
+                case Icon.MouseRight:
+                    return Cut(MouseBody(p), Box(p, new Vector2(.27f, .46f), new Vector2(.2f, .26f), .06f));
+                case Icon.MouseWheel:
+                    return Cut(MouseBody(p), Box(p, new Vector2(0, .44f), new Vector2(.09f, .22f), .08f));
                 case Icon.Credits:
                     // Coin: ring plus an upright bar.
                     return Union(Cut(Circle(p, Vector2.zero, .8f), Circle(p, Vector2.zero, .56f)), Box(p, Vector2.zero, new Vector2(.11f, .4f), .06f));

@@ -13,12 +13,12 @@ namespace PlanetHarvest.UI
     {
         /// <summary>Build-map actions of the two controls: remove the marked object, end the mode.</summary>
         public const string RemoveAction = "Build/Confirm", EndAction = "Build/Cancel";
-        private const string Red = "#FF8A80", Amber = "#FFB74D", Muted = "#A9B7BD";
 
-        public static string Compose(in DemolishTarget target)
+        /// <summary>Title, the marked object and what removing it gives back (or why it is locked). No keys.</summary>
+        public static string Body(in DemolishTarget target)
         {
             string body;
-            if (target.Kind == DemolishKind.None) body = $"<color={Muted}>{Localization.Text("demolish.none")}</color>";
+            if (target.Kind == DemolishKind.None) body = UiKit.MutedTag + Localization.Text("demolish.none") + UiKit.EndTag;
             else
             {
                 string name = Localization.Text(target.NameKey);
@@ -26,11 +26,11 @@ namespace PlanetHarvest.UI
                 {
                     string locked = target.LockArgument != null ? Localization.Format(target.LockReason, target.LockArgument)
                         : Localization.Text(target.LockReason);
-                    body = $"{name}  ·  <color={Amber}>{locked}</color>";
+                    body = name + "  ·  " + UiKit.WarnTag + locked + UiKit.EndTag;
                 }
                 else
                 {
-                    body = $"<color={Red}>{Localization.Format("demolish.refund", name, target.Refund)}</color>";
+                    body = UiKit.BadTag + Localization.Format("demolish.refund", name, target.Refund) + UiKit.EndTag;
                     if (target.Content > 0)
                         body += "  ·  " + Localization.Format(target.Destination == ContentDestination.Backpack ? "demolish.toPack" : "demolish.toCapsule",
                             (target.Content + HarvestInventory.CubicMetre - 1) / HarvestInventory.CubicMetre);
@@ -39,8 +39,13 @@ namespace PlanetHarvest.UI
                             : Localization.Text(target.NoteKey));
                 }
             }
-            string keys = UiText.Keys(Localization.Format("demolish.hint", InputHints.Chip(RemoveAction), InputHints.Chip(EndAction)));
-            return $"{Localization.Text("demolish.title")}  ·  {body}\n<size=85%>{keys}</size>";
+            return Localization.Text("demolish.title") + "  ·  " + body;
         }
+
+        /// <summary>The two controls with the keys really bound, as a key line for <see cref="ActionGuide.Parse(string, System.Collections.Generic.List{GuideRow})"/>.</summary>
+        public static string KeyLine() => Localization.Format("demolish.hint", InputHints.Chip(RemoveAction), InputHints.Chip(EndAction));
+
+        /// <summary>Body and keys in one text (two lines).</summary>
+        public static string Compose(in DemolishTarget target) => Body(target) + "\n<size=85%>" + UiText.Keys(KeyLine()) + "</size>";
     }
 }

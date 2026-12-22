@@ -9,17 +9,23 @@ namespace PlanetHarvest.UI
     /// Fixed message area below the compass: status messages (build results, teleports, scanner, crew) and
     /// celebrations queue up here, one at a time, and fade out. They never cover buttons or cards; the menus keep
     /// their own space free (bank, pause) because the area sits above every panel's top edge.
+    /// <para>A message is a small dark plate with a coloured edge: mint = done, ochre = notice, red = refused or failed.
+    /// The tone comes from the text itself (<see cref="ToneOf"/>), because messages arrive as finished sentences. Only a
+    /// celebration fills the plate with ochre.</para>
     /// </summary>
     public sealed class Toaster : MonoBehaviour
     {
         public const float Seconds = 2.6f, CelebrationSeconds = 3.5f;
         private readonly Queue<(string text, bool celebrate)> queue = new Queue<(string, bool)>();
         private RectTransform panel;
-        private Image background;
+        private Image background, edge;
         private TextMeshProUGUI label;
         private CanvasGroup group;
         private float until, shownAt;
         private string current;
+
+        /// <summary>Room the HUD needs beside the messages: contract strip (300) left, status chips (330) right, margins.</summary>
+        private const float SideRoom = 330 + 16 + 8;
 
         public string Current => panel && panel.gameObject.activeSelf ? current : null;
         public int Pending => queue.Count;
@@ -38,20 +44,28 @@ namespace PlanetHarvest.UI
             var area = (RectTransform)host.transform;
             area.SetParent(root, false);
             area.anchorMin = area.anchorMax = area.pivot = new Vector2(.5f, 1);
-            area.anchoredPosition = new Vector2(0, -58);
+            area.anchoredPosition = new Vector2(0, -46);
             area.sizeDelta = Vector2.zero; // only the toast panel itself takes space
-            host.panel = UiKit.Panel(area, "Meldung", new Vector2(420, 40), UiKit.Navy);
+            host.panel = UiKit.Panel(area, "Meldung", new Vector2(420, 32), UiKit.Navy);
             host.panel.anchorMin = host.panel.anchorMax = host.panel.pivot = new Vector2(.5f, 1);
             host.panel.anchoredPosition = Vector2.zero;
             host.background = host.panel.GetComponent<Image>();
-            UiKit.Round(host.background, 20);
+            UiKit.Round(host.background, 12);
+            // Coloured edge along the left side, clear of the cut corner on top; it grows with the plate.
+            host.edge = UiKit.Box(host.panel, 0, 0, 3, 0, UiKit.Selection);
+            host.edge.name = "Kante";
+            var strip = host.edge.rectTransform;
+            strip.anchorMin = Vector2.zero;
+            strip.anchorMax = Vector2.up;
+            strip.offsetMin = new Vector2(4, 5);
+            strip.offsetMax = new Vector2(7, -10);
             host.panel.gameObject.AddComponent<Punch>();
-            host.label = UiKit.Label(host.panel, font, 0, 0, 400, 40, 18, UiKit.Paper, TextRole.Hint, true, TextAlignmentOptions.Center);
+            host.label = UiKit.Label(host.panel, font, 0, 0, 400, 32, 15, UiKit.Paper, TextRole.Hint, true, TextAlignmentOptions.Center);
             var box = host.panel.gameObject.AddComponent<AutoBox>();
             box.Label = host.label;
             box.MinWidth = 220;
-            box.MaxWidth = 620;
-            box.MinHeight = 40;
+            box.MaxWidth = 560;
+            box.MinHeight = 32;
             // The toast fades itself; the kit's panel fader would fight over the alpha.
             Destroy(host.panel.GetComponent<UiFader>());
             host.group = host.panel.GetComponent<CanvasGroup>();
@@ -93,18 +107,70 @@ namespace PlanetHarvest.UI
             var (text, celebrate) = queue.Dequeue();
             current = text;
             label.text = UiText.Keys(text);
-            label.color = celebrate ? new Color32(30, 30, 70, 255) : UiKit.Paper;
+            label.color = celebrate ? UiKit.OnBright : UiKit.Paper;
             background.color = celebrate ? UiKit.Selection : UiKit.Navy;
+            edge.enabled = !celebrate;
+            if (!celebrate) edge.color = ToneOf(text);
             panel.gameObject.SetActive(true);
-            // Stay between the left column and the contract card (330 + 22 + margin on each side).
+            // Stay between the contract strip and the status chips, centred below the compass.
             var box = panel.GetComponent<AutoBox>();
-            float room = ((RectTransform)transform.parent).rect.width - 2 * 366;
+            float room = ((RectTransform)transform.parent).rect.width - 2 * SideRoom;
             box.MaxWidth = Mathf.Clamp(room, 260, 620);
             box.MinWidth = Mathf.Min(220, box.MaxWidth);
             box.Fit();
             if (celebrate) panel.GetComponent<Punch>().Play();
             shownAt = now;
             until = now + (celebrate ? CelebrationSeconds : Seconds);
+        }
+
+        // ------------------------------------------------------------------ tone
+
+        /// <summary>Messages that report something done; everything else that is no refusal is a notice.</summary>
+        private static readonly string[] DoneKeys =
+        {
+            "build.built", "ship.sent", "ship.contractSent", "hud.arrival", "msg.saved", "skill.bought", "tool.stageBought", "survey.found",
+            "teleporter.arrived", "teleport.arrivedField", "place.ok"
+        };
+        /// <summary>Refusals outside the placement rules ("place.*") and the "...Failed" messages.</summary>
+        private static readonly string[] RefusedKeys =
+        {
+            "teleport.blocked", "device.tooFar", "link.tooFar", "link.none", "demolish.none", "panel.nothingAimed", "panel.noUpgrade",
+            "panel.displayOnly", "unload.nothing", "ship.tooLittle", "ship.contractNothing", "dynamite.empty", "tool.overheat",
+            "tool.tooHardAll", "tool.notCharged", "heavy.full", "hint.packFull", "capsule.full", "beam.licenseNeeded", "module.limit",
+            "msg.dismountFirst"
+        };
+        private static readonly List<(string head, string tail, bool done)> tones = new List<(string, string, bool)>();
+        private static int toneLanguage = -1;
+
+        /// <summary>
+        /// Edge colour of a message: compares it with the fixed beginning and end of the known texts. The list is built
+        /// once per language; a text it does not know is a notice.
+        /// </summary>
+        private static Color32 ToneOf(string text)
+        {
+            if (toneLanguage != Localization.Revision)
+            {
+                toneLanguage = Localization.Revision;
+                tones.Clear();
+                foreach (string key in DoneKeys) AddTone(key, true);
+                foreach (string key in RefusedKeys) AddTone(key, false);
+                foreach (var entry in Localization.All)
+                    if ((entry.Key.StartsWith("place.", System.StringComparison.Ordinal) && entry.Key != "place.ok" && entry.Key != "place.sentToHost") ||
+                        entry.Key.EndsWith("Failed", System.StringComparison.Ordinal)) AddTone(entry.Key, false);
+            }
+            foreach (var (head, tail, done) in tones)
+                if (text.StartsWith(head, System.StringComparison.Ordinal) && text.EndsWith(tail, System.StringComparison.Ordinal))
+                    return done ? UiKit.Mint : UiKit.Pink;
+            return UiKit.Selection;
+        }
+
+        private static void AddTone(string key, bool done)
+        {
+            string text = Localization.Text(key);
+            int open = text.IndexOf('{'), close = text.LastIndexOf('}');
+            string head = open < 0 ? text : text.Substring(0, open), tail = close < 0 ? string.Empty : text.Substring(close + 1);
+            // Too little fixed text would match anything.
+            if (head.Length + tail.Length >= 5) tones.Add((head, tail, done));
         }
     }
 }

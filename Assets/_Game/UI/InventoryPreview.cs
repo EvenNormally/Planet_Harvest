@@ -52,14 +52,14 @@ namespace PlanetHarvest.UI
             }
             else FieldProps.Part(turntable, "Figur", PrimitiveType.Capsule, Vector3.zero, new Vector3(.8f, 1.1f, .8f), UiKit.Orange, finish);
             var plate = FieldProps.Part(turntable, "Sockel", PrimitiveType.Cylinder, Vector3.down * 1.14f, new Vector3(1.4f, .04f, 1.4f),
-                new Color(.2f, .55f, .75f), finish);
+                UiKit.Steel, finish);
             Destroy(plate.GetComponent<Collider>());
             lens = new GameObject("Vorschaukamera").AddComponent<Camera>();
             lens.transform.SetParent(transform, false);
             lens.transform.localPosition = new Vector3(0, .15f, 3.6f);
             lens.transform.localRotation = Quaternion.LookRotation(new Vector3(0, -.05f, -1));
             lens.clearFlags = CameraClearFlags.SolidColor;
-            lens.backgroundColor = new Color(0, 0, 0, 0);
+            lens.backgroundColor = Color.clear;
             lens.fieldOfView = 34;
             lens.nearClipPlane = .5f;
             lens.farClipPlane = 8;

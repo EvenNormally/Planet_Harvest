@@ -1,15 +1,37 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
-    /// <summary>Squash and stretch for buttons: grows on hover/selection, squashes while pressed, springs back.</summary>
+    /// <summary>
+    /// Motion rules of the UI (ENTSCHEIDUNGEN.md #329): short, without overshoot, the same everywhere. With
+    /// <see cref="Reduced"/> (setting "Bewegung reduzieren") only the fade-in stays; values jump to their target.
+    /// </summary>
+    public static class UiMotion
+    {
+        /// <summary>Fade-in time of panels and cards.</summary>
+        public const float FadeSeconds = .14f;
+        /// <summary>How fast bars, rings and numbers close in on their target (share of the rest per second).</summary>
+        public const float GlideRate = 9;
+        /// <summary>Set from the settings: no pulses, no gliding values, no moving dashes.</summary>
+        public static bool Reduced { get; set; }
+
+        /// <summary>Moves a shown value towards its target without overshoot; returns the target when motion is reduced.</summary>
+        public static float Approach(float shown, float target, float deltaTime)
+        {
+            if (Reduced || Mathf.Abs(target - shown) < .0015f) return target;
+            return Mathf.Lerp(shown, target, 1 - Mathf.Exp(-GlideRate * deltaTime));
+        }
+    }
+
+    /// <summary>Buttons answer the pointer: a little larger on hover or selection, a little flatter while pressed.</summary>
     public sealed class ButtonJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler,
         IPointerUpHandler, ISelectHandler, IDeselectHandler
     {
         private bool hover, pressed, selected;
-        private Vector3 velocity, current = Vector3.one;
+        private Vector3 current = Vector3.one;
 
         public void OnPointerEnter(PointerEventData _) => hover = true;
         public void OnPointerExit(PointerEventData _) { hover = false; pressed = false; }
@@ -22,32 +44,31 @@ namespace PlanetHarvest.UI
         {
             hover = pressed = selected = false;
             current = Vector3.one;
-            velocity = Vector3.zero;
             transform.localScale = Vector3.one;
         }
 
         private void Update()
         {
-            Vector3 target = pressed ? new Vector3(1.05f, .9f, 1) : hover || selected ? new Vector3(1.05f, 1.05f, 1) : Vector3.one;
-            // Critically under-damped spring: a little overshoot reads as "bouncy".
-            float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
-            velocity += (target - current) * (420 * dt);
-            velocity *= Mathf.Exp(-22 * dt);
-            current += velocity * dt;
+            Vector3 target = UiMotion.Reduced ? Vector3.one
+                : pressed ? new Vector3(.98f, .95f, 1) : hover || selected ? new Vector3(1.025f, 1.025f, 1) : Vector3.one;
+            if (current == target) return;
+            // Eases in without a bounce and settles exactly, so a resting button costs nothing.
+            current = Vector3.Lerp(current, target, 1 - Mathf.Exp(-26 * Mathf.Min(Time.unscaledDeltaTime, .05f)));
+            if ((current - target).sqrMagnitude < 1e-6f) current = target;
             transform.localScale = current;
         }
     }
 
-    /// <summary>Soft fade and pop when a panel appears (uses a CanvasGroup on the same object).</summary>
+    /// <summary>Soft fade when a panel appears (uses a CanvasGroup on the same object); it grows the last 1.5 % in.</summary>
     [RequireComponent(typeof(RectTransform))]
     public sealed class UiFader : MonoBehaviour
     {
-        public const float Seconds = .18f;
+        public const float Seconds = UiMotion.FadeSeconds;
         private CanvasGroup group;
         private FitToScreen fit;
         private float shown;
 
-        /// <summary>Current pop factor; multiplied with the screen fit (see <see cref="FitToScreen"/>).</summary>
+        /// <summary>Current size factor; multiplied with the screen fit (see <see cref="FitToScreen"/>). Never above 1.</summary>
         public float Pop { get; private set; } = 1;
 
         private void OnEnable()
@@ -70,12 +91,12 @@ namespace PlanetHarvest.UI
         {
             float eased = 1 - (1 - shown) * (1 - shown);
             group.alpha = eased;
-            Pop = 1 + .06f * Mathf.Sin(eased * Mathf.PI) - .04f * (1 - eased);
+            Pop = UiMotion.Reduced ? 1 : 1 - .015f * (1 - eased);
             transform.localScale = Vector3.one * (fit ? fit.Fitted(Pop) : Pop);
         }
     }
 
-    /// <summary>A number that counts up (or down) to its target and pops when it grows.</summary>
+    /// <summary>A number that counts up (or down) to its target and lifts briefly when it grows.</summary>
     public sealed class CountUp : MonoBehaviour
     {
         private TextMeshProUGUI label;
@@ -87,11 +108,13 @@ namespace PlanetHarvest.UI
         public void Set(long value, string pattern)
         {
             if (!label) label = GetComponent<TextMeshProUGUI>();
+            bool changed = pattern != format;
             format = pattern;
-            if (!started) { shown = value; started = true; }
-            if (value > target && started) punch = 1;
+            if (!started || UiMotion.Reduced) { shown = value; started = true; changed = true; }
+            else if (value > target) punch = 1;
+            if (value != (long)target) changed = true;
             target = value;
-            Write();
+            if (changed) Write();
         }
 
         private void Update()
@@ -103,14 +126,15 @@ namespace PlanetHarvest.UI
                 shown = target > shown ? System.Math.Min(target, shown + step) : System.Math.Max(target, shown - step);
                 Write();
             }
-            punch = Mathf.Max(0, punch - Time.unscaledDeltaTime * 2.5f);
-            transform.localScale = Vector3.one * (1 + .18f * Mathf.Sin(punch * Mathf.PI));
+            if (punch <= 0) return;
+            punch = Mathf.Max(0, punch - Time.unscaledDeltaTime * 3f);
+            transform.localScale = Vector3.one * (1 + .07f * Mathf.Sin(punch * Mathf.PI));
         }
 
         private void Write() => label.text = string.Format(format, (long)System.Math.Round(shown));
     }
 
-    /// <summary>One-shot pop (scale punch) for panels such as the contract card on completion.</summary>
+    /// <summary>One-shot lift for a panel that has news (contract done, quota jump): grows 4 % and settles, no wobble.</summary>
     public sealed class Punch : MonoBehaviour
     {
         private float amount;
@@ -122,8 +146,47 @@ namespace PlanetHarvest.UI
         {
             if (amount <= 0) return;
             amount = Mathf.Max(0, amount - Time.unscaledDeltaTime * 2.8f);
-            float wave = Mathf.Sin((1 - amount) * Mathf.PI * 3) * amount;
-            transform.localScale = new Vector3(1 + .08f * wave, 1 - .05f * wave, 1);
+            float lift = UiMotion.Reduced ? 0 : Mathf.Sin(amount * Mathf.PI) * .04f;
+            transform.localScale = new Vector3(1 + lift, 1 + lift, 1);
+        }
+    }
+
+    /// <summary>Slow breathing of a lamp or frame that asks for attention (fault, new step). Off when motion is reduced.</summary>
+    public sealed class Pulse : MonoBehaviour
+    {
+        public Graphic Target;
+        /// <summary>Lowest alpha of the breath; the highest is the graphic's own.</summary>
+        public float Low = .35f;
+        public float Seconds = 1.1f;
+        private float full = 1;
+        private bool running;
+
+        public bool Running => running;
+
+        /// <summary>Starts or stops the breath; stopping restores the full alpha.</summary>
+        public void Run(bool on)
+        {
+            if (!Target) Target = GetComponent<Graphic>();
+            if (on == running || !Target) return;
+            running = on;
+            if (on) full = Target.color.a > 0 ? Target.color.a : 1;
+            else SetAlpha(full);
+        }
+
+        private void Update()
+        {
+            if (!running || !Target) return;
+            if (UiMotion.Reduced) { SetAlpha(full); return; }
+            float wave = .5f + .5f * Mathf.Cos(Time.unscaledTime * Mathf.PI * 2 / Seconds);
+            SetAlpha(Mathf.Lerp(Low * full, full, wave));
+        }
+
+        private void SetAlpha(float alpha)
+        {
+            var color = Target.color;
+            if (Mathf.Approximately(color.a, alpha)) return;
+            color.a = alpha;
+            Target.color = color;
         }
     }
 }

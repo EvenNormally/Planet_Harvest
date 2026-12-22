@@ -249,7 +249,7 @@ namespace PlanetHarvest.UI
         public static string Status(in SheetStatus status) => Localization.Format(status.Key, status.A, status.B, status.C);
 
         public static Color32 Tone(SheetTone tone) => tone == SheetTone.Good ? UiKit.Mint : tone == SheetTone.Idle ? UiKit.Muted
-            : tone == SheetTone.Warning ? UiKit.Selection : new Color32(255, 138, 128, 255);
+            : tone == SheetTone.Warning ? UiKit.Selection : UiKit.Pink;
 
         private static string Hex(SheetTone tone) => ColorUtility.ToHtmlStringRGB(Tone(tone));
 

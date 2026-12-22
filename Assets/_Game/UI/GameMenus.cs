@@ -24,10 +24,13 @@ namespace PlanetHarvest.UI
         public TitleScreen Title { get; private set; }
         private readonly System.Collections.Generic.List<(TextMeshProUGUI label, string key)> captions =
             new System.Collections.Generic.List<(TextMeshProUGUI, string)>();
-        private int language = -1;
+        private int language = -1, hints = -1;
+        private readonly RectTransform[] keyCaps = new RectTransform[3];
+        private readonly TextMeshProUGUI[] keyedLabels = new TextMeshProUGUI[3];
         private Button pauseFirst;
         private TMP_InputField address;
         private TextMeshProUGUI crewStatus, crewButton, crewHeading, crewHint;
+        private Image crewLamp;
         private float nextCrewRefresh;
 
         /// <summary>True while the crew address field has the keyboard (keys must not close the menu).</summary>
@@ -48,20 +51,22 @@ namespace PlanetHarvest.UI
             }
         }
 
+        private const float CardWidth = 460, Side = 30, Inner = CardWidth - 2 * Side, FirstTile = 58, TileStep = 44, TileHeight = 38;
+
         private RectTransform BuildPause(RectTransform screen)
         {
-            var veil = Fullscreen(screen, "Pause", new Color32(20, 16, 52, 150));
-            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(460, 640), UiKit.Navy);
-            UiKit.Round(card.GetComponent<Image>(), 32);
+            var veil = Fullscreen(screen, "Pause", FrameKit.Fade(UiKit.InkLine, 150));
+            var card = UiKit.Panel(veil, "Pausekarte", new Vector2(CardWidth, 572), UiKit.Deep);
             card.gameObject.AddComponent<FitToScreen>();
-            pauseTitle = UiKit.Label(card, font, 0, 20, 460, 44, 32, UiKit.Paper, TextRole.Title, true, TextAlignmentOptions.Center);
-            pauseFirst = MenuButton(card, 76, "pause.resume", () => mining.CloseMenu(), 360);
-            MenuButton(card, 126, "pause.save", () => { mining.Crew.Save(); pauseStatus.text = mining.Crew.LastFailed || mining.Crew.IsGuest ? mining.Crew.Status : Localization.Text("msg.saved"); }, 360);
-            MenuButton(card, 176, "pause.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 360);
-            MenuButton(card, 226, "pause.settings", () => mining.OpenMenu(FieldMenu.Settings), 360);
-            MenuButton(card, 276, "pause.title2", LeaveToTitle, 360);
-            MenuButton(card, 326, "pause.quit", Application.Quit, 360);
-            pauseStatus = UiKit.Label(card, font, 30, 378, 400, 40, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
+            UiKit.Raster(card);
+            pauseTitle = UiKit.Label(card, font, Side, 14, Inner, 36, 26, UiKit.Paper, TextRole.Title, true);
+            pauseFirst = MenuButton(card, 0, Icon.ActWalk, "pause.resume", () => mining.CloseMenu());
+            MenuButton(card, 1, Icon.ActLoad, "frame.save", () => { mining.Crew.Save(); pauseStatus.text = mining.Crew.LastFailed || mining.Crew.IsGuest ? mining.Crew.Status : Localization.Text("msg.saved"); }, 0);
+            MenuButton(card, 2, Icon.ActUnload, "frame.load", () => { mining.Crew.Load(); mining.CloseMenu(); }, 1);
+            MenuButton(card, 3, Icon.ActList, "settings.title", () => mining.OpenMenu(FieldMenu.Settings), 2);
+            MenuButton(card, 4, Icon.ActOpen, "pause.title2", LeaveToTitle);
+            MenuButton(card, 5, Icon.ActPower, "pause.quit", Application.Quit);
+            pauseStatus = UiKit.Label(card, font, Side, 324, Inner, 40, 13, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineLeft);
             BuildCrew(card);
             veil.gameObject.SetActive(false);
             return veil;
@@ -81,54 +86,70 @@ namespace PlanetHarvest.UI
         /// <summary>Crew section of the pause card: status, address, join, host/disconnect, save hint.</summary>
         private void BuildCrew(RectTransform card)
         {
-            var line = UiKit.Box(card, 30, 424, 400, 2, new Color32(255, 255, 255, 60));
-            line.name = "Trenner";
-            crewHeading = UiKit.Label(card, font, 30, 432, 400, 26, 16, UiKit.Mint, TextRole.Heading, true);
-            crewStatus = UiKit.Label(card, font, 30, 460, 400, 22, 13, UiKit.Paper, TextRole.Value);
-            var field = UiKit.Box(card, 30, 488, 214, 40, UiKit.Slate);
+            UiGauges.Seam(card, Side, 370, Inner).name = "Trenner";
+            crewHeading = UiKit.Label(card, font, Side, 378, Inner, 22, 14, UiKit.Cyan, TextRole.Heading, true);
+            crewHeading.characterSpacing = 2;
+            crewLamp = UiGauges.Lamp(card, "Crewlampe", Side, 407);
+            crewStatus = UiKit.Label(card, font, Side + 20, 402, Inner - 20, 22, 13, UiKit.Paper, TextRole.Value);
+            var field = UiKit.Box(card, Side, 430, 214, 38, ScreenKit.Well);
             field.name = "Adresse";
-            UiKit.Round(field, 20);
+            UiKit.Round(field, 19);
             field.raycastTarget = true;
             address = field.gameObject.AddComponent<TMP_InputField>();
-            var value = UiKit.Label(field.rectTransform, font, 14, 0, 190, 40, 16, UiKit.Paper, TextRole.Value);
+            var value = UiKit.Label(field.rectTransform, font, 14, 0, 190, 38, 16, UiKit.Paper, TextRole.Value);
             address.textViewport = field.rectTransform;
             address.textComponent = value;
             address.lineType = TMP_InputField.LineType.SingleLine;
             address.characterValidation = TMP_InputField.CharacterValidation.None;
             address.characterLimit = 45;
             address.text = "127.0.0.1";
-            var (join, joinLabel) = UiKit.Button(card, font, 254, 488, 176, 40, () => mining.Crew.Join(address.text));
+            var (_, joinLabel) = FrameKit.Tile(card, Side + 224, 430, 176, 38, 15, Icon.ActLink, () => mining.Crew.Join(address.text));
             captions.Add((joinLabel, "inv.join"));
             joinLabel.text = Localization.Text("inv.join");
-            var (host, hostLabel) = UiKit.Button(card, font, 30, 538, 400, 40, () =>
+            (_, crewButton) = FrameKit.Tile(card, Side, 474, Inner, 38, 15, Icon.ActScan, () =>
             {
                 if (mining.Crew.Hosting || mining.Crew.IsGuest) mining.Crew.StopSession();
                 else mining.Crew.Host();
             });
-            crewButton = hostLabel;
-            crewHint = UiKit.Label(card, font, 30, 588, 400, 36, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.Center);
+            crewHint = UiKit.Label(card, font, Side, 520, Inner, 34, 12, UiKit.Muted, TextRole.Hint, false, TextAlignmentOptions.MidlineLeft);
         }
 
-        /// <summary>Menu button whose caption is a localization key (re-translated when the language changes).</summary>
-        private Button MenuButton(RectTransform card, float y, string key, UnityEngine.Events.UnityAction action, float width = 360)
+        /// <summary>
+        /// Menu tile whose caption is a localization key (re-translated when the language changes);
+        /// <paramref name="keyed"/> is the index of its key cap (save, load, settings), -1 without a key.
+        /// </summary>
+        private Button MenuButton(RectTransform card, int row, Icon icon, string key, UnityEngine.Events.UnityAction action, int keyed = -1)
         {
-            float x = (card.sizeDelta.x - width) / 2;
-            var (button, label) = UiKit.Button(card, font, x, y, width, 42, action);
-            UiKit.Round((Image)button.targetGraphic, 21);
-            // Tint colours replace (not multiply) a white image: navy at rest, lighter blue on focus.
-            ((Image)button.targetGraphic).color = Color.white;
-            var colors = button.colors;
-            colors.normalColor = UiKit.NavyLight;
-            colors.highlightedColor = new Color32(88, 104, 180, 255);
-            colors.selectedColor = new Color32(88, 104, 180, 255);
-            colors.pressedColor = UiKit.Selection;
-            colors.colorMultiplier = 1;
-            button.colors = colors;
-            UiText.Apply(label, TextRole.Value, 19);
+            var (button, label) = FrameKit.Tile(card, Side, FirstTile + row * TileStep, Inner, TileHeight, 17, icon, action);
             captions.Add((label, key));
             label.text = Localization.Text(key);
+            if (keyed < 0) return button;
+            keyCaps[keyed] = UiGauges.KeyCap((RectTransform)button.transform, "Tastenkappe", Inner - 34, 9);
+            keyedLabels[keyed] = label;
             return button;
         }
+
+        /// <summary>Key names on the tiles and in the footer: the keys of the device used last (a gamepad has none for save and load).</summary>
+        private void ShowKeys()
+        {
+            if (hints == InputHints.Revision) return;
+            hints = InputHints.Revision;
+            bool pad = InputHints.Scheme == InputScheme.Gamepad;
+            for (int i = 0; i < keyCaps.Length; i++)
+            {
+                string key = i == 0 ? SaveKey : i == 1 ? LoadKey : InputHints.Raw(GuideKey.Settings);
+                bool shown = !pad && key != InputHints.Unbound;
+                keyCaps[i].gameObject.SetActive(shown);
+                float cap = shown ? UiGauges.SetKeyCap(keyCaps[i], key) + 12 : 0;
+                keyCaps[i].anchoredPosition = new Vector2(Inner - cap, -9);
+                var caption = keyedLabels[i].rectTransform;
+                caption.sizeDelta = new Vector2(Inner - FrameKit.TextLeft - 12 - cap, caption.sizeDelta.y);
+            }
+            crewHint.text = UiText.Keys(Localization.Format("frame.pauseHint", InputHints.Raw(GuideKey.Pause)));
+        }
+
+        /// <summary>Read directly by ExpeditionCrew, not through an input action.</summary>
+        private const string SaveKey = "F5", LoadKey = "F9";
 
         private static RectTransform Fullscreen(RectTransform screen, string name, Color32 color)
         {
@@ -150,12 +171,13 @@ namespace PlanetHarvest.UI
             foreach (var (label, key) in captions) label.text = Localization.Text(key);
             pauseTitle.text = Localization.Text("pause.title");
             crewHeading.text = Localization.Text("pause.crewTitle");
-            crewHint.text = UiText.Keys(Localization.Text("inv.saveHint"));
+            hints = -1;
         }
 
         private void LateUpdate()
         {
             Translate();
+            if (pause.gameObject.activeSelf) ShowKeys();
             if (mining && mining.Menu == FieldMenu.Pause && Time.unscaledTime >= nextCrewRefresh && mining.Crew)
             {
                 nextCrewRefresh = Time.unscaledTime + .2f;
@@ -163,7 +185,9 @@ namespace PlanetHarvest.UI
                     ? Localization.Format("inv.crewLine", mining.Crew.Status, mining.Crew.CrewNames(),
                         mining.Crew.PartnerLoad / HarvestInventory.CubicMetre)
                     : mining.Crew.Status;
-                crewButton.text = Localization.Text(mining.Crew.Hosting || mining.Crew.IsGuest ? "inv.disconnect" : "inv.host");
+                bool linked = mining.Crew.Hosting || mining.Crew.IsGuest;
+                UiGauges.SetLamp(crewLamp, mining.Crew.Paired ? UiKit.Mint : linked ? UiKit.Selection : UiKit.Steel, false);
+                crewButton.text = Localization.Text(linked ? "inv.disconnect" : "inv.host");
             }
             if (!mining || mining.Menu == shown) return;
             shown = mining.Menu;
@@ -171,9 +195,63 @@ namespace PlanetHarvest.UI
             if (shown == FieldMenu.Pause)
             {
                 leaveUnsaved = false;
+                ShowKeys();
                 pauseStatus.text = Localization.Text(mining.Crew != null && mining.Crew.Paired ? "pause.crew" : "pause.solo");
                 EventSystem.current?.SetSelectedGameObject(pauseFirst.gameObject);
             }
+        }
+    }
+
+    /// <summary>
+    /// Pieces shared by the frame menus (pause, settings, title, ending, lobby), assembled from the "Feldgerät" kit:
+    /// a menu tile with a symbol whose light strip follows the keyboard, pad and mouse selection.
+    /// </summary>
+    internal static class FrameKit
+    {
+        /// <summary>Left end of the caption behind the symbol.</summary>
+        public const float TextLeft = 42;
+
+        public static (Button button, TextMeshProUGUI label) Tile(RectTransform parent, float x, float y, float w, float h, float size, Icon icon,
+            UnityEngine.Events.UnityAction action)
+        {
+            var (button, label) = ScreenKit.Pill(parent, x, y, w, h, size, action);
+            UiKit.Picture((RectTransform)button.transform, "Symbol", IconKit.Get(icon, UiKit.Paper), 14, (h - 18) / 2, 18, 18);
+            label.rectTransform.anchoredPosition = new Vector2(TextLeft, -1);
+            label.rectTransform.sizeDelta = new Vector2(w - TextLeft - 12, h - 2);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            button.gameObject.AddComponent<FocusLight>().Label = label;
+            return (button, label);
+        }
+
+        /// <summary>A kit colour with another alpha (veils, fades).</summary>
+        public static Color32 Fade(Color32 colour, byte alpha)
+        {
+            colour.a = alpha;
+            return colour;
+        }
+    }
+
+    /// <summary>Light strip of a tile while it is the selected control. Changes something only on select and deselect.</summary>
+    internal sealed class FocusLight : MonoBehaviour, ISelectHandler, IDeselectHandler
+    {
+        public TextMeshProUGUI Label;
+        private Button button;
+
+        public void OnSelect(BaseEventData _) => Show(true);
+        public void OnDeselect(BaseEventData _) => Show(false);
+        private void OnDisable() => Show(false);
+
+        /// <summary>A control that was still selected when its menu closed gets no new select event.</summary>
+        private void OnEnable()
+        {
+            var events = EventSystem.current;
+            if (events && events.currentSelectedGameObject == gameObject) Show(true);
+        }
+
+        private void Show(bool on)
+        {
+            if (!button) button = GetComponent<Button>();
+            if (button && Label) ScreenKit.SetActive(button, Label, on);
         }
     }
 }

@@ -20,7 +20,7 @@ Konzeptbild, kein Gameplay-Beleg.
 | Himmel | Tiefes Indigo oben, Lavendel-Rosa am Horizont, lila Wolken, großer gestreifter Planet, Mond | `EarthSky.shader` |
 | Gelände | Saftiges Grün in großen weichen Facetten, Krater in Terrakotta-Ringen | Glatte Dichte-Normalen, Ringe nach Radius im Terrain-Shader |
 | Formensprache | Große, weiche, leicht kantige Formen; überzeichnete, spielzeughafte Maschinen | Blender-Modelle mit wenigen, dicken Teilen und Fasen |
-| UI | Abgerundete dunkle Chips mit farbigem Icon oben links, Kompass oben Mitte, Hotbar unten Mitte, Balken unten links | HUD-Umbau in `EarthHud` |
+| UI | „Feldgerät“ (#328): dunkle Gusseisen-Platten mit abgeschrägten Ecken und Tuschekontur wie die Anzeigen an den Maschinen; Auftrag oben links, Kompass oben Mitte, Statuschips oben rechts, Hotbar mit Rucksackbalken unten Mitte, Tastenliste unten rechts | `UI/UiKit`, `UI/EarthHud`, `UI/HudParts` |
 
 ## Palette (sRGB)
 
@@ -35,7 +35,7 @@ Konzeptbild, kein Gameplay-Beleg.
 | Maschinen | Beige `#E8D2A6`, Petrol `#1F9C9C`, Gelb `#FFC93D`, Graphit `#2B2F45` | Gehäuse, Akzente, Warnstreifen |
 | Industrietechnik „abgenutztes Metall“ (#275–#277, ersetzt „Stahlflut“) | Stahl `#757A80`, Gusseisen `#38383B`, Lackrest Petrol `#426B6B`, Warnlack Ocker `#B28C45`, Rost `#804021`; Betriebsleuchten behalten ihre Farbe | Überwiegend blankes und dunkles Metall; Lack nur als verblichene, an Kanten abgeplatzte Reste (Warnflächen, Gehäuse). Rost nur als Akzent in Poren, Ecken und kurzen Läufern. Raue und polierte Flächen wechseln. Gilt für Werkzeuge, Gebäude, Space Elevator, Maschinen, Roboter, Fahrzeuge und Logistik; umgesetzt im Shader (`FieldFinishWorn`), die Modellpaletten bleiben. Tuschelinien `#1A1221` an der Technik. |
 | Himmel | Zenit `#3D33A8`, Horizont `#DBA8F0` | Skybox |
-| UI | Panel `#1C2140` (≈90 % deckend), Text `#F6F4DE`, Akzent Mint `#80E5BE`, Gelb `#FFD23F` | HUD |
+| UI | Platte `#1C202D` (92 % deckend), Fenster `#141620` (96 %), Wanne `#111418`, Text `#F4F0E2`, Nebentext `#C4CCDE`, Leuchtleiste Cyan `#46E2F4`, Hauptaktion und Warnung Ocker `#F0BA42`, Fortschritt Orange `#FF982C`, in Ordnung Mint `#78E8B0`, Störung Rot `#FF7A68`, Tuschelinie `#1A1221` | `UI/UiKit` |
 
 ## Regeln
 
@@ -49,7 +49,7 @@ Konzeptbild, kein Gameplay-Beleg.
    Das Referenzbild zeigt Bänder; diese werden bewusst nicht übernommen.
 7. **Shader:** Gelände `Planet Harvest/Earth Terrain`, alle Modelle `Planet Harvest/Field Finish`; beide nutzen
    denselben Lichtkern und werfen/empfangen Schatten.
-8. **UI:** Abgerundete Flächen, eine Akzentfarbe je Information, Zahlen fett, nie mehr als drei Ecken belegt.
+8. **UI:** Platten mit abgeschrägten Ecken statt Pillen, keine weißen Ränder oder Schlagschatten. Cyan heißt aktiv, Ocker Hauptaktion oder Warnung, Orange Fortschritt. Zahlen fett; was sich als Ring, Balken oder Symbol zeigen lässt, steht nicht als Textzeile. Das HUD bedeckt in Ruhe höchstens 9 % des Bildes und belegt drei Ecken plus die Mitte unten. Bewegung ohne Überschwingen.
 
 ## Alien-Tech (ab 02.12.2026)
 

@@ -124,6 +124,36 @@ namespace PlanetHarvest.Editor
             Debug.Log($"IconBaker: {written.Count} fehlende Bauplan-Bilder nach {Folder} gebacken.");
         }
 
+        /// <summary>File prefix of the vehicle pictures (workshop cards).</summary>
+        public const string VehiclePrefix = "Vehicle_";
+        private const float VehicleYaw = 145;
+
+        /// <summary>Bakes one picture per vehicle from its model (Vehicle_&lt;Kind&gt;.png) and stores them in the IconLibrary.</summary>
+        [MenuItem("Planet Harvest/Fahrzeug-Bilder backen")]
+        public static void BakeVehicleIcons()
+        {
+            var models = LoadModels();
+            var jobs = new List<Job>();
+            int count = Vehicles.VehicleBay.Count;
+            for (int i = 0; i < count; i++)
+                jobs.Add(PrefabJob(VehiclePrefix + (Vehicles.VehicleKind)i, models.Prefab(Vehicles.VehicleBay.Spec((Vehicles.VehicleKind)i).Model), models, VehicleYaw));
+            var written = Render(jobs);
+            AssetDatabase.Refresh();
+            foreach (var path in written.Values) ImportAsSprite(path);
+            var sprites = new Sprite[count];
+            for (int i = 0; i < count; i++)
+            {
+                string name = VehiclePrefix + (Vehicles.VehicleKind)i;
+                sprites[i] = Load(written, name);
+                if (!sprites[i]) sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>($"{Folder}/{name}.png");
+                if (!sprites[i]) Debug.LogWarning($"IconBaker: kein Fahrzeugbild für {(Vehicles.VehicleKind)i}.");
+            }
+            var library = LoadOrCreateLibrary();
+            library.AssignVehicles(sprites);
+            Store(models, library);
+            Debug.Log($"IconBaker: {written.Count} Fahrzeug-Bilder nach {Folder} gebacken.");
+        }
+
         /// <summary>Every id the build panel shows a picture for, in panel order (catalogue, licence, construction kit).</summary>
         public static List<string> BuildIds()
         {

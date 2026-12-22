@@ -581,6 +581,8 @@ namespace PlanetHarvest.Mining
         public bool ToolOverheated => charge.Locked(Time.time);
         /// <summary>A phase tunnel waits for its confirming click.</summary>
         public bool PlanArmed => trigger.Armed;
+        /// <summary>A charge, a sweep or a planned tunnel is running and the cancel key would drop it (HUD key list).</summary>
+        public bool ToolBusy => trigger.Holding || trigger.Armed;
         /// <summary>Localization key of the active tool's R choice, or null.</summary>
         public string ToolOptionKey => Equipment
             ? HandToolCatalog.OptionKey(Equipment.Tools.Active, Equipment.Tools.Level(Equipment.Tools.Active), (int)Profile) : null;
@@ -849,7 +851,8 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        private bool ScannerUnlocked => Progression.ResidueScanner.Available(Elevator.Freight, MinedFraction);
+        /// <summary>The residue scanner is on the hotbar (HUD key list: the scan key only shows once it does something).</summary>
+        public bool ScannerUnlocked => Progression.ResidueScanner.Available(Elevator.Freight, MinedFraction);
 
         /// <summary>Rebuilds the fixed hotbar now (after a load or join; every frame does it anyway).</summary>
         internal void ComposeHotbar()

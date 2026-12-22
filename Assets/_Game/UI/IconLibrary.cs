@@ -23,6 +23,8 @@ namespace PlanetHarvest.UI
         [Tooltip("Einträge des Bauplans (Gebäudekatalog, Lizenz, Bausatz): Kennung je Bild, parallel zu buildSprites.")]
         [SerializeField] private string[] buildIds = Array.Empty<string>();
         [SerializeField] private Sprite[] buildSprites = Array.Empty<Sprite>();
+        [Tooltip("Indiziert mit VehicleKind (Planet Harvest/Fahrzeug-Bilder backen).")]
+        [SerializeField] private Sprite[] vehicles = Array.Empty<Sprite>();
 
         public Sprite Material(MaterialId material) => (int)material < materials.Length ? materials[(int)material] : null;
         public Sprite Tool(MiningTool tool) => (int)tool < tools.Length ? tools[(int)tool] : null;
@@ -31,6 +33,9 @@ namespace PlanetHarvest.UI
         public Sprite Mast => mast;
         public Sprite Robot => robot;
         public Sprite Pump => pump;
+
+        /// <summary>Baked three-quarter view of a vehicle (workshop cards), or null when none was baked.</summary>
+        public Sprite Vehicle(Vehicles.VehicleKind kind) => vehicles != null && (uint)kind < (uint)vehicles.Length ? vehicles[(int)kind] : null;
 
         /// <summary>Baked picture of a build plan entry (catalogue id, "beam", construction part id), or null. No allocation.</summary>
         public Sprite Build(string id)
@@ -67,6 +72,9 @@ namespace PlanetHarvest.UI
             buildIds = ids;
             buildSprites = sprites;
         }
+
+        /// <summary>Editor: assigns the baked vehicle pictures (IconBaker), indexed by VehicleKind.</summary>
+        public void AssignVehicles(Sprite[] sprites) => vehicles = sprites ?? Array.Empty<Sprite>();
 #endif
     }
 
@@ -96,6 +104,9 @@ namespace PlanetHarvest.UI
         }
 
         public static Sprite Scanner => Library && Library.Scanner ? Library.Scanner : IconKit.Get(Icon.Radius);
+
+        /// <summary>Picture of a vehicle from its model, or null: the caller falls back to its flat symbol.</summary>
+        public static Sprite Vehicle(Vehicles.VehicleKind kind) => Library ? Library.Vehicle(kind) : null;
 
         public static Sprite Building(BuildChoice choice, bool hopperBuilt)
         {

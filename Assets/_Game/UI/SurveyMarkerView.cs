@@ -22,12 +22,15 @@ namespace PlanetHarvest.UI
         public const string WorldName = "Vermessungsmarke", LabelName = "Vermessungsziel", CompassName = "Kompassziel";
         /// <summary>Height and width of the light column (metres) and the margin of the compass marker to the strip end (pixels).</summary>
         public const float ColumnHeight = 60, ColumnWidth = .7f, CompassMargin = 12;
+        /// <summary>Top of the marker below the strip's top: the diamond (12 px) is centred on the strip's line at 24.</summary>
+        private const float MarkerY = 18;
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private EarthMining mining;
         private RectTransform root, compass, label, marker;
         private TextMeshProUGUI labelText, markerText;
+        private EarthHud hud;
         private Image markerDot;
         private Transform column;
         private Renderer columnRenderer;
@@ -52,6 +55,7 @@ namespace PlanetHarvest.UI
         public void Initialize(EarthMining owner, RectTransform hudRoot, RectTransform compassStrip, float compassHalfWidth)
         {
             mining = owner;
+            hud = GetComponent<EarthHud>();
             root = hudRoot;
             compass = compassStrip;
             halfWidth = compassHalfWidth;
@@ -59,7 +63,8 @@ namespace PlanetHarvest.UI
 
             labelText = UiKit.Label(root, UiKit.Font, 0, 0, 320, 26, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
             labelText.name = LabelName;
-            labelText.raycastTarget = false;
+            // Straight over the world: dark outline instead of a plate.
+            UiText.Readable(labelText);
             label = labelText.rectTransform;
             label.anchorMin = label.anchorMax = label.pivot = new Vector2(.5f, .5f);
             label.gameObject.SetActive(false);
@@ -69,21 +74,29 @@ namespace PlanetHarvest.UI
             marker.anchorMin = marker.anchorMax = new Vector2(0, 1);
             marker.pivot = new Vector2(.5f, 1);
             marker.sizeDelta = new Vector2(12, 12);
-            var dot = (RectTransform)new GameObject("Marke", typeof(RectTransform)).transform;
-            dot.SetParent(marker, false);
-            dot.anchorMin = dot.anchorMax = dot.pivot = new Vector2(.5f, .5f);
-            dot.sizeDelta = new Vector2(10, 10);
-            dot.localRotation = Quaternion.Euler(0, 0, 45);
-            markerDot = dot.gameObject.AddComponent<Image>();
-            markerDot.raycastTarget = false;
+            // Diamond on the compass line, with an ink edge so every material colour reads on the sky.
+            Diamond("Fassung", 14).color = UiKit.InkLine;
+            markerDot = Diamond("Marke", 9);
             markerText = UiKit.Label(marker, UiKit.Font, 0, 0, 220, 20, 13, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.Center);
             markerText.name = "Text";
-            markerText.raycastTarget = false;
+            UiText.Readable(markerText);
             var textRect = markerText.rectTransform;
             textRect.anchorMin = textRect.anchorMax = new Vector2(.5f, 0);
             textRect.pivot = new Vector2(.5f, 1);
             textRect.anchoredPosition = new Vector2(0, -2);
             marker.gameObject.SetActive(false);
+        }
+
+        private Image Diamond(string name, float size)
+        {
+            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rect.SetParent(marker, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+            rect.sizeDelta = new Vector2(size, size);
+            rect.localRotation = Quaternion.Euler(0, 0, 45);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.raycastTarget = false;
+            return image;
         }
 
         private void EnsureColumn()
@@ -187,9 +200,12 @@ namespace PlanetHarvest.UI
                 CompassBearing = bearing;
                 CompassClamped = clamped;
                 side = clamped ? (offset < 0 ? -1 : 1) : 0;
-                marker.anchoredPosition = new Vector2(halfWidth + offset, -30);
+                marker.anchoredPosition = new Vector2(halfWidth + offset, -MarkerY);
             }
             if (marker.gameObject.activeSelf != compassShown) marker.gameObject.SetActive(compassShown);
+            // The message area starts right below the strip: the distance steps back while a message is up.
+            bool free = !hud || !hud.Toasts || hud.Toasts.Current == null;
+            if (markerText.enabled != free) markerText.enabled = free;
 
             if (texts || side != shownSide)
             {

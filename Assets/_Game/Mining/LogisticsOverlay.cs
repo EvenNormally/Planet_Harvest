@@ -18,7 +18,7 @@ namespace PlanetHarvest.Mining
         private sealed class Mark
         {
             public RectTransform Root;
-            public Image Symbol;
+            public Image Symbol, Strip;
             public TextMeshProUGUI Label;
             public int Signature;
         }
@@ -143,7 +143,7 @@ namespace PlanetHarvest.Mining
             if (signature == mark.Signature) return;
             mark.Signature = signature;
             mark.Symbol.sprite = IconKit.State(state);
-            mark.Label.color = Color.Lerp(LogisticsStats.Colour(state), Color.white, .55f);
+            mark.Strip.color = LogisticsStats.Colour(state);
             mark.Label.text = Describe(mining, line, stats, index);
         }
 
@@ -156,19 +156,21 @@ namespace PlanetHarvest.Mining
             root.sizeDelta = new Vector2(460, 110);
             root.localScale = Vector3.one * CanvasScale;
             root.gameObject.AddComponent<Billboard>();
-            var plate = UiKit.Box(root, 0, 0, 460, 110, new Color32(14, 20, 44, 190));
+            // Same look as the other signs in the world (WorldLabel): dark plate, light text, strip in the state colour.
+            var plate = UiKit.Box(root, 0, 0, 460, 110, UiKit.Navy);
             plate.name = "Tafel";
             UiKit.Round(plate, 26);
-            plate.raycastTarget = false;
-            var symbol = UiKit.Box(root, 12, 19, 72, 72, Color.white);
+            var strip = UiKit.Box(root, 14, 98, 424, 6, UiKit.Steel);
+            strip.name = "Zustandskante";
+            var symbol = UiKit.Box(root, 12, 16, 72, 72, Color.white);
             symbol.name = "Zustandssymbol";
             symbol.preserveAspect = true;
             symbol.raycastTarget = false;
-            var label = UiKit.Label(root, UiKit.Font, 96, 6, 352, 98, 30, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineLeft);
+            var label = UiKit.Label(root, UiKit.Font, 96, 6, 352, 90, 30, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineLeft);
             label.name = "Beschriftung";
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            return new Mark { Root = root, Symbol = symbol, Label = label };
+            return new Mark { Root = root, Symbol = symbol, Strip = strip, Label = label };
         }
     }
 }
