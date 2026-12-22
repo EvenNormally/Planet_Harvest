@@ -511,7 +511,7 @@ namespace PlanetHarvest.UI
             detailName.text = spec.Name.ToUpperInvariant();
             long need = freight.NeededForContract(selected);
             detailText.text = Localization.Format("inv.detail", spec.DensityKgPerCubicMetre, spec.MilliCreditsPerCubicMetre / 1000f,
-                pack.AmountOf(selected) / unit, freight.Container(selected).Amount / unit) +
+                pack.AmountOf(selected) / unit, freight.StageLoad(selected) / unit) +
                 (need > 0 ? "\n" + UiKit.WarnTag + Localization.Format("inv.detailNeed", (need + unit - 1) / unit) + UiKit.EndTag : string.Empty);
         }
 

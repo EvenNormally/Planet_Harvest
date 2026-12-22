@@ -119,13 +119,7 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 Assert.IsFalse(System.IO.File.Exists(path));
                 var freight = miner.Elevator.Freight;
-                foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
-                {
-                    EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, type, volume);
-                    freight.Load(miner.Inventory, type);
-                    if (freight.Container(type).Amount > 0) freight.Ship(type);
-                    freight.Advance(EarthFreight.LegSeconds * 2);
-                }
+                CannonDriver.CompleteStage(miner);
                 Assert.AreEqual(1, freight.CompletedContracts);
                 float waited = 0;
                 while (!System.IO.File.Exists(path) && waited < 3)

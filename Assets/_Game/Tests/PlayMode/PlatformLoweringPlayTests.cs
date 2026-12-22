@@ -80,7 +80,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(elevator.OnHeart, $"still {elevator.DropToHeart:F2} m to go");
         }
 
-        private static IEnumerator WaitForSink(EarthMining miner, float minimumDrop, Rigidbody body, float deckHeight, float timeout = 30)
+        private static IEnumerator WaitForSink(EarthMining miner, float minimumDrop, Rigidbody body, float deckHeight, float timeout = 45)
         {
             var elevator = miner.Elevator;
             yield return Lower(elevator);
@@ -328,7 +328,7 @@ namespace PlanetHarvest.Tests
             body.linearVelocity = Vector3.zero;
             yield return Lower(elevator);
             bool sank = false, savedInWarning = false;
-            float stageEnd = Time.time + 30;
+            float stageEnd = Time.time + 45;
             while (Time.time < stageEnd)
             {
                 if (elevator.Platform == EarthElevator.PlatformState.Warning && !savedInWarning)
@@ -360,17 +360,23 @@ namespace PlanetHarvest.Tests
             yield return AssertAccess(miner, body, "stage 2");
             yield return BackOnDeck(miner, body);
 
-            // Everything still works: the cabin ships, containers take material, ports moved with the deck.
-            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 3);
-            Assert.AreEqual(3 * Unit, freight.Load(miner.Inventory, MaterialId.Stone));
-            Assert.IsTrue(freight.Ship(MaterialId.Stone));
-            Assert.AreEqual(MaterialId.Stone, freight.Flying, "The cabin leaves again");
+            // Everything still works: material arrives, the loader fills the barrel, the cannon fires, ports moved with the deck.
+            Assert.IsFalse(freight.Hold, "released after the sinking");
+            long arrived = CannonDriver.Arrived(freight, MaterialId.Stone);
+            CannonDriver.Sell(miner, MaterialId.Stone, 3);
+            Assert.AreEqual(arrived + 3 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone));
+            int completed = freight.CompletedContracts;
+            CannonDriver.Harvest(miner);
+            for (float end = Time.time + 2 * (EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds) + 3; Time.time < end && freight.CheckFire() != FireCheck.Ready;)
+                yield return null;
+            Assert.IsTrue(miner.RequestFire(), $"The cannon fires in the deep position ({freight.CheckFire()})");
+            for (float end = Time.time + EarthFreight.FlightSeconds + 1; Time.time < end && freight.ShotFlying;) yield return null;
+            Assert.AreEqual(completed + 1, freight.CompletedContracts);
             var port = rig.PortOf(1);
             Assert.AreEqual(rig.DeckHeight + 2.2f, elevator.transform.InverseTransformPoint(port.Root.position).y, .05f);
             Assert.Less(miner.Planet.Data.SolidCount, planetBefore);
 
             // Save in the deep position, change nothing, load: same depth, full material balance.
-            yield return new WaitForSeconds(EarthFreight.LegSeconds * 2 + .5f);
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
             {
@@ -434,7 +440,8 @@ namespace PlanetHarvest.Tests
                 elevator.PlatformRadius) || root.InverseTransformPoint(floor).y < rig.SlabBottom, "Test setup: parked under the slab");
 
             yield return Lower(elevator);
-            float deadline = Time.time + 30;
+            // The loader finishes its trip first (up to 13 s).
+            float deadline = Time.time + 45;
             bool sank = false;
             while (Time.time < deadline)
             {

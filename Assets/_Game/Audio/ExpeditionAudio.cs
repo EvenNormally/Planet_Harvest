@@ -8,13 +8,14 @@ namespace PlanetHarvest.Audio
     public sealed class ExpeditionAudio : MonoBehaviour
     {
         private AudioSource source;
-        private AudioClip drill, launch, arrival, siren, implosion;
+        private AudioClip drill, launch, arrival, siren, implosion, cannon, clunk;
         /// <summary>One cue per alien tool (index = tool - ResonanceFork): ringing fork, cracking lash, rising grapple,
         /// shimmering splitter, chittering swarm, the singularity's whistle.</summary>
         private readonly AudioClip[] alien = new AudioClip[6];
         private float nextSiren;
         private MaterialId lastFlight;
-        private bool returning;
+        private bool returning, shot;
+        private int arrivals = -1;
         private EarthMining miner;
         /// <summary>Pump sound: up to three 3D loops at the nearest working pumps.</summary>
         public const int PumpVoices = 3;
@@ -35,6 +36,8 @@ namespace PlanetHarvest.Audio
             launch = Tone("Liftstart", .54f, 82, 380, .08f);
             arrival = Tone("Orbitbestätigung", .26f, 475, 760, 0);
             siren = Tone("Plattformsirene", .6f, 540, 820, 0);
+            cannon = Tone("Kanonenschuss", 1.6f, 150, 28, .55f);
+            clunk = Tone("Kapsel im Rohr", .32f, 120, 60, .3f);
             alien[0] = Tone("Resonanzgabel", .5f, 880, 620, 0);
             alien[1] = Tone("Plasmapeitsche", .3f, 1400, 300, .35f);
             alien[2] = Tone("Gravitationsgreifer", .55f, 70, 190, .1f);
@@ -135,18 +138,31 @@ namespace PlanetHarvest.Audio
         {
             PumpSound();
             var freight = miner.Elevator.Freight;
+            // The loader arm starts with a container, drops it into the barrel; the shot; its arrival in orbit.
             if (freight.Flying != MaterialId.None && freight.Flying != lastFlight && !freight.Returning)
             {
                 source.pitch = 1;
-                source.PlayOneShot(launch, .29f);
+                source.PlayOneShot(launch, .2f);
             }
             if (freight.Returning && !returning)
+            {
+                source.pitch = 1;
+                source.PlayOneShot(clunk, .3f);
+            }
+            if (freight.ShotFlying && !shot)
+            {
+                source.pitch = 1;
+                source.PlayOneShot(cannon, .6f);
+            }
+            if (arrivals >= 0 && freight.Arrivals > arrivals)
             {
                 source.pitch = 1;
                 source.PlayOneShot(arrival, .2f);
             }
             lastFlight = freight.Flying;
             returning = freight.Returning;
+            shot = freight.ShotFlying;
+            arrivals = freight.Arrivals;
             // Siren while the platform warns and sinks.
             if (miner.Elevator.PlatformAlarm && Time.time >= nextSiren)
             {
@@ -181,6 +197,8 @@ namespace PlanetHarvest.Audio
             Destroy(launch);
             Destroy(arrival);
             Destroy(siren);
+            Destroy(cannon);
+            Destroy(clunk);
             Destroy(implosion);
             Destroy(pumpLoop);
             foreach (var clip in alien) Destroy(clip);

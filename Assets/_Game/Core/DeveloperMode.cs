@@ -362,15 +362,8 @@ namespace PlanetHarvest.Core
             if (!CanCheat) return false;
             var freight = miner.Elevator.Freight;
             if (completed < freight.CompletedContracts || completed > freight.Program.Contracts.Count) return false;
-            while (freight.CompletedContracts < completed)
-            {
-                var contract = freight.Contracts.Current;
-                foreach (var requirement in contract.Requirements)
-                {
-                    long missing = requirement.Volume - freight.Contracts.Progress(requirement.Material);
-                    if (missing > 0) freight.DeliverDirect(requirement.Material, missing);
-                }
-            }
+            // Fills what the stage misses, skips the loader and lets the shot arrive at once.
+            while (freight.CompletedContracts < completed && freight.ForceStage()) { }
             return Cheated(Localization.Format("dev.stage", freight.CompletedContracts, freight.Program.Contracts.Count));
         }
 
@@ -525,11 +518,7 @@ namespace PlanetHarvest.Core
             var freight = miner.Elevator.Freight;
             var contract = freight.Contracts.Current;
             if (contract == null) { Report(Localization.Text("hud.contractsDone")); return; }
-            foreach (var requirement in contract.Requirements)
-            {
-                long missing = requirement.Volume - freight.Contracts.Progress(requirement.Material);
-                if (missing > 0) freight.DeliverDirect(requirement.Material, missing);
-            }
+            freight.ForceStage();
             Tainted = true;
             Report(Localization.Format("dev.contractDone", contract.Title));
         }

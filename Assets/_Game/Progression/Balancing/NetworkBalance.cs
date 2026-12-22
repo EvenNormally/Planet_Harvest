@@ -6,7 +6,7 @@ namespace PlanetHarvest.Progression.Balancing
 {
     /// <summary>
     /// The logistics network's numbers of plan LOGISTIKNETZ chapter 11 as tables with their reasoning (ENTSCHEIDUNGEN.md #307):
-    /// stores, cargo dock, collection drone station, chains per port and how they relate to the lift. The rules
+    /// stores, cargo dock, collection drone station, chains per port and how they relate to the machines of the campaign. The rules
     /// (<see cref="BuildingCatalog"/>, <see cref="DockRules"/>, <see cref="CollectorRules"/>, <see cref="LogisticsTiers"/>) hold
     /// the values the game uses; NetworkBalanceTests keep both in step and measure the drone station against its model.
     /// Pure functions for EditMode tests and Docs/Balancing/LOGISTIK.md.
@@ -56,9 +56,6 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Chains per port by logistics tier (E3).</summary>
         public static readonly int[] PortLines = { 1, 1, 2, 2, 3, 4 };
 
-        /// <summary>Kabine of the lift per stage the network has to reach (plan 11.1, m³/min of stone).</summary>
-        public const double EndgameCabin = 30000;
-
         /// <summary>
         /// One round of a collection drone (s): out and back at <paramref name="metres"/> from the pad, climbing to cruise
         /// height and down at both ends, and docking at the box and at the pad.
@@ -86,8 +83,11 @@ namespace PlanetHarvest.Progression.Balancing
         public static double PortCeiling(int completedContracts) =>
             LogisticsTiers.LinesPerPort(completedContracts) * LogisticsBalance.ChainRate(LogisticsBalance.LicensedTier(completedContracts));
 
-        /// <summary>Ratio of the port ceiling to the stone cabin at a stage (1 = the network can fill the lift).</summary>
-        public static double PortShareOfCabin(int completedContracts) =>
-            PortCeiling(completedContracts) / Math.Max(1, LogisticsBalance.StoneCabinRate(completedContracts));
+        /// <summary>
+        /// Ratio of the port ceiling to the output of an act's large machines (<see cref="ActPlan.MachineCubicMetresPerMinute"/>);
+        /// 1 or more = one port alone carries everything they dig. Infinite for an act without machines.
+        /// </summary>
+        public static double PortShareOfMachines(int completedContracts, double machineCubicMetresPerMinute) =>
+            machineCubicMetresPerMinute > 0 ? PortCeiling(completedContracts) / machineCubicMetresPerMinute : double.PositiveInfinity;
     }
 }

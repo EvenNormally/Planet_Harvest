@@ -87,7 +87,7 @@ namespace PlanetHarvest.Tests
                         string key = FinaleCommentary.Key(i);
                         Assert.AreNotEqual(key, Localization.Text(key), key + " is missing");
                         string line = Localization.Format("finale.commentLine", Localization.Text(key), FinaleCommentary.MissingPercent(.994999));
-                        StringAssert.StartsWith("Elevator: ", line);
+                        StringAssert.StartsWith(language == GameLanguage.German ? "Kanone: " : "Cannon: ", line);
                         StringAssert.Contains(Localization.Text(key), line);
                         StringAssert.Contains(.0001.ToString("0.####"), line);
                     }

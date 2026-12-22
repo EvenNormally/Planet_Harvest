@@ -9,8 +9,9 @@ namespace PlanetHarvest.Core
     public enum BalancePool
     {
         Backpacks,
-        /// <summary>Containers at the elevator.</summary>
+        /// <summary>Stage containers on the deck of the cannon.</summary>
         Containers,
+        /// <summary>Container on the loader arm, containers in the barrel and the flying shot (name kept from the elevator cabin).</summary>
         Cabin,
         Orbit,
         /// <summary>Hoppers and packets of the beam network.</summary>

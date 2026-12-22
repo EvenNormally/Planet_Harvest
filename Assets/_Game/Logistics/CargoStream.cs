@@ -6,9 +6,9 @@ using UnityEngine;
 namespace PlanetHarvest.Logistics
 {
     /// <summary>
-    /// Visible material flow at the elevator: small material samples (Blender resource models) fly in a tractor-beam
-    /// arc from the intake hopper to their container and, at departure, from the container into the cabin. Driven
-    /// only by observed state changes (container fill, departing trip), so host and replicas show the same.
+    /// Visible material flow at the cannon: small material samples (Blender resource models) fly in a tractor-beam
+    /// arc from the intake hopper to the container of their stage or, when sold on the spot, to the buyer hatch. Driven
+    /// only by observed state changes (container fill, sale totals), so host and replicas show the same.
     /// Instances are pooled per material; nothing is allocated per frame.
     /// </summary>
     public sealed class CargoStream : MonoBehaviour
@@ -40,7 +40,7 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Sends <paramref name="count"/> samples from a world point to a moving target (container or cabin), one
+        /// Sends <paramref name="count"/> samples from a world point to a moving target (container or buyer hatch), one
         /// after another. <paramref name="up"/> is the local planet up for the arc.
         /// </summary>
         public void Send(MaterialId material, Vector3 from, Transform target, Vector3 targetOffset, Vector3 up, int count)

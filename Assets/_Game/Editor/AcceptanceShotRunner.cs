@@ -10,8 +10,8 @@ using UnityEngine;
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Editor play-mode helper for the acceptance images of the shipping/container/inventory order: material stream at
-    /// the hopper, shipping menu, cabin trip, container ring from above, four sides and the walkway, unlock stages,
+    /// Editor play-mode helper for the acceptance images of the cannon/loading bay/inventory order: material stream at
+    /// the hopper, loading screen, loader trip, shot, deck from above, four sides and the walkway, stage capsules,
     /// HUD early/late and every inventory tab in German and English at 1080p and 21:9, each next to the reference
     /// image. Changes the running game (unlocks, credits, backpack) – never run on a session you want to keep.
     /// Start in play mode: <c>AcceptanceShotRunner.Run()</c>.
@@ -45,7 +45,6 @@ namespace PlanetHarvest.Editor
                 UiScreenshotRunner.SetGameViewSize(1920, 1080);
                 mining.CloseMenu();
                 Freeze(true);
-                foreach (var spec in elevator.Freight.Program.Materials) elevator.Freight.SetAutoShip(spec.Id, false);
             });
             StreamShot(elevator, root, deck);
             Add(.2f, () => Freeze(false));
@@ -74,8 +73,8 @@ namespace PlanetHarvest.Editor
                 foreach (var spec in elevator.Freight.Program.Materials)
                     if (elevator.Freight.Unlocks.IsUnlocked(spec.Id)) mining.Inventory.TryAdd(spec.Id, 2 * unit);
                 Vector3 intake = elevator.IntakePoint;
-                // Behind and above the hopper, looking over it towards the first containers next to the bridge.
-                Vector3 slot = elevator.Slot(0).position;
+                // Behind and above the hopper, looking over it towards the loading bay.
+                Vector3 slot = elevator.Bay(0).position;
                 Vector3 mid = (intake + slot) * .5f;
                 Look(intake + (intake - slot).normalized * 6 + Up(intake) * 9, mid);
                 mining.UnloadAt(mining.Inventory);
@@ -98,16 +97,16 @@ namespace PlanetHarvest.Editor
                 mining.CloseMenu();
             });
 
-            // Unlock stages (start state of a new game: soil and stone).
+            // Stage capsules in the loading bay (start state of a new game: soil and stone), empty, half full, next stage.
             Add(.2f, () => Freeze(true));
-            World("freischaltung_1_start", () => Look(deck + root.forward * 30 + root.up * 16, deck - root.up * 2));
-            Add(.2f, () => { freight.Unlocks.Unlock(MaterialId.IronOre); });
-            World("freischaltung_2_landet", () => Look(deck + root.forward * 30 + root.up * 16, deck - root.up * 2), .55f);
-            World("freischaltung_3_gelandet", () => Look(deck + root.forward * 30 + root.up * 16, deck - root.up * 2), 1.6f);
+            World("stufe_1_leer", () => LookAtBay(elevator, root));
+            Add(.2f, () => FillStage(freight, .5f));
+            World("stufe_1_halb", () => LookAtBay(elevator, root), 1.6f);
+            Add(.2f, () => { FillStage(freight, 1); LoadAndFire(freight); freight.Advance(Progression.EarthFreight.FlightSeconds); });
+            World("stufe_2_leer", () => LookAtBay(elevator, root), 1.6f);
             Add(.2f, () => { foreach (var spec in freight.Program.Materials) freight.Unlocks.Unlock(spec.Id); });
-            World("freischaltung_4_alle", () => Look(deck + root.forward * 30 + root.up * 16, deck - root.up * 2), 1.8f);
 
-            // Container ring: above, four sides, the walkway at eye height.
+            // Deck: above, four sides, the walkway at eye height.
             World("ring_oben", () => Look(deck + root.up * 58 + root.forward * 12, deck));
             string[] sides = { "vorn", "rechts", "hinten", "links" };
             for (int i = 0; i < 4; i++)
@@ -128,10 +127,9 @@ namespace PlanetHarvest.Editor
                 Look(eye, Ground(root.position + ahead * r) + Up(root.position) * 1.2f);
             });
 
-            // Shipping: unload a mixed backpack (stream), the terminal menu, the cabin on its way.
+            // Loading: unload a mixed backpack (stream), the loading screen, the loader on its way, the shot.
             Add(.2f, () =>
             {
-                freight.SetAutoShip(MaterialId.Soil, false);
                 mining.Inventory.TryAdd(MaterialId.Soil, 9 * HarvestInventory.CubicMetre);
                 mining.Inventory.TryAdd(MaterialId.Stone, 6 * HarvestInventory.CubicMetre);
                 mining.Inventory.TryAdd(MaterialId.IronOre, 3 * HarvestInventory.CubicMetre);
@@ -146,12 +144,24 @@ namespace PlanetHarvest.Editor
                 Capture(WorldFolder, $"versand_menue_{suffix}", 1.2f);
                 Add(.1f, () => mining.CloseMenu());
             }
-            Add(.2f, () => { Localization.Language = GameLanguage.German; Freeze(true); freight.ShipContract(); });
-            World("versand_kabine_faehrt", () =>
+            Add(.2f, () =>
+            {
+                Localization.Language = GameLanguage.German;
+                Freeze(true);
+                FillStage(freight, 1);
+            });
+            World("versand_lader_faehrt", () =>
             {
                 Vector3 dir = Quaternion.AngleAxis(-40, root.up) * root.forward;
                 Look(deck + dir * 30 + root.up * 6, deck + root.up * 14);
-            }, 2.2f);
+            }, 4.2f);
+            World("versand_schuss", () =>
+            {
+                LoadAndFire(freight);
+                Vector3 dir = Quaternion.AngleAxis(-40, root.up) * root.forward;
+                Look(deck + dir * 60 + root.up * 8, elevator.MuzzlePoint);
+            }, .35f);
+            Add(Progression.EarthFreight.FlightSeconds, () => { });
             Add(.2f, () => Freeze(false));
 
             // HUD early and late (all materials unlocked, every tool, buildings in the hotbar).
@@ -188,6 +198,37 @@ namespace PlanetHarvest.Editor
             EditorApplication.update += Tick;
         }
 
+        /// <summary>From the rim in front of the loading bay, a little above the capsules.</summary>
+        private static void LookAtBay(Logistics.EarthElevator elevator, Transform root)
+        {
+            Vector3 middle = Vector3.zero;
+            for (int i = 0; i < elevator.BayCount; i++) middle += elevator.Bay(i).position / elevator.BayCount;
+            Vector3 outward = Vector3.ProjectOnPlane(middle - root.position, root.up).normalized;
+            Look(middle + outward * 11 + root.up * 5, middle + root.up * 1.5f);
+        }
+
+        /// <summary>Fills the containers of the running stage up to a share of their size (material from nowhere).</summary>
+        private static void FillStage(Progression.EarthFreight freight, float share)
+        {
+            var contract = freight.Contracts.Current;
+            if (contract == null) return;
+            foreach (var need in contract.Requirements)
+            {
+                long volume = (long)(freight.StageCapacity(need.Material) * (double)share) - freight.StageLoad(need.Material);
+                volume = Math.Min(volume, freight.NeededForContract(need.Material));
+                if (volume <= 0) continue;
+                var pack = new HarvestInventory(volume);
+                if (pack.TryAdd(need.Material, volume)) freight.Load(pack, need.Material);
+            }
+        }
+
+        /// <summary>Skips the remaining trips of the loader and fires the loaded stage.</summary>
+        private static void LoadAndFire(Progression.EarthFreight freight)
+        {
+            for (int second = 0; second < 120 && freight.CheckFire() != Progression.FireCheck.Ready; second++) freight.Advance(1);
+            if (!freight.Fire()) Report += "kein Schuss: " + freight.CheckFire() + "\n";
+        }
+
         private static string TabName(InventoryTab tab) => tab switch
         {
             InventoryTab.Tools => "werkzeuge", InventoryTab.Upgrades => "upgrades", InventoryTab.Blueprints => "bauplaene", _ => "rucksack"
@@ -208,12 +249,13 @@ namespace PlanetHarvest.Editor
         private static void SetLate()
         {
             var freight = mining.Elevator.Freight;
-            var state = freight.Capture();
+            // From a resting cannon: containers, loader, barrel and shot of the running stage are dropped.
+            var state = new Progression.EarthFreight(freight.Program).Capture();
             long unit = HarvestInventory.CubicMetre;
             state.deliveredByMaterial[(int)MaterialId.Soil] = 20 * unit;
             state.deliveredByMaterial[(int)MaterialId.Stone] = 42 * unit;
             state.deliveredByMaterial[(int)MaterialId.IronOre] = 8 * unit;
-            state.rewardedContracts = 2;
+            state.stage = state.rewardedContracts = 2;
             state.credits = 2480;
             foreach (var spec in freight.Program.Materials) state.unlocked |= 1 << (int)spec.Id;
             freight.Restore(state);

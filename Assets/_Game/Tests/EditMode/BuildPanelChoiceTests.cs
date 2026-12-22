@@ -242,7 +242,7 @@ namespace PlanetHarvest.Tests
             try
             {
                 Localization.Language = GameLanguage.German;
-                Assert.AreEqual("Zu hoch: 1,5 m über der Elevatorspitze", Localization.Format("place.tooHigh", 1.5f).Replace('.', ','));
+                Assert.AreEqual("Zu hoch: 1,5 m über der Mündung der Kanone", Localization.Format("place.tooHigh", 1.5f).Replace('.', ','));
                 Assert.AreEqual("Trägt: Pufferlager", Localization.Format("construct.carries", Localization.Text("building.buffer")));
                 Assert.AreEqual("Konstruktion", Localization.Text("building.category.construction"));
             }

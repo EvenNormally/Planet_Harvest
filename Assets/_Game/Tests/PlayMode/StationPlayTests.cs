@@ -73,12 +73,7 @@ namespace PlanetHarvest.Tests
             string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".gz");
             try
             {
-                foreach (var type in new[] { MaterialId.Soil, MaterialId.Stone })
-                {
-                    EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, type, freight.Container(type).Capacity / HarvestInventory.CubicMetre);
-                    freight.Load(mining.Inventory, type);
-                    freight.Advance(EarthFreight.LegSeconds * 2);
-                }
+                CannonDriver.CompleteStage(mining);
                 Assert.AreEqual(1, freight.CompletedContracts);
                 // On the planet nothing opens a shop: there is no workbench any more.
                 mining.OpenMenu(FieldMenu.Inventory);

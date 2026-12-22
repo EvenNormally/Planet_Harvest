@@ -237,7 +237,7 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 30;
+        public const int CurrentVersion = 31;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -647,6 +647,14 @@ namespace PlanetHarvest.Core
                 // funnel and its sources; the number keeps older builds from taking a first mast for a funnel.
                 version = 30;
             }
+            if (version == 30)
+            {
+                // The orbital cannon replaces the elevator (ENTSCHEIDUNGEN.md #362 ff.): stages complete by a shot, their
+                // containers are as large as the stage, everything else is sold on the spot. The stage is what the old
+                // totals had completed; progress of the running contract stays delivered and shrinks its containers.
+                freight?.UpgradeToCannon(program);
+                version = 31;
+            }
         }
 
         /// <summary>Version 22 → 23: <see cref="guest"/> becomes <see cref="guests"/>[0] (seat 1, no id, no name).</summary>
@@ -743,39 +751,18 @@ namespace PlanetHarvest.Core
             host.Validate(upgrades, developer);
             foreach (var member in guests) member.Validate(upgrades, developer);
             int slots = HarvestInventory.MaterialSlots;
-            if (freight.loadsByMaterial?.Length != slots || freight.deliveredByMaterial?.Length != slots || freight.credits < 0 ||
-                !(freight.progress >= 0 && freight.progress <= 1) || freight.rewardedContracts < 0 ||
-                (freight.flying != MaterialId.None && !program.Contains(freight.flying)) || freight.cabinLoad < 0 ||
-                freight.arrivals < 0 || freight.lastVolume < 0 || freight.lastCredits < 0 ||
-                (freight.lastMaterial != MaterialId.None && !program.Contains(freight.lastMaterial)) ||
-                !MaterialUnlocks.IsValid(program, freight.unlocked) || !MaterialUnlocks.IsValid(program, freight.manualShipping))
+            if (freight.arrivals < 0 || freight.lastVolume < 0 || freight.lastCredits < 0 ||
+                (freight.lastMaterial != MaterialId.None && !program.Contains(freight.lastMaterial)))
                 throw new InvalidDataException("Ungültiger Liftzustand.");
             freight.queue ??= Array.Empty<int>();
-            if (freight.queue.Length > program.Materials.Count) throw new InvalidDataException("Ungültige Warteschlange.");
-            for (int i = 0; i < freight.queue.Length; i++)
-            {
-                if (!program.Contains((MaterialId)freight.queue[i])) throw new InvalidDataException("Ungültige Warteschlange.");
-                for (int j = 0; j < i; j++) if (freight.queue[j] == freight.queue[i]) throw new InvalidDataException("Ungültige Warteschlange.");
-            }
-            int completed = ContractLedger.CountCompleted(program, freight.deliveredByMaterial);
-            bool validFlight = freight.flying == MaterialId.None
-                ? !freight.returning && freight.progress == 0 && freight.cabinLoad == 0
-                : freight.returning ? freight.cabinLoad == 0
-                : freight.cabinLoad > 0 && freight.cabinLoad <= LogisticsTiers.Capacity(program.Material(freight.flying), completed);
+            // Containers as large as the stage, each in one place, a flying shot carries the whole stage (pure rule).
+            string freightError = EarthFreight.Check(program, freight);
+            if (freightError != null) throw new InvalidDataException(freightError);
             long planetVolume = moon.Data.InitialCount * HarvestInventory.CubicMetre;
             for (int slot = 0; slot < slots; slot++)
-            {
-                var material = (MaterialId)slot;
-                long capacity = program.Contains(material) ? LogisticsTiers.Capacity(program.Material(material), completed) : 0;
-                if (freight.loadsByMaterial[slot] < 0 || freight.loadsByMaterial[slot] > capacity ||
-                    freight.deliveredByMaterial[slot] < 0 || freight.deliveredByMaterial[slot] > planetVolume ||
-                    (capacity == 0 && freight.deliveredByMaterial[slot] != 0))
-                    throw new InvalidDataException("Ungültiger Frachtbestand.");
-            }
-            if (freight.rewardedContracts > ContractLedger.CountCompleted(program, freight.deliveredByMaterial))
-                throw new InvalidDataException("Ungültiger Auftragsstand.");
+                if (freight.deliveredByMaterial[slot] > planetVolume) throw new InvalidDataException("Ungültiger Frachtbestand.");
             var cells = Cells(moon);
-            if (!validFlight || (full && cells == null)) throw new InvalidDataException("Unvollständiger Weltstand.");
+            if (full && cells == null) throw new InvalidDataException("Unvollständiger Weltstand.");
             if (cells == null) return;
             if (cells.Length > moon.Data.InitialCount) throw new InvalidDataException("Ungültige Terrainmenge.");
             var quantities = full ? new long[slots] : null;
@@ -880,7 +867,7 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Volume of a material booked in this state: backpacks, containers, deliveries, cabin, beam chains, robots (every
+        /// Volume of a material booked in this state: backpacks, stage containers, deliveries, loader arm and barrel, beam chains, robots (every
         /// fleet), vehicle holds, salvage capsules, building stores (pump tanks and ball tanks among them) and drone
         /// buffers (one line per container of the material balance).
         /// </summary>
@@ -902,7 +889,9 @@ namespace PlanetHarvest.Core
                     if (guests != null) foreach (var member in guests) packs += At(member?.amounts, id);
                     return packs;
                 case BalancePool.Containers: return At(freight?.loadsByMaterial, id);
-                case BalancePool.Cabin: return freight != null && freight.flying == material ? freight.cabinLoad : 0;
+                // Loader arm, barrel and the flying shot: left the deck, not yet in orbit.
+                case BalancePool.Cabin:
+                    return (freight != null && freight.flying == material ? freight.cabinLoad : 0) + At(freight?.chamberByMaterial, id);
                 case BalancePool.Orbit: return At(freight?.deliveredByMaterial, id);
                 case BalancePool.Beams: return BeamNetwork.Holding(logistics, material);
                 case BalancePool.Robots:

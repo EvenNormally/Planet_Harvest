@@ -1660,7 +1660,6 @@ namespace PlanetHarvest.Core
                 var member = members[seat];
                 var pack = PackOnPlanet(seat, out _);
                 member.Uplink.Tick(dt, pack != null, pack != null ? member.Upgrades.Skills.UplinkLevel : 0, pack, freight);
-                if (member.Uplink.LastShipped != MaterialId.None) NoticeTo(seat, "uplink.remainderSent", member.Uplink.LastShipped.Name());
             }
         }
 
@@ -2011,18 +2010,12 @@ namespace PlanetHarvest.Core
             if (m.Location != Station.CrewLocation.Planet) return;
             var elevator = miner.Elevator;
             float toBase = Vector3.Distance(p.position, elevator.transform.position);
-            if (p.kind == "ship" || p.kind == "autoship")
+            if (p.kind == "fire")
             {
-                // The terminal stands at the tower foot; the guest must be at the elevator.
+                // The firing console stands on the deck, the loading screen opens at the breech: the guest must be at the cannon.
                 if (toBase > elevator.PlatformRadius + 4) return;
-                if (p.kind == "ship")
-                {
-                    if (p.choice < 0) Notice(m, elevator.Freight.ShipContract() > 0 ? "ship.contractSent" : "ship.contractNothing", 1);
-                    else if (elevator.Freight.Program.Contains((MaterialId)p.choice))
-                        Notice(m, elevator.Freight.Ship((MaterialId)p.choice) ? "ship.sent" : "ship.tooLittle", ((MaterialId)p.choice).Name());
-                }
-                else if (elevator.Freight.Program.Contains((MaterialId)(p.choice & 255)))
-                    elevator.Freight.SetAutoShip((MaterialId)(p.choice & 255), (p.choice & 256) != 0);
+                var check = elevator.PlatformAlarm ? Progression.FireCheck.Held : elevator.Freight.CheckFire();
+                if (check != Progression.FireCheck.Ready || !elevator.Freight.Fire()) Notice(m, EarthMining.FireKey(check), 0);
                 return;
             }
             if (p.kind == "platform_lower")
@@ -2142,8 +2135,10 @@ namespace PlanetHarvest.Core
             if (!Physics.Raycast(p.eye, p.forward, out var hit, reach, Planets.Placement.PhysicsLayers.InteractionMask, QueryTriggerInteraction.Ignore)) return;
             if (p.kind == "hopper" && hit.collider.TryGetComponent(out BeamHopper hopper)) miner.Beams.LoadHopper(m.Pack, hopper.Line);
 
-            if (p.kind == "load" && hit.collider.TryGetComponent(out EarthCargoBin bin) && (int)bin.Material == p.choice)
-                miner.Elevator.Freight.Load(m.Pack, bin.Material);
+            // E at a stage container: only its material, only what it still takes.
+            if (p.kind == "load" && hit.collider.TryGetComponent(out StageCapsule bin) && (int)bin.Material == p.choice &&
+                miner.Elevator.Freight.NeededForContract(bin.Material) > 0)
+                miner.Elevator.Freight.Load(m.Pack, bin.Material, miner.Elevator.Freight.NeededForContract(bin.Material));
             if (p.kind == "cut" && hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() == miner.Planet &&
                 miner.Planet.CellAt(hit) == p.contact)
                 HandleGuestCut(m, p, guestTool, guestLevel, stage);

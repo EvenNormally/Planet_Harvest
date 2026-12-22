@@ -268,7 +268,13 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.IsTrue(state.workshopGrant, "two contracts: the workshop grant is paid");
             Assert.AreEqual(ExpeditionSnapshot.WorkshopGrantCredits, state.migrationGrant);
-            Assert.AreEqual(70 + ExpeditionSnapshot.WorkshopGrantCredits, state.freight.credits);
+            // Contract 3 asks for copper and soil: the 3 m³ stone waiting in the container are sold (43 instead of 40 m³ in orbit).
+            Assert.AreEqual(70 + 7 + ExpeditionSnapshot.WorkshopGrantCredits, state.freight.credits);
+            Assert.AreEqual(2, state.freight.stage);
+            Assert.AreEqual(43 * Unit, state.freight.deliveredByMaterial[(int)MaterialId.Stone]);
+            Assert.AreEqual(0, state.freight.loadsByMaterial[(int)MaterialId.Stone]);
+            Assert.AreEqual(10 * Unit, state.freight.advanceByMaterial[(int)MaterialId.Soil], "20 m³ soil were left over, contract 3 asks for 10");
+            Assert.IsNull(EarthFreight.Check(program, state.freight));
             Assert.GreaterOrEqual(state.freight.credits, BuildingCatalog.Get(BuildingKind.Workshop).Price(0),
                 "the grant pays for the workshop");
             Assert.DoesNotThrow(() => state.ValidateBuildState(500, program));
@@ -313,7 +319,7 @@ namespace PlanetHarvest.Tests
                 "no buildings before version 18");
             Assert.AreEqual(0, SalvageCapsules.Holding(copy.capsules, MaterialId.Stone));
             copy.Upgrade(program);
-            Assert.AreEqual(70 + ExpeditionSnapshot.WorkshopGrantCredits, copy.freight.credits, "the grant is paid exactly once");
+            Assert.AreEqual(70 + 7 + ExpeditionSnapshot.WorkshopGrantCredits, copy.freight.credits, "grant and sale are paid exactly once");
         }
     }
 }

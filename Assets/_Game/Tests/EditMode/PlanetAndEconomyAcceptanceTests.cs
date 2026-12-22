@@ -56,32 +56,29 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void Eco02_APartialShipmentPaysOnceAndRepeatedUnloadDoesNotDuplicate()
+        public void Eco02_ASalePaysOnceAndRepeatedUnloadOrReloadDoesNotDuplicate()
         {
             var freight = new EarthFreight(TestFreight.Act1());
             var pack = new HarvestInventory(24 * Unit);
-            pack.TryAdd(MaterialId.Stone, 6 * Unit);
+            pack.TryAdd(MaterialId.IronOre, 6 * Unit);
+            pack.TryAdd(MaterialId.Stone, 5 * Unit);
             var first = freight.Unload(pack);
-            Assert.AreEqual(6 * Unit, first.Moved);
+            Assert.AreEqual(11 * Unit, first.Moved);
+            Assert.AreEqual(5 * Unit, first.Stored, "the landing contract asks for stone");
+            Assert.AreEqual(6 * Unit, first.Sold, "but not for iron");
+            Assert.AreEqual(67, first.Credits);
+            Assert.AreEqual(67, freight.Credits);
             var second = freight.Unload(pack);
             Assert.AreEqual(0, second.Moved, "empty pack adds nothing");
-            freight.Advance(EarthFreight.LegSeconds * 4);
-            if (freight.TotalDelivered == 0)
-            {
-                Assert.IsTrue(freight.Ship(MaterialId.Stone));
-                Assert.IsFalse(freight.Ship(MaterialId.Stone), "second press while flying");
-                freight.Advance(EarthFreight.LegSeconds * 4);
-            }
+            Assert.AreEqual(0, second.Credits);
+            freight.Advance(120);
+            Assert.AreEqual(67, freight.Credits, "paid once; the partly filled container pays only with the shot");
             Assert.AreEqual(6 * Unit, freight.TotalDelivered);
-            long credits = freight.Credits;
-            Assert.Greater(credits, 0, "partial load pays");
-            freight.Advance(EarthFreight.LegSeconds * 4);
-            Assert.AreEqual(credits, freight.Credits, "paid once");
 
-            var restored = new EarthFreight(TestFreight.Act1());
-            restored.Restore(freight.Capture());
-            restored.Advance(EarthFreight.LegSeconds * 4);
-            Assert.AreEqual(credits, restored.Credits, "reload does not pay again");
+            var restored = TestFreight.Reload(freight);
+            restored.Advance(120);
+            Assert.AreEqual(67, restored.Credits, "reload does not pay again");
+            Assert.AreEqual(5 * Unit, restored.StageLoad(MaterialId.Stone), "the waiting stone is still there");
             Assert.AreEqual(freight.TotalDelivered, restored.TotalDelivered);
         }
     }

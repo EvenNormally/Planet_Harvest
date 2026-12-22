@@ -11,8 +11,8 @@ namespace PlanetHarvest.Tests
         [SetUp] public void German() { previous = UI.Localization.Language; UI.Localization.Language = Core.GameLanguage.German; }
         [TearDown] public void Restore() => UI.Localization.Language = previous;
         private static string Step(long carried = 0, long lift = 0, long delivered = 0, int contracts = 0, long credits = 0,
-            int upgrades = 0, bool beam = false, bool chain = false) =>
-            Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, chain));
+            int upgrades = 0, bool beam = false, bool chain = false, bool stageFull = false) =>
+            Onboarding.NextStep(new OnboardingState(carried, lift, delivered, contracts, credits, 20, upgrades, beam, chain, stageFull: stageFull));
 
         [Test]
         public void FirstStepSaysClickNotHold()
@@ -40,8 +40,13 @@ namespace PlanetHarvest.Tests
         {
             StringAssert.Contains("LMB", Step());
             StringAssert.Contains("Annahme-Trichter", Step(carried: 3));
-            StringAssert.Contains("Terminal", Step(lift: 5));
-            StringAssert.Contains("Landevertrag", Step(delivered: 10));
+            string fill = Step(lift: 5);
+            StringAssert.Contains("Kapseln", fill, "first fill the stage");
+            StringAssert.Contains("Landevertrag", fill);
+            Assert.AreEqual(fill, Step(delivered: 10), "a sale does not replace the stage");
+            Assert.AreEqual(fill, Step(delivered: 10, credits: 500), "no shop tip before the first shot");
+            StringAssert.Contains("Feuerpult", Step(lift: 32, stageFull: true), "every capsule full: fire");
+            StringAssert.Contains("Sammle Credits", Step(delivered: 32, contracts: 1, credits: 5, stageFull: true), "only the first shot is explained");
             StringAssert.Contains("Sammle Credits", Step(delivered: 32, contracts: 1, credits: 5));
             StringAssert.Contains("Teleportiere zur Station", Step(delivered: 32, contracts: 1, credits: 25));
             string beam = Step(delivered: 32, contracts: 1, upgrades: 1, beam: true);

@@ -58,9 +58,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status, $"{stage}: the save loads");
         }
 
-        /// <summary>Material of the program that reached the elevator (containers, cabin, delivered).</summary>
-        private static long AtElevator(EarthFreight freight, MaterialId material) =>
-            freight.Delivered(material) + freight.Container(material).Amount + (freight.Flying == material ? freight.InFlight : 0);
+        /// <summary>Material of the program that reached the cannon (stage container, arm, barrel, delivered or sold).</summary>
+        private static long AtElevator(EarthFreight freight, MaterialId material) => CannonDriver.Arrived(freight, material);
 
         private sealed class Built
         {
@@ -175,13 +174,10 @@ namespace PlanetHarvest.Tests
         private static void UnlockBeams(EarthMining miner)
         {
             var freight = miner.Elevator.Freight;
-            foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
-            {
-                EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, type, volume);
-                freight.Load(miner.Inventory, type);
-                if (freight.Container(type).Amount > 0) freight.Ship(type);
-                freight.Advance(EarthFreight.LegSeconds * 2);
-            }
+            CannonDriver.Harvest(miner);
+            // Stone beyond the stage is sold on the spot and pays for the first masts.
+            CannonDriver.Sell(miner, MaterialId.Stone, 12);
+            CannonDriver.Settle(freight);
             Assert.GreaterOrEqual(freight.CompletedContracts, 1);
         }
 
@@ -875,7 +871,8 @@ namespace PlanetHarvest.Tests
             string warning = null;
             var atRisk = new List<BeamLine>();
             int predicted = -1;
-            for (float end = Time.time + 20; Time.time < end && warning == null;)
+            // The loader finishes its trip first (up to 13 s).
+            for (float end = Time.time + 30; Time.time < end && warning == null;)
             {
                 yield return null;
                 if (elevator.Platform != EarthElevator.PlatformState.Warning) continue;

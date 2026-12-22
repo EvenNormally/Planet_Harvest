@@ -272,7 +272,7 @@ namespace PlanetHarvest.UI
             ["route.reversed"] = ("Strecke läuft jetzt andersherum", "The route now runs the other way"),
             ["route.removed"] = ("Strecke abgebaut", "Route removed"),
             ["route.reverseShort"] = ("Die Strecke hat keinen eigenen Mast", "The route has no mast of its own"),
-            ["route.reversePort"] = ("Der Lift gibt nichts zurück: Die Strecke endet an einem Port", "The elevator gives nothing back: the route ends at a port"),
+            ["route.reversePort"] = ("Die Kanone gibt nichts zurück: Die Strecke endet an einem Port", "The cannon gives nothing back: the route ends at a port"),
             ["route.reverseEnd"] = ("Das Ziel hat hier keinen Auslass", "The target has no outlet here"),
             ["route.reverseStart"] = ("Die Quelle am Anfang nimmt nichts an", "The source at the start takes nothing in"),
             ["route.reverseJunction"] = ("Ein Knotenmast bliebe ohne Zulauf oder Abgang", "A junction mast would be left without a way in or out"),

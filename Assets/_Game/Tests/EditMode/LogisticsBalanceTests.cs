@@ -17,7 +17,6 @@ namespace PlanetHarvest.Tests
         private const double FieldB = 32 * 32 * 2;
         /// <summary>Precision area used on Feld B (8 × 8 × 2 m).</summary>
         private const double PrecisionArea = 8 * 8 * 2;
-        private const double NoCabin = double.PositiveInfinity;
 
         private static void AssertWithin(double expected, double actual, string message) =>
             Assert.AreEqual(expected, actual, expected * .02, message);
@@ -59,15 +58,15 @@ namespace PlanetHarvest.Tests
         [Test]
         public void FieldB_SweeperTimesMatchThePlan()
         {
-            var mk1 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkI, NoCabin);
+            var mk1 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkI);
             AssertWithin(17.1, mk1.Minutes, "Flächenräumer Mk I");
             Assert.AreEqual(LogisticsLimit.Chain, mk1.Limit);
 
-            var mk2 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkII, NoCabin);
+            var mk2 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkII);
             AssertWithin(4.3, mk2.Minutes, "Flächenräumer Mk II");
             Assert.AreEqual(LogisticsLimit.Chain, mk2.Limit);
 
-            var mk3 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkIII, NoCabin);
+            var mk3 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkIII);
             AssertWithin(2.3, mk3.Minutes, "Flächenräumer Mk III");
             Assert.AreEqual(LogisticsLimit.Robot, mk3.Limit);
             Assert.AreEqual(1, mk3.RobotUtilisation, 1e-9);
@@ -79,12 +78,12 @@ namespace PlanetHarvest.Tests
             int relocations = LogisticsBalance.Areas(FieldB, PrecisionArea);
             Assert.AreEqual(16, relocations, "2 048 m³ in 8 × 8 × 2 areas");
 
-            var mk2 = LogisticsBalance.Clear(FieldB, RobotClass.Precision, BeamTiers.MkII, NoCabin, relocations);
+            var mk2 = LogisticsBalance.Clear(FieldB, RobotClass.Precision, BeamTiers.MkII, relocations);
             AssertWithin(13.8, mk2.Minutes, "Präzision Mk II inkl. 16-mal Umsetzen");
             Assert.AreEqual(16 * 20 / 60.0, mk2.RelocationMinutes, 1e-9, "16 × 20 s");
             Assert.AreEqual(LogisticsLimit.Robot, mk2.Limit);
 
-            var mk1 = LogisticsBalance.Clear(FieldB, RobotClass.Precision, BeamTiers.MkI, NoCabin, relocations);
+            var mk1 = LogisticsBalance.Clear(FieldB, RobotClass.Precision, BeamTiers.MkI, relocations);
             AssertWithin(22.4, mk1.Minutes, "Präzision Mk I inkl. 16-mal Umsetzen");
             Assert.AreEqual(LogisticsLimit.Chain, mk1.Limit);
         }
@@ -92,8 +91,8 @@ namespace PlanetHarvest.Tests
         [Test]
         public void FieldB_BufferStoreFreesTheSweeperEarlier()
         {
-            var plain = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkI, NoCabin);
-            var buffered = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkI, NoCabin, 0, 400);
+            var plain = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkI);
+            var buffered = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkI, 0, 400);
             AssertWithin(17.1, buffered.Minutes, "Geliefert wie ohne Puffer");
             AssertWithin(13.1, buffered.RobotFreeMinutes, "Roboter frei nach (2 048 − 400 − 80) / 120");
             Assert.Less(buffered.RobotFreeMinutes, plain.RobotFreeMinutes);
@@ -101,16 +100,16 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void FieldB_CabinOfActTwoCapsTheMkThreeSweeper()
+        public void FieldB_TheLicensedChainOfActTwoCapsTheSweeper()
         {
-            // Deviation from the plan table: Feld B is an act-2 field (4 contracts, soil cabin 20 m³ × 4 × 10 = 800 m³/min);
-            // the plan's 2.3 min for Mk III ignores that cabin (and Mk III needs 9 contracts).
-            double soilCabin = LogisticsBalance.CabinRate(20, 4);
-            Assert.AreEqual(800, soilCabin, 1e-9);
-            var mk3 = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, BeamTiers.MkIII, soilCabin);
-            Assert.AreEqual(LogisticsLimit.Cabin, mk3.Limit);
-            Assert.AreEqual(FieldB / 800, mk3.Minutes, 1e-9);
-            Assert.AreEqual(480, LogisticsBalance.StoneCabinRate(4), 1e-9, "Stone cabin in act 2");
+            // Feld B is an act-2 field (4 contracts): the cannon takes everything, so the best licensed chain (Mk II,
+            // 480 m³/min) limits the sweeper. The plan's 2.3 min need Mk III, which is on sale from contract 9 on.
+            int tier = LogisticsBalance.LicensedTier(4);
+            Assert.AreEqual(BeamTiers.MkII, tier);
+            var best = LogisticsBalance.Clear(FieldB, RobotClass.Sweeper, tier);
+            Assert.AreEqual(LogisticsLimit.Chain, best.Limit);
+            Assert.AreEqual(480, best.Rate, 1e-9);
+            Assert.AreEqual(FieldB / 480, best.Minutes, 1e-9);
         }
 
         [Test]
@@ -120,8 +119,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(120, LogisticsBalance.ChainRate(chain), 1e-6);
             Assert.AreEqual(1, LogisticsBalance.BottleneckNode(chain), "Mast 1 (Mk I) is the bottleneck");
             double sweeper = LogisticsBalance.RobotRate(RobotClass.Sweeper);
-            double rate = LogisticsBalance.Throughput(sweeper, LogisticsBalance.ChainRate(chain), LogisticsBalance.StoneCabinRate(9),
-                out var limit);
+            double rate = LogisticsBalance.Throughput(sweeper, LogisticsBalance.ChainRate(chain), out var limit);
             Assert.AreEqual(LogisticsLimit.Chain, limit);
             Assert.AreEqual(.133, rate / sweeper, .001, "Robot works at 13 % of its raw rate");
 
@@ -129,7 +127,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(.533, LogisticsBalance.ChainRate(fixedOne) / sweeper, .001, "Mast 1 on Mk II: 53 %");
 
             int[] fixedAll = { BeamTiers.MkIII, BeamTiers.MkIII, BeamTiers.MkIII };
-            LogisticsBalance.Throughput(sweeper, LogisticsBalance.ChainRate(fixedAll), LogisticsBalance.StoneCabinRate(9), out limit);
+            LogisticsBalance.Throughput(sweeper, LogisticsBalance.ChainRate(fixedAll), out limit);
             Assert.AreEqual(LogisticsLimit.Robot, limit, "All Mk III: the robot limits");
             Assert.AreEqual(0.0, LogisticsBalance.ChainRate(new int[0]), 1e-9);
             Assert.AreEqual(-1, LogisticsBalance.BottleneckNode(null));

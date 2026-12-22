@@ -166,7 +166,8 @@ namespace PlanetHarvest.Tests
             line.feeders = new[] { new BeamLinkRef(BeamDevice.Building, 7), new BeamLinkRef(BeamDevice.RobotBox, 3) };
             line.chain.hopper[(int)MaterialId.Stone] = 2 * Unit;
             // A save of that version does not know the field at all.
-            string json = JsonUtility.ToJson(new ExpeditionSnapshot { version = 29, host = new MinerSnapshot(), logistics = State(line) });
+            string json = JsonUtility.ToJson(new ExpeditionSnapshot { version = 29, host = new MinerSnapshot(), logistics = State(line),
+                freight = new EarthFreight(TestFreight.Act1()).Capture() });
             StringAssert.Contains("\"mastStart\":false", json);
             var state = JsonUtility.FromJson<ExpeditionSnapshot>(json.Replace(",\"mastStart\":false", string.Empty));
             state.Upgrade(TestFreight.Act1());

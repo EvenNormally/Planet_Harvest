@@ -15,14 +15,8 @@ namespace PlanetHarvest.Tests
         {
             var freight = new EarthFreight(TestFreight.Act1());
             TestFreight.Deliver(freight, MaterialId.Quartz, 150);
-            Assert.AreEqual(0, freight.CompletedContracts, "quartz alone completes nothing");
-            var program = freight.Program;
-            for (int c = 0; c < completed; c++)
-                foreach (var requirement in program.Contracts[c].Requirements)
-                {
-                    long missing = requirement.Volume - freight.Contracts.Progress(requirement.Material);
-                    if (missing > 0) TestFreight.Deliver(freight, requirement.Material, (int)(missing / Unit));
-                }
+            Assert.AreEqual(0, freight.CompletedContracts, "the landing contract does not ask for quartz: sold at once");
+            TestFreight.Complete(freight, completed);
             Assert.AreEqual(completed, freight.CompletedContracts);
             return freight;
         }

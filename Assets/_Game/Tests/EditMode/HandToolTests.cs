@@ -32,13 +32,7 @@ namespace PlanetHarvest.Tests
         internal static EarthFreight Wallet(int contracts, long credits)
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            var program = freight.Program;
-            for (int c = 0; c < contracts; c++)
-                foreach (var requirement in program.Contracts[c].Requirements)
-                {
-                    long missing = requirement.Volume - freight.Contracts.Progress(requirement.Material);
-                    if (missing > 0) TestFreight.Deliver(freight, requirement.Material, (int)(missing / Unit));
-                }
+            TestFreight.Complete(freight, contracts);
             Assert.AreEqual(contracts, freight.CompletedContracts);
             var funds = freight.Capture();
             funds.credits = credits;

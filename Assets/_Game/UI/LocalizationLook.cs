@@ -149,8 +149,7 @@ namespace PlanetHarvest.UI
                 "Glow around crystals, displays and lights. Only works while glow effects are on in the settings."),
 
             ["look.ink"] = ("Technikkonturen", "Equipment lines"),
-            ["look.ink.help"] = ("Tuschelinien an Gebäuden, Space Elevator, Maschinen, Fahrzeugen, Robotern und Werkzeugen. Figuren, Pflanzen und Wasser bleiben ohne Linie.",
-                "Ink lines on buildings, the space elevator, machines, vehicles, robots and tools. Figures, plants and water stay without lines."),
+            ["look.ink.help"] = ("Tuschelinien an Gebäuden, Orbitalkanone, Maschinen, Fahrzeugen, Robotern und Werkzeugen. Figuren, Pflanzen und Wasser bleiben ohne Linie.", "Ink lines on buildings, the orbital cannon, machines, vehicles, robots and tools. Figures, plants and water stay without lines."),
             ["look.inkColor"] = ("Linienfarbe", "Line colour"),
             ["look.inkColor.help"] = ("Farbe der Tuschelinien. Fast Schwarz mit etwas Violett.", "Colour of the ink lines. Almost black with a little violet."),
             ["look.inkOpacity"] = ("Deckkraft", "Opacity"),

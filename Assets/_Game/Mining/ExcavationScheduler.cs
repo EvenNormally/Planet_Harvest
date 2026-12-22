@@ -150,10 +150,11 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// Delivers everything in <paramref name="pack"/> straight to orbit (contracts, credits, quota), like the
-        /// elevator's anchor release: the overflow of an excavation stays in the material balance.
-        /// Tool deliveries (dynamite, singularity) pay no volume credits (B-06, ENTSCHEIDUNGEN.md #124); contracts, their
-        /// bonus and the quota count as usual. Returns the delivered volume in cm³.
+        /// Hands everything in <paramref name="pack"/> to the cannon without a way over the deck, like the platform's
+        /// anchor release: what the running stage still needs fills its containers, the rest counts as delivered at
+        /// once (ENTSCHEIDUNGEN.md #367), so the overflow of an excavation stays in the material balance.
+        /// Tool deliveries (dynamite, singularity) pay no volume credits (B-06, ENTSCHEIDUNGEN.md #124), not even with
+        /// the shot; contracts, their bonus and the quota count as usual. Returns the volume handed over in cm³.
         /// </summary>
         public static long DeliverAll(HarvestInventory pack, EarthFreight freight)
         {

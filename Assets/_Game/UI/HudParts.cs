@@ -122,7 +122,7 @@ namespace PlanetHarvest.UI
             level.text = contract == null ? Localization.Text("hud.contractsDone")
                 : Localization.Format("hud.contract", contracts.Completed + 1, contracts.Count, contract.Act.ToUpperInvariant());
             title.text = contract == null ? Localization.Text("hud.freeMining") : contract.Title;
-            ring.Set(contract == null ? 1 : (float)contracts.CurrentProgress / contract.RequiredVolume);
+            ring.Set(contract == null ? 1 : (float)cargo.StageProgressTotal / contract.RequiredVolume);
             note.gameObject.SetActive(contract == null);
             if (contract == null) note.text = Localization.Text("hud.freeMiningHint");
             int used = 0;
@@ -132,7 +132,8 @@ namespace PlanetHarvest.UI
                 for (int pass = 0; pass < 2 && used < Cells; pass++)
                     foreach (var requirement in contract.Requirements)
                     {
-                        long delivered = contracts.Progress(requirement.Material);
+                        // What stands in the stage's container, hangs on the arm or lies in the barrel.
+                        long delivered = cargo.StageProgress(requirement.Material);
                         bool done = delivered >= requirement.Volume;
                         if (done != (pass == 1) || used >= Cells) continue;
                         var cell = cells[used++];
@@ -154,7 +155,7 @@ namespace PlanetHarvest.UI
     public enum HudChip { Planet, Credits, Cabin, Robots, Crew, Frames }
 
     /// <summary>
-    /// Status chips top right: planet share (ring), credits (counting up), cabin, and on demand the robots, the crew
+    /// Status chips top right: planet share (ring), credits (counting up), cannon, and on demand the robots, the crew
     /// and the frame rate. Each chip is as wide as its text; the row is laid out again only when a chip changed.
     /// </summary>
     public sealed class StatusChips : MonoBehaviour
@@ -211,7 +212,7 @@ namespace PlanetHarvest.UI
             HudChip.Credits => Icon.Credits, HudChip.Robots => Icon.Machine, HudChip.Crew => Icon.Star, _ => Icon.Speed
         };
 
-        /// <summary>Ring of the planet or cabin chip.</summary>
+        /// <summary>Ring of the planet or cannon chip.</summary>
         public Glide Ring(HudChip id) => chips[(int)id].Ring;
 
         /// <summary>Lifts a chip once (quota jump, credits).</summary>

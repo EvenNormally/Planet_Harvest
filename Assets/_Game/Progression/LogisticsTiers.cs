@@ -3,10 +3,11 @@ using PlanetHarvest.Mining;
 namespace PlanetHarvest.Progression
 {
     /// <summary>
-    /// Logistics tiers per act (ENTSCHEIDUNGEN.md #124, B-02): with every finished act the elevator's containers, and so
-    /// the cabin load per trip, grow by a factor. The cabin still makes one 6-s round trip per container; a stone container
-    /// carries 12 / 48 / 120 / 300 / 1200 / 3000 m³ (about 120 … 30 000 m³ per minute). Pure rule: the tier follows from
-    /// the completed contracts, so saves and the guest need no extra field.
+    /// Logistics tiers per act (ENTSCHEIDUNGEN.md #124, B-02): with every finished act a port takes more beam chains
+    /// (<see cref="LinesPerPort"/>). Since the orbital cannon (#364) the tier no longer sizes any container: the
+    /// containers of a stage are as large as what the stage asks. <see cref="Factor"/> and <see cref="Capacity"/> are the
+    /// figures of the former elevator, kept for the tier table. Pure rule: the tier follows from the completed
+    /// contracts, so saves and the guest need no extra field.
     /// </summary>
     public static class LogisticsTiers
     {
@@ -38,7 +39,7 @@ namespace PlanetHarvest.Progression
             return tier + 1 < Steps.Length ? Steps[tier + 1].after : -1;
         }
 
-        /// <summary>Container (and cabin) capacity of a material at a campaign stage.</summary>
+        /// <summary>Container capacity of a material at a campaign stage under the former elevator (no longer used by the freight rules).</summary>
         public static long Capacity(MaterialSpec spec, int completed) => spec.ContainerCapacity * Factor(completed);
     }
 }

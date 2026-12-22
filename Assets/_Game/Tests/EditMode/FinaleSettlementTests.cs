@@ -14,7 +14,7 @@ namespace PlanetHarvest.Tests
     /// <summary>
     /// Finale settlement F1 (Plan §8): every buffer of the automation (drones, robots, beam chains, building stores,
     /// salvage capsules, vehicle holds) is delivered once through the direct delivery; material outside the freight
-    /// program stays where it is; the material balance holds (before = delivered + rest), and a second run books nothing.
+    /// program stays where it is; the material balance holds (before = at the cannon + rest), and a second run books nothing.
     /// </summary>
     public class FinaleSettlementTests
     {
@@ -51,7 +51,11 @@ namespace PlanetHarvest.Tests
                 Chain.Hopper.AmountOf(material) + Chain.Lane.AmountOf(material) + Buildings.Holding(material) +
                 Capsules.Holding(material) + Catcher.AmountOf(material);
 
-            public long Total(MaterialId material) => Held(material) + Freight.Delivered(material);
+            /// <summary>Volume of a material the cannon holds or has sent up: stage container, arm, barrel, orbit.</summary>
+            public long AtCannon(MaterialId material) => Freight.StageLoad(material) + Freight.Chambered(material) +
+                (Freight.Flying == material && !Freight.Returning ? Freight.CabinLoad : 0) + Freight.Delivered(material);
+
+            public long Total(MaterialId material) => Held(material) + AtCannon(material);
 
             /// <summary>The scene order of <see cref="FinaleSettlement.Run"/> without the scene: drain the chain, then settle.</summary>
             public long Settle()
@@ -125,11 +129,17 @@ namespace PlanetHarvest.Tests
 
             long delivered = world.Settle();
 
-            // Program material: all of it delivered, nothing left in any container.
-            Assert.AreEqual(40 * Unit, world.Freight.Delivered(MaterialId.Stone));
+            // Program material: all of it handed to the cannon, nothing left in any buffer. The running stage takes its
+            // part first (12 m³ stone, 4 of 20 m³ soil), the rest is in orbit at once.
+            Assert.AreEqual(40 * Unit, world.AtCannon(MaterialId.Stone));
+            Assert.AreEqual(28 * Unit, world.Freight.Delivered(MaterialId.Stone));
+            Assert.AreEqual(MaterialId.Stone, world.Freight.Flying);
+            Assert.AreEqual(12 * Unit, world.Freight.CabinLoad);
             Assert.AreEqual(6 * Unit, world.Freight.Delivered(MaterialId.IronOre));
-            Assert.AreEqual(4 * Unit, world.Freight.Delivered(MaterialId.Soil));
+            Assert.AreEqual(4 * Unit, world.Freight.StageLoad(MaterialId.Soil));
+            Assert.AreEqual(0, world.Freight.Delivered(MaterialId.Soil));
             Assert.AreEqual(50 * Unit, delivered);
+            Assert.AreEqual(50 * Unit, TestFreight.Booked(world.Freight));
             foreach (var material in new[] { MaterialId.Soil, MaterialId.Stone, MaterialId.IronOre })
                 Assert.AreEqual(0, world.Held(material), material + " left in a container");
             // Outside the program: stays booked where it was.
@@ -139,9 +149,9 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(Unit, world.Capsules.Holding(MaterialId.Crystal));
             Assert.AreEqual(1, world.Capsules.Count, "the capsule keeps its crystal");
             Assert.AreEqual(0, world.Catcher.Amount, "the catcher passes everything on");
-            // Balance: before = delivered + rest, per material.
+            // Balance: before = at the cannon + rest, per material.
             foreach (var material in Checked) Assert.AreEqual(before[material], world.Total(material), material.ToString());
-            Assert.AreEqual(0, world.Freight.Container(MaterialId.Stone).Amount, "nothing went into the containers at the elevator");
+            Assert.AreEqual(0, world.Freight.Credits, "B-06: device volume pays nothing");
         }
 
         [Test]
@@ -149,24 +159,28 @@ namespace PlanetHarvest.Tests
         {
             var world = Build();
             world.Settle();
-            long stone = world.Freight.Delivered(MaterialId.Stone);
+            long stone = world.Freight.Delivered(MaterialId.Stone), booked = TestFreight.Booked(world.Freight);
             long credits = world.Freight.Credits;
             Assert.AreEqual(0, world.Settle());
             Assert.AreEqual(stone, world.Freight.Delivered(MaterialId.Stone));
+            Assert.AreEqual(booked, TestFreight.Booked(world.Freight));
             Assert.AreEqual(credits, world.Freight.Credits);
         }
 
         [Test]
         public void SettlementPaysNoVolumeCredits()
         {
-            // Below every contract amount no bonus is due either: the direct delivery pays nothing per volume.
+            // Neither what goes into the stage container nor what goes straight up pays per volume.
             var program = TestFreight.Act1();
             var freight = new EarthFreight(program);
             long credits = freight.Credits;
             var pack = new HarvestInventory(10 * Unit);
             Assert.IsTrue(pack.TryAdd(MaterialId.Stone, Unit));
-            Assert.AreEqual(Unit, FinaleSettlement.Settle(freight, new[] { pack }));
-            Assert.AreEqual(Unit, freight.Delivered(MaterialId.Stone));
+            Assert.IsTrue(pack.TryAdd(MaterialId.IronOre, 2 * Unit));
+            Assert.AreEqual(3 * Unit, FinaleSettlement.Settle(freight, new[] { pack }));
+            Assert.AreEqual(Unit, freight.StageLoad(MaterialId.Stone));
+            Assert.AreEqual(0, freight.ValueOf(MaterialId.Stone), "nor will it pay with the shot");
+            Assert.AreEqual(2 * Unit, freight.Delivered(MaterialId.IronOre));
             Assert.AreEqual(credits, freight.Credits);
         }
 

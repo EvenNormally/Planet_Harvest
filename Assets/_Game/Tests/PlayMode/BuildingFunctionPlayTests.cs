@@ -792,7 +792,7 @@ namespace PlanetHarvest.Tests
             Assert.IsNotNull(source, "the ball tank feeds water beams");
             Vector3 outlet = GroundAt(miner, source.OutletPosition);
 
-            long arrived = AtElevator(freight, water);
+            long arrived = AtElevator(freight, water), wanted = freight.NeededForContract(water), delivered = freight.Delivered(water);
             yield return StartAtSource(game, source, outlet + Flat(miner, outlet, ring).normalized * 5, ring);
             var drain = beams.Active;
             yield return MastsToPort(game, drain, port);
@@ -801,7 +801,6 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(drain.Water);
             for (float end = Time.time + 120; Time.time < end && AtElevator(freight, water) - arrived < carried;)
             {
-                Assert.AreEqual(0, freight.Container(water).Amount, "water never waits in a container (#239)");
                 Assert.AreEqual(carried, far.Content.AmountOf(water) + drain.Chain.Hopper.AmountOf(water) + drain.Chain.Volume + AtElevator(freight, water) - arrived,
                     "tank + chain + elevator stays what was carried");
                 yield return null;
@@ -811,8 +810,8 @@ namespace PlanetHarvest.Tests
             var after = BalanceProbe.Take(game);
             Assert.AreEqual(miner.Water.Drawn(0), after.ExtractedSince(before, water));
             after.AssertBalancedSince(before, game, "water chain");
-            Assert.AreEqual(0, freight.Container(water).Amount);
-            Assert.GreaterOrEqual(freight.Delivered(water), carried, "delivered straight away");
+            // Water is an ordinary stage material now: the running stage keeps what it needs, the rest is sold on arrival.
+            Assert.AreEqual(Math.Max(0, carried - wanted), freight.Delivered(water) - delivered, "what the stage does not need is sold at once");
             TestContext.WriteLine($"water: {carried / Unit} m³ pump → water beam → ball tank → backpack → ball tank → {drain.Masts} masts → port {port}");
         }
 
@@ -1004,9 +1003,8 @@ namespace PlanetHarvest.Tests
             return 0;
         }
 
-        /// <summary>Volume of a material that reached the elevator: container, cabin in flight and delivered.</summary>
-        private static long AtElevator(EarthFreight freight, MaterialId material) =>
-            freight.Container(material).Amount + freight.Delivered(material) + (freight.Flying == material ? freight.InFlight : 0);
+        /// <summary>Volume of a material that reached the cannon: stage container, arm, barrel, delivered or sold.</summary>
+        private static long AtElevator(EarthFreight freight, MaterialId material) => CannonDriver.Arrived(freight, material);
 
         /// <summary>E at the chain's hopper: the backpack's matching material goes in.</summary>
         private static IEnumerator LoadHopper(GameDriver game, BeamLine line, Vector3 awayFrom)

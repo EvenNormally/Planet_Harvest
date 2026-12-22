@@ -20,28 +20,12 @@ namespace PlanetHarvest.Tests
 
         /// <summary>
         /// Fulfils the first <paramref name="contracts"/> contracts through the real mining ledger (real terrain, so the
-        /// save balance holds), in pack-sized portions. The precision robot is sold from the third contract on.
+        /// save balance holds): one shot of the cannon per contract. The precision robot is sold from the third contract on.
         /// </summary>
         internal static void FulfilContracts(EarthMining miner, int contracts)
         {
             var freight = miner.Elevator.Freight;
-            var program = freight.Program;
-            for (int c = 0; c < contracts && c < program.Contracts.Count; c++)
-                foreach (var need in program.Contracts[c].Requirements)
-                    for (int guard = 0; guard < 64; guard++)
-                    {
-                        long missing = need.Volume - freight.Contracts.Progress(need.Material);
-                        if (missing <= 0 || freight.CompletedContracts > c) break;
-                        long portion = Math.Min((missing + Unit - 1) / Unit, miner.Inventory.Free / Unit);
-                        Assert.Greater(portion, 0, "The pack has room for the contract material.");
-                        EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, need.Material, portion);
-                        while (miner.Inventory.AmountOf(need.Material) > 0)
-                        {
-                            freight.Load(miner.Inventory, need.Material);
-                            freight.Ship(need.Material);
-                            freight.Advance(EarthFreight.LegSeconds * 2);
-                        }
-                    }
+            while (freight.CompletedContracts < contracts) CannonDriver.CompleteStage(miner);
             Assert.GreaterOrEqual(freight.CompletedContracts, contracts);
         }
 

@@ -4,18 +4,16 @@ using PlanetHarvest.Mining;
 namespace PlanetHarvest.Progression
 {
     /// <summary>
-    /// Tracks orbit deliveries per material and derives contract completion from them.
-    /// Every delivered cm³ is assigned to at most one contract, in contract order: a contract
-    /// consumes exactly its minimum amounts, anything beyond stays available for later contracts.
-    /// Deliveries between stages are therefore never wasted and never counted twice.
+    /// Orbit totals per material and the campaign stage. A stage (contract) completes only when the cannon's shot with
+    /// its containers arrives (<see cref="CompleteStage"/>); everything else that goes up is a sale and counts for the
+    /// totals alone (<see cref="RecordSale"/>). Nothing carries over between stages (ENTSCHEIDUNGEN.md #362).
     /// </summary>
     public sealed class ContractLedger
     {
         private readonly FreightProgram program;
         private readonly long[] delivered = new long[HarvestInventory.MaterialSlots];
-        private readonly long[] unassigned = new long[HarvestInventory.MaterialSlots];
 
-        /// <summary>Number of contracts whose minimums are met, counted from the first.</summary>
+        /// <summary>Number of stages whose shot has arrived, counted from the first.</summary>
         public int Completed { get; private set; }
         /// <summary>Number of contracts whose completion bonus has already been paid.</summary>
         public int Rewarded { get; private set; }
@@ -35,89 +33,87 @@ namespace PlanetHarvest.Progression
             get { long sum = 0; foreach (long amount in delivered) sum += amount; return sum; }
         }
 
-        /// <summary>Volume credited towards the current contract for one material, capped at its minimum.</summary>
-        public long Progress(MaterialId material)
-        {
-            var contract = Current;
-            if (contract == null) return 0;
-            // Index loops: these queries run every uplink tick, an enumerator over IReadOnlyList would allocate.
-            var requirements = contract.Requirements;
-            for (int i = 0; i < requirements.Count; i++)
-                if (requirements[i].Material == material) return Math.Min(requirements[i].Volume, unassigned[(int)material]);
-            return 0;
-        }
-
-        /// <summary>Total volume credited towards the current contract across all its materials.</summary>
-        public long CurrentProgress
-        {
-            get
-            {
-                var contract = Current;
-                if (contract == null) return 0;
-                long sum = 0;
-                var requirements = contract.Requirements;
-                for (int i = 0; i < requirements.Count; i++) sum += Progress(requirements[i].Material);
-                return sum;
-            }
-        }
-
-        /// <summary>Books an orbit arrival. Returns the completion bonus that became due by it.</summary>
-        public long Record(MaterialId material, long volume)
+        /// <summary>Books volume that went up without belonging to a stage (sale, device delivery beyond the stage).</summary>
+        public void RecordSale(MaterialId material, long volume)
         {
             if (!program.Contains(material)) throw new ArgumentOutOfRangeException(nameof(material));
             if (volume < 0) throw new ArgumentOutOfRangeException(nameof(volume));
-            if (volume == 0) return 0;
             delivered[(int)material] = checked(delivered[(int)material] + volume);
-            Recount();
-            return CollectBonus();
         }
 
-        /// <summary>Restores totals from a save. <paramref name="rewarded"/> must not exceed the completed count.</summary>
-        public void Restore(long[] deliveredByMaterial, int rewarded)
+        /// <summary>
+        /// The shot of the current stage arrived: books its volumes (<paramref name="shipped"/> per
+        /// <see cref="MaterialId"/>) and advances the stage. Returns the completion bonus that became due.
+        /// </summary>
+        public long CompleteStage(long[] shipped)
         {
-            if (deliveredByMaterial == null || deliveredByMaterial.Length != delivered.Length)
-                throw new ArgumentException("Ungültige Liefermengen.", nameof(deliveredByMaterial));
+            if (AllComplete) throw new InvalidOperationException("Keine offene Stufe.");
+            if (shipped == null || shipped.Length != delivered.Length) throw new ArgumentException("Ungültige Ladung.", nameof(shipped));
             for (int i = 0; i < delivered.Length; i++)
             {
-                if (deliveredByMaterial[i] < 0) throw new ArgumentOutOfRangeException(nameof(deliveredByMaterial));
-                delivered[i] = deliveredByMaterial[i];
+                if (shipped[i] < 0) throw new ArgumentOutOfRangeException(nameof(shipped));
+                delivered[i] = checked(delivered[i] + shipped[i]);
             }
-            Recount();
-            if (rewarded < 0 || rewarded > Completed) throw new ArgumentOutOfRangeException(nameof(rewarded));
-            Rewarded = rewarded;
-        }
-
-        public long[] CaptureDelivered() => (long[])delivered.Clone();
-
-        /// <summary>Completed contracts for given totals, without changing any ledger.</summary>
-        public static int CountCompleted(FreightProgram program, long[] deliveredByMaterial)
-        {
-            var probe = new ContractLedger(program);
-            probe.Restore(deliveredByMaterial, 0);
-            return probe.Completed;
-        }
-
-        private long CollectBonus()
-        {
+            Completed++;
             long bonus = 0;
             while (Rewarded < Completed) bonus += program.Contracts[Rewarded++].BonusCredits;
             return bonus;
         }
 
-        private void Recount()
+        /// <summary>Restores totals and stage from a save. <paramref name="rewarded"/> must not exceed the stage.</summary>
+        public void Restore(long[] deliveredByMaterial, int completed, int rewarded)
         {
-            Array.Copy(delivered, unassigned, delivered.Length);
-            Completed = 0;
+            if (deliveredByMaterial == null || deliveredByMaterial.Length != delivered.Length)
+                throw new ArgumentException("Ungültige Liefermengen.", nameof(deliveredByMaterial));
+            if (completed < 0 || completed > Count) throw new ArgumentOutOfRangeException(nameof(completed));
+            if (rewarded < 0 || rewarded > completed) throw new ArgumentOutOfRangeException(nameof(rewarded));
+            for (int i = 0; i < delivered.Length; i++)
+            {
+                if (deliveredByMaterial[i] < 0) throw new ArgumentOutOfRangeException(nameof(deliveredByMaterial));
+                delivered[i] = deliveredByMaterial[i];
+            }
+            Completed = completed;
+            Rewarded = rewarded;
+        }
+
+        public long[] CaptureDelivered() => (long[])delivered.Clone();
+
+        /// <summary>
+        /// Saves before version 31 derived the stage from the totals: every delivered cm³ was assigned to at most one
+        /// contract, in contract order, and a contract consumed exactly its minimum amounts. Returns the number of
+        /// contracts those totals completed. Migration only.
+        /// </summary>
+        public static int CountCompleted(FreightProgram program, long[] deliveredByMaterial) =>
+            LegacyCount(program, deliveredByMaterial, null);
+
+        /// <summary>
+        /// As <see cref="CountCompleted"/>; <paramref name="unassigned"/> receives what the completed contracts left over
+        /// per material (the part of it the next contract asks for was its progress). Migration only.
+        /// </summary>
+        public static int LegacyCount(FreightProgram program, long[] deliveredByMaterial, long[] unassigned)
+        {
+            if (program == null) throw new ArgumentNullException(nameof(program));
+            if (deliveredByMaterial == null || deliveredByMaterial.Length != HarvestInventory.MaterialSlots)
+                throw new ArgumentException("Ungültige Liefermengen.", nameof(deliveredByMaterial));
+            unassigned ??= new long[HarvestInventory.MaterialSlots];
+            if (unassigned.Length != deliveredByMaterial.Length) throw new ArgumentException("Ungültiger Puffer.", nameof(unassigned));
+            for (int i = 0; i < unassigned.Length; i++)
+            {
+                if (deliveredByMaterial[i] < 0) throw new ArgumentOutOfRangeException(nameof(deliveredByMaterial));
+                unassigned[i] = deliveredByMaterial[i];
+            }
+            int completed = 0;
             var contracts = program.Contracts;
             for (int c = 0; c < contracts.Count; c++)
             {
                 var requirements = contracts[c].Requirements;
                 for (int i = 0; i < requirements.Count; i++)
-                    if (unassigned[(int)requirements[i].Material] < requirements[i].Volume) return;
+                    if (unassigned[(int)requirements[i].Material] < requirements[i].Volume) return completed;
                 for (int i = 0; i < requirements.Count; i++)
                     unassigned[(int)requirements[i].Material] -= requirements[i].Volume;
-                Completed++;
+                completed++;
             }
+            return completed;
         }
     }
 }

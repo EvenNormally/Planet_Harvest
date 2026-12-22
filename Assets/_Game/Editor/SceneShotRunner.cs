@@ -318,7 +318,7 @@ namespace PlanetHarvest.Editor
             state.deliveredByMaterial[(int)MaterialId.Soil] = 20 * unit;
             state.deliveredByMaterial[(int)MaterialId.Stone] = 42 * unit;
             state.deliveredByMaterial[(int)MaterialId.IronOre] = 8 * unit;
-            state.rewardedContracts = 2;
+            state.stage = state.rewardedContracts = 2;
             state.credits = 2000;
             freight.Restore(state);
         }

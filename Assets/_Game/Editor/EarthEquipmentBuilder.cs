@@ -112,8 +112,8 @@ namespace PlanetHarvest.Editor
 
         private static void MakeDock()
         {
-            var root = new GameObject("Space Elevator");
-            var station = root.AddComponent<EarthElevator>();
+            var root = new GameObject("Orbitalkanone");
+            root.AddComponent<EarthElevator>();
             var t = root.transform;
             var deck = Part(t, "Ladepodest", new Vector3(0,-.13f,0), new Vector3(4.9f,.48f,2.7f), frame);
             deck.AddComponent<BoxCollider>();
@@ -126,30 +126,8 @@ namespace PlanetHarvest.Editor
                 Part(t, "Diagonalstrebe", new Vector3(side * 1.65f,4.91f,.85f), new Vector3(.15f,1.6f,.21f), cream, roll: -side * 38);
             }
             Part(t, "Querträger", new Vector3(0,5.65f,.78f), new Vector3(4.6f,.58f,.51f), frame);
-            Label(t, "SPACE ELEVATOR", new Vector3(0,5.65f,.50f), .26f);
-            MakeBin(t, station, "soil", -1.08f, MaterialId.Soil, soil);
-            MakeBin(t, station, "stone", 1.08f, MaterialId.Stone, stone);
+            Label(t, "ORBITALKANONE", new Vector3(0,5.65f,.50f), .26f);
             Bake(root, "EarthElevator");
-        }
-
-        private static void MakeBin(Transform parent, EarthElevator station, string field, float x, MaterialId id, Material finish)
-        {
-            var go = Group(parent, id.Name() + "container");
-            var t = go.transform;
-            t.localPosition = new Vector3(x,.85f,-.12f);
-            var bin = go.AddComponent<EarthCargoBin>();
-            go.GetComponent<BoxCollider>().size = new Vector3(1.49f,1.5f,1.43f);
-            Part(t, "Frachtkörper", Vector3.zero, new Vector3(1.36f,1.18f,1.32f), finish);
-            foreach (float y in new[] { -.62f, .62f })
-                Part(t, "Stoßrahmen", Vector3.up * y, new Vector3(1.49f,.18f,1.43f), frame);
-            Part(t, "Fronttafel", new Vector3(0,.05f,-.67f), new Vector3(1.14f,.43f,.035f), dark);
-            Label(t, id.Name().ToUpperInvariant(), new Vector3(0,.05f,-.70f), .23f);
-            for (int i = 0; i < (id == MaterialId.Soil ? 1 : 2); i++)
-                Part(t, "Kennstreifen", new Vector3(-.43f + i * .14f,-.36f,-.67f), new Vector3(.085f,.16f,.04f), cream, roll: -18);
-            var so = new SerializedObject(bin);
-            so.FindProperty("material").intValue = (int)id;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EarthSceneBuilder.Set(station, field, bin);
         }
 
         private static void Label(Transform parent, string text, Vector3 pos, float height)

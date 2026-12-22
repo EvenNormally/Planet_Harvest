@@ -5,7 +5,7 @@ namespace PlanetHarvest.UI
     /// <summary>What the player stands at or aims at; decides what the interact key does.</summary>
     public enum GuideSpot
     {
-        None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade
+        None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade, Fire
     }
 
     /// <summary>What the selected hotbar tile holds; decides what the fire key does.</summary>
@@ -178,6 +178,7 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Intake: action = new GuideAction(Interact, GuideKey.None, Icon.ActUnload, "guide.unload", GuideTier.Spot, c.SpotAmount, true); break;
                 case GuideSpot.Terminal: action = new GuideAction(Interact, GuideKey.None, Icon.ActUnload, "guide.terminal", GuideTier.Spot); break;
                 case GuideSpot.Bin: action = new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.binLoad", GuideTier.Spot, c.SpotName); break;
+                case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.Teleport, "guide.fire", GuideTier.Spot, null, true); break;
                 case GuideSpot.Arcade: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.arcade", GuideTier.Spot); break;
                 default: return;
             }

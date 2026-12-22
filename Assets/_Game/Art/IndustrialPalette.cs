@@ -145,8 +145,8 @@ namespace PlanetHarvest.Art
             "SpaceStation", "TeleportPad", "FoundationBlock"
         };
 
-        /// <summary>Families by name prefix: grid buildings, machines, the construction kit, the space elevator v4.</summary>
-        private static readonly string[] Prefixes = { "Building_", "Machine_", "Kit_", "SpaceElevator_v4" };
+        /// <summary>Families by name prefix: grid buildings, machines, the construction kit, the orbital cannon.</summary>
+        private static readonly string[] Prefixes = { "Building_", "Machine_", "Kit_", "OrbitalCannon_v1" };
 
         /// <summary>
         /// True for the industrial models that get the worn metal. Alien tech, material containers (their colour is the

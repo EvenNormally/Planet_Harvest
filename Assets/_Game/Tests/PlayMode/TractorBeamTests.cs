@@ -72,13 +72,10 @@ namespace PlanetHarvest.Tests
         private static void UnlockBeams(EarthMining miner)
         {
             var freight = miner.Elevator.Freight;
-            foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
-            {
-                EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, type, volume);
-                freight.Load(miner.Inventory, type);
-                if (freight.Container(type).Amount > 0) freight.Ship(type);
-                freight.Advance(EarthFreight.LegSeconds * 2);
-            }
+            CannonDriver.Harvest(miner);
+            // Stone beyond the stage is sold on the spot and pays for the first masts.
+            CannonDriver.Sell(miner, MaterialId.Stone, 12);
+            CannonDriver.Settle(freight);
             Assert.AreEqual(1, freight.CompletedContracts);
         }
 
@@ -188,7 +185,7 @@ namespace PlanetHarvest.Tests
             var program = freight.Program;
             int stonePort = program.IndexOf(MaterialId.Stone) + 1, ironPort = program.IndexOf(MaterialId.IronOre) + 1;
             Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.IronOre), "The second contract unlocks iron");
-            yield return null; // the iron port appears with its container
+            yield return null; // the iron port appears with the unlock
             var stone = BuildChainToPort(miner, stonePort);
             var iron = BuildChainToPort(miner, ironPort);
             Assert.AreEqual(2, beams.Lines.Count);
@@ -202,8 +199,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(2 * Unit, miner.Inventory.AmountOf(MaterialId.IronOre), "Iron stays in the backpack");
             Assert.AreEqual(2 * Unit, beams.LoadHopper(miner.Inventory, iron));
             Assert.AreEqual(0, miner.Inventory.Amount);
-            long stoneBefore = freight.Container(MaterialId.Stone).Amount + freight.Delivered(MaterialId.Stone) + freight.InFlight;
-            long ironBefore = freight.Container(MaterialId.IronOre).Amount + freight.Delivered(MaterialId.IronOre);
+            long stoneBefore = CannonDriver.Arrived(freight, MaterialId.Stone), ironBefore = CannonDriver.Arrived(freight, MaterialId.IronOre);
+            long stoneWaiting = freight.StageLoad(MaterialId.Stone), ironWaiting = freight.StageLoad(MaterialId.IronOre);
             yield return new WaitForSeconds(beams.Settings.StepSeconds * 3.2f);
             Assert.Greater(stone.Chain.LumpCount + iron.Chain.LumpCount, 0, "Lumps float in the beams.");
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
@@ -212,10 +209,11 @@ namespace PlanetHarvest.Tests
                 miner.Crew.Save(path);
                 Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
                 yield return new WaitForSeconds(beams.Settings.StepSeconds * 30);
-                Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount + freight.Delivered(MaterialId.IronOre) - ironBefore,
-                    "Both iron lumps reached the iron container");
-                long stoneNow = freight.Container(MaterialId.Stone).Amount + freight.Delivered(MaterialId.Stone) + freight.InFlight;
-                Assert.AreEqual(5 * Unit, stoneNow - stoneBefore, "All five stone lumps reached the stone container");
+                Assert.AreEqual(2 * Unit, CannonDriver.Arrived(freight, MaterialId.IronOre) - ironBefore, "Both iron lumps reached the cannon");
+                Assert.AreEqual(5 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone) - stoneBefore, "All five stone lumps reached the cannon");
+                // The second stage (iron 4, stone 12) keeps both in its containers: nothing is sold past it.
+                Assert.AreEqual(2 * Unit, freight.StageLoad(MaterialId.IronOre) - ironWaiting, "Beam ports fill the stage container");
+                Assert.AreEqual(5 * Unit, freight.StageLoad(MaterialId.Stone) - stoneWaiting, "Beam ports fill the stage container");
 
                 miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);

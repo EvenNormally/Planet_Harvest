@@ -19,8 +19,8 @@ namespace PlanetHarvest.UI
             // Info card
             ["map.group"] = ("{0} Objekte", "{0} objects"),
             ["map.groupHint"] = ("Liegen dicht beieinander", "Close together"),
-            ["map.elevator"] = ("Space Elevator", "Space elevator"),
-            ["map.elevatorState"] = ("Lieferung in den Orbit", "Delivery into orbit"),
+            ["map.elevator"] = ("Orbitalkanone", "Orbital cannon"),
+            ["map.elevatorState"] = ("Schießt jede Stufe in den Orbit", "Shoots every stage into orbit"),
             ["map.driven"] = ("Gefahren von {0}", "Driven by {0}"),
             ["map.parked"] = ("Steht bereit", "Ready to ride"),
             ["map.mate"] = ("Crewmitglied", "Crew member"),

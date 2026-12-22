@@ -283,19 +283,92 @@ namespace PlanetHarvest.Tests
         public static GameObject Child(GameObject root, string name) =>
             root.GetComponentsInChildren<Transform>(true).Where(t => t.name == name).Select(t => t.gameObject).FirstOrDefault();
 
-        /// <summary>Earns credits through a real elevator delivery of harvested stone (regular ledger, no cheats).</summary>
+        /// <summary>
+        /// Earns credits by really selling harvested stone (regular ledger, no cheats). What the running stage still takes
+        /// is harvested on top, because only the rest is paid on the spot.
+        /// </summary>
         public void EarnCredits(int cubicMetres)
         {
             var freight = Miner.Elevator.Freight;
+            cubicMetres += (int)((freight.NeededForContract(MaterialId.Stone) + Unit - 1) / Unit);
             while (cubicMetres > 0)
             {
                 int step = Mathf.Min(cubicMetres, 12);
                 EarthEquipmentTests.Harvest(Miner.Planet, Miner.Inventory, MaterialId.Stone, step);
                 freight.Load(Miner.Inventory, MaterialId.Stone);
-                if (freight.Flying == MaterialId.None) freight.Ship(MaterialId.Stone);
-                freight.Advance(EarthFreight.LegSeconds * 4);
                 cubicMetres -= step;
             }
+        }
+    }
+
+    /// <summary>Shortcuts through the freight rules of the orbital cannon for tests that only need the result.</summary>
+    internal static class CannonDriver
+    {
+        private const long Unit = HarvestInventory.CubicMetre;
+
+        /// <summary>Volume of a material that reached the cannon: stage container, loader arm, barrel, delivered or sold.</summary>
+        public static long Arrived(EarthFreight freight, MaterialId material) =>
+            freight.Delivered(material) + freight.StageLoad(material) + freight.Chambered(material) +
+            (freight.Flying == material && !freight.Returning ? freight.CabinLoad : 0);
+
+        /// <summary>
+        /// Lets the loader finish, fires as soon as the cannon is ready and waits for the shot, until nothing moves any
+        /// more. A stage whose containers are not all full stays as it is.
+        /// </summary>
+        public static void Settle(EarthFreight freight)
+        {
+            for (int second = 0; second < 600; second++)
+            {
+                if (freight.CheckFire() == FireCheck.Ready) Assert.IsTrue(freight.Fire(), "Ready means the cannon fires");
+                else if (freight.Flying == MaterialId.None && !freight.ShotFlying) return;
+                freight.Advance(1);
+            }
+            Assert.Fail($"The cannon never comes to rest: {freight.CheckFire()}, loader {freight.Flying}");
+        }
+
+        /// <summary>Brings in what the running stage still needs without touching the planet (such a save has no balance).</summary>
+        public static void Fill(EarthFreight freight)
+        {
+            foreach (var need in freight.Contracts.Current.Requirements)
+            {
+                long missing = freight.NeededForContract(need.Material);
+                if (missing <= 0) continue;
+                var pack = new HarvestInventory(missing);
+                Assert.IsTrue(pack.TryAdd(need.Material, missing));
+                freight.Load(pack, need.Material);
+            }
+        }
+
+        /// <summary>Brings in what the running stage still needs from real terrain, so the save balance holds.</summary>
+        public static void Harvest(EarthMining miner)
+        {
+            var freight = miner.Elevator.Freight;
+            foreach (var need in freight.Contracts.Current.Requirements)
+            {
+                long missing = (freight.NeededForContract(need.Material) + Unit - 1) / Unit;
+                if (missing > 0) Sell(miner, need.Material, missing);
+            }
+        }
+
+        /// <summary>Hands harvested material to the cannon: the stage takes what it still needs, the rest is sold.</summary>
+        public static void Sell(EarthMining miner, MaterialId material, long cubicMetres)
+        {
+            var pack = new HarvestInventory(cubicMetres * Unit);
+            EarthEquipmentTests.Harvest(miner.Planet, pack, material, cubicMetres);
+            Assert.AreEqual(cubicMetres * Unit, miner.Elevator.Freight.Load(pack, material), "The cannon never refuses material");
+        }
+
+        /// <summary>Fills the running stage from real terrain, fires it and waits for its arrival.</summary>
+        public static void CompleteStage(EarthMining miner)
+        {
+            var freight = miner.Elevator.Freight;
+            int completed = freight.CompletedContracts;
+            // An earlier, already full stage may still be on its way.
+            Settle(freight);
+            if (freight.CompletedContracts > completed) return;
+            Harvest(miner);
+            Settle(freight);
+            Assert.AreEqual(completed + 1, freight.CompletedContracts, "The stage arrived in orbit");
         }
     }
 }

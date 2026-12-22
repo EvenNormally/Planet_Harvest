@@ -141,13 +141,13 @@ namespace PlanetHarvest.UI
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
                     toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
                     contractStrip.Celebrate();
-                    // A finished act lifts the logistics tier: bigger containers and cabin loads (ENTSCHEIDUNGEN.md #124).
+                    // A finished act lifts the logistics tier: more chains per port (ENTSCHEIDUNGEN.md #124, #364).
                     if (Progression.LogisticsTiers.Tier(freight.CompletedContracts) > Progression.LogisticsTiers.Tier(seenContracts))
                         toaster.Show(Localization.Format("hud.logisticsTier", Progression.LogisticsTiers.Tier(freight.CompletedContracts) + 1,
-                            Progression.LogisticsTiers.Factor(freight.CompletedContracts)), true);
+                            Progression.LogisticsTiers.LinesPerPort(freight.CompletedContracts)), true);
                 }
                 seenContracts = freight.CompletedContracts;
-                // New container from orbit and cabin arrivals: toasts on every machine (state is synchronised).
+                // New material and arrivals of a shot: toasts on every machine (state is synchronised).
                 if (seenUnlocks >= 0 && freight.Unlocks.Revision > seenUnlocks && freight.Unlocks.Latest != MaterialId.None &&
                     freight.Unlocks.Count > 2)
                     toaster.Show(Localization.Format("hud.newContainer", freight.Unlocks.Latest.Name()), true);
@@ -155,18 +155,14 @@ namespace PlanetHarvest.UI
                 if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
                 {
                     var arrival = freight.LastArrival;
-                    var contract = freight.Contracts.Current;
-                    string progressText = contract == null ? string.Empty
-                        : "  ·  " + Localization.Format("hud.arrivalProgress", freight.Contracts.CurrentProgress / HarvestInventory.CubicMetre,
-                            contract.RequiredVolume / HarvestInventory.CubicMetre);
-                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.material.Name(),
-                        arrival.volume / HarvestInventory.CubicMetre) + progressText, false);
+                    toaster.Show(Localization.Format("hud.arrival", arrival.credits, arrival.volume / HarvestInventory.CubicMetre), false);
                 }
                 seenArrivals = freight.Arrivals;
             }
             if (unloadRing)
             {
-                float hold = mining ? mining.UnloadProgress : 0;
+                // One ring for both holds: unloading at the hopper and firing at the console.
+                float hold = mining ? Mathf.Max(mining.UnloadProgress, mining.FireProgress) : 0;
                 unloadRing.gameObject.SetActive(hold > 0 && mining.Menu == FieldMenu.Closed);
                 unloadRing.fillAmount = hold;
             }
@@ -429,10 +425,11 @@ namespace PlanetHarvest.UI
 
             RefreshChips(planet, cargo);
             contractStrip.Refresh(cargo);
-            string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
+            string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, (planet.AtElevator + planet.InFlight) / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
                 UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.TargetedLines > 0, mining.FirstBuildingWaits,
-                Progression.OreGuide.Prospect(cargo, pack)));
+                Progression.OreGuide.Prospect(cargo, pack),
+                cargo.Contracts.Current != null && cargo.StageProgressTotal >= cargo.Contracts.Current.RequiredVolume));
             if (tipPanel.gameObject.activeSelf != (step != null)) tipPanel.gameObject.SetActive(step != null);
             if (step != null && step != tip.text)
             {
@@ -471,19 +468,24 @@ namespace PlanetHarvest.UI
                 creditsSeen = cargo.Credits;
                 chips.SetCredits(cargo.Credits, Localization.Text("hud.chip.credits"));
             }
-            int waiting = (int)(planet.AtElevator / unit);
-            int cabin = unchecked((((int)cargo.Flying * 2 + (cargo.Returning ? 1 : 0)) * 64 + cargo.Queue.Count) * 4096 + waiting);
+            // The cannon chip: what the stage still waits for, the loader at work, "ready to fire", the shot under way.
+            var fire = mining.Elevator.PlatformAlarm ? FireCheck.Held : cargo.CheckFire();
+            var stage = cargo.Contracts.Current;
+            int percent = stage != null && stage.RequiredVolume > 0 ? (int)(cargo.StageProgressTotal * 100 / stage.RequiredVolume) : 100;
+            int cabin = unchecked(((((int)cargo.Flying * 2 + (cargo.Returning ? 1 : 0)) * 8 + (int)fire) * 2 + (cargo.ShotFlying ? 1 : 0)) * 128 + percent);
             if (cabin != cabinSeen || translated)
             {
                 cabinSeen = cabin;
-                string text = cargo.Flying == MaterialId.None ? Localization.Text("hud.chip.cabinReady")
-                    : cargo.Returning ? Localization.Text("hud.chip.cabinDown") : Localization.Format("hud.chip.cabinUp", cargo.Flying.Name());
-                if (cargo.Queue.Count > 0) text += "  ·  " + Localization.Format("hud.chip.queue", cargo.Queue.Count);
-                else if (cargo.Flying == MaterialId.None && waiting > 0) text += "  ·  " + Localization.Format("hud.chip.waiting", waiting);
-                chips.Set(HudChip.Cabin, text, cargo.Flying == MaterialId.None ? (Color32)UiKit.Muted : Paper);
+                bool busy = cargo.Flying != MaterialId.None;
+                string text = cargo.ShotFlying ? Localization.Text("hud.chip.shot")
+                    : fire == FireCheck.Ready ? Localization.Text("hud.chip.fireReady")
+                    : fire == FireCheck.NoStage ? Localization.Text("hud.chip.cannonIdle")
+                    : busy && !cargo.Returning ? Localization.Format("hud.chip.loaderUp", cargo.Flying.Name())
+                    : Localization.Format("hud.chip.stage", percent);
+                chips.Set(HudChip.Cabin, text, fire == FireCheck.Ready ? (Color32)UiKit.Mint : busy || cargo.ShotFlying ? Paper : (Color32)UiKit.Muted);
             }
-            // The cabin ring runs once per trip: up is the first half, the way back the second.
-            chips.Ring(HudChip.Cabin).Set(cargo.Flying == MaterialId.None ? 0 : (cargo.Returning ? 1 + cargo.LegProgress : cargo.LegProgress) * .5f);
+            // The ring follows the stage: how full its containers are, then the shot's flight.
+            chips.Ring(HudChip.Cabin).Set(cargo.ShotFlying ? cargo.ShotProgress : percent * .01f);
 
             // Robots: how many work. Full or stuck ones only tint the chip; what is wrong stands on the robot itself.
             int robots = 0, working = 0, idle = 0;
@@ -845,13 +847,18 @@ namespace PlanetHarvest.UI
                 if (pack.Amount < unit) { context.SpotBlocked = true; context.SpotReason = "guide.reason.packEmpty"; }
             }
             else if (mining.AtTerminal) context.Spot = GuideSpot.Terminal;
+            else if (mining.AtConsole)
+            {
+                context.Spot = GuideSpot.Fire;
+                var fire = mining.Elevator.PlatformAlarm ? FireCheck.Held : cargo.CheckFire();
+                if (fire != FireCheck.Ready) { context.SpotBlocked = true; context.SpotReason = EarthMining.FireKey(fire); }
+            }
             else if (mining.Bin)
             {
-                var bin = cargo.Container(mining.Bin.Material);
                 context.Spot = GuideSpot.Bin;
                 context.SpotName = mining.Bin.Material.Name();
                 if (pack.AmountOf(mining.Bin.Material) <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.nothingToLoad"; }
-                else if (bin.Free <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.binFull"; }
+                else if (cargo.NeededForContract(mining.Bin.Material) <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.binFull"; }
             }
             else if (!onPlanet && mining.Hub && Station.SpaceStationHub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) != 0)
                 context.Spot = GuideSpot.Arcade;
@@ -863,7 +870,6 @@ namespace PlanetHarvest.UI
         {
             const long unit = HarvestInventory.CubicMetre;
             if (context.Spot == GuideSpot.Device && (mining.AtHopper || mining.AimedMast != null)) return ChainLine();
-            if (context.Spot == GuideSpot.Bin && context.SpotBlocked) return Localization.Text("hint.binUseTerminal");
             if (context.Spot != GuideSpot.None) return null;
             if (context.Hand == GuideHand.Consumable && context.OnPlanet)
                 return Localization.Format("guide.dynamiteInfo", mining.Equipment.Current.Count, mining.Equipment.Consumables.BlastRadius.ToString("0.#"));
@@ -971,13 +977,22 @@ namespace PlanetHarvest.UI
                     aim.Show(Localization.Text("guide.spot.terminal"), null, Localization.Text("guide.spot.terminalInfo"), UiKit.Muted, false, -1, key,
                         Localization.Text("guide.open"), true);
                     return;
+                case GuideSpot.Fire:
+                {
+                    var stage = cargo.Contracts.Current;
+                    aim.Show(Localization.Text("guide.spot.console"), null, Localization.Text(free ? "fire.ready" : context.SpotReason),
+                        free ? (Color32)UiKit.Mint : (Color32)UiKit.Selection, false,
+                        stage != null && stage.RequiredVolume > 0 ? (float)cargo.StageProgressTotal / stage.RequiredVolume : 0, key,
+                        Localization.Format("guide.hold", Localization.Text("guide.fire")), free);
+                    return;
+                }
                 case GuideSpot.Bin:
                 {
-                    var bin = cargo.Container(mining.Bin.Material);
+                    long load = cargo.StageLoad(mining.Bin.Material), size = cargo.StageCapacity(mining.Bin.Material);
                     aim.Show(Localization.Format("guide.spot.bin", context.SpotName), null,
-                        Localization.Format("device.fill", bin.Amount / unit, bin.Capacity / unit) +
+                        Localization.Format("device.fill", load / unit, (size + unit - 1) / unit) +
                         (free ? string.Empty : "  ·  " + Localization.Text(context.SpotReason)),
-                        free ? (Color32)UiKit.Muted : (Color32)UiKit.Selection, false, bin.Capacity > 0 ? (float)bin.Amount / bin.Capacity : 0, key,
+                        free ? (Color32)UiKit.Muted : (Color32)UiKit.Selection, false, size > 0 ? (float)load / size : 0, key,
                         Localization.Format("guide.binLoad", context.SpotName), free);
                     return;
                 }

@@ -104,8 +104,7 @@ namespace PlanetHarvest.Progression
                 if (!OreBearing.IsOre(material) && material != MaterialId.CoreMaterial) continue;
                 if (!Knows(material) || freight.NeededForContract(material) <= 0) continue;
                 if (freight.Delivered(material) > 0 || (pack != null && pack.AmountOf(material) > 0)) continue;
-                var bin = freight.Program.IndexOf(material) >= 0 ? freight.Container(material) : null;
-                if (bin != null && bin.AmountOf(material) > 0) continue;
+                if (freight.StageProgress(material) > 0) continue;
                 return material;
             }
             return MaterialId.None;

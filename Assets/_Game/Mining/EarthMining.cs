@@ -251,7 +251,16 @@ namespace PlanetHarvest.Mining
         }
         public bool AtWorkshop { get; private set; }
         public FieldMenu Menu { get; private set; }
-        public EarthCargoBin Bin { get; private set; }
+        /// <summary>Stage container under the crosshair (E loads its material), or null.</summary>
+        public StageCapsule Bin { get; private set; }
+        /// <summary>The crosshair is on the firing console of the cannon, within reach.</summary>
+        public bool AtConsole { get; private set; }
+        /// <summary>Progress of holding E at the firing console (0 … 1).</summary>
+        public float FireProgress { get; private set; }
+        /// <summary>Seconds E must be held at the console to fire.</summary>
+        public const float FireHoldSeconds = .8f;
+        private float fireHeld;
+        private bool fireDone;
         public const long PackCapacity = 24 * HarvestInventory.CubicMetre;
         public HarvestInventory Inventory { get; } = new HarvestInventory(PackCapacity);
         public DrillProfile Profile { get; internal set; }
@@ -709,6 +718,7 @@ namespace PlanetHarvest.Mining
             };
             // The workshop grant lands together with the bonus of the contract that earns it (Plan 4.1).
             Elevator.Freight.ContractsRewarded += _ => CheckWorkshopGrant();
+            Elevator.ShotFired += ShakeFromShot;
             // Every robot type is a fleet with the same rules; all of them share one zone grid and one reservation ledger.
             Zones = new Machines.ZoneGrid(planet.Earth.CoreRadius);
             RobotZones = new Machines.ZoneLedger();
@@ -769,6 +779,14 @@ namespace PlanetHarvest.Mining
             feedback = gameObject.AddComponent<Audio.ExpeditionAudio>();
             feedback.Initialize(this);
             gameObject.AddComponent<Core.DeveloperMode>().Initialize(this);
+        }
+
+        /// <summary>Reach (m from the muzzle) and peak (m) of the camera shake when the cannon fires.</summary>
+        public const float ShotShakeReach = 220, ShotShakePeak = .3f, ShotShakeSeconds = 1.1f;
+
+        private void ShakeFromShot()
+        {
+            if (View && Elevator) ViewShake.Start(View, Elevator.MuzzlePoint, ShotShakeReach, ShotShakePeak, ShotShakeSeconds);
         }
 
         private void OnDestroy()
@@ -1086,14 +1104,34 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>Terminal: sends one container (host decides for guests).</summary>
-        public bool RequestShip(MaterialId material)
+        /// <summary>
+        /// The firing button (console on the deck, loading screen at the breech): one shot per stage, with every
+        /// container of the stage in the barrel. Guests ask the host. False when the cannon cannot fire; the reason is
+        /// shown as a notice.
+        /// </summary>
+        public bool RequestFire()
         {
-            if (Crew.IsGuest) { Crew.Request("ship", (int)material); return true; }
-            bool sent = Elevator.Freight.Ship(material);
-            Notify(sent ? UI.Localization.Format("ship.sent", material.Name()) : UI.Localization.Text("ship.tooLittle"));
-            return sent;
+            var freight = Elevator.Freight;
+            var check = Elevator.PlatformAlarm ? Progression.FireCheck.Held : freight.CheckFire();
+            if (check != Progression.FireCheck.Ready)
+            {
+                Notify(UI.Localization.Text(FireKey(check)));
+                return false;
+            }
+            if (Crew.IsGuest) { Crew.Request("fire", 0); return true; }
+            return freight.Fire();
         }
+
+        /// <summary>Text key that says why the cannon does not fire (or that it is ready).</summary>
+        public static string FireKey(Progression.FireCheck check) => check switch
+        {
+            Progression.FireCheck.Ready => "fire.ready",
+            Progression.FireCheck.NoStage => "fire.noStage",
+            Progression.FireCheck.Loading => "fire.loading",
+            Progression.FireCheck.Arm => "fire.arm",
+            Progression.FireCheck.InFlight => "fire.inFlight",
+            _ => "fire.held"
+        };
 
         /// <summary>
         /// Terminal button „Plattform absenken“ (#255): the platform sinks only on this button and only when everything
@@ -1107,31 +1145,22 @@ namespace PlanetHarvest.Mining
             Notify(UI.Localization.Format(key, drop));
         }
 
-        /// <summary>Terminal: sends every container the current contract still needs.</summary>
-        public int RequestShipContract()
-        {
-            if (Crew.IsGuest) { Crew.Request("ship", -1); return 0; }
-            int sent = Elevator.Freight.ShipContract();
-            Notify(sent > 0 ? UI.Localization.Format("ship.contractSent", sent) : UI.Localization.Text("ship.contractNothing"));
-            return sent;
-        }
+        /// <summary>
+        /// Intake hopper: empties a backpack at the cannon and describes the result (what went into the stage's
+        /// containers, what was sold on the spot). Host side for every crew member.
+        /// </summary>
+        public string UnloadAt(HarvestInventory pack) => UnloadText(Elevator.Freight.Unload(pack));
 
-        public void RequestAutoShip(MaterialId material, bool on)
+        /// <summary>The notice for an unloading result.</summary>
+        public static string UnloadText(in Progression.UnloadResult result)
         {
-            if (Crew.IsGuest) { Crew.Request("autoship", (int)material | (on ? 256 : 0)); return; }
-            Elevator.Freight.SetAutoShip(material, on);
-        }
+            const long unit = HarvestInventory.CubicMetre;
+            if (result.Moved == 0) return UI.Localization.Text("unload.nothing");
+            if (result.Sold == 0) return UI.Localization.Format("unload.done", Cubic(result.Stored));
+            if (result.Stored == 0) return UI.Localization.Format("unload.sold", Cubic(result.Sold), result.Credits);
+            return UI.Localization.Format("unload.both", Cubic(result.Stored), Cubic(result.Sold), result.Credits);
 
-        /// <summary>Intake hopper: sorts a backpack into the containers and describes the result. Host side for both crew members.</summary>
-        public string UnloadAt(HarvestInventory pack)
-        {
-            var freight = Elevator.Freight;
-            var result = freight.Unload(pack);
-            if (result.Moved == 0 && result.Left == 0) return UI.Localization.Text("unload.nothing");
-            if (result.Left > 0)
-                return UI.Localization.Format("unload.full", result.Moved / HarvestInventory.CubicMetre,
-                    freight.Program.Material(result.Full).Name, result.Left / HarvestInventory.CubicMetre);
-            return UI.Localization.Format("unload.done", result.Moved / HarvestInventory.CubicMetre);
+            static long Cubic(long volume) => (volume + unit - 1) / unit;
         }
 
         private static int DigitPressed(Keyboard keys)
@@ -1172,6 +1201,33 @@ namespace PlanetHarvest.Mining
             unloadHeld = 0;
             UnloadProgress = 0;
             unloadDone = false;
+        }
+
+        /// <summary>Holding E at the firing console: the lever goes down once, then the key must be released.</summary>
+        private void HoldToFire()
+        {
+            if (!player.InteractHeld)
+            {
+                fireHeld = 0;
+                FireProgress = 0;
+                fireDone = false;
+                return;
+            }
+            if (fireDone) return;
+            if (Elevator.PlatformAlarm || Elevator.Freight.CheckFire() != Progression.FireCheck.Ready)
+            {
+                // Not ready: one press says why, no bar fills.
+                if (player.InteractPressed) RequestFire();
+                fireDone = true;
+                return;
+            }
+            fireHeld += Time.deltaTime;
+            FireProgress = Mathf.Clamp01(fireHeld / FireHoldSeconds);
+            if (FireProgress < 1) return;
+            fireDone = true;
+            FireProgress = 0;
+            RequestFire();
+            Crew.ShowGesture(Characters.Gesture.Interact);
         }
 
 
@@ -1266,24 +1322,11 @@ namespace PlanetHarvest.Mining
             {
                 float dt = Time.deltaTime;
                 UplinkStatus = hostUplink.Tick(dt, onPlanet, level, Inventory, freight);
-                if (hostUplink.LastShipped != MaterialId.None)
-                    Notify(UI.Localization.Format("uplink.remainderSent", hostUplink.LastShipped.Name()));
                 // Every guest's pack with its own stage (Plan 3.2); the host tells each one.
                 if (Crew != null) Crew.StepUplinks(dt, freight);
             }
-            UplinkBlocked = UplinkStatus == Progression.UplinkStatus.Backlog ? FirstBlocked(Inventory, freight) : MaterialId.None;
-        }
-
-        /// <summary>First program material in the pack whose container is full (read-only, allocation-free).</summary>
-        private static MaterialId FirstBlocked(HarvestInventory pack, Progression.EarthFreight freight)
-        {
-            var materials = freight.Program.Materials;
-            for (int i = 0; i < materials.Count; i++)
-            {
-                var material = materials[i].Id;
-                if (pack.AmountOf(material) > 0 && freight.Container(material).Free == 0) return material;
-            }
-            return MaterialId.None;
+            // The cannon takes every program material (stage container or sale): nothing blocks the uplink any more.
+            UplinkBlocked = MaterialId.None;
         }
 
         private long BiomassVolume => Elevator.WaterSettings.BiomassPerPlant * HarvestInventory.CubicMetre;
@@ -2807,6 +2850,9 @@ namespace PlanetHarvest.Mining
             AimedHopper = null;
             AtIntake = false;
             AtTerminal = false;
+            // Looked away from the firing console in the frame before: the hold starts over.
+            if (!AtConsole) { fireHeld = 0; FireProgress = 0; fireDone = false; }
+            AtConsole = false;
             AimedRobot = -1;
             AimedBox = false;
             if (Buildings) Buildings.ClearAim();
@@ -3257,16 +3303,25 @@ namespace PlanetHarvest.Mining
                 }
                 return;
             }
-            if (hit.collider.TryGetComponent(out EarthCargoBin bin))
+            if (hit.collider.TryGetComponent(out LaunchTrigger _))
+            {
+                if (hit.distance > InteractReach) return;
+                AtConsole = true;
+                HoldToFire();
+                return;
+            }
+            if (hit.collider.TryGetComponent(out StageCapsule bin))
             {
                 if (hit.distance > InteractReach) return;
                 Bin = bin;
                 if (player.InteractPressed)
                 {
-                    // E at a container loads only its material; sending happens at the terminal.
-                    if (Inventory.AmountOf(bin.Material) == 0) Notify(UI.Localization.Text("hint.binUseTerminal"));
+                    // E at a stage container loads only its material; what it cannot take stays in the backpack.
+                    long room = Elevator.Freight.NeededForContract(bin.Material);
+                    if (Inventory.AmountOf(bin.Material) == 0) Notify(UI.Localization.Text("stage.nothing"));
+                    else if (room <= 0) Notify(UI.Localization.Text("stage.full"));
                     else if (Crew.IsGuest) Crew.Request("load", (int)bin.Material);
-                    else Elevator.Freight.Load(Inventory, bin.Material);
+                    else Elevator.Freight.Load(Inventory, bin.Material, room);
                 }
                 return;
             }

@@ -24,7 +24,7 @@ namespace PlanetHarvest.Tests
             Assert.That(solo.TotalHours, Is.InRange(15.0, 30.0), CampaignModel.Table(solo));
             var crew = CampaignModel.Default().Estimate(ChosenRadius, 4);
             Assert.Less(crew.TotalHours, solo.TotalHours, "Four players are faster.");
-            Assert.Greater(crew.TotalHours, solo.TotalHours * .4, "Four players share one elevator and the machines.");
+            Assert.Greater(crew.TotalHours, solo.TotalHours * .4, "Four players share the chains and the machines.");
         }
 
         [Test]
@@ -45,8 +45,8 @@ namespace PlanetHarvest.Tests
         public void MilestonesMatchTheDesignDocument()
         {
             var solo = CampaignModel.Default(ShippedProgram()).Estimate(ChosenRadius, 1);
-            // Plan "Gameplay, Abbau und Progression" section 4: the first purchase (hand drill stage 1, 15 Cr) follows the
-            // first soil container (20 Cr) after 1.5-3 active minutes. Before the overhaul: 10-15 minutes, read from
+            // Plan "Gameplay, Abbau und Progression" section 4: the first purchase (hand drill stage 1, 15 Cr) follows after
+            // 1.5-3 active minutes, now paid by surplus stone sold on the spot (ProgressionBalance.FirstPurchase). Before the overhaul: 10-15 minutes, read from
             // constants (landing contract 50 m³ / 90 Cr) that no longer matched the contract asset.
             Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), "First purchase after 1.5-3 active minutes.");
             Assert.That(solo.FirstMachineMinutes, Is.InRange(45.0, 90.0), "First larger machine after 45-90 minutes.");

@@ -20,18 +20,36 @@ namespace PlanetHarvest.Progression
         public MaterialId flying;
         public bool returning;
         public float progress;
-        /// <summary>Version 8: volume riding in the cabin (taken out of its container at departure).</summary>
+        /// <summary>Version 31: the stage container the loader arm carries (<see cref="flying"/>, not <see cref="returning"/>).</summary>
         public long cabinLoad;
-        /// <summary>Version 8: waiting cabin trips in order (MaterialId values).</summary>
+        /// <summary>Version 31: full stage containers waiting for the loader arm, in order (MaterialId values).</summary>
         public int[] queue;
-        /// <summary>Version 8: bit per MaterialId whose container does not ship automatically when full.</summary>
+        /// <summary>Versions 8 to 30 only (auto shipping per container). Ignored since version 31.</summary>
         public int manualShipping;
         /// <summary>Version 8: bit per MaterialId of unlocked materials (containers, HUD, inventory).</summary>
         public int unlocked;
-        /// <summary>Version 8: number of cabin arrivals and the last one (credits toast on every machine).</summary>
+        /// <summary>Version 8: number of arrivals in orbit and the last one (credits toast on every machine).</summary>
         public int arrivals;
         public MaterialId lastMaterial;
         public long lastVolume, lastCredits;
+        /// <summary>Version 31: number of stages whose shot arrived (the current contract's index).</summary>
+        public int stage;
+        /// <summary>Version 31: stage containers already dropped into the barrel, by <see cref="MaterialId"/>.</summary>
+        public long[] chamberByMaterial;
+        /// <summary>
+        /// Version 31: part of the current stage that counts as delivered already, by <see cref="MaterialId"/>. Only saves
+        /// from before version 31 carry it (their progress of the running contract); it shrinks that stage's containers.
+        /// </summary>
+        public long[] advanceByMaterial;
+        /// <summary>Version 31: part of the stage load that pays no credits per volume (device deliveries, B-06).</summary>
+        public long[] unpaidByMaterial;
+        /// <summary>Version 31: the shot is on its way to orbit, and how far (0 … 1).</summary>
+        public bool shot;
+        public float shotProgress;
+        /// <summary>Version 31: credits and volume of everything sold on the spot so far.</summary>
+        public long soldCredits, soldVolume;
+        /// <summary>Version 31: material of the latest sale on the spot (the stream to the buyer hatch), or None.</summary>
+        public MaterialId soldMaterial;
 
         /// <summary>
         /// Converts the version 1 layout. Contracts already satisfied by the old totals count as rewarded:
@@ -52,42 +70,147 @@ namespace PlanetHarvest.Progression
             delivered = loads = null;
             rewardedContracts = ContractLedger.CountCompleted(program, deliveredByMaterial);
         }
+
+        /// <summary>
+        /// Version 30 → 31 (the cannon replaces the elevator, ENTSCHEIDUNGEN.md #362): the stage is what the totals had
+        /// completed. Progress of the running contract stays delivered and paid and becomes <see cref="advanceByMaterial"/>,
+        /// so that stage's containers are smaller by it. What waited in containers or rode in the cabin fills the stage
+        /// containers; the rest is sold as the cabin would have delivered it. No credit is paid twice, no cm³ is lost.
+        /// </summary>
+        public void UpgradeToCannon(FreightProgram program)
+        {
+            if (program == null) throw new ArgumentNullException(nameof(program));
+            int slots = HarvestInventory.MaterialSlots;
+            if (deliveredByMaterial == null || loadsByMaterial == null || deliveredByMaterial.Length != slots || loadsByMaterial.Length != slots)
+                throw new System.IO.InvalidDataException("Ungültiger Liftzustand (Version 30).");
+            var unassigned = new long[slots];
+            stage = ContractLedger.LegacyCount(program, deliveredByMaterial, unassigned);
+            rewardedContracts = Math.Min(Math.Max(0, rewardedContracts), stage);
+            advanceByMaterial = new long[slots];
+            chamberByMaterial = new long[slots];
+            unpaidByMaterial = new long[slots];
+            var contract = stage < program.Contracts.Count ? program.Contracts[stage] : null;
+            var ready = new List<int>();
+            for (int slot = 0; slot < slots; slot++)
+            {
+                var material = (MaterialId)slot;
+                long waiting = loadsByMaterial[slot];
+                if (flying == material && !returning) waiting += cabinLoad;
+                if (waiting < 0) throw new System.IO.InvalidDataException("Ungültiger Frachtbestand.");
+                loadsByMaterial[slot] = 0;
+                long need = 0;
+                if (contract != null)
+                    foreach (var requirement in contract.Requirements)
+                        if (requirement.Material == material) need = requirement.Volume;
+                if (need > 0)
+                {
+                    advanceByMaterial[slot] = Math.Min(need, unassigned[slot]);
+                    long stored = Math.Min(waiting, need - advanceByMaterial[slot]);
+                    loadsByMaterial[slot] = stored;
+                    waiting -= stored;
+                    if (stored > 0 && stored == need - advanceByMaterial[slot]) ready.Add(slot);
+                }
+                if (waiting <= 0 || !program.Contains(material)) continue;
+                var spec = program.Material(material);
+                long earned = spec.CreditsFor(deliveredByMaterial[slot] + waiting) - spec.CreditsFor(deliveredByMaterial[slot]);
+                deliveredByMaterial[slot] += waiting;
+                credits += earned;
+                soldCredits += earned;
+                soldVolume += waiting;
+            }
+            flying = MaterialId.None;
+            returning = false;
+            progress = 0;
+            cabinLoad = 0;
+            queue = ready.ToArray();
+            manualShipping = 0;
+            shot = false;
+            shotProgress = 0;
+        }
     }
 
     /// <summary>Result of emptying a backpack at the intake hopper.</summary>
     public readonly struct UnloadResult
     {
-        /// <summary>Volume sorted into containers.</summary>
+        /// <summary>Volume that left the backpack.</summary>
         public readonly long Moved;
-        /// <summary>Deliverable volume that stayed in the backpack because its container is full.</summary>
-        public readonly long Left;
-        /// <summary>First material whose container ran full, or None.</summary>
-        public readonly MaterialId Full;
+        /// <summary>Part of it that went into the containers of the stage.</summary>
+        public readonly long Stored;
+        /// <summary>Part of it that was sold on the spot, and what it paid.</summary>
+        public readonly long Sold, Credits;
 
-        public UnloadResult(long moved, long left, MaterialId full)
+        public UnloadResult(long moved, long stored, long sold, long credits)
         {
             Moved = moved;
-            Left = left;
-            Full = full;
+            Stored = stored;
+            Sold = sold;
+            Credits = credits;
         }
     }
 
+    /// <summary>Where the container of one stage material is.</summary>
+    public enum CapsuleState
+    {
+        /// <summary>The running stage does not ask for the material.</summary>
+        None,
+        Filling,
+        /// <summary>Full, waits for the loader arm.</summary>
+        Ready,
+        /// <summary>On the loader arm on its way up.</summary>
+        Lifting,
+        /// <summary>In the barrel (or covered by an advance of an older save).</summary>
+        Chambered
+    }
+
+    /// <summary>Answer of the firing button.</summary>
+    public enum FireCheck
+    {
+        Ready,
+        /// <summary>Every contract is fulfilled.</summary>
+        NoStage,
+        /// <summary>Containers of the stage are still missing in the barrel.</summary>
+        Loading,
+        /// <summary>The loader arm is still over the muzzle.</summary>
+        Arm,
+        /// <summary>The shot of this stage is already under way.</summary>
+        InFlight,
+        /// <summary>The platform is sinking.</summary>
+        Held
+    }
+
     /// <summary>
-    /// Elevator logistics: one container per deliverable material, a single lift cabin with a queue of trips and the
-    /// orbit ledger. The intake hopper sorts a whole backpack into the containers; full containers queue themselves
-    /// (auto shipping, per container switchable), the terminal sends single containers or everything the current
-    /// contract still needs. At departure the container load moves into the cabin, so the container takes new
-    /// material during the trip. Credits are paid per delivered volume on arrival plus a one-time bonus per
-    /// completed contract; reaching a contract stage unlocks its materials (<see cref="MaterialUnlocks"/>).
+    /// Freight rules of the orbital cannon (ENTSCHEIDUNGEN.md #362 ff.). Every stage (contract) has one container per
+    /// required material, exactly as large as the requirement. Whatever arrives (backpack, beam port, device) fills these
+    /// containers first; everything else is sold on the spot and pays at once. A full container is fetched by the loader
+    /// arm, carried up the rail and dropped into the barrel. Once all of them are in, the crew fires: one shot per stage.
+    /// Its arrival in orbit pays the stage (volume credits and bonus), completes the contract and opens the next stage
+    /// (<see cref="MaterialUnlocks"/>). Nothing carries over between stages. Pure rules without Unity objects.
     /// </summary>
     public sealed class EarthFreight
     {
-        public const float LegSeconds = 3;
-        /// <summary>Smallest container load the terminal sends on its own (a nearly empty cabin is not worth a trip).</summary>
-        public const long MinimumShipment = HarvestInventory.CubicMetre;
+        /// <summary>Loader arm: grab, ride up and drop / ride back down (seconds).</summary>
+        public const float LiftSeconds = 8, ReturnSeconds = 5;
+        /// <summary>Flight of the shot to orbit (seconds).</summary>
+        public const float FlightSeconds = 5;
+        /// <summary>Share of the way back after which the arm is clear of the muzzle and the cannon may fire.</summary>
+        public const float MuzzleClear = .25f;
 
+        private const int Slots = HarvestInventory.MaterialSlots;
+
+        /// <summary>
+        /// Seconds from the last full container to the stage's arrival in orbit when the loader works without a pause:
+        /// one way up per container, the ways back in between, then the flight (balancing model).
+        /// </summary>
+        public static float StageLaunchSeconds(int containers) =>
+            Math.Max(0, containers) * LiftSeconds + Math.Max(0, containers - 1) * ReturnSeconds + ReturnSeconds * MuzzleClear + FlightSeconds;
+
+        /// <summary>By program index; null = the stage has no container for the material.</summary>
         private readonly HarvestInventory[] bins;
-        private readonly bool[] manual;
+        /// <summary>By program index: the loader has fetched the container (it takes nothing more).</summary>
+        private readonly bool[] taken;
+        private readonly long[] chamber = new long[Slots], advance = new long[Slots], unpaid = new long[Slots];
+        /// <summary>Sold material passes through here on its way out of a backpack.</summary>
+        private readonly HarvestInventory sink = new HarvestInventory(long.MaxValue / 4096);
         private readonly List<MaterialId> queue = new List<MaterialId>();
         public FreightProgram Program { get; }
         public ContractLedger Contracts { get; }
@@ -95,16 +218,27 @@ namespace PlanetHarvest.Progression
         public int Revision { get; private set; }
         public long Credits { get; private set; }
         public int CompletedContracts => Contracts.Completed;
+        /// <summary>Material of the container the loader arm handles (also on its way back), or None while it rests.</summary>
         public MaterialId Flying { get; private set; }
+        /// <summary>The arm has dropped its container and rides back down.</summary>
         public bool Returning { get; private set; }
+        /// <summary>Progress of the loader's current way (0 … 1; up or back).</summary>
         public float LegProgress { get; private set; }
-        /// <summary>Volume in the cabin while it carries a load up.</summary>
+        /// <summary>Volume of the container on the arm while it rides up.</summary>
         public long CabinLoad { get; private set; }
-        /// <summary>Waiting trips in order (the flying one is not part of it).</summary>
+        /// <summary>Full containers waiting for the arm, in order (the one on the arm is not part of it).</summary>
         public IReadOnlyList<MaterialId> Queue => queue;
-        /// <summary>Counts cabin arrivals in orbit; <see cref="LastArrival"/> describes the latest.</summary>
+        /// <summary>The shot of the running stage is on its way to orbit, and how far (0 … 1).</summary>
+        public bool ShotFlying { get; private set; }
+        public float ShotProgress { get; private set; }
+        /// <summary>Counts shots that arrived in orbit; <see cref="LastArrival"/> describes the latest (first material, whole volume, credits with bonus).</summary>
         public int Arrivals { get; private set; }
         public (MaterialId material, long volume, long credits) LastArrival { get; private set; }
+        /// <summary>Credits and volume of everything sold on the spot so far (HUD shows the difference).</summary>
+        public long SoldCredits { get; private set; }
+        public long SoldVolume { get; private set; }
+        /// <summary>Material of the latest sale on the spot, or None.</summary>
+        public MaterialId LastSale { get; private set; }
 
         public EarthFreight(FreightProgram program)
         {
@@ -113,9 +247,8 @@ namespace PlanetHarvest.Progression
             Unlocks = new MaterialUnlocks(program);
             Unlocks.Refresh(0);
             bins = new HarvestInventory[program.Materials.Count];
-            manual = new bool[bins.Length];
-            for (int i = 0; i < bins.Length; i++)
-                bins[i] = new HarvestInventory(program.Materials[i].ContainerCapacity, program.Materials[i].Id);
+            taken = new bool[bins.Length];
+            OpenStage();
         }
 
         private int Index(MaterialId type)
@@ -125,50 +258,136 @@ namespace PlanetHarvest.Progression
             return index;
         }
 
-        public HarvestInventory Container(MaterialId type) => bins[Index(type)];
-
-        public long Delivered(MaterialId material) => Contracts.Delivered(material);
-        public long TotalDelivered => Contracts.TotalDelivered;
-
-        /// <summary>Volume currently travelling up in the cabin (not yet in orbit).</summary>
-        public long InFlight => Flying != MaterialId.None && !Returning ? CabinLoad : 0;
-
-        /// <summary>Volume waiting in containers at the elevator, excluding the cabin load.</summary>
-        public long AtDock
+        /// <summary>Sets up the containers of the current contract: one per requirement, as large as what is still to bring.</summary>
+        private void OpenStage()
         {
-            get { long sum = 0; foreach (var bin in bins) sum += bin.Amount; return sum; }
+            for (int i = 0; i < bins.Length; i++)
+            {
+                bins[i] = null;
+                taken[i] = false;
+            }
+            var contract = Contracts.Current;
+            if (contract == null) return;
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
+            {
+                var material = requirements[i].Material;
+                long capacity = requirements[i].Volume - advance[(int)material];
+                if (capacity > 0) bins[Index(material)] = new HarvestInventory(capacity, material);
+            }
         }
 
-        /// <summary>Seconds until the cabin is back and free (current trip only; 0 when idle).</summary>
-        public float TripRemaining => Flying == MaterialId.None ? 0
-            : (Returning ? 1 - LegProgress : 2 - LegProgress) * LegSeconds;
-
-        public bool AutoShip(MaterialId material) => !manual[Index(material)];
-
-        public bool IsQueued(MaterialId material) => queue.Contains(material);
-
-        /// <summary>Volume of a material still missing for the current contract (after deliveries and the cabin load).</summary>
-        public long NeededForContract(MaterialId material)
+        /// <summary>Volume the running stage asks of a material (0 = none).</summary>
+        public long StageRequired(MaterialId material)
         {
             var contract = Contracts.Current;
             if (contract == null) return 0;
             // Index loop: called every uplink tick, an enumerator over IReadOnlyList would allocate.
             var requirements = contract.Requirements;
             for (int i = 0; i < requirements.Count; i++)
-            {
-                var requirement = requirements[i];
-                if (requirement.Material == material)
-                    return Math.Max(0, requirement.Volume - Contracts.Progress(material) - (Flying == material ? InFlight : 0));
-            }
+                if (requirements[i].Material == material) return requirements[i].Volume;
             return 0;
         }
 
-        /// <summary>Credits the current container load would earn on arrival (volume credits, no bonus).</summary>
+        private HarvestInventory Bin(MaterialId material)
+        {
+            int index = Program.IndexOf(material);
+            return index < 0 ? null : bins[index];
+        }
+
+        /// <summary>Size of the material's stage container (0 = none in this stage).</summary>
+        public long StageCapacity(MaterialId material) => Bin(material)?.Capacity ?? 0;
+
+        /// <summary>Volume standing in the material's stage container on the deck.</summary>
+        public long StageLoad(MaterialId material) => Bin(material)?.Amount ?? 0;
+
+        /// <summary>Volume of a material the stage still takes (0 once its container is full or gone up).</summary>
+        public long NeededForContract(MaterialId material)
+        {
+            int index = Program.IndexOf(material);
+            if (index < 0 || bins[index] == null || taken[index]) return 0;
+            return bins[index].Capacity - bins[index].Amount;
+        }
+
+        /// <summary>Volume of a material that counts for the running stage: container, arm, barrel and advance.</summary>
+        public long StageProgress(MaterialId material)
+        {
+            long required = StageRequired(material);
+            if (required == 0) return 0;
+            int slot = (int)material;
+            long sum = advance[slot] + chamber[slot] + StageLoad(material) + (Flying == material && !Returning ? CabinLoad : 0);
+            return Math.Min(required, sum);
+        }
+
+        /// <summary>Sum of <see cref="StageProgress"/> over the stage (compare with the contract's RequiredVolume).</summary>
+        public long StageProgressTotal
+        {
+            get
+            {
+                var contract = Contracts.Current;
+                if (contract == null) return 0;
+                long sum = 0;
+                var requirements = contract.Requirements;
+                for (int i = 0; i < requirements.Count; i++) sum += StageProgress(requirements[i].Material);
+                return sum;
+            }
+        }
+
+        /// <summary>Volume of a material already in the barrel.</summary>
+        public long Chambered(MaterialId material) => HarvestInventory.IsResource(material) ? chamber[(int)material] : 0;
+
+        public CapsuleState State(MaterialId material)
+        {
+            if (StageRequired(material) == 0) return CapsuleState.None;
+            int index = Program.IndexOf(material);
+            var bin = bins[index];
+            if (bin == null || chamber[(int)material] > 0) return CapsuleState.Chambered;
+            if (Flying == material && !Returning) return CapsuleState.Lifting;
+            if (taken[index]) return CapsuleState.Chambered;
+            return bin.Amount >= bin.Capacity ? CapsuleState.Ready : CapsuleState.Filling;
+        }
+
+        public long Delivered(MaterialId material) => Contracts.Delivered(material);
+        public long TotalDelivered => Contracts.TotalDelivered;
+
+        /// <summary>Volume on the loader arm, in the barrel and in the flying shot (left the deck, not yet in orbit).</summary>
+        public long InFlight
+        {
+            get
+            {
+                long sum = Flying != MaterialId.None && !Returning ? CabinLoad : 0;
+                for (int i = 0; i < chamber.Length; i++) sum += chamber[i];
+                return sum;
+            }
+        }
+
+        /// <summary>Volume waiting in the stage containers on the deck.</summary>
+        public long AtDock
+        {
+            get
+            {
+                long sum = 0;
+                foreach (var bin in bins) if (bin != null) sum += bin.Amount;
+                return sum;
+            }
+        }
+
+        /// <summary>Seconds until the loader arm is back and free (current way only; 0 while it rests).</summary>
+        public float TripRemaining => Flying == MaterialId.None ? 0
+            : Returning ? (1 - LegProgress) * ReturnSeconds : (1 - LegProgress) * LiftSeconds + ReturnSeconds;
+
+        public bool IsQueued(MaterialId material) => queue.Contains(material);
+
+        /// <summary>Credits the stage load of a material will earn when the shot arrives (volume credits, no bonus).</summary>
         public long ValueOf(MaterialId material)
         {
+            if (!Program.Contains(material)) return 0;
+            int slot = (int)material;
+            long load = chamber[slot] + StageLoad(material) + (Flying == material && !Returning ? CabinLoad : 0);
+            long paid = Math.Max(0, load - unpaid[slot]);
             var spec = Program.Material(material);
-            long before = Contracts.Delivered(material) + (Flying == material ? InFlight : 0);
-            return spec.CreditsFor(before + Container(material).Amount) - spec.CreditsFor(before);
+            long before = Contracts.Delivered(material);
+            return spec.CreditsFor(before + paid) - spec.CreditsFor(before);
         }
 
         public FreightSnapshot Capture()
@@ -176,64 +395,115 @@ namespace PlanetHarvest.Progression
             var state = new FreightSnapshot
             {
                 credits = Credits, flying = Flying, returning = Returning, progress = LegProgress,
-                deliveredByMaterial = Contracts.CaptureDelivered(), loadsByMaterial = new long[HarvestInventory.MaterialSlots],
-                rewardedContracts = Contracts.Rewarded, cabinLoad = CabinLoad, queue = new int[queue.Count],
+                deliveredByMaterial = Contracts.CaptureDelivered(), loadsByMaterial = new long[Slots],
+                rewardedContracts = Contracts.Rewarded, stage = Contracts.Completed, cabinLoad = CabinLoad, queue = new int[queue.Count],
                 unlocked = Unlocks.Mask, arrivals = Arrivals, lastMaterial = LastArrival.material,
-                lastVolume = LastArrival.volume, lastCredits = LastArrival.credits
+                lastVolume = LastArrival.volume, lastCredits = LastArrival.credits,
+                chamberByMaterial = (long[])chamber.Clone(), advanceByMaterial = (long[])advance.Clone(),
+                unpaidByMaterial = (long[])unpaid.Clone(), shot = ShotFlying, shotProgress = ShotProgress,
+                soldCredits = SoldCredits, soldVolume = SoldVolume, soldMaterial = LastSale
             };
             for (int i = 0; i < queue.Count; i++) state.queue[i] = (int)queue[i];
             for (int i = 0; i < bins.Length; i++)
-            {
-                state.loadsByMaterial[(int)Program.Materials[i].Id] = bins[i].Amount;
-                if (manual[i]) state.manualShipping |= 1 << (int)Program.Materials[i].Id;
-            }
+                if (bins[i] != null) state.loadsByMaterial[(int)Program.Materials[i].Id] = bins[i].Amount;
             return state;
+        }
+
+        /// <summary>
+        /// Says what is wrong with a saved or received state, or null. A container is in exactly one place (deck, arm or
+        /// barrel), only full containers leave the deck, and a flying shot carries the whole stage.
+        /// </summary>
+        public static string Check(FreightProgram program, FreightSnapshot state)
+        {
+            if (program == null) throw new ArgumentNullException(nameof(program));
+            if (state?.loadsByMaterial == null || state.deliveredByMaterial == null || state.chamberByMaterial == null ||
+                state.advanceByMaterial == null || state.unpaidByMaterial == null ||
+                state.loadsByMaterial.Length != Slots || state.deliveredByMaterial.Length != Slots ||
+                state.chamberByMaterial.Length != Slots || state.advanceByMaterial.Length != Slots || state.unpaidByMaterial.Length != Slots)
+                return "Ungültiger Frachtzustand.";
+            if (state.stage < 0 || state.stage > program.Contracts.Count || state.rewardedContracts < 0 || state.rewardedContracts > state.stage)
+                return "Ungültiger Auftragsstand.";
+            if (state.credits < 0 || state.soldCredits < 0 || state.soldVolume < 0 || state.cabinLoad < 0 ||
+                !(state.progress >= 0 && state.progress <= 1) || !(state.shotProgress >= 0 && state.shotProgress <= 1))
+                return "Ungültiger Frachtzustand.";
+            var contract = state.stage < program.Contracts.Count ? program.Contracts[state.stage] : null;
+            bool lifting = state.flying != MaterialId.None && !state.returning;
+            if (state.flying == MaterialId.None ? state.returning || state.progress != 0 || state.cabinLoad != 0
+                : !program.Contains(state.flying) || (state.returning ? state.cabinLoad != 0 : state.cabinLoad == 0))
+                return "Ungültiger Lader.";
+            bool complete = contract != null;
+            for (int slot = 0; slot < Slots; slot++)
+            {
+                var material = (MaterialId)slot;
+                long need = 0;
+                if (contract != null)
+                    foreach (var requirement in contract.Requirements)
+                        if (requirement.Material == material) need = requirement.Volume;
+                long ahead = state.advanceByMaterial[slot], load = state.loadsByMaterial[slot], barrel = state.chamberByMaterial[slot];
+                long arm = lifting && state.flying == material ? state.cabinLoad : 0;
+                if (state.deliveredByMaterial[slot] < 0 || (state.deliveredByMaterial[slot] != 0 && !program.Contains(material)))
+                    return "Ungültiger Frachtbestand.";
+                if (ahead < 0 || ahead > need || load < 0 || barrel < 0) return "Ungültiger Frachtbestand.";
+                long capacity = need - ahead;
+                if (load > capacity || (barrel != 0 && barrel != capacity) || (arm != 0 && arm != capacity)) return "Ungültiger Frachtbestand.";
+                if ((load > 0 ? 1 : 0) + (barrel > 0 ? 1 : 0) + (arm > 0 ? 1 : 0) > 1) return "Ungültiger Frachtbestand.";
+                if (state.unpaidByMaterial[slot] < 0 || state.unpaidByMaterial[slot] > load + barrel + arm) return "Ungültiger Frachtbestand.";
+                if (barrel != capacity) complete = false;
+            }
+            if (state.shot ? !complete : state.shotProgress != 0) return "Ungültiger Schuss.";
+            if (state.queue != null)
+            {
+                if (state.queue.Length > program.Materials.Count) return "Ungültige Warteschlange.";
+                for (int i = 0; i < state.queue.Length; i++)
+                {
+                    if (!program.Contains((MaterialId)state.queue[i])) return "Ungültige Warteschlange.";
+                    for (int j = 0; j < i; j++) if (state.queue[j] == state.queue[i]) return "Ungültige Warteschlange.";
+                }
+            }
+            if (!MaterialUnlocks.IsValid(program, state.unlocked)) return "Ungültige Freischaltungen.";
+            return null;
         }
 
         public void Restore(FreightSnapshot state)
         {
-            if (state?.loadsByMaterial == null || state.loadsByMaterial.Length != HarvestInventory.MaterialSlots)
-                throw new ArgumentException("Ungültiger Liftzustand.", nameof(state));
-            // Checked before anything changes: a container may hold at most its logistics tier (nothing is dropped).
-            int stage = state.deliveredByMaterial != null ? ContractLedger.CountCompleted(Program, state.deliveredByMaterial) : 0;
+            string error = Check(Program, state);
+            if (error != null) throw new ArgumentException(error, nameof(state));
+            Contracts.Restore(state.deliveredByMaterial, state.stage, state.rewardedContracts);
+            Array.Copy(state.chamberByMaterial, chamber, Slots);
+            Array.Copy(state.advanceByMaterial, advance, Slots);
+            Array.Copy(state.unpaidByMaterial, unpaid, Slots);
+            OpenStage();
             for (int i = 0; i < bins.Length; i++)
             {
-                long load = state.loadsByMaterial[(int)Program.Materials[i].Id];
-                if (load < 0 || load > LogisticsTiers.Capacity(Program.Materials[i], stage))
-                    throw new ArgumentException("Ungültiger Liftzustand.", nameof(state));
-            }
-            Contracts.Restore(state.deliveredByMaterial, state.rewardedContracts);
-            for (int i = 0; i < bins.Length; i++)
-            {
+                if (bins[i] == null) continue;
                 var material = Program.Materials[i].Id;
-                bins[i].Empty();
-                bins[i].Resize(LogisticsTiers.Capacity(Program.Materials[i], Contracts.Completed));
                 long load = state.loadsByMaterial[(int)material];
                 if (load > 0) bins[i].TryAdd(material, load);
-                manual[i] = (state.manualShipping & (1 << (int)material)) != 0;
+                taken[i] = chamber[(int)material] > 0 || (state.flying == material && !state.returning);
             }
             queue.Clear();
             if (state.queue != null) foreach (int material in state.queue) queue.Add((MaterialId)material);
+            // A full container always waits for the arm, whatever the save says (older saves, damaged queues).
+            for (int i = 0; i < bins.Length; i++)
+            {
+                if (bins[i] == null || taken[i] || bins[i].Amount < bins[i].Capacity) continue;
+                var material = Program.Materials[i].Id;
+                if (!queue.Contains(material)) queue.Add(material);
+            }
             Credits = state.credits;
             Flying = state.flying;
             Returning = state.returning;
             LegProgress = state.progress;
             CabinLoad = state.cabinLoad;
+            ShotFlying = state.shot;
+            ShotProgress = state.shotProgress;
             Arrivals = state.arrivals;
             LastArrival = (state.lastMaterial, state.lastVolume, state.lastCredits);
+            SoldCredits = state.soldCredits;
+            SoldVolume = state.soldVolume;
+            LastSale = Program.Contains(state.soldMaterial) ? state.soldMaterial : MaterialId.None;
             Unlocks.Restore(state.unlocked);
             Unlocks.Refresh(Contracts.Completed);
-            // Saves before version 24 kept water in a container: it goes up now (#239). A cabin already under way lands normally.
-            for (int i = 0; i < bins.Length; i++)
-            {
-                var material = Program.Materials[i].Id;
-                if (!IsDirect(material)) continue;
-                queue.Remove(material);
-                long waiting = bins[i].Amount;
-                if (waiting <= 0) continue;
-                bins[i].Empty();
-                DeliverDirect(material, waiting);
-            }
             Revision++;
         }
 
@@ -245,11 +515,35 @@ namespace PlanetHarvest.Progression
             Revision++;
         }
 
-        /// <summary>Developer mode only: back to a fresh campaign (deliveries, credits, containers, queue and cabin).</summary>
+        /// <summary>Developer mode only: back to a fresh campaign (deliveries, credits, containers, loader and shot).</summary>
         internal void ResetCampaign()
         {
             Hold = false;
             Restore(new EarthFreight(Program).Capture());
+        }
+
+        /// <summary>
+        /// Developer mode and scenarios: completes the running stage on the spot. What is missing is created (so the
+        /// material balance no longer holds: <see cref="Core.DeveloperMode"/> marks the save), the loader is skipped and
+        /// the shot arrives at once. False when every contract is fulfilled.
+        /// </summary>
+        internal bool ForceStage()
+        {
+            var contract = Contracts.Current;
+            if (contract == null) return false;
+            bool wasHeld = hold;
+            hold = false;
+            foreach (var requirement in contract.Requirements)
+            {
+                long missing = NeededForContract(requirement.Material);
+                if (missing > 0) DeliverDirect(requirement.Material, missing);
+            }
+            StartNext();
+            while (Flying != MaterialId.None) AdvanceLoader(LiftSeconds + ReturnSeconds);
+            ShotFlying = true;
+            Arrive();
+            hold = wasHeld;
+            return true;
         }
 
         internal bool Spend(int amount)
@@ -271,101 +565,61 @@ namespace PlanetHarvest.Progression
         public long Load(HarvestInventory pack, MaterialId type) => Load(pack, type, long.MaxValue);
 
         /// <summary>
-        /// Materials that go straight up without a container (#239): water. The elevator has one water connection and no
-        /// water container on the platform; whatever arrives there counts at once like a cabin arrival.
-        /// </summary>
-        public static bool IsDirect(MaterialId material) => material == MaterialId.Water;
-
-        /// <summary>
-        /// Loads up to <paramref name="limit"/> of one material into its container (E at a container, beam intake).
-        /// A container that runs full queues itself when auto shipping is on.
+        /// Takes up to <paramref name="limit"/> of one material out of a backpack or buffer (E at a container, beam port,
+        /// uplink): into the stage container while it has room, the rest is sold on the spot. Returns what left the pack;
+        /// it is never refused, so nothing backs up behind the cannon.
         /// </summary>
         public long Load(HarvestInventory pack, MaterialId type, long limit)
         {
-            var bin = Container(type);
-            if (IsDirect(type))
+            int index = Index(type);
+            if (pack == null || limit <= 0) return 0;
+            long stored = 0;
+            var bin = bins[index];
+            if (bin != null && !taken[index])
             {
-                // Through the (always empty) container straight into the delivery: no cm³ is booked twice.
-                long direct = pack.TransferTo(bin, type, limit);
-                if (direct <= 0) return 0;
-                bin.Empty();
-                Unlocks.Unlock(type);
-                DeliverDirect(type, direct);
-                return direct;
+                stored = pack.TransferTo(bin, type, limit);
+                if (stored > 0 && bin.Amount >= bin.Capacity) Enqueue(type);
             }
-            long moved = pack.TransferTo(bin, type, limit);
-            if (moved > 0)
+            long sold = pack.TransferTo(sink, type, limit - stored);
+            if (sold > 0)
             {
-                Unlocks.Unlock(type);
-                Revision++;
-                if (bin.Free == 0 && AutoShip(type)) Enqueue(type);
-                StartNext();
+                sink.Empty();
+                Sell(type, sold, true);
             }
-            return moved;
+            if (stored + sold == 0) return 0;
+            Unlocks.Unlock(type);
+            Revision++;
+            StartNext();
+            return stored + sold;
         }
 
         /// <summary>
-        /// Intake hopper: sorts every deliverable material of the backpack into its container (discovering what it
-        /// holds first). What does not fit stays in the backpack.
+        /// Intake hopper: takes every deliverable material of the backpack (discovering what it holds first). Stage
+        /// material fills its container, everything else is sold.
         /// </summary>
         public UnloadResult Unload(HarvestInventory pack)
         {
             if (pack == null) throw new ArgumentNullException(nameof(pack));
             Unlocks.Discover(pack);
-            long moved = 0, left = 0;
-            var full = MaterialId.None;
+            long moved = 0, soldBefore = SoldVolume, creditsBefore = SoldCredits;
             foreach (var spec in Program.Materials)
-            {
-                if (pack.AmountOf(spec.Id) == 0) continue;
-                moved += Load(pack, spec.Id);
-                long rest = pack.AmountOf(spec.Id);
-                if (rest == 0) continue;
-                left += rest;
-                if (full == MaterialId.None) full = spec.Id;
-            }
-            return new UnloadResult(moved, left, full);
+                if (pack.AmountOf(spec.Id) > 0) moved += Load(pack, spec.Id);
+            long sold = SoldVolume - soldBefore;
+            return new UnloadResult(moved, moved - sold, sold, SoldCredits - creditsBefore);
         }
 
-        /// <summary>Terminal: sends one container (also partly filled, at least <see cref="MinimumShipment"/>).</summary>
-        public bool Ship(MaterialId type)
+        private long Sell(MaterialId material, long volume, bool volumeCredits)
         {
-            if (!Program.Contains(type) || queue.Contains(type)) return false;
-            var bin = Container(type);
-            if (bin.Amount == 0 || bin.Amount < Math.Min(MinimumShipment, bin.Capacity)) return false;
-            Enqueue(type);
-            StartNext();
-            return true;
-        }
-
-        /// <summary>Terminal: sends every container whose material the current contract still needs. Returns the number queued.</summary>
-        public int ShipContract()
-        {
-            var contract = Contracts.Current;
-            if (contract == null) return 0;
-            int sent = 0;
-            var requirements = contract.Requirements;
-            for (int i = 0; i < requirements.Count; i++)
-            {
-                var requirement = requirements[i];
-                long need = NeededForContract(requirement.Material);
-                var bin = Container(requirement.Material);
-                if (need <= 0 || queue.Contains(requirement.Material) || bin.Amount == 0) continue;
-                if (bin.Amount < Math.Min(MinimumShipment, need)) continue;
-                Enqueue(requirement.Material);
-                sent++;
-            }
-            StartNext();
-            return sent;
-        }
-
-        /// <summary>Auto shipping of one container; switching it on sends a full container at once.</summary>
-        public void SetAutoShip(MaterialId type, bool on)
-        {
-            int index = Index(type);
-            if (manual[index] == !on) return;
-            manual[index] = !on;
-            Revision++;
-            if (on && bins[index].Free == 0) { Enqueue(type); StartNext(); }
+            long before = Contracts.Delivered(material);
+            Contracts.RecordSale(material, volume);
+            if (!volumeCredits) return 0;
+            var spec = Program.Material(material);
+            long earned = spec.CreditsFor(before + volume) - spec.CreditsFor(before);
+            Credits += earned;
+            SoldCredits += earned;
+            SoldVolume += volume;
+            LastSale = material;
+            return earned;
         }
 
         private void Enqueue(MaterialId type)
@@ -375,9 +629,9 @@ namespace PlanetHarvest.Progression
             Revision++;
         }
 
-        /// <summary>Starts the next waiting trip when the cabin is free: the container load moves into the cabin.</summary>
         /// <summary>
-        /// While true, no new cabin trip starts (trips wait in the queue): the platform is sinking (ENTSCHEIDUNGEN.md #76).
+        /// While true, the loader fetches no further container and the cannon does not fire: the platform is sinking
+        /// (ENTSCHEIDUNGEN.md #76). A container already on the arm is still brought up.
         /// </summary>
         public bool Hold
         {
@@ -386,37 +640,46 @@ namespace PlanetHarvest.Progression
             {
                 if (hold == value) return;
                 hold = value;
+                Revision++;
                 if (!hold) StartNext();
             }
         }
         private bool hold;
 
         /// <summary>
-        /// Books terrain that went straight up the tower without a cabin trip (the anchor pillar cells the sinking platform
-        /// sweeps through): counts for contracts, credits and the planet quota exactly like a cabin arrival.
+        /// Books volume that a device or the sinking platform hands over without a backpack (anchor pillar cells, dynamite
+        /// overflow, singularity, large machines): into the stage container while it has room, the rest straight up.
+        /// Returns the credits paid at once.
         /// </summary>
         public long DeliverDirect(MaterialId material, long volume) => DeliverDirect(material, volume, true);
 
         /// <summary>
-        /// <paramref name="volumeCredits"/> false (B-06): deliveries that a tool sends straight up (dynamite overflow,
-        /// singularity) count for contracts, their bonus and the quota, but pay no credits per volume.
+        /// <paramref name="volumeCredits"/> false (B-06): deliveries a tool sends up count for the stage, its bonus and
+        /// the quota, but pay no credits per volume, neither now nor when the shot arrives.
         /// </summary>
         public long DeliverDirect(MaterialId material, long volume, bool volumeCredits)
         {
             if (volume <= 0 || !Program.Contains(material)) return 0;
-            var spec = Program.Material(material);
-            long before = Contracts.Delivered(material);
-            int rewarded = Contracts.Rewarded;
-            long bonus = Contracts.Record(material, volume);
-            long earned = (volumeCredits ? spec.CreditsFor(before + volume) - spec.CreditsFor(before) : 0) + bonus;
-            Credits += earned;
+            int index = Index(material);
+            var bin = bins[index];
+            long stored = 0;
+            if (bin != null && !taken[index])
+            {
+                stored = Math.Min(volume, bin.Capacity - bin.Amount);
+                if (stored > 0 && bin.TryAdd(material, stored))
+                {
+                    if (!volumeCredits) unpaid[(int)material] += stored;
+                    if (bin.Amount >= bin.Capacity) Enqueue(material);
+                }
+                else stored = 0;
+            }
+            long earned = volume > stored ? Sell(material, volume - stored, volumeCredits) : 0;
             Revision++;
-            Unlocks.Refresh(Contracts.Completed);
-            ApplyTier();
-            if (Contracts.Rewarded != rewarded) ContractsRewarded?.Invoke(Contracts.Rewarded);
+            StartNext();
             return earned;
         }
 
+        /// <summary>The loader fetches the next full container when it is free: the container leaves the deck.</summary>
         private void StartNext()
         {
             if (Flying != MaterialId.None || hold) return;
@@ -424,26 +687,69 @@ namespace PlanetHarvest.Progression
             {
                 var next = queue[0];
                 queue.RemoveAt(0);
-                var bin = Container(next);
-                if (bin.Amount == 0) continue;
+                int index = Program.IndexOf(next);
+                if (index < 0) continue;
+                var bin = bins[index];
+                if (bin == null || taken[index] || bin.Amount < bin.Capacity) continue;
                 Flying = next;
                 Returning = false;
                 LegProgress = 0;
                 CabinLoad = bin.Amount;
                 bin.Empty();
+                taken[index] = true;
                 Revision++;
                 return;
             }
         }
 
+        /// <summary>May the cannon fire now, and if not, why.</summary>
+        public FireCheck CheckFire()
+        {
+            var contract = Contracts.Current;
+            if (contract == null) return FireCheck.NoStage;
+            if (ShotFlying) return FireCheck.InFlight;
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
+            {
+                int slot = (int)requirements[i].Material;
+                if (chamber[slot] + advance[slot] < requirements[i].Volume) return FireCheck.Loading;
+            }
+            if (Flying != MaterialId.None && !(Returning && LegProgress >= MuzzleClear)) return FireCheck.Arm;
+            return hold ? FireCheck.Held : FireCheck.Ready;
+        }
+
+        /// <summary>The firing button: one shot per stage, with every container of the stage in the barrel.</summary>
+        public bool Fire()
+        {
+            if (CheckFire() != FireCheck.Ready) return false;
+            ShotFlying = true;
+            ShotProgress = 0;
+            Revision++;
+            return true;
+        }
+
         public void Advance(float seconds)
         {
+            if (!(seconds > 0)) return;
+            if (ShotFlying)
+            {
+                ShotProgress += seconds / FlightSeconds;
+                if (ShotProgress >= 1) Arrive();
+            }
+            AdvanceLoader(seconds);
+        }
+
+        private void AdvanceLoader(float seconds)
+        {
+            // A loaded save or a released hold may leave full containers waiting with the arm at rest.
+            if (Flying == MaterialId.None && queue.Count > 0) StartNext();
             while (seconds > 0 && Flying != MaterialId.None)
             {
-                float remaining = (1 - LegProgress) * LegSeconds;
+                float leg = Returning ? ReturnSeconds : LiftSeconds;
+                float remaining = (1 - LegProgress) * leg;
                 if (seconds < remaining)
                 {
-                    LegProgress += seconds / LegSeconds;
+                    LegProgress += seconds / leg;
                     return;
                 }
                 seconds -= remaining;
@@ -451,7 +757,9 @@ namespace PlanetHarvest.Progression
                 LegProgress = 0;
                 if (!Returning)
                 {
-                    Arrive();
+                    // Dropped into the barrel.
+                    chamber[(int)Flying] += CabinLoad;
+                    CabinLoad = 0;
                     Returning = true;
                 }
                 else
@@ -463,35 +771,46 @@ namespace PlanetHarvest.Progression
             }
         }
 
+        /// <summary>The shot reaches orbit: the stage is paid and completed, the next one opens.</summary>
         private void Arrive()
         {
-            var spec = Program.Material(Flying);
-            long before = Contracts.Delivered(spec.Id);
-            int rewarded = Contracts.Rewarded;
-            long bonus = Contracts.Record(spec.Id, CabinLoad);
-            long earned = spec.CreditsFor(before + CabinLoad) - spec.CreditsFor(before) + bonus;
+            var contract = Contracts.Current;
+            long earned = 0, volume = 0;
+            var requirements = contract.Requirements;
+            for (int i = 0; i < requirements.Count; i++)
+            {
+                int slot = (int)requirements[i].Material;
+                long load = chamber[slot];
+                if (load <= 0) continue;
+                volume += load;
+                long paid = Math.Max(0, load - unpaid[slot]);
+                var spec = Program.Material(requirements[i].Material);
+                long before = Contracts.Delivered(spec.Id);
+                earned += spec.CreditsFor(before + paid) - spec.CreditsFor(before);
+            }
+            earned += Contracts.CompleteStage(chamber);
             Credits += earned;
-            LastArrival = (spec.Id, CabinLoad, earned);
+            LastArrival = (requirements[0].Material, volume, earned);
             Arrivals++;
-            CabinLoad = 0;
+            Array.Clear(chamber, 0, Slots);
+            Array.Clear(advance, 0, Slots);
+            Array.Clear(unpaid, 0, Slots);
+            ShotFlying = false;
+            ShotProgress = 0;
+            queue.Clear();
             Unlocks.Refresh(Contracts.Completed);
-            ApplyTier();
-            if (Contracts.Rewarded != rewarded) ContractsRewarded?.Invoke(Contracts.Rewarded);
+            OpenStage();
+            Revision++;
+            ContractsRewarded?.Invoke(Contracts.Rewarded);
         }
 
         /// <summary>
-        /// Raised right after contract bonuses were paid (argument: contracts rewarded so far), in the same call as the
-        /// delivery. Scene code pays one-time grants here, so they land together with the contract bonus.
+        /// Raised right after a stage was completed and its bonus paid (argument: contracts rewarded so far), in the same
+        /// call as the arrival. Scene code pays one-time grants here, so they land together with the contract bonus.
         /// </summary>
         public event Action<int> ContractsRewarded;
 
         /// <summary>Logistics tier of the current campaign stage (<see cref="LogisticsTiers"/>).</summary>
         public int LogisticsTier => LogisticsTiers.Tier(Contracts.Completed);
-
-        /// <summary>Containers grow with the logistics tier (never shrink: stages only advance).</summary>
-        private void ApplyTier()
-        {
-            for (int i = 0; i < bins.Length; i++) bins[i].Expand(LogisticsTiers.Capacity(Program.Materials[i], Contracts.Completed));
-        }
     }
 }

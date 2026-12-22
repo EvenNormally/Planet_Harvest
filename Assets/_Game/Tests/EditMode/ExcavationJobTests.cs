@@ -132,7 +132,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void BlastOverflowIsDeliveredToOrbitAndTheBalanceHolds()
+        public void BlastOverflowGoesToTheCannonAndTheBalanceHolds()
         {
             var terrain = new VoxelData(MoonRadius);
             var freight = new EarthFreight(TestFreight.Act1());
@@ -145,11 +145,14 @@ namespace PlanetHarvest.Tests
             long removed = job.Mined * Unit;
             Assert.AreEqual((job.Mined - 10) * Unit, delivered);
             Assert.AreEqual(0, job.Overflow.Amount, "The overflow is empty after the delivery.");
-            Assert.AreEqual(delivered, freight.Delivered(MaterialId.Stone));
-            Assert.AreEqual(removed, target.Amount + freight.Delivered(MaterialId.Stone), "Every blasted m³ is booked once.");
-            // B-06 (ENTSCHEIDUNGEN.md #124, changes #105): the overflow counts for contracts and the quota but pays no
-            // volume credits; the landing contract also needs soil, so no bonus is due either.
-            Assert.AreEqual(0, freight.Credits, "Blasted stone sent straight up pays no volume credits.");
+            Assert.Greater(delivered, 12 * Unit, "precondition: more than the stage asks for");
+            Assert.AreEqual(12 * Unit, freight.CabinLoad, "The stage's stone container is filled first.");
+            Assert.AreEqual(delivered - 12 * Unit, freight.Delivered(MaterialId.Stone), "The rest goes straight up.");
+            Assert.AreEqual(removed, target.Amount + TestFreight.Booked(freight), "Every blasted m³ is booked once.");
+            // B-06 (ENTSCHEIDUNGEN.md #124, changes #105): the overflow counts for the stage and the quota but pays no
+            // volume credits, neither now nor with the shot.
+            Assert.AreEqual(0, freight.Credits, "Blasted stone pays no volume credits.");
+            Assert.AreEqual(0, freight.ValueOf(MaterialId.Stone));
         }
 
         [Test]

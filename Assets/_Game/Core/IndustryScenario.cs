@@ -143,15 +143,7 @@ namespace PlanetHarvest.Core
                 // Release build without -ph-dev (or a refused cheat): the same steps as DeveloperMode.SetCampaignStage /
                 // SetCredits, directly on the freight. The loop is a no-op for contracts the developer call already did.
                 for (int guard = 0; freight.CompletedContracts < target && guard < 1000; guard++)
-                {
-                    var contract = freight.Contracts.Current;
-                    if (contract == null) break;
-                    foreach (var requirement in contract.Requirements)
-                    {
-                        long missing = requirement.Volume - freight.Contracts.Progress(requirement.Material);
-                        if (missing > 0) freight.DeliverDirect(requirement.Material, missing);
-                    }
-                }
+                    if (!freight.ForceStage()) break;
                 freight.SetCredits(1000000000L);
                 DeveloperMode.Tainted = true;
                 Deviations.Add("Entwicklermodus nicht verfügbar (Release-Build ohne -ph-dev) oder Cheat abgelehnt: Kampagne und Credits " +

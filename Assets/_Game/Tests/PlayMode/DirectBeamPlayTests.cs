@@ -57,11 +57,7 @@ namespace PlanetHarvest.Tests
             return port;
         }
 
-        private static long AtElevator(EarthMining miner)
-        {
-            var freight = miner.Elevator.Freight;
-            return freight.Container(Cargo).Amount + freight.Delivered(Cargo) + (freight.Flying == Cargo ? freight.InFlight : 0);
-        }
+        private static long AtElevator(EarthMining miner) => CannonDriver.Arrived(miner.Elevator.Freight, Cargo);
 
         private static long InChain(BeamLine line) => line.Chain.Hopper.AmountOf(Cargo) + line.Chain.Lane.AmountOf(Cargo);
 

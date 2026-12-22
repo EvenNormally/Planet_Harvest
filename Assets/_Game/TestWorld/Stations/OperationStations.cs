@@ -162,62 +162,133 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
-    /// <summary>64: containers at the elevator, shipping, cabin and orbit. Uses the two materials no other station sends.</summary>
+    /// <summary>
+    /// 64: the cannon. A material the stage does not need is sold on the spot; a whole stage is loaded, carried up by
+    /// the loader arm and fired. Uses the material no other station sends.
+    /// </summary>
     internal sealed class ElevatorStation : TestStation
     {
         private readonly long[] baseline = new long[HarvestInventory.MaterialSlots];
+        /// <summary>Materials the running scenario handed in (every one is balanced).</summary>
+        private readonly System.Collections.Generic.List<MaterialId> handed = new System.Collections.Generic.List<MaterialId>();
         private MaterialId sent;
-        private bool started;
+        private bool started, firing;
+        private int stageBefore = -1;
+        private long creditsBefore, deliveredBefore;
 
         public ElevatorStation() : base("64")
         {
-            Scenario("ship", () => Send(MaterialId.AlienAlloy, false));
-            Scenario("auto", () => Send(MaterialId.Biomass, true));
+            Scenario("sell", Sell);
+            Scenario("fire", LoadStage);
         }
 
         internal override void OnBuild()
         {
             sent = MaterialId.None;
+            firing = false;
+            stageBefore = -1;
+            handed.Clear();
             Audit.Clear();
         }
 
-        private long Everywhere(MaterialId material) => Kit.Freight.Container(material).Amount + Kit.Freight.Delivered(material) +
-            (Kit.Freight.Flying == material ? Kit.Freight.InFlight : 0);
-
-        /// <summary>Loads a container by hand and sends it, or fills it to the brim so that it leaves by itself.</summary>
-        private void Send(MaterialId material, bool full)
+        /// <summary>Deck, arm, barrel and orbit: a cubic metre is in exactly one of them.</summary>
+        private long Everywhere(MaterialId material)
         {
-            var bin = Kit.Freight.Container(material);
-            Audit.Clear();
-            sent = material;
-            baseline[(int)material] = Everywhere(material);
+            var freight = Kit.Freight;
+            return freight.StageLoad(material) + freight.Chambered(material) + freight.Delivered(material) +
+                   (freight.Flying == material && !freight.Returning ? freight.CabinLoad : 0);
+        }
+
+        private void Feed(MaterialId material, long volume)
+        {
             var pack = new HarvestInventory(long.MaxValue / 4);
-            long wanted = full ? bin.Free : Math.Min(bin.Free, 20 * StationKit.Unit);
-            pack.TryAdd(material, wanted);
-            World.Ledger.Conjure(material, wanted);
-            Audit.Feed(material, wanted);
-            if (full) Kit.Freight.SetAutoShip(material, true);
+            pack.TryAdd(material, volume);
+            World.Ledger.Conjure(material, volume);
+            Audit.Feed(material, volume);
             long moved = Kit.Freight.Load(pack, material);
-            if (moved != wanted) Notes.Add($"{material}: nur {Metres(moved):F0} von {Metres(wanted):F0} m³ geladen");
+            if (moved != volume) Notes.Add($"{material}: nur {Metres(moved):F0} von {Metres(volume):F0} m³ angenommen");
             World.Ledger.Discard(pack);
-            started = full ? Kit.Freight.IsQueued(material) || Kit.Freight.Flying == material : Kit.Freight.Ship(material);
+        }
+
+        /// <summary>The last material of the program that the running stage does not ask for (None: the stage wants them all).</summary>
+        private MaterialId Unwanted()
+        {
+            var freight = Kit.Freight;
+            for (int i = freight.Program.Materials.Count - 1; i >= 0; i--)
+            {
+                var material = freight.Program.Materials[i].Id;
+                if (freight.StageRequired(material) == 0) return material;
+            }
+            return MaterialId.None;
+        }
+
+        /// <summary>Hands in 20 m³ of a material the running stage does not ask for: it is sold and counts as delivered at once.</summary>
+        private void Sell()
+        {
+            var material = Unwanted();
+            Audit.Clear();
+            handed.Clear();
+            sent = MaterialId.None;
+            if (material == MaterialId.None) { Notes.Add("Die Stufe verlangt jedes Material: nichts zu verkaufen"); return; }
+            sent = material;
+            handed.Add(material);
+            deliveredBefore = Kit.Freight.Delivered(material);
+            firing = false;
+            stageBefore = -1;
+            baseline[(int)material] = Everywhere(material);
+            creditsBefore = Kit.Freight.Credits;
+            long before = Kit.Freight.SoldVolume;
+            Feed(material, 20 * StationKit.Unit);
+            started = Kit.Freight.SoldVolume - before == 20 * StationKit.Unit && Kit.Freight.Credits > creditsBefore;
+        }
+
+        /// <summary>Fills every container of the running stage; the loader takes them up and the station fires.</summary>
+        private void LoadStage()
+        {
+            var freight = Kit.Freight;
+            var contract = freight.Contracts.Current;
+            Audit.Clear();
+            handed.Clear();
+            sent = MaterialId.None;
+            if (contract == null) { Notes.Add("Alle Stufen sind geliefert: nichts zu laden"); return; }
+            stageBefore = freight.CompletedContracts;
+            foreach (var requirement in contract.Requirements)
+            {
+                baseline[(int)requirement.Material] = Everywhere(requirement.Material);
+                handed.Add(requirement.Material);
+                long missing = freight.NeededForContract(requirement.Material);
+                if (missing > 0) Feed(requirement.Material, missing);
+            }
+            sent = contract.Requirements[0].Material;
+            deliveredBefore = freight.Delivered(sent);
+            firing = true;
+            started = freight.Flying != MaterialId.None || freight.Queue.Count > 0 || freight.CheckFire() == FireCheck.Ready;
+        }
+
+        internal override void OnTick(float seconds)
+        {
+            if (!firing || Kit.Freight.CheckFire() != FireCheck.Ready) return;
+            firing = !Kit.Freight.Fire();
         }
 
         internal override void Collect(StationReport report)
         {
             var freight = Kit.Freight;
-            var materials = freight.Program.Materials;
-            int right = 0;
-            for (int i = 0; i < materials.Count; i++)
-                if (freight.Container(materials[i].Id).Capacity == LogisticsTiers.Capacity(materials[i], freight.CompletedContracts)) right++;
-            report.Compare("testworld.row.containers", materials.Count, right, StationUnit.None);
+            var contract = freight.Contracts.Current;
+            int wanted = contract?.Requirements.Count ?? 0, right = 0;
+            for (int i = 0; i < wanted; i++)
+            {
+                var requirement = contract.Requirements[i];
+                if (freight.StageCapacity(requirement.Material) == requirement.Volume) right++;
+            }
+            report.Compare("testworld.row.containers", wanted, right, StationUnit.None);
             report.Info("testworld.row.cabin", Metres(freight.InFlight), StationUnit.CubicMetres, freight.Flying);
             if (sent == MaterialId.None) return;
             report.Check("testworld.row.shipped", started);
-            report.Reach("testworld.row.inOrbit", Metres(Audit.Fed(sent)), Metres(Everywhere(sent) - baseline[(int)sent] - freight.Container(sent).Amount
-                - (freight.Flying == sent ? freight.InFlight : 0)), material: sent);
+            if (stageBefore >= 0) report.Compare("testworld.row.stageFired", stageBefore + 1, freight.CompletedContracts, StationUnit.None);
+            report.Reach("testworld.row.inOrbit", Metres(Audit.Fed(sent)), Metres(freight.Delivered(sent) - deliveredBefore), material: sent);
             Audit.BeginCount();
-            Audit.Count(sent, Everywhere(sent) - baseline[(int)sent]);
+            foreach (var material in handed) Audit.Count(material, Everywhere(material) - baseline[(int)material]);
             Audit.Report(report, "testworld.row.balance");
         }
     }
@@ -303,7 +374,6 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("shortage", () => World.SwitchRobots(this, false));
             Scenario("surplus", Surplus);
             Scenario("sorterOff", () => Switch(true));
-            Scenario("shippingOff", () => Shipping(false));
             Scenario("repair", Repair);
         }
 
@@ -341,7 +411,6 @@ namespace PlanetHarvest.TestWorld.Stations
             int robot = Kit.Robot(Miner.Precision, Place, TestWorldLayout.MixedField.x, TestWorldLayout.MixedField.y, 16, 16);
             if (robot >= 0) Kit.ChainFromBox("Roboterkiste → Lager", Miner.Precision, robot, store);
             World.SwitchRobots(this, true);
-            Shipping(true);
         }
 
         private Building Tailings
@@ -366,16 +435,9 @@ namespace PlanetHarvest.TestWorld.Stations
             if (sorter != null && sorter.SwitchedOff != off) Miner.Buildings.SwitchFor(sorter.Id, off, Miner.RiderId);
         }
 
-        private void Shipping(bool on)
-        {
-            Kit.Freight.SetAutoShip(MaterialId.IronOre, on);
-            Kit.Freight.SetAutoShip(MaterialId.CopperOre, on);
-        }
-
         private void Repair()
         {
             Switch(false);
-            Shipping(true);
             var tailings = Tailings;
             if (tailings != null)
             {

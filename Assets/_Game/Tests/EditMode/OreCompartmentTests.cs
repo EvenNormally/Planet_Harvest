@@ -173,22 +173,20 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(7 * Unit, pack.AmountOf(MaterialId.IronOre));
             Assert.AreEqual(start, Booked());
 
-            // The rest in repeated steps (the iron container holds 4 m³; the remainder stays in the pack).
+            // The rest in repeated steps (the landing contract needs soil: iron is sold, soil fills its container).
             for (int i = 0; i < 20; i++)
             {
                 freight.Load(pack, MaterialId.IronOre, Unit);
                 freight.Load(pack, MaterialId.Soil, Unit);
-                if (freight.Flying == MaterialId.None)
-                {
-                    if (freight.Container(MaterialId.IronOre).Free == 0) freight.Ship(MaterialId.IronOre);
-                    else if (freight.Container(MaterialId.Soil).Free == 0) freight.Ship(MaterialId.Soil);
-                }
-                freight.Advance(EarthFreight.LegSeconds);
+                freight.Advance(1);
                 Assert.AreEqual(start, Booked(), $"step {i}");
                 Assert.LessOrEqual(pack.BulkAmount, pack.Capacity);
                 Assert.LessOrEqual(pack.Amount, pack.Capacity + pack.OreReserve);
+                Assert.AreEqual(Sum(pack), pack.Amount);
             }
-            Assert.AreEqual(Sum(pack), pack.Amount);
+            Assert.AreEqual(0, pack.Amount, "the cannon refuses nothing");
+            Assert.AreEqual(10 * Unit, freight.SoldVolume);
+            Assert.AreEqual(20 * Unit, freight.CabinLoad, "the soil hangs on the loader arm");
         }
 
         [Test]

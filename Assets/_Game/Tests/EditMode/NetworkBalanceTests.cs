@@ -57,16 +57,36 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(1.6, silo.Prices[level] / (double)buffer.Prices[level], .05, "for about 1.6 times the price");
                 double seconds = NetworkBalance.DockSeconds(level);
                 Assert.That(seconds, Is.InRange(40, 60), "a dock takes a vehicle load of its time in 40-60 s");
-                // The drone station stays under the cabin of its time (480 / 1 200 / 12 000 m³/min of stone at 5 / 8 / 12 contracts).
-                Assert.Less(NetworkBalance.CollectorRates[level], LogisticsBalance.StoneCabinRate(new[] { 5, 8, 12 }[level]));
             }
             // E3: one port carries 1 / 1 / 2 / 2 / 3 / 4 chains; the endgame network reaches 4 × Mk IV = 19 200 m³/min.
             Assert.AreEqual(1, LogisticsTiers.LinesPerPort(0));
             Assert.AreEqual(4, LogisticsTiers.LinesPerPort(15));
             Assert.AreEqual(19200, NetworkBalance.PortCeiling(15), 1);
             Assert.AreEqual(4800, NetworkBalance.PortCeiling(12) / 3, 1, "three Mk IV chains from contract 12");
-            Assert.Less(NetworkBalance.PortShareOfCabin(15), 1, "the Leviathan and direct deliveries carry the rest of the endgame (E4 not needed)");
-            Assert.Greater(NetworkBalance.PortShareOfCabin(15), .6);
+        }
+
+        /// <summary>The cannon takes whatever arrives, so the network is measured against what the campaign's acts dig.</summary>
+        [Test]
+        public void TheNetworkCarriesTheMachinesOfEveryAct()
+        {
+            var model = CampaignModel.CoastWorld();
+            for (int i = 0; i < model.Acts.Count; i++)
+            {
+                var act = model.Acts[i];
+                Assert.GreaterOrEqual(NetworkBalance.PortShareOfMachines(model.ContractsBefore(i), act.MachineCubicMetresPerMinute), 1,
+                    act.Name + ": one port alone carries the act's large machines (E4 not needed)");
+            }
+
+            // Drones clear boxes, the chains carry the mass: a station moves less than the chains of the act it is sold in.
+            var collector = NetworkBalance.Stores[4];
+            Assert.AreEqual("collector", collector.Id);
+            for (int level = 0; level < NetworkBalance.CollectorRates.Length; level++)
+            {
+                int at = 0;
+                while (at + 1 < model.Acts.Count && model.ContractsBefore(at + 1) <= collector.Unlocks[level]) at++;
+                double chains = model.Acts[at].Chains * LogisticsBalance.ChainRate(model.ChainTierOf(at));
+                Assert.Less(NetworkBalance.CollectorRates[level], chains, $"station level {level + 1} in act {model.Acts[at].Name}");
+            }
         }
 
         [Test]

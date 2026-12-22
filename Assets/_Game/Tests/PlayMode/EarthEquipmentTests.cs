@@ -61,7 +61,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator ContainerTakesItsMaterialWithEAndTheTerminalShipsIt()
+        public IEnumerator AStageCapsuleTakesOnlyItsMaterialWithEAndTheLoaderFetchesItWhenFull()
         {
             var pad = InputSystem.AddDevice<Gamepad>();
             try
@@ -70,39 +70,42 @@ namespace PlanetHarvest.Tests
                 yield return new WaitForSeconds(.4f);
                 var mining = Object.FindFirstObjectByType<EarthMining>();
                 var dock = mining.Elevator;
-                var soil = dock.Bin(MaterialId.Soil);
+                var freight = dock.Freight;
+                const long unit = HarvestInventory.CubicMetre;
+                var soil = dock.Capsule(MaterialId.Soil);
+                Assert.IsNotNull(soil, "The landing stage has a container for soil");
                 Assert.IsTrue(mining.Equipment.ShowingTool);
                 Assert.AreEqual(1, mining.GetComponentsInChildren<Canvas>().Length);
-                dock.Freight.SetAutoShip(MaterialId.Soil, false);
-                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, 5 * HarvestInventory.CubicMetre));
-                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Stone, 2 * HarvestInventory.CubicMetre));
+                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, 5 * unit));
+                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Stone, 2 * unit));
 
-                // Stand in the walkway in front of the labelled container front (it faces the tower).
-                Vector3 up = soil.transform.up;
-                var body = mining.GetComponent<Rigidbody>();
-                Vector3 facing = Vector3.ProjectOnPlane(soil.transform.forward, up).normalized;
-                body.position = soil.transform.position - facing * 2.6f + up * .3f;
-                body.rotation = Quaternion.LookRotation(facing, up);
-                body.linearVelocity = Vector3.zero;
+                // Stand on the rim side of the container and look at it (the loader works on its tower side).
+                Vector3 local = dock.transform.InverseTransformPoint(soil.transform.position);
+                Vector3 flat = new Vector3(local.x, 0, local.z);
+                yield return ShippingPlayTests.StandAndLook(mining, flat + flat.normalized * 2.4f + Vector3.up * dock.Rig.DeckHeight, soil.transform.position);
                 var camera = mining.GetComponentInChildren<Camera>();
-                InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down });
-                yield return new WaitForSeconds(.22f);
-                InputSystem.QueueStateEvent(pad, new GamepadState());
-                yield return null;
-                yield return null;
                 Assert.AreSame(soil, mining.Bin, $"Camera {camera.transform.position} pointing {camera.transform.forward}");
                 yield return Press(pad, GamepadButton.North);
-                Assert.AreEqual(5 * HarvestInventory.CubicMetre, dock.Freight.Container(MaterialId.Soil).Amount, "E loads only this material");
-                Assert.AreEqual(2 * HarvestInventory.CubicMetre, mining.Inventory.AmountOf(MaterialId.Stone));
-                Assert.AreEqual(MaterialId.None, dock.Freight.Flying, "Loading never ships by itself (auto shipping off, not full)");
+                Assert.AreEqual(5 * unit, freight.StageLoad(MaterialId.Soil), "E loads only this material");
+                Assert.AreEqual(0, mining.Inventory.AmountOf(MaterialId.Soil));
+                Assert.AreEqual(2 * unit, mining.Inventory.AmountOf(MaterialId.Stone));
+                Assert.AreEqual(0, freight.StageLoad(MaterialId.Stone));
+                Assert.AreEqual(MaterialId.None, freight.Flying, "The loader leaves a container that is not full");
                 yield return Press(pad, GamepadButton.North);
-                Assert.AreEqual(MaterialId.None, dock.Freight.Flying, "The old hidden partial shipment is gone");
-                // The terminal sends it.
-                Assert.IsTrue(mining.RequestShip(MaterialId.Soil));
-                Assert.AreEqual(MaterialId.Soil, dock.Freight.Flying);
-                Assert.IsTrue(soil.GetComponent<Collider>().enabled, "The container stays and takes new material");
-                yield return new WaitForSeconds(EarthFreight.LegSeconds * 2 + .3f);
-                Assert.AreEqual(5 * HarvestInventory.CubicMetre, dock.Freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(5 * unit, freight.StageLoad(MaterialId.Soil), "Without its material E does nothing");
+                Assert.AreEqual(MaterialId.None, freight.Flying);
+                // E takes exactly what is missing; the surplus stays in the backpack instead of being sold.
+                Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, 18 * unit));
+                yield return Press(pad, GamepadButton.North);
+                Assert.AreEqual(3 * unit, mining.Inventory.AmountOf(MaterialId.Soil));
+                Assert.AreEqual(0, freight.SoldVolume);
+                Assert.AreEqual(MaterialId.Soil, freight.Flying, "The full container goes up");
+                Assert.IsFalse(mining.RequestFire(), "Not before every container is in the barrel");
+                freight.Load(mining.Inventory, MaterialId.Stone);
+                CannonDriver.Fill(freight);
+                CannonDriver.Settle(freight);
+                Assert.AreEqual(20 * unit, freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(1, freight.CompletedContracts);
             }
             finally { InputSystem.RemoveDevice(pad); }
         }
@@ -144,13 +147,8 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
                 Assert.IsTrue(mining.GetComponent<RadialPlayer>().Captured);
                 var freight = mining.Elevator.Freight;
-                foreach (var type in new[] { MaterialId.Soil, MaterialId.Stone })
-                {
-                    long load = freight.Container(type).Capacity;
-                    Assert.IsTrue(mining.Inventory.TryAdd(type, load));
-                    freight.Load(mining.Inventory,type);
-                    freight.Advance(EarthFreight.LegSeconds * 2);
-                }
+                CannonDriver.Fill(freight);
+                CannonDriver.Settle(freight);
                 Assert.AreEqual(1, freight.CompletedContracts);
                 long earned = freight.Credits;
                 yield return TeleportToBank(mining);
@@ -209,12 +207,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(EarthMining.PackCapacity, mining.Inventory.Capacity);
                 Assert.IsFalse(mining.ChooseUpgrade(UpgradeAxis.Capacity), "Upgrades are only sold at the workbench.");
                 // Real terrain only: the save checks that every booked m³ was removed from the planet.
-                foreach (var type in new[] { MaterialId.Soil, MaterialId.Stone })
-                {
-                    Harvest(mining.Planet, mining.Inventory, type, freight.Container(type).Capacity / HarvestInventory.CubicMetre);
-                    freight.Load(mining.Inventory, type);
-                    freight.Advance(EarthFreight.LegSeconds * 2);
-                }
+                CannonDriver.CompleteStage(mining);
                 Assert.AreEqual(1, freight.CompletedContracts);
                 long earned = freight.Credits;
                 yield return TeleportToBank(mining);

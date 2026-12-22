@@ -6,7 +6,7 @@ using PlanetHarvest.Progression;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>Backpack uplink: budget per tick, order, partial acceptance, booking only through Load, clock.</summary>
+    /// <summary>Backpack uplink: budget per tick, stage material first, sale of the rest (it never backs up), clock.</summary>
     public class PackUplinkTests
     {
         private const long Unit = HarvestInventory.CubicMetre;
@@ -18,9 +18,8 @@ namespace PlanetHarvest.Tests
             return pack;
         }
 
-        /// <summary>Every cm³ that was in play: backpack, containers, cabin load on the way up, orbit.</summary>
-        private static long Total(HarvestInventory pack, EarthFreight freight) =>
-            pack.Amount + freight.AtDock + freight.CabinLoad + freight.TotalDelivered;
+        /// <summary>Every cm³ that was in play: backpack, stage containers, loader arm, barrel, orbit.</summary>
+        private static long Total(HarvestInventory pack, EarthFreight freight) => pack.Amount + TestFreight.Booked(freight);
 
         [Test]
         public void StagesHaveTheirRatesAndBudgets()
@@ -45,44 +44,46 @@ namespace PlanetHarvest.Tests
         {
             var freight = new EarthFreight(TestFreight.Act1());
             var pack = Pack((MaterialId.Soil, 50));
-            long budget = PackUplink.BudgetPerTick(level);
+            long budget = PackUplink.BudgetPerTick(level); // at most 10 m³, the soil container holds 20
             var result = PackUplink.Step(pack, freight, budget, PackUplink.CreateScratch());
             Assert.AreEqual(budget, result.Moved);
             Assert.AreEqual(50 * Unit - budget, pack.AmountOf(MaterialId.Soil));
-            Assert.AreEqual(budget, freight.Container(MaterialId.Soil).Amount);
+            Assert.AreEqual(budget, freight.StageLoad(MaterialId.Soil));
             Assert.AreEqual(MaterialId.None, result.Blocked);
             Assert.IsFalse(result.NothingDeliverable);
         }
 
         [Test]
-        public void PartialAcceptanceLeavesRestInPack()
+        public void NeverBacksUpWhatTheStageDoesNotTakeIsSold()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            freight.SetAutoShip(MaterialId.IronOre, false);
-            var pack = Pack((MaterialId.IronOre, 6));
-            var result = PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(5), PackUplink.CreateScratch());
-            Assert.AreEqual(4 * Unit, result.Moved, "the iron container takes 4 m³");
-            Assert.AreEqual(2 * Unit, pack.AmountOf(MaterialId.IronOre), "the rest stays in the backpack");
-            Assert.AreEqual(4 * Unit, freight.Container(MaterialId.IronOre).Amount);
-            Assert.AreEqual(MaterialId.IronOre, result.Blocked);
-            Assert.AreEqual(UplinkStatus.Backlog, PackUplink.Status(pack, freight, 5));
+            var scratch = PackUplink.CreateScratch();
+            var pack = Pack((MaterialId.Stone, 24), (MaterialId.IronOre, 6));
+            long budget = PackUplink.BudgetPerTick(5);
+            for (int tick = 0; tick < 3; tick++)
+            {
+                Assert.AreEqual(UplinkStatus.Conveying, PackUplink.Status(pack, freight, 5), $"tick {tick}");
+                var result = PackUplink.Step(pack, freight, budget, scratch);
+                Assert.AreEqual(budget, result.Moved, $"tick {tick}: the full budget, whatever the stage needs");
+                Assert.AreEqual(MaterialId.None, result.Blocked, $"tick {tick}");
+            }
+            Assert.AreEqual(0, pack.Amount);
+            Assert.AreEqual(12 * Unit, freight.CabinLoad, "the stage's stone hangs on the arm");
+            Assert.AreEqual(18 * Unit, freight.SoldVolume, "12 m³ surplus stone and 6 m³ iron");
+            Assert.AreEqual(30 + 67, freight.Credits, "sales pay at once");
         }
 
         [Test]
-        public void BlockedMaterialDoesNotStallOthers()
+        public void SurplusOfOneMaterialDoesNotStallTheStageContainers()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            freight.SetAutoShip(MaterialId.IronOre, false);
-            var scratch = PackUplink.CreateScratch();
-            var pack = Pack((MaterialId.IronOre, 6));
-            PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(5), scratch);
-            Assert.AreEqual(0, freight.Container(MaterialId.IronOre).Free, "iron is blocked");
-            Assert.IsTrue(pack.TryAdd(MaterialId.CopperOre, 2 * Unit));
-            var result = PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(3), scratch);
-            Assert.AreEqual(PackUplink.BudgetPerTick(3), result.Moved, "copper flows past the full iron container");
-            Assert.AreEqual(PackUplink.BudgetPerTick(3), freight.Container(MaterialId.CopperOre).Amount);
-            Assert.AreEqual(2 * Unit, pack.AmountOf(MaterialId.IronOre));
-            Assert.AreEqual(MaterialId.IronOre, result.Blocked);
+            TestFreight.Deliver(freight, MaterialId.Soil, 20);
+            var pack = Pack((MaterialId.Soil, 6), (MaterialId.Stone, 2));
+            var result = PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(4), PackUplink.CreateScratch());
+            Assert.AreEqual(PackUplink.BudgetPerTick(4), result.Moved);
+            Assert.AreEqual(2 * Unit, freight.StageLoad(MaterialId.Stone), "stone goes into its container before any soil is sold");
+            Assert.AreEqual(PackUplink.BudgetPerTick(4) - 2 * Unit, freight.SoldVolume, "the rest of the budget sells soil");
+            Assert.AreEqual(1, freight.Credits);
         }
 
         [Test]
@@ -96,17 +97,25 @@ namespace PlanetHarvest.Tests
             var pack = Pack((MaterialId.Soil, 3), (MaterialId.CopperOre, 3), (MaterialId.IronOre, 3));
             long budget = PackUplink.BudgetPerTick(2);
             Assert.AreEqual(budget, PackUplink.Step(pack, freight, budget, scratch).Moved);
-            Assert.AreEqual(budget, freight.Container(MaterialId.IronOre).Amount, "the contract material goes first");
-            Assert.AreEqual(0, freight.Container(MaterialId.Soil).Amount, "program order only after the contract");
-            Assert.AreEqual(0, freight.Container(MaterialId.CopperOre).Amount);
+            Assert.AreEqual(budget, freight.StageLoad(MaterialId.IronOre), "the stage material goes first");
+            Assert.AreEqual(0, freight.SoldVolume, "nothing is sold while the stage takes the whole budget");
+            Assert.AreEqual(3 * Unit, pack.AmountOf(MaterialId.Soil));
+            Assert.AreEqual(3 * Unit, pack.AmountOf(MaterialId.CopperOre));
 
             // Requirement order (iron, stone) before program order (soil, …).
             var second = Pack((MaterialId.Soil, 3), (MaterialId.Stone, 3));
             Assert.IsTrue(second.TryAdd(MaterialId.IronOre, Unit / 4));
             Assert.AreEqual(budget, PackUplink.Step(second, freight, budget, scratch).Moved);
-            Assert.AreEqual(budget + Unit / 4, freight.Container(MaterialId.IronOre).Amount);
-            Assert.AreEqual(budget - Unit / 4, freight.Container(MaterialId.Stone).Amount);
-            Assert.AreEqual(0, freight.Container(MaterialId.Soil).Amount);
+            Assert.AreEqual(budget + Unit / 4, freight.StageLoad(MaterialId.IronOre));
+            Assert.AreEqual(budget - Unit / 4, freight.StageLoad(MaterialId.Stone));
+            Assert.AreEqual(0, freight.SoldVolume);
+
+            // Only what the stage does not ask for is left: sold in program order (soil before copper).
+            var rest = Pack((MaterialId.CopperOre, 3), (MaterialId.Soil, 3));
+            Assert.AreEqual(4 * Unit, PackUplink.Step(rest, freight, 4 * Unit, scratch).Moved);
+            Assert.AreEqual(0, rest.AmountOf(MaterialId.Soil));
+            Assert.AreEqual(2 * Unit, rest.AmountOf(MaterialId.CopperOre));
+            Assert.AreEqual(4 * Unit, freight.SoldVolume);
         }
 
         [Test]
@@ -123,7 +132,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void NeverCreditsOrRecordsDeliveries()
+        public void StageMaterialPaysOnlyWithTheShotLikeAtTheHopper()
         {
             var freight = new EarthFreight(TestFreight.Act1());
             var pack = Pack((MaterialId.Soil, 20), (MaterialId.Stone, 12));
@@ -131,17 +140,17 @@ namespace PlanetHarvest.Tests
             for (int tick = 0; tick < 200 && pack.Amount > 0; tick++)
             {
                 PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(3), scratch);
-                Assert.AreEqual(0, freight.Credits, "no credits before a cabin arrives");
-                Assert.AreEqual(0, freight.TotalDelivered, "no delivery before a cabin arrives");
-                Assert.AreEqual(0, freight.Contracts.CurrentProgress);
+                Assert.AreEqual(0, freight.Credits, "no credits before the shot arrives");
+                Assert.AreEqual(0, freight.TotalDelivered, "no delivery before the shot arrives");
+                Assert.AreEqual(32 * Unit - pack.Amount, freight.StageProgressTotal, "but the stage fills up");
                 Assert.AreEqual(0, freight.CompletedContracts);
             }
             Assert.AreEqual(0, pack.Amount);
-            freight.Advance(200);
+            TestFreight.Settle(freight);
             // The same as the hopper path: 20 soil × 1 + 12 stone × 2.5 + landing bonus 10.
             var hopper = new EarthFreight(TestFreight.Act1());
             hopper.Unload(Pack((MaterialId.Soil, 20), (MaterialId.Stone, 12)));
-            hopper.Advance(200);
+            TestFreight.Settle(hopper);
             Assert.AreEqual(60, freight.Credits);
             Assert.AreEqual(hopper.Credits, freight.Credits);
             Assert.AreEqual(hopper.TotalDelivered, freight.TotalDelivered);
@@ -165,7 +174,7 @@ namespace PlanetHarvest.Tests
                 PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(4), scratch);
                 Assert.AreEqual(total, Total(pack, freight), $"second tick {round}");
                 freight.Advance(1.7f);
-                Assert.AreEqual(total, Total(pack, freight), $"cabin {round}");
+                Assert.AreEqual(total, Total(pack, freight), $"loader {round}");
                 Assert.IsTrue(pack.TryAdd(MaterialId.Stone, 3 * Unit));
                 total += 3 * Unit;
             }
@@ -176,90 +185,82 @@ namespace PlanetHarvest.Tests
         public void ContractBonusPaidOnceWithMixedDelivery()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            Assert.AreEqual(0, freight.Unload(Pack((MaterialId.Soil, 10))).Left);
+            Assert.AreEqual(10 * Unit, freight.Unload(Pack((MaterialId.Soil, 10))).Stored);
             var pack = Pack((MaterialId.Soil, 10), (MaterialId.Stone, 12));
             var scratch = PackUplink.CreateScratch();
             for (int tick = 0; tick < 100 && pack.Amount > 0; tick++) PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(2), scratch);
-            freight.Advance(200);
+            TestFreight.Settle(freight);
             Assert.AreEqual(1, freight.CompletedContracts);
             Assert.AreEqual(1, freight.Contracts.Rewarded);
             Assert.AreEqual(20 + 30 + 10, freight.Credits, "volume credits plus the landing bonus once");
             // Later deliveries over the uplink pay volume credits, never the bonus again.
             var more = Pack((MaterialId.Soil, 1));
             PackUplink.Step(more, freight, PackUplink.BudgetPerTick(5), scratch);
-            Assert.IsTrue(freight.Ship(MaterialId.Soil));
-            freight.Advance(200);
+            Assert.AreEqual(61, freight.Credits, "sold at once, the second stage needs no soil");
+            TestFreight.Settle(freight);
             Assert.AreEqual(61, freight.Credits);
             Assert.AreEqual(1, freight.Contracts.Rewarded);
         }
 
         [Test]
-        public void RespectsLogisticsTierCapacity()
+        public void ALongRunFillsTheStageOnceAndSellsEverythingElse()
         {
             var freight = new EarthFreight(TestFreight.Act1());
             var pack = Pack((MaterialId.Stone, 200));
             var scratch = PackUplink.CreateScratch();
-            var stone = freight.Container(MaterialId.Stone);
             long budget = PackUplink.BudgetPerTick(5);
-            for (int tick = 0; tick < 80; tick++)
+            for (int tick = 1; tick <= 80; tick++)
             {
                 var result = PackUplink.Step(pack, freight, budget, scratch);
-                Assert.LessOrEqual(result.Moved, budget);
-                Assert.LessOrEqual(stone.Amount, stone.Capacity);
-                Assert.AreEqual(LogisticsTiers.Capacity(freight.Program.Material(MaterialId.Stone), freight.CompletedContracts),
-                    stone.Capacity, "the container follows the logistics tier");
+                Assert.AreEqual(tick <= 20 ? budget : 0, result.Moved, $"tick {tick}");
+                Assert.LessOrEqual(freight.StageProgress(MaterialId.Stone), 12 * Unit);
+                Assert.AreEqual(200 * Unit, Total(pack, freight), $"tick {tick}");
                 freight.Advance(PackUplink.TickSeconds);
             }
-            Assert.Greater(freight.TotalDelivered, 0);
+            Assert.AreEqual(12 * Unit, freight.Chambered(MaterialId.Stone), "one container, whatever the logistics tier");
+            Assert.AreEqual(188 * Unit, freight.TotalDelivered);
+            Assert.AreEqual(470, freight.Credits, "188 m³ stone at 2.5");
         }
 
         [Test]
-        public void ShipsContractRemainder()
+        public void APartlyFilledContainerIsNeverSentUp()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            TestFreight.Deliver(freight, MaterialId.Soil, 18);
             TestFreight.Deliver(freight, MaterialId.Stone, 12);
-            Assert.AreEqual(2 * Unit, freight.NeededForContract(MaterialId.Soil));
-            Assert.AreEqual(MaterialId.None, PackUplink.ContractRemainderReady(freight));
-            var pack = Pack((MaterialId.Soil, 5));
             var scratch = PackUplink.CreateScratch();
-            for (int tick = 0; tick < 3; tick++) PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(2), scratch);
-            Assert.AreEqual(3 * Unit / 2, freight.Container(MaterialId.Soil).Amount);
-            Assert.AreEqual(MaterialId.None, PackUplink.ContractRemainderReady(freight), "1.5 m³ do not cover the 2 m³ rest");
-            PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(2), scratch);
-            Assert.AreEqual(MaterialId.Soil, PackUplink.ContractRemainderReady(freight), "the partial container covers the rest");
-            Assert.IsTrue(freight.Ship(MaterialId.Soil));
-            Assert.AreEqual(MaterialId.None, PackUplink.ContractRemainderReady(freight), "never queued twice");
+            var pack = Pack((MaterialId.Soil, 19));
+            for (int tick = 0; tick < 10; tick++) PackUplink.Step(pack, freight, PackUplink.BudgetPerTick(5), scratch);
+            Assert.AreEqual(0, pack.Amount);
             freight.Advance(200);
+            Assert.AreEqual(19 * Unit, freight.StageLoad(MaterialId.Soil), "the uplink sends no remainder");
+            Assert.AreEqual(MaterialId.None, freight.Flying);
+            Assert.AreEqual(FireCheck.Loading, freight.CheckFire());
+            Assert.AreEqual(0, freight.TotalDelivered);
+            PackUplink.Step(Pack((MaterialId.Soil, 3)), freight, PackUplink.BudgetPerTick(5), scratch);
+            Assert.AreEqual(MaterialId.Soil, freight.Flying, "the last cubic metre makes it full");
+            Assert.AreEqual(2 * Unit, freight.SoldVolume);
+            TestFreight.Settle(freight);
             Assert.AreEqual(1, freight.CompletedContracts);
-
-            // A manually shipped container stays with the player.
-            var manual = new EarthFreight(TestFreight.Act1());
-            TestFreight.Deliver(manual, MaterialId.Soil, 18);
-            TestFreight.Deliver(manual, MaterialId.Stone, 12);
-            manual.SetAutoShip(MaterialId.Soil, false);
-            PackUplink.Step(Pack((MaterialId.Soil, 3)), manual, 3 * Unit, scratch);
-            Assert.AreEqual(MaterialId.None, PackUplink.ContractRemainderReady(manual));
         }
 
         [Test]
-        public void DriverShipsTheContractRemainderOnce()
+        public void DriverFeedsTheStageButNeverFires()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            TestFreight.Deliver(freight, MaterialId.Soil, 18);
-            TestFreight.Deliver(freight, MaterialId.Stone, 12);
-            var pack = Pack((MaterialId.Soil, 2));
+            var pack = Pack((MaterialId.Soil, 22), (MaterialId.Stone, 12));
             var driver = new PackUplinkDriver();
-            var shipped = 0;
-            for (int frame = 0; frame < 40; frame++)
+            for (int frame = 0; frame < 400; frame++)
             {
-                driver.Tick(PackUplink.TickSeconds, true, 3, pack, freight);
-                if (driver.LastShipped == MaterialId.Soil) shipped++;
+                var status = driver.Tick(PackUplink.TickSeconds, true, 3, pack, freight);
+                Assert.AreEqual(pack.Amount > 0 ? UplinkStatus.Conveying : UplinkStatus.NothingDeliverable, status);
+                Assert.AreEqual(MaterialId.None, driver.LastBlocked);
+                freight.Advance(PackUplink.TickSeconds);
             }
-            Assert.AreEqual(1, shipped);
-            freight.Advance(200);
-            Assert.AreEqual(1, freight.CompletedContracts);
-            Assert.AreEqual(2 * Unit, driver.TotalMoved);
+            Assert.AreEqual(34 * Unit, driver.TotalMoved);
+            Assert.AreEqual(2, freight.Credits, "2 m³ of surplus soil");
+            Assert.AreEqual(FireCheck.Ready, freight.CheckFire(), "loaded, the crew decides about the shot");
+            Assert.AreEqual(0, freight.CompletedContracts);
+            Assert.AreEqual(0, freight.Arrivals);
         }
 
         [Test]
@@ -328,7 +329,6 @@ namespace PlanetHarvest.Tests
             {
                 PackUplink.Step(pack, freight, budget, scratch);
                 PackUplink.Status(pack, freight, 1);
-                PackUplink.ContractRemainderReady(freight);
                 clock.Ticks(.25f);
             }
             var probe = AllocationProbe.Begin();
@@ -337,7 +337,6 @@ namespace PlanetHarvest.Tests
             {
                 moved += PackUplink.Step(pack, freight, budget, scratch).Moved;
                 PackUplink.Status(pack, freight, 1);
-                PackUplink.ContractRemainderReady(freight);
                 clock.Ticks(.25f);
             }
             int allocated = AllocationProbe.End(probe);
