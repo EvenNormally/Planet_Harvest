@@ -8,16 +8,16 @@ using PlanetHarvest.Mining;
 using PlanetHarvest.UI;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// The one window of every building, chain part and robot (ENTSCHEIDUNGEN.md #246): it opens for each of them, always
-    /// says what is going on, offers its tabs and fixed actions, and no text is cut in either language. Pictures of every
-    /// window go to the evidence folder.
+    /// The one window of every building, chain part and robot (ENTSCHEIDUNGEN.md #246): it opens for each of them, narrow
+    /// and without tabs, says what is going on, shows exactly one face, explains its symbols, and no text is cut in either
+    /// language. Pictures of every window go to the evidence folder.
     /// </summary>
     public class BuildingWindowPlayTests
     {
@@ -56,44 +56,111 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 GameDriver.Require(BuildingScreen.ObjectName);
                 Assert.IsNotEmpty(hud.Building.StatusText, name + " says what it does");
-                foreach (string button in new[] { BuildingScreen.SwitchButton, BuildingScreen.MoveButton, BuildingScreen.DemolishButton, BuildingScreen.CloseButton })
+                foreach (string button in new[] { BuildingScreen.MoveButton, BuildingScreen.DemolishButton, BuildingScreen.HelpButton, BuildingScreen.CloseButton })
                     Assert.IsNotNull(GameDriver.Find(button), $"{name}: {button}");
-                foreach (BuildingScreen.Tab tab in System.Enum.GetValues(typeof(BuildingScreen.Tab)))
+                var window = (RectTransform)hud.CanvasRoot.Find(BuildingScreen.ObjectName);
+                CheckFrame(window, name);
+
+                Assert.IsFalse(hud.Building.HelpShown, name + " opens with its face");
+                string face = ActiveFace(window, name);
+                Assert.AreNotEqual(HelpPanel.PartName, face, name + " opens with its face");
+                CheckTexts(hud, $"{language} {name} {face}", problems);
+                if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}", .1f);
+                var ports = GameDriver.Find(StoragePart.PagePrefix + 1);
+                if (ports != null)
                 {
-                    if (GameDriver.Find(BuildingScreen.TabPrefix + tab) == null) continue;
-                    hud.Building.ShowTab(tab);
-                    Assert.AreEqual(tab, hud.Building.Current);
+                    // The storage rules have a second page: outlets and inlets.
+                    ports.GetComponent<Button>().onClick.Invoke();
                     yield return null;
-                    CheckTexts(hud, $"{language} {name} {tab}", problems);
-                    if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_{tab}", .1f);
-                    var ports = tab == BuildingScreen.Tab.Special ? GameDriver.Find(StoragePart.PagePrefix + 1) : null;
-                    if (ports != null)
-                    {
-                        // The storage rules have a second page: outlets and inlets.
-                        ports.GetComponent<Button>().onClick.Invoke();
-                        yield return null;
-                        CheckTexts(hud, $"{language} {name} ports", problems);
-                        if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Anschluesse", .1f);
-                        GameDriver.Find(StoragePart.PagePrefix + 0).GetComponent<Button>().onClick.Invoke();
-                        yield return null;
-                    }
-                    if (tab != BuildingScreen.Tab.Links) continue;
-                    foreach (string add in new[] { LinksPanel.AddIn, LinksPanel.AddOut })
-                    {
-                        var button = GameDriver.Find(add);
-                        if (button == null) continue;
-                        button.GetComponent<Button>().onClick.Invoke();
-                        yield return null;
-                        CheckTexts(hud, $"{language} {name} {add}", problems);
-                        if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_{(add == LinksPanel.AddIn ? "Quellen" : "Ziele")}", .1f);
-                        hud.Building.ShowTab(BuildingScreen.Tab.Links);
-                        hud.Building.Links.Choose(false, false);
-                        yield return null;
-                    }
+                    CheckTexts(hud, $"{language} {name} ports", problems);
+                    if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Anschluesse", .1f);
+                    GameDriver.Find(StoragePart.PagePrefix + StoragePart.MaterialPage).GetComponent<Button>().onClick.Invoke();
+                    yield return null;
+                    CheckTexts(hud, $"{language} {name} materials", problems);
+                    if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Materialien", .1f);
+                    // Back to the face the store opens with, so the action row below is checked over the stock.
+                    GameDriver.Find(StoragePart.PagePrefix + StoragePart.StockPage).GetComponent<Button>().onClick.Invoke();
+                    yield return null;
                 }
+
+                // Every symbol of the action row explains itself while the pointer is on it.
+                foreach (string symbol in Symbols)
+                {
+                    var button = GameDriver.Find(symbol);
+                    if (button == null) continue;
+                    var pointer = new PointerEventData(EventSystem.current);
+                    ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerEnterHandler);
+                    yield return null;
+                    yield return null;
+                    var tip = GameDriver.Child(window.gameObject, BuildingScreen.TipName);
+                    Assert.IsTrue(tip.activeInHierarchy, $"{name}: {symbol} explains itself");
+                    CheckTexts(hud, $"{language} {name} {symbol}", problems);
+                    if (language == GameLanguage.German && symbol == BuildingScreen.UpgradeButton)
+                        yield return GameDriver.Evidence($"fenster_{name}_Ausbau", .1f);
+                    ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerExitHandler);
+                    yield return null;
+                    yield return null;
+                    Assert.IsFalse(tip.activeInHierarchy, $"{name}: {symbol} is quiet without the pointer");
+                }
+
+                GameDriver.Click(BuildingScreen.HelpButton);
+                yield return null;
+                Assert.IsTrue(hud.Building.HelpShown, name + " shows its guide");
+                Assert.AreEqual(HelpPanel.PartName, ActiveFace(window, name));
+                CheckTexts(hud, $"{language} {name} help", problems);
+                if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Hilfe", .1f);
+                GameDriver.Click(BuildingScreen.HelpButton);
+                yield return null;
+                Assert.IsFalse(hud.Building.HelpShown);
+                Assert.AreEqual(face, ActiveFace(window, name), name + " shows its face again");
             }
             miner.CloseMenu();
             yield return null;
+        }
+
+        private static readonly string[] Symbols =
+        {
+            BuildingScreen.SecondButton, BuildingScreen.SwitchButton, BuildingScreen.MoveButton, BuildingScreen.UpgradeButton, BuildingScreen.DemolishButton,
+            BuildingScreen.HelpButton
+        };
+
+        /// <summary>Always the narrow window, never a tab, an overview or a list of connections.</summary>
+        private static void CheckFrame(RectTransform window, string name)
+        {
+            var card = (RectTransform)window.Find(BuildingScreen.ObjectName + " · Karte");
+            Assert.AreEqual(BuildingScreen.Width, card.rect.width, .1f, name + " is narrow");
+            Assert.AreEqual(BuildingScreen.Height, card.rect.height, .1f, name);
+            foreach (var child in window.GetComponentsInChildren<Transform>(true))
+            {
+                Assert.IsFalse(child.name.StartsWith("Reiter:"), $"{name}: tab {child.name}");
+                Assert.AreNotEqual("Übersicht", child.name, name);
+                Assert.AreNotEqual("Verbindungen", child.name, name);
+            }
+            // The action row: every tile inside the window and none over another.
+            float right = float.NegativeInfinity;
+            var row = (RectTransform)GameDriver.Require(BuildingScreen.HelpButton).transform.parent;
+            foreach (RectTransform tile in row)
+            {
+                if (!tile.gameObject.activeSelf) continue;
+                Assert.GreaterOrEqual(tile.anchoredPosition.x, right - .01f, $"{name}: {tile.name} covers another tile");
+                right = tile.anchoredPosition.x + tile.sizeDelta.x;
+            }
+            Assert.LessOrEqual(right, BuildingScreen.Column + .01f, name + ": the action row fits");
+        }
+
+        /// <summary>Name of the one part in the middle of the window.</summary>
+        private static string ActiveFace(RectTransform window, string name)
+        {
+            var body = GameDriver.Child(window.gameObject, BuildingScreen.FaceRoot).transform;
+            string found = null;
+            foreach (Transform part in body)
+            {
+                if (!part.gameObject.activeSelf) continue;
+                Assert.IsNull(found, $"{name}: {part.name} and {found} at once");
+                found = part.name;
+            }
+            Assert.IsNotNull(found, name + " has a face");
+            return found;
         }
 
         [UnityTest, Timeout(600000)]
@@ -126,7 +193,7 @@ namespace PlanetHarvest.Tests
                 foreach (var kind in Kinds)
                     yield return LookAt(game, DeviceTarget.Building(ids[kind]), kind.ToString(), problems);
 
-                // A hopper with a mast, next to the store: the store's connections name it.
+                // A hopper with a mast, next to the store.
                 var beams = miner.Beams;
                 var store = beams.Sources.First(x => x.SourceId == ids[BuildingKind.Buffer]);
                 Vector3 outlet = store.OutletPosition;
@@ -145,6 +212,21 @@ namespace PlanetHarvest.Tests
                 Assert.IsNotNull(line, $"a chain beside the store: {refused}");
                 yield return LookAt(game, DeviceTarget.Of(line, 0), "Trichter", problems);
                 yield return LookAt(game, DeviceTarget.Of(line, 1), "Mast", problems);
+                // Nothing links by proximity: a mast that names the store as its source connects it.
+                var link = Logistics.BeamNetwork.LinkOf(store);
+                Assert.IsFalse(beams.Lines.Any(l => l.Feeds(link)), "the chain beside the store took no source by itself");
+                bool drawn = false;
+                for (int i = 0; i < 24 && !drawn; i++)
+                {
+                    Vector3 side = Quaternion.AngleAxis(i * 45 + 22, up) * Vector3.ProjectOnPlane(miner.Planet.transform.forward, up).normalized;
+                    Vector3 spot = outlet + side * (4 + i / 8 * 2);
+                    if (!miner.Placement.Surface(miner.Planet.transform.InverseTransformPoint(spot).normalized, out var ground, out var normal)) continue;
+                    drawn = beams.TryBuild(ground, miner.Elevator.Freight, out refused, 0, normal, part: Logistics.BeamPart.Mast, source: link);
+                    yield return null;
+                }
+                Assert.IsTrue(drawn, $"a mast that draws from the store: {refused}");
+                Assert.IsTrue(beams.LastBuilt.Feeds(link), "the store is linked");
+                yield return LookAt(game, DeviceTarget.Of(beams.LastBuilt, 0), "Mast_Quelle", problems);
                 yield return LookAt(game, DeviceTarget.Building(ids[BuildingKind.Buffer]), "Buffer_verbunden", problems);
 
                 yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
@@ -188,6 +270,8 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.IsNotNull(miner.Buildings.Ledger.Find(id), "the first click only asks");
             Assert.AreEqual(credits, miner.Elevator.Freight.Credits);
+            var tip = GameDriver.Require(BuildingScreen.TipName);
+            StringAssert.Contains(Localization.Text("device.demolishSure"), tip.GetComponentInChildren<TMP_Text>().text, "the question stands in the key line");
             GameDriver.Click(BuildingScreen.DemolishButton);
             yield return null;
             yield return null;

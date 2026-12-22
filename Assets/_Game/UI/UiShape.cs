@@ -17,7 +17,9 @@ namespace PlanetHarvest.UI
         /// <summary>Dashes that travel from left to right (material flow); <see cref="UiShape.Value"/> is the phase.</summary>
         Flow,
         /// <summary>Line through up to <see cref="UiShape.MaxPoints"/> samples (history of a rate).</summary>
-        Spark
+        Spark,
+        /// <summary>Large arrow to the right with dashes travelling through its shaft; <see cref="UiShape.Value"/> is the phase.</summary>
+        Arrow
     }
 
     /// <summary>
@@ -53,13 +55,13 @@ namespace PlanetHarvest.UI
             set { if (kind == value) return; kind = value; SetVerticesDirty(); }
         }
 
-        /// <summary>Fill 0..1 (ring, segments, column) or the dash phase (flow).</summary>
+        /// <summary>Fill 0..1 (ring, segments, column) or the dash phase (flow, arrow).</summary>
         public float Value
         {
             get => value;
             set
             {
-                float next = kind == ShapeKind.Flow ? value : Mathf.Clamp01(value);
+                float next = kind == ShapeKind.Flow || kind == ShapeKind.Arrow ? value : Mathf.Clamp01(value);
                 if (Mathf.Abs(next - this.value) < .0005f) return;
                 this.value = next;
                 SetVerticesDirty();
@@ -153,10 +155,11 @@ namespace PlanetHarvest.UI
                 case ShapeKind.Column: DrawColumn(vh, r, fill); break;
                 case ShapeKind.Flow: DrawFlow(vh, r, fill); break;
                 case ShapeKind.Spark: DrawSpark(vh, r, fill); break;
+                case ShapeKind.Arrow: DrawArrow(vh, r, fill); break;
             }
         }
 
-        private static void Quad(VertexHelper vh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 tint)
+        internal static void Quad(VertexHelper vh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 tint)
         {
             int start = vh.currentVertCount;
             vh.AddVert(a, tint, Vector2.zero);
@@ -167,7 +170,7 @@ namespace PlanetHarvest.UI
             vh.AddTriangle(start, start + 2, start + 3);
         }
 
-        private static void Box(VertexHelper vh, float x0, float y0, float x1, float y1, Color32 tint)
+        internal static void Box(VertexHelper vh, float x0, float y0, float x1, float y1, Color32 tint)
         {
             if (x1 <= x0 || y1 <= y0) return;
             Quad(vh, new Vector2(x0, y0), new Vector2(x0, y1), new Vector2(x1, y1), new Vector2(x1, y0), tint);
@@ -252,18 +255,31 @@ namespace PlanetHarvest.UI
             }
         }
 
-        private void DrawFlow(VertexHelper vh, Rect r, Color32 fill)
+        private void DrawFlow(VertexHelper vh, Rect r, Color32 fill) =>
+            Dashes(vh, r.xMin, r.xMax, r.center.y, Mathf.Min(thickness, r.height), fill);
+
+        private void Dashes(VertexHelper vh, float from, float to, float y, float height, Color32 fill)
         {
-            float step = r.width / count, dash = step * .55f, height = Mathf.Min(thickness, r.height);
-            float y0 = r.center.y - height * .5f, y1 = y0 + height, slant = height * .6f;
+            float step = (to - from) / count, dash = step * .55f;
+            float y0 = y - height * .5f, y1 = y0 + height, slant = height * .6f;
             float phase = value - Mathf.Floor(value);
             for (int i = -1; i < count; i++)
             {
-                float x0 = r.xMin + (i + phase) * step, x1 = x0 + dash;
-                float left = Mathf.Max(x0, r.xMin), right = Mathf.Min(x1, r.xMax - slant);
+                float x0 = from + (i + phase) * step, x1 = x0 + dash;
+                float left = Mathf.Max(x0, from), right = Mathf.Min(x1, to - slant);
                 if (right <= left) continue;
                 Slanted(vh, left, right, y0, y1, slant, fill);
             }
+        }
+
+        /// <summary>Shaft in the track colour with the dashes inside it, head in the fill colour.</summary>
+        private void DrawArrow(VertexHelper vh, Rect r, Color32 fill)
+        {
+            float neck = r.xMax - Mathf.Min(r.height * .8f, r.width * .5f), half = r.height * .24f, y = r.center.y;
+            Box(vh, r.xMin, y - half, neck, y + half, track);
+            Dashes(vh, r.xMin, neck, y, half * 1.3f, fill);
+            var tip = new Vector2(r.xMax, y);
+            Quad(vh, new Vector2(neck, r.yMin), new Vector2(neck, r.yMax), tip, tip, fill);
         }
 
         private void DrawSpark(VertexHelper vh, Rect r, Color32 fill)

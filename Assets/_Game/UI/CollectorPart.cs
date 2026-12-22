@@ -8,10 +8,10 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Settings of a collection drone station (part of the building window, ENTSCHEIDUNGEN.md #306): the circle as a small
-    /// map (the ring shows how much of the possible radius is used, the dots are the robot boxes in it), radius, threshold,
-    /// one material or all, the drones as pips, every box or only the chosen ones, and the boxes as tiles with their fill;
-    /// a click on a tile takes a box out or in. Every change goes through
+    /// Face of a collection drone station (part of the building window, ENTSCHEIDUNGEN.md #306): the circle as a map (the
+    /// ring shows how much of the possible radius is used, the dots are the robot boxes in it), radius, threshold, one
+    /// material or all, the drones as pips, the station's own store as a bar by material, every box or only the chosen ones,
+    /// and the boxes as tiles with their fill; a click on a tile takes a box out or in. Every change goes through
     /// <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class CollectorPart : DevicePart
@@ -21,7 +21,7 @@ namespace PlanetHarvest.UI
             ThresholdName = "SammelSchwelle";
         /// <summary>One tile per robot the planet can hold (5 precision robots, 4 sweepers, 6 giants).</summary>
         private const int Tiles = 15, PerLine = 3, RadiusStep = 10, ThresholdStep = 10, MostDrones = 6, MostClaims = 2;
-        private const float MapSize = 92, DotSize = 7, StepperWidth = 290;
+        private const float MapSize = 128, DotSize = 9, StepperWidth = 256;
 
         private sealed class Tile
         {
@@ -40,16 +40,19 @@ namespace PlanetHarvest.UI
         private Image stationIcon, materialIcon;
         private Glide ring;
         private Button material;
-        private TextMeshProUGUI radius, threshold, materialLabel, explain, heading, legend, none, droneLabel;
+        private TextMeshProUGUI radius, threshold, materialLabel, heading, legend, none, droneLabel, storeName, storeText;
+        private UiShape storeBar;
+        private Written storeSeen;
 
         protected override string ObjectName => PartName;
         public override GameObject First => modes[0].gameObject;
 
         protected override void Build(float w, float h)
         {
-            var settings = ScreenKit.Panel(root, "Einstellungen", 0, 0, w, 138, 14).rectTransform;
-            ring = UiGauges.Ring(settings, "Umkreis", 10, 8, MapSize, UiKit.Cyan, 4);
-            stationIcon = UiKit.Picture(settings, "Station", null, 10 + (MapSize - 26) * .5f, 8 + (MapSize - 26) * .5f, 26, 26);
+            const float station = 34;
+            var settings = ScreenKit.Panel(root, "Einstellungen", 0, 0, w, 176, 14).rectTransform;
+            ring = UiGauges.Ring(settings, "Umkreis", 10, 8, MapSize, UiKit.Cyan, 5);
+            stationIcon = UiKit.Picture(settings, "Station", null, 10 + (MapSize - station) * .5f, 8 + (MapSize - station) * .5f, station, station);
             float x = w - StepperWidth - 10;
             radius = Stepper(settings, RadiusName, x, 8, direction => Apply(CollectorRules.With(Config, CollectorRules.RadiusField,
                 Mathf.Clamp(CollectorRules.Radius(Config, Level) + direction * RadiusStep, RadiusStep, CollectorRules.RadiusOf(Level)))));
@@ -57,20 +60,22 @@ namespace PlanetHarvest.UI
                 Mathf.Clamp(CollectorRules.Threshold(Config) + direction * ThresholdStep, 0, 100))));
             (material, materialLabel) = Pill(settings, MaterialButton, x, 72, StepperWidth, 28, 12, NextMaterial);
             materialIcon = UiKit.Picture((RectTransform)material.transform, "Material", null, 9, 5, 18, 18);
-            drones = ScreenKit.Pips(settings, 14, 116, MostDrones, 11);
-            droneLabel = Text(settings, "Drohnen", x, 110, StepperWidth, 20, 12, UiKit.Paper, TextRole.Caption);
+            drones = ScreenKit.Pips(settings, 16, 150, MostDrones, 16);
+            droneLabel = Text(settings, "Drohnen", x, 104, StepperWidth, 20, 12, UiKit.Paper, TextRole.Caption);
+            storeName = Text(settings, "Lager", x, 126, 90, 20, 12, UiKit.Cyan, TextRole.Caption, true);
+            storeText = Text(settings, "Lagermenge", x + 94, 126, StepperWidth - 94, 20, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
+            storeBar = UiGauges.Stack(settings, "Lagerbalken", x, 149, StepperWidth, 16);
 
             float half = (w - 8) * .5f;
             for (int i = 0; i < 2; i++)
             {
                 int mode = i;
-                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (half + 8), 144, half, 28, 12,
+                (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (half + 8), 182, half, 28, 12,
                     () => Apply(CollectorRules.With(Config, CollectorRules.ModeField, mode)));
             }
-            explain = Text(root, "Erklärung", 2, 175, w - 4, 34, 12, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            heading = Text(root, "Kisten", 2, 211, 210, 16, 12, UiKit.Cyan, TextRole.Caption, true);
-            legend = Text(root, "Legende", 214, 211, w - 216, 16, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
-            const float tilesY = 230, gap = 5;
+            heading = Text(root, "Kisten", 2, 213, 210, 16, 12, UiKit.Cyan, TextRole.Caption, true);
+            legend = Text(root, "Legende", 214, 213, w - 216, 16, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+            const float tilesY = 232, gap = 5;
             float width = (w - gap * (PerLine - 1)) / PerLine, step = (h - tilesY + gap) / (Tiles / PerLine);
             for (int i = 0; i < Tiles; i++) tiles[i] = MakeTile(settings, i, i % PerLine * (width + gap), tilesY + i / PerLine * step, width, step - gap);
             none = Text(root, "KeineKiste", 2, tilesY + 2, w - 4, 50, 13, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
@@ -185,7 +190,7 @@ namespace PlanetHarvest.UI
                 modeLabels[i].text = Localization.Text("collector.mode." + i);
                 ScreenKit.SetActive(modes[i], modeLabels[i], (i == 1) == listed);
             }
-            explain.text = Localization.Text("collector.explain." + (listed ? 1 : 0));
+            FillStore(station.Content);
 
             var collectors = mining.Buildings.Ledger.Collectors;
             int away = CollectorRules.Away(collectors, station.Id), owned = CollectorRules.DronesOf(level);
@@ -198,6 +203,24 @@ namespace PlanetHarvest.UI
             legend.text = inReach > 0 ? Localization.Text("fleet.legend") : string.Empty;
             Switch(none, inReach == 0);
             none.text = Localization.Text("collector.noCrate");
+        }
+
+        /// <summary>What the drones have brought home so far.</summary>
+        private void FillStore(HarvestInventory content)
+        {
+            if (content == null || content.Capacity <= 0) return;
+            const long unit = HarvestInventory.CubicMetre;
+            int part = 0;
+            for (int m = 1; m < HarvestInventory.MaterialSlots && part < UiShape.MaxParts; m++)
+            {
+                long amount = content.AmountOf((MaterialId)m);
+                if (amount > 0) storeBar.SetPart(part++, (float)((double)amount / content.Capacity), IconKit.MaterialColor((MaterialId)m));
+            }
+            storeBar.TrimParts(part);
+            storeText.color = content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
+            if (!storeSeen.Changed(content.Amount / unit, content.Capacity)) return;
+            storeName.text = Localization.Text("storage.head.stock");
+            storeText.text = Localization.Format("device.fill", content.Amount / unit, content.Capacity / unit);
         }
 
         /// <summary>Tiles and map dots of the boxes in the circle; returns how many there are.</summary>

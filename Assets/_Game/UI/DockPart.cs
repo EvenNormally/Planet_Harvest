@@ -8,9 +8,10 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Settings of a cargo dock (part of the building window, ENTSCHEIDUNGEN.md #305): unload or load, one material or all,
-    /// and the transfer as a picture: the vehicle on the pad in a ring that runs down with the time left, the dock with its
-    /// buffer, both with a bar by material, and dashes that run the way the material goes. Every change goes through
+    /// Face of a cargo dock (part of the building window, ENTSCHEIDUNGEN.md #305): unload or load, one material or all, and
+    /// the transfer as a picture: the vehicle on the pad in a ring that runs down with the time left, the dock beside it,
+    /// under each its hold or buffer as a large vessel with material layers, and between them an arrow that points and runs
+    /// the way the material goes. Every change goes through
     /// <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class DockPart : DevicePart
@@ -23,11 +24,12 @@ namespace PlanetHarvest.UI
         private readonly Button[] modes = new Button[Modes];
         private readonly TextMeshProUGUI[] modeLabels = new TextMeshProUGUI[Modes];
         private Button material;
-        private TextMeshProUGUI explain, materialLabel, vehicle, buffer, holdText, storeText, time, hint;
+        private TextMeshProUGUI materialLabel, vehicle, buffer, holdText, storeText, time;
         private Image materialIcon, vehicleIcon, dockIcon;
         private Glide ring;
         private FlowDashes flow;
-        private UiShape holdBar, storeBar;
+        private Vessel hold, store;
+        private Written holdSeen, storeSeen;
         // The countdown ring measures against the longest time seen for this vehicle and this direction.
         private int countedDock, countedVehicle = -1, countedMode;
         private float longest;
@@ -50,28 +52,27 @@ namespace PlanetHarvest.UI
             (material, materialLabel) = Pill(root, MaterialButton, 0, 38, w, 28, 12, NextMaterial);
             materialIcon = UiKit.Picture((RectTransform)material.transform, "Material", null, 10, 5, 18, 18);
 
-            var panel = ScreenKit.Panel(root, "Fahrzeug", 0, 76, w, 186, 14).rectTransform;
+            const float panelY = 74, vesselY = 126, textHeight = 22;
+            float panelHeight = h - panelY, vesselHeight = panelHeight - vesselY - textHeight - 8;
+            var panel = ScreenKit.Panel(root, "Fahrzeug", 0, panelY, w, panelHeight, 14).rectTransform;
             float right = w - 12 - SideWidth, centre = (SideWidth - RingSize) * .5f;
             ring = UiGauges.Ring(panel, "Restzeit-Ring", 12 + centre, 12, RingSize, UiKit.Orange, 6);
             vehicleIcon = UiKit.Picture(panel, "Fahrzeugbild", null, 12 + centre + 20, 32, RingSize - 40, RingSize - 40);
             dockIcon = UiKit.Picture(panel, "Dockbild", null, right + centre, 12, RingSize, RingSize);
-            vehicle = Text(panel, "Name", 12, 104, SideWidth, 20, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-            buffer = Text(panel, "Puffername", right, 104, SideWidth, 20, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-            holdBar = UiGauges.Stack(panel, "Laderaumbalken", 12, 130, SideWidth, 12);
-            storeBar = UiGauges.Stack(panel, "Pufferbalken", right, 130, SideWidth, 12);
-            holdText = Text(panel, "Laderaum", 12, 148, SideWidth, 18, 12, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
-            storeText = Text(panel, "Puffer", right, 148, SideWidth, 18, 12, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
+            vehicle = Text(panel, "Name", 12, 101, SideWidth, 20, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
+            buffer = Text(panel, "Puffername", right, 101, SideWidth, 20, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
+            hold = UiFaces.Container(panel, "Laderaumbalken", 12, vesselY, SideWidth, vesselHeight);
+            store = UiFaces.Container(panel, "Pufferbalken", right, vesselY, SideWidth, vesselHeight);
+            float textY = vesselY + vesselHeight + 3;
+            holdText = Text(panel, "Laderaum", 12, textY, SideWidth, textHeight, 14, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
+            storeText = Text(panel, "Puffer", right, textY, SideWidth, textHeight, 14, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
 
+            // Between the vessels; mirrored about its middle when the dock loads the vehicle.
+            const float arrowHeight = 48;
+            float arrowX = 12 + SideWidth + 6;
+            flow = UiFaces.Arrow(panel, "Umladestrom", arrowX, vesselY + (vesselHeight - arrowHeight) * .5f, right - 6 - arrowX, arrowHeight, UiKit.Steel);
             float gapX = 12 + SideWidth - centre + 6, gapWidth = right + centre - 6 - gapX;
-            flow = UiGauges.Flow(panel, "Umladestrom", gapX, 44, gapWidth, 8, UiKit.Cyan, 8);
-            // Mirrored about its middle when the dock loads the vehicle.
-            var strip = (RectTransform)flow.transform;
-            strip.pivot = new Vector2(.5f, 1);
-            strip.anchoredPosition = new Vector2(gapX + gapWidth * .5f, -44);
-            time = Text(panel, "Restzeit", gapX, 58, gapWidth, 22, 13, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
-
-            explain = Text(root, "Erklärung", 2, 272, w - 4, 48, 12, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
-            hint = Text(root, "Hinweis", 2, 326, w - 4, 64, 12, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            time = Text(panel, "Restzeit", gapX, 38, gapWidth, 32, 20, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
         }
 
         private Building Dock => mining.Buildings.Ledger.Find(target.Id);
@@ -95,16 +96,13 @@ namespace PlanetHarvest.UI
             Apply(DockRules.WithMaterial(Config, next));
         }
 
-        /// <summary>Bar of a store by material; a store that is not there is an empty track.</summary>
-        private static void SetBar(UiShape bar, HarvestInventory store)
+        /// <summary>Layers and volume of a store; one that is not there (no vehicle) is an empty vessel without a number.</summary>
+        private static void SetStore(Vessel vessel, TextMeshProUGUI label, ref Written seen, HarvestInventory content)
         {
-            int part = 0;
-            for (int m = 1; store != null && store.Capacity > 0 && m < HarvestInventory.MaterialSlots && part < UiShape.MaxParts; m++)
-            {
-                long amount = store.AmountOf((MaterialId)m);
-                if (amount > 0) bar.SetPart(part++, (float)((double)amount / store.Capacity), IconKit.MaterialColor((MaterialId)m));
-            }
-            bar.TrimParts(part);
+            const long unit = HarvestInventory.CubicMetre;
+            UiFaces.Layers(vessel, content);
+            if (!seen.Changed(content != null ? content.Amount / unit : -1, content != null ? content.Capacity : 0)) return;
+            label.text = content != null ? Localization.Format("device.fill", content.Amount / unit, content.Capacity / unit) : string.Empty;
         }
 
         /// <summary>Seconds until the vehicle is empty or full (or the other side can take or give no more) at the dock's rate.</summary>
@@ -136,25 +134,18 @@ namespace PlanetHarvest.UI
             if (only != MaterialId.None) materialIcon.sprite = GameIcons.Material(only);
             ScreenKit.SetActive(material, materialLabel, only != MaterialId.None);
 
-            const long unit = HarvestInventory.CubicMetre;
-            var content = dock.Content;
             dockIcon.sprite = GameIcons.Build(dock.Entry.Id);
             buffer.text = Localization.Text("fleet.buffer");
-            storeText.text = Localization.Format("device.fill", content.Amount / unit, content.Capacity / unit);
-            SetBar(storeBar, content);
+            SetStore(store, storeText, ref storeSeen, dock.Content);
 
             bool docked = mining.Buildings.TryDocked(dock, out var kind);
-            var hold = docked ? mining.Vehicles.Cargo(kind) : null;
+            var cargo = docked ? mining.Vehicles.Cargo(kind) : null;
             vehicleIcon.sprite = IconKit.Get(docked ? WorkshopScreen.IconOf(kind) : Icon.StateQuestion);
             vehicleIcon.color = docked ? Color.white : (Color)UiKit.Steel;
             vehicle.text = docked ? VehicleBay.Spec(kind).Name : Localization.Text("fleet.noVehicle");
             vehicle.color = docked ? UiKit.Paper : UiKit.Muted;
-            holdText.text = hold != null ? Localization.Format("device.fill", hold.Amount / unit, hold.Capacity / unit) : string.Empty;
-            SetBar(holdBar, hold);
-            FillTransfer(dock, hold, docked ? (int)kind : -1, mode);
-
-            explain.text = Localization.Text("dock.explain." + (int)mode);
-            hint.text = Localization.Text("dock.hint");
+            SetStore(hold, holdText, ref holdSeen, cargo);
+            FillTransfer(dock, cargo, docked ? (int)kind : -1, mode);
         }
 
         private void FillTransfer(Building dock, HarvestInventory hold, int kind, DockMode mode)
