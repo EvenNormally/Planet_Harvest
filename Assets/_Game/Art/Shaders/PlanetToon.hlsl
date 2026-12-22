@@ -263,6 +263,19 @@ half3 PlanetToonLight(half3 albedo, float3 positionWS, half3 normalWS)
     return PlanetToonLightFull(PlanetMatte(albedo), positionWS, normalWS, positionCS);
 }
 
+// Bump from a height (metres) through screen-space derivatives (Mikkelsen): no tangents, no extra samples. Take the
+// derivatives outside any per-pixel branch. Amount 0 returns the normal untouched.
+half3 PlanetBump(half3 normalWS, float3 positionWS, float height, float amount)
+{
+    float3 dpdx = ddx(positionWS), dpdy = ddy(positionWS);
+    float dhdx = ddx(height), dhdy = ddy(height);
+    float3 r1 = cross(dpdy, normalWS), r2 = cross(normalWS, dpdx);
+    float det = dot(dpdx, r1);
+    float3 gradient = sign(det) * (dhdx * r1 + dhdy * r2);
+    float3 bumped = abs(det) * normalWS - gradient * amount;
+    return amount > 0 && dot(bumped, bumped) > 1e-24 ? (half3)normalize(bumped) : normalWS;
+}
+
 // Fresnel-ish rim towards the sky so silhouettes separate from the background.
 half3 PlanetRim(half3 color, half3 normalWS, float3 positionWS, half strength)
 {

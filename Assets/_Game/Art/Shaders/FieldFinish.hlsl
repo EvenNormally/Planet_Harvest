@@ -103,12 +103,7 @@ half4 WearSample(float3 p, half3 weights)
 // Bump from a height value through screen-space derivatives (Mikkelsen): no tangents, no extra samples.
 half3 WearBump(half3 normalWS, float3 positionWS, float height, float amount)
 {
-    float3 dpdx = ddx(positionWS), dpdy = ddy(positionWS);
-    float dhdx = ddx(height), dhdy = ddy(height);
-    float3 r1 = cross(dpdy, normalWS), r2 = cross(normalWS, dpdx);
-    float det = dot(dpdx, r1);
-    float3 gradient = sign(det) * (dhdx * r1 + dhdy * r2);
-    return normalize(abs(det) * normalWS - gradient * amount);
+    return PlanetBump(normalWS, positionWS, height, amount);
 }
 #endif
 
