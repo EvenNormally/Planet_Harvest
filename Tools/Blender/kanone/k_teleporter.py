@@ -1,9 +1,9 @@
-"""Planet Harvest · Space Elevator v5: base teleporter on a supported balcony at the outer deck ring (Unity space).
+"""Planet Harvest · Orbital cannon: base teleporter on a supported balcony at the outer deck ring (Unity space).
 
-The balcony sits behind the intake hopper (TP_ANGLE, see se5_layout): no port, no ramp, no beam path and no cabin
+The balcony sits behind the intake hopper (TP_ANGLE, see k_layout): no port, no ramp, no beam path and no cabin
 portal there. Its top is flush with the walking plates; two struts carry it into the leg mounts at +-15 deg.
 
-Parts (all direct children of the root, as every v5 part):
+Parts (all direct children of the root, as every part):
   SE_Teleporter_Balcony   slab, fascia, cantilevers, struts, railing, supply conduit and floor channel
   SE_Teleporter           pivot = pad centre on the walking surface (TeleportPad transform, return point);
                           flush stand plate, access arrows, the two field arches and the terminal
@@ -14,9 +14,9 @@ import math
 
 from mathutils import Matrix, Vector
 
-import se5_kit as K
-from se5_kit import polar, chamfer_rect, circle
-import se5_layout as Lo
+import k_kit as K
+from k_kit import polar, chamfer_rect, circle
+import k_layout as Lo
 
 D = Lo.DECK
 W = Lo.WALK
@@ -88,9 +88,9 @@ def build_balcony(m):
     c0 = C(0)
     # the lathe frame: local +z = outward, so the lathe angle (from +z towards +x) is phi measured towards +side
     LM = K.basis(c0, side, (0, 1, 0), -inward)
-    b.lathe(fascia, "ivory", n=72, closed=True, a0=-phi_lim + 2, a1=phi_lim - 2, m=LM, wear=0.2)
+    b.lathe(fascia, "blue", n=72, closed=True, a0=-phi_lim + 2, a1=phi_lim - 2, m=LM, wear=0.2)
     b.lathe([(Lo.TP_BALCONY_R + 0.0, W - 0.2), (Lo.TP_BALCONY_R + 0.14, W - 0.18), (Lo.TP_BALCONY_R + 0.16, W + 0.06),
-             (Lo.TP_BALCONY_R - 0.04, W + 0.08), (Lo.TP_BALCONY_R - 0.04, W - 0.2)], "orange", n=72, closed=True,
+             (Lo.TP_BALCONY_R - 0.04, W + 0.08), (Lo.TP_BALCONY_R - 0.04, W - 0.2)], "red", n=72, closed=True,
             a0=-phi_lim + 1, a1=phi_lim - 1, m=LM, bev=0.01, wear=0.6)
     for k in range(9):
         phi = -110 + k * 27.5
@@ -104,12 +104,12 @@ def build_balcony(m):
         outline = [(x0, 0.75), (x1, SLAB_BOT - 0.35), (x1, SLAB_BOT), (x0, SLAB_BOT)]
         hole = [(x0 + 2.3, 1.55), (x1 - 0.5, SLAB_BOT - 0.22), (x1 - 0.5, SLAB_BOT - 0.12), (x0 + 2.3, SLAB_BOT - 0.12)]
         b.frame_prism(outline, hole, -0.14, 0.14, "graphite", m=F, bev=0.015)
-        b.beam(F @ Vector((x0, 0.7, 0)), F @ Vector((x1, SLAB_BOT - 0.4, 0)), 0.42, 0.1, "ivory_dark", up=(0, 1, 0), bev=0.02)
-        b.beam(F @ Vector((x0 + 0.1, SLAB_BOT - 0.05, 0)), F @ Vector((x1, SLAB_BOT - 0.05, 0)), 0.42, 0.1, "graphite_dark",
+        b.beam(F @ Vector((x0, 0.7, 0)), F @ Vector((x1, SLAB_BOT - 0.4, 0)), 0.42, 0.1, "gun", up=(0, 1, 0), bev=0.02)
+        b.beam(F @ Vector((x0 + 0.1, SLAB_BOT - 0.05, 0)), F @ Vector((x1 + 0.03, SLAB_BOT - 0.05, 0)), 0.42, 0.1, "graphite_dark",
                up=(0, 1, 0), bev=0.0, d=1)
         for xs in (x0 + 1.9, (x0 + x1) / 2 + 0.6, x1 - 0.25):
             yb = 0.75 + (SLAB_BOT - 0.35 - 0.75) * (xs - x0) / (x1 - x0)
-            b.box(tuple(F @ Vector((xs, (yb + SLAB_BOT) / 2, 0))), (0.1, SLAB_BOT - yb, 0.4), "orange", m=None,
+            b.box(tuple(F @ Vector((xs, (yb + SLAB_BOT) / 2, 0))), (0.1, SLAB_BOT - yb, 0.4), "red", m=None,
                   rot=(0, Lo.TP_ANGLE - 90, 0), bev=0.01, d=1)
     for i in (2.2, 0.0, -2.2):
         b.beam(P(i, -1.5, SLAB_BOT - W - 0.15), P(i, 1.5, SLAB_BOT - W - 0.15), 0.26, 0.3, "graphite", up=(0, 1, 0), bev=0.02, d=1)
@@ -118,9 +118,9 @@ def build_balcony(m):
         a = Lo.TP_ANGLE + 15 * s * (1 if side.z > 0 else -1)
         lo = polar(16.05, a, 0.95)
         hi = P(-2.55, 1.15 * s, SLAB_BOT - W - 0.3)
-        b.sweep([lo, hi], chamfer_rect(0.34, 0.34, 0.08), "ivory", up=(0, 1, 0), bev=0.0, wear=0.2)
-        b.sweep([lo.lerp(hi, 0.06), lo.lerp(hi, 0.14)], chamfer_rect(0.44, 0.44, 0.1), "orange", up=(0, 1, 0), d=1, wear=0.4)
-        b.sweep([lo.lerp(hi, 0.86), lo.lerp(hi, 0.94)], chamfer_rect(0.44, 0.44, 0.1), "orange", up=(0, 1, 0), d=1, wear=0.4)
+        b.sweep([lo, hi], chamfer_rect(0.34, 0.34, 0.08), "blue", up=(0, 1, 0), bev=0.0, wear=0.2)
+        b.sweep([lo.lerp(hi, 0.06), lo.lerp(hi, 0.14)], chamfer_rect(0.44, 0.44, 0.1), "red", up=(0, 1, 0), d=1, wear=0.4)
+        b.sweep([lo.lerp(hi, 0.86), lo.lerp(hi, 0.94)], chamfer_rect(0.44, 0.44, 0.1), "red", up=(0, 1, 0), d=1, wear=0.4)
         for end in (lo, hi):
             b.box(tuple(end), (0.5, 0.5, 0.5), "graphite", rot=(0, a, 0), bev=0.04)
             b.cyl(tuple(end), 0.09, 0.62, "steel", n=10, rot=(0, a, 90), d=1)
@@ -132,19 +132,19 @@ def build_balcony(m):
     deck_end = [polar(Lo.RAIL_R, Lo.TP_ANGLE + Lo.tp_half_angle(Lo.RAIL_R) * sg),
                 polar(Lo.RAIL_R, Lo.TP_ANGLE - Lo.tp_half_angle(Lo.RAIL_R) * sg)]
     path = [deck_end[0]] + arc + [deck_end[1]]
-    for y, sec, col, dd in ((1.1, circle(0.055, 10), "orange", 0), (0.62, circle(0.026, 6), "steel", 1),
+    for y, sec, col, dd in ((1.1, circle(0.055, 10), "red", 0), (0.62, circle(0.026, 6), "steel", 1),
                             (0.32, circle(0.022, 6), "steel", 2)):
-        b.sweep([p + Vector((0, W + y, 0)) for p in path], sec, col, up=(0, 1, 0), d=dd, wear=0.35 if col == "orange" else 0)
+        b.sweep([p + Vector((0, W + y, 0)) for p in path], sec, col, up=(0, 1, 0), d=dd, wear=0.35 if col == "red" else 0)
     for k, p in enumerate(path):
         if k in (0, len(path) - 1) or (k % 4 and k not in (1, len(path) - 2)):
             continue
-        b.rod(p + Vector((0, W, 0)), p + Vector((0, W + 1.08, 0)), 0.045, "ivory", n=8)
+        b.rod(p + Vector((0, W, 0)), p + Vector((0, W + 1.08, 0)), 0.045, "blue", n=8)
         b.box(tuple(p + Vector((0, W + 0.02, 0))), (0.22, 0.04, 0.22), "graphite", bev=0.01, d=1)
     # supply conduit: terminal -> junction box -> framed pipe along the neck -> flush floor channel to the tower foot
     jb = P(3.2, 1.78, 0.0)
     b.box(tuple(jb + Vector((0, 0.42, 0))), (0.62, 0.84, 0.62), "graphite", rot=(0, Lo.TP_ANGLE, 0), bev=0.04)
-    b.box(tuple(jb + Vector((0, 0.42, 0)) - side * 0.315), (0.5, 0.6, 0.02), "ivory", rot=(0, Lo.TP_ANGLE, 0), bev=0.0, d=1)
-    b.box(tuple(jb + Vector((0, 0.66, 0)) - side * 0.33), (0.22, 0.06, 0.02), "cyan", rot=(0, Lo.TP_ANGLE, 0), bev=0.0, d=1)
+    b.box(tuple(jb + Vector((0, 0.42, 0)) - side * 0.315), (0.5, 0.6, 0.02), "blue", rot=(0, Lo.TP_ANGLE - 90, 0), bev=0.0, d=1)
+    b.box(tuple(jb + Vector((0, 0.66, 0)) - side * 0.33), (0.22, 0.06, 0.02), "cyan", rot=(0, Lo.TP_ANGLE - 90, 0), bev=0.0, d=1)
     tgt = polar(6.55, Lo.CONDUIT_ANGLE, W)
     start = jb + inward * 0.4
     ch = [start, start.lerp(tgt, 0.5), tgt]
@@ -158,7 +158,7 @@ def build_balcony(m):
                bev=0, d=2)
     # socket on the tower foot (orange frame, graphite plug housing)
     sk = polar(6.45, Lo.CONDUIT_ANGLE, W)
-    b.box(tuple(sk + Vector((0, 0.38, 0))), (0.45, 0.76, 0.78), "orange", rot=(0, Lo.CONDUIT_ANGLE, 0), bev=0.04, wear=0.4)
+    b.box(tuple(sk + Vector((0, 0.38, 0))), (0.45, 0.76, 0.78), "red", rot=(0, Lo.CONDUIT_ANGLE, 0), bev=0.04, wear=0.4)
     b.box(tuple(sk + Vector((0, 0.42, 0)) + polar(0.24, Lo.CONDUIT_ANGLE)), (0.1, 0.46, 0.5), "graphite",
           rot=(0, Lo.CONDUIT_ANGLE, 0), bev=0.02, d=1)
     b.box(tuple(sk + Vector((0, 0.62, 0)) + polar(0.3, Lo.CONDUIT_ANGLE)), (0.02, 0.06, 0.3), "cyan",
@@ -169,7 +169,7 @@ def build_balcony(m):
     b.sweep(pipe, circle(0.085, 10), "graphite", up=(0, 1, 0))
     for f in (0.2, 0.8):
         q = pipe[0].lerp(pipe[1], f)
-        b.box(tuple(q - Vector((0, 0.05, 0))), (0.3, 0.2, 0.12), "orange", rot=(0, Lo.TP_ANGLE, 0), bev=0.02, d=1)
+        b.box(tuple(q - Vector((0, 0.05, 0))), (0.3, 0.2, 0.12), "red", rot=(0, Lo.TP_ANGLE, 0), bev=0.02, d=1)
     return b
 
 
@@ -204,8 +204,8 @@ def build_arch(t, a):
     sec = chamfer_rect(W0, D0, 0.14)
     split = 6
     frames = K.path_frames(pts, up=inward)
-    t.sweep(pts[:split + 1], sec, "ivory", up=inward, scales=scales[:split + 1], wear=0.3)
-    t.sweep(pts[split:], sec, "ivory", up=inward, scales=scales[split:], wear=0.15)
+    t.sweep(pts[:split + 1], sec, "blue", up=inward, scales=scales[:split + 1], wear=0.3)
+    t.sweep(pts[split:], sec, "blue", up=inward, scales=scales[split:], wear=0.15)
 
     def offset(k, along_x, along_y):
         p, tt, x, y = frames[k]
@@ -219,7 +219,7 @@ def build_arch(t, a):
             sg = _outer_sign(a, p, x)
             pts_a.append(p + x * sg * (W0 / 2 * scales[k][0] + 0.02))
             sc_a.append((1.0, scales[k][1]))
-        t.sweep(pts_a, [(-0.035, -D0 * 0.4), (0.035, -D0 * 0.4), (0.035, D0 * 0.4), (-0.035, D0 * 0.4)], "orange",
+        t.sweep(pts_a, [(-0.035, -D0 * 0.4), (0.035, -D0 * 0.4), (0.035, D0 * 0.4), (-0.035, D0 * 0.4)], "red",
                 up=inward, scales=sc_a, bev=0.01, wear=0.45)
     for e in (-1, 1):
         pts_f, sc_f = [], []
@@ -228,7 +228,7 @@ def build_arch(t, a):
             sg = _outer_sign(a, p, x)
             pts_f.append(p + y * e * (D0 / 2 * scales[k][1] + 0.015) + x * sg * W0 * 0.12 * scales[k][0])
             sc_f.append((scales[k][0], 1.0))
-        t.sweep(pts_f, [(-W0 * 0.3, -0.025), (W0 * 0.3, -0.025), (W0 * 0.3, 0.025), (-W0 * 0.3, 0.025)], "orange",
+        t.sweep(pts_f, [(-W0 * 0.3, -0.025), (W0 * 0.3, -0.025), (W0 * 0.3, 0.025), (-W0 * 0.3, 0.025)], "red",
                 up=inward, scales=sc_f, d=1, wear=0.4)
     # joint: graphite band around the split and a side cap (pin) on each flank
     p, tt, x, y = frames[split]
@@ -270,7 +270,7 @@ def build_arch(t, a):
     so = a["side"]
     for z in (-0.4, 0.4):
         G = F @ Matrix.Translation(Vector((so * 0.62, 0.08, z))) @ Matrix.Diagonal((so, 1, 1, 1))
-        t.prism([(0, 0), (0.42, 0), (0.42, 0.1), (0.08, 0.62), (0, 0.62)], -0.06, 0.06, "orange", m=G, bev=0.01, wear=0.5)
+        t.prism([(0, 0), (0.42, 0), (0.42, 0.1), (0.08, 0.62), (0, 0.62)], -0.06, 0.06, "red", m=G, bev=0.01, wear=0.5)
     for sx in (-0.45, 0.0, 0.45):
         for sz in (-0.74, 0.74):
             t.bolt(F @ Vector((sx, 0.1, sz)), (0, 1, 0), r=0.05, h=0.045, d=2)
@@ -293,14 +293,14 @@ def build_terminal(t):
     PM = K.basis(base, right, up, n)
     t.prism(chamfer_rect(0.8, 0.62, 0.12), 0.0, 0.08, "graphite", m=PM @ Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1))),
             bev=0.015, wear=0.6)
-    t.sweep([base + Vector((0, 0.06, 0)), base + Vector((0, 0.95, 0))], chamfer_rect(0.5, 0.36, 0.08), "ivory", up=n,
+    t.sweep([base + Vector((0, 0.06, 0)), base + Vector((0, 0.95, 0))], chamfer_rect(0.5, 0.36, 0.08), "blue", up=n,
             scales=[(1.0, 1.0), (0.8, 0.85)], wear=0.2)
-    t.box(tuple(base + Vector((0, 0.2, 0)) + n * 0.19), (0.52, 0.3, 0.04), "orange", m=None, rot=(0, math.degrees(math.atan2(n.x, n.z)), 0),
+    t.box(tuple(base + Vector((0, 0.2, 0)) + n * 0.19), (0.52, 0.3, 0.04), "red", m=None, rot=(0, math.degrees(math.atan2(n.x, n.z)), 0),
           bev=0.01, d=1, wear=0.7)
     # console head (tilted), screen with the ship silhouette and an orbit line
     H = K.basis(head, right, face_up, face_n)
     t.prism(chamfer_rect(0.9, 0.62, 0.1), -0.14, 0.04, "graphite", m=H, bev=0.02, wear=0.3)
-    t.prism(chamfer_rect(0.98, 0.7, 0.12), -0.2, -0.14, "orange", m=H, bev=0.01, d=1, wear=0.4)
+    t.prism(chamfer_rect(0.98, 0.7, 0.12), -0.2, -0.14, "red", m=H, bev=0.01, d=1, wear=0.4)
     t.prism(chamfer_rect(0.76, 0.48, 0.06), 0.04, 0.05, "screen", m=H)
     ship = [(0.0, 0.17), (0.035, 0.1), (0.04, 0.02), (0.13, -0.06), (0.13, -0.1), (0.04, -0.07), (0.035, -0.12),
             (-0.035, -0.12), (-0.04, -0.07), (-0.13, -0.1), (-0.13, -0.06), (-0.04, 0.02), (-0.035, 0.1)]

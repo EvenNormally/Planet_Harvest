@@ -1,18 +1,18 @@
-"""Planet Harvest · Space Elevator v5: measures and plot layout (Unity space, metres).
+"""Planet Harvest · Orbital cannon: measures and plot layout (Unity space, metres).
 
-Every interface value is the v4 value (measured from SpaceElevator_v4.fbx with measure_v4.py, see
-BlenderExports/SpaceElevator/v5/measure_v4.json): deck height, platform radius, slab bottom, slot and port angles,
-leg positions, segment pivots, cabin travel, bridge pivots and lengths. Only the teleporter balcony is new.
+Deck, ramps, legs, plots, ports and the teleporter keep the values of the space elevator (se5_layout.py of the
+removed elevator kit): the game reads them from the model and places everything around them. New are the barrel, the rail at
+270 deg, the carriage with the loading arm, the loading bay, the fire console and the buyer hatch.
 """
 import math
 
 from mathutils import Vector
 
-from se5_kit import polar
+from k_kit import polar
 
-# ------------------------------------------------------------------ v4 interface (do not change)
+# ------------------------------------------------------------------ deck interface (do not change)
 DECK = 3.0                 # SE_Platform pivot = DeckHeight in SpaceElevatorRig
-WALK = DECK + 0.05         # top of the walking plates (v4: D + 0.05)
+WALK = DECK + 0.05         # top of the walking plates
 UNDER = 0.4                # lowest point of the platform slab (SlabBottom)
 PR = 17.5                  # platform radius (ph_platform_radius)
 RAIL_R = PR - 0.28
@@ -34,39 +34,76 @@ PILLAR_R = 2.6
 KEEP_R = 3.0
 ANCHOR_TIP = -31.0
 INTAKE_SLOT_ANGLE = 90.0
-# v5.1: the single water connection (ENTSCHEIDUNGEN.md #239). Water beams end here and the water goes straight up
-# (no container on the deck). On the rim between the main ramp bridge (+-9.3 deg at the port radius) and the first
-# container port (26.4 deg), clear of the leg at 15 deg; its riser climbs the tower at 68 deg (beside the status screen
-# at 52 deg, outside the cabin glazing +-48 deg).
 WATER_PORT_ANGLE = 20.0
 WATER_RISER_ANGLE = 68.0
-
-BASE_TOP = DECK + 7.0      # 10: first tower segment
-SEG_H = 8.0
-N_SEG = 8
-SEG_PATTERN = "AABAABAA"   # B = segment with service ring
-CROWN_Y = BASE_TOP + N_SEG * SEG_H    # 74
-CROWN_H = 10.0
-TETHER_L = 40.0
-CAB_R = 3.45               # cabin floor radius
-CAB_TRAVEL = CROWN_Y - DECK - 4.5     # 66.5 (ph_travel_max)
-GUIDE_R = 3.95             # cabin guide rails
-SHAFT_IN = 4.35            # inner shaft wall
-SHAFT_OUT = 4.78           # outer shaft wall (cladding sits on it)
-RIB_R = 5.39               # outer radius over the ribs (v4: 10.78 m)
-PORTAL_HALF = 32.0         # cabin portal opening +-32 deg (COL_Tower_Base gap)
-GATE_R = 3.33
-
 BRIDGE_W = 6.0
 BRIDGE_STARTS = {"connector": PR - 0.2, "straight": PR + 3.8, "ramp": PR + 11.8}
 BRIDGE_LEN = {"connector": 4.0, "straight": 8.0, "ramp": 10.0}
 RAMP_DROP = 3.0
 SUPPORT_LEG = 4.5
 
-# ------------------------------------------------------------------ v5: teleporter balcony at the intake side
-# The deck in the game holds 12 containers on slots 1..12 (ElevatorContracts_Akt1: 12 materials); beams aim only at
-# the ports (BeamNetwork.PortPoint), and the intake plot at +x (90 deg) has no port. Behind the intake hopper the
-# outer rim is therefore free of ports, beam paths, ramps and the cabin portal: the balcony sits there.
+# ------------------------------------------------------------------ barrel
+BASE_TOP = DECK + 7.0      # 10: first barrel segment
+SEG_H = 8.0
+N_SEG = 8
+CROWN_Y = BASE_TOP + N_SEG * SEG_H    # 74
+CROWN_H = 10.0
+MUZZLE_Y = CROWN_Y + CROWN_H          # 84
+SEG_PATTERN = "AABAABAA"   # B = segment with maintenance gallery
+CORE_R = 4.66              # dark body under the plates
+PLATE_R = 4.80             # outer face of the proud plates
+BAND_R = 5.22              # red bolt bands (their lugs reach LUG_R)
+LUG_R = 5.35
+BORE_R = 4.0
+MUZZLE_R = 6.14            # outer radius of the muzzle ring
+
+# angles around the barrel that carry something over the full height
+LADDER_A = 312.0
+PIPES_A = 226.0
+BUYER_A = 110.0
+BRACE_ANGLES = (45.0, 135.0)
+RECOIL_ANGLES = (37.0, 150.0, 210.0, 323.0)
+
+# ------------------------------------------------------------------ rail, carriage, arm (all in the plane at 270 deg)
+RAIL_A = 270.0
+RAIL_FACE = 6.4            # running face of the rail heads
+RAIL_HALF = 0.78           # the two rails stand at +-RAIL_HALF tangentially
+TRAVEL = 77.0              # ph_travel_max: shoulder 1 m above the muzzle edge
+TURRET_R, TURRET_Y = 8.2, 7.2
+SHOULDER = (8.2, 8.0)                          # (radius, y)
+ELBOW = (SHOULDER[0] + 1.4, SHOULDER[1] + 5.32)
+WRIST = (SHOULDER[0] + 5.6, SHOULDER[1] + 1.77)
+TIP = (WRIST[0], WRIST[1] - 1.3)
+
+# ------------------------------------------------------------------ loading bay, capsule, console, buyer
+BAY_R = 5.5                # circle around the turret axis
+BAY_ANGLES = (-54.0, -18.0, 18.0, 54.0)        # yaw of the turret from the rest direction (+ = towards the main ramp)
+BAY_Y = WALK + 0.35
+CAP_H, CAP_R, NECK_R = 3.0, 0.85, 0.35
+CAP_FLOOR, CAP_FILL_H = 0.5, 1.72              # inner floor above the foot, inner height
+CONSOLE_A, CONSOLE_R = 330.0, 10.0
+BUYER_Y = DECK + 2.5
+BUYER_R = 6.75             # outer face of the hatch
+
+
+def plane(r, y):
+    """Point in the radial plane of the rail."""
+    return polar(r, RAIL_A, y)
+
+
+def bay_point(yaw, y=BAY_Y, r=BAY_R):
+    return polar(TURRET_R, RAIL_A, y) + polar(r, RAIL_A + yaw)
+
+
+def in_bay(p, margin=1.55):
+    """True if a deck point lies where a cradle or the bay floor stands."""
+    c = polar(TURRET_R, RAIL_A)
+    q = Vector((p.x - c.x, 0, p.z - c.z))
+    yaw = math.degrees(math.atan2(q.dot(polar(1, RAIL_A + 90)), q.dot(polar(1, RAIL_A))))
+    return abs(yaw) < 48 and q.length < BAY_R + margin
+
+
+# ------------------------------------------------------------------ teleporter balcony at the intake side (unchanged)
 TP_ANGLE = 90.0
 TP_R = 20.7                # pad centre radius
 TP_BALCONY_R = 3.55        # balcony circle around the pad centre
@@ -99,7 +136,7 @@ def tp_half_angle(r):
     return math.degrees(math.atan2(TP_NECK_HALF, r))
 
 
-# ------------------------------------------------------------------ plots (identical to se_build_v4)
+# ------------------------------------------------------------------ plots (identical to the elevator)
 def slot_angles():
     pitch = 2 * math.degrees(math.asin((SLOT_W + SLOT_GAP) / 2 / RING_IN))
     half = math.degrees(math.asin(SLOT_W / 2 / RING_IN))
@@ -141,5 +178,5 @@ def rail_gap(a, extra=0.0, r=RAIL_R):
     return in_ramp(a, extra, r) or in_balcony_neck(a, extra, r)
 
 
-# Conduit from the teleporter terminal across the deck to the tower foot (flush floor channel).
+# Conduit from the teleporter terminal across the deck to the breech (flush floor channel).
 CONDUIT_ANGLE = 80.5

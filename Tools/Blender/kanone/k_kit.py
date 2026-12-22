@@ -1,20 +1,18 @@
-"""Planet Harvest · Space Elevator v5 kit (Blender 5.1, stand-alone, headless).
+"""Planet Harvest · Orbital cannon kit (Blender 5.x, stand-alone, headless, no image textures, no reference FBX).
 
-Conventions are those of the v4 pipeline (BlenderExports/SpaceElevator/README.md, se_build.py), so the FBX replaces
-SpaceElevator_v4 1:1 and Logistics/SpaceElevatorRig + Editor/SpaceElevatorImport keep working unchanged:
+Derived from the space elevator kit (se5_kit.py, removed with the cannon; see the git history); the conventions are unchanged, so Logistics/SpaceElevatorRig and
+Editor/SpaceElevatorImport read the cannon like the elevator:
 
-  * every number in the build script is UNITY space: metres, x right, y up, z forward (main ramp side);
-    origin = original planet surface on the tower axis. B() maps it to Blender (-x, -z, y); the FBX export
-    (-Z forward, Y up, apply transform) turns it back, Unity mirrors X: the script numbers are Unity's local values;
-  * a flat hierarchy: every part is a direct child of PH_SpaceElevator (deeper FBX hierarchies are converted wrong
-    by apply-transform); who follows whom is the custom property ph_follows, read by SpaceElevatorImport;
+  * every number is UNITY space: metres, x right, y up, z forward (main ramp side), origin = planet surface on the
+    barrel axis. B() maps it to Blender (-x, -z, y); the FBX export (-Z forward, Y up, apply transform) turns it back;
+  * a flat hierarchy: every part is a direct child of PH_SpaceElevator, ph_follows names the part it rides on;
   * colliders are COL_* proxies (boxes / convex cylinders) without material;
-  * colours: one material per palette entry (editable in Blender, procedural wear + image textures) AND a vertex
-    colour "Col" (sRGB, alpha = baked ambient occlusion) plus a second UV set "Surface"
-    (u = Field Finish class + 1, v = edge / wear mask) for the shared Unity shader (Resources/FieldFinish.shader);
-  * emissive slots are named SE_Glow_* (Unity puts them on FieldGlow), see-through field slots SE_Field_*
-    (Unity puts them on FieldVeil).
+  * vertex colour "Col" (sRGB, alpha = baked ambient occlusion) plus the UV set "Surface" (u = Field Finish class + 1,
+    v = edge / wear mask) carry the whole look; the Blender materials only imitate the worn shader of the game
+    (Art/IndustrialPalette.Map + Art/Shaders/FieldFinish.hlsl) for the review renders;
+  * emissive slots are named SE_Glow_*, see-through slots SE_Field_*, tinted parts SE_PortTint.
 """
+import colorsys
 import math
 import os
 import random
@@ -26,50 +24,60 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-EXPORTS = r"E:\Planet_Miner\BlenderExports\SpaceElevator"
-OUT = os.path.join(EXPORTS, "v5")
-TEXTURES = os.path.join(OUT, "Textures")
-REF_FBX = os.path.join(EXPORTS, "PlanetHarvest_SpaceElevator_v4.fbx")
+OUT = os.path.join(HERE, "out")
 UNITY_MODELS = os.path.join(PROJECT, "Assets", "_Game", "Art", "Models", "Base")
-UNITY_NAME = "SpaceElevator_v4"     # asset name kept: same GUIDs, prefab and model library entry
+UNITY_NAME = "OrbitalCannon_v1"
 
 # ------------------------------------------------------------------ Field Finish classes (uv1.x = class + 1)
-# 0-based as in the shader's fragment code: 3 = joint / rubber, 4 = bare metal (metallic, smooth)
-MATTE, LAYERED, PAINTED, JOINT, METAL, GLASS, CRYSTAL = 0, 1, 2, 3, 4, 5, 6
-WORN_PAINT, ANTI_SLIP = 11, 12      # added to FieldFinish.shader for v5
-PAINT_WEAR = 0.0                    # chip strength of the painted palette in Blender (0 = clean paint, #139)
+JOINT, METAL, GLASS, CRYSTAL = 3, 4, 5, 6
+WORN_PAINT, ANTI_SLIP = 11, 12
+MATTE = 0                  # grainy and dull, takes neither the palette nor wear: loose material
 
 
 def hexc(h):
     return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
-# key: (material name, sRGB colour, class, roughness, metallic)
+# key: (material name, sRGB colour, class, roughness, metallic). In the game the table of Art/IndustrialPalette repaints
+# the metal and paint classes: greys turn to iron / steel by brightness, strong blue and red stay as faded paint,
+# the brown primer turns to a rusty ochre.
 PALETTE = {
-    "ivory": ("SE_Ivory", hexc("#E9DFCB"), PAINTED, 0.42, 0.0),
-    "ivory_dark": ("SE_IvoryShade", hexc("#CBBEA6"), PAINTED, 0.46, 0.0),
-    "orange": ("SE_SafetyOrange", hexc("#F2761B"), PAINTED, 0.40, 0.0),
-    "orange_dark": ("SE_SafetyOrangeShade", hexc("#C95A12"), PAINTED, 0.44, 0.0),
-    "graphite": ("SE_Graphite", hexc("#41464E"), PAINTED, 0.48, 0.0),
-    "graphite_dark": ("SE_GraphiteDeep", hexc("#2B2F35"), PAINTED, 0.55, 0.0),
-    "deck": ("SE_AntiSlipDeck", hexc("#5A5F67"), ANTI_SLIP, 0.88, 0.0),
-    "deck_dark": ("SE_AntiSlipDeckDark", hexc("#464B53"), ANTI_SLIP, 0.9, 0.0),
-    "steel": ("SE_BrushedSteel", hexc("#AEB2B7"), METAL, 0.3, 1.0),
-    "steel_dark": ("SE_SteelDark", hexc("#7C8187"), METAL, 0.36, 1.0),
+    "blue": ("SE_BarrelBlue", hexc("#4470AC"), WORN_PAINT, 0.55, 0.0),
+    "blue_dark": ("SE_BarrelBlueDark", hexc("#33568A"), WORN_PAINT, 0.6, 0.0),
+    "blue_pale": ("SE_BarrelBluePale", hexc("#5C86BE"), WORN_PAINT, 0.55, 0.0),
+    "gun": ("SE_GunMetal", hexc("#5B626C"), METAL, 0.5, 0.8),
+    "gun_light": ("SE_GunMetalLight", hexc("#7D858F"), METAL, 0.45, 0.8),
+    "primer": ("SE_Primer", hexc("#6B3A26"), WORN_PAINT, 0.8, 0.0),
+    "red": ("SE_WornRed", hexc("#C0241C"), WORN_PAINT, 0.5, 0.0),
+    "red_dark": ("SE_WornRedDark", hexc("#8E1C16"), WORN_PAINT, 0.55, 0.0),
+    "graphite": ("SE_CastIron", hexc("#41464E"), WORN_PAINT, 0.6, 0.3),
+    "graphite_dark": ("SE_CastIronDark", hexc("#2B2F35"), WORN_PAINT, 0.7, 0.3),
+    "soot": ("SE_Soot", hexc("#15161A"), JOINT, 0.9, 0.0),
+    "deck": ("SE_AntiSlipDeck", hexc("#565B63"), ANTI_SLIP, 0.88, 0.0),
+    "deck_dark": ("SE_AntiSlipDeckDark", hexc("#434850"), ANTI_SLIP, 0.9, 0.0),
+    "steel": ("SE_BrushedSteel", hexc("#AEB2B7"), METAL, 0.35, 1.0),
+    "steel_dark": ("SE_SteelDark", hexc("#7C8187"), METAL, 0.42, 1.0),
     "rubber": ("SE_Rubber", hexc("#1F2125"), JOINT, 0.8, 0.0),
-    "glass": ("SE_Glass", hexc("#3E7E9C"), GLASS, 0.06, 0.0),
+    "water": ("SE_WaterBand", hexc("#3E7E9C"), GLASS, 0.2, 0.0),
     "screen": ("SE_ScreenBlack", hexc("#0E1A22"), GLASS, 0.12, 0.0),
-    "hazard": ("SE_WarningPaint", hexc("#F7C531"), PAINTED, 0.45, 0.0),
-    "white": ("SE_PortTint", (0.96, 0.96, 0.96), PAINTED, 0.4, 0.0),
+    "hazard": ("SE_WarningPaint", hexc("#F7C531"), WORN_PAINT, 0.5, 0.0),
+    "stencil": ("SE_Stencil", hexc("#D8D3C6"), WORN_PAINT, 0.6, 0.0),
+    "white": ("SE_PortTint", (0.96, 0.96, 0.96), WORN_PAINT, 0.4, 0.0),
+    "bulk": ("SE_Bulk", (0.96, 0.96, 0.96), MATTE, 0.9, 0.0),
     "cyan": ("SE_Glow_Cyan", hexc("#22DDF0"), CRYSTAL, 0.3, 0.0),
     "cyan_soft": ("SE_Glow_CyanSoft", hexc("#5FC9D6"), CRYSTAL, 0.3, 0.0),
     "warn": ("SE_Glow_Warning", hexc("#FFC24A"), CRYSTAL, 0.3, 0.0),
     "field": ("SE_Field_Cyan", hexc("#5CEBFF"), GLASS, 0.1, 0.0),
+    "glass": ("SE_Field_Glass", hexc("#A9D3DE"), GLASS, 0.05, 0.0),
 }
-EMISSION = {"cyan": 6.0, "cyan_soft": 2.2, "warn": 5.0, "field": 1.6}
+# Highest wear mask per colour: above about 0.45 the worn shader strips the paint completely (cover 0.7 for red and
+# blue, 0.5 for the warning yellow), so painted parts keep patches of paint even on edges and thin tubes.
+MASK_CAP = {"red": 0.4, "red_dark": 0.4, "blue": 0.5, "blue_dark": 0.5, "blue_pale": 0.5, "hazard": 0.12, "primer": 0.15}
+EMISSION = {"cyan": 3.0, "cyan_soft": 1.6, "warn": 3.0, "field": 1.2}
 
 CUR_LOD = 0
 SUFFIX = ""
+BEVEL = True               # k_build switches bevels off for the deck groups (triangle budget)
 
 
 def set_lod(lod):
@@ -298,6 +306,11 @@ def arc_points(r, a0, a1, y, n):
 
 
 # ------------------------------------------------------------------ parts
+def barrel_out(p):
+    """Away from the barrel axis at Unity point p."""
+    return B((p.x, 0, p.z))
+
+
 class Part:
     """One exported object. d = detail level (0 silhouette, 1 secondary, 2 fine); LODn keeps d <= 2 - n."""
 
@@ -320,7 +333,8 @@ class Part:
             self.colors.append(c)
         return self.colors.index(c)
 
-    def add(self, geo, m, color, bev=0.0, d=0, wear=0.0, angle=40.0, segments=1):
+    def add(self, geo, m, color, bev=0.0, d=0, wear=0.0, angle=40.0, segments=1, outward=None):
+        """outward: for open strips, a function Unity point -> Blender direction the faces must look to."""
         if d > 2 - CUR_LOD:
             return self
         verts, faces = geo
@@ -339,7 +353,12 @@ class Part:
             made.append(face)
         if made:
             bmesh.ops.recalc_face_normals(bm, faces=made)
-        if bev > 0 and CUR_LOD == 0 and d < 2 and made and not self.collider:
+            if outward is not None:
+                for face in made:
+                    face.normal_update()
+                if sum(f.normal.dot(outward(U(f.calc_center_median()))) for f in made) < 0:
+                    bmesh.ops.reverse_faces(bm, faces=made)
+        if bev > 0 and BEVEL and CUR_LOD == 0 and d < 2 and made and not self.collider:
             bm.normal_update()
             edges = {e for f in made for e in f.edges}
             sharp = [e for e in edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(angle)]
@@ -396,9 +415,37 @@ class Part:
 
     def bolt(self, pos, normal, color="steel", r=0.05, h=0.04, d=2):
         """Hex bolt head on a surface (Unity space)."""
-        n = Vector(normal).normalized()
-        return self.add(geo_lathe([(0, 0), (r, 0), (r, h * 0.7), (r * 0.7, h), (0, h)], 6), axis_matrix(Vector(pos) - n * 0.01, n),
-                        color, 0, d, 0.3)
+        return self.rivets([(pos, normal)], r, h, color, 6, d, 0.3)
+
+    def rivets(self, items, r=0.06, h=0.045, color="steel_dark", n=5, d=2, wear=0.4):
+        """Batch of domed rivet heads: items = [(position, outward normal)]. Open at the base, no operator per head.
+        n = 4 gives the cheap head for places nobody stands next to: a flat five-sided cone (5 triangles)."""
+        cone, n = n == 4, 5 if n == 4 else n
+        if d > 2 - CUR_LOD or not items:
+            return self
+        bm, slot = self.bm, self._slot(color)
+        for pos, normal in items:
+            m = axis_matrix(Vector(pos) - Vector(normal).normalized() * 0.016, normal)
+            low = [bm.verts.new(B(m @ Vector((r * c, 0, r * s)))) for c, s in circle(1.0, n)]
+            if cone:
+                tip = bm.verts.new(B(m @ Vector((0, h + 0.012, 0))))
+                faces = [bm.faces.new([low[k], low[(k + 1) % n], tip]) for k in range(n)]
+            top = [] if cone else [bm.verts.new(B(m @ Vector((r * 0.62 * c, h + 0.012, r * 0.62 * s)))) for c, s in circle(1.0, n)]
+            if not cone:
+                faces = [bm.faces.new([low[k], low[(k + 1) % n], top[(k + 1) % n], top[k]]) for k in range(n)]
+                faces.append(bm.faces.new(top))
+            faces[-1].normal_update()
+            flip = faces[-1].normal.dot(B(Vector(normal))) < 0
+            for f in faces:
+                if flip:
+                    f.normal_flip()
+                f.material_index = slot
+                f[self.wear] = wear
+        return self
+
+    def skin(self, profile, color, n=48, d=0, wear=0.2):
+        """Open lathe strip for shapes whose inner side is buried (no faces where nobody looks)."""
+        return self.add(geo_lathe(profile, seg(n), False, caps=False), None, color, 0, d, wear, outward=barrel_out)
 
     def hazard(self, p0, p1, w, n, y=0.03, d=1, m=None):
         """Alternating yellow / graphite stripes painted on a surface between two points."""
@@ -500,10 +547,25 @@ def axis_matrix(origin, axis):
 
 class Model:
     def __init__(self, colls, root):
-        self.parts, self.colls, self.root = [], colls, root
+        self.parts, self.empties, self.colls, self.root = [], [], colls, root
 
     def part(self, name, coll, pivot=(0, 0, 0), props=None):
         return Part(self, name, self.colls[coll], pivot, props)
+
+    def empty(self, name, coll, pivot, props=None):
+        """A part without a mesh (marker); written to LOD0 only."""
+        if CUR_LOD == 0:
+            self.empties.append((name, self.colls[coll], Vector(pivot), dict(props or {})))
+
+    def finish_empties(self):
+        for name, coll, pivot, props in self.empties:
+            obj = bpy.data.objects.new(name, None)
+            obj.empty_display_size = 0.4
+            coll.objects.link(obj)
+            obj.parent = self.root
+            obj.location = B(pivot)
+            for k, v in props.items():
+                obj[k] = v
 
     def col(self, name, pivot=(0, 0, 0), props=None):
         return Part(self, name, self.colls["COL"], pivot, props, collider=True)
@@ -518,20 +580,38 @@ class Model:
         c.add(geo_lathe([(0, -.5), (.5, -.5), (.5, .5), (0, .5)], n), trs(pos, (0, 0, 0), (2 * r, h, 2 * r)), "graphite")
         return c
 
+# ------------------------------------------------------------------ review materials (imitate the worn shader)
+ROLES = dict(steel=(.46, .48, .50), iron=(.22, .22, .23), paint=(.26, .42, .42), warn=(.70, .55, .27), rust=(.50, .25, .13))
 
-# ------------------------------------------------------------------ materials and textures
-_TEX = {}
+
+def _smooth(a, b, x):
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 
 
-def texture(name):
-    """Tileable texture generated by se5_textures.py (relative path in the .blend, so it resolves next to it)."""
-    if name in _TEX:
-        return _TEX[name]
-    path = os.path.join(TEXTURES, name + ".png")
-    img = bpy.data.images.get(name + ".png") or bpy.data.images.load(path, check_existing=True)
-    img.colorspace_settings.name = 'Non-Color'
-    _TEX[name] = img
-    return img
+def _mix(a, b, t):
+    return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def palette_map(rgb):
+    """Port of Art/IndustrialPalette.Map: (sRGB colour in the game, paint left)."""
+    h, s, v = colorsys.rgb_to_hsv(*rgb)
+    luma = rgb[0] * .3 + rgb[1] * .59 + rgb[2] * .11
+    metal = _mix(ROLES["iron"], ROLES["steel"], _smooth(.12, .8, luma))
+    metal = tuple(c * (.85 + .15 * min(1, luma / .2)) for c in metal)
+    painted = _smooth(.36, .55, s) * _smooth(.1, .22, s * v)
+    if painted <= 0:
+        return metal, 0.0
+
+    def band(lo, hi, soft):
+        return _smooth(0, 1, min(min(1, max(0, (h - lo + soft) / soft)), 1 - min(1, max(0, (h - hi) / soft))))
+    faded = colorsys.hsv_to_rgb(h, s * .55, v * .8)
+    warm, petrol = band(.045, .17, .03), band(.4, .54, .04)
+    pull = max(warm, petrol)
+    paint = _mix(faded, ROLES["warn"] if warm >= petrol else ROLES["paint"], pull * .85)
+    k = 1 + (min(1.1, max(.45, (v / .9) ** .8)) - 1) * pull
+    cover = .7 + ((.5 if warm >= petrol else .55) - .7) * pull
+    return _mix(metal, tuple(c * k for c in paint), painted), cover * painted
 
 
 def material(key):
@@ -540,172 +620,92 @@ def material(key):
     if mat:
         return mat
     mat = bpy.data.materials.new(name)
-    lin = tuple(srgb_to_linear(c) for c in rgb)
-    mat.diffuse_color = (*lin, 1.0)
     mat.use_nodes = True
     nt = mat.node_tree
     nodes, links = nt.nodes, nt.links
     bsdf = nodes.get("Principled BSDF")
-    bsdf.location = (300, 0)
-    base = nodes.new("ShaderNodeRGB")
-    base.name = base.label = "Grundfarbe"
-    base.outputs[0].default_value = (*lin, 1.0)
-    base.location = (-900, 200)
+    industrial = cls in (METAL, WORN_PAINT, ANTI_SLIP) and key != "white"
+    shown, cover = palette_map(rgb) if industrial else (rgb, 1.0)
+    lin = tuple(srgb_to_linear(c) for c in shown)
+    mat.diffuse_color = (*lin, 1.0)
+
+    def math_node(op, a, b=None, c=None, clamp=False):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = clamp
+        for i, x in enumerate((a, b, c)):
+            if x is None:
+                continue
+            if isinstance(x, (int, float)):
+                n.inputs[i].default_value = x
+            else:
+                links.new(x, n.inputs[i])
+        return n.outputs[0]
+
+    def mix(fac, a, b, blend='MIX'):
+        n = nodes.new("ShaderNodeMix")
+        n.data_type = 'RGBA'
+        n.blend_type = blend
+        for sock, x in (("Factor", fac), ("A", a), ("B", b)):
+            if isinstance(x, (int, float)):
+                n.inputs[sock].default_value = x
+            elif isinstance(x, tuple):
+                n.inputs[sock].default_value = (*x, 1.0)
+            else:
+                links.new(x, n.inputs[sock])
+        return n.outputs["Result"]
+
+    def noise(scale, stretch=None):
+        co = nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+        if stretch:
+            mp = nodes.new("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = stretch
+            links.new(co, mp.inputs[0])
+            co = mp.outputs[0]
+        n = nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = 5
+        links.new(co, n.inputs["Vector"])
+        return n.outputs[0]
     col = nodes.new("ShaderNodeVertexColor")
     col.layer_name = "Col"
-    col.location = (-900, -60)
-    ao = nodes.new("ShaderNodeMath")
-    ao.operation = 'MULTIPLY_ADD'
-    ao.inputs[1].default_value = 0.7
-    ao.inputs[2].default_value = 0.3
-    links.new(col.outputs["Alpha"], ao.inputs[0])
-    ao.location = (-700, -60)
-    surf = nodes.new("ShaderNodeUVMap")
-    surf.uv_map = "Surface"
-    surf.location = (-1100, -300)
-    sep = nodes.new("ShaderNodeSeparateXYZ")
-    links.new(surf.outputs[0], sep.inputs[0])
-    sep.location = (-900, -300)
-    uvmap = nodes.new("ShaderNodeUVMap")
-    uvmap.uv_map = "UVMap"
-    uvmap.location = (-1300, -560)
-    color_out = base.outputs[0]
-    rough_out, metal_out = None, None
-    if cls in (WORN_PAINT, PAINTED):
-        # Paint wear: the edge / wear mask (Surface.v) against a grunge texture reveals bare steel.
-        mapping = nodes.new("ShaderNodeMapping")
-        mapping.inputs["Scale"].default_value = (1.8, 1.8, 1.8)
-        links.new(uvmap.outputs[0], mapping.inputs[0])
-        mapping.location = (-1100, -560)
-        grunge = nodes.new("ShaderNodeTexImage")
-        grunge.image = texture("SE_T_Grunge")
-        links.new(mapping.outputs[0], grunge.inputs[0])
-        grunge.location = (-900, -560)
-        # chip where the edge / wear mask beats the grunge (mask 0 never chips)
-        msk = nodes.new("ShaderNodeMath")
-        msk.operation = 'MULTIPLY'
-        msk.inputs[1].default_value = 0.45
-        links.new(sep.outputs["Y"], msk.inputs[0])
-        msk.location = (-800, -300)
-        thr = nodes.new("ShaderNodeMath")
-        thr.operation = 'SUBTRACT'
-        links.new(msk.outputs[0], thr.inputs[0])
-        links.new(grunge.outputs["Color"], thr.inputs[1])
-        thr.location = (-650, -400)
-        chip = nodes.new("ShaderNodeMapRange")
-        chip.inputs["From Min"].default_value = 0.0
-        chip.inputs["From Max"].default_value = 0.06
-        links.new(thr.outputs[0], chip.inputs["Value"])
-        chip.location = (-450, -400)
-        if cls == PAINTED:
-            # Clean look (user decision, ENTSCHEIDUNGEN.md #139): the chip network stays editable but is off.
-            chip.inputs["To Max"].default_value = PAINT_WEAR
-        mix = nodes.new("ShaderNodeMix")
-        mix.data_type = 'RGBA'
-        mix.inputs["B"].default_value = (*(srgb_to_linear(c) for c in hexc("#9EA3A8")), 1.0)
-        links.new(chip.outputs[0], mix.inputs["Factor"])
-        links.new(base.outputs[0], mix.inputs["A"])
-        mix.location = (-250, 150)
-        color_out = mix.outputs["Result"]
-        rmix = nodes.new("ShaderNodeMapRange")
-        rmix.inputs["To Min"].default_value = rough
-        rmix.inputs["To Max"].default_value = 0.32
-        links.new(chip.outputs[0], rmix.inputs["Value"])
-        rmix.location = (-250, -200)
-        rough_out = rmix.outputs[0]
-        mmix = nodes.new("ShaderNodeMapRange")
-        mmix.inputs["To Min"].default_value = metal
-        mmix.inputs["To Max"].default_value = 1.0
-        links.new(chip.outputs[0], mmix.inputs["Value"])
-        mmix.location = (-250, -350)
-        metal_out = mmix.outputs[0]
-        # fine paint texture and seams as bump
-        seams = nodes.new("ShaderNodeTexImage")
-        seams.image = texture("SE_T_PanelSeams")
-        smap = nodes.new("ShaderNodeMapping")
-        smap.inputs["Scale"].default_value = (0.35, 0.35, 0.35)
-        links.new(uvmap.outputs[0], smap.inputs[0])
-        links.new(smap.outputs[0], seams.inputs[0])
-        smap.location = (-1100, -800)
-        seams.location = (-900, -800)
+    ao = math_node('MULTIPLY_ADD', col.outputs["Alpha"], 0.75, 0.25)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal * 0.5
+    if industrial:
+        surf = nodes.new("ShaderNodeUVMap")
+        surf.uv_map = "Surface"
+        sep = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(surf.outputs[0], sep.inputs[0])
+        edge = sep.outputs["Y"]
+        grunge = math_node('MULTIPLY_ADD', noise(2.2), 2.2, -0.6, True)
+        fine = noise(9.0)
+        steel = tuple(srgb_to_linear(c) * 0.82 for c in ROLES["steel"])
+        bare = mix(min(1.0, cover * 4), lin, steel)
+        bare = mix(math_node('MULTIPLY', edge, 0.35), bare, (0.42, 0.44, 0.47))
+        ero = math_node('MULTIPLY', math_node('ADD', math_node('MULTIPLY', edge, 1.05), math_node('MULTIPLY', grunge, 0.75)), 0.75)
+        remain = math_node('SMOOTH_MIN', 1.0, math_node('MULTIPLY', math_node('SUBTRACT', cover * 1.35 + 0.22 - 0.46, ero), 12.5), 0.05, True)
+        out = mix(remain, bare, lin)
+        pits = math_node('MULTIPLY', math_node('SUBTRACT', fine, 0.56), 6.0, None, True)
+        streak = math_node('MULTIPLY', math_node('SUBTRACT', noise(1.6, (1.4, 1.4, 0.12)), 0.55), 5.0, None, True)
+        cav = math_node('MULTIPLY', math_node('SUBTRACT', 1.0, col.outputs["Alpha"]), 1.2, None, True)
+        rust = math_node('MULTIPLY', math_node('ADD', math_node('MULTIPLY', pits, 0.45), math_node('MULTIPLY', streak, 0.4)),
+                         math_node('ADD', math_node('MULTIPLY', cav, 0.6), 0.45), None, True)
+        out = mix(rust, out, tuple(srgb_to_linear(c) for c in ROLES["rust"]))
+        out = mix(1.0, out, math_node('MULTIPLY', ao, math_node('MULTIPLY_ADD', grunge, 0.35, 0.75)), 'MULTIPLY')
+        links.new(out, bsdf.inputs["Base Color"])
         bump = nodes.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value = 0.25
-        bump.inputs["Distance"].default_value = 0.004
-        links.new(seams.outputs["Color"], bump.inputs["Height"])
-        bump.location = (0, -560)
+        bump.inputs["Distance"].default_value = 0.03
+        links.new(fine, bump.inputs["Height"])
         links.new(bump.outputs[0], bsdf.inputs["Normal"])
-    elif cls == ANTI_SLIP:
-        mapping = nodes.new("ShaderNodeMapping")
-        mapping.inputs["Scale"].default_value = (2.2, 2.2, 2.2)
-        links.new(uvmap.outputs[0], mapping.inputs[0])
-        mapping.location = (-1100, -560)
-        tread = nodes.new("ShaderNodeTexImage")
-        tread.image = texture("SE_T_AntiSlip")
-        links.new(mapping.outputs[0], tread.inputs[0])
-        tread.location = (-900, -560)
-        bump = nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.6
-        bump.inputs["Distance"].default_value = 0.01
-        links.new(tread.outputs["Color"], bump.inputs["Height"])
-        bump.location = (0, -560)
-        links.new(bump.outputs[0], bsdf.inputs["Normal"])
-        # walkway wear (Surface.v): polished, lighter paths
-        lighten = nodes.new("ShaderNodeMix")
-        lighten.data_type = 'RGBA'
-        lighten.blend_type = 'SCREEN'
-        lighten.inputs["B"].default_value = (0.16, 0.16, 0.17, 1)
-        links.new(sep.outputs["Y"], lighten.inputs["Factor"])
-        links.new(base.outputs[0], lighten.inputs["A"])
-        lighten.location = (-250, 150)
-        color_out = lighten.outputs["Result"]
-        rmix = nodes.new("ShaderNodeMapRange")
-        rmix.inputs["To Min"].default_value = rough
-        rmix.inputs["To Max"].default_value = 0.55
-        links.new(sep.outputs["Y"], rmix.inputs["Value"])
-        rmix.location = (-250, -200)
-        rough_out = rmix.outputs[0]
-    elif cls == METAL:
-        brushed = nodes.new("ShaderNodeTexImage")
-        brushed.image = texture("SE_T_Brushed")
-        bmap = nodes.new("ShaderNodeMapping")
-        bmap.inputs["Scale"].default_value = (1.5, 1.5, 1.5)
-        links.new(uvmap.outputs[0], bmap.inputs[0])
-        links.new(bmap.outputs[0], brushed.inputs[0])
-        bmap.location = (-1100, -560)
-        brushed.location = (-900, -560)
-        rr = nodes.new("ShaderNodeMapRange")
-        rr.inputs["To Min"].default_value = rough - 0.08
-        rr.inputs["To Max"].default_value = rough + 0.1
-        links.new(brushed.outputs["Color"], rr.inputs["Value"])
-        rr.location = (-250, -200)
-        rough_out = rr.outputs[0]
-    shade = nodes.new("ShaderNodeMix")
-    shade.data_type = 'RGBA'
-    shade.blend_type = 'MULTIPLY'
-    shade.inputs["Factor"].default_value = 1.0
-    links.new(color_out, shade.inputs["A"])
-    links.new(ao.outputs[0], shade.inputs["B"])
-    shade.location = (0, 200)
-    links.new(shade.outputs["Result"], bsdf.inputs["Base Color"])
-    if rough_out:
-        links.new(rough_out, bsdf.inputs["Roughness"])
     else:
-        bsdf.inputs["Roughness"].default_value = rough
-    if metal_out:
-        links.new(metal_out, bsdf.inputs["Metallic"])
-    else:
-        bsdf.inputs["Metallic"].default_value = metal
+        links.new(mix(1.0, lin, ao, 'MULTIPLY'), bsdf.inputs["Base Color"])
     if key in EMISSION:
         bsdf.inputs["Emission Color"].default_value = (*lin, 1.0)
         bsdf.inputs["Emission Strength"].default_value = EMISSION[key]
-    if key == "glass":
-        bsdf.inputs["Alpha"].default_value = 0.55
-        mat.surface_render_method = 'BLENDED'
-    if key == "field":
-        bsdf.inputs["Alpha"].default_value = 0.22
-        bsdf.inputs["Base Color"].default_value = (*lin, 1.0)
-        mat.surface_render_method = 'BLENDED'
-        mat.use_backface_culling = False
+    if key in ("field", "glass"):
+        bsdf.inputs["Alpha"].default_value = 0.25
     mat["ph_field_finish_class"] = cls + 1
     return mat
 
@@ -751,6 +751,9 @@ def bake_surface(objs, reach=1.2, rays=14, strength=0.85):
                 if loc is not None:
                     hit += 1 - (dist / reach) * 0.6
             ao.append(max(0.0, 1 - strength * hit / len(dirs)))
+        if o.get("ph_lit"):
+            # Contents behind glass: the rays only ever see their own container and would bake them black.
+            ao = [1.0] * len(me.vertices)
         bm = bmesh.new()
         bm.from_mesh(me)
         edge = [0.0] * len(bm.verts)
@@ -770,10 +773,11 @@ def bake_surface(objs, reach=1.2, rays=14, strength=0.85):
         for i, vi in enumerate(vidx):
             data[i * 4 + 3] = ao[vi]
         col.data.foreach_set("color_srgb", data)
-        classes = []
+        classes, caps = [], []
         for m in me.materials:
             key = next(k for k, v in PALETTE.items() if v[0] == m.name)
             classes.append(PALETTE[key][2])
+            caps.append(MASK_CAP.get(key, 1.0))
         wear = [0.0] * len(me.polygons)
         if "wear" in me.attributes:
             me.attributes["wear"].data.foreach_get("value", wear)
@@ -781,12 +785,18 @@ def bake_surface(objs, reach=1.2, rays=14, strength=0.85):
         flat = []
         for poly in me.polygons:
             cls = classes[poly.material_index]
+            # The mask is interpolated over the face: on a wide face without inner vertices it would wear off all the
+            # paint, so only narrow faces (bevels, strips, rivets) carry the full edge value.
+            verts_p = [me.vertices[i].co for i in poly.vertices]
+            around = sum((verts_p[i] - verts_p[i - 1]).length for i in range(len(verts_p)))
+            narrow = min(1.0, 0.09 / max(1e-4, 2 * poly.area / max(1e-4, around)))
             for li in range(poly.loop_start, poly.loop_start + poly.loop_total):
                 vi = vidx[li]
                 if cls == ANTI_SLIP:
                     mask = wear[poly.index]
                 else:
-                    mask = min(1.0, edge[vi] * 0.65 + wear[poly.index] * (0.4 + 0.6 * edge[vi]))
+                    e = edge[vi] * narrow
+                    mask = min(caps[poly.material_index], e * 0.65 + wear[poly.index] * (0.4 + 0.6 * e))
                 flat.extend((cls + 1, mask))
         uv.data.foreach_set("uv", flat)
         me.uv_layers.active = me.uv_layers["UVMap"]
@@ -812,7 +822,6 @@ def clear_all():
         bpy.data.collections.remove(c)
     for ng in list(bpy.data.node_groups):
         bpy.data.node_groups.remove(ng)
-    _TEX.clear()
     sc = bpy.context.scene
     sc.unit_settings.system = 'METRIC'
     sc.unit_settings.scale_length = 1.0
@@ -820,103 +829,6 @@ def clear_all():
 
 def tris(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == 'MESH' else 0
-
-
-def import_reference(scene):
-    """Imports the v4 FBX 1:1 into REF_SpaceElevator_v4 (never exported, hidden in the viewport)."""
-    coll = get_coll("REF_SpaceElevator_v4", scene.collection)
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=REF_FBX, use_custom_props=True, axis_forward='-Z', axis_up='Y',
-                             global_scale=1.0, bake_space_transform=True)
-    new = [o for o in bpy.data.objects if o not in before]
-    for o in new:
-        for c in list(o.users_collection):
-            c.objects.unlink(o)
-        coll.objects.link(o)
-        o.name = "REF_" + o.name
-        o["ph_reference"] = True
-    for m in {s.material for o in new if o.type == 'MESH' for s in o.material_slots if s.material}:
-        if not m.name.startswith("REF_"):
-            m.name = "REF_" + m.name
-    bpy.context.view_layer.update()
-    return coll
-
-
-def _bounds_unity(o):
-    lo = Vector((1e9, 1e9, 1e9))
-    hi = -lo
-    for c in o.bound_box:
-        w = U(o.matrix_world @ Vector(c))
-        lo = Vector((min(lo[i], w[i]) for i in range(3)))
-        hi = Vector((max(hi[i], w[i]) for i in range(3)))
-    return lo, hi
-
-
-def measure_reference(coll):
-    """Measures the imported v4 model (Unity space, metres)."""
-    objs = {o.name[4:]: o for o in coll.objects}
-
-    def bb(name):
-        o = objs.get(name)
-        return _bounds_unity(o) if o else None
-
-    def piv(name):
-        o = objs.get(name)
-        return [round(c, 3) for c in U(o.matrix_world.translation)] if o else None
-
-    out = {"objects": {}}
-    for name, o in sorted(objs.items()):
-        if o.type != 'MESH':
-            continue
-        lo, hi = _bounds_unity(o)
-        out["objects"][name] = {"pivot": piv(name), "min": [round(c, 3) for c in lo], "max": [round(c, 3) for c in hi]}
-    plat = bb("SE_Platform")
-    seg_a = bb("SE_Tower_SegmentA_01")
-    seg_b = bb("SE_Tower_SegmentB_03")
-    cabin = bb("SE_Cabin")
-    base = bb("SE_Tower_Base")
-    crown = bb("SE_Tower_Crown")
-    segs = sorted(objs[n].matrix_world.translation.z for n in objs if n.startswith("SE_Tower_Segment"))
-    con = bb("SE_Bridge_Connector")
-    conb = bb("SE_BridgeB_Connector")
-    rail = bb("SE_Platform_Railing")
-    shaft = bb("COL_Tower_Shaft")
-    s = {
-        "deck_top_y": round(piv("SE_Platform")[1], 3),
-        "platform_radius": round(max(plat[1].x, -plat[0].x), 3),
-        "platform_bottom_y": round(plat[0].y, 3),
-        "railing_top_y": round(rail[1].y, 3),
-        "mast_diameter_segment_A": round(seg_a[1].x - seg_a[0].x, 3),
-        "mast_diameter_segment_B_service_ring": round(seg_b[1].x - seg_b[0].x, 3),
-        "segment_height": round(segs[1] - segs[0], 3),
-        "segment_count": len(segs),
-        "first_segment_y": round(segs[0], 3),
-        "tower_base_diameter": round(base[1].x - base[0].x, 3),
-        "tower_base_top_y": round(base[1].y, 3),
-        "crown_bottom_y": round(crown[0].y, 3),
-        "crown_top_y": round(crown[1].y, 3),
-        "crown_diameter": round(crown[1].x - crown[0].x, 3),
-        "cabin_diameter": round(cabin[1].x - cabin[0].x, 3),
-        "cabin_height": round(cabin[1].y - cabin[0].y, 3),
-        "cabin_bottom_y": round(cabin[0].y, 3),
-        "shaft_collider_diameter": round(shaft[1].x - shaft[0].x, 3),
-        "cabin_radial_clearance_to_shaft_collider": round((shaft[1].x - shaft[0].x) / 2 - (cabin[1].x - cabin[0].x) / 2, 3),
-        "ramp_connector_main": {"pivot": piv("SE_Bridge_Connector"), "z_from": round(con[0].z, 3), "z_to": round(con[1].z, 3),
-                                "width": round(con[1].x - con[0].x, 3), "top_y": round(con[1].y, 3)},
-        "ramp_connector_rear": {"pivot": piv("SE_BridgeB_Connector"), "z_from": round(conb[0].z, 3), "z_to": round(conb[1].z, 3)},
-        "straight_pivot": piv("SE_Bridge_Straight"),
-        "ramp_pivot": piv("SE_Bridge_Ramp"),
-        "cabin_pivot": piv("SE_Cabin"),
-        "gate_pivot": piv("SE_Cabin_Gate"),
-        "crown_ring_pivot": piv("SE_Tower_CrownRing"),
-        "tether_pivot": piv("SE_Tether"),
-        "ports": len([n for n in objs if n.startswith("SE_Port_") and n.count("_") == 2]),
-        "slots": len([n for n in objs if n.startswith("SE_Slot_")]),
-        "legs": len([n for n in objs if n.startswith("SE_Leg_") and n.count("_") == 2]),
-    }
-    out["summary"] = s
-    return out
-
 
 def random_seed(k):
     random.seed(k)
