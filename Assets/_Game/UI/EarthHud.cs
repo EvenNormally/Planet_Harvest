@@ -14,8 +14,8 @@ namespace PlanetHarvest.UI
     /// The field HUD in the look of the machines' own displays (ENTSCHEIDUNGEN.md #328 ff.). It keeps to three corners
     /// and the bottom centre: contract strip and next step top left, compass and toasts top centre, status chips top
     /// right, hotbar with the backpack bar bottom centre, the key list bottom right. Beside the crosshair the aim card
-    /// names what the player looks at; the find feed (bottom left) and the vehicle card appear only when they have
-    /// something to say. Every key in it comes from <see cref="ActionGuide"/> and follows the device in hand.
+    /// names the device the player looks at, and a material the first time; a known material stands in the look line
+    /// bottom left. The find feed below it and the vehicle card appear only when they have something to say. Every key in it comes from <see cref="ActionGuide"/> and follows the device in hand.
     /// Texts are written only when their source changed; all wording comes from <see cref="Localization"/>.
     /// </summary>
     [RequireComponent(typeof(EarthMining))]
@@ -32,6 +32,8 @@ namespace PlanetHarvest.UI
         private StatusChips chips;
         private PackBar packBar;
         private AimCard aim;
+        private LookLine look;
+        private readonly FirstLook firstLook = new FirstLook();
         private ActionList actions;
         private Image unloadRing;
         private Glide thrustRing;
@@ -66,9 +68,10 @@ namespace PlanetHarvest.UI
         public TeleportScreen Teleports { get; private set; }
         public LogisticsScreen Logistics { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
-        /// <summary>The key list bottom right and the aim card (tests).</summary>
+        /// <summary>The key list bottom right, the aim card and the look line bottom left (tests).</summary>
         public ActionList Actions => actions;
         public AimCard Aim => aim;
+        public LookLine Look => look;
         public StatusChips Chips => chips;
         private FieldMenu displayedMenu;
         private EventSystem events;
@@ -274,6 +277,8 @@ namespace PlanetHarvest.UI
             actions.CentreTop = PackBottom + PackBar.Height;
             actions.Above = infoBox;
             ores = OreList.Create(root, font, mining.Elevator.Freight.Program);
+            look = LookLine.Create(root, font);
+            ores.Above = look.Rect;
             // Bottom left while driving: the vehicle with its mode and what it does.
             vehicleCard = HudKit.Plate(root, "Fahrzeug", Vector2.zero, new Vector2(HudKit.Margin, 14), new Vector2(VehicleCardWidth, 30), UiKit.Navy);
             HudKit.Edge(vehicleCard, UiKit.Cyan);
@@ -426,7 +431,7 @@ namespace PlanetHarvest.UI
             contractStrip.Refresh(cargo);
             string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
-                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper, mining.FirstBuildingWaits,
+                UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.TargetedLines > 0, mining.FirstBuildingWaits,
                 Progression.OreGuide.Prospect(cargo, pack)));
             if (tipPanel.gameObject.activeSelf != (step != null)) tipPanel.gameObject.SetActive(step != null);
             if (step != null && step != tip.text)
@@ -445,9 +450,9 @@ namespace PlanetHarvest.UI
 
         // ------------------------------------------------------------------ status chips
 
-        private int planetSeen = -1, cabinSeen = int.MinValue, problemsSeen = -1, robotsSeen = -1, framesSeen = -1, chipLanguage = -1;
+        private int planetSeen = -1, cabinSeen = int.MinValue, robotsSeen = -1, framesSeen = -1, chipLanguage = -1;
         private long creditsSeen = -1;
-        private string crewSeen, uplinkSeen2;
+        private string crewSeen;
 
         private void RefreshChips(in PlanetProgress planet, EarthFreight cargo)
         {
@@ -480,15 +485,8 @@ namespace PlanetHarvest.UI
             // The cabin ring runs once per trip: up is the first half, the way back the second.
             chips.Ring(HudChip.Cabin).Set(cargo.Flying == MaterialId.None ? 0 : (cargo.Returning ? 1 + cargo.LegProgress : cargo.LegProgress) * .5f);
 
-            var stats = mining.LogisticsStatus;
-            int problems = stats != null && mining.Beams != null && mining.Beams.Unlocked ? stats.Problems.Count + stats.MoreProblems : 0;
-            if (problems != problemsSeen || translated)
-            {
-                problemsSeen = problems;
-                if (problems > 0) chips.Set(HudChip.Problems, Localization.Format("hud.chip.problems", problems), UiKit.Selection);
-                else chips.Hide(HudChip.Problems);
-            }
-            int robots = 0, working = 0, full = 0, stuck = 0;
+            // Robots: how many work. Full or stuck ones only tint the chip; what is wrong stands on the robot itself.
+            int robots = 0, working = 0, idle = 0;
             for (int i = 0; i < Machines.RobotCatalog.Count; i++)
             {
                 var fleet = mining.FleetOf(RobotFleet.Precision + i);
@@ -496,25 +494,14 @@ namespace PlanetHarvest.UI
                 fleet.Status(out int w, out int f, out int n, out long _);
                 robots += fleet.Count;
                 working += w;
-                full += f;
-                stuck += n;
+                idle += f + n;
             }
-            int robotState = ((robots * 64 + working) * 64 + full) * 64 + stuck;
+            int robotState = (robots * 1024 + working) * 2 + (idle > 0 ? 1 : 0);
             if (robotState != robotsSeen || translated)
             {
                 robotsSeen = robotState;
                 if (robots == 0) chips.Hide(HudChip.Robots);
-                else chips.Set(HudChip.Robots, stuck > 0 ? Localization.Format("hud.chip.robotsStuck", working, robots, stuck)
-                    : full > 0 ? Localization.Format("hud.chip.robotsFull", working, robots, full)
-                    : Localization.Format("hud.chip.robots", working, robots), stuck > 0 || full > 0 ? (Color32)UiKit.Selection : Paper);
-            }
-            string uplink = UplinkLine();
-            if (!ReferenceEquals(uplink, uplinkSeen2))
-            {
-                uplinkSeen2 = uplink;
-                if (uplink == null) chips.Hide(HudChip.Uplink);
-                else chips.Set(HudChip.Uplink, uplink, mining.UplinkStatus == UplinkStatus.Backlog || mining.UplinkStatus == UplinkStatus.NothingDeliverable
-                    ? (Color32)UiKit.Selection : Paper);
+                else chips.Set(HudChip.Robots, Localization.Format("hud.chip.robots", working, robots), idle > 0 ? UiKit.Selection : Paper);
             }
             // Crew: only in a shared game (hosting with guests, or as a guest).
             string crew = mining.Crew.IsGuest || mining.Crew.Paired ? mining.Crew.Status : null;
@@ -684,7 +671,10 @@ namespace PlanetHarvest.UI
                     var ridden = mining.Vehicles.Driver(mining.Riding.Value);
                     signature = unchecked(signature * 31 + (int)mining.Riding.Value * 17 + (ridden != null ? ridden.HintKey.GetHashCode() : 0));
                     break;
-                default: signature = unchecked(signature * 31 + FootSignature(cargo, pack)); break;
+                default:
+                    // The time of a first look runs out by itself: the signature changes once when it does.
+                    signature = unchecked((signature * 31 + FootSignature(cargo, pack)) * 31 + (firstLook.Running(Time.unscaledTime) ? 1 : 0));
+                    break;
             }
             if (signature == guideSeen) return;
             guideSeen = signature;
@@ -723,10 +713,15 @@ namespace PlanetHarvest.UI
                     ActionGuide.OnFoot(context, guideActions);
                     ActionGuide.Resolve(guideActions, guideRows);
                     info = FootInfo(context, cargo, pack);
-                    ShowAim(context, cargo, pack);
+                    // Not under the unfolded key list: a first look must not run out unseen.
+                    if (!expanded) ShowAim(context, cargo, pack);
                     break;
             }
-            if (mode != 0 || expanded) aim.Hide();
+            if (mode != 0 || expanded)
+            {
+                aim.Hide();
+                look.Hide();
+            }
             if (plain != null) info = info == null ? plain : info + "\n<size=90%>" + UiKit.MutedTag + plain + UiKit.EndTag + "</size>";
             bool hasInfo = !string.IsNullOrEmpty(info);
             if (infoBox.gameObject.activeSelf != hasInfo) infoBox.gameObject.SetActive(hasInfo);
@@ -767,7 +762,7 @@ namespace PlanetHarvest.UI
         {
             if (mining.AimedMachine is Machines.MiningRobot robot) { target = DeviceTarget.Robot(mining.AimedFleet, robot.Id); return true; }
             if (mining.Buildings && mining.Buildings.Aimed > 0) { target = DeviceTarget.Building(mining.Buildings.Aimed); return true; }
-            if (mining.AimedCapsule < 0 && mining.AimedMast != null && mining.AimedMastNode > 0) { target = DeviceTarget.Of(mining.AimedMast, mining.AimedMastNode); return true; }
+            if (mining.AimedCapsule < 0 && mining.AimedMast != null && mining.AimedMastNode >= 0) { target = DeviceTarget.Of(mining.AimedMast, mining.AimedMastNode); return true; }
             target = default;
             return false;
         }
@@ -881,10 +876,44 @@ namespace PlanetHarvest.UI
             return null;
         }
 
-        /// <summary>The aim card on foot: the device, container, capsule, vehicle or rock in front of the player.</summary>
+        /// <summary>
+        /// Rock in front of the player: a material seen for the first time introduces itself on the aim card for a few
+        /// seconds, a known one stands in the look line. Both turn pink with what it needs while the tool in hand cannot
+        /// cut it.
+        /// </summary>
+        private void ShowRock(in GuideContext context, EarthFreight cargo, HarvestInventory pack)
+        {
+            var material = mining.Target;
+            string hardness = Localization.Format("guide.hardness", mining.TargetHardness);
+            string needs = !context.TargetLocked ? null : !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
+                : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage);
+            bool owned = pack.AmountOf(material) > 0 || cargo.Delivered(material) > 0;
+            if (firstLook.Card(material, owned, Time.unscaledTime))
+            {
+                string layer = Localization.Text("stratum." + (int)mining.TargetStratum);
+                aim.Show(context.TargetName, hardness, needs == null ? layer : layer + "  ·  " + needs,
+                    needs != null ? UiKit.Pink : UiKit.Muted, false, -1, null, null, needs == null);
+                look.Hide();
+                return;
+            }
+            aim.Hide();
+            look.Show(material, context.TargetName, hardness, needs);
+        }
+
+        /// <summary>
+        /// The aim card on foot: the device, container, capsule or vehicle in front of the player. Rock goes to
+        /// <see cref="ShowRock"/>, except the planet heart, which always keeps its card.
+        /// </summary>
         private void ShowAim(in GuideContext context, EarthFreight cargo, HarvestInventory pack)
         {
             const long unit = HarvestInventory.CubicMetre;
+            bool rock = context.AimsRock && context.OnPlanet;
+            if (rock && context.Spot == GuideSpot.None && !context.AimsPlant && !context.AimsHeart)
+            {
+                ShowRock(context, cargo, pack);
+                return;
+            }
+            look.Hide();
             string key = InputHints.Key(ActionGuide.Interact);
             bool free = !context.SpotBlocked;
             switch (context.Spot)
@@ -962,16 +991,9 @@ namespace PlanetHarvest.UI
                 aim.Show(Localization.Text("guide.spot.plant"), null, Localization.Text("guide.spot.plantInfo"), UiKit.Mint, false, -1, null, null, !context.PackFull);
                 return;
             }
-            if (context.AimsRock && context.OnPlanet)
+            if (rock && context.AimsHeart)
             {
-                // Rock: material, layer and hardness; red with what it needs while the tool in hand cannot cut it.
-                bool locked = context.TargetLocked || context.AimsHeart;
-                string needs = context.AimsHeart ? Localization.Text("hint.planetHeart")
-                    : !context.TargetLocked ? Localization.Text("stratum." + (int)mining.TargetStratum)
-                    : Localization.Text("stratum." + (int)mining.TargetStratum) + "  ·  " + (!mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
-                        : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage));
-                aim.Show(context.TargetName, context.AimsHeart ? null : Localization.Format("guide.hardness", mining.TargetHardness), needs,
-                    locked ? (Color32)UiKit.Pink : (Color32)UiKit.Muted, false, -1, null, null, !locked);
+                aim.Show(context.TargetName, null, Localization.Text("hint.planetHeart"), UiKit.Pink, false, -1, null, null, false);
                 return;
             }
             aim.Hide();
@@ -1002,39 +1024,10 @@ namespace PlanetHarvest.UI
             return bought;
         }
 
-        // ------------------------------------------------------------------ uplink, dash and thrusters (cached lines)
+        // ------------------------------------------------------------------ heavy vehicle (cached line)
 
-        private string uplinkLine, heavyExtra;
-        private (UplinkStatus status, int level, MaterialId blocked, int language) uplinkSeen = (UplinkStatus.Off, -1, MaterialId.None, -1);
+        private string heavyExtra;
         private (int bench, int arming, int hard, int pulse, int language) heavySeen = (-1, -1, -1, -1, -1);
-
-        /// <summary>Backpack uplink line (rate, backlog, nothing deliverable, paused); null while off. Rebuilt on change only.</summary>
-        private string UplinkLine()
-        {
-            var status = mining.UplinkStatus;
-            if (status == UplinkStatus.Off) return null;
-            var seen = (status, mining.UplinkLevel, mining.UplinkBlocked, Localization.Revision);
-            if (uplinkLine != null && seen == uplinkSeen) return uplinkLine;
-            uplinkSeen = seen;
-            string rate = Localization.Format("hud.uplink.rate", mining.UplinkRate);
-            switch (status)
-            {
-                case UplinkStatus.Backlog:
-                    uplinkLine = mining.UplinkBlocked != MaterialId.None
-                        ? rate + "  ·  " + Localization.Format("hud.uplink.backlog", mining.UplinkBlocked.Name()) : rate;
-                    break;
-                case UplinkStatus.NothingDeliverable:
-                    uplinkLine = Localization.Text("hud.uplink.nothing");
-                    break;
-                case UplinkStatus.Paused:
-                    uplinkLine = Localization.Text("hud.uplink.paused");
-                    break;
-                default:
-                    uplinkLine = rate;
-                    break;
-            }
-            return uplinkLine;
-        }
 
         /// <summary>
         /// Second status line of the driven heavy vehicle (#254): progress of a change-over and the bench verdict of the
@@ -1325,7 +1318,7 @@ namespace PlanetHarvest.UI
         /// <summary>Separator between the parts of a status line.</summary>
         public const string Separator = " · ";
 
-        /// <summary>Display name of a chain node: 0 = the hopper, k = mast k.</summary>
+        /// <summary>Display name of a chain node by its mast number (<see cref="Logistics.BeamLine.MastNumber"/>): 0 = the funnel, k = mast k.</summary>
         public static string NodeName(int node) =>
             node <= 0 ? Localization.Text("chain.hopper") : Localization.Format("chain.mast", node);
 

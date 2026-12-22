@@ -151,12 +151,11 @@ namespace PlanetHarvest.UI
     }
 
     /// <summary>The status chips top right. The first three always show; the others only while they have something to say.</summary>
-    public enum HudChip { Planet, Credits, Cabin, Problems, Robots, Uplink, Crew, Frames }
+    public enum HudChip { Planet, Credits, Cabin, Robots, Crew, Frames }
 
     /// <summary>
-    /// Status chips top right: planet share (ring), credits (counting up), cabin, and on demand logistics problems,
-    /// robots, backpack uplink, crew and the frame rate. Each chip is as wide as its text; the row is laid out again
-    /// only when a chip changed.
+    /// Status chips top right: planet share (ring), credits (counting up), cabin, and on demand the robots, the crew
+    /// and the frame rate. Each chip is as wide as its text; the row is laid out again only when a chip changed.
     /// </summary>
     public sealed class StatusChips : MonoBehaviour
     {
@@ -209,8 +208,7 @@ namespace PlanetHarvest.UI
 
         private static Icon IconOf(HudChip id) => id switch
         {
-            HudChip.Credits => Icon.Credits, HudChip.Problems => Icon.StateTriangle, HudChip.Robots => Icon.Machine,
-            HudChip.Uplink => Icon.ActUnload, HudChip.Crew => Icon.Star, _ => Icon.Speed
+            HudChip.Credits => Icon.Credits, HudChip.Robots => Icon.Machine, HudChip.Crew => Icon.Star, _ => Icon.Speed
         };
 
         /// <summary>Ring of the planet or cabin chip.</summary>
@@ -268,11 +266,15 @@ namespace PlanetHarvest.UI
             dirty = false;
             // First row from the right: the permanent chips. Further rows: what is on demand, wrapped at the row width.
             float x = 0, y = 0;
+            bool onDemand = false;
             for (int i = 0; i < ChipCount; i++)
             {
                 var chip = chips[i];
                 if (!chip.Shown) continue;
-                if (i == Permanent || x + chip.Width > RowWidth)
+                // Whichever chip on demand comes first opens the second row.
+                bool opens = i >= Permanent && !onDemand;
+                if (opens) onDemand = true;
+                if (opens || x + chip.Width > RowWidth)
                 {
                     if (x > 0) { x = 0; y += ChipHeight + Gap; }
                 }
@@ -346,9 +348,9 @@ namespace PlanetHarvest.UI
     }
 
     /// <summary>
-    /// The card beside the crosshair: what the player aims at (device, robot, chain, container, capsule, vehicle,
-    /// rock), its state with a lamp, a fill bar where it stores something, and the main key. It fades in and never
-    /// covers the crosshair.
+    /// The card beside the crosshair: what the player aims at (device, robot, chain, container, capsule, vehicle), its
+    /// state with a lamp, a fill bar where it stores something, and the main key. Rock gets it only the first time
+    /// (<see cref="FirstLook"/>), later the <see cref="LookLine"/>. It fades in and never covers the crosshair.
     /// </summary>
     public sealed class AimCard : MonoBehaviour
     {
@@ -451,6 +453,151 @@ namespace PlanetHarvest.UI
             if (!shown) return;
             shown = false;
             rect.gameObject.SetActive(false);
+        }
+    }
+
+    /// <summary>
+    /// Decides whether an aimed material introduces itself on the aim card: only the first time, for a few seconds.
+    /// What the player carries or has delivered before counts as known, so nothing has to be saved. No Unity objects.
+    /// </summary>
+    public sealed class FirstLook
+    {
+        /// <summary>How long a new material keeps the card at the crosshair, also while the player looks on.</summary>
+        public const float Seconds = 4;
+        private int seen;
+        private MaterialId current;
+        private float until = float.NegativeInfinity;
+
+        /// <summary>True while a material introduces itself; the HUD watches this to take the card down in time.</summary>
+        public bool Running(float now) => now < until;
+
+        /// <summary>
+        /// Whether <paramref name="material"/> gets the card at <paramref name="now"/>. The first call for a material that
+        /// is not <paramref name="owned"/> starts its few seconds; looking away and back within them brings the card back.
+        /// </summary>
+        public bool Card(MaterialId material, bool owned, float now)
+        {
+            if (material == MaterialId.None) return false;
+            if (material == current && Running(now)) return true;
+            int bit = 1 << (int)material;
+            if ((seen & bit) != 0) return false;
+            seen |= bit;
+            if (owned) return false;
+            current = material;
+            until = now + Seconds;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The look line bottom left, on top of the find feed: the material the player looks at with its hardness, once it
+    /// is known. Its plate is see-through because it stands there most of the time; rock the tool in hand cannot cut
+    /// turns it pink on a solid plate and adds a second row with the tool it needs. <see cref="OreList"/> places it.
+    /// </summary>
+    public sealed class LookLine : MonoBehaviour
+    {
+        /// <summary>At the smallest layout (1080 wide) this is the room left of the hotbar.</summary>
+        public const float MaxWidth = 232;
+        private const float TextX = 32, Pad = 10;
+        private static readonly Color32 Quiet = new Color32(UiKit.Navy.r, UiKit.Navy.g, UiKit.Navy.b, 84);
+
+        private RectTransform rect;
+        private CanvasGroup group;
+        private Image plate, icon, edge;
+        private TextMeshProUGUI title, level, needs;
+        private string shownTitle, shownLevel, shownNeeds;
+        private bool shown;
+
+        public bool Shown => shown;
+        public MaterialId Material { get; private set; }
+        /// <summary>The tool in hand cannot cut the material.</summary>
+        public bool Locked => shownNeeds != null;
+        public RectTransform Rect => rect;
+
+        public static LookLine Create(RectTransform root, TMP_FontAsset font)
+        {
+            var rect = HudKit.Plate(root, "Blickzeile", Vector2.zero, new Vector2(HudKit.Margin, 14), new Vector2(MaxWidth, OreList.RowHeight), Quiet, 8);
+            var line = rect.gameObject.AddComponent<LookLine>();
+            line.rect = rect;
+            line.plate = rect.GetComponent<Image>();
+            line.group = rect.gameObject.AddComponent<CanvasGroup>();
+            line.group.alpha = 0;
+            line.group.blocksRaycasts = false;
+            line.group.interactable = false;
+            line.edge = HudKit.Edge(rect, UiKit.Pink, 5);
+            line.edge.enabled = false;
+            line.icon = UiKit.Box(rect, 8, 2, 20, 20, Color.white);
+            line.icon.name = "Symbol";
+            line.icon.preserveAspect = true;
+            line.title = UiKit.Label(rect, font, TextX, 2, 100, 20, 13, UiKit.Paper, TextRole.Caption, true);
+            line.level = UiKit.Label(rect, font, 140, 2, 60, 20, 12, UiKit.Paper, TextRole.Caption);
+            line.needs = UiKit.Label(rect, font, TextX, 22, MaxWidth - TextX - Pad, 14, 11, UiKit.Pink, TextRole.Hint);
+            line.needs.enableAutoSizing = false;
+            line.needs.alignment = TextAlignmentOptions.TopLeft;
+            line.needs.gameObject.SetActive(false);
+            UiText.Readable(line.title);
+            UiText.Readable(line.level);
+            rect.gameObject.SetActive(false);
+            return line;
+        }
+
+        /// <summary>
+        /// Shows a material with its hardness. <paramref name="needsText"/> names what cuts it while the tool in hand does
+        /// not, else null. The line is laid out again only when something changed.
+        /// </summary>
+        public void Show(MaterialId material, string name, string hardness, string needsText)
+        {
+            if (material != Material || !icon.sprite)
+            {
+                Material = material;
+                icon.sprite = GameIcons.Material(material);
+            }
+            if (name != shownTitle || hardness != shownLevel || needsText != shownNeeds)
+            {
+                shownTitle = name;
+                shownLevel = hardness;
+                shownNeeds = needsText;
+                bool locked = needsText != null;
+                float titleWidth = HudKit.Fit(title, name, 20), levelWidth = HudKit.Fit(level, hardness, 20);
+                level.rectTransform.anchoredPosition = new Vector2(TextX + titleWidth + 8, -2);
+                float width = TextX + titleWidth + 8 + levelWidth + Pad, height = OreList.RowHeight;
+                needs.gameObject.SetActive(locked);
+                if (locked)
+                {
+                    const float room = MaxWidth - TextX - Pad;
+                    float needed = Mathf.Min(room, Mathf.Ceil(needs.GetPreferredValues(needsText, 9999, 0).x) + 2);
+                    float rows = Mathf.Ceil(needs.GetPreferredValues(needsText, needed, 0).y) + 1;
+                    needs.text = needsText;
+                    needs.rectTransform.sizeDelta = new Vector2(needed, rows);
+                    width = Mathf.Max(width, TextX + needed + Pad);
+                    height = 22 + rows + 4;
+                }
+                rect.sizeDelta = new Vector2(width, height);
+                title.color = level.color = locked ? UiKit.Pink : UiKit.Paper;
+                plate.color = locked ? UiKit.Navy : Quiet;
+                edge.enabled = locked;
+            }
+            if (shown) return;
+            shown = true;
+            rect.gameObject.SetActive(true);
+        }
+
+        public void Hide()
+        {
+            if (!shown) return;
+            shown = false;
+            if (!UiMotion.Reduced && isActiveAndEnabled) return;
+            group.alpha = 0;
+            rect.gameObject.SetActive(false);
+        }
+
+        // UiFader only fades in; this line also fades out, so the view sweeping over gaps does not make it flicker.
+        private void Update()
+        {
+            if (shown && group.alpha >= 1) return;
+            float step = Time.unscaledDeltaTime / UiMotion.FadeSeconds;
+            group.alpha = Mathf.Clamp01(group.alpha + (shown ? step : -step));
+            if (!shown && group.alpha <= 0) rect.gameObject.SetActive(false);
         }
     }
 
