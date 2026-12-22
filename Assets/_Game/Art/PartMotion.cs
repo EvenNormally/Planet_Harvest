@@ -18,7 +18,18 @@ namespace PlanetHarvest.Art
         /// <summary>Moves to and fro around its place by ± amount (metres) as strongly as the signal.</summary>
         Bob,
         /// <summary>Grows by amount × signal (0.2 = a fifth larger), evenly.</summary>
-        Swell
+        Swell,
+        /// <summary>Grows and shrinks around its size by ± amount as strongly as the signal (heartbeat).</summary>
+        Pulse
+    }
+
+    /// <summary>What a repeating movement counts its cycles by (<see cref="MoveSpec.Pace"/>).</summary>
+    public enum Pace
+    {
+        /// <summary>Seconds.</summary>
+        Time,
+        /// <summary>Metres the feet have to cover (<see cref="PartMotion.Step"/>): a body that moves in time with its steps.</summary>
+        Way
     }
 
     /// <summary>
@@ -43,12 +54,16 @@ namespace PlanetHarvest.Art
         public readonly float Delay;
         /// <summary>Rows: every second part moves the other way.</summary>
         public readonly bool Mirror;
+        /// <summary>Repeating movements: head start in cycles.</summary>
+        public readonly float Phase;
+        /// <summary>Repeating movements: what <see cref="Rate"/> counts by, cycles per second or per metre.</summary>
+        public readonly Pace Pace;
 
         public MoveSpec(string part, Move move, Vector3 axis, float amount, int signal, float ease = 4, float rate = .5f,
-            float delay = 0, bool mirror = false)
+            float delay = 0, bool mirror = false, float phase = 0, Pace pace = Pace.Time)
         {
             Part = part; Move = move; Axis = axis; Amount = amount; Signal = signal; Ease = ease; Rate = rate; Delay = delay;
-            Mirror = mirror;
+            Mirror = mirror; Phase = phase; Pace = pace;
         }
     }
 
@@ -70,6 +85,7 @@ namespace PlanetHarvest.Art
         {
             public int Joint, Signal;
             public Move Move;
+            public Pace Pace;
             public Vector3 Axis;
             public float Amount, Ease, Rate, Start, Span, Phase;
             public float Shown, Angle;
@@ -80,7 +96,10 @@ namespace PlanetHarvest.Art
         private readonly Vector3[] place;
         private readonly Quaternion[] turn;
         private readonly float[] swell;
-        private float time;
+        private float time, way;
+
+        /// <summary>Metres after which the counted way starts again (keeps its precision); seamless for rates in steps of 0.001.</summary>
+        public const float WayLoop = 1000;
 
         /// <summary>Movements found in the model and parts they move.</summary>
         public int Tracks => tracks.Length;
@@ -136,18 +155,22 @@ namespace PlanetHarvest.Art
             float whole = 1 + delay * (count - 1);
             return new Track
             {
-                Joint = joint, Signal = spec.Signal, Move = spec.Move, Axis = spec.Axis.normalized,
+                Joint = joint, Signal = spec.Signal, Move = spec.Move, Pace = spec.Pace, Axis = spec.Axis.normalized,
                 Amount = spec.Mirror && index % 2 == 1 ? -spec.Amount : spec.Amount,
                 Ease = Mathf.Max(.1f, spec.Ease), Rate = spec.Rate,
-                Start = delay * index / whole, Span = 1 / whole, Phase = spec.Delay * (phaseIndex >= 0 ? phaseIndex : index)
+                Start = delay * index / whole, Span = 1 / whole, Phase = spec.Phase + spec.Delay * (phaseIndex >= 0 ? phaseIndex : index)
             };
         }
 
-        /// <summary>Moves every part on by <paramref name="seconds"/>; signals are read by their index in the table.</summary>
-        public void Step(float seconds, float[] signals)
+        /// <summary>
+        /// Moves every part on by <paramref name="seconds"/>; signals are read by their index in the table. The way since the
+        /// last step (metres) drives the rows that count by it (<see cref="Pace.Way"/>).
+        /// </summary>
+        public void Step(float seconds, float[] signals, float walked = 0)
         {
             if (!(seconds > 0) || tracks.Length == 0) return;
             time += seconds;
+            way = Mathf.Repeat(way + walked, WayLoop);
             for (int j = 0; j < place.Length; j++) { place[j] = Vector3.zero; turn[j] = Quaternion.identity; swell[j] = 1; }
             for (int i = 0; i < tracks.Length; i++)
             {
@@ -178,6 +201,9 @@ namespace PlanetHarvest.Art
                     case Move.Swell:
                         swell[t.Joint] += t.Amount * t.Shown;
                         break;
+                    case Move.Pulse:
+                        swell[t.Joint] += t.Amount * t.Shown * Wave(t);
+                        break;
                 }
             }
             for (int j = 0; j < place.Length; j++)
@@ -190,6 +216,6 @@ namespace PlanetHarvest.Art
             }
         }
 
-        private float Wave(in Track t) => Mathf.Sin((time * t.Rate + t.Phase) * 2 * Mathf.PI);
+        private float Wave(in Track t) => Mathf.Sin(((t.Pace == Pace.Way ? way : time) * t.Rate + t.Phase) * 2 * Mathf.PI);
     }
 }

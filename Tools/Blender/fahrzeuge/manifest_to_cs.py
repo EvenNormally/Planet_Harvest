@@ -13,7 +13,7 @@ import sys
 
 ALIASES = {"steering": "Steer", "sprint": "Boost", "boost": "Boost", "digging": "Dig", "working": "Work",
            "swing": "Reach", "flying": "Flying", "docked": "Docked", "loaded": "Loaded", "climb": "Climb"}
-MOVES = {"spin": "Spin", "turn": "Turn", "slide": "Slide", "sway": "Sway", "bob": "Bob", "swell": "Swell"}
+MOVES = {"spin": "Spin", "turn": "Turn", "slide": "Slide", "sway": "Sway", "bob": "Bob", "swell": "Swell", "pulse": "Pulse"}
 
 
 def signal(name):
@@ -43,17 +43,17 @@ def rows(entry):
     for d in drives:
         out.append((MOVES[d["move"].lower()], tuple(round(c, 4) for c in (d.get("axis") or entry["axis"])),
                     float(d["amount"]), signal(d["signal"]), float(d.get("ease", 4)), float(d.get("rate", .5)),
-                    float(d.get("delay", 0)), bool(d.get("mirror", False))))
+                    float(d.get("delay", 0)), bool(d.get("mirror", False)), float(d.get("phase", 0)), d.get("pace", "Time")))
     return out
 
 
 def line(part, r, prefix):
-    move, ax, amount, sig, ease, rate, delay, mirror = r
+    move, ax, amount, sig, ease, rate, delay, mirror, phase, pace = r
     args = ['"%s"' % part, "Move." + move, axis(ax), num(amount), "%s.%s" % (prefix, sig)]
     tail = []
     if ease != 4:
         args.append(num(ease))
-    elif rate != .5 or delay or mirror:
+    elif rate != .5 or delay or mirror or phase or pace != "Time":
         args.append(num(4))
     if rate != .5:
         tail.append("rate: " + num(rate))
@@ -61,6 +61,10 @@ def line(part, r, prefix):
         tail.append("delay: " + num(delay))
     if mirror:
         tail.append("mirror: true")
+    if phase:
+        tail.append("phase: " + num(phase))
+    if pace != "Time":
+        tail.append("pace: Pace." + pace)
     return "new MoveSpec(%s)" % ", ".join(args + tail)
 
 
@@ -99,7 +103,7 @@ def main():
             for r in rows(m):
                 if r[7]:
                     odd = index is not None and int(index.group(1)) % 2 == 1
-                    r = r[:2] + ((-r[2] if odd else r[2]),) + r[3:7] + (False,)
+                    r = r[:2] + ((-r[2] if odd else r[2]),) + r[3:7] + (False,) + r[8:]
                 lines.append(line(m["name"], r, prefix))
     print((",\n").join(indent + l for l in lines))
     stages = manifest.get("stages") or {}
