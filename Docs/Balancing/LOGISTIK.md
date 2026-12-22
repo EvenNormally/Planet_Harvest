@@ -71,6 +71,11 @@ Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II–IV aus den Tabellen
   Endpunkt-Ketten nehmen jedes Programm-Material. In eine Kette zum Sortierer kommt von jedem Material nur so viel, wie er
   unterbringt (freier Container + Warteraum 200 m³, `BeamIntake`, `SorterRules.Room`). [Code `BeamNetwork`]
 - Ein Mk-I-Mast direkt auf Mk III kostet am Objekt + 600 Cr (640 − 40), nicht + 480. [Code `UpgradePrice`]
+- Seit Spielstand v30 (#353–#356) beginnt eine Kette an einem Mast direkt an der Quelle; der erste Mast kostet den
+  Mastpreis und hat als Puffer das Trichtervolumen seiner Stufe (Tabelle oben). Ein einzelner Mast zwischen Quelle und Ziel
+  liefert mit der Rate seiner Stufe. Der Sammeltrichter (Trichterpreis) nimmt nur Handeinwurf und Fahrzeugladung. Das
+  Kettenlimit zählt nur Ketten mit Ziel; freie Ketten begrenzt die Mastzahl (1 024). Nichts verknüpft sich von selbst
+  (#354). [Code `BeamBuild`, `BeamChain.HandOver`]
 
 ## 3. Trichtergrößen
 
@@ -104,8 +109,8 @@ Mk II–IV fallen nie unter Mk I (`Math.Max` in `HopperCubicMetres`). [Code]
 | Freischaltung | Auftrag 3 [Code] | Auftrag 5, braucht Depot [Code] | Auftrag 6 [Code] |
 | Limit ohne / Depot St. 1 / St. 2 | 1 / 3 / 5 (erster Präzisionsroboter mitgezählt) [Code] | 0 / 2 / 4 [Code] | 6 / 6 / 6 [Code] |
 
-- Der Puffer steht als Roboterkiste neben der Zone (#237). Er wird nur auf drei Wegen leer: verknüpfte Kette mit Trichter
-  in 12 m, E am Roboter (Rucksack), Rückbau. Ein Roboter lädt nicht von selbst in Lager oder Trichter. [Code `RobotBoxSource`]
+- Der Puffer steht als Roboterkiste neben der Zone (#237). Er wird nur auf drei Wegen leer: verknüpfte Kette, deren erster Mast
+  (oder alter Trichter) in 12 m steht, E am Roboter (Rucksack), Rückbau. Ein Roboter lädt nicht von selbst in Lager oder Trichter. [Code `RobotBoxSource`]
 - Volle Kiste: Der Roboter wartet. Material ohne Abnehmer bleibt in der Kiste, es entsteht keine Frachtkapsel. [Code]
 
 ## 5. Gebäudekatalog

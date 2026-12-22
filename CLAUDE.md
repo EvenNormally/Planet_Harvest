@@ -70,7 +70,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v29), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v30), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil
@@ -86,14 +86,20 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   + `UnderwaterFeature` (Renderer-Eintrag nur über `Editor/UnderwaterFeatureSetup`).
 - **Space Elevator:** `SpaceElevatorRig` liest alle Maße, Plätze (`SE_Slot_XX`), Ports (`SE_Port_XX`) und Beine aus dem
   importierten Blender-Modell; nicht hart codieren. Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`)
-  zu Ports, **keine Förderbänder** (Designentscheidung).
+  zu Ports, **keine Förderbänder** (Designentscheidung). Ketten beginnen an einem Mast direkt an der Quelle
+  (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
+  (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
+  reine Regeln in `Logistics/BeamBuild`) oder der Verknüpfen-Modus.
 - **UI:** Alle sichtbaren Texte kommen aus `UI/Localization` bzw. `LocalizationTexts`/`LocalizationField` (Deutsch ist
-  Autorensprache, dazu Englisch). Gestaltung „Feldgerät“ (ENTSCHEIDUNGEN #328–#347): Farben nur als Rollen aus `UiKit`,
+  Autorensprache, dazu Englisch). Gestaltung „Feldgerät“ (ENTSCHEIDUNGEN #328–#361): Farben nur als Rollen aus `UiKit`,
   Platten über `UiKit.Round`, Anzeigen über `UiGauges`/`UiShape`, Bewegung über `UiMotion`; absolute Anker, keine
   Layoutgruppen. Tasten in Hinweisen immer über `InputHints`, nie fest im Text. Was man gerade tun kann, liefert die reine
   Klasse `UI/ActionGuide` (Tastenliste, Blickkarte). Das HUD (`EarthHud` + `HudParts`) darf in Ruhe höchstens 9 % des
-  Bildes bedecken (`HudCoveragePlayTests`). Geräte öffnen das angedockte `BuildingScreen`; ihre Teile (`DevicePart`) sind
-  416×404 groß. Schilder in der Welt bekommen ihre Platte über `UI/WorldLabel`.
+  Bildes bedecken (`HudCoveragePlayTests`). Geräte öffnen das angedockte `BuildingScreen` (ohne Reiter, #350): Jedes Gerät
+  hat genau ein „Gesicht“ (`DevicePart`, 416×404, gewählt über `BuildingSheet.Part`), das seine Funktion als große Grafik
+  zeigt (Bausteine in `UI/UiFaces`); keine Übersichts- oder Verbindungslisten. Die Logistikübersicht ist die Weltkarte
+  (`UI/LogisticsScreen` + `WorldMap*`, Globus aus `Art/PlanetGlobe`, #359). Schilder in der Welt bekommen ihre Platte
+  über `UI/WorldLabel`.
 - **Shader-Look:** Alle einstellbaren Grafikwerte (Geländekonturen, Technikkonturen, Punktraster, abgenutztes Metall,
   Schatten, Licht, Farben) stehen in `Art/ShaderLookSettings` (Tabelle `LookParams`); `Art/ShaderLook.Push` wendet sie an.
   Linien bekommen nur das Gelände (Pass `PHTerrainMask` in `EarthTerrain.shader`) und die Technik (Pass `PHInkMask`, nur in

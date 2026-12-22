@@ -166,7 +166,8 @@ Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl 
   Kachelhülle aus der Höhenkarte (≈ 3,3-m-Raster, 0,45 m tiefer, ohne Collider); Kacheln innerhalb des fertig geladenen
   Nahbereichs werden ausgeblendet, angeschnittene Kacheln pixelgenau ausgeschnitten (`VoxelPlanet.ReadySpheres` je Fokuspunkt,
   `PlanetFarCut.hlsl`, Schlüsselwort `_PH_FAR_SHELL`), damit ihre groben Schrägen nicht vor echten Grubenwänden stehen.
-  Abbau fern aller Spieler erscheint in der Fernansicht erst beim Näherkommen.
+  Abbau fern aller Spieler erscheint auch in der Fernansicht: `PlanetFarShell.Touch` hört auf `CellMined`/`CellRestored` und senkt
+  die betroffenen Kacheln nach (3 je Bild, `FarShellPlayTests.Far01`); Tunnel sieht man dort nicht.
 - Deko und Bäume suchen ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
   erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt).
 - **Städte** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus
@@ -273,16 +274,25 @@ Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen`, `HudScaler` (HUD 
 
 **HUD** (`EarthHud` setzt zusammen und füllt alle 0,08 s; Teile in `HudParts`): `ContractStrip` (Auftrag), Tippplatte
 „Nächster Schritt“, Kompass, `StatusChips`, `HotbarView` (kleine Felder), `PackBar` (Rucksack gestapelt nach Material),
-`AimCard` (Blickkarte am Visier), `ActionList` (Tastenliste), `OreList` (Fundzeile), Fahrzeugkarte, `Toaster`.
-`HudCoveragePlayTests` hält die Fläche bei höchstens 9 % in Ruhe.
+`AimCard` (Blickkarte am Visier), `LookLine` (Blickzeile unten links), `ActionList` (Tastenliste), `OreList` (Fundzeile),
+Fahrzeugkarte, `Toaster`. `HudCoveragePlayTests` hält die Fläche bei höchstens 9 % in Ruhe. Gestein zeigt die Blickkarte nur
+beim ersten Hinsehen je Material (`FirstLook`, 4 s; bekannt = schon gezeigt, im Rucksack oder schon geliefert), danach die
+Blickzeile (#348). Die Statuschips zeigen Planetenanteil, Credits, Kabine, Roboter, Crew und Bildrate; Störungen und
+Rucksack-Uplink stehen dort nicht mehr (#349).
 
 **Was man jetzt tun kann:** `ActionGuide` (rein) baut aus einem `GuideContext` die Liste `GuideAction`; `Resolve` holt die
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
 zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
 
-**Gerätefenster:** `BuildingScreen` (schmal 440×600 oder breit 880×600, rechts angedockt) mit Übersichtsspalte und den
-`DevicePart`-Teilen (je 416×404). **Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit
-eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu`, `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen`.
+**Gerätefenster (#350–#352):** `BuildingScreen` (immer 440×600, rechts angedockt, ohne Reiter): Kopf, Zustandssatz mit
+Lösungsknopf, Aktionsleiste (Hauptaktion mit Tastenkappe, sonst Symbole; die Fußzeile erklärt die gewählte Kachel) und genau
+ein `DevicePart` von 416×404 als „Gesicht“ des Geräts. Welches, sagt `BuildingSheet.Part` (`SheetPart`, ein Wert je Gerät;
+Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche → `JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall.
+Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschichten, `WaveFill`, große Zahl, Pfeil). Die Hilfe
+(`HelpPanel`) öffnet über „?“. Verbindungen stehen nur noch bei den Drohnenstationen im Fenster; sonst startet der
+Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+**Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit eigener Kamera nur bei offenem
+Rucksack-Reiter), `ShippingMenu`, `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Blender-Modellen); `IconKit` zeichnet Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.
 
@@ -399,13 +409,13 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildCategory:<id>`, `BuildEntry:<id>`, `Platzieren`, `Abbauen`,
   `BuildingUpgrade:<zeile>`), `UI/TeleportScreen` (`Teleporterziele`, Basis-Teleporter); Menüzustände
   `FieldMenu.Build/Building/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
-- **Ein Fenster für alle Geräte (#246):** `UI/BuildingScreen` (`Gebäudefenster`, `FieldMenu.Building`) zeigt das Gerät aus
+- **Ein Fenster für alle Geräte (#246, Aufbau seit #350):** `UI/BuildingScreen` (`Gebäudefenster`, `FieldMenu.Building`) zeigt das Gerät aus
   `EarthMining.Device` (`DeviceTarget`: Rastergebäude, Kettenknoten oder Roboter; `Mining/EarthMiningDevice`). Was es sagt und
-  anbietet, entscheidet rein `Buildings/BuildingSheet` (Zustandssatz mit Lösung, Haupt- und Zweitaktion, Sonderteil); die
-  Zielhilfe nutzt dieselben Sätze (`DeviceText.Aim`). Sonderteile sind `DevicePart`-Klassen im selben Fenster
-  (`WorkshopScreen`, `DepotScreen`, `SorterScreen`, `CourierScreen`, `TeleportPanel`, `LinksPanel`, `HelpPanel`); Zeilen der
-  Verbindungen liefert `DeviceLinks`. Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
-  `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, Texte `help.<id>`.
+  anbietet, entscheidet rein `Buildings/BuildingSheet` (Zustandssatz mit Lösung, Haupt- und Zweitaktion, Gesicht `SheetPart`); die
+  Zielhilfe nutzt dieselben Sätze (`DeviceText.Aim`). Gesichter sind `DevicePart`-Klassen im selben Fenster (siehe Abschnitt UI);
+  einen Reiter „Verbindungen“ gibt es nicht mehr (`LinksPanel` entfernt, `DeviceLinks` liefert nur noch Namen und Listen für
+  Mast, Empfänger und Verknüpfen-Modus). Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
+  `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, ein Gesicht, Texte `help.<id>`.
 - **Knotenmasten (#292):** `BeamJunction` (rein, `IBeamEndpoint`: Regel, Warteschleife, Nachfrage rückwärts über `Takes`/`Room`) und
   `BeamNetworkJunctions` (partial `BeamNetwork`: `TryBranch`, `TryMerge`, `TryCut`, Rückbau, Umsetzen, Absinken, Spielstand, Modell).
   Ein Knotenmast ist letzter Knoten der ankommenden und Knoten 0 der abgehenden Ketten (`BeamLine.Into`, `Branch`, `JunctionAt`);
@@ -851,9 +861,20 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
 - **Verknüpfungen:** Jede Kette führt `Feeders` (`BeamLinkRef`: `BeamDevice` Gebäude/Roboterkiste, Kennung, Auslass;
   höchstens 8) und genau ein Ziel (`Port` oder `EndpointId`). Die Regeln sind rein in `Logistics/BeamLinks`
   (Reichweite, Medium, Limits, Kreisläufe über `IBeamLinkGraph`) und gelten gleich für Vorschau, Host und Gast.
-  Bauvorschläge (`LinkSourcesInReach`, `LinkNewSource`, `PruneFeeders`) halten den gewohnten Ablauf ohne Zusatzschritt.
-  Werkzeug: Verknüpfen-Modus (`Mining/EarthMiningLinks`, `UI/LinkHud`), Gast-Absichten `link_feed`, `link_unfeed`,
-  `link_target`, `link_clear`.
+  **Nichts verknüpft sich von selbst (#354, widerruft #234):** Quelle und Ziel entstehen nur durch einen Klick mit dem
+  Mastwerkzeug oder im Verknüpfen-Modus (`Mining/EarthMiningLinks`, `UI/LinkHud`); `PruneFeeders` löst nur, was außer
+  Reichweite gerät. Gast-Absichten `link_feed`, `link_unfeed`, `link_target`, `link_clear`, dazu `build` (mit Teil und
+  Quelle) und `beam_end`.
+- **Mastketten (#353–#357, Spielstand v30):** `BeamLine.MastStart` = Knoten 0 ist ein Mast; `IsFunnel(node)` unterscheidet
+  ihn vom Trichter, `Masts`/`MastNumber` zählen wie der Spieler (`MastCount` bleibt der letzte Knotenindex). Der Puffer
+  `BeamChain.Hopper` ist dann der unsichtbare Zwischenspeicher des ersten Masts. Reine Bauregeln in `Logistics/BeamBuild`
+  (`BeamPart` Trichter/Mast, `StartsChain`, `ChainLimit`/`ChainsFull`: nur Ketten mit Ziel zählen, `MediumOpen`: das Medium
+  einer leeren, unverbundenen Kette legt die erste Quelle oder das erste Ziel fest). Eine Kette aus einem einzigen Mast liefert
+  über `BeamChain.Direct`/`HandOver` ohne Segment direkt ans Ziel. Trichter nehmen nur Handeinwurf und Fahrzeugladung; an
+  eine Trichterkette lässt sich keine neue Quelle hängen, alte behalten ihre. Masten haben keinen Blocker: Der erste Mast
+  einer neuen Kette prüft deshalb `NodeStandsAt` (kein stehender Knoten näher als der halbe Mastabstand), einzeln und als Strecke. Bauen: `EarthMining.BuildBeam` (solo, Host,
+  Gast), `EndBeamLine`, `SelectBeamLine`; Werkzeug `Mining/BuildPlannerBeams` (partial `BuildPlanner`: `ChooseSource`,
+  `ChooseTarget`, `ContinueChain`, `EndChain`, `Click` sagt, was der Klick tut) mit Lichtmarken aus `BeamToolMarks`.
 - **Quellen und Ziele:** Quellen sind `IBeamSource` mit Auslassnummer (Pufferlager, Zusammenführer, Sortierer-Auslässe
   A/B/C, Drohnenempfänger, Pumpen, Kugeltanks, Roboterkisten), Ziele `IBeamEndpoint` (Ports, Wasseranschluss, Lager,
   Zusammenführer, Sortierer, Drohnensender, Kugeltanks). Gebäude: `Buildings/BuildingEndpoint`, `BufferSource`.
@@ -867,15 +888,23 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Fensterteile `UI/SorterScreen` (Absicht `building_sorter`) und `UI/MergerPart` (Absicht `building_config`).
 - **Gemessene Raten (#300):** `PortFlow` zählt je Ein- und Ausgang in Sekundenfächern; `Rate` ist der Mittelwert der letzten
   zehn vollen Sekunden (nur Host und Solo). `IBeamSource.Rate` speist die Stufenempfehlung der Streckenvorschau (`BeamTiers.TierFor`).
-- **Logistikmodus und Übersicht (#301–#303):** `Logistics/LogisticsStats` (rein) beurteilt jede Kette (`LineState`, sieben Zustände
+- **Logistikmodus und Statistik (#301–#303):** `Logistics/LogisticsStats` (rein) beurteilt jede Kette (`LineState`, sieben Zustände
   mit Farbe und Symbol), fasst Ketten über Union-Find zu Netzen (Knotenmast, gemeinsames Gebäude oder gemeinsame Quelle, nie
   der Lift), summiert Netze und Gesamtwerte und führt die Problemliste (höchstens 64). `Mining/EarthMiningLogistics` füllt sie
   einmal je Sekunde aus `BeamNetwork.Status`, Gebäuden und Robotern und misst Abbau und Orbitlieferung über zehn Sekunden.
   Im Modus färbt `BeamNetwork.ShowStates` die Strahlen in `RefreshLook`, `Mining/LogisticsOverlay` setzt gepoolte Tafeln
   (kleine Welt-Canvases) an die nächsten Ketten. `UI/LogisticsScreen` ist `FieldMenu.Logistics` (20). Gäste bekommen Zustände,
   Raten und Summen des Hosts als Text (`CrewPacket.logisticsStats`, `LogisticsStats.Format/Apply`); nicht im Spielstand.
-  `UI/LogisticsMap` zeichnet ein Netz aus gepoolten Linien (Tangentialebene, Norden oben); `EarthMining.MarkNetwork` markiert ein
-  Netz in der Welt, `ChainCarries` ist der Materialweg, `NoticeJams` meldet Zustandswechsel zu Rückstau oder Unterbrechung (#304).
+  `ChainCarries` ist der Materialweg, `NoticeJams` meldet Zustandswechsel zu Rückstau oder Unterbrechung (#304).
+- **Weltkarte (#359, #360):** `UI/LogisticsScreen` zeigt statt der Listen den Planeten als Globus. `Art/PlanetGlobe` baut beim
+  Öffnen eine Momentaufnahme (Würfelkugel, 6 × 96² Felder, über mehrere Bilder verteilt; reine Mathematik in `GlobeMath`):
+  Höhe aus `EarthPlanetField.SurfaceRadius`, Abbau aus `PlanetFarShell.ShownRadius` bzw. `VoxelPlanet.TryGround` in Chunks mit
+  Abbau, Farbe nach Biom (Tabelle passend zu `EarthTerrain.shader`), Tiefe und Wasserstand. `UI/WorldMapView` hält Bühne,
+  Kamera (nur bei offener Karte) und Textur und liest Maus und Gamepad; `WorldMapLines` baut alle Ketten als ein Band-Mesh
+  (Shader `Resources/GlobeLines`: Zustandsfarbe, Breite nach Auslastung, laufende Striche), `WorldMapMarkers` setzt gepoolte
+  Symbole für Gebäude, Roboter, Fahrzeuge, Lift und Crew (Zustandsfarbe aus `DeviceStatus`, Gruppen beim Herauszoomen),
+  `WorldMapCard` ist die Karte unter dem Zeiger. `EarthMining.ShowOnMap` (`MapFocus`, `MapFocusRevision`) dreht den Globus auf
+  ein Gerät, `ToggleMap` öffnet die Karte mit M. Die Karte zeigt kleine Gruben erst ab 1,5 m Tiefe; Tunnel sieht man nicht.
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
