@@ -212,11 +212,22 @@ namespace PlanetHarvest.Voxel
             return cells.Count;
         }
 
+        // Profiler markers of the terrain work; the test world's meter reads them (TestWorld/FrameSpikes.cs).
+        private static readonly Unity.Profiling.ProfilerMarker StreamingMarker = new Unity.Profiling.ProfilerMarker("PH.Streaming"),
+            PendingMarker = new Unity.Profiling.ProfilerMarker("PH.BuildPending"), FlushMarker = new Unity.Profiling.ProfilerMarker("PH.Flush"),
+            EnsureMarker = new Unity.Profiling.ProfilerMarker("PH.EnsureLoaded"), ColliderMarker = new Unity.Profiling.ProfilerMarker("PH.ColliderWait");
+
         private void LateUpdate()
         {
+            // One budget for the frame: streaming in new chunks takes at most half of it, edits get the rest. (Each used
+            // to have the whole budget, so a frame could spend twice as long meshing.)
+            frameMeshingStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             if (Streaming) UpdateStreaming();
-            Flush(8, FrameMeshingBudgetMs);
+            double spent = (System.Diagnostics.Stopwatch.GetTimestamp() - frameMeshingStarted) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            using (FlushMarker.Auto()) Flush(8, System.Math.Max(FrameMeshingBudgetMs * .5, FrameMeshingBudgetMs - spent));
         }
+
+        private long frameMeshingStarted;
 
         /// <summary>Rebuilds every pending chunk now (developer scenarios, acceptance shots); no frame budget.</summary>
         public void FlushAllNow() => Flush(int.MaxValue);
@@ -286,6 +297,7 @@ namespace PlanetHarvest.Voxel
 
         private void AssignBakedColliders()
         {
+            using var _ = ColliderMarker.Auto();
             foreach (var (collider, mesh, bake) in bakes)
             {
                 bake.Complete();
@@ -485,7 +497,8 @@ namespace PlanetHarvest.Voxel
             if (colors != null) mesh.SetColors(colors);
             mesh.SetUVs(0, uv);
             mesh.subMeshCount = terrainMaterials.Length;
-            for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i);
+            // Bounds once for the whole mesh below, not once per submesh.
+            for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i, false);
             mesh.RecalculateBounds();
             ChunkMeshed?.Invoke(key, mesh);
             if (owners.Count == 0) return;
@@ -566,49 +579,104 @@ namespace PlanetHarvest.Voxel
 
         private void EnsureLoadedLocal(Vector3 local, float radius)
         {
+            using var _ = EnsureMarker.Auto();
             scratchKeys.Clear();
             CollectKeys(local, radius, scratchKeys);
             Data.Prefetch(scratchKeys);
-            foreach (var key in scratchKeys)
+            // Colliders cook on worker threads while the next chunk is meshed; all are assigned before this returns.
+            bool outer = deferColliders;
+            deferColliders = true;
+            try
             {
-                if (chunks.ContainsKey(key) && !dirty.Contains(key)) continue;
-                if (emptyKeys.Contains(key) && !dirty.Contains(key)) continue;
-                Rebuild(key);
-                dirty.Remove(key);
-                pendingSet.Remove(key);
+                foreach (var key in scratchKeys)
+                {
+                    if (chunks.ContainsKey(key) && !dirty.Contains(key)) continue;
+                    if (emptyKeys.Contains(key) && !dirty.Contains(key)) continue;
+                    Rebuild(key);
+                    dirty.Remove(key);
+                    pendingSet.Remove(key);
+                }
+            }
+            finally
+            {
+                deferColliders = outer;
+                AssignBakedColliders();
             }
             Physics.SyncTransforms();
         }
 
         /// <summary>
         /// Meshes the chunks a ray segment (world space) passes through if any of them is missing; true if something
-        /// was built (callers then retry their physics query).
+        /// was built (callers then retry their physics query). Chunks outside the streaming range stay for
+        /// <see cref="HoldSeconds"/> after the last probe that crossed them: a mast, a robot or a test station that asks
+        /// for its ground again and again far from every player would otherwise mesh the same chunks after every
+        /// streaming check (QA-022: 70 to 130 ms four times a second).
         /// </summary>
         public bool EnsureLoadedAlong(Vector3 origin, Vector3 direction, float distance)
         {
             if (!Streaming) return false;
-            scratchKeys.Clear();
+            using var _ = EnsureMarker.Auto();
             Vector3 a = transform.InverseTransformPoint(origin), d = transform.InverseTransformDirection(direction).normalized;
             int size = Data.CellsPerChunk;
+            float scale = transform.lossyScale.x;
+            bool built = false, outer = deferColliders;
+            // Step by step along the ray, and no further than the first ground: a probe from the sky towards the centre
+            // would otherwise mesh every cave and shaft below the surface it is looking for.
             for (float t = 0; t <= distance + size; t += size * .5f)
             {
+                scratchKeys.Clear();
                 var key = VoxelData.ChunkOf(Vector3Int.FloorToInt(a + d * Mathf.Min(t, distance)), size);
                 for (int x = -1; x <= 1; x++)
                 for (int y = -1; y <= 1; y++)
                 for (int z = -1; z <= 1; z++)
                 {
                     var k = key + new Vector3Int(x, y, z);
-                    if (!Data.MayHoldSurface(k) || chunks.ContainsKey(k) || emptyKeys.Contains(k) || scratchKeys.Contains(k)) continue;
+                    if (held.Count > 0 && held.ContainsKey(k)) held[k] = Time.unscaledTime + HoldSeconds;
+                    if (!Data.MayHoldSurface(k) || chunks.ContainsKey(k) || emptyKeys.Contains(k)) continue;
                     scratchKeys.Add(k);
                 }
+                if (scratchKeys.Count == 0) continue;
+                built = true;
+                Data.Prefetch(scratchKeys);
+                ensureBatch.Clear();
+                ensureBatch.AddRange(scratchKeys);
+                bool solid = false;
+                // Colliders cook on worker threads while the next chunk is meshed; all are assigned before the cast below.
+                deferColliders = true;
+                try
+                {
+                    foreach (var k in ensureBatch)
+                    {
+                        Rebuild(k);
+                        dirty.Remove(k);
+                        if (!InRange(k, MeshRadius + UnloadMargin)) held[k] = Time.unscaledTime + HoldSeconds;
+                        solid |= chunks.ContainsKey(k);
+                    }
+                }
+                finally
+                {
+                    deferColliders = outer;
+                    AssignBakedColliders();
+                }
+                if (!solid) continue;
+                Physics.SyncTransforms();
+                // Everything up to this step is meshed now, so a hit within it is the nearest ground.
+                if (Physics.Raycast(origin, direction, Mathf.Min(distance, t * scale), Planets.Placement.GroundLayer.GroundMask,
+                        QueryTriggerInteraction.Ignore)) break;
             }
-            if (scratchKeys.Count == 0) return false;
-            Data.Prefetch(scratchKeys);
-            var build = new List<Vector3Int>(scratchKeys);
-            foreach (var key in build) { Rebuild(key); dirty.Remove(key); }
-            Physics.SyncTransforms();
-            return true;
+            if (built) Physics.SyncTransforms();
+            return built;
         }
+
+        /// <summary>Seconds a chunk meshed for a ground probe outside the streaming range stays after its last probe.</summary>
+        public const float HoldSeconds = 20;
+        private readonly Dictionary<Vector3Int, float> held = new Dictionary<Vector3Int, float>();
+        private readonly List<Vector3Int> ensureBatch = new List<Vector3Int>(64);
+        private System.Predicate<Vector3Int> farEmpty, farSample;
+        /// <summary>Chunks currently kept for ground probes outside the streaming range (diagnostics, tests).</summary>
+        public int HeldChunks => held.Count;
+
+        private bool Held(Vector3Int key) => held.Count > 0 && held.ContainsKey(key);
 
         /// <summary>Chunks that can hold surface within the radius: mixed ones and those next to mined cells.</summary>
         private void CollectKeys(Vector3 local, float radius, List<Vector3Int> keys)
@@ -681,11 +749,14 @@ namespace PlanetHarvest.Voxel
                 nextStreamingCheck = Time.unscaledTime + .25f;
                 lastFocus.Clear();
                 lastFocus.AddRange(focusLocal);
-                RefreshPending();
-                // Unload only while a player is on the planet (not during loading, menus or a station visit).
-                if (playerFocus) UnloadFar();
+                using (StreamingMarker.Auto())
+                {
+                    RefreshPending();
+                    // Unload only while a player is on the planet (not during loading, menus or a station visit).
+                    if (playerFocus) UnloadFar();
+                }
             }
-            BuildPending();
+            using (PendingMarker.Auto()) BuildPending();
         }
 
         private void RefreshPending()
@@ -743,17 +814,26 @@ namespace PlanetHarvest.Voxel
         {
             if (pending.Count == 0) return;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            long limit = started + (long)(FrameMeshingBudgetMs * System.Diagnostics.Stopwatch.Frequency / 1000);
-            int built = 0;
-            while (pending.Count > 0)
+            long limit = started + (long)(FrameMeshingBudgetMs * .5 * System.Diagnostics.Stopwatch.Frequency / 1000);
+            // Colliders cook on worker threads while the next chunk is meshed, as in Flush; all are assigned below.
+            bool outer = deferColliders;
+            deferColliders = true;
+            try
             {
-                var (_, key) = pending[pending.Count - 1];
-                pending.RemoveAt(pending.Count - 1);
-                pendingSet.Remove(key);
-                if (chunks.ContainsKey(key) || emptyKeys.Contains(key)) continue;
-                Rebuild(key);
-                built++;
-                if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                while (pending.Count > 0)
+                {
+                    var (_, key) = pending[pending.Count - 1];
+                    pending.RemoveAt(pending.Count - 1);
+                    pendingSet.Remove(key);
+                    if (chunks.ContainsKey(key) || emptyKeys.Contains(key)) continue;
+                    Rebuild(key);
+                    if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
+                }
+            }
+            finally
+            {
+                deferColliders = outer;
+                AssignBakedColliders();
             }
             rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
             if (pending.Count == 0) UpdateReadyRadius();
@@ -761,16 +841,28 @@ namespace PlanetHarvest.Voxel
 
         private void UnloadFar()
         {
+            // Probed chunks whose hold ran out, or that a focus has reached meanwhile, are ordinary chunks again.
+            if (held.Count > 0)
+            {
+                unloadKeys.Clear();
+                foreach (var pair in held)
+                    if (pair.Value < Time.unscaledTime || InRange(pair.Key, MeshRadius + UnloadMargin)) unloadKeys.Add(pair.Key);
+                foreach (var key in unloadKeys) held.Remove(key);
+            }
             unloadKeys.Clear();
             foreach (var key in chunks.Keys)
-                if (!InRange(key, MeshRadius + UnloadMargin)) unloadKeys.Add(key);
+                if (!InRange(key, MeshRadius + UnloadMargin) && !Held(key)) unloadKeys.Add(key);
             foreach (var key in unloadKeys) Unload(key);
-            emptyKeys.RemoveWhere(key => !InRange(key, MeshRadius + UnloadMargin));
-            Data.ReleaseWhere(key => !InRange(key, MeshRadius + ReleaseMargin));
+            // The predicates are made once: a lambda per check would allocate four times a second.
+            farEmpty ??= key => !InRange(key, MeshRadius + UnloadMargin) && !Held(key);
+            farSample ??= key => !InRange(key, MeshRadius + ReleaseMargin) && !Held(key);
+            emptyKeys.RemoveWhere(farEmpty);
+            Data.ReleaseWhere(farSample);
         }
 
         private void Unload(Vector3Int key)
         {
+            held.Remove(key);
             if (!chunks.TryGetValue(key, out var filter)) return;
             chunks.Remove(key);
             ChunkUnloaded?.Invoke(key);

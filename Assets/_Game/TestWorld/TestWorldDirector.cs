@@ -120,6 +120,9 @@ namespace PlanetHarvest.TestWorld
 
         // ------------------------------------------------------------------ running
 
+        private static readonly Unity.Profiling.ProfilerMarker StationsMarker = new Unity.Profiling.ProfilerMarker("PH.TestStations"),
+            MeasureMarker = new Unity.Profiling.ProfilerMarker("PH.TestMeasure");
+
         internal void Tick(float seconds)
         {
             if (!Built)
@@ -133,14 +136,20 @@ namespace PlanetHarvest.TestWorld
                 return;
             }
             Meter.Tick(Time.unscaledDeltaTime);
-            if (!Guest) foreach (var station in stations) if (station.Built) station.Tick(seconds);
-            StepWatch(seconds);
+            using (StationsMarker.Auto())
+            {
+                if (!Guest) foreach (var station in stations) if (station.Built) station.Tick(seconds);
+                StepWatch(seconds);
+            }
             wait -= seconds;
             if (wait > 0 || stations.Count == 0) return;
             wait = MeasureInterval;
             measured = (measured + 1) % stations.Count;
-            Measure(stations[measured]);
-            signs[measured].Refresh();
+            using (MeasureMarker.Auto())
+            {
+                Measure(stations[measured]);
+                signs[measured].Refresh();
+            }
         }
 
         /// <summary>Refills the report of a station right now.</summary>
@@ -428,6 +437,7 @@ namespace PlanetHarvest.TestWorld
 
         internal void Dispose()
         {
+            Meter.Spikes.Dispose();
             if (Miner && Miner.Planet) Miner.Planet.CellMined -= CountMined;
             foreach (var sign in signs) if (sign) UnityEngine.Object.Destroy(sign.gameObject);
             signs.Clear();

@@ -187,8 +187,11 @@ namespace PlanetHarvest.Planets
             Draw(eye);
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker GenerateMarker = new Unity.Profiling.ProfilerMarker("PH.Grass");
+
         private void Generate(Vector3 eye)
         {
+            using var _ = GenerateMarker.Auto();
             work.Clear();
             float reach = Radius + 14;
             foreach (var pair in chunks)

@@ -1301,6 +1301,10 @@ namespace PlanetHarvest.UI
             ["player.freed"] = ("Du stecktest im Fels · nach oben befreit", "You were stuck in the rock · freed upwards"),
             ["settings.autosave"] = ("Autosave", "Autosave"),
             ["settings.autosaveMinutes"] = ("alle {0} min", "every {0} min"),
+            ["settings.frameLimit"] = ("Bildrate", "Frame rate"),
+            ["settings.frameVSync"] = ("VSync (Bildschirm)", "VSync (display)"),
+            ["settings.frameUnlimited"] = ("unbegrenzt", "unlimited"),
+            ["settings.frameFps"] = ("{0} Bilder/s", "{0} fps"),
             ["crew.autosaved"] = ("Automatisch gespeichert", "Saved automatically"),
             ["player.returnedToBase"] = ("Kein freier Platz in der Nähe · zurück zur Basis", "No free spot nearby · back to the base"),
         };

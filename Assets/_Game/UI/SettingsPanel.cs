@@ -21,7 +21,7 @@ namespace PlanetHarvest.UI
         private TMP_FontAsset font;
         private RectTransform panel;
         private TextMeshProUGUI title, volume, quality, scale, language, rebind, reset, close, hint, shader;
-        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom, autosaveName, autosave;
+        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom, autosaveName, autosave, frameName, frame;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
         public GameSettings Settings { get; private set; }
         public string SettingsPath => Path.Combine(Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath, "settings.json");
@@ -38,7 +38,7 @@ namespace PlanetHarvest.UI
 
         private void Build(RectTransform screen)
         {
-            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 570), UiKit.Ink);
+            panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 620), UiKit.Ink);
             panel.gameObject.AddComponent<FitToScreen>();
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
@@ -48,12 +48,13 @@ namespace PlanetHarvest.UI
             (languageName, language) = Row(210, ToggleLanguage, ToggleLanguage);
             (bloomName, bloom) = Row(260, ToggleBloom, ToggleBloom);
             (autosaveName, autosave) = Row(310, () => StepAutosave(-1), () => StepAutosave(1));
+            (frameName, frame) = Row(360, () => StepFrameLimit(-1), () => StepFrameLimit(1));
             // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
-            shader = UiKit.Button(panel, font, 22, 364, 476, 36, () => mining.OpenMenu(FieldMenu.Shader)).label;
-            rebind = UiKit.Button(panel, font, 22, 418, 230, 36, StartRebind).label;
-            reset = UiKit.Button(panel, font, 268, 418, 230, 36, ResetBindings).label;
-            close = UiKit.Button(panel, font, 22, 480, 476, 36, () => mining.CloseMenu()).label;
-            hint = UiKit.Label(panel, font, 22, 528, 476, 30, 14, UiKit.Muted);
+            shader = UiKit.Button(panel, font, 22, 414, 476, 36, () => mining.OpenMenu(FieldMenu.Shader)).label;
+            rebind = UiKit.Button(panel, font, 22, 468, 230, 36, StartRebind).label;
+            reset = UiKit.Button(panel, font, 268, 468, 230, 36, ResetBindings).label;
+            close = UiKit.Button(panel, font, 22, 530, 476, 36, () => mining.CloseMenu()).label;
+            hint = UiKit.Label(panel, font, 22, 578, 476, 30, 14, UiKit.Muted);
             panel.gameObject.SetActive(false);
         }
 
@@ -99,6 +100,13 @@ namespace PlanetHarvest.UI
             Apply(true);
         }
 
+        /// <summary>Steps the frame rate through VSync / 30 / 60 / 120 / 144 / unlimited (<see cref="FramePacing"/>).</summary>
+        public void StepFrameLimit(int direction)
+        {
+            Settings.frameLimit = FramePacing.Step(Settings.frameLimit, direction);
+            Apply(true);
+        }
+
         private void StartRebind()
         {
             var action = player.Actions?.FindAction("Player/Interact");
@@ -137,6 +145,8 @@ namespace PlanetHarvest.UI
             AudioListener.volume = Settings.masterVolume;
             if (Settings.quality >= 0 && Settings.quality != QualitySettings.GetQualityLevel())
                 QualitySettings.SetQualityLevel(Settings.quality, true);
+            // After the quality level, which brings its own VSync value.
+            FramePacing.Apply(Settings.frameLimit);
             Localization.Language = Settings.language;
             Art.PostEffects.Apply(mining.View, Settings.bloom);
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
@@ -170,6 +180,10 @@ namespace PlanetHarvest.UI
             autosave.text = Settings.autosaveMinutes > 0
                 ? Localization.Format("settings.autosaveMinutes", Settings.autosaveMinutes)
                 : Localization.Text("settings.off");
+            frameName.text = Localization.Text("settings.frameLimit");
+            frame.text = Settings.frameLimit == FramePacing.VSync ? Localization.Text("settings.frameVSync")
+                : Settings.frameLimit == FramePacing.Unlimited ? Localization.Text("settings.frameUnlimited")
+                : Localization.Format("settings.frameFps", Settings.frameLimit);
             rebind.text = $"{Localization.Text("settings.rebind")} ({InteractBinding()})";
             reset.text = Localization.Text("settings.reset");
             shader.text = Localization.Text("settings.shader");

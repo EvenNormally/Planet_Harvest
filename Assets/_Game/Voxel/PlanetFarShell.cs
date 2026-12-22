@@ -206,9 +206,12 @@ namespace PlanetHarvest.Voxel
             tiles[index] = (renderer, mesh.bounds.center, mesh.bounds.extents.magnitude);
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker RefreshMarker = new Unity.Profiling.ProfilerMarker("PH.FarShell");
+
         private void LateUpdate()
         {
             if (!planet) return;
+            using var _ = RefreshMarker.Auto();
             for (int k = 0; k < TilesPerFrame && pending.Count > 0; k++) Refresh(pending.Dequeue());
             transform.SetPositionAndRotation(planet.transform.position, planet.transform.rotation);
             CutOutNearRange();
