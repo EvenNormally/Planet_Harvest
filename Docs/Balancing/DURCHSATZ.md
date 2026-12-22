@@ -39,8 +39,9 @@ Schnittgröße (1 / 1,2 / 1,4 / 1,65).
 Die Abbaurate ist in keiner Phase der Engpass; das Spiel ist vollständig **logistikbegrenzt** (Tragen, Strahl, Kabine).
 
 **Überholt durch die Umstellung:** Mit dem 1-m³-Einstich braucht der Rucksack 24 Klicks (≈ 29 s [Sim]); früh begrenzt
-der Abbau (nah an der Basis) bzw. der Weg (fern), in der Mitte Abbau, Weg und Uplink, in den Akten 3–4 die Kabine
-(`PROGRESSION.md`, Abschnitte 5 und 6).
+der Abbau (nah an der Basis) bzw. der Weg (fern), danach Uplink, Ketten und Maschinen
+(`PROGRESSION.md`, Abschnitte 5 bis 7). Die Kabine ist seit der Orbitalkanone entfallen (ENTSCHEIDUNGEN #362 ff.); wo sie unten noch
+vorkommt, ist der Stand davor gemeint.
 
 ## 2. Logistik
 
@@ -55,7 +56,7 @@ der Abbau (nah an der Basis) bzw. der Weg (fern), in der Mitte Abbau, Weg und Up
 | Sammeltrichter | 6 m³ Puffer, muss per E bzw. Roboter/Pumpe befüllt werden | |
 | Präzisionsroboter | 240 m³/min roh, Trichter 48 m³, Zone 6–8 m breit und bis zur gewählten Tiefe (8 m bis Kern), entlädt automatisch in Trichter oder Pufferlager ≤ 7 m ab Zonenrand | effektiv durch die Kette begrenzt: ≤ 120 m³/min mit Mk I |
 | Pumpe | 1 m³ je 1,5 s in 10-m³-Tank, See 60 m³ | 40 m³/min, insgesamt 60 m³ |
-| Kabine | eine Containerladung je Fahrt, 2 × 3 s | Erde 20 m³ → 200 m³/min, Stein 12 → 120, Wasser 10 → 100, Biomasse/Titan 6 → 60, Kupfer 5 → 50, Eisen/Kristall/Gold 4 → 40, Quarz 3 → 30, Alien/Kern 2 → 20 m³/min (nur ein Material je Fahrt) |
+| Kabine (abgelöst, #362) | eine Containerladung je Fahrt, 2 × 3 s | Erde 20 m³ → 200 m³/min, Stein 12 → 120, Wasser 10 → 100, Biomasse/Titan 6 → 60, Kupfer 5 → 50, Eisen/Kristall/Gold 4 → 40, Quarz 3 → 30, Alien/Kern 2 → 20 m³/min (nur ein Material je Fahrt) |
 
 ### Rundlauf Rucksack (Abbau 2 Schläge + Weg hin/zurück + Abladen) – vor der Umstellung
 

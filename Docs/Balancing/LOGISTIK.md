@@ -26,13 +26,12 @@ mit ± 2 % festgeschrieben. Der Test lief am 04.12.2026 im vollen EditMode-Lauf 
 
 - **Kettenleistung** = Menge je Takt × 60 / Taktzeit; bei gemischten Stufen das kleinste Stück (Sender-Stufe jedes
   Knotens). `LogisticsBalance.ChainRate`, `BeamTiers.CubicMetresPerMinute`. [Code]
-- **Durchsatz** eines Roboters an einer Kette = min(Roboter-Rohleistung, Kette, Kabine für das Material).
-  `LogisticsBalance.Throughput`, Grenze als `LogisticsLimit` (Robot / Chain / Cabin). [Code]
+- **Durchsatz** eines Roboters an einer Kette = min(Roboter-Rohleistung, Kette). Die Orbitalkanone nimmt alles an (Kapsel
+  oder Sofortverkauf, ENTSCHEIDUNGEN #362). `LogisticsBalance.Throughput`, Grenze als `LogisticsLimit` (Robot / Chain). [Code]
 - **Räumzeit** = Volumen / Durchsatz + Umsetzen × 20 s. „Roboter frei“ = max(Volumen / Rohleistung,
   (Volumen − Puffer − Roboterpuffer) / Durchsatz) + Umsetzen. `LogisticsBalance.Clear`. Die Laufzeit eines Pakets
   durch die Kette (Plan: 8,5 s) ist **nicht** enthalten. [Code]
-- **Kabine** = Containergröße × Logistikfaktor × 10 Fahrten/min (Umlauf 2 × `EarthFreight.LegSeconds` = 6 s).
-  `CampaignModel.CabinTripsPerMinute`, `LogisticsBalance.CabinRate`. [Code]
+- **Kabine:** entfallen (#362, #364). Sie war bis 22.12.2026 der dritte Engpass (Abschnitt 8).
 - **Kampagnenmodell, neue Regel (Plan 9.2):** Mit `CampaignModel.MachinesThroughChains = true` liefern Maschinen nur
   durch die Ketten des Akts: Automatik = min(Ketten × Stufenleistung, max(Ketten × 120, Maschinen)).
   Die Stufe je Akt folgt der Lizenz (Aufträge vor dem Akt, `CampaignModel.ChainTierOf`). Standard ist **aus**, weil
@@ -61,7 +60,7 @@ Mk I kommt aus `TractorBeam.asset` (`BeamSettings`), Mk II–IV aus den Tabellen
 | Masten insgesamt | 1 024 | | | | `maximumMasts`, `BuildingCatalog.MastLimit` [Code], #295 |
 
 - **Mk IV, Begründung der Zahlen:** In Akt 5 liefert ein Großroboter rund 6 100 m³/min roh. Eine Mk-III-Kette deckt
-  31 % davon, eine Mk-IV-Kette 79 %. 4 800 m³/min liegen unter der Stein-Kabine von Akt 5 (12 000 m³/min), mehrere
+  31 % davon, eine Mk-IV-Kette 79 %. 4 800 m³/min liegen unter den Großmaschinen von Akt 5 (6 000 m³/min), mehrere
   Ketten bleiben also sinnvoll. Preise und Trichter folgen dem Muster × 4; die Kosten je m³/min steigen (Senke im
   Spätspiel: 64 Knoten ≈ 164 000 Cr). Lizenz in der Liga des Rucksacks (25 000) und Uplinks U5 (120 000) ab Auftrag 12.
 - Die Lizenz Mk IV ändert die Baustufe für Trichter und Mast nicht über Mk III; Mk IV baut die eigene Karte
@@ -167,10 +166,13 @@ Alle Werte [Code]. Flottenlimit 2 Hangars (`HangarTiers.MaxHangars`) → höchst
 eine Drohne je angefangene 500 m³ eines Ziels, neues Ziel spätestens alle 2 s, Übergabe in die Annahme mit dem
 2-Fachen der Abbaurate, „unerreichbar“ 60 s, verdoppelt bis 600 s, sechs Anflugrichtungen.
 
-## 8. Kabinenleistung je Akt (Bestand)
+## 8. Kabinenleistung je Akt (abgelöst)
+
+> **Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.):** Es gibt keine Kabine und keine Durchsatzgrenze der Anlage
+> mehr, und der Logistikfaktor vergrößert keinen Container (#364). Die Tabelle bleibt nur als Vergleich stehen.
 
 Logistikfaktor nach Aufträgen 0 / 4 / 6 / 9 / 12 / 15: 1 / 4 / 10 / 25 / 100 / 250 (`LogisticsTiers.Steps`) [Code].
-Kabine 10 Fahrten/min [Code `EarthFreight.LegSeconds` = 3 s]. Containergrößen aus
+Kabine 10 Fahrten/min (2 × 3 s). Containergrößen aus
 `ScriptableObjects/Materials/*.asset containerCubicMetres` [Code]: Erde 20, Stein 12, Eisen 4, Kupfer 5 m³.
 
 | m³/min | Akt 1 | Akt 2 | Akt 3 | Akt 4 | Akt 5 | Akt 6 |
@@ -180,7 +182,7 @@ Kabine 10 Fahrten/min [Code `EarthFreight.LegSeconds` = 3 s]. Containergrößen 
 | Eisen (4 m³) | 40 | 160 | 400 | 1 000 | 4 000 | 10 000 |
 | Kupfer (5 m³) | 50 | 200 | 500 | 1 250 | 5 000 | 12 500 |
 
-Alle Tabellenwerte [Rechnung]. Die Kabine wird von allen Materialien geteilt.
+Alle Tabellenwerte [Rechnung]. Die Kabine wurde von allen Materialien geteilt.
 
 ## 9. Rechenbeispiele des Plans, nachgerechnet
 
@@ -190,13 +192,13 @@ Ohne Paketlaufzeit (Modell), in Klammern mit den 8,5 s Laufzeit des Plans.
 
 | Lösung | begrenzt durch | Räumzeit Modell | Plan | Bewertung |
 |---|---|---|---|---|
-| Präzision, Filter Eisen, Mk I, Akt 1 | Kabine Eisen 40 | 96 / 40 = 2,40 min (2,54) | ≈ 2,5 min | stimmt [Rechnung] |
-| Präzision ohne Filter, 2 Ketten Mk I | Kabine (geteilt) | 24 + 13,3 Fahrten = 3,73 min (3,88) | ≈ 3,9 min | stimmt [Rechnung] |
-| Dasselbe Akt 3, Filter, Mk II (Kabine Eisen 400) | Roboter 240 | 0,40 min = 24 s (32,5 s) | ≈ 33 s | stimmt [Rechnung] |
+| Präzision, Filter Eisen, Mk I, Akt 1 | Kette 120 | 96 / 120 = 0,80 min (0,94) | ≈ 2,5 min | **schneller als der Plan:** er rechnete mit der Kabine (Eisen 40 m³/min) [Rechnung] |
+| Präzision ohne Filter, 2 Ketten Mk I | Kette Stein 120 | 160 / 120 = 1,33 min (1,47) | ≈ 3,9 min | **schneller als der Plan:** wie oben, Kabine geteilt [Rechnung] |
+| Dasselbe Akt 3, Filter, Mk II | Roboter 240 | 0,40 min = 24 s (32,5 s) | ≈ 33 s | stimmt [Rechnung] |
 
 Kosten der dritten Zeile [Code]: Roboter 80 Cr, Trichter Mk II 120 Cr, 3 Masten Mk II 480 Cr, Lizenz Mk II 600 Cr.
 
-### 9.2 Plan 5.2, Feld B · Abraumfeld 32 × 32 × 2 m = 2 048 m³ Erde (Akt 2, Kabine Erde 800 m³/min)
+### 9.2 Plan 5.2, Feld B · Abraumfeld 32 × 32 × 2 m = 2 048 m³ Erde (Akt 2)
 
 | Lösung | begrenzt durch | Räumzeit | Plan | Bewertung |
 |---|---|---|---|---|
@@ -205,16 +207,15 @@ Kosten der dritten Zeile [Code]: Roboter 80 Cr, Trichter Mk II 120 Cr, 3 Masten 
 | Flächenräumer, Mk I | Kette 120 | **17,07 min** | 17,1 min | stimmt [Rechnung, Test] |
 | Flächenräumer, Mk I + Pufferlager 400 m³ | Kette 120 | geliefert 17,07 min, Roboter frei nach (2 048 − 400 − 80) / 120 = **13,07 min** | 17,1 / 13,1 min | stimmt [Rechnung, Test] |
 | Flächenräumer, Mk II | Kette 480 | **4,27 min** | 4,3 min | stimmt [Rechnung, Test] |
-| Flächenräumer, Mk III, ohne Kabine | Roboter 900 | **2,28 min** | 2,3 min | stimmt [Rechnung, Test] |
-| Flächenräumer, Mk III, mit Kabine Akt 2 | **Kabine Erde 800** | 2 048 / 800 = **2,56 min** | 2,3 min | **Abweichung** [Rechnung, Test] |
+| Flächenräumer, Mk III (erst ab Auftrag 9) | Roboter 900 | **2,28 min** | 2,3 min | stimmt [Rechnung, Test] |
 
-- **Abweichung Mk III auf Feld B:** Der Plan rechnet ohne Kabine. Feld B liegt in Akt 2; dort fährt die Kabine
-  800 m³/min Erde, also begrenzt sie und nicht der Roboter. Zudem gibt es Mk III erst ab Auftrag 9 (Akt 4), Feld B
-  mit Mk III ist in Akt 2 gar nicht baubar. [Code `LicenseContractCounts`]
+- **Mk III auf Feld B:** Die frühere Grenze durch die Kabine (Erde 800 m³/min, 2,56 min) ist entfallen. Mk III gibt es erst
+  ab Auftrag 9 (Akt 4); in Akt 2 begrenzt also die beste lizenzierte Kette (Mk II, 480 m³/min, 4,27 min).
+  [Code `LicenseContractCounts`, Test]
 - Der Flächenräumer braucht ein Depot (ab Auftrag 4) und ist ab Auftrag 5 frei; in Akt 2 (Aufträge 4–5) also
   frühestens nach dem fünften Auftrag. [Code]
 
-### 9.3 Plan 6.3 · gemischte Kette Mk III → Mk I → Mk II (Port Stein, Akt 4, Kabine 3 000 m³/min)
+### 9.3 Plan 6.3 · gemischte Kette Mk III → Mk I → Mk II (Port Stein, Akt 4)
 
 Quelle: Flächenräumer 900 m³/min, Puffer 80 m³.
 
@@ -252,8 +253,8 @@ aus den Aktdaten von `CampaignModel.CoastWorld` (Ketten, Maschinen) und den Form
 
 - Die neue Regel ist **opt-in** (`MachinesThroughChains`), weil die bestehenden Korridortests die alte Summe
   festschreiben. Mit der neuen Regel sinkt die Automatik in Akt 3–6 um 360–960 m³/min. Ob das die Aktdauern und
-  damit die Korridore in `PROGRESSION.md` verschiebt, ist nicht nachgerechnet; die Kabine (Abschnitt 8) und das
-  Orbit-direkt der Akte 5–6 bleiben unverändert.
+  damit die Korridore in `PROGRESSION.md` verschiebt, ist nicht nachgerechnet; das Orbit-direkt der
+  Akte 5–6 bleibt unverändert.
 - Ein Akt kann seine Stufe festlegen (`ActPlan.ChainTier`, Standard −1 = nach Lizenz). [Code]
 - Seit Mk IV (05.12.2026) laufen die Akte 5 und 6 nach Lizenz mit Mk IV; die Automatik ändert sich nicht, weil dort die
   Maschinen begrenzen, nicht die Ketten. [Rechnung, `LogisticsBalanceTests`]
@@ -279,7 +280,7 @@ Werte aus dem Code (`MergerRules`, `SorterRules`, `CourierRules`, `BuildingCatal
 | Drohnensender | 3 × 3 Zellen, Lager 80 / 240 / 480 m³, 1 / 2 / 3 Drohnen, 20 / 30 / 40 m³ je Flug, 22 m/s, 1 500 / 6 000 / 18 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Bei 22 m/s und 2 s Andocken braucht ein Flug über 1 km rund 100 s hin und zurück; Stufe 3 trägt damit etwa 70 m³/min, weniger als eine Mk-II-Kette (480 m³/min). Drohnen sind für Entfernung, Ketten für Masse. |
 | Drohnenempfänger | 3 × 3 Zellen, Lager 120 / 400 / 800 m³, 1 000 / 4 000 / 12 000 Credits, ab Auftrag 5 / 8 / 11, Limit 6 | Größer als der Sender, damit Ankünfte bei kurzem Rückstau der abgehenden Kette nicht warten. |
 | Wasserstrahl | Stufen, Preise und Lizenz der Traktorstrahlen; Pumpe/Tank → Saugmast 12 m, Schwimmpumpe 64 m | Keine zweite Lizenzleiter; 64 m wie die frühere Schwimmpumpen-Übergabe. |
-| Wasseranschluss | 1 je Lift, sofort geliefert, kein Container | Nutzerwunsch („geht sofort weg“). |
+| Wasseranschluss | 1 je Kanone; Wasser füllt die Kapsel einer Wasserstufe, sonst wird es sofort verkauft (#366, vorher „kein Container“ #239) | Nutzerwunsch („geht sofort weg“) gilt weiter für alles, was die Stufe nicht braucht. |
 
 Nicht gemessen: echter Durchsatz der Kurierdrohnen im Spiel und Bildrate mit vielen Drohnen (Industriehof-Sonde).
 
@@ -309,14 +310,16 @@ Runde dauert 2 · Weg / v + 4 · 10 m / v + 2 · Andocken; die Drohnen steigen a
 | III | 110 m | ≈ 3 700 m³/min | 3 630 m³/min | 3 700 |
 
 Der Plan nannte 360 / 1 200 / 4 200 m³/min und rechnete nur einen Aufstieg je Weg. Die Spielwerte bleiben, die Tabelle folgt der
-Messung. Damit liefert jede Stufe weniger als die Kabine ihrer Zeit: Drohnen räumen Kisten, die Ketten tragen die Masse.
+Messung. Damit liefert jede Stufe weniger als die Ketten des Akts, in dem es sie gibt (480 / 1 440 / 9 600 m³/min):
+Drohnen räumen Kisten, die Ketten tragen die Masse.
 
 **Ketten je Port (E3):** 1 / 1 / 2 / 2 / 3 / 4 nach Logistikstufe (`LogisticsTiers.LinesPerPort`). Die Obergrenze eines Ports
 ist Ketten × Kettenleistung der lizenzierten Stufe: ab Auftrag 12 drei Ketten Mk IV zu je 4 800 m³/min, ab Auftrag 15 vier,
 zusammen 19 200 m³/min.
 
-**E4 (Mk V):** nicht nötig. Im Endspiel (Auftrag 15) trägt ein Port das 0,6- bis 1-Fache der Steinkabine; den Rest liefern
-Leviathan und Direktlieferungen.
+**E4 (Mk V):** nicht nötig. Ein einziger Port trägt in jedem Akt die Großmaschinen des Modells: Akt 3 960 zu 600, Akt 4 3 840 zu
+2 400, Akt 5 14 400 zu 6 000, Akt 6 19 200 zu 9 000 m³/min (`NetworkBalance.PortShareOfMachines`). Die Masse des Endspiels liefern
+Leviathan und Direktlieferungen. Der frühere Vergleich mit der Steinkabine ist entfallen (#362).
 
 Nicht gemessen: Durchsatz eines Großlagers mit vier vollen Eingängen und Bildzeit mit mehreren Sammelstationen und vielen
 Drohnen im Endspiel.

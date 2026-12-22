@@ -41,6 +41,9 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
   `Art/Models/Characters`; `--compare DIR` rendert neben `Docs/Art/Referenzen/Referenz_Charaktere.png`, `--clipcheck`
   prüft alle Clips auf Durchdringung). Danach in Unity **Planet Harvest → Charaktere → Assets erzeugen**
   (`Editor/CharacterAssetBuilder`: Materialien, Animator, Prefabs, `CharacterCatalog`).
+- Orbitalkanone: `blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export unity`
+  (`build` baut LOD0–2, `export` schreibt FBX, `.blend` und `measure.json` nach `Tools/Blender/kanone/out`, `unity` kopiert die
+  drei FBX nach `Art/Models/Base`). Danach in Unity **Planet Harvest → Modelle → Orbitalkanone Prefab bauen**.
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
   (`Editor/ModelImportTool`, `Editor/SpaceElevatorImport`, `Editor/IconBaker`) importiert.
@@ -56,21 +59,22 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   geöffnet (Editor, Tests), wird der Titel übersprungen.
 - **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode
   testbar: `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
-  `PlatformLowering`, `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`,
+  `PlatformLowering`, `LoaderMotion`, `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`,
   `EarthMining` verbinden sie mit der Szene. Neue Regeln nach diesem Muster bauen.
 - **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
   Randvertices, begrenztes Mesh-Budget pro Frame). `ChunkDeltaCodec` komprimiert Abbau-Deltas für Spielstand und Netzwerk.
 - **Materialbuchhaltung ist eine Invariante:** Jeder abgebaute Kubikmeter wird genau einmal gebucht (`DrillStroke` → Rucksack →
-  Container → Kabine → Orbit). Die Vollprüfung vergleicht entfernte Menge mit Rucksäcken, Containern und Lieferungen.
+  Kapsel der Stufe → Laderarm und Rohr → Orbit, oder Sofortverkauf direkt als geliefert). Die Vollprüfung vergleicht
+  entfernte Menge mit Rucksäcken, Kapseln, Arm, Rohr und Lieferungen.
   Neue Materialflüsse müssen diese Bilanz erhalten (Ausnahme: Spielstände mit `DeveloperMode.Tainted`).
 - **Koop (bis 4 Spieler):** `Core/ExpeditionCrew` betreibt Solo und Host mit denselben Regeln, je Crewplatz ein
-  `CrewMember` (Platzvergabe rein in `CrewRoster`). Gäste senden nur Absichten (`unload`, `load`, `ship`, `upgrade`,
+  `CrewMember` (Platzvergabe rein in `CrewRoster`). Gäste senden nur Absichten (`unload`, `load`, `fire`, `upgrade`,
   Platzierungsziel …); der Host prüft sie mit denselben reinen Funktionen und synchronisiert den Zustand (Beitritts-Snapshot
   + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v30), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v31), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil
@@ -84,9 +88,11 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Kurve aus `WaterBasins`). Pumpen sind Rastergebäude (`Buildings/PumpRules`, `WaterIntake`). Die Wellen kommen aus
   `Planets/WaterWaves` und müssen in C# und `Art/Shaders/WaterWaves.hlsl` gleich bleiben. Unterwasser: `Art/UnderwaterView`
   + `UnderwaterFeature` (Renderer-Eintrag nur über `Editor/UnderwaterFeatureSetup`).
-- **Space Elevator:** `SpaceElevatorRig` liest alle Maße, Plätze (`SE_Slot_XX`), Ports (`SE_Port_XX`) und Beine aus dem
-  importierten Blender-Modell; nicht hart codieren. Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`)
-  zu Ports, **keine Förderbänder** (Designentscheidung). Ketten beginnen an einem Mast direkt an der Quelle
+- **Orbitalkanone (Klassen heißen weiter `EarthElevator`/`SpaceElevatorRig`):** `SpaceElevatorRig` liest alle Maße, Plätze
+  (`SE_Slot_XX`), Ports (`SE_Port_XX`), Beine, Ladebuchten und den Laderarm aus dem importierten Blender-Modell; nicht hart
+  codieren. Stufenregeln stehen rein in `EarthFreight` (ENTSCHEIDUNGEN #362–#375): je Anforderung eine Kapsel in Auftragsgröße,
+  alles andere wird sofort verkauft, kein Übertrag, ein Schuss je Stufe, gefeuert nur durch den Spieler.
+  Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`) zu Ports, **keine Förderbänder** (Designentscheidung). Ketten beginnen an einem Mast direkt an der Quelle
   (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
   (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
   reine Regeln in `Logistics/BeamBuild`) oder der Verknüpfen-Modus.
