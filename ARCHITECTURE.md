@@ -893,7 +893,13 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
     (Teleporter), Roboterbetrieb (Depot); Tür bei Spielern in der Nähe. Nähe- und Bildstufen wie bei den Pumpen.
   - Fahrzeuge: `Vehicles/VehicleMotions` + `VehicleRig` lesen Tempo, Lenkung, Gas, Bremse, Sprint aus der Bewegung des
     Körpers (beim Gast ohne neue Netzdaten), dazu Graben bei schweren Fahrzeugen (`Leans = false`, `VehicleBay.AnimateHeavy`).
+    Der Kristall-Krabbler bekommt dazu Pulsladung, Füllstand und Entladen (`HeavyVehicleDriver.ChargeShare`, `LoadShare`,
+    `ShownDigging`/`ShownUnloading`; Gäste lesen Graben und Entladen aus dem replizierten Laderaum) und die Ganganteile `Walk`, `Shuffle`,
+    `Pivot`, `Gait`. Tabellenzeilen können ihre Welle nach dem Weg zählen (`Pace.Way`), damit der Körper im Schritt wippt.
     Ausbaustufen blenden eigene Teile ein. Schwenken, Heben und Rad des Schaufelradbaggers bleiben bei `BucketWheelRig`.
+  - Beine: `Vehicles/WalkerLegs` (#324) stellt `Bein<i>`–`Knie<i>`–`Fuss<i>` so, dass stehende Krallen (`Krallenpunkt<i>`) am Boden
+    bleiben: beim Gehen, Seitwärtsgang, Drehen und Ducken. Gerade und ungerade Beine wechseln sich ab. Eingeschaltet über
+    `VehicleMotions.Table.Stroke`/`StepHeight`; die Beine stehen deshalb nicht in der Tabelle.
   - Drohne: `Drones/DroneRig` (Flug, Tempo, Steigen, Last, angedockt, Arbeit) in Abbauflotte, Kurieren und Montage.
   - Strahlgeräte: `Logistics/BeamDeviceMotions` für Mast, Trichter, Schwebeknoten, Schwebetrichter (Signale verbunden,
     Fracht fließt, Trichterfüllung; nur nahe am Betrachter) und die Roboterkiste (`MiningRobotFleet.MoveBoxes`).
@@ -906,8 +912,8 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Befund ist und das Manifest bis auf `triangles` dem alten gleicht. `--install` kopiert FBX, Manifest und `.blend`.
 - **Tests:** `BuildingRigTests`, `VehicleRigTests`, `DroneRigTests`, `BeamDeviceMotionTests` prüfen je Modell: jede
   Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
-- **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen weiter auf der Oberkante statt am
-  `Sitzpunkt`, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.
+- **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen nur beim Schaufelradbagger und beim
+  Kristall-Krabbler am Anker (`BW_Seat`, `Sitzpunkt`), sonst weiter auf der Oberkante, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.
 
 ## Bodenstruktur, Bildrate und Bodenproben (Stand 22.12.2026, Spielstand v29 unverändert)
 

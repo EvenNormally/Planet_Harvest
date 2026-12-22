@@ -107,6 +107,10 @@ namespace PlanetHarvest.Vehicles
         private float modeLeft;
         /// <summary>Crystal crawler pulse: charge time, charging now, earliest next charge; a guest rider counts its own hold time for the HUD.</summary>
         private float charge, nextPulse, guestCharge;
+        /// <summary>Guest: until when the body shows digging and unloading, and the hold it saw last.</summary>
+        private float guestDigUntil, guestUnloadUntil;
+        private long guestHold;
+        private const float GuestShowSeconds = 1.2f;
         private bool charging;
         /// <summary>Leviathan: speed along its heading (momentum).</summary>
         private float swimSpeed;
@@ -195,6 +199,14 @@ namespace PlanetHarvest.Vehicles
         public bool RampMode => spec.Dig == VehicleDig.Tunnel && Pattern == DigPattern.Ramp;
         /// <summary>Crystal crawler pulse: charging now (host, or the guest rider's own hold) and the charge share (0 … 1).</summary>
         public bool Charging => charging || guestCharge > 0;
+        /// <summary>
+        /// What the body shows of the work (presentation). The host knows it; a guest reads digging and unloading from the
+        /// replicated hold (it grows or shrinks) and, as the rider, from its own key.
+        /// </summary>
+        public bool ShownDigging => Digging || guestCharge > 0 || Time.time < guestDigUntil;
+        public bool ShownUnloading => Unloading || Time.time < guestUnloadUntil;
+        /// <summary>Share of the hold in use (0 … 1).</summary>
+        public float LoadShare => cargo != null && cargo.Capacity > 0 ? Mathf.Clamp01((float)((double)cargo.Amount / cargo.Capacity)) : 0;
         public float ChargeShare => Mathf.Clamp01((charging ? charge : guestCharge) / HeavyControl.PulseChargeSeconds);
         /// <summary>Crystal crawler pulse: crater radius if released now (m).</summary>
         public float PulseRadius => HeavyControl.PulseRadius(charging ? charge : guestCharge, Stage);
@@ -400,6 +412,9 @@ namespace PlanetHarvest.Vehicles
                 // A guest rider sees its own pulse charge (the host decides when it fires).
                 guestCharge = local && spec.Dig == VehicleDig.Field && Pattern == DigPattern.Pulse && dig
                     ? Mathf.Min(guestCharge + Time.deltaTime, HeavyControl.PulseChargeSeconds) : 0;
+                if (cargo.Amount > guestHold || local && dig && !Full && Pattern != DigPattern.Pulse) guestDigUntil = Time.time + GuestShowSeconds;
+                else if (cargo.Amount < guestHold) guestUnloadUntil = Time.time + GuestShowSeconds;
+                guestHold = cargo.Amount;
                 if (local) SendDrive();
                 Follow();
                 return;

@@ -1300,6 +1300,14 @@ namespace PlanetHarvest.Vehicles
             if (miner) driver.Connect(miner);
             drivers[index] = driver;
             if (model) rigs[index] = VehicleRig.Create((VehicleKind)index, root, model);
+            // A walker with a saddle: the rider sits in it. The camera orbits its anchor, which leaves the body: the view
+            // must not bob with every step.
+            if (model && spec.Dig == VehicleDig.Field && ModelLibrary.Find(model, "Sitzpunkt") is { } saddle)
+            {
+                var view = ModelLibrary.Find(model, "Kamerapunkt");
+                if (view) view.SetParent(root, true);
+                driver.SetAnchors(saddle, view);
+            }
             if (excavator)
             {
                 var rig = root.gameObject.AddComponent<BucketWheelRig>();
@@ -1350,7 +1358,11 @@ namespace PlanetHarvest.Vehicles
             if (rigs[i] != null)
             {
                 var stage = Stage((VehicleKind)i);
-                rigs[i].Step(dt, body.up, state[i].rider >= 0, stage.DriveSpeed > 0 ? stage.DriveSpeed : 6, state[i].level, digging);
+                var driver = drivers[i];
+                bool field = driver && driver.Spec.Dig == VehicleDig.Field;
+                rigs[i].Step(dt, body.up, state[i].rider >= 0, stage.DriveSpeed > 0 ? stage.DriveSpeed : 6, state[i].level,
+                    field ? driver.ShownDigging && !driver.Charging : digging, field ? driver.ChargeShare : 0,
+                    field ? driver.LoadShare : 0, field && driver.ShownUnloading);
                 return;
             }
             if (spinners[i] != null && digging)

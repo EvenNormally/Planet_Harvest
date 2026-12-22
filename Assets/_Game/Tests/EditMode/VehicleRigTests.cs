@@ -54,7 +54,7 @@ namespace PlanetHarvest.Tests
         [TestCase(VehicleKind.DriftCollector, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_DriftCollector.fbx", 35)]
         [TestCase(VehicleKind.GiantDrill, "Assets/_Game/Art/Models/Vehicles/DrillTank.fbx", 50)]
         [TestCase(VehicleKind.BucketWheel, "Assets/_Game/Art/Models/Machines/BucketWheelDrill.fbx", 40)]
-        [TestCase(VehicleKind.CrystalCrawler, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_CrystalCrawler.fbx", 50)]
+        [TestCase(VehicleKind.CrystalCrawler, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_CrystalCrawler.fbx", 85)]
         [TestCase(VehicleKind.Leviathan, "Assets/_Game/Art/Models/AlienTech/AlienVehicle_Leviathan.fbx", 45)]
         public void EveryRebuiltModelHasThePartsOfItsTable(VehicleKind kind, string path, int moving)
         {
@@ -154,6 +154,36 @@ namespace PlanetHarvest.Tests
             body.transform.position += Vector3.right * 500;
             rig.Step(.02f, Vector3.up, true, 10, 0);
             Assert.Less(rig.Signal(VehicleRig.Speed), .01f);
+        }
+
+        /// <summary>Walkers: the shares of the gait are signed, add up to one full gait and vanish when the body stands.</summary>
+        [Test]
+        public void TheRigSplitsTheGaitIntoWalkingSidlingAndTurning()
+        {
+            var rig = VehicleRig.Create(VehicleKind.HoverBike, body.transform, model);
+            void Go(Vector3 perSecond, float turn, int steps)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    body.transform.Rotate(0, turn * .02f, 0);
+                    body.transform.position += body.transform.TransformDirection(perSecond) * .02f;
+                    rig.Step(.02f, Vector3.up, true, 5, 0, false, .5f, .25f, true);
+                }
+            }
+            Go(new Vector3(0, 0, -4), 0, 100);
+            Assert.AreEqual(-1, rig.Signal(VehicleRig.Walk), .02f, "backwards");
+            Assert.AreEqual(1, rig.Signal(VehicleRig.Gait), .02f);
+            Go(new Vector3(3, 0, 3), 0, 150);
+            Assert.AreEqual(.5f, rig.Signal(VehicleRig.Walk), .02f);
+            Assert.AreEqual(.5f, rig.Signal(VehicleRig.Shuffle), .02f, "to the right");
+            Assert.AreEqual(.6f, rig.Signal(VehicleRig.Strafe), .02f);
+            Go(Vector3.zero, -60, 150);
+            Assert.AreEqual(-1, rig.Signal(VehicleRig.Pivot), .02f, "turns to the left on the spot");
+            Go(Vector3.zero, 0, 150);
+            Assert.AreEqual(0, rig.Signal(VehicleRig.Gait), .02f);
+            Assert.AreEqual(.5f, rig.Signal(VehicleRig.Charge));
+            Assert.AreEqual(.25f, rig.Signal(VehicleRig.Load));
+            Assert.AreEqual(1, rig.Signal(VehicleRig.Unload));
         }
     }
 }

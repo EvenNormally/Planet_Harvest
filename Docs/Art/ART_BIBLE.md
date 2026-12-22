@@ -65,7 +65,8 @@ Gilt für die Alien-Werkzeuge 6–11, die Alien-Fahrzeuge und den Grav-Lift (ENT
   Resonanzgabel türkis, Plasma-Peitsche magenta, Gravitationsgreifer violett, Phasen-Zerleger mint, Nanit-Schwarm
   gelbgrün, Singularitäts-Werfer weiß auf schwarz, Schwebe-Sammler cyan, Kristall-Krabbler pink, Leviathan orange.
 - **Bewegung:** Teile namens `Ring` (Werkzeuge) bzw. `Ring`, `Ring2`, `Ring3` (Leviathan) drehen sich beim Einsatz um
-  die Arbeitsachse +Z; die Beine des Krabblers heißen `Bein0`–`Bein5`.
+  die Arbeitsachse +Z; die acht Beine des Kristall-Krabblers heißen `Bein0`–`Bein7` (mit `Knie`, `Fuss`), seine
+  zwei ungleichen Scheren `Schere_L` (Brecher) und `Schere_R` (Schneider) mit beweglichem `Scherenfinger` (#323).
 - **Maße:** Handwerkzeuge etwa 0,5 m, Ursprung am Griff. Schwebe-Sammler 4,4 × 0,9 × 3,6 m, Kristall-Krabbler etwa
   9 × 4,5 × 10 m, Leviathan etwa 26 × 18 × 60 m. Fahrzeuge haben einen Marker `Sitzpunkt`.
 - **Abgrenzung:** die klassischen Werkzeuge (Petrol, Beige, Warnstreifen) bleiben menschlich-industriell; Alien-Tech

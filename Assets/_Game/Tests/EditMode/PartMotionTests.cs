@@ -81,5 +81,17 @@ namespace PlanetHarvest.Tests
             Assert.Greater(Quaternion.Angle(still, Part("Rad").localRotation), 30);
             Assert.That(() => motion.Step(.02f, signals), Is.Not.AllocatingGCMemory());
         }
+
+        [Test]
+        public void ARowMayCountItsCyclesByTheWay()
+        {
+            var motion = new PartMotion(model.transform, new[]
+                { new MoveSpec("Arm", Move.Bob, Vector3.up, 1, 0, 1000, rate: .25f, phase: .25f, pace: Pace.Way) });
+            var signals = new float[] { 1 };
+            motion.Step(3, signals);
+            Assert.AreEqual(3, Part("Arm").localPosition.y, .001f, "a quarter ahead, and time does not move it");
+            motion.Step(.1f, signals, 2);
+            Assert.AreEqual(1, Part("Arm").localPosition.y, .001f, "half a cycle after 2 m");
+        }
     }
 }
