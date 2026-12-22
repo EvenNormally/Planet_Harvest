@@ -133,10 +133,10 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>
         /// Kinds whose Blender model is still to come: they are drawn from primitives until then (tests skip their model
-        /// checks): the silo and the industrial store (#298), the cargo dock (#305).
+        /// checks). None since phase 10 of the logistics plan (#307): silo, great store, cargo dock and collection station
+        /// have their models (`Tools/Blender/gebaeude/g16`–`g19`).
         /// </summary>
-        public static bool AwaitsModel(BuildingKind kind) => kind == BuildingKind.Silo || kind == BuildingKind.GreatStore || kind == BuildingKind.CargoDock ||
-                                                             kind == BuildingKind.CollectorStation;
+        public static bool AwaitsModel(BuildingKind kind) => false;
 
         /// <summary>Height of the box collider of a kind.</summary>
         public static float ColliderHeight(BuildingKind kind) => Mathf.Max(MinColliderHeight, BodyHeight(kind));

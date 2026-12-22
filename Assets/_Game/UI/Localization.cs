@@ -134,6 +134,7 @@ namespace PlanetHarvest.UI
             ["build.portReserve"] = ("Reserveplatz ohne Material", "reserve plot without a material"),
             ["build.portLocked"] = ("Material noch nicht freigeschaltet", "material not unlocked yet"),
             ["build.portTaken"] = ("schon mit einer anderen Kette verbunden", "already linked to another chain"),
+            ["build.portFull"] = ("Port voll auf dieser Logistikstufe", "port full at this logistics tier"),
             ["build.portMaterial"] = ("Kette trägt noch anderes Material", "chain still carries another material"),
             ["build.portNeedsHopper"] = ("Erst einen Sammeltrichter setzen, dann zum Port bauen", "Place a collector hopper first, then build towards the port"),
             ["build.noPortSite"] = ("Kein freier Mastplatz vor dem Port in Reichweite · näher herangehen", "No free mast site in front of the port within reach · move closer"),

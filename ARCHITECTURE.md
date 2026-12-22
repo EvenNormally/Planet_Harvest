@@ -423,6 +423,9 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   und `BufferSource` lassen Ketten nur beim Beladen hinein und nur beim Entladen hinaus. `BuildingRegistry.TryDocked` sucht das Fahrzeug auf der
   reservierten Fläche (`Building.Reserved`, Ebenenpunkt der Baustelle), `StepDocks` lädt auf dem Host alle 0,25 s um. Fenster `UI/DockPart`,
   Einstellung über dieselbe Absicht `building_config`.
+- **Balancing des Netzes (#307):** `Progression/Balancing/NetworkBalance` hält die Tabellen aus Plan Kap. 11 (Lager, Dock, Sammelstation, Ketten je Port)
+  mit Begründung; `NetworkBalanceTests` gleicht sie mit Katalog und Regeln ab. Ketten je Port nach Logistikstufe: `LogisticsTiers.LinesPerPort`, geprüft in
+  `BeamNetwork.PortProblem` (`LinesAt`). Das ganze Netz läuft als Teststation 82 (`WholeNetworkStation`, nur auf Abruf) in `TestWorldNetworkPlayTests`.
 - **Netz im Koop (#296):** `BeamNetworkSync` zählt mit `StampLayout` jede Änderung am Aufbau (Prüfsumme über Knoten, Stufen, Ziele, Regeln, Namen).
   Das ganze Netz reist nur bei neuem Stempel (höchstens zweimal je Sekunde), dazwischen packt `BeamContentWriter` die Ketten, deren
   Inhalt sich geändert hat (`CrewPacket.beamStamp/beamLayout/beamContent`). Mengen sind exakt. Ein Gast wendet Inhalt nur auf den

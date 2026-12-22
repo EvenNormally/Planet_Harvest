@@ -1,0 +1,1021 @@
+{
+ "name": "Building_GreatStore",
+ "description": "Industrielles Grosslager 8 x 8 m, 7.5 m hoch: vier gepanzerte Trommeln auf einem Sockel mit Galerie, vier Auslaesse A..D an den Seiten (Port_Out = A, Port_Out_B..D), Verteilerkopf mit Einlasslinse (Port_In) und vier Rinnen in die Trommeln, Laufsteg mit Gelaender, Leiter, Pult in einer Nische, Teleskop-Fuellstaende, Zeiger, Warnleuchte, Luefter. Bewegte Teile siehe moving.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_GreatStore.fbx",
+ "module": "g17_grosslager",
+ "parts": {
+  "Sockel": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Wartungstuer": {
+   "pivot": [
+    -0.53,
+    0.75,
+    -3.95
+   ],
+   "parent": "Sockel"
+  },
+  "Trommeln": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": "Sockel"
+  },
+  "Pegel0_0": {
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Trommeln"
+  },
+  "Pegel0_1": {
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Pegel0_0"
+  },
+  "Pegel0_2": {
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Pegel0_1"
+  },
+  "Pegel0_3": {
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Pegel0_2"
+  },
+  "Pegel1_0": {
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Trommeln"
+  },
+  "Pegel1_1": {
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Pegel1_0"
+  },
+  "Pegel1_2": {
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Pegel1_1"
+  },
+  "Pegel1_3": {
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "parent": "Pegel1_2"
+  },
+  "Verteiler": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": "Sockel"
+  },
+  "Verteilerkopf": {
+   "pivot": [
+    0,
+    6.82,
+    0
+   ],
+   "parent": "Verteiler"
+  },
+  "Einlasslinse": {
+   "pivot": [
+    0.0,
+    7.14,
+    0.0
+   ],
+   "parent": "Verteiler"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    2.7,
+    6.28,
+    2.35
+   ],
+   "parent": "Trommeln"
+  },
+  "Luefter0": {
+   "pivot": [
+    -2.5,
+    6.3,
+    -2.5
+   ],
+   "parent": "Trommeln"
+  },
+  "Luefter1": {
+   "pivot": [
+    2.5,
+    6.3,
+    -2.5
+   ],
+   "parent": "Trommeln"
+  },
+  "Linse0": {
+   "pivot": [
+    4.0,
+    1.0,
+    2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Linse1": {
+   "pivot": [
+    -4.0,
+    1.0,
+    2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Linse2": {
+   "pivot": [
+    4.0,
+    1.0,
+    -2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Linse3": {
+   "pivot": [
+    -4.0,
+    1.0,
+    -2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Hologramm": {
+   "pivot": [
+    -0.341,
+    1.23,
+    3.33
+   ],
+   "parent": "Sockel"
+  },
+  "Zeiger": {
+   "pivot": [
+    1.8,
+    0.88,
+    3.99
+   ],
+   "parent": "Sockel"
+  },
+  "Stufe1": {
+   "pivot": [
+    -2.25,
+    1.0,
+    3.945
+   ],
+   "parent": "Sockel"
+  },
+  "Stufe2": {
+   "pivot": [
+    -1.95,
+    1.0,
+    3.945
+   ],
+   "parent": "Sockel"
+  },
+  "Statuslampe": {
+   "pivot": [
+    -3.3,
+    2.25,
+    3.62
+   ],
+   "parent": "Sockel"
+  }
+ },
+ "anchors": {
+  "Port_In": {
+   "point": [
+    0,
+    7.9,
+    0
+   ],
+   "parent": "Verteiler"
+  },
+  "Port_Out": {
+   "point": [
+    4.3,
+    1.0,
+    2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Port_Out_B": {
+   "point": [
+    -4.3,
+    1.0,
+    2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Port_Out_C": {
+   "point": [
+    4.3,
+    1.0,
+    -2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Port_Out_D": {
+   "point": [
+    -4.3,
+    1.0,
+    -2.0
+   ],
+   "parent": "Sockel"
+  },
+  "Bedienpult": {
+   "point": [
+    0.0,
+    1.05,
+    4.02
+   ],
+   "parent": "Sockel"
+  }
+ },
+ "size": [
+  8.02,
+  7.302,
+  8.043
+ ],
+ "lo": [
+  -4.01,
+  0.0,
+  -4.01
+ ],
+ "hi": [
+  4.01,
+  7.302,
+  4.033
+ ],
+ "triangles": [
+  57026,
+  15078,
+  1934
+ ],
+ "footprint": [
+  8.0,
+  8.0
+ ],
+ "height": 7.5,
+ "moving": [
+  {
+   "name": "Wartungstuer",
+   "parent": "Sockel",
+   "pivot": [
+    -0.53,
+    0.75,
+    -3.95
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 95,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    95
+   ],
+   "animation": "maintenance door into the plinth gallery swings open"
+  },
+  {
+   "name": "Pegel0_0",
+   "parent": "Trommeln",
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 1 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel0_1",
+   "parent": "Pegel0_0",
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 2 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel0_2",
+   "parent": "Pegel0_1",
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 3 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel0_3",
+   "parent": "Pegel0_2",
+   "pivot": [
+    -1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 4 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel1_0",
+   "parent": "Trommeln",
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 1 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel1_1",
+   "parent": "Pegel1_0",
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 2 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel1_2",
+   "parent": "Pegel1_1",
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 3 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel1_3",
+   "parent": "Pegel1_2",
+   "pivot": [
+    1.95,
+    2.57,
+    3.6025
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.75,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.75
+   ],
+   "animation": "fill gauge segment 4 of 4: rises 0.75 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Verteilerkopf",
+   "parent": "Verteiler",
+   "pivot": [
+    0,
+    6.82,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 60,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "distributor head turns its spouts round while material arrives"
+  },
+  {
+   "name": "Einlasslinse",
+   "parent": "Verteiler",
+   "pivot": [
+    0.0,
+    7.14,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet lens turns while the beams deliver"
+  },
+  {
+   "name": "Warnleuchte",
+   "parent": "Trommeln",
+   "pivot": [
+    2.7,
+    6.28,
+    2.35
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "warning beacon reflector turns while the store works"
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Trommeln",
+   "pivot": [
+    -2.5,
+    6.3,
+    -2.5
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -280,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "vent fan on a drum cap"
+  },
+  {
+   "name": "Luefter1",
+   "parent": "Trommeln",
+   "pivot": [
+    2.5,
+    6.3,
+    -2.5
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 280,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "vent fan on a drum cap"
+  },
+  {
+   "name": "Linse0",
+   "parent": "Sockel",
+   "pivot": [
+    4.0,
+    1.0,
+    2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet A turns while it hands out"
+  },
+  {
+   "name": "Linse1",
+   "parent": "Sockel",
+   "pivot": [
+    -4.0,
+    1.0,
+    2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet B turns while it hands out"
+  },
+  {
+   "name": "Linse2",
+   "parent": "Sockel",
+   "pivot": [
+    4.0,
+    1.0,
+    -2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet C turns while it hands out"
+  },
+  {
+   "name": "Linse3",
+   "parent": "Sockel",
+   "pivot": [
+    -4.0,
+    1.0,
+    -2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet D turns while it hands out"
+  },
+  {
+   "name": "Hologramm",
+   "parent": "Sockel",
+   "pivot": [
+    -0.341,
+    1.23,
+    3.33
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 30,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "the four drums turn as a hologram over the desk"
+  },
+  {
+   "name": "Zeiger",
+   "parent": "Sockel",
+   "pivot": [
+    1.8,
+    0.88,
+    3.99
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -240,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    -240,
+    0.0
+   ],
+   "animation": "fill dial needle of the whole store: empty = up left, full = right"
+  }
+ ],
+ "colliders": {
+  "COL_Box_Boden": {
+   "centre": [
+    0.0,
+    0.1,
+    0.0
+   ],
+   "size": [
+    7.9,
+    0.2,
+    7.9
+   ]
+  },
+  "COL_Box_Sockel": {
+   "centre": [
+    0.0,
+    0.725,
+    -0.435
+   ],
+   "size": [
+    7.16,
+    1.45,
+    6.97
+   ]
+  },
+  "COL_Box_FluegelL": {
+   "centre": [
+    -2.365,
+    0.725,
+    3.485
+   ],
+   "size": [
+    2.43,
+    1.45,
+    0.87
+   ]
+  },
+  "COL_Box_FluegelR": {
+   "centre": [
+    2.365,
+    0.725,
+    3.485
+   ],
+   "size": [
+    2.43,
+    1.45,
+    0.87
+   ]
+  },
+  "COL_Box_TrommelLH": {
+   "centre": [
+    -1.95,
+    3.845,
+    -1.95
+   ],
+   "size": [
+    3.3,
+    4.79,
+    3.3
+   ]
+  },
+  "COL_Box_TrommelLV": {
+   "centre": [
+    -1.95,
+    3.845,
+    1.95
+   ],
+   "size": [
+    3.3,
+    4.79,
+    3.3
+   ]
+  },
+  "COL_Box_TrommelRH": {
+   "centre": [
+    1.95,
+    3.845,
+    -1.95
+   ],
+   "size": [
+    3.3,
+    4.79,
+    3.3
+   ]
+  },
+  "COL_Box_TrommelRV": {
+   "centre": [
+    1.95,
+    3.845,
+    1.95
+   ],
+   "size": [
+    3.3,
+    4.79,
+    3.3
+   ]
+  },
+  "COL_Box_Steg": {
+   "centre": [
+    0.0,
+    6.5,
+    0.0
+   ],
+   "size": [
+    7.0,
+    0.5,
+    0.8
+   ]
+  },
+  "COL_Box_Steg2": {
+   "centre": [
+    0.0,
+    6.5,
+    0.0
+   ],
+   "size": [
+    0.8,
+    0.5,
+    7.0
+   ]
+  },
+  "COL_Box_Verteiler": {
+   "centre": [
+    0.0,
+    6.8,
+    0.0
+   ],
+   "size": [
+    1.5,
+    1.0,
+    1.5
+   ]
+  },
+  "COL_Box_Saeule": {
+   "centre": [
+    0.0,
+    3.875,
+    0.0
+   ],
+   "size": [
+    1.1,
+    4.85,
+    1.1
+   ]
+  },
+  "COL_Box_Gelaender": {
+   "centre": [
+    0.0,
+    1.9,
+    3.485
+   ],
+   "size": [
+    2.4,
+    0.9,
+    0.97
+   ]
+  },
+  "COL_Box_AuslassA": {
+   "centre": [
+    3.78,
+    1.1,
+    2.0
+   ],
+   "size": [
+    0.5,
+    1.8,
+    0.86
+   ]
+  },
+  "COL_Box_AuslassB": {
+   "centre": [
+    -3.78,
+    1.1,
+    2.0
+   ],
+   "size": [
+    0.5,
+    1.8,
+    0.86
+   ]
+  },
+  "COL_Box_AuslassC": {
+   "centre": [
+    3.78,
+    1.1,
+    -2.0
+   ],
+   "size": [
+    0.5,
+    1.8,
+    0.86
+   ]
+  },
+  "COL_Box_AuslassD": {
+   "centre": [
+    -3.78,
+    1.1,
+    -2.0
+   ],
+   "size": [
+    0.5,
+    1.8,
+    0.86
+   ]
+  },
+  "COL_Box_Pult": {
+   "centre": [
+    0.0,
+    0.72,
+    3.38
+   ],
+   "size": [
+    1.22,
+    0.96,
+    0.56
+   ]
+  },
+  "COL_Box_Lampe": {
+   "centre": [
+    -3.3,
+    1.85,
+    3.62
+   ],
+   "size": [
+    0.34,
+    0.9,
+    0.34
+   ]
+  },
+  "COL_Box_Leiter": {
+   "centre": [
+    3.72,
+    3.7,
+    0.0
+   ],
+   "size": [
+    0.46,
+    7.0,
+    0.62
+   ]
+  },
+  "COL_Box_Poller1-1": {
+   "centre": [
+    3.72,
+    0.33,
+    -3.72
+   ],
+   "size": [
+    0.26,
+    0.26,
+    0.26
+   ]
+  },
+  "COL_Box_Poller-1-1": {
+   "centre": [
+    -3.72,
+    0.33,
+    -3.72
+   ],
+   "size": [
+    0.26,
+    0.26,
+    0.26
+   ]
+  },
+  "COL_Box_Poller11": {
+   "centre": [
+    3.72,
+    0.33,
+    3.72
+   ],
+   "size": [
+    0.26,
+    0.26,
+    0.26
+   ]
+  }
+ }
+}

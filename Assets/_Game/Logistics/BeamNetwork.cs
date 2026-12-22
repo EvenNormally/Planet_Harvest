@@ -590,12 +590,23 @@ namespace PlanetHarvest.Logistics
             return null;
         }
 
-        /// <summary>The chain that feeds a port, or null.</summary>
+        /// <summary>The first chain that feeds a port, or null.</summary>
         public BeamLine LineAt(int port)
         {
             foreach (var line in lines) if (line.Port == port && port > 0) return line;
             return null;
         }
+
+        /// <summary>Chains that end at a port, leaving <paramref name="except"/> out.</summary>
+        public int LinesAt(int port, BeamLine except = null)
+        {
+            int count = 0;
+            if (port > 0) foreach (var line in lines) if (line.Port == port && line != except) count++;
+            return count;
+        }
+
+        /// <summary>Chains a port takes at the current logistics tier (E3, #307).</summary>
+        public int PortLineLimit => Progression.LogisticsTiers.LinesPerPort(elevator ? elevator.Freight.Contracts.Completed : 0);
 
         /// <summary>The chain's last mast reaches its port or available endpoint with its own tier.</summary>
         public bool IsConnected(BeamLine line)
@@ -613,8 +624,8 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Why <paramref name="line"/> may not connect to <paramref name="port"/> (localization key), or null: the
-        /// material must exist and be unlocked, no other chain may feed the port, and the chain may only carry that
-        /// material already.
+        /// material must exist and be unlocked, the port must take one more chain (<see cref="PortLineLimit"/>), and the chain
+        /// may only carry that material already.
         /// </summary>
         public string PortProblem(BeamLine line, int port)
         {
@@ -622,8 +633,7 @@ namespace PlanetHarvest.Logistics
             if (material == MaterialId.None) return "build.portReserve";
             if (!elevator.Freight.Unlocks.IsUnlocked(material)) return "build.portLocked";
             if (line != null && line.Water != (material == MaterialId.Water)) return "link.medium";
-            var owner = LineAt(port);
-            if (owner != null && owner != line) return "build.portTaken";
+            if (line?.Port != port && LinesAt(port, line) >= PortLineLimit) return "build.portFull";
             if (line != null && Carries(line, material)) return "build.portMaterial";
             return null;
         }

@@ -277,3 +277,41 @@ Werte aus dem Code (`MergerRules`, `SorterRules`, `CourierRules`, `BuildingCatal
 | Wasseranschluss | 1 je Lift, sofort geliefert, kein Container | Nutzerwunsch („geht sofort weg“). |
 
 Nicht gemessen: echter Durchsatz der Kurierdrohnen im Spiel und Bildrate mit vielen Drohnen (Industriehof-Sonde).
+
+## 13. Logistiknetz (Phase 10, 22.12.2026, Spielstand v29)
+
+Tabellen als Code in `Progression/Balancing/NetworkBalance`; `NetworkBalanceTests` gleicht sie mit Katalog und Regeln ab.
+Entscheidung `ENTSCHEIDUNGEN.md` #307.
+
+| Gebäude | Volumen je Stufe (m³) | Preis (Credits) | ab Auftrag | Begründung |
+| --- | --- | --- | --- | --- |
+| Pufferlager | 400 / 1 600 / 6 400 | 250 / 1 500 / 9 000 | 3 / 6 / 10 | Bestand; Grenze 16 |
+| Silo | 1 600 / 6 400 / 25 600 | 400 / 2 400 / 14 000 | 4 / 7 / 11 | Vierfaches Volumen für den 1,6-fachen Preis: Sortieren lohnt sich |
+| Großlager | 40 000 / 160 000 | 60 000 / 250 000 | 12 / 15 | Nimmt ganze Fahrzeugladungen auf |
+| Frachtdock | 2 000 / 8 000 / 30 000 | 1 200 / 9 000 / 60 000 | 5 / 8 / 11 | Puffer = größte Fahrzeugladung der Zeit |
+| Sammelstation | 240 / 1 000 / 4 000 | 2 000 / 12 000 / 50 000 | 5 / 8 / 11 | Platz für 12 / 20 / 36 Drohnenladungen |
+
+**Frachtdock:** Es lädt 40 / 150 / 500 m³/s um. Die größte Fahrzeugladung seiner Zeit (2 000 / 8 000 / 30 000 m³) ist damit in
+50 / 53 / 60 s umgeladen. Der Plan verlangt 40 bis 60 s, damit ein Fahrzeug kurz hält und nicht steht.
+
+**Sammelstation:** 3 / 4 / 6 Drohnen tragen je Flug 20 / 50 / 110 m³, fliegen 12 / 16 / 22 m/s und docken 2 / 1,5 / 1 s an. Eine
+Runde dauert 2 · Weg / v + 4 · 10 m / v + 2 · Andocken; die Drohnen steigen an beiden Enden auf 10 m und sinken wieder.
+
+| Stufe | Radius | Modell bei ⅔ Radius | Messung (1/60 s, sechs Kisten im Ring) | Tabelle |
+| --- | --- | --- | --- | --- |
+| I | 40 m | ≈ 300 m³/min | 285 m³/min | 300 |
+| II | 70 m | ≈ 1 050 m³/min | 1 000 m³/min | 1 050 |
+| III | 110 m | ≈ 3 700 m³/min | 3 630 m³/min | 3 700 |
+
+Der Plan nannte 360 / 1 200 / 4 200 m³/min und rechnete nur einen Aufstieg je Weg. Die Spielwerte bleiben, die Tabelle folgt der
+Messung. Damit liefert jede Stufe weniger als die Kabine ihrer Zeit: Drohnen räumen Kisten, die Ketten tragen die Masse.
+
+**Ketten je Port (E3):** 1 / 1 / 2 / 2 / 3 / 4 nach Logistikstufe (`LogisticsTiers.LinesPerPort`). Die Obergrenze eines Ports
+ist Ketten × Kettenleistung der lizenzierten Stufe: ab Auftrag 12 drei Ketten Mk IV zu je 4 800 m³/min, ab Auftrag 15 vier,
+zusammen 19 200 m³/min.
+
+**E4 (Mk V):** nicht nötig. Im Endspiel (Auftrag 15) trägt ein Port das 0,6- bis 1-Fache der Steinkabine; den Rest liefern
+Leviathan und Direktlieferungen.
+
+Nicht gemessen: Durchsatz eines Großlagers mit vier vollen Eingängen und Bildzeit mit mehreren Sammelstationen und vielen
+Drohnen im Endspiel.

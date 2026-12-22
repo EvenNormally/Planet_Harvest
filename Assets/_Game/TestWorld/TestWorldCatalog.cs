@@ -58,6 +58,7 @@ namespace PlanetHarvest.TestWorld
             new FailureStation(),
             new ReservedStation("72"),
             new WholeChainStation(),
+            new WholeNetworkStation(),
             new CrewStation(),
             new SaveStation(),
             new LoadStation(),

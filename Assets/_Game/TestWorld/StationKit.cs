@@ -321,16 +321,18 @@ namespace PlanetHarvest.TestWorld
             try
             {
                 if (!BuildNode(hopperAt, 0)) { Notes.Add($"{name}: Trichter abgelehnt ({LastReason})"); return null; }
-                var line = Beams.Lines[Beams.Lines.Count - 1];
+                // The chain being built (it need not be the last in the list once others were taken down).
+                var line = Beams.Active ?? Beams.Lines[Beams.Lines.Count - 1];
                 for (int f = line.FeederList.Count - 1; f >= 0; f--) Beams.TryUnlinkFeeder(line, line.FeederList[f]);
                 for (int i = 0; i < 12; i++)
                 {
                     if (Beams.TryMerge(line, into, node, Freight, out LastReason)) return line;
+                    if (Beams.Active != line) break;
                     Vector3 goal = World(into.NodeLocal(node));
                     float left = Flat(Beams.LastFoot, goal).magnitude;
                     if (Beams.Active != line || left < Beams.RangeOf(tier) * .8f || !Step(line, goal, left - 3, 0)) break;
                 }
-                Notes.Add($"{name}: mündet nicht ein ({LastReason})");
+                Notes.Add($"{name}: mündet nicht ein ({LastReason}; Port {line.Port}, Ziel {line.EndpointId}, Knoten {line.NodeCount}, aktiv {Beams.Active == line})");
                 RemoveLine(line, new HarvestInventory(BinCapacity));
                 return null;
             }

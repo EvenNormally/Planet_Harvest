@@ -106,6 +106,7 @@ namespace PlanetHarvest.TestWorld
             new TestPlot("72", TestZone.Operation, 355, 80, 7),
             new TestPlot("81", TestZone.Chain, 176, 64, 18),
             new TestPlot("81a", TestZone.Chain, 266, 58, 6),
+            new TestPlot("82", TestZone.Chain, 22, 188, 18),
             new TestPlot("91", TestZone.Crew, 55, 70, 9),
             new TestPlot("101", TestZone.Save, 35, 74, 6),
             new TestPlot("111", TestZone.Load, 282, 112, 36),
