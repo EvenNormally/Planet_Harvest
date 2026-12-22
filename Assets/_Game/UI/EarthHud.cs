@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 using PlanetHarvest.Player;
@@ -10,37 +11,39 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// The field HUD: ore chips top left, compass top centre, contract card and next step top right, gauges and
-    /// info box bottom left, hotbar with action hint bottom centre, toasts below the compass. Every text has a
-    /// <see cref="TextRole"/> (wrapping, minimum size), boxes with changing text grow with it (<see cref="AutoBox"/>),
-    /// all wording comes from <see cref="Localization"/>, and the full-screen panels fit the screen at any UI scale.
+    /// The field HUD in the look of the machines' own displays (ENTSCHEIDUNGEN.md #328 ff.). It keeps to three corners
+    /// and the bottom centre: contract strip and next step top left, compass and toasts top centre, status chips top
+    /// right, hotbar with the backpack bar bottom centre, the key list bottom right. Beside the crosshair the aim card
+    /// names what the player looks at; the find feed (bottom left) and the vehicle card appear only when they have
+    /// something to say. Every key in it comes from <see cref="ActionGuide"/> and follows the device in hand.
+    /// Texts are written only when their source changed; all wording comes from <see cref="Localization"/>.
     /// </summary>
     [RequireComponent(typeof(EarthMining))]
     public sealed class EarthHud : MonoBehaviour
     {
-        private static readonly Color32 Ink = UiKit.Ink;
-        private static readonly Color32 Slate = UiKit.Slate;
         private static readonly Color32 Paper = UiKit.Paper;
-        private static readonly Color32 Muted = UiKit.Muted;
-        private static readonly Color32 Mint = UiKit.Mint;
-        private static readonly Color32 DarkInk = new Color32(28, 33, 64, 255);
+        private const float CompassHalfWidth = 150, TipWidth = 300, TipTextWidth = TipWidth - 28;
+        /// <summary>Bottom edge of the hotbar, and of the backpack bar above it (layout pixels).</summary>
+        public const float HotbarBottom = 12, PackBottom = HotbarBottom + HotbarView.SmallTile + 7;
+
         private OreList ores;
         private HotbarView hotbar;
-        private RectTransform gaugeColumn, infoColumn;
+        private ContractStrip contractStrip;
+        private StatusChips chips;
+        private PackBar packBar;
+        private AimCard aim;
+        private ActionList actions;
         private Image unloadRing;
-        private int seenUnlocks = -1, seenArrivals = -1;
-        private Image packBar, planetBar;
-        private TextMeshProUGUI packLabel, planetLabel;
-        private const float GaugeWidth = 230, ContractBarWidth = 190, CompassHalfWidth = 170, CardWidth = 330;
-        private RectTransform compass, tipPanel;
-        private TextMeshProUGUI tip, tipHeading;
+        private Glide thrustRing;
+        private Image[] dashPips;
+        private RectTransform compass, tipPanel, infoBox, vehicleCard, dashRow;
+        private TextMeshProUGUI tip, tipHeading, hint, vehicleText;
+        private Punch tipPunch;
         private readonly TextMeshProUGUI[] compassMarks = new TextMeshProUGUI[8];
         private EarthMining mining;
         private RadialPlayer runner;
         private TMP_FontAsset font;
-        private TextMeshProUGUI level, title, instruction, progress, orbit, balance, flight, hint;
-        private Image bar;
-        private TextMeshProUGUI info;
+        private int seenUnlocks = -1, seenArrivals = -1;
         public SettingsPanel Settings { get; private set; }
         public ShaderPanel Shader { get; private set; }
         /// <summary>Choice of the miner and the pixel face editor (title screen, inventory tab).</summary>
@@ -48,6 +51,8 @@ namespace PlanetHarvest.UI
         public EndingScreen Ending { get; private set; }
         /// <summary>Full-screen canvas root (tests and screenshots).</summary>
         public RectTransform CanvasRoot { get; private set; }
+        /// <summary>Root of the HUD blocks (coverage test).</summary>
+        public RectTransform HudRoot { get; private set; }
         private RectTransform gameplay;
         private GameMenus menus;
         /// <summary>The inventory screen (reference layout) and the shipping terminal menu.</summary>
@@ -61,22 +66,21 @@ namespace PlanetHarvest.UI
         public TeleportScreen Teleports { get; private set; }
         public LogisticsScreen Logistics { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
+        /// <summary>The key list bottom right and the aim card (tests).</summary>
+        public ActionList Actions => actions;
+        public AimCard Aim => aim;
+        public StatusChips Chips => chips;
         private FieldMenu displayedMenu;
         private EventSystem events;
         private float nextRefresh;
-        private (int slot, MaterialId target, MaterialId bin, bool shop, int inventory, int freight,
-            MiningTool active, FieldMenu menu, int upgrades, int machine, int language, int place, int tool, int hints) last;
         /// <summary>Crosshair parts: tinted red while the aimed rock is too hard for the tool in hand.</summary>
-        private readonly System.Collections.Generic.List<Image> crosshair = new System.Collections.Generic.List<Image>(5);
+        private readonly List<Image> crosshair = new List<Image>(5);
         private bool crosshairLocked;
-        private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
         public bool EditingAddress => (menus && menus.EditingAddress) || (Shader && Shader.Editing) || (Building && Building.Editing);
-        private bool initialized, showPerformance;
-        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue, linkSeen = int.MinValue, logisticsSeen = int.MinValue;
+        private bool showPerformance, expanded;
+        private int measuredFrames, staticLanguage = -1;
         private float sampleTime, fps;
 
-        private Punch orderPunch;
-        private CountUp creditCounter;
         private Image flash;
         private int seenContracts = -1;
         private Toaster toaster;
@@ -84,16 +88,15 @@ namespace PlanetHarvest.UI
         // Quota watch (FinaleCommentary): last seen mined share and the world it belongs to (-1 = not seeded yet).
         private double seenMined = -1;
         private int seenWorld = -1;
-        private Punch planetPunch, planetLabelPunch;
 
         /// <summary>Toast area below the compass (tests read what is shown or queued).</summary>
         public Toaster Toasts => toaster;
 
-        /// <summary>How strongly the planet gauge still pulses after a visible quota jump, 0 when at rest.</summary>
-        public float QuotaPulse => planetPunch ? planetPunch.Amount : 0;
+        /// <summary>How strongly the planet chip still lifts after a visible quota jump, 0 when at rest.</summary>
+        public float QuotaPulse => chips ? chips.LiftOf(HudChip.Planet) : 0;
 
         /// <summary>
-        /// Called with every HUD refresh (public for tests): a visible quota jump makes the planet gauge pulse, a crossed
+        /// Called with every HUD refresh (public for tests): a visible quota jump lifts the planet chip, a crossed
         /// threshold brings the elevator's comment with the missing planetary mass, from 95 % on with a view shake
         /// (ENTSCHEIDUNGEN.md #126). A loaded or joined world only reseeds; after the finale the elevator is silent.
         /// </summary>
@@ -108,11 +111,7 @@ namespace PlanetHarvest.UI
             }
             double before = seenMined;
             seenMined = mined;
-            if (FinaleCommentary.IsJump(before, mined))
-            {
-                planetPunch.Play();
-                planetLabelPunch.Play();
-            }
+            if (FinaleCommentary.IsJump(before, mined)) chips.Lift(HudChip.Planet);
             if (mining.FinaleDone) return;
             int index = FinaleCommentary.Crossed(before, mined);
             if (index < 0) return;
@@ -138,7 +137,7 @@ namespace PlanetHarvest.UI
                 {
                     var done = freight.Program.Contracts[freight.CompletedContracts - 1];
                     toaster.Show(Localization.Format("hud.contractDone", done.BonusCredits), true);
-                    orderPunch.Play();
+                    contractStrip.Celebrate();
                     // A finished act lifts the logistics tier: bigger containers and cabin loads (ENTSCHEIDUNGEN.md #124).
                     if (Progression.LogisticsTiers.Tier(freight.CompletedContracts) > Progression.LogisticsTiers.Tier(seenContracts))
                         toaster.Show(Localization.Format("hud.logisticsTier", Progression.LogisticsTiers.Tier(freight.CompletedContracts) + 1,
@@ -175,7 +174,15 @@ namespace PlanetHarvest.UI
                 if (!string.IsNullOrEmpty(mining.BuildMessage)) toaster.Show(mining.BuildMessage, false);
             }
             WatchProspecting();
-            if (UnityEngine.InputSystem.Keyboard.current?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
+            // F1: the whole key list (everything that works right now) instead of the nearest five lines.
+            if (keyboard?.f1Key.wasPressedThisFrame == true && mining && mining.Menu == FieldMenu.Closed && !EditingAddress)
+            {
+                expanded = !expanded;
+                guideSeen = int.MinValue;
+                nextRefresh = 0;
+            }
             sampleTime += Time.unscaledDeltaTime;
             measuredFrames++;
             if (sampleTime < .5f) return;
@@ -212,80 +219,76 @@ namespace PlanetHarvest.UI
             var root = (RectTransform)new GameObject("HUD", typeof(RectTransform)).transform;
             root.SetParent(safe, false);
             root.gameObject.AddComponent<HudScaler>();
-
-            // Layout after the visual reference (Docs/Art/ART_BIBLE.md): brand + ore chips top left, compass top
-            // centre, contract top right, bars bottom left, hotbar bottom centre.
-            var brand = Rect(root, "Marke", new Vector2(0,1), new Vector2(22,-14), new Vector2(260,26));
-            var ring = Panel(brand, "Planetensymbol", new Vector2(0,.5f), new Vector2(9,0), new Vector2(16,16), Mint);
-            UiKit.Round(ring.GetComponent<Image>(), 8);
-            var brandLabel = Label(brand, 30, 0, 230, 26, 17, Paper, TextRole.Heading, true);
-            brandLabel.text = Localization.Text("hud.brand");
-            UiText.Readable(brandLabel);
+            HudRoot = root;
             GameIcons.Library = mining.Elevator && mining.Elevator.Models ? mining.Elevator.Models.Icons : null;
-            ores = OreList.Create(root, font, mining.Elevator.Freight.Program);
 
-            var order = Panel(root, "Lieferauftrag", Vector2.one, new Vector2(-22,-16), new Vector2(CardWidth,200), UiKit.Navy);
-            UiKit.Round(order.GetComponent<Image>());
-            orderPunch = order.gameObject.AddComponent<Punch>();
-            level = Label(order, 18,10,(int)CardWidth-36,16,12,Mint,TextRole.Caption,true);
-            title = Label(order, 17,28,(int)CardWidth-34,32,24,Paper,TextRole.Title,true);
-            instruction = Label(order, 18,62,(int)CardWidth-36,36,14,Paper,TextRole.Body);
-            var track = Box(order, 18,108,(int)ContractBarWidth,8,UiKit.NavyLight);
-            UiKit.Round(track, 4);
-            bar = Box(order, 18,108,(int)ContractBarWidth,8,UiKit.Selection);
-            UiKit.Round(bar, 4);
-            progress = Label(order, 214,100,(int)CardWidth-232,24,14,Muted,TextRole.Value,true,TextAlignmentOptions.MidlineRight);
-            Box(order, 18,128,(int)CardWidth-36,1,UiKit.NavyLight);
-            orbit = Label(order,18,134,(int)CardWidth-36,18,13,Paper,TextRole.Value);
-            balance = Label(order,18,154,(int)CardWidth-36,20,15,Paper,TextRole.Value,true);
-            creditCounter = balance.gameObject.AddComponent<CountUp>();
-            flight = Label(order,18,175,(int)CardWidth-36,18,12,Muted,TextRole.Caption);
-
-            tipPanel = Panel(root, "Nächster Schritt", Vector2.one, new Vector2(-22,-226), new Vector2(CardWidth,66), new Color32(255,210,63,240));
-            UiKit.Round(tipPanel.GetComponent<Image>());
-            tipHeading = Label(tipPanel, 14, 6, (int)CardWidth-28, 16, 12, DarkInk, TextRole.Caption, true);
-            tip = Label(tipPanel, 14, 22, (int)CardWidth-28, 40, 13, DarkInk, TextRole.Body);
+            // Top left: the contract, below it the next step (only while the onboarding has one).
+            contractStrip = ContractStrip.Create(root, font);
+            tipPanel = HudKit.Plate(root, "Nächster Schritt", new Vector2(0, 1), new Vector2(HudKit.Margin, -(14 + ContractStrip.Height + 6)),
+                new Vector2(TipWidth, 60), UiKit.Navy);
+            HudKit.Edge(tipPanel, UiKit.Selection);
+            tipPunch = tipPanel.gameObject.AddComponent<Punch>();
+            tipHeading = UiKit.Label(tipPanel, font, 14, 6, TipTextWidth, 14, 11, UiKit.Selection, TextRole.Caption, true);
+            tipHeading.characterSpacing = 2;
+            tip = UiKit.Label(tipPanel, font, 14, 22, TipTextWidth, 32, 12, Paper, TextRole.Body);
+            tip.alignment = TextAlignmentOptions.TopLeft;
             BuildCompass(root);
+            chips = StatusChips.Create(root, font);
 
-            var bottom = new Vector2(.5f,0);
-            hotbar = HotbarView.Create(root, font, "Ausrüstung", new Vector2(0,12));
-            // Action hint above the hotbar: grows with its text, both languages fit.
-            var help = Panel(root,"Aktion",bottom,new Vector2(0,114),new Vector2(400,30),UiKit.Navy);
-            help.pivot = new Vector2(.5f, 0);
-            UiKit.Round(help.GetComponent<Image>(), 15);
-            hint = Label(help,6,1,388,28,15,Paper,TextRole.Hint,false,TextAlignmentOptions.Center);
-            var hintBox = help.gameObject.AddComponent<AutoBox>();
+            // Bottom centre: hotbar, the backpack bar on it, and the context line above (modes, hints without a key).
+            hotbar = HotbarView.Create(root, font, "Ausrüstung", new Vector2(0, HotbarBottom), HotbarView.SmallTile, HotbarView.SmallStep);
+            float barWidth = HotbarView.WidthOf(Hotbar.MaxSlots, HotbarView.SmallTile, HotbarView.SmallStep);
+            packBar = PackBar.Create(root, font, barWidth, PackBottom);
+            infoBox = HudKit.Plate(root, "Aktion", new Vector2(.5f, 0), new Vector2(0, PackBottom + PackBar.Height + 6), new Vector2(300, 26), UiKit.Navy, 10);
+            hint = UiKit.Label(infoBox, font, 6, 1, 288, 24, 13, Paper, TextRole.Hint, false, TextAlignmentOptions.Center);
+            var hintBox = infoBox.gameObject.AddComponent<AutoBox>();
             hintBox.Label = hint;
-            hintBox.MinWidth = 300;
+            hintBox.MinWidth = 160;
             hintBox.MaxWidth = 760;
+            hintBox.MinHeight = 26;
+            hintBox.Padding = 12;
+            infoBox.gameObject.SetActive(false);
+
             BuildCrosshair(root);
-            unloadRing = Panel(root, "Abladen", new Vector2(.5f,.5f), Vector2.zero, new Vector2(64,64), UiKit.Orange).GetComponent<Image>();
+            unloadRing = HudKit.Rect(root, "Abladen", new Vector2(.5f, .5f), Vector2.zero, new Vector2(64, 64)).gameObject.AddComponent<Image>();
+            unloadRing.color = UiKit.Orange;
+            unloadRing.raycastTarget = false;
             unloadRing.sprite = UiKit.Ring;
             unloadRing.type = Image.Type.Filled;
             unloadRing.fillMethod = Image.FillMethod.Radial360;
             unloadRing.fillOrigin = (int)Image.Origin360.Top;
             unloadRing.fillClockwise = true;
             unloadRing.gameObject.SetActive(false);
+            // Thruster fuel as a thin ring around the crosshair and dash charges as pips below it; both only while
+            // they are not full.
+            var thrustHost = HudKit.Rect(root, "Schub", new Vector2(.5f, .5f), Vector2.zero, new Vector2(46, 46));
+            thrustRing = UiGauges.Ring(thrustHost, "Schubring", 0, 0, 46, UiKit.Cyan, 2.5f);
+            thrustHost.gameObject.SetActive(false);
+            dashRow = HudKit.Rect(root, "Sprintladungen", new Vector2(.5f, .5f), new Vector2(0, -34), new Vector2(40, 6));
+            dashPips = ScreenKit.Pips(dashRow, 0, 0, MaxDashPips, 10);
+            dashRow.gameObject.SetActive(false);
 
-            // Left column from the top: brand, ore chips, gauges, info box. The bottom row belongs to the hotbar.
-            var gauges = Rect(root, "Anzeigen", new Vector2(0,1), new Vector2(22,-204), new Vector2(300,74));
-            gaugeColumn = gauges;
-            packBar = Gauge(gauges, 0, new Color32(255,158,36,255), out packLabel);
-            planetBar = Gauge(gauges, 40, new Color32(51,219,224,255), out planetLabel);
-            planetPunch = planetBar.gameObject.AddComponent<Punch>();
-            planetLabelPunch = planetLabel.gameObject.AddComponent<Punch>();
-            // Info box: keys as chips, then backpack, cabin, beam and crew status. Grows downwards.
-            var pocket = Panel(root, "Inventartaste", new Vector2(0,1), new Vector2(22,-286), new Vector2(420,96), UiKit.Navy);
-            pocket.pivot = new Vector2(0,1);
-            infoColumn = pocket;
-            UiKit.Round(pocket.GetComponent<Image>());
-            info = Label(pocket,12,4,396,88,13,Paper,TextRole.Hint,false,TextAlignmentOptions.TopLeft);
-            var infoBox = pocket.gameObject.AddComponent<AutoBox>();
-            infoBox.Label = info;
-            infoBox.MinWidth = infoBox.MaxWidth = 420;
-            infoBox.Padding = 12;
+            aim = AimCard.Create(root, font);
+            actions = ActionList.Create(root, font);
+            actions.CentreWidth = barWidth;
+            actions.CentreTop = PackBottom + PackBar.Height;
+            actions.Above = infoBox;
+            ores = OreList.Create(root, font, mining.Elevator.Freight.Program);
+            // Bottom left while driving: the vehicle with its mode and what it does.
+            vehicleCard = HudKit.Plate(root, "Fahrzeug", Vector2.zero, new Vector2(HudKit.Margin, 14), new Vector2(VehicleCardWidth, 30), UiKit.Navy);
+            HudKit.Edge(vehicleCard, UiKit.Cyan);
+            vehicleText = UiKit.Label(vehicleCard, font, 12, 4, VehicleCardWidth - 24, 22, 12, Paper, TextRole.Hint, false, TextAlignmentOptions.TopLeft);
+            var vehicleBox = vehicleCard.gameObject.AddComponent<AutoBox>();
+            vehicleBox.Label = vehicleText;
+            vehicleBox.MinWidth = vehicleBox.MaxWidth = VehicleCardWidth;
+            vehicleBox.MinHeight = 30;
+            vehicleBox.Padding = 12;
+            vehicleCard.gameObject.SetActive(false);
+
             toaster = Toaster.Create(root, font);
-            flash = Panel(screen, "Teleportblitz", new Vector2(.5f,.5f), Vector2.zero, Vector2.zero, new Color(.6f,.9f,1f,0)).GetComponent<Image>();
+            flash = HudKit.Rect(screen, "Teleportblitz", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
+            flash.color = new Color(.6f, .9f, 1f, 0);
+            flash.raycastTarget = false;
             flash.rectTransform.anchorMin = Vector2.zero;
             flash.rectTransform.anchorMax = Vector2.one;
             flash.rectTransform.sizeDelta = Vector2.zero;
@@ -323,6 +326,9 @@ namespace PlanetHarvest.UI
             menus.Initialize(mining, screen, font);
         }
 
+        private const float VehicleCardWidth = 270;
+        private const int MaxDashPips = 4;
+
         private void BuildEvents(RectTransform root)
         {
             events = EventSystem.current;
@@ -332,7 +338,7 @@ namespace PlanetHarvest.UI
             events = host.GetComponent<EventSystem>();
         }
 
-        /// <summary>Texts of the modal that only change with the language.</summary>
+        /// <summary>Texts that only change with the language.</summary>
         private void TranslateModal()
         {
             if (staticLanguage == Localization.Revision) return;
@@ -403,185 +409,572 @@ namespace PlanetHarvest.UI
             var pack = mining.Inventory;
             const long unit = HarvestInventory.CubicMetre;
             long carried = pack.Amount + (mining.Crew.Paired ? mining.Crew.PartnerLoad : 0);
-            // The gauge shows the campaign goal (mined share, ENTSCHEIDUNGEN.md #104); the contract card keeps the orbit share.
+            // The planet chip shows the campaign goal (mined share, ENTSCHEIDUNGEN.md #104).
             var planet = mining.MeasureProgress(carried);
-            var text = new System.Text.StringBuilder(256);
-            text.Append("<b>").Append(UiText.Keys(Localization.Text("hud.keysLine"))).Append("</b>\n<color=#DAE0F8>")
-                .Append(Localization.Format("hud.pack", pack.Amount / unit, UiText.PackCapacity(pack), ToolStatus())).Append('\n')
-                .Append(Localization.Format("hud.flight", planet.InFlight / unit, planet.AtElevator / unit)).Append('\n')
-                .Append(UiText.Keys(BeamStatus())).Append('\n');
-            string chain = ChainLine();
-            if (chain != null) text.Append(chain).Append('\n');
-            text.Append(mining.Crew.Status);
-            string uplink = UplinkLine();
-            if (uplink != null) text.Append('\n').Append(uplink);
-            string boosts = MoveLine();
-            if (boosts != null) text.Append('\n').Append(boosts);
-            HeavyMachineLines(text);
-            if (showPerformance) text.Append("   ·   ").Append(Localization.Format("hud.fps", fps));
-            info.text = text.Append("</color>").ToString();
-            orbit.text = Localization.Format("hud.orbit", planet.OrbitFraction * 100);
+            ObserveQuota(planet.MinedFraction);
+            if (menuChanged)
+            {
+                displayedMenu = mining.Menu;
+                gameplay.gameObject.SetActive(displayedMenu == FieldMenu.Closed);
+                if (displayedMenu == FieldMenu.Closed) events.SetSelectedGameObject(null);
+                else expanded = false;
+                guideSeen = int.MinValue;
+            }
+            if (displayedMenu != FieldMenu.Closed) return;
+
+            RefreshChips(planet, cargo);
+            contractStrip.Refresh(cargo);
             string step = mining.FinaleWaitsForElevator ? Localization.Format("hud.heartElevator", mining.Elevator.DropToHeart) : Onboarding.NextStep(new OnboardingState(pack.Amount / unit, planet.AtElevator / unit,
                 cargo.TotalDelivered / unit, cargo.CompletedContracts, cargo.Credits, CheapestUpgrade(),
                 UpgradesBought(), mining.Beams != null && mining.Beams.Unlocked, mining.Beams != null && mining.Beams.HasHopper, mining.FirstBuildingWaits,
                 Progression.OreGuide.Prospect(cargo, pack)));
-            tipPanel.gameObject.SetActive(step != null);
-            if (step != null && step != tip.text) ShowTip(step);
-            ores.Refresh(cargo, pack);
-            // Gauges and info box follow the ore list (it grows with every unlocked material).
-            float below = 46 + ores.Height + 10;
-            gaugeColumn.anchoredPosition = new Vector2(22, -below);
-            infoColumn.anchoredPosition = new Vector2(22, -(below + 80));
+            if (tipPanel.gameObject.activeSelf != (step != null)) tipPanel.gameObject.SetActive(step != null);
+            if (step != null && step != tip.text)
+            {
+                ShowTip(step);
+                tipPunch.Play(.6f);
+            }
+            ores.Refresh(cargo, pack, mining.WorldLoads);
             hotbar.Refresh(mining);
-            // The bar shows the base part; the ore compartment (skill "carry.ore") is the add-on text behind the label.
-            float fill = pack.Capacity > 0 ? Mathf.Clamp01((float)System.Math.Min(pack.Amount, pack.Capacity) / pack.Capacity) : 0;
-            packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
-            long baseLoad = pack.Amount - pack.OreInReserve;
-            packLabel.text = pack.OreReserve > 0
-                ? $"{baseLoad / unit} / {UiText.PackCapacity(pack)} m³  ·  " +
-                  Localization.Format("hud.oreCompartment", pack.OreInReserve / unit, pack.OreReserve / unit)
-                : $"{pack.Amount / unit} / {UiText.PackCapacity(pack)} m³";
-            HeavyCargoGauge();
-            planetBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                Mathf.Max(10, GaugeWidth * Mathf.Clamp01((float)planet.MinedFraction)));
-            planetLabel.text = Localization.Format("hud.planet", planet.MinedFraction * 100);
-            ObserveQuota(planet.MinedFraction);
-            TintCrosshair(mining.TargetLocked && mining.Equipment.HoldsTool && mining.Menu == FieldMenu.Closed);
-            var planner = mining.Planner;
-            if (planner && planner.Active != Mining.BuildChoice.None && displayedMenu == FieldMenu.Closed && !menuChanged)
-            {
-                // Build mode: what is placed, why the preview is red (or that it is clear), and the controls. The text
-                // is rebuilt only when one of its inputs changed (BuildPlanner.TextSignature).
-                int signature = planner.TextSignature;
-                if (signature != buildSeen)
-                {
-                    buildSeen = signature;
-                    hint.text = $"{planner.Title}  ·  <color={(planner.HasTarget && planner.Preview.Valid ? "#7CFFA0" : "#FF8A80")}>{planner.Status}</color>\n" +
-                        $"<size=85%>{UiText.Keys(planner.Hint)}</size>";
-                }
-                initialized = false;
-                return;
-            }
-            buildSeen = int.MinValue;
-            if (mining.Demolishing && displayedMenu == FieldMenu.Closed && !menuChanged)
-            {
-                // Demolish mode: the marked object, its refund or lock, and the two controls.
-                int signature = unchecked((mining.DemolishRevision * 31 + Localization.Revision) * 31 + InputHints.Revision);
-                if (signature != demolishSeen)
-                {
-                    demolishSeen = signature;
-                    hint.text = DemolishHud.Compose(mining.DemolishAim);
-                }
-                initialized = false;
-                return;
-            }
-            demolishSeen = int.MinValue;
-            if (mining.Linking && displayedMenu == FieldMenu.Closed && !menuChanged)
-            {
-                // Link mode (#233): chain, aim and sources; refreshed twice a second for sources that go out of reach.
-                int signature = unchecked(((mining.LinkRevision * 31 + Localization.Revision) * 31 + InputHints.Revision) * 31 +
-                    (mining.Beams ? mining.Beams.LayoutRevision : 0) * 7 + (int)(Time.unscaledTime * 2));
-                if (signature != linkSeen)
-                {
-                    linkSeen = signature;
-                    hint.text = LinkHud.Compose(mining);
-                }
-                initialized = false;
-                return;
-            }
-            linkSeen = int.MinValue;
-            if (mining.LogisticsMode && displayedMenu == FieldMenu.Closed && !menuChanged)
-            {
-                // Logistics mode (#301): chains, networks, problems and the keys; follows the statistic (once a second).
-                var stats = mining.LogisticsStatus;
-                int signature = unchecked((stats.Revision * 31 + Localization.Revision) * 31 + InputHints.Revision);
-                if (signature != logisticsSeen)
-                {
-                    logisticsSeen = signature;
-                    hint.text = Localization.Format("logistics.hud", stats.Count, stats.Networks.Count, stats.Problems.Count + stats.MoreProblems) +
-                        "\n<size=85%>" + UiText.Keys(Localization.Text("logistics.hudKeys")) + "</size>";
-                }
-                initialized = false;
-                return;
-            }
-            logisticsSeen = int.MinValue;
-            int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
-            var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
-                mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
-                mining.Equipment.Upgrades.Revision,
-                AimSignature(mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0)
-                    : mining.AimingAtPlant ? -3 : -1), Localization.Revision, place,
-                ToolSignature(), InputHints.Revision);
-            if (initialized && last.Equals(state)) return;
-            last = state;
-            initialized = true;
-            displayedMenu = mining.Menu;
-            gameplay.gameObject.SetActive(displayedMenu == FieldMenu.Closed);
-            if (displayedMenu != FieldMenu.Closed) return;
-            if (menuChanged) events.SetSelectedGameObject(null);
-            var contracts = cargo.Contracts;
-            var contract = contracts.Current;
-            level.text = contract == null ? Localization.Text("hud.contractsDone")
-                : Localization.Format("hud.contract", contracts.Completed + 1, contracts.Count, contract.Act.ToUpperInvariant());
-            title.text = contract == null ? Localization.Text("hud.freeMining") : contract.Title;
-            instruction.text = contract == null ? Localization.Text("hud.freeMiningHint") : Requirements(cargo, contract);
-            float share = contract == null ? 1 : (float)contracts.CurrentProgress / contract.RequiredVolume;
-            bar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(8, ContractBarWidth * share));
-            progress.text = contract == null ? $"{contracts.Count} / {contracts.Count}"
-                : $"{contracts.CurrentProgress / unit} / {contract.RequiredVolume / unit} m³";
-            creditCounter.Set(cargo.Credits, Localization.Text("hud.balance"));
-            string cabin = cargo.Flying == MaterialId.None ? Localization.Text("hud.cabinReady")
-                : cargo.Returning ? Localization.Text("hud.cabinDown") : Localization.Format("hud.cabinUp", cargo.Flying.Name());
-            flight.text = cargo.Queue.Count > 0 ? cabin + "  ·  " + Localization.Format("hud.queue", cargo.Queue.Count) : cabin;
-            hint.text = UiText.Keys(Hint(cargo, pack));
+            RefreshPack(pack, cargo);
+            RefreshVehicle();
+            RefreshMove();
+            TintCrosshair(mining.TargetLocked && mining.Equipment.HoldsTool);
+            RefreshGuide(cargo, pack);
         }
 
-        private string Hint(EarthFreight cargo, HarvestInventory pack)
+        // ------------------------------------------------------------------ status chips
+
+        private int planetSeen = -1, cabinSeen = int.MinValue, problemsSeen = -1, robotsSeen = -1, framesSeen = -1, chipLanguage = -1;
+        private long creditsSeen = -1;
+        private string crewSeen, uplinkSeen2;
+
+        private void RefreshChips(in PlanetProgress planet, EarthFreight cargo)
         {
             const long unit = HarvestInventory.CubicMetre;
-            if (mining.Riding != null)
+            bool translated = chipLanguage != Localization.Revision;
+            chipLanguage = Localization.Revision;
+            int share = Mathf.RoundToInt((float)(planet.MinedFraction * 10000));
+            if (share != planetSeen || translated)
             {
-                // Heavy vehicles name the keys of their current mode and pattern (#254).
-                var driver = mining.Vehicles.Driver(mining.Riding.Value);
-                return Localization.Text(driver != null ? driver.HintKey : "vehicle.riding");
+                planetSeen = share;
+                chips.Set(HudChip.Planet, Localization.Format("hud.chip.planet", planet.MinedFraction * 100), Paper);
             }
-            // Every device reads the same way: name and level, state, the key that opens its window (#246).
-            if (mining.AimedMachine is Machines.MiningRobot aimed) return DeviceText.Aim(mining, DeviceTarget.Robot(mining.AimedFleet, aimed.Id));
-            if (mining.Buildings && mining.Buildings.Aimed > 0) return DeviceText.Aim(mining, DeviceTarget.Building(mining.Buildings.Aimed));
-            if (mining.AimedCapsule >= 0)
-                return Localization.Format("capsule.name", mining.AimedCapsuleAmount / unit) + "  ·  " + Localization.Text("aim.capsuleTake");
-            if (mining.AimedMast != null && mining.AimedMastNode > 0)
-                return DeviceText.Aim(mining, DeviceTarget.Of(mining.AimedMast, mining.AimedMastNode));
-            if (mining.AtPad) return Localization.Text(mining.Location == Station.CrewLocation.Planet ? "teleport.toStation" : "teleport.toPlanet");
-            if (mining.NearVehicle != null) return Localization.Format("vehicle.mount", global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
-            if (mining.AtLift != 0) return Localization.Text(mining.AtLift == 1 ? "hint.liftToRim" : "hint.liftToDeck");
-            if (last.shop) return Localization.Text("hint.openBank");
-            if (mining.AimingAtPlant) return Localization.Text(pack.Free < unit ? "hint.packFull" : "hint.harvestPlant");
-            if (mining.AtHopper && mining.AimedHopper != null) return DeviceText.Aim(mining, DeviceTarget.Of(mining.AimedHopper, 0));
-            if (mining.AtIntake)
-                return pack.Amount < unit ? Localization.Text("hint.intakeEmpty") : Localization.Format("hint.intake", pack.Amount / unit);
-            if (mining.AtTerminal) return Localization.Text("hint.terminal");
-            if (last.bin != MaterialId.None)
+            chips.Ring(HudChip.Planet).Set((float)planet.MinedFraction);
+            if (cargo.Credits != creditsSeen || translated)
             {
-                var bin = cargo.Container(last.bin);
-                string fill = Localization.Format("hint.binFill", last.bin.Name(), bin.Amount / unit, bin.Capacity / unit);
-                return pack.AmountOf(last.bin) > 0 && bin.Free > 0 ? Localization.Format("hint.binLoad", last.bin.Name()) + "  ·  " + fill
-                    : fill + "  ·  " + Localization.Text("hint.binUseTerminal");
+                creditsSeen = cargo.Credits;
+                chips.SetCredits(cargo.Credits, Localization.Text("hud.chip.credits"));
             }
-            if (mining.Equipment.HoldsConsumable && mining.Location == Station.CrewLocation.Planet)
-                return Localization.Format("hint.dynamite", mining.Equipment.Current.Count, mining.Equipment.Consumables.BlastRadius.ToString("0.#"));
-            if (pack.Free < unit) return Localization.Text("hint.packFullUnload");
-            if (pack.Amount >= unit && mining.Location == Station.CrewLocation.Planet &&
+            int waiting = (int)(planet.AtElevator / unit);
+            int cabin = unchecked((((int)cargo.Flying * 2 + (cargo.Returning ? 1 : 0)) * 64 + cargo.Queue.Count) * 4096 + waiting);
+            if (cabin != cabinSeen || translated)
+            {
+                cabinSeen = cabin;
+                string text = cargo.Flying == MaterialId.None ? Localization.Text("hud.chip.cabinReady")
+                    : cargo.Returning ? Localization.Text("hud.chip.cabinDown") : Localization.Format("hud.chip.cabinUp", cargo.Flying.Name());
+                if (cargo.Queue.Count > 0) text += "  ·  " + Localization.Format("hud.chip.queue", cargo.Queue.Count);
+                else if (cargo.Flying == MaterialId.None && waiting > 0) text += "  ·  " + Localization.Format("hud.chip.waiting", waiting);
+                chips.Set(HudChip.Cabin, text, cargo.Flying == MaterialId.None ? (Color32)UiKit.Muted : Paper);
+            }
+            // The cabin ring runs once per trip: up is the first half, the way back the second.
+            chips.Ring(HudChip.Cabin).Set(cargo.Flying == MaterialId.None ? 0 : (cargo.Returning ? 1 + cargo.LegProgress : cargo.LegProgress) * .5f);
+
+            var stats = mining.LogisticsStatus;
+            int problems = stats != null && mining.Beams != null && mining.Beams.Unlocked ? stats.Problems.Count + stats.MoreProblems : 0;
+            if (problems != problemsSeen || translated)
+            {
+                problemsSeen = problems;
+                if (problems > 0) chips.Set(HudChip.Problems, Localization.Format("hud.chip.problems", problems), UiKit.Selection);
+                else chips.Hide(HudChip.Problems);
+            }
+            int robots = 0, working = 0, full = 0, stuck = 0;
+            for (int i = 0; i < Machines.RobotCatalog.Count; i++)
+            {
+                var fleet = mining.FleetOf(RobotFleet.Precision + i);
+                if (!fleet || fleet.Count == 0) continue;
+                fleet.Status(out int w, out int f, out int n, out long _);
+                robots += fleet.Count;
+                working += w;
+                full += f;
+                stuck += n;
+            }
+            int robotState = ((robots * 64 + working) * 64 + full) * 64 + stuck;
+            if (robotState != robotsSeen || translated)
+            {
+                robotsSeen = robotState;
+                if (robots == 0) chips.Hide(HudChip.Robots);
+                else chips.Set(HudChip.Robots, stuck > 0 ? Localization.Format("hud.chip.robotsStuck", working, robots, stuck)
+                    : full > 0 ? Localization.Format("hud.chip.robotsFull", working, robots, full)
+                    : Localization.Format("hud.chip.robots", working, robots), stuck > 0 || full > 0 ? (Color32)UiKit.Selection : Paper);
+            }
+            string uplink = UplinkLine();
+            if (!ReferenceEquals(uplink, uplinkSeen2))
+            {
+                uplinkSeen2 = uplink;
+                if (uplink == null) chips.Hide(HudChip.Uplink);
+                else chips.Set(HudChip.Uplink, uplink, mining.UplinkStatus == UplinkStatus.Backlog || mining.UplinkStatus == UplinkStatus.NothingDeliverable
+                    ? (Color32)UiKit.Selection : Paper);
+            }
+            // Crew: only in a shared game (hosting with guests, or as a guest).
+            string crew = mining.Crew.IsGuest || mining.Crew.Paired ? mining.Crew.Status : null;
+            if (crew != crewSeen)
+            {
+                crewSeen = crew;
+                if (crew == null) chips.Hide(HudChip.Crew);
+                else chips.Set(HudChip.Crew, crew, Paper);
+            }
+            int frames = showPerformance ? Mathf.RoundToInt(fps) : -1;
+            if (frames != framesSeen || translated)
+            {
+                framesSeen = frames;
+                if (frames < 0) chips.Hide(HudChip.Frames);
+                else chips.Set(HudChip.Frames, Localization.Format("hud.fps", fps), UiKit.Muted);
+            }
+        }
+
+        // ------------------------------------------------------------------ backpack bar, vehicle card, movement
+
+        private int packSeen = int.MinValue, toolSeen = int.MinValue;
+        private string toolText, loadText;
+
+        private void RefreshPack(HarvestInventory pack, EarthFreight cargo)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var equipment = mining.Equipment;
+            var entry = equipment.Current;
+            int tool = unchecked((((equipment.Slot * 31 + ToolSignature()) * 31 + Mathf.RoundToInt(mining.ToolHeat * 100)) * 31 +
+                (mining.ToolOverheated ? 1 : 0)) * 31 + Mathf.RoundToInt(mining.ToolReadyIn) + equipment.EntriesRevision * 7919 + Localization.Revision * 104729);
+            if (tool != toolSeen)
+            {
+                toolSeen = tool;
+                toolText = entry.Kind == HotbarKind.Tool ? ToolStatus() : HotbarView.CaptionOf(entry);
+            }
+            var riding = mining.Riding;
+            var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
+            if (driver != null)
+            {
+                // Driving a heavy vehicle: the bar is its cargo hold (the maw of the leviathan counts what it sent up).
+                if (driver.Spec.OrbitSuction)
+                {
+                    packBar.Show(1, UiKit.Cyan);
+                    packBar.Texts(toolText, Localization.Format("leviathan.swallowed", driver.SwallowedTotal / unit), Paper);
+                }
+                else
+                {
+                    var hold = driver.Cargo;
+                    packBar.Show(hold.Capacity > 0 ? (float)hold.Amount / hold.Capacity : 0, driver.Full ? (Color32)UiKit.Selection : (Color32)UiKit.Orange);
+                    packBar.Texts(toolText, Localization.Format(driver.Full ? "heavy.cargoFull" : "heavy.cargo", hold.Amount / unit, hold.Capacity / unit),
+                        driver.Full ? (Color32)UiKit.Selection : Paper);
+                }
+                packSeen = int.MinValue;
+                return;
+            }
+            int signature = unchecked(pack.Revision * 31 + Localization.Revision);
+            if (signature != packSeen)
+            {
+                packSeen = signature;
+                long baseLoad = pack.Amount - pack.OreInReserve;
+                loadText = pack.OreReserve > 0
+                    ? Localization.Format("hud.packLoad", baseLoad / unit, UiText.PackCapacity(pack)) + "  ·  " +
+                      Localization.Format("hud.oreCompartment", pack.OreInReserve / unit, pack.OreReserve / unit)
+                    : Localization.Format("hud.packLoad", pack.Amount / unit, UiText.PackCapacity(pack));
+                if (pack.Free < unit) loadText = Localization.Format("hud.packFull", loadText);
+                packBar.Show(pack, cargo.Program);
+            }
+            float fill = pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0;
+            packBar.Texts(toolText, loadText, pack.Free < unit ? (Color32)UiKit.Pink : fill >= .9f ? (Color32)UiKit.Selection : Paper);
+        }
+
+        private readonly System.Text.StringBuilder vehicleBuilder = new System.Text.StringBuilder(192);
+        private string vehicleShown;
+
+        /// <summary>The vehicle card: name, and for heavy vehicles mode, pattern and what the machine reports.</summary>
+        private void RefreshVehicle()
+        {
+            var riding = mining.Riding;
+            bool show = riding != null;
+            if (vehicleCard.gameObject.activeSelf != show) vehicleCard.gameObject.SetActive(show);
+            ores.Lift = show ? vehicleCard.sizeDelta.y + 6 : 0;
+            if (!show) { vehicleShown = null; return; }
+            var driver = mining.Vehicles.Driver(riding.Value);
+            var text = vehicleBuilder;
+            text.Length = 0;
+            text.Append("<b>").Append(Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(riding.Value).Name)).Append("</b>");
+            if (driver != null)
+            {
+                string mode = Localization.Text(driver.StateKey);
+                string pattern = Localization.Text(driver.PatternNameKey);
+                text.Append('\n').Append(UiKit.MutedTag).Append(driver.Spec.Dig switch
+                {
+                    global::PlanetHarvest.Vehicles.VehicleDig.Maw => Localization.Format("heavy.statusSwim", mode, pattern, driver.SwimDepth),
+                    global::PlanetHarvest.Vehicles.VehicleDig.Tunnel => Localization.Format("heavy.statusDrill", mode, pattern, driver.ShownPitch),
+                    global::PlanetHarvest.Vehicles.VehicleDig.Strip => Localization.Format("heavy.statusStrip", mode, pattern, driver.CutHeight, driver.FloorDepth),
+                    _ => Localization.Format("heavy.statusCrawler", mode, pattern)
+                }).Append(UiKit.EndTag);
+                string extra = HeavyExtra(driver);
+                if (extra != null) text.Append('\n').Append(UiKit.WarnTag).Append(extra).Append(UiKit.EndTag);
+            }
+            // Compared before it is written: the card text only changes when the machine does something else.
+            if (vehicleShown != null && vehicleShown.Length == text.Length && Same(vehicleShown, text)) return;
+            vehicleShown = text.ToString();
+            vehicleText.text = vehicleShown;
+        }
+
+        private static bool Same(string shown, System.Text.StringBuilder text)
+        {
+            for (int i = 0; i < shown.Length; i++) if (shown[i] != text[i]) return false;
+            return true;
+        }
+
+        private int moveSeen2 = int.MinValue;
+
+        /// <summary>Thruster fuel ring and dash pips at the crosshair, only while one of them is not full.</summary>
+        private void RefreshMove()
+        {
+            if (runner == null) return;
+            bool thrust = runner.ThrustLevel > 0 && runner.ThrustFuel < .995f && mining.Riding == null;
+            var host = thrustRing.transform.parent.gameObject;
+            if (host.activeSelf != thrust) host.SetActive(thrust);
+            if (thrust)
+            {
+                thrustRing.Shape.color = runner.ThrustFuel < .25f ? (Color32)UiKit.Selection : (Color32)UiKit.Cyan;
+                thrustRing.Set(runner.ThrustFuel);
+            }
+            int max = runner.DashLevel > 0 ? Mathf.Min(MaxDashPips, runner.DashMaxCharges) : 0;
+            int charges = max > 0 ? Mathf.Min(max, runner.DashCharges) : 0;
+            bool dash = max > 0 && charges < max && mining.Riding == null;
+            if (dashRow.gameObject.activeSelf != dash) dashRow.gameObject.SetActive(dash);
+            int state = max * 8 + charges;
+            if (!dash || state == moveSeen2) return;
+            moveSeen2 = state;
+            for (int i = 0; i < dashPips.Length; i++) dashPips[i].gameObject.SetActive(i < max);
+            ScreenKit.SetPips(dashPips, charges);
+            dashRow.anchoredPosition = new Vector2(-(max * 14 - 4) * .5f + 20, -34);
+        }
+
+        // ------------------------------------------------------------------ key list, aim card and context line
+
+        private readonly List<GuideAction> guideActions = new List<GuideAction>(32);
+        private readonly List<GuideRow> guideRows = new List<GuideRow>(32);
+        private int guideSeen = int.MinValue;
+
+        /// <summary>
+        /// What the player can do now: fills the key list (bottom right), the aim card (beside the crosshair) and the
+        /// context line (above the backpack bar). Rebuilt only when the situation, the language or the bound keys change.
+        /// </summary>
+        private void RefreshGuide(EarthFreight cargo, HarvestInventory pack)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var planner = mining.Planner;
+            int mode = planner && planner.Active != BuildChoice.None ? 1 : mining.Demolishing ? 2 : mining.Linking ? 3
+                : mining.Riding != null ? 5 : mining.LogisticsMode ? 4 : 0;
+            int signature = unchecked((Localization.Revision * 31 + InputHints.Revision) * 31 + mode * 7 + (expanded ? 3 : 0));
+            switch (mode)
+            {
+                case 1: signature = unchecked(signature * 31 + planner.TextSignature); break;
+                case 2: signature = unchecked(signature * 31 + mining.DemolishRevision); break;
+                case 3:
+                    // Sources go out of reach by themselves: read again twice a second.
+                    signature = unchecked((signature * 31 + mining.LinkRevision) * 31 +
+                        (mining.Beams ? mining.Beams.LayoutRevision : 0) * 7 + (int)(Time.unscaledTime * 2));
+                    break;
+                case 4: signature = unchecked(signature * 31 + mining.LogisticsStatus.Revision); break;
+                case 5:
+                    var ridden = mining.Vehicles.Driver(mining.Riding.Value);
+                    signature = unchecked(signature * 31 + (int)mining.Riding.Value * 17 + (ridden != null ? ridden.HintKey.GetHashCode() : 0));
+                    break;
+                default: signature = unchecked(signature * 31 + FootSignature(cargo, pack)); break;
+            }
+            if (signature == guideSeen) return;
+            guideSeen = signature;
+            string info = null, plain = null;
+            switch (mode)
+            {
+                case 1:
+                    // Build preview: what is placed and why it is red (or that it is clear); the controls go to the key list.
+                    info = planner.Title + "  ·  " + (planner.HasTarget && planner.Preview.Valid ? UiKit.GoodTag : UiKit.BadTag) + planner.Status + UiKit.EndTag;
+                    ActionGuide.Parse(planner.Hint, guideRows, out plain);
+                    break;
+                case 2:
+                    info = DemolishHud.Body(mining.DemolishAim);
+                    ActionGuide.Parse(DemolishHud.KeyLine(), guideRows, out plain);
+                    break;
+                case 3:
+                    info = LinkHud.Body(mining);
+                    ActionGuide.Parse(LinkHud.KeyLine(), guideRows, out plain);
+                    break;
+                case 4:
+                    var stats = mining.LogisticsStatus;
+                    info = Localization.Format("logistics.hud", stats.Count, stats.Networks.Count, stats.Problems.Count + stats.MoreProblems);
+                    ActionGuide.Parse(Localization.Text("logistics.hudKeys"), guideRows, out plain);
+                    break;
+                case 5:
+                    var driver = mining.Vehicles.Driver(mining.Riding.Value);
+                    if (driver != null) ActionGuide.Parse(Localization.Text(driver.HintKey), guideRows, out plain);
+                    else
+                    {
+                        ActionGuide.Riding(null, guideActions);
+                        ActionGuide.Resolve(guideActions, guideRows);
+                    }
+                    break;
+                default:
+                    var context = FootContext(cargo, pack);
+                    ActionGuide.OnFoot(context, guideActions);
+                    ActionGuide.Resolve(guideActions, guideRows);
+                    info = FootInfo(context, cargo, pack);
+                    ShowAim(context, cargo, pack);
+                    break;
+            }
+            if (mode != 0 || expanded) aim.Hide();
+            if (plain != null) info = info == null ? plain : info + "\n<size=90%>" + UiKit.MutedTag + plain + UiKit.EndTag + "</size>";
+            bool hasInfo = !string.IsNullOrEmpty(info);
+            if (infoBox.gameObject.activeSelf != hasInfo) infoBox.gameObject.SetActive(hasInfo);
+            if (hasInfo && hint.text != info) hint.text = info;
+            // Modes bring their whole key line; on foot the list shows the nearest actions until it is expanded.
+            actions.Show(guideRows, expanded, mode == 0 ? GuideTier.Common : GuideTier.More, mode == 0 ? ActionGuide.CompactRows : 10,
+                Localization.Text("guide.allKeys"));
+        }
+
+        /// <summary>Changes whenever the on-foot key list, the aim card or the context line must be rebuilt. No allocation.</summary>
+        private int FootSignature(EarthFreight cargo, HarvestInventory pack)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            unchecked
+            {
+                int hash = mining.Equipment.Slot;
+                hash = hash * 31 + (int)mining.Target;
+                hash = hash * 31 + (mining.Bin ? (int)mining.Bin.Material + 1 : 0);
+                hash = hash * 31 + (mining.AtWorkshop ? 1 : 0) + (mining.AtPad ? 2 : 0) + (mining.NearVehicle != null ? 4 + (int)mining.NearVehicle.Value * 8 : 0) +
+                    mining.AtLift * 512 + (mining.AtTerminal ? 2048 : 0) + (mining.AtIntake ? 4096 : 0) + (mining.AimingAtPlant ? 8192 : 0) +
+                    (mining.ToolBusy ? 16384 : 0) + (int)mining.Location * 32768;
+                hash = hash * 31 + pack.Revision;
+                hash = hash * 31 + cargo.Revision;
+                hash = hash * 31 + (int)mining.Equipment.Tools.Active;
+                hash = hash * 31 + mining.Equipment.Upgrades.Revision;
+                hash = hash * 31 + mining.Equipment.EntriesRevision;
+                hash = hash * 31 + AimSignature(mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0) : -1);
+                hash = hash * 31 + ToolSignature();
+                hash = hash * 31 + (int)(pack.Amount / unit);
+                if (mining.Location == Station.CrewLocation.Station && mining.Hub)
+                    hash = hash * 31 + Station.SpaceStationHub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
+                return hash;
+            }
+        }
+
+        /// <summary>The device under the crosshair, if any (robot, building, chain mast, hopper).</summary>
+        private bool AimedDevice(out DeviceTarget target)
+        {
+            if (mining.AimedMachine is Machines.MiningRobot robot) { target = DeviceTarget.Robot(mining.AimedFleet, robot.Id); return true; }
+            if (mining.Buildings && mining.Buildings.Aimed > 0) { target = DeviceTarget.Building(mining.Buildings.Aimed); return true; }
+            if (mining.AimedCapsule < 0 && mining.AimedMast != null && mining.AimedMastNode > 0) { target = DeviceTarget.Of(mining.AimedMast, mining.AimedMastNode); return true; }
+            target = default;
+            return false;
+        }
+
+        private GuideContext FootContext(EarthFreight cargo, HarvestInventory pack)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            var equipment = mining.Equipment;
+            var tools = equipment.Tools;
+            var skills = equipment.Upgrades.Skills;
+            bool onPlanet = mining.Location == Station.CrewLocation.Planet;
+            var context = new GuideContext
+            {
+                OnPlanet = onPlanet,
+                AimsRock = mining.Target != MaterialId.None,
+                AimsHeart = mining.Target == MaterialId.PlanetHeart,
+                AimsPlant = mining.AimingAtPlant,
+                TargetLocked = mining.TargetLocked,
+                TargetName = mining.Target != MaterialId.None ? mining.Target.Name() : null,
+                PackFull = pack.Free < unit,
+                ToolBusy = mining.ToolBusy,
+                Scanner = mining.ScannerUnlocked,
+                Sonar = skills.BearingLevel > 0 || skills.Sonar,
+                Collector = mining.Vehicles && mining.Vehicles.OwnsCollector,
+                Beams = mining.Beams != null && mining.Beams.Unlocked,
+                Robots = mining.FleetOf(RobotFleet.Precision) is Machines.MiningRobotFleet precise && precise.Unlocked,
+                GiantRobots = mining.FleetOf(RobotFleet.Giant) is Machines.MiningRobotFleet giant && giant.Unlocked,
+                Removable = (mining.Buildings && mining.Buildings.Ledger.Count > 0) || (mining.Beams != null && mining.Beams.Lines.Count > 0),
+                Skills = true,
+                Dynamite = equipment.Consumables.Has(ConsumableKind.Dynamite),
+                Dash = runner && runner.DashLevel > 0,
+                Thrust = runner && runner.ThrustLevel > 0
+            };
+            var entry = equipment.Current;
+            switch (entry.Kind)
+            {
+                case HotbarKind.Tool:
+                    var input = HandToolCatalog.Input(tools.Active);
+                    context.Hand = GuideHand.Tool;
+                    context.HoldToUse = input == ToolInput.Continuous || input == ToolInput.Charge;
+                    context.ToolOptions = HandToolCatalog.Options(tools.Active, tools.Level(tools.Active));
+                    context.HandName = MiningTools.Spec(tools.Active).Name;
+                    break;
+                case HotbarKind.Scanner:
+                    context.Hand = GuideHand.Scanner;
+                    context.ScannerFilter = tools.ScannerLevel >= Progression.ResidueScanner.FilterLevel;
+                    break;
+                case HotbarKind.Consumable:
+                    context.Hand = GuideHand.Consumable;
+                    context.HandName = HotbarView.CaptionOf(entry);
+                    break;
+                case HotbarKind.BuildTool: context.Hand = GuideHand.BuildPlan; break;
+                case HotbarKind.Pin:
+                    context.Hand = GuideHand.Pin;
+                    context.HandName = HotbarView.CaptionOf(entry);
+                    break;
+                default: context.Hand = GuideHand.Empty; break;
+            }
+            // The same order in which the interact key is spent (EarthMining.Update).
+            if (AimedDevice(out _)) context.Spot = GuideSpot.Device;
+            else if (mining.AimedCapsule >= 0)
+            {
+                context.Spot = GuideSpot.Capsule;
+                context.SpotAmount = mining.AimedCapsuleAmount / unit;
+                if (pack.Free < unit) { context.SpotBlocked = true; context.SpotReason = "guide.reason.packFull"; }
+            }
+            else if (mining.AtPad) context.Spot = onPlanet ? GuideSpot.PadDestinations : GuideSpot.PadToPlanet;
+            else if (mining.NearVehicle != null)
+            {
+                context.Spot = GuideSpot.Vehicle;
+                context.SpotName = Localization.Data(global::PlanetHarvest.Vehicles.VehicleBay.Spec(mining.NearVehicle.Value).Name);
+            }
+            else if (mining.AtLift != 0) context.Spot = mining.AtLift == 1 ? GuideSpot.LiftToRim : GuideSpot.LiftToDeck;
+            else if (mining.AtWorkshop) context.Spot = GuideSpot.Bank;
+            else if (mining.AtHopper && mining.AimedHopper != null) context.Spot = GuideSpot.Device;
+            else if (mining.AtIntake)
+            {
+                context.Spot = GuideSpot.Intake;
+                context.SpotAmount = pack.Amount / unit;
+                if (pack.Amount < unit) { context.SpotBlocked = true; context.SpotReason = "guide.reason.packEmpty"; }
+            }
+            else if (mining.AtTerminal) context.Spot = GuideSpot.Terminal;
+            else if (mining.Bin)
+            {
+                var bin = cargo.Container(mining.Bin.Material);
+                context.Spot = GuideSpot.Bin;
+                context.SpotName = mining.Bin.Material.Name();
+                if (pack.AmountOf(mining.Bin.Material) <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.nothingToLoad"; }
+                else if (bin.Free <= 0) { context.SpotBlocked = true; context.SpotReason = "guide.reason.binFull"; }
+            }
+            else if (!onPlanet && mining.Hub && Station.SpaceStationHub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position)) != 0)
+                context.Spot = GuideSpot.Arcade;
+            return context;
+        }
+
+        /// <summary>The context line on foot: what the key list cannot say in two words (where to unload, the aimed chain).</summary>
+        private string FootInfo(in GuideContext context, EarthFreight cargo, HarvestInventory pack)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            if (context.Spot == GuideSpot.Device && (mining.AtHopper || mining.AimedMast != null)) return ChainLine();
+            if (context.Spot == GuideSpot.Bin && context.SpotBlocked) return Localization.Text("hint.binUseTerminal");
+            if (context.Spot != GuideSpot.None) return null;
+            if (context.Hand == GuideHand.Consumable && context.OnPlanet)
+                return Localization.Format("guide.dynamiteInfo", mining.Equipment.Current.Count, mining.Equipment.Consumables.BlastRadius.ToString("0.#"));
+            if (context.PackFull) return Localization.Text("hint.packFullUnload");
+            if (pack.Amount >= unit && context.OnPlanet &&
                 Vector3.Distance(mining.transform.position, mining.Elevator.transform.position) < mining.Elevator.PlatformRadius + 4)
                 return Localization.Text("hint.goIntake");
-            if (last.target == MaterialId.PlanetHeart) return Localization.Text("hint.planetHeart");
-            if (last.target != MaterialId.None)
-                return mining.Equipment.HoldsTool ? Localization.Format("hint.mine", last.target.Name()) + "\n" + TargetLine()
-                    : Localization.Text("hint.equipTool");
-            if (mining.Location == Station.CrewLocation.Station) return Localization.Text("teleport.aboard");
-            // "V · Bauplan öffnen" with the control really bound (d-pad up on a gamepad, a rebound key); the line is
-            // rebuilt only when the language or InputHints.Revision changes (state tuple above).
-            return Localization.Format("hint.default", InputHints.Chip(BuildPlanAction));
+            if (context.AimsRock && context.Hand != GuideHand.Tool && !context.AimsHeart) return Localization.Text("hint.equipTool");
+            if (!context.OnPlanet) return Localization.Text("teleport.aboard");
+            return null;
+        }
+
+        /// <summary>The aim card on foot: the device, container, capsule, vehicle or rock in front of the player.</summary>
+        private void ShowAim(in GuideContext context, EarthFreight cargo, HarvestInventory pack)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            string key = InputHints.Key(ActionGuide.Interact);
+            bool free = !context.SpotBlocked;
+            switch (context.Spot)
+            {
+                case GuideSpot.Device:
+                {
+                    DeviceTarget target;
+                    if (!AimedDevice(out target)) target = DeviceTarget.Of(mining.AimedHopper, 0);
+                    var status = mining.DeviceStatus(target);
+                    float fill = -1;
+                    if (target.Kind == DeviceKind.Building)
+                    {
+                        var device = mining.Buildings.Hint(target.Id);
+                        if (device.Capacity > 0) fill = (float)device.Stored / device.Capacity;
+                    }
+                    else if (target.Kind == DeviceKind.Robot && mining.AimedMachine is Machines.MiningRobot robot && robot.Hopper.Capacity > 0)
+                        fill = (float)robot.Hopper.Amount / robot.Hopper.Capacity;
+                    aim.Show(DeviceText.Name(mining, target), DeviceText.Level(mining, target), DeviceText.Status(status), DeviceText.Tone(status.Tone),
+                        status.Tone == Buildings.SheetTone.Stopped, fill, key, Localization.Text("guide.open"), true);
+                    return;
+                }
+                case GuideSpot.Capsule:
+                    aim.Show(Localization.Format("capsule.name", context.SpotAmount), null,
+                        free ? Localization.Format("guide.packFree", pack.Free / unit) : Localization.Text("guide.reason.packFull"),
+                        free ? (Color32)UiKit.Muted : (Color32)UiKit.Selection, false, -1, key, Localization.Format("guide.take", context.SpotAmount), free);
+                    return;
+                case GuideSpot.PadDestinations:
+                    aim.Show(Localization.Text("teleport.basePad"), null, Localization.Text("guide.spot.padPlanet"), UiKit.Muted, false, -1, key,
+                        Localization.Text("guide.destinations"), true);
+                    return;
+                case GuideSpot.PadToPlanet:
+                    aim.Show(Localization.Text("teleport.basePad"), null, Localization.Text("guide.spot.padStation"), UiKit.Muted, false, -1, key,
+                        Localization.Text("guide.toPlanet"), true);
+                    return;
+                case GuideSpot.Vehicle:
+                    aim.Show(context.SpotName, null, Localization.Text("guide.spot.vehicle"), UiKit.Muted, false, -1, key,
+                        Localization.Format("guide.ride", context.SpotName), true);
+                    return;
+                case GuideSpot.LiftToRim:
+                case GuideSpot.LiftToDeck:
+                    aim.Show(Localization.Text("guide.spot.lift"), null, Localization.Text("guide.spot.liftInfo"), UiKit.Muted, false, -1, key,
+                        Localization.Text(context.Spot == GuideSpot.LiftToRim ? "guide.liftRim" : "guide.liftDeck"), true);
+                    return;
+                case GuideSpot.Bank:
+                    aim.Show(Localization.Text("guide.spot.bank"), null, Localization.Text("guide.spot.bankInfo"), UiKit.Muted, false, -1, key,
+                        Localization.Text("guide.open"), true);
+                    return;
+                case GuideSpot.Intake:
+                    aim.Show(Localization.Text("guide.spot.intake"), null,
+                        free ? Localization.Format("hud.packLoad", pack.Amount / unit, UiText.PackCapacity(pack)) : Localization.Text("guide.reason.packEmpty"),
+                        free ? (Color32)UiKit.Mint : (Color32)UiKit.Muted, false, pack.Capacity > 0 ? (float)pack.Amount / pack.Capacity : 0, key,
+                        Localization.Format("guide.hold", Localization.Format("guide.unload", context.SpotAmount)), free);
+                    return;
+                case GuideSpot.Terminal:
+                    aim.Show(Localization.Text("guide.spot.terminal"), null, Localization.Text("guide.spot.terminalInfo"), UiKit.Muted, false, -1, key,
+                        Localization.Text("guide.open"), true);
+                    return;
+                case GuideSpot.Bin:
+                {
+                    var bin = cargo.Container(mining.Bin.Material);
+                    aim.Show(Localization.Format("guide.spot.bin", context.SpotName), null,
+                        Localization.Format("device.fill", bin.Amount / unit, bin.Capacity / unit) +
+                        (free ? string.Empty : "  ·  " + Localization.Text(context.SpotReason)),
+                        free ? (Color32)UiKit.Muted : (Color32)UiKit.Selection, false, bin.Capacity > 0 ? (float)bin.Amount / bin.Capacity : 0, key,
+                        Localization.Format("guide.binLoad", context.SpotName), free);
+                    return;
+                }
+                case GuideSpot.Arcade:
+                    aim.Show(Localization.Text("guide.spot.arcade"), null, Localization.Text("guide.spot.arcadeInfo"), UiKit.Muted, false, -1, key,
+                        Localization.Text("guide.arcade"), true);
+                    return;
+            }
+            if (context.AimsPlant)
+            {
+                aim.Show(Localization.Text("guide.spot.plant"), null, Localization.Text("guide.spot.plantInfo"), UiKit.Mint, false, -1, null, null, !context.PackFull);
+                return;
+            }
+            if (context.AimsRock && context.OnPlanet)
+            {
+                // Rock: material, layer and hardness; red with what it needs while the tool in hand cannot cut it.
+                bool locked = context.TargetLocked || context.AimsHeart;
+                string needs = context.AimsHeart ? Localization.Text("hint.planetHeart")
+                    : !context.TargetLocked ? Localization.Text("stratum." + (int)mining.TargetStratum)
+                    : Localization.Text("stratum." + (int)mining.TargetStratum) + "  ·  " + (!mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
+                        : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage));
+                aim.Show(context.TargetName, context.AimsHeart ? null : Localization.Format("guide.hardness", mining.TargetHardness), needs,
+                    locked ? (Color32)UiKit.Pink : (Color32)UiKit.Muted, false, -1, null, null, !locked);
+                return;
+            }
+            aim.Hide();
         }
 
         /// <summary>The field action that opens the build plan (Player/OpenBuildPanel, V / d-pad up).</summary>
@@ -611,9 +1004,8 @@ namespace PlanetHarvest.UI
 
         // ------------------------------------------------------------------ uplink, dash and thrusters (cached lines)
 
-        private string uplinkLine, moveLine, heavyExtra;
+        private string uplinkLine, heavyExtra;
         private (UplinkStatus status, int level, MaterialId blocked, int language) uplinkSeen = (UplinkStatus.Off, -1, MaterialId.None, -1);
-        private (int charges, int max, int fuel, int thrust, int language) moveSeen = (-1, -1, -1, -1, -1);
         private (int bench, int arming, int hard, int pulse, int language) heavySeen = (-1, -1, -1, -1, -1);
 
         /// <summary>Backpack uplink line (rate, backlog, nothing deliverable, paused); null while off. Rebuilt on change only.</summary>
@@ -642,22 +1034,6 @@ namespace PlanetHarvest.UI
                     break;
             }
             return uplinkLine;
-        }
-
-        /// <summary>Dash charges and thruster fuel, only for bought stages; null without both. Rebuilt on change only.</summary>
-        private string MoveLine()
-        {
-            if (runner == null || (runner.DashLevel <= 0 && runner.ThrustLevel <= 0)) return null;
-            int charges = runner.DashLevel > 0 ? runner.DashCharges : -1;
-            int max = runner.DashLevel > 0 ? runner.DashMaxCharges : -1;
-            int fuel = runner.ThrustLevel > 0 ? Mathf.RoundToInt(runner.ThrustFuel * 100) : -1;
-            var seen = (charges, max, fuel, runner.ThrustLevel, Localization.Revision);
-            if (moveLine != null && seen == moveSeen) return moveLine;
-            moveSeen = seen;
-            string dash = charges >= 0 ? Localization.Format("move.dashCharges", charges, max) : null;
-            string thrust = fuel >= 0 ? Localization.Format("move.thrustFuel", fuel / 100f) : null;
-            moveLine = dash != null && thrust != null ? dash + "  ·  " + thrust : dash ?? thrust;
-            return moveLine;
         }
 
         /// <summary>
@@ -711,35 +1087,18 @@ namespace PlanetHarvest.UI
             }
         }
 
-        /// <summary>Bar with icon and value; returns the fill image.</summary>
-        private Image Gauge(RectTransform parent, int y, Color32 color, out TextMeshProUGUI value)
-        {
-            var badge = Box(parent, 0, y, 34, 32, UiKit.Navy);
-            UiKit.Round(badge, 16);
-            var gem = Panel(badge.rectTransform, "Symbol", new Vector2(.5f,.5f), Vector2.zero, new Vector2(13,13), color);
-            gem.localRotation = Quaternion.Euler(0,0,45);
-            var track = Box(parent, 40, y + 6, (int)GaugeWidth, 20, UiKit.Navy);
-            UiKit.Round(track, 10);
-            var fill = Box(parent, 40, y + 6, (int)GaugeWidth, 20, color);
-            UiKit.Round(fill, 10);
-            value = Label(parent, 52, y + 6, (int)GaugeWidth - 16, 20, 14, Paper, TextRole.Value, true);
-            UiText.Readable(value, .18f);
-            return fill;
-        }
-
         private void BuildCompass(RectTransform root)
         {
-            compass = Rect(root, "Kompass", new Vector2(.5f, 1), new Vector2(0, -16), new Vector2(CompassHalfWidth * 2, 30));
-            // The line runs below the letters, never through them.
-            var line = Panel(compass, "Linie", new Vector2(.5f, .5f), new Vector2(0, -16), new Vector2(CompassHalfWidth * 2, 2), new Color32(246,244,222,150));
-            line.GetComponent<Image>().raycastTarget = false;
-            var marker = Label(compass, (int)CompassHalfWidth - 8, -14, 16, 14, 13, UiKit.Selection, TextRole.Value, true, TextAlignmentOptions.Center);
-            marker.text = "▼";
-            UiText.Readable(marker);
+            compass = HudKit.Rect(root, "Kompass", new Vector2(.5f, 1), new Vector2(0, -12), new Vector2(CompassHalfWidth * 2, 24));
+            // The line runs below the letters, never through them; the notch in the middle is the view direction.
+            var line = UiKit.Box(compass, 0, 23, CompassHalfWidth * 2, 2, new Color32(244, 240, 226, 130));
+            line.name = "Linie";
+            var notch = UiKit.Box(compass, CompassHalfWidth - 1.5f, 19, 3, 8, UiKit.Selection);
+            notch.name = "Blickmarke";
             for (int i = 0; i < compassMarks.Length; i++)
             {
                 bool cardinal = i % 2 == 0;
-                var mark = Label(compass, 0, 2, 40, 24, cardinal ? 19 : 13, i == 0 ? (Color)UiKit.Selection : (Color)Paper,
+                var mark = UiKit.Label(compass, font, 0, 0, 40, 20, cardinal ? 16 : 12, i == 0 ? (Color)UiKit.Selection : (Color)Paper,
                     TextRole.Value, cardinal, TextAlignmentOptions.Center);
                 UiText.Readable(mark);
                 compassMarks[i] = mark;
@@ -763,22 +1122,23 @@ namespace PlanetHarvest.UI
                 float offset = Mathf.DeltaAngle(heading, i * 45f) / 90f * CompassHalfWidth;
                 bool shown = Mathf.Abs(offset) < CompassHalfWidth - 12;
                 compassMarks[i].gameObject.SetActive(shown);
-                if (shown) compassMarks[i].rectTransform.anchoredPosition = new Vector2(CompassHalfWidth + offset - 20, -2);
+                if (shown) compassMarks[i].rectTransform.anchoredPosition = new Vector2(CompassHalfWidth + offset - 20, 0);
             }
         }
 
         private void BuildCrosshair(RectTransform root)
         {
             var centre = new Vector2(.5f, .5f);
-            var dot = Panel(root, "Visier", centre, Vector2.zero, new Vector2(4, 4), Paper);
-            crosshair.Add(dot.GetComponent<Image>());
+            var dot = Mark(root, "Visier", centre, Vector2.zero, new Vector2(4, 4));
+            crosshair.Add(dot);
             for (int i = 0; i < 4; i++)
             {
-                var dash = Panel(root, "Visierbogen", centre, Vector2.zero, new Vector2(9, 3), Paper);
+                var mark = Mark(root, "Visierbogen", centre, Vector2.zero, new Vector2(9, 3));
+                var dash = mark.rectTransform;
                 dash.localRotation = Quaternion.Euler(0, 0, 45 + i * 90);
                 dash.anchoredPosition = (Vector2)(dash.localRotation * Vector3.right) * 13;
                 dash.localRotation *= Quaternion.Euler(0, 0, 90);
-                crosshair.Add(dash.GetComponent<Image>());
+                crosshair.Add(mark);
             }
         }
 
@@ -791,7 +1151,7 @@ namespace PlanetHarvest.UI
         {
             if (locked == crosshairLocked) return;
             crosshairLocked = locked;
-            foreach (var part in crosshair) if (part) part.color = locked ? LockedRed : Paper;
+            foreach (var part in crosshair) if (part) part.color = locked ? (Color32)UiKit.Pink : Paper;
         }
 
         /// <summary>
@@ -805,7 +1165,7 @@ namespace PlanetHarvest.UI
             if (!mining.TargetLocked) return line;
             string needs = !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
                 : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage);
-            return $"{line}  ·  <color=#FF8A80>{needs}</color>";
+            return line + "  ·  " + UiKit.BadTag + needs + UiKit.EndTag;
         }
 
         /// <summary>Tool in hand, its stage, the R choice and what it is doing (heat, continuous cut, armed plan).</summary>
@@ -844,73 +1204,12 @@ namespace PlanetHarvest.UI
                 (mining.TargetNeedsKnown ? ((int)mining.TargetNeeds + 1) << 18 : 0);
         }
 
-        // --- Großmaschinen: cargo gauge while driving a heavy vehicle, status lines, aimed robot ---
-
-        /// <summary>While driving a heavy vehicle the first gauge shows its cargo hold instead of the backpack.</summary>
-        private void HeavyCargoGauge()
-        {
-            var riding = mining.Riding;
-            var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
-            if (driver == null) return;
-            const long unit = HarvestInventory.CubicMetre;
-            if (driver.Spec.OrbitSuction)
-            {
-                // No hold: the gauge counts what the maw has sent to orbit.
-                packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, GaugeWidth);
-                packLabel.text = Localization.Format("leviathan.swallowed", driver.SwallowedTotal / unit);
-                return;
-            }
-            var hold = driver.Cargo;
-            float fill = hold.Capacity > 0 ? (float)hold.Amount / hold.Capacity : 0;
-            packBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(10, GaugeWidth * fill));
-            packLabel.text = Localization.Format(driver.Full ? "heavy.cargoFull" : "heavy.cargo", hold.Amount / unit, hold.Capacity / unit);
-        }
-
-        /// <summary>Info box lines: the driven heavy vehicle (dig, pitch or bench depth, unloading) and one line per robot type.</summary>
-        private void HeavyMachineLines(System.Text.StringBuilder text)
-        {
-            const long unit = HarvestInventory.CubicMetre;
-            var riding = mining.Riding;
-            var driver = riding != null ? mining.Vehicles.Driver(riding.Value) : null;
-            if (driver != null)
-            {
-                string mode = Localization.Text(driver.StateKey);
-                string pattern = Localization.Text(driver.PatternNameKey);
-                text.Append('\n').Append(driver.Spec.Dig switch
-                {
-                    global::PlanetHarvest.Vehicles.VehicleDig.Maw => Localization.Format("heavy.statusSwim", mode, pattern, driver.SwimDepth),
-                    global::PlanetHarvest.Vehicles.VehicleDig.Tunnel => Localization.Format("heavy.statusDrill", mode, pattern, driver.ShownPitch),
-                    global::PlanetHarvest.Vehicles.VehicleDig.Strip => Localization.Format("heavy.statusStrip", mode, pattern, driver.CutHeight, driver.FloorDepth),
-                    _ => Localization.Format("heavy.statusCrawler", mode, pattern)
-                });
-                string extra = HeavyExtra(driver);
-                if (extra != null) text.Append('\n').Append(extra);
-            }
-            for (int i = 0; i < fleetLines.Length; i++)
-            {
-                var fleet = mining.FleetOf(RobotFleet.Precision + i);
-                if (!fleet || fleet.Count == 0) continue;
-                fleet.Status(out int working, out int full, out int noTaker, out long held);
-                var seen = (fleet.Count, working, full, noTaker, held / unit, Localization.Revision);
-                if (fleetLines[i] == null || seen != fleetSeen[i])
-                {
-                    fleetSeen[i] = seen;
-                    fleetLines[i] = MachineStatusText.Fleet(Localization.Text(fleet.Spec.NameKey), fleet.Count, working, full, noTaker, held / unit);
-                }
-                text.Append('\n').Append(fleetLines[i]);
-            }
-        }
-
         // ------------------------------------------------------------------ chain and robot status (cached lines)
 
         private string chainLine;
-        /// <summary>One line per robot type (<see cref="RobotFleet"/> from precision on).</summary>
-        private readonly string[] fleetLines = new string[Machines.RobotCatalog.Count];
         private Logistics.BeamLine chainSeen;
         private (int masts, int port, int endpoint, Logistics.BeamBottleneck limit, int node, int tier, int rate, long backlog,
             int breakNode, int distance, int range, bool replica, int language) chainState;
-        private readonly (int count, int working, int full, int noTaker, long held, int language)[] fleetSeen =
-            new (int, int, int, int, long, int)[Machines.RobotCatalog.Count];
 
         /// <summary>
         /// Status line of the aimed chain (else the chain under construction or the newest one): target, throughput,
@@ -991,83 +1290,28 @@ namespace PlanetHarvest.UI
             }
         }
 
-        private string BeamStatus()
-        {
-            var beams = mining.Beams;
-            if (beams == null) return string.Empty;
-            if (!beams.Unlocked) return Localization.Text("beam.locked");
-            var line = beams.StatusLine;
-            if (line == null) return Localization.Format("beam.buildHopper", beams.NextPrice);
-            string link = Localization.Text(line.MastCount == 0 ? "beam.noMast" : beams.IsConnected(line) ? "beam.linked"
-                : line.Port > 0 ? "beam.broken" : "beam.unlinked");
-            string jam = line.Chain.Blocked ? Localization.Text("beam.jam") : string.Empty;
-            int connected = 0;
-            foreach (var chain in beams.Lines) if (beams.IsConnected(chain)) connected++;
-            return Localization.Format("beam.statusLines", beams.Lines.Count, connected, line.MastCount, link, line.Chain.LumpCount, jam);
-        }
-
-        private static string Describe(UpgradeAxis axis, float value) =>
-            axis == UpgradeAxis.Capacity ? $"{value:0} m³" : $"×{value:0.##}";
-
-        /// <summary>Compact per-material progress such as "Erde 12/20 · Stein 3/12 m³".</summary>
-        private static string Requirements(EarthFreight cargo, ContractSpec contract)
-        {
-            const long unit = HarvestInventory.CubicMetre;
-            var text = new System.Text.StringBuilder();
-            foreach (var requirement in contract.Requirements)
-            {
-                if (text.Length > 0) text.Append("  ·  ");
-                text.Append(cargo.Program.Material(requirement.Material).Name).Append(' ')
-                    .Append(cargo.Contracts.Progress(requirement.Material) / unit).Append('/').Append(requirement.CubicMetres);
-            }
-            return text.Append(" m³").ToString();
-        }
-
         /// <summary>
         /// Shows the next-step tip; the card grows downwards with the text (at full font size, both languages), so no
-        /// tip is cut at any resolution (tip.beam at 1920×1080).
+        /// tip is cut at any resolution.
         /// </summary>
         public void ShowTip(string text)
         {
             tip.text = text;
-            float width = CardWidth - 28;
             tip.fontSize = tip.fontSizeMax;
-            float height = Mathf.Max(40, tip.GetPreferredValues(text, width, 0).y + 4);
-            tip.rectTransform.sizeDelta = new Vector2(width, height);
-            tipPanel.sizeDelta = new Vector2(CardWidth, 22 + height + 6);
+            float height = Mathf.Max(18, tip.GetPreferredValues(text, TipTextWidth, 0).y + 4);
+            tip.rectTransform.sizeDelta = new Vector2(TipTextWidth, height);
+            tipPanel.sizeDelta = new Vector2(TipWidth, 22 + height + 6);
         }
 
         /// <summary>The next-step card (layout tests).</summary>
         public RectTransform TipCard => tipPanel;
 
-        private static RectTransform Rect(RectTransform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
+        private static Image Mark(RectTransform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
         {
-            var rect = (RectTransform)new GameObject(name,typeof(RectTransform)).transform;
-            rect.SetParent(parent,false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
-            rect.anchoredPosition = offset;
-            rect.sizeDelta = size;
-            return rect;
-        }
-
-        private static RectTransform Panel(RectTransform parent,string name,Vector2 anchor,Vector2 pos,Vector2 size,Color color)
-        {
-            var rect = Rect(parent,name,anchor,pos,size);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = color;
+            var image = HudKit.Rect(parent, name, anchor, offset, size).gameObject.AddComponent<Image>();
+            image.color = UiKit.Paper;
             image.raycastTarget = false;
-            return rect;
-        }
-
-        private static Image Box(RectTransform p,int x,int y,int w,int h,Color tint) =>
-            Panel(p,"Fläche",Vector2.up,new Vector2(x,-y),new Vector2(w,h),tint).GetComponent<Image>();
-
-        private TextMeshProUGUI Label(RectTransform p, int x, int y, int w, int h, float size, Color tint, TextRole role,
-            bool bold = false, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
-        {
-            var label = UiKit.Label(p, font, x, y, w, h, size, tint, role, bold, alignment);
-            if (bold && size >= 20) label.outlineWidth = .12f;
-            return label;
+            return image;
         }
     }
 

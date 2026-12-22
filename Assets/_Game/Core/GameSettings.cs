@@ -28,6 +28,8 @@ namespace PlanetHarvest.Core
         public int autosaveMinutes = AutosavePolicy.DefaultMinutes;
         /// <summary>Frame-rate limit (<see cref="FramePacing.Choices"/>: -1 = VSync, 0 = none, else frames per second); older files load VSync.</summary>
         public int frameLimit = FramePacing.Default;
+        /// <summary>Calm UI (UI/UiMotion.Reduced): no pulses, values jump to their target. Older files load off.</summary>
+        public bool reduceMotion;
 
         /// <summary>Brings every value into its valid range; returns this for chaining.</summary>
         public GameSettings Sanitize(int qualityLevels)

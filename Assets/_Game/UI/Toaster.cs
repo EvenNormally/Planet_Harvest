@@ -38,20 +38,20 @@ namespace PlanetHarvest.UI
             var area = (RectTransform)host.transform;
             area.SetParent(root, false);
             area.anchorMin = area.anchorMax = area.pivot = new Vector2(.5f, 1);
-            area.anchoredPosition = new Vector2(0, -58);
+            area.anchoredPosition = new Vector2(0, -46);
             area.sizeDelta = Vector2.zero; // only the toast panel itself takes space
-            host.panel = UiKit.Panel(area, "Meldung", new Vector2(420, 40), UiKit.Navy);
+            host.panel = UiKit.Panel(area, "Meldung", new Vector2(420, 32), UiKit.Navy);
             host.panel.anchorMin = host.panel.anchorMax = host.panel.pivot = new Vector2(.5f, 1);
             host.panel.anchoredPosition = Vector2.zero;
             host.background = host.panel.GetComponent<Image>();
-            UiKit.Round(host.background, 20);
+            UiKit.Round(host.background, 12);
             host.panel.gameObject.AddComponent<Punch>();
-            host.label = UiKit.Label(host.panel, font, 0, 0, 400, 40, 18, UiKit.Paper, TextRole.Hint, true, TextAlignmentOptions.Center);
+            host.label = UiKit.Label(host.panel, font, 0, 0, 400, 32, 15, UiKit.Paper, TextRole.Hint, true, TextAlignmentOptions.Center);
             var box = host.panel.gameObject.AddComponent<AutoBox>();
             box.Label = host.label;
             box.MinWidth = 220;
-            box.MaxWidth = 620;
-            box.MinHeight = 40;
+            box.MaxWidth = 560;
+            box.MinHeight = 32;
             // The toast fades itself; the kit's panel fader would fight over the alpha.
             Destroy(host.panel.GetComponent<UiFader>());
             host.group = host.panel.GetComponent<CanvasGroup>();

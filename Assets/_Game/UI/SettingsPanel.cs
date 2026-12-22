@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// F10 settings: volume, graphics quality, UI scale, language and rebinding of the interact action.
+    /// F10 settings: volume, graphics quality, UI scale, language, reduced motion and rebinding of the interact action.
     /// Changes apply at once and are stored in settings.json beside the save games.
     /// </summary>
     public sealed class SettingsPanel : MonoBehaviour
@@ -21,7 +21,7 @@ namespace PlanetHarvest.UI
         private TMP_FontAsset font;
         private RectTransform panel;
         private TextMeshProUGUI title, volume, quality, scale, language, rebind, reset, close, hint, shader;
-        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom, autosaveName, autosave, frameName, frame;
+        private TextMeshProUGUI volumeName, qualityName, scaleName, languageName, bloomName, bloom, autosaveName, autosave, frameName, frame, motionName, motion;
         private InputActionRebindingExtensions.RebindingOperation rebinding;
         public GameSettings Settings { get; private set; }
         public string SettingsPath => Path.Combine(Application.isBatchMode ? Application.temporaryCachePath : Application.persistentDataPath, "settings.json");
@@ -41,20 +41,23 @@ namespace PlanetHarvest.UI
             panel = UiKit.Panel(screen, "Einstellungen", new Vector2(520, 620), UiKit.Ink);
             panel.gameObject.AddComponent<FitToScreen>();
             title = UiKit.Label(panel, font, 22, 16, 470, 40, 28, UiKit.Paper, true);
+            const float step = 44;
             (volumeName, volume) = Row(60, () => Change(ref Settings.masterVolume, -.1f, 0, 1), () => Change(ref Settings.masterVolume, .1f, 0, 1));
-            (qualityName, quality) = Row(110, () => StepQuality(-1), () => StepQuality(1));
-            (scaleName, scale) = Row(160, () => Change(ref Settings.uiScale, -.125f, GameSettings.MinUiScale, GameSettings.MaxUiScale),
+            (qualityName, quality) = Row(60 + step, () => StepQuality(-1), () => StepQuality(1));
+            (scaleName, scale) = Row(60 + step * 2, () => Change(ref Settings.uiScale, -.125f, GameSettings.MinUiScale, GameSettings.MaxUiScale),
                 () => Change(ref Settings.uiScale, .125f, GameSettings.MinUiScale, GameSettings.MaxUiScale));
-            (languageName, language) = Row(210, ToggleLanguage, ToggleLanguage);
-            (bloomName, bloom) = Row(260, ToggleBloom, ToggleBloom);
-            (autosaveName, autosave) = Row(310, () => StepAutosave(-1), () => StepAutosave(1));
-            (frameName, frame) = Row(360, () => StepFrameLimit(-1), () => StepFrameLimit(1));
+            (languageName, language) = Row(60 + step * 3, ToggleLanguage, ToggleLanguage);
+            (bloomName, bloom) = Row(60 + step * 4, ToggleBloom, ToggleBloom);
+            (autosaveName, autosave) = Row(60 + step * 5, () => StepAutosave(-1), () => StepAutosave(1));
+            (frameName, frame) = Row(60 + step * 6, () => StepFrameLimit(-1), () => StepFrameLimit(1));
+            // Calm UI: values jump instead of gliding, nothing pulses (UiMotion.Reduced).
+            (motionName, motion) = Row(60 + step * 7, ToggleMotion, ToggleMotion);
             // Grafik > Shader: the live panel for the stylised look (UI/ShaderPanel.cs).
-            shader = UiKit.Button(panel, font, 22, 414, 476, 36, () => mining.OpenMenu(FieldMenu.Shader)).label;
-            rebind = UiKit.Button(panel, font, 22, 468, 230, 36, StartRebind).label;
-            reset = UiKit.Button(panel, font, 268, 468, 230, 36, ResetBindings).label;
-            close = UiKit.Button(panel, font, 22, 530, 476, 36, () => mining.CloseMenu()).label;
-            hint = UiKit.Label(panel, font, 22, 578, 476, 30, 14, UiKit.Muted);
+            shader = UiKit.Button(panel, font, 22, 418, 476, 36, () => mining.OpenMenu(FieldMenu.Shader)).label;
+            rebind = UiKit.Button(panel, font, 22, 466, 230, 36, StartRebind).label;
+            reset = UiKit.Button(panel, font, 268, 466, 230, 36, ResetBindings).label;
+            close = UiKit.Button(panel, font, 22, 524, 476, 36, () => mining.CloseMenu()).label;
+            hint = UiKit.Label(panel, font, 22, 572, 476, 30, 14, UiKit.Muted);
             panel.gameObject.SetActive(false);
         }
 
@@ -90,6 +93,12 @@ namespace PlanetHarvest.UI
         public void ToggleBloom()
         {
             Settings.bloom = !Settings.bloom;
+            Apply(true);
+        }
+
+        public void ToggleMotion()
+        {
+            Settings.reduceMotion = !Settings.reduceMotion;
             Apply(true);
         }
 
@@ -149,6 +158,7 @@ namespace PlanetHarvest.UI
             FramePacing.Apply(Settings.frameLimit);
             Localization.Language = Settings.language;
             Art.PostEffects.Apply(mining.View, Settings.bloom);
+            UiMotion.Reduced = Settings.reduceMotion;
             foreach (var scaler in mining.GetComponentsInChildren<CanvasScaler>(true))
                 scaler.referenceResolution = ReferenceResolution / Settings.uiScale;
             if (player.Actions != null && !string.IsNullOrEmpty(Settings.bindings) && !save)
@@ -184,6 +194,8 @@ namespace PlanetHarvest.UI
             frame.text = Settings.frameLimit == FramePacing.VSync ? Localization.Text("settings.frameVSync")
                 : Settings.frameLimit == FramePacing.Unlimited ? Localization.Text("settings.frameUnlimited")
                 : Localization.Format("settings.frameFps", Settings.frameLimit);
+            motionName.text = Localization.Text("settings.motion");
+            motion.text = Localization.Text(Settings.reduceMotion ? "settings.on" : "settings.off");
             rebind.text = $"{Localization.Text("settings.rebind")} ({InteractBinding()})";
             reset.text = Localization.Text("settings.reset");
             shader.text = Localization.Text("settings.shader");

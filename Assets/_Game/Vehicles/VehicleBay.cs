@@ -986,6 +986,16 @@ namespace PlanetHarvest.Vehicles
         private bool NearIntake(Vector3 world, VehicleSpec spec) => miner != null && miner.Elevator &&
             Vector3.Distance(world, miner.Elevator.transform.position) < miner.Elevator.PlatformRadius + Mathf.Max(spec.Footprint.x, spec.Footprint.y) * .5f + 6;
 
+        /// <summary>True if the crew owns a drift collector that could be called (HUD key list).</summary>
+        public bool OwnsCollector
+        {
+            get
+            {
+                for (int i = 0; i < state.Length; i++) if (Catalog[i].Collector && state[i].owned) return true;
+                return false;
+            }
+        }
+
         /// <summary>
         /// V: a parked drift collector flies to the rider (host decides). It lands beside the given world position through
         /// the shared placement rules; the body flies there in <see cref="CallSeconds"/>.

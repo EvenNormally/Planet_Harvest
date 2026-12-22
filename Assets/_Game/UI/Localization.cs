@@ -175,7 +175,7 @@ namespace PlanetHarvest.UI
         {
             if (key == null) return string.Empty;
             if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry) && !LogisticsTexts.TryGetValue(key, out entry) &&
-                !DeviceTexts.TryGetValue(key, out entry) && !LookTexts.TryGetValue(key, out entry) &&
+                !DeviceTexts.TryGetValue(key, out entry) && !LookTexts.TryGetValue(key, out entry) && !FieldTexts.TryGetValue(key, out entry) &&
                 !TestWorldTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
@@ -205,6 +205,7 @@ namespace PlanetHarvest.UI
                 foreach (var entry in LogisticsTexts) yield return entry;
                 foreach (var entry in DeviceTexts) yield return entry;
                 foreach (var entry in LookTexts) yield return entry;
+                foreach (var entry in FieldTexts) yield return entry;
                 foreach (var entry in TestWorldTexts) yield return entry;
             }
         }

@@ -250,9 +250,15 @@ namespace PlanetHarvest.Tests
             // The HUD hotbar shows the pinned entry on its tile.
             var bars = Object.FindObjectsByType<UI.HotbarView>(FindObjectsSortMode.None).Where(v => v.isActiveAndEnabled).ToArray();
             Assert.IsNotEmpty(bars, "a hotbar is on screen");
+            // The small HUD tiles show the picture of the pinned entry, the large ones of the inventory also its name.
+            var picture = UI.HotbarView.PinIcon("buffer");
+            Assert.IsNotNull(picture, "the pinned entry has a picture");
             foreach (var bar in bars)
-                Assert.IsTrue(bar.transform.GetChild(slot).GetComponentsInChildren<TextMeshProUGUI>(true).Any(t => t.text == caption),
-                    "the hotbar tile shows the pin");
+            {
+                var tile = bar.transform.GetChild(slot);
+                Assert.IsTrue(tile.GetComponentsInChildren<TextMeshProUGUI>(true).Any(t => t.text == caption) ||
+                    tile.GetComponentsInChildren<UnityEngine.UI.Image>().Any(i => i.enabled && i.sprite == picture), "the hotbar tile shows the pin");
+            }
             // Remove it again through the overlay.
             yield return OpenPanel(game);
             Assert.AreEqual("buffer", GameDriver.BuildPanel.SelectedId, "the last card is remembered");
@@ -811,8 +817,10 @@ namespace PlanetHarvest.Tests
             return red;
         }
 
+        // The context line above the backpack bar names the mode and its target; the key list repeats single words of it,
+        // so the longest text with the part is the line.
         private static string HudLineWith(string part) => Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsSortMode.None)
-            .Where(t => t.isActiveAndEnabled && t.text.Contains(part)).Select(t => t.text).FirstOrDefault();
+            .Where(t => t.isActiveAndEnabled && t.text.Contains(part)).Select(t => t.text).OrderByDescending(t => t.Length).FirstOrDefault();
 
         [UnityTest]
         public IEnumerator Dem01_TheDemolishModeMarksTheAimedBuildingRedAndRemovesItExactlyOnce()

@@ -332,13 +332,9 @@ namespace PlanetHarvest.UI
             c.Unlock = Text(c.Rect, "Freischaltung", 110, 168, 124, 20, 13, UiKit.Mint, TextRole.Value, false);
             c.Unlock.alignment = TextAlignmentOptions.MidlineRight;
             // Focus ring: a rounded frame just outside the card (border only), yellow like the kit's selection colour.
-            c.Ring = UiKit.Box(c.Rect, -6, -6, CardW + 12, CardH + 12, new Color32(255, 210, 63, 235));
+            c.Ring = UiKit.Box(c.Rect, -4, -4, CardW + 8, CardH + 8, UiKit.Selection);
             c.Ring.name = "Fokusring";
-            c.Ring.sprite = UiKit.Rounded;
-            c.Ring.type = Image.Type.Sliced;
-            c.Ring.fillCenter = false;
-            c.Ring.pixelsPerUnitMultiplier = UiKit.SpriteRadius / 4f;
-            c.Ring.raycastTarget = false;
+            UiKit.Outline(c.Ring);
             c.Ring.enabled = false;
             return c;
         }

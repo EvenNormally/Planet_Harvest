@@ -10,59 +10,77 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Hotbar after the inventory reference: ten fixed tiles (<see cref="Hotbar.ComposeFixed"/>, keys 1–9 and 0) with a
-    /// big model icon, the key number top left and the name below; consumables show their count. Key 7 is the build plan,
-    /// pins show their build entry, empty slots a dim tile with only the key number; never materials. The active tile has
-    /// an orange frame and sits a little higher. Shared by the HUD and the inventory screen.
+    /// Hotbar: ten fixed tiles (<see cref="Hotbar.ComposeFixed"/>, keys 1–9 and 0) with the model icon and the key
+    /// number; consumables show their count. Key 7 is the build plan, pins show their build entry, empty slots only a
+    /// faint tile with the number; never materials. The active tile carries the light strip. The HUD uses small tiles
+    /// (the name of the active one stands in the backpack bar above), the inventory screen big ones with captions.
     /// </summary>
     public sealed class HotbarView : MonoBehaviour
     {
-        public const float Tile = 94, Step = 102;
-        private static readonly Color32 EmptyFrame = new Color32(66, 78, 138, 110);
-        private static readonly Color32 EmptyInner = new Color32(34, 40, 84, 120);
+        /// <summary>Tile of the inventory screen (with caption) and of the HUD (icon and number only).</summary>
+        public const float Tile = 94, Step = 102, SmallTile = 52, SmallStep = 57;
+        private static readonly Color32 EmptyFrame = new Color32(58, 66, 86, 70);
+        private static readonly Color32 EmptyInner = new Color32(20, 22, 32, 90);
 
         private sealed class TileView
         {
             public RectTransform Rect;
-            public Image Frame, Inner, Icon;
+            public Image Frame, Inner, Icon, Light;
             public TextMeshProUGUI Number, Caption, Price;
             public bool Empty;
         }
 
         private readonly List<TileView> tiles = new List<TileView>();
         private TMP_FontAsset font;
+        private float size = Tile, step = Step;
         private int shownRevision = -1, shownSlot = -1, language = -1;
 
-        public static HotbarView Create(RectTransform parent, TMP_FontAsset font, string name, Vector2 offset)
+        private bool Small => size < 80;
+
+        /// <summary>Width of a bar of <paramref name="count"/> tiles.</summary>
+        public static float WidthOf(int count, float tile, float step) => Mathf.Max(tile, count * step - (step - tile));
+
+        public static HotbarView Create(RectTransform parent, TMP_FontAsset font, string name, Vector2 offset, float tile = Tile, float step = Step)
         {
             var view = new GameObject(name, typeof(RectTransform)).AddComponent<HotbarView>();
             var rect = (RectTransform)view.transform;
             rect.SetParent(parent, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0);
             rect.anchoredPosition = offset;
-            rect.sizeDelta = new Vector2(Tile, Tile);
+            rect.sizeDelta = new Vector2(tile, tile);
             view.font = font;
+            view.size = tile;
+            view.step = step;
             return view;
         }
 
         private TileView Make(int index)
         {
             var tile = new TileView();
-            tile.Frame = UiKit.Box((RectTransform)transform, index * Step, 0, Tile, Tile, UiKit.NavyLight);
+            bool small = Small;
+            float edge = small ? 2 : 3;
+            tile.Frame = UiKit.Box((RectTransform)transform, index * step, 0, size, size, UiKit.NavyLight);
             tile.Frame.name = "Hotbar-Kachel";
-            UiKit.Round(tile.Frame, 14);
+            UiKit.Round(tile.Frame, small ? 9 : 14);
             tile.Rect = tile.Frame.rectTransform;
-            tile.Inner = UiKit.Box(tile.Rect, 3, 3, Tile - 6, Tile - 6, UiKit.Ink);
+            tile.Inner = UiKit.Box(tile.Rect, edge, edge, size - edge * 2, size - edge * 2, UiKit.Ink);
             tile.Inner.name = "Kachelgrund";
-            UiKit.Round(tile.Inner, 12);
-            tile.Icon = UiKit.Box(tile.Inner.rectTransform, 12, 2, Tile - 30, Tile - 30, Color.white);
+            UiKit.Round(tile.Inner, small ? 8 : 12);
+            float icon = small ? size - 14 : size - 30;
+            tile.Icon = UiKit.Box(tile.Inner.rectTransform, (size - edge * 2 - icon) * .5f, small ? 6 : 2, icon, icon, Color.white);
             tile.Icon.name = "Symbol";
             tile.Icon.preserveAspect = true;
-            tile.Number = UiKit.Label(tile.Inner.rectTransform, font, 5, 2, 18, 18, 13, UiKit.Paper, TextRole.Value, true);
-            tile.Caption = UiKit.Label(tile.Inner.rectTransform, font, 2, Tile - 26, Tile - 10, 18, 12, UiKit.Muted, TextRole.Caption, true,
+            tile.Number = UiKit.Label(tile.Inner.rectTransform, font, small ? 4 : 5, small ? 0 : 2, 18, small ? 14 : 18, small ? 11 : 13, UiKit.Paper,
+                TextRole.Caption, true);
+            tile.Caption = UiKit.Label(tile.Inner.rectTransform, font, 2, size - 26, size - 10, 18, 12, UiKit.Muted, TextRole.Caption, true,
                 TextAlignmentOptions.Center);
-            tile.Price = UiKit.Label(tile.Inner.rectTransform, font, Tile - 44, 2, 38, 16, 11, UiKit.Selection, TextRole.Caption, true,
-                TextAlignmentOptions.MidlineRight);
+            tile.Caption.gameObject.SetActive(!small);
+            tile.Price = UiKit.Label(tile.Inner.rectTransform, font, size - (small ? 34 : 44), small ? 0 : 2, small ? 28 : 38, small ? 14 : 16, 11,
+                UiKit.Selection, TextRole.Caption, true, TextAlignmentOptions.MidlineRight);
+            // Light strip of the active tile (the machines' light bars: cyan means "this one").
+            tile.Light = UiKit.Box(tile.Rect, small ? 8 : 12, size - 4, size - (small ? 16 : 24), 2, UiKit.Cyan);
+            tile.Light.name = "Leuchte";
+            tile.Light.enabled = false;
             tiles.Add(tile);
             return tile;
         }
@@ -91,11 +109,11 @@ namespace PlanetHarvest.UI
                     if (!tile.Empty) tile.Icon.sprite = TileIcon(mining, entry);
                     tile.Number.text = ((i + 1) % 10).ToString();
                     tile.Number.color = tile.Empty ? UiKit.Muted : UiKit.Paper;
-                    tile.Caption.text = Caption(entry);
+                    if (!Small) tile.Caption.text = Caption(entry);
                     tile.Price.text = entry.Kind == HotbarKind.Consumable ? Localization.Format("hotbar.count", entry.Count) : string.Empty;
-                    tile.Rect.anchoredPosition = new Vector2(i * Step, 0);
+                    tile.Rect.anchoredPosition = new Vector2(i * step, 0);
                 }
-                ((RectTransform)transform).sizeDelta = new Vector2(Mathf.Max(Tile, entries.Count * Step - (Step - Tile)), Tile);
+                ((RectTransform)transform).sizeDelta = new Vector2(WidthOf(entries.Count, size, step), size);
                 shownSlot = -1;
             }
             int slot = equipment.Slot;
@@ -104,8 +122,9 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < tiles.Count; i++)
             {
                 bool active = i == slot;
-                tiles[i].Frame.color = active ? UiKit.Orange : tiles[i].Empty ? EmptyFrame : UiKit.NavyLight;
-                tiles[i].Rect.anchoredPosition = new Vector2(i * Step, active ? 6 : 0);
+                tiles[i].Frame.color = active ? UiKit.Cyan : tiles[i].Empty ? EmptyFrame : UiKit.NavyLight;
+                tiles[i].Light.enabled = active;
+                tiles[i].Rect.anchoredPosition = new Vector2(i * step, active ? (Small ? 3 : 6) : 0);
             }
         }
 
