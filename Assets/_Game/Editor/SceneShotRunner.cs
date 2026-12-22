@@ -88,11 +88,13 @@ namespace PlanetHarvest.Editor
             {
                 hud.CanvasRoot.gameObject.SetActive(true);
                 mining.Planner.Toggle(BuildChoice.Beam);
+                // The tool starts without a chain: it goes on with this one.
+                mining.Planner.ContinueChain(mining.Beams.LastBuilt);
             });
             Add(.1f, () => mining.Equipment.gameObject.SetActive(false));
             Shot("vorschau_gruen", () => { AimAt(mining.Beams.LastFoot, 4.5f, true); mining.Planner.Refresh(); }, 1.2f);
             Shot("vorschau_rot", () => { AimBesideRamp(); mining.Planner.Refresh(); }, 1.2f);
-            Add(.3f, () => { mining.Planner.Cancel(); hud.CanvasRoot.gameObject.SetActive(false); PlaceRobot(); });
+            Add(.3f, () => { mining.Planner.Cancel(); BindChain(); hud.CanvasRoot.gameObject.SetActive(false); PlaceRobot(); });
             Shot("roboter_kraterrand", () =>
             {
                 if (mining.Precision.Count == 0) return;
@@ -316,7 +318,7 @@ namespace PlanetHarvest.Editor
             state.deliveredByMaterial[(int)MaterialId.Soil] = 20 * unit;
             state.deliveredByMaterial[(int)MaterialId.Stone] = 42 * unit;
             state.deliveredByMaterial[(int)MaterialId.IronOre] = 8 * unit;
-            state.rewardedContracts = 2;
+            state.stage = state.rewardedContracts = 2;
             state.credits = 2000;
             freight.Restore(state);
         }
@@ -325,7 +327,7 @@ namespace PlanetHarvest.Editor
         {
             var beams = mining.Beams;
             var dock = mining.Elevator.transform;
-            // Hopper on the hill beside the dock, then masts towards the intake.
+            // Funnel on the hill beside the dock (hands fill it), then masts towards the intake.
             foreach (var offset in new[] { new Vector3(20, 0, 3), new Vector3(15, 0, 2), new Vector3(11, 0, 1) })
             {
                 for (float ring = 0; ring <= 3; ring += .75f)
@@ -340,7 +342,18 @@ namespace PlanetHarvest.Editor
                     if (built) break;
                 }
             }
-            Report += $"Mastkette: Trichter {(beams.HasHopper ? "ja" : "nein")}, {beams.MastCount} Masten, verbunden {beams.Connected}\n";
+            // The chain stays open for the mast previews; BindChain links it afterwards.
+            var line = beams.LastBuilt;
+            Report += $"Mastkette: Trichter {(line != null && line.IsFunnel(0) ? "ja" : "nein")}, {line?.Masts ?? 0} Masten\n";
+        }
+
+        /// <summary>Nothing links by itself: the chain gets the first port its last mast reaches.</summary>
+        private static void BindChain()
+        {
+            var beams = mining.Beams;
+            var line = beams.LastBuilt;
+            for (int port = 1; line != null && !line.HasTarget && port <= beams.PortCount; port++) beams.TrySetTarget(line, port, 0, out _, out _);
+            Report += $"Mastkette: verbunden {beams.Connected}\n";
         }
 
         private static void PlaceRobot()

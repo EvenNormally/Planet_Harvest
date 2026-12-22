@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using PlanetHarvest.Core;
+using PlanetHarvest.Mining;
 using PlanetHarvest.UI;
 using UnityEngine.InputSystem;
 
@@ -152,6 +153,18 @@ namespace PlanetHarvest.Tests
             ActionGuide.OnFoot(station, actions);
             Assert.IsFalse(actions.Exists(a => a.Text == "guide.use" || a.Text == "guide.buildPlan" || a.Text == "guide.beam"),
                 "On the station nothing is mined or built.");
+            Assert.IsFalse(actions.Exists(a => a.Text == "guide.map"), "The world map opens on the planet only.");
+        }
+
+        [Test]
+        public void TheWorldMapHasItsOwnKeyOnFootAndInVehicles()
+        {
+            ActionGuide.OnFoot(new GuideContext { OnPlanet = true }, actions);
+            var map = actions.Find(a => a.Text == "guide.map");
+            Assert.AreEqual(GuideTier.More, map.Tier, "One of the less common actions.");
+            Assert.AreEqual("M", ActionGuide.KeyOf(map));
+            ActionGuide.Riding("Quad", actions);
+            Assert.IsTrue(actions.Exists(a => a.Key == GuideKey.Map && a.Text == "guide.map"));
         }
 
         [Test]
@@ -172,6 +185,31 @@ namespace PlanetHarvest.Tests
                 Assert.AreNotEqual(InputHints.Unbound, row.Keys);
                 Assert.AreNotEqual("Z", row.Keys);
             }
+        }
+
+        [Test]
+        public void AMaterialIntroducesItselfOnceForAFewSeconds()
+        {
+            var first = new FirstLook();
+            Assert.IsFalse(first.Card(MaterialId.None, false, 10), "No material, no card.");
+            Assert.IsFalse(first.Running(10));
+
+            Assert.IsTrue(first.Card(MaterialId.Stone, false, 10));
+            Assert.IsTrue(first.Running(10 + FirstLook.Seconds - .1f));
+            // Mined within the seconds: now it is in the backpack, the card still runs its time.
+            Assert.IsTrue(first.Card(MaterialId.Stone, true, 11));
+            Assert.IsFalse(first.Running(10 + FirstLook.Seconds));
+            Assert.IsFalse(first.Card(MaterialId.Stone, false, 10 + FirstLook.Seconds), "Looking on brings no second card.");
+            Assert.IsFalse(first.Card(MaterialId.Stone, false, 1000), "Nor does looking again later.");
+
+            Assert.IsFalse(first.Card(MaterialId.Soil, true, 1000), "Carried or delivered before: known.");
+            Assert.IsFalse(first.Card(MaterialId.Soil, false, 1001), "And it stays known with an empty backpack.");
+
+            // The next new material takes the card over.
+            Assert.IsTrue(first.Card(MaterialId.IronOre, false, 2000));
+            Assert.IsTrue(first.Card(MaterialId.Gold, false, 2001));
+            Assert.IsFalse(first.Card(MaterialId.IronOre, false, 2002));
+            Assert.IsTrue(first.Card(MaterialId.Gold, false, 2002));
         }
 
         [Test]
@@ -225,7 +263,7 @@ namespace PlanetHarvest.Tests
                 {
                     string key = entry.Key;
                     if (!(key.StartsWith("heavy.hint.") || key.StartsWith("panel.hint") || key.StartsWith("robot.hint") || key == "build.hint" ||
-                          key == "build.hintMast" || key == "demolish.hint" || key == "link.hint" || key == "logistics.hudKeys" || key.StartsWith("route.hint")))
+                          key == "build.hintMast" || key == "build.hintMastFree" || key == "demolish.hint" || key == "link.hint" || key == "logistics.hudKeys" || key.StartsWith("route.hint")))
                         continue;
                     string line = string.Format(Localization.Text(key), "[A]", "[B]", "[C]", "[D]", "II");
                     ActionGuide.Parse(line, rows);

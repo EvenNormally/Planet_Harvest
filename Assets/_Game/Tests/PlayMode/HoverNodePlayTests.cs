@@ -215,7 +215,8 @@ namespace PlanetHarvest.Tests
             Assert.Greater(PlatformLoweringPlayTests.DigUnder(miner, 4), 1000);
             MineBelow(miner, ground0, 1, 3);
             yield return PlatformLoweringPlayTests.Lower(elevator);
-            float deadline = Time.time + 30;
+            // The loader finishes its trip first (up to 13 s).
+            float deadline = Time.time + 45;
             bool sank = false;
             while (Time.time < deadline)
             {

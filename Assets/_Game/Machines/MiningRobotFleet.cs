@@ -333,7 +333,7 @@ namespace PlanetHarvest.Machines
             if (BoxProblem(index, planet.transform.TransformPoint(robot.Box)) == "box.inZone")
             {
                 robot.Box = BoxPoint(robot.Zone, robot.Stand, robot);
-                SyncBox(units[index], false);
+                SyncBox(units[index]);
             }
             Revision++;
             reason = null;
@@ -486,8 +486,8 @@ namespace PlanetHarvest.Machines
                 int link = robot.Placed ? RobotBox.LinkId(Spec.Class, robot.Id) : 0;
                 if (units[i].Source != null && units[i].Source.SourceId != link) DropBox(units[i]);
             }
-            // A restored box brings its links with the saved chains: no proposal, an unlinked box stays unlinked.
-            for (int i = 0; i < count; i++) SyncBox(units[i], false);
+            // A restored box brings its links with the saved chains; an unlinked box stays unlinked.
+            for (int i = 0; i < count; i++) SyncBox(units[i]);
             if (changed) Revision++;
         }
 
@@ -614,10 +614,10 @@ namespace PlanetHarvest.Machines
         // ------------------------------------------------------------------ box scene objects
 
         /// <summary>
-        /// Creates, moves or removes the box of a unit to match its robot (id, place); registers its source. A robot that was
-        /// just placed (<paramref name="propose"/>) links its box to the hoppers in reach.
+        /// Creates, moves or removes the box of a unit to match its robot (id, place); registers its source. Nothing is linked:
+        /// the player leads a chain to the box.
         /// </summary>
-        private void SyncBox(Unit unit, bool propose = true)
+        private void SyncBox(Unit unit)
         {
             var robot = unit.Robot;
             int link = robot.Placed ? RobotBox.LinkId(Spec.Class, robot.Id) : 0;
@@ -634,11 +634,7 @@ namespace PlanetHarvest.Machines
             {
                 unit.Source = new RobotBoxSource(robot, link);
                 unit.Source.OutletPosition = OutletOf(unit);
-                if (beams != null)
-                {
-                    beams.RegisterSource(unit.Source);
-                    if (!Replica && propose) beams.LinkNewSource(unit.Source);
-                }
+                if (beams != null) beams.RegisterSource(unit.Source);
             }
             unit.Source.OutletPosition = OutletOf(unit);
         }

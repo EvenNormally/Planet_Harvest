@@ -148,29 +148,62 @@ namespace PlanetHarvest.Tests
         public void FirstPurchaseIsAffordableAfterFirstDelivery()
         {
             var program = ShippedProgram();
-            var first = program.Contracts[0].Requirements[0];
-            Assert.AreEqual(MaterialId.Soil, first.Material, "the landing contract starts with soil (plan section 4)");
-            var spec = program.Material(first.Material);
-            long load = Math.Min(first.Volume, LogisticsTiers.Capacity(spec, 0));
+            var landing = program.Contracts[0];
+            const int price = ProgressionBalance.FirstPurchaseCredits;
+            Assert.IsTrue(ProgressionBalance.FirstPurchase(program, price, out double volume, out long credits, out bool byShot));
+            Assert.IsFalse(byShot, "shipped program: surplus stone sold on the spot is less work than the whole stage");
+            Assert.AreEqual(18, volume, 1e-9, "12 m³ fill the stone container, 6 m³ are sold");
+            Assert.AreEqual(15, credits);
 
-            // One full soil container through the real freight rules.
+            // The same load through the real freight rules: the container fills first, the surplus pays at once.
             var freight = new EarthFreight(program);
-            var pack = new HarvestInventory(load);
-            Assert.IsTrue(pack.TryAdd(first.Material, load));
-            Assert.AreEqual(load, freight.Load(pack, first.Material));
-            if (freight.Flying == MaterialId.None) Assert.IsTrue(freight.Ship(first.Material));
-            freight.Advance(2 * EarthFreight.LegSeconds);
-            Assert.AreEqual(load, freight.TotalDelivered);
-            Assert.AreEqual(20, freight.Credits, "the first soil container pays 20 Cr");
-            Assert.LessOrEqual(ProgressionBalance.FirstPurchaseCredits, freight.Credits, "hand drill stage 1 is affordable");
+            long load = (long)Math.Round(volume * Unit), container = freight.StageCapacity(MaterialId.Stone);
+            Assert.LessOrEqual(load, Packs().CapacityAt(0), "one starting backpack");
+            Assert.AreEqual(load, freight.Load(StonePack(load), MaterialId.Stone));
+            Assert.AreEqual(load - container, freight.SoldVolume);
+            Assert.AreEqual(MaterialId.Stone, freight.Flying, "the full container goes to the loader arm");
+            Assert.AreEqual(credits, freight.Credits, "paid without a shot");
+            Assert.LessOrEqual(price, freight.Credits, "hand drill stage 1 is affordable");
+            TestFreight.Settle(freight);
+            Assert.AreEqual(credits, freight.Credits, "stone in the barrel pays nothing before the shot");
+            Assert.AreEqual(0, freight.CompletedContracts);
 
-            // The model's helper books the same delivery.
-            Assert.IsTrue(ProgressionBalance.FirstPurchase(program, ProgressionBalance.FirstPurchaseCredits, out double volume, out long credits));
-            Assert.AreEqual(load / (double)Unit, volume, 1e-9);
-            Assert.AreEqual(freight.Credits, credits);
+            // One cubic metre less is not enough.
+            var less = new EarthFreight(program);
+            less.Load(StonePack(load - Unit), MaterialId.Stone);
+            Assert.Less(less.Credits, price);
 
-            var solo = CampaignModel.CoastWorld(program).Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
+            // The other way, the whole stage by its shot: no credit before the arrival, then volume credits and bonus.
+            var shot = new EarthFreight(program);
+            long stage = 0;
+            foreach (var need in landing.Requirements)
+            {
+                Assert.AreEqual(0, shot.Credits);
+                stage += need.Volume;
+                TestFreight.Deliver(shot, need.Material, (int)(need.Volume / Unit));
+            }
+            Assert.AreEqual(1, shot.CompletedContracts);
+            Assert.AreEqual(ProgressionBalance.ContractFloor(program, 1), shot.Credits);
+            Assert.Greater(stage, load, "the model takes the smaller volume");
+            // Where the stage is the smaller volume, the model books exactly this shot.
+            Assert.IsTrue(ProgressionBalance.FirstPurchase(program, shot.Credits, out volume, out credits, out byShot));
+            Assert.IsTrue(byShot);
+            Assert.AreEqual(stage / (double)Unit, volume, 1e-9);
+            Assert.AreEqual(shot.Credits, credits);
+
+            // The sale does not wait for the loader and the flight: digging, carrying and the way to the bank only.
+            var model = CampaignModel.CoastWorld(program);
+            var solo = model.Estimate(CampaignModel.CoastWorldRadius, 1, CampaignModel.CoastWorldCubicMetres);
+            double rate = CampaignModel.PlayerRate(model.Acts[0], CampaignModel.CoastWorldRadius / CampaignModel.ReferenceRadius, out _);
+            Assert.AreEqual(load / (double)Unit / rate + model.BankTripMinutes, solo.FirstUpgradeMinutes, 1e-9);
             Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), "plan section 4: 1.5-3 active minutes");
+        }
+
+        private static HarvestInventory StonePack(long volume)
+        {
+            var pack = new HarvestInventory(volume);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, volume));
+            return pack;
         }
 
         // ------------------------------------------------------------------ backpack and uplink
@@ -211,20 +244,16 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void UplinkRateStaysAtOrBelowQuarterOfCabin()
+        public void UplinkRateStaysBelowOneBeamChainOfItsTime()
         {
-            var program = ShippedProgram();
-            var stone = program.Material(MaterialId.Stone);
             var node = SkillCatalog.Nodes[SkillCatalog.CarryRemote];
             Assert.AreEqual(PackUplink.MaxLevel, node.MaxLevel, "one skill level per uplink stage");
             for (int level = 1; level <= PackUplink.MaxLevel; level++)
             {
                 int contracts = node.ContractsFor(level);
-                double cabin = LogisticsTiers.Capacity(stone, contracts) / (double)Unit * 60 / (2 * EarthFreight.LegSeconds);
+                double chain = LogisticsBalance.ChainRate(LogisticsBalance.LicensedTier(contracts));
                 double uplink = PackUplink.RateCubicMetresPerSecond(level) * 60.0;
-                Assert.LessOrEqual(uplink, .25 * cabin + 1e-6,
-                    $"U{level} ({uplink} m³/min) from contract {contracts}: stone cabin {cabin} m³/min");
-                Assert.AreEqual(CampaignModel.CabinRate(LogisticsTiers.Factor(contracts)), cabin, 1e-6, "the model's cabin is the stone cabin");
+                Assert.Less(uplink, chain, $"U{level} ({uplink} m³/min) from contract {contracts}: one chain carries {chain} m³/min");
                 if (level > 1)
                 {
                     Assert.Greater(PackUplink.RateCubicMetresPerSecond(level), PackUplink.RateCubicMetresPerSecond(level - 1));
@@ -275,9 +304,8 @@ namespace PlanetHarvest.Tests
             AssertNear(29, early.FillSeconds, "early fill time");
             AssertNear(34, early.Solo, "early solo");
             Assert.AreEqual(Bottleneck.Mining, early.SoloLimit);
-            AssertNear(120, early.Cabin, "early stone cabin");
             AssertNear(134, early.CrewHands, "early, four players");
-            Assert.AreEqual(Bottleneck.Cabin, early.CrewLimit, "four players fill the act-1 cabin");
+            Assert.AreEqual(Bottleneck.Mining, early.CrewLimit, "nothing caps the crew: the hand drills limit");
 
             // Middle (act 3): suction trunk stage 3, backpack 250, U3, HoverBike 170 m.
             AssertNear(28, middle.FillSeconds, "middle fill time");
@@ -286,18 +314,16 @@ namespace PlanetHarvest.Tests
             AssertNear(300, middle.SoloStanding, "middle solo standing");
             AssertNear(349, middle.Solo, "middle solo commuting");
             Assert.AreEqual(Bottleneck.Uplink, middle.SoloLimit, "between uplink and tool");
-            AssertNear(1200, middle.Cabin, "middle stone cabin");
             AssertNear(1396, middle.CrewHands, "middle, four players");
-            Assert.AreEqual(Bottleneck.Cabin, middle.CrewLimit);
+            Assert.AreEqual(Bottleneck.Uplink, middle.CrewLimit);
 
             // End (act 5): twin rotor stage 4, backpack 1 100, U5: the uplink keeps up, the backpack is a buffer.
             AssertNear(1320, end.Solo, "end solo");
             Assert.AreEqual(Bottleneck.Mining, end.SoloLimit);
             Assert.IsTrue(double.IsPositiveInfinity(end.FillSecondsWithUplink), "U5 outpaces the twin rotor");
-            AssertNear(12000, end.Cabin, "end stone cabin");
             AssertNear(5280, end.CrewHands, "end, four players");
-            Assert.Less(end.CrewTotal, end.Cabin, "four players and the excavator stay below the act-5 cabin");
-            Assert.AreNotEqual(Bottleneck.Cabin, end.CrewLimit);
+            Assert.AreEqual(end.CrewHands + ProgressionBalance.BucketWheelCubicMetresPerMinute, end.CrewTotal, 1e-6);
+            Assert.AreEqual(Bottleneck.Machines, end.CrewLimit, "the excavator digs more than four twin rotors");
 
             // The model's acts 3 and 5 carry exactly this equipment; act 1 is the far case (the way limits).
             var coast = CampaignModel.CoastWorld();
@@ -343,7 +369,7 @@ namespace PlanetHarvest.Tests
             {
                 Assert.That(one.TotalHours, Is.InRange(15.0, 30.0), $"{label} solo\n{tables}");
                 Assert.Less(four.TotalHours, one.TotalHours, $"{label}: four players are faster");
-                Assert.Greater(four.TotalHours, one.TotalHours * .4, $"{label}: four players share one elevator");
+                Assert.Greater(four.TotalHours, one.TotalHours * .4, $"{label}: four players share chains and machines");
                 foreach (var estimate in new[] { one, four })
                 {
                     double last = 0;

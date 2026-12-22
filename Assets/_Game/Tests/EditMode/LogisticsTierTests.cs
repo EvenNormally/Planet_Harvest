@@ -25,40 +25,48 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ContainersGrowWhenAnActIsFinishedAndTheCabinCarriesTheBiggerLoad()
+        public void StageContainersFollowTheContractWhateverTheLogisticsTier()
         {
-            var freight = new EarthFreight(TestFreight.Act1());
-            Assert.AreEqual(12 * Unit, freight.Container(MaterialId.Stone).Capacity);
-            foreach (var contract in freight.Program.Contracts)
-                foreach (var need in contract.Requirements)
-                    freight.DeliverDirect(need.Material, need.Volume);
-            Assert.AreEqual(4, freight.CompletedContracts);
-            Assert.AreEqual(1, freight.LogisticsTier);
-            Assert.AreEqual(48 * Unit, freight.Container(MaterialId.Stone).Capacity, "act 2 ships four times the load per trip");
-            var pack = new HarvestInventory(48 * Unit);
+            // Four small contracts (act 1), then one far beyond any former elevator container.
+            var contracts = new ContractSpec[5];
+            for (int i = 0; i < contracts.Length; i++)
+                contracts[i] = new ContractSpec("c" + i, "Auftrag " + i, "Akt", 0, new MaterialRequirement(MaterialId.Stone, i < 4 ? 1 : 5000));
+            var program = new FreightProgram(TestFreight.Act1().Materials, contracts);
+            var freight = new EarthFreight(program);
+            Assert.AreEqual(0, freight.LogisticsTier);
+            Assert.AreEqual(Unit, freight.StageCapacity(MaterialId.Stone));
+            TestFreight.Complete(freight, 4);
+            Assert.AreEqual(1, freight.LogisticsTier, "the tier still follows the finished contracts");
+            Assert.AreEqual(5000 * Unit, freight.StageCapacity(MaterialId.Stone), "one container for the whole requirement");
+            var pack = new HarvestInventory(5000 * Unit);
             Assert.IsTrue(pack.TryAdd(MaterialId.Stone, pack.Capacity));
-            Assert.AreEqual(48 * Unit, freight.Load(pack, MaterialId.Stone));
-            Assert.AreEqual(48 * Unit, freight.InFlight, "one trip carries the whole container");
-            // A save of that state restores the tier from the deliveries alone.
-            var copy = new EarthFreight(TestFreight.Act1());
-            copy.Restore(freight.Capture());
-            Assert.AreEqual(48 * Unit, copy.Container(MaterialId.Stone).Capacity);
-            Assert.AreEqual(48 * Unit, copy.CabinLoad);
+            Assert.AreEqual(5000 * Unit, freight.Load(pack, MaterialId.Stone));
+            Assert.AreEqual(5000 * Unit, freight.CabinLoad, "the arm carries it in one way");
+            var copy = TestFreight.Reload(freight);
+            Assert.AreEqual(1, copy.LogisticsTier);
+            Assert.AreEqual(5000 * Unit, copy.CabinLoad);
+            TestFreight.Settle(copy);
+            Assert.IsTrue(copy.Contracts.AllComplete);
         }
 
         [Test]
         public void ToolDeliveriesCountForContractsButPayNoVolumeCredits()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            long earned = freight.DeliverDirect(MaterialId.Stone, 10 * Unit, false);
-            Assert.AreEqual(0, earned, "no contract finished, no volume credits (B-06)");
-            Assert.AreEqual(10 * Unit, freight.Delivered(MaterialId.Stone), "the quota and contracts count it");
-            freight.DeliverDirect(MaterialId.Stone, 2 * Unit, false);
-            earned = freight.DeliverDirect(MaterialId.Soil, 20 * Unit, false);
-            Assert.AreEqual(freight.Program.Contracts[0].BonusCredits, earned, "only the contract bonus");
+            Assert.AreEqual(0, freight.DeliverDirect(MaterialId.Stone, 10 * Unit, false), "no volume credits (B-06)");
+            Assert.AreEqual(10 * Unit, freight.StageProgress(MaterialId.Stone), "the stage counts it");
+            Assert.AreEqual(0, freight.DeliverDirect(MaterialId.Stone, 3 * Unit, false));
+            Assert.AreEqual(Unit, freight.Delivered(MaterialId.Stone), "the quota counts what the stage does not need");
+            Assert.AreEqual(0, freight.DeliverDirect(MaterialId.Soil, 20 * Unit, false));
+            TestFreight.Settle(freight);
             Assert.AreEqual(1, freight.CompletedContracts);
+            Assert.AreEqual(freight.Program.Contracts[0].BonusCredits, freight.Credits, "only the contract bonus");
+            Assert.AreEqual(13 * Unit, freight.Delivered(MaterialId.Stone));
             var paid = new EarthFreight(TestFreight.Act1());
-            Assert.Greater(paid.DeliverDirect(MaterialId.Stone, 10 * Unit), 0, "the platform anchor still pays like a cabin");
+            paid.DeliverDirect(MaterialId.Stone, 12 * Unit);
+            paid.DeliverDirect(MaterialId.Soil, 20 * Unit);
+            TestFreight.Settle(paid);
+            Assert.AreEqual(60, paid.Credits, "the platform anchor still pays in full");
         }
 
         [Test]
@@ -75,7 +83,7 @@ namespace PlanetHarvest.Tests
                     core |= need.Material == MaterialId.CoreMaterial;
                     alloy |= need.Material == MaterialId.AlienAlloy;
                     Assert.LessOrEqual(need.Volume, LogisticsTiers.Capacity(program.Material(need.Material), i) * 2000,
-                        $"{program.Contracts[i].Id}: at most 2000 cabin trips per material");
+                        $"{program.Contracts[i].Id}: at most 2000 container loads of the former tier per material");
                 }
             Assert.IsTrue(core && alloy, "the endgame asks for core material and alien alloy");
             Assert.GreaterOrEqual(program.Contracts.Count, MiningTools.Spec(MiningTool.SingularityLauncher).RequiredContracts,
@@ -83,13 +91,15 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void SavesAcceptContainersUpToTheTierOfTheirDeliveries()
+        public void SavesRejectAContainerFullerThanTheStageAsksFor()
         {
             var freight = new EarthFreight(TestFreight.Act1());
             var state = freight.Capture();
+            state.loadsByMaterial[(int)MaterialId.Stone] = 12 * Unit;
+            Assert.DoesNotThrow(() => new EarthFreight(TestFreight.Act1()).Restore(state));
             state.loadsByMaterial[(int)MaterialId.Stone] = 48 * Unit;
             Assert.Throws<System.ArgumentException>(() => new EarthFreight(TestFreight.Act1()).Restore(state),
-                "act 1 containers hold 12 m³: rejected instead of dropping the rest");
+                "the landing contract asks for 12 m³: rejected instead of dropping the rest");
         }
 
         [Test]
@@ -103,7 +113,7 @@ namespace PlanetHarvest.Tests
             Assert.That(solo.TotalHours, Is.InRange(15.0, 30.0), CampaignModel.Table(solo));
             Assert.Less(crew.TotalHours, solo.TotalHours);
             // Plan "Gameplay, Abbau und Progression" section 4: first purchase (hand drill stage 1, 15 Cr) after the first
-            // soil container, 1.5-3 active minutes (before the overhaul: 10-15 minutes including the onboarding).
+            // sale beyond a full stage container, 1.5-3 active minutes (before the overhaul: 10-15 minutes including the onboarding).
             Assert.That(solo.FirstUpgradeMinutes, Is.InRange(1.5, 3.0), CampaignModel.Table(solo));
             double shipped = 0;
             foreach (var act in solo.Acts) shipped += act.CubicMetres;

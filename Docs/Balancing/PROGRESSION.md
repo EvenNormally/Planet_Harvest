@@ -18,14 +18,17 @@ vollständig umgesetzt.
 die Tests schreiben, wenn `PLANET_HARVEST_BALANCING_REPORT` auf einen Ordner zeigt (`PROGRESSION_KAMPAGNE.md`,
 `PROGRESSION_RECHENBEISPIELE.md`, `KAMPAGNE_KUESTENWELT.md`). Weichen sie ab, gelten die geschriebenen Tabellen.
 
+**Stand 22.12.2026 (Orbitalkanone, ENTSCHEIDUNGEN #362 ff.):** Die Kabine ist als Engpass entfallen, Stufenmaterial zahlt erst mit
+dem Schuss. Die Modellwerte in den Abschnitten 2, 3, 6, 7 und 9 sind mit dem geänderten `CampaignModel` neu berechnet.
+
 ## 1. Rechenweg
 
 - **Rucksack-Rundlauf eines Spielers** (ohne Uplink): Füllzeit = Kapazität C / Rohrate R des Werkzeugs der Phase;
   Runde = C/R + 2d/v + 1,55 s Abladen; Lieferung = C / Runde. [Sim]
 - **Mit Uplink U** (m³/s, `PackUplink`): Hält der Uplink mit (R ≤ U), liefert der Spieler R. Sonst das Bessere aus
   „stehen“ (U) und „pendeln“ (R·C / (C + (R − U)·T), T = 2d/v + 1,55 s). Pendeln lohnt, wenn C > U·T. [Sim]
-- **Akt:** Durchsatz = min(Spieler × Lieferung + Ketten × 120 m³/min + Großmaschinen, Kabine) + Orbit-direkt,
-  begrenzt durch das Terrain-Budget. Kabine = Stein-Container 12 m³ × Logistikfaktor × 10 Fahrten/min [Code].
+- **Akt:** Durchsatz = Spieler × Lieferung + Ketten × 120 m³/min + Großmaschinen + Orbit-direkt, begrenzt durch das
+  Terrain-Budget. Die Orbitalkanone nimmt ohne Grenze an [Code].
 - **Mehrere Spieler:** Lieferung × Spielerzahl; Suchen/Bauen ÷ (1 + 0,5 × weitere Spieler); Maschinenleistung
   × (1 + 0,5 × weitere Spieler). **„Zu viert“ ist eine Modellrechnung:** Das Spiel hat einen Host und einen Gast
   (`Core/ExpeditionCrew.cs`); vier Spieler lassen sich nicht messen.
@@ -40,15 +43,21 @@ die Tests schreiben, wenn `PLANET_HARVEST_BALANCING_REPORT` auf einen Ordner zei
 |---|---|---|---|
 | 0:00 | Landung. Ein Klick setzt einen 1-m³-Einstich; Halten wiederholt nicht. | 0 | [Ziel] |
 | ≈ 0:30–0:55 | 24 Klicks bei 50 Klicks/min, Rucksack voll (24 m³) | 0 | [Sim] 28,8 s Füllzeit |
-| ≈ 1:00–1:45 | Abladen; der Erdcontainer (20 m³) fährt automatisch, 3 s bis zum Orbit | +20 | [Code] Erde 1 Cr/m³, Container 20 m³ |
-| ≈ 2:00 | Station, Bank: **Handbohrer Stufe 1 (15 Cr)** | 5 | [Sim] 2,0 min; Preis [Ziel] |
-| 3–6 | Landevertrag erfüllt (20 Erde + 12 Stein): 50 Cr Volumen + 10 Bonus | ≈ 65 | [Code] |
+| ≈ 0:50–1:15 | Abladen: 12 m³ Stein füllen die Kapsel, 6 m³ darüber werden sofort verkauft | +15 | [Code] Stein 2,5 Cr/m³, Kapsel 12 m³ |
+| ≈ 1:50 | Station, Bank: **Handbohrer Stufe 1 (15 Cr)** | 0 | [Sim] 1,8 min; Preis [Ziel] |
+| 3–6 | Landevertrag gefeuert (20 Erde + 12 Stein): 50 Cr Volumen + 10 Bonus mit der Ankunft des Schusses | ≈ 60 | [Code] |
 | ≈ 4,1 | Trichtergrube bis 4 m: erste Sperre „Sedimentfels · Härte 2“ | – | [Sim] Kegel 45°, 67 m³ |
 | 4–8 | Handbohrer Stufe 2 (40 Cr) oder Laserpickel (25 Cr, H2) | – | [Ziel] |
 | 6–10 | Rucksack 32 m³ (20 Cr) | – | [Code] |
 
-Modell für den ersten Kauf [Sim]: 20 m³ / 21,9 m³/min (Akt-1-Lieferung, 71 m Weg) + 0,05 min Kabine + 1 min Station
-= **2,0 min**. Nah an der Basis (25 m) liefert ein Spieler 33,6 m³/min [Sim]; dann wären es 1,7 min.
+Modell für den ersten Kauf [Sim]: 18 m³ / 21,9 m³/min (Akt-1-Lieferung, 71 m Weg) + 1 min Station = **1,8 min**. Nah an der
+Basis (25 m) liefert ein Spieler 33,6 m³/min [Sim]; dann wären es 1,5 min. Zwei Wege führen zum Geld
+(`ProgressionBalance.FirstPurchase`, es gilt das kleinere Volumen):
+
+- **Überschuss (gilt für das ausgelieferte Programm):** 12 m³ Stein füllen die Kapsel, 6 m³ werden sofort verkauft = 15 Cr.
+- **Schuss:** die ganze erste Stufe, 32 m³ = 60 Cr, dazu die Zeit für Lader und Flug (`EarthFreight.StageLaunchSeconds`).
+
+Das Modell nimmt an, dass man gezielt Stein abbaut. Wer nur Erde bringt, braucht 35 m³ oder feuert die Stufe.
 
 ## 3. Meilensteine (Küstenwelt r 340 m)
 
@@ -57,17 +66,17 @@ Leviathan-Tempo [Sim]. Vertragsboden [Code] aus dem Auftrags-Asset; Modell-Credi
 
 | Meilenstein | ab Auftrag | Kosten Cr | Vertragsboden Cr | Modell-Credits | Plan solo | Modell solo | Plan zu viert | Modell zu viert |
 |---|---|---|---|---|---|---|---|---|
-| Erster Kauf: Handbohrer St. 1 | – | 15 [Ziel] | 20 (erster Erdcontainer) | 20 | 1,5–3 min aktiv | 2,0 min | gleich | 2,0 min |
+| Erster Kauf: Handbohrer St. 1 | – | 15 [Ziel] | 15 (Überschuss Stein) | 15 | 1,5–3 min aktiv | 1,8 min | gleich | 1,8 min |
 | Erste gesperrte Schicht (S2) | – | 25 Laserpickel [Ziel] | 60 | 60 | 4–10 min | 4,1 min | gleich | 4,1 min |
 | Erstes Dauersaugen: Saugrüssel | 2 | 90 [Ziel] | 150 | 408 | 20–45 min | 40,5 min | 15–25 min | 18,8 min |
 | Erste größere Maschine: Bohrroboter | 3 | 80 [Code] | 240 | 612 | – | 60,2 min | – | 27,7 min |
 | Automatischer Transfer: Uplink U1 | 3 | 350 [Code] | 240 | 612 | 50–80 min | 60,2 min | 30–45 min | 27,7 min |
-| Härte 3: Plasmabohrer | 5 | 220 [Ziel] | 654 | 8 256 | 1,5–2,5 h | 2,38 h | 1–1,5 h | 1,06 h |
-| Rampe: Riesenbohrer St. 1 | 6 | 900 + 1 800 [Ziel] | 891 | 15 696 | ≈ 3,5 h | 3,42 h | ≈ 1,5 h | 1,51 h |
-| Tagebau: Schaufelradbagger | 8 | 6 000 [Ziel] | 1 296 | 159 979 | 6–8 h | **5,76 h** | 3,5–4,5 h | **2,92 h** |
-| Härte 4 (Gold, Alien): Plasmabohrer St. 3 | 9 | 1 370 [Ziel] | 1 742 | 232 121 | ≈ 7–8 h | 6,93 h | ≈ 4 h | 3,63 h |
-| Finale (99,5 % entfernt) | 18 | – | 2 548 262 | – | 23–28 h | **22,6 h** | 15–20 h | 15,1 h |
-| Finale, Leviathan wie gemessen (QA-008) | 18 | – | – | – | ≈ 27,7 h | 27,4 h | – | 19,4 h |
+| Härte 3: Plasmabohrer | 5 | 220 [Ziel] | 654 | 8 224 | 1,5–2,5 h | 2,38 h | 1–1,5 h | 1,03 h |
+| Rampe: Riesenbohrer St. 1 | 6 | 900 + 1 800 [Ziel] | 891 | 15 632 | ≈ 3,5 h | 3,42 h | ≈ 1,5 h | 1,45 h |
+| Tagebau: Schaufelradbagger | 8 | 6 000 [Ziel] | 1 216 | 159 249 | 6–8 h | **5,69 h** | 3,5–4,5 h | **2,36 h** |
+| Härte 4 (Gold, Alien): Plasmabohrer St. 3 | 9 | 1 370 [Ziel] | 1 662 | 231 057 | ≈ 7–8 h | 6,82 h | ≈ 4 h | **2,81 h** |
+| Finale (99,5 % entfernt) | 18 | – | 2 548 182 | – | 23–28 h | **22,1 h** | 15–20 h | **12,8 h** |
+| Finale, Leviathan wie gemessen (QA-008) | 18 | – | – | – | ≈ 27,7 h | 26,8 h | – | 17,1 h |
 
 Fett = außerhalb des Plankorridors. Die Abweichungen und ihre Ursachen stehen in Abschnitt 9.
 
@@ -90,16 +99,16 @@ unter Bagger (6 000 m³ [Ziel]) und Transporter Stufe 1 (4 000 m³ [Ziel]). Prü
 
 ### 4.2 Rucksack-Uplink [Code `Progression/PackUplink.cs`, Skill `carry.remote` in `Progression/SkillTree.cs`]
 
-| Stufe | m³/s | m³/min | Preis Cr | ab Auftrag | Stein-Kabine des Akts m³/min | Anteil |
+| Stufe | m³/s | m³/min | Preis Cr | ab Auftrag | eine Kette der besten Lizenz m³/min | Anteil |
 |---|---|---|---|---|---|---|
 | U1 | 0,5 | 30 | 350 | 3 | 120 | 25 % |
 | U2 | 2 | 120 | 1 500 | 4 | 480 | 25 % |
-| U3 | 5 | 300 | 6 000 | 6 | 1 200 | 25 % |
-| U4 | 12,5 | 750 | 30 000 | 9 | 3 000 | 25 % |
-| U5 | 40 | 2 400 | 120 000 | 12 | 12 000 | 20 % |
+| U3 | 5 | 300 | 6 000 | 6 | 480 | 63 % |
+| U4 | 12,5 | 750 | 30 000 | 9 | 1 920 | 39 % |
+| U5 | 40 | 2 400 | 120 000 | 12 | 4 800 | 50 % |
 
 Takt 0,25 s, höchstens 4 Takte je Frame, Auftragsmaterial zuerst, kein Stoß nach Rückstau [Code]. Prüfung:
-`UplinkRateStaysAtOrBelowQuarterOfCabin` (Kabine aus `LogisticsTiers` und dem Stein-Container des Auftrags-Assets).
+`UplinkRateStaysBelowOneBeamChainOfItsTime` (ersetzt den Vergleich „höchstens ein Viertel der Kabine“, #362).
 
 ### 4.2a Strahllizenzen [Code `Logistics/BeamTiers.cs`, Details `LOGISTIK.md` §2]
 
@@ -192,7 +201,7 @@ bezahlt werden kann. Wege bei r 340 m (Autorenwert bei r 120 m × 2,83). [Sim]; 
 | 5 Alien-Technik | Doppelrotor St. 4 | 1 320 | 1 100 | U5 | HoverBike | 227 | 1 320 | Abbau |
 | 6 Planetenvernichtung | Doppelrotor St. 4 | 1 320 | 2 000 | U5 | HoverBike | 227 | 1 320 | Abbau |
 
-Ketten, Großmaschinen, Kabine und Orbit-direkt-Geräte je Akt sind unverändert aus dem bisherigen Modell übernommen
+Ketten, Großmaschinen und Orbit-direkt-Geräte je Akt sind unverändert aus dem bisherigen Modell übernommen
 (`KAMPAGNE.md`).
 
 ## 6. Rechenbeispiele früh / mittel / Ende
@@ -205,32 +214,33 @@ Prüfung: `EarlyMidLateThroughput_SoloAndFour` (Toleranz ±15 % gegen die Planwe
 | Rohabbau [Ziel] | 50 m³/min (vor der Umstellung 1 292 [gemessen DURCHSATZ.md]) | 540 m³/min | 1 320 m³/min |
 | Füllzeit [Sim] | 28,8 s | 27,8 s ohne, 62,5 s mit Uplink | Uplink ≥ Abbau, Rucksack nur Puffer |
 | Lieferung solo [Sim] | 33,6 m³/min | 241,9 ohne, 300 stehend, **348,9** pendelnd | 1 320 m³/min |
-| Kabine Stein [Code] | 120 m³/min | 1 200 m³/min | 12 000 m³/min |
 | Engpass solo [Sim] | Abbau (nah); im Modell-Akt 1 mit 71 m der Weg | Uplink (zwischen U und R) | Abbau |
-| Zu viert (Modell) [Sim] | 134,4 > 120: Kabine | 1 395,5 > 1 200: Kabine | 5 280 + Bagger 5 600 = 10 880 < 12 000 |
+| Zu viert (Modell) [Sim] | 134,4: Abbau | 1 395,5: Uplink | 5 280 + Bagger 5 600 = 10 880: Maschinen |
 | Nächster Kauf [Ziel] | Stufe 2 (40 Cr) | Rucksack 400 (4 000 Cr) | U5 / Rucksack 2 000 über Prämien |
 
-## 7. Kampagne Küstenwelt (r 340 m, 170,8 Mio m³ [Code]; Tabelle mit 171,6 Mio m³ gerechnet) [Sim]
+## 7. Kampagne Küstenwelt (r 340 m, 170,8 Mio m³ [Code]) [Sim]
 
 Solo, Leviathan wie geplant (450 000 m³/min):
 
 | Akt | Volumen m³ | je Spieler m³/min | Durchsatz m³/min | Engpass | Fördern min | Suchen/Bauen min | Summe min |
 |---|---|---|---|---|---|---|---|
 | 1 | 204 | 21,9 | 21,9 | Weg | 9,3 | 69,7 | 79,0 |
-| 2 | 9 300 | 115,7 | 235,7 | Ketten/Maschinen | 39,4 | 85,8 | 125,3 |
-| 3 | 86 570 | 348,9 | 1 200 | Kabine | 72,1 | 138,3 | 210,5 |
-| 4 | 345 556 | 780,8 | 3 000 | Kabine | 115,2 | 167,5 | 282,7 |
-| 5 | 5 297 600 | 1 320 | 68 280 | Orbit-direkt | 77,6 | 139,2 | 216,8 |
-| 6 | 165 002 770 | 1 320 | 461 280 | Orbit-direkt | 357,7 | 86,7 | 444,4 |
-| **Summe** | | | | | | | **1 358,6 min = 22,6 h** |
+| 2 | 9 260 | 115,7 | 235,7 | Ketten/Maschinen | 39 | 86 | 125 |
+| 3 | 86 170 | 348,9 | 1 309 | Ketten/Maschinen | 66 | 138 | 204 |
+| 4 | 343 956 | 780,8 | 3 781 | Ketten/Maschinen | 91 | 168 | 258 |
+| 5 | 5 273 600 | 1 320 | 68 280 | Orbit-direkt | 77 | 139 | 216 |
+| 6 | 164 232 810 | 1 320 | 461 280 | Orbit-direkt | 356 | 87 | 443 |
+| **Summe** | | | | | | | **22,1 h** |
 
-Zu viert (Modellrechnung): Akte 35,6 / 53,7 / 127,5 / 182,2 / 129,2 / 379,3 min = **15,1 h**; Akt 1 Weg, Akte 2–4
-Kabine, Akte 5–6 Orbit-direkt.
+Zu viert (Modellrechnung): Akte 36 / 50 / 82 / 102 / 121 / 378 min = **12,8 h**; Akt 1 Weg, Akt 2 Uplink, Akte 3–4
+Ketten/Maschinen, Akte 5–6 Orbit-direkt.
 
-Leviathan wie gemessen (245 000 m³/min, QA-008 [gemessen]): Akt 6 solo 256 280 m³/min, 643,8 + 86,7 min →
-**27,4 h** solo, **19,4 h** zu viert.
+Leviathan wie gemessen (245 000 m³/min, QA-008 [gemessen]): **26,8 h** solo, **17,1 h** zu viert.
 
-Vergleich r 120 m (gleiche Akte, Kugelvolumen 7,24 Mio m³): **≈ 6,5 h** solo, **≈ 3,0 h** zu viert [Sim]. Auf r 120
+Mit der Kabine (bis 22.12.2026) waren es 22,6 / 15,1 h geplant und 27,3 / 19,4 h gemessen; sie begrenzte solo die Akte 3–4, zu viert
+die Akte 2–4.
+
+Vergleich r 120 m (gleiche Akte, Kugelvolumen 7,24 Mio m³): **≈ 6,4 h** solo, **≈ 2,8 h** zu viert [Sim]. Auf r 120
 wäre die Kampagne weit unter dem Korridor 15–30 h; maßgeblich bleibt r 340.
 
 Vorher (Modell vor der Umstellung, `KAMPAGNE.md`): 22,9 h solo, 15,2 h zu viert. Die Gesamtdauer ändert sich kaum,
@@ -247,13 +257,14 @@ Vertragsbodens [Sim].
 
 | Punkt | Plan | Modell | Ursache |
 |---|---|---|---|
-| Tagebau (Auftrag 8) | 6–8 h solo, 3,5–4,5 h zu viert | 5,76 h / 2,92 h | Akt 3 ist kabinenbegrenzt und damit kürzer als bisher (210 statt 220 min) |
+| Tagebau (Auftrag 8) | 6–8 h solo, 3,5–4,5 h zu viert | 5,69 h / 2,36 h | keine Kabine mehr: Akt 3 dauert solo 204, zu viert 82 min |
 | Uplink U1 zu viert | 30–45 min | 27,7 min | Akt 1 zu viert 35,6 min; drei Viertel davon bis Auftrag 3 |
 | H4 für Gold/Alien | Resonanzgabel bis St. 3, 1 150 Cr | Plasmabohrer St. 3, 1 370 Cr | Gold und Alien-Legierung sind kein spröder Fels (`Clearance.IsBrittle`); die Gabel schneidet H4 nur in Stein, Quarz, Kristall, Regolith |
-| Finale solo | 23–28 h | 22,6 h (geplanter Leviathan), 27,4 h (gemessen) | Plan 22,9 / 27,7 h stammen aus dem alten Modell |
+| Finale solo | 23–28 h | 22,1 h (geplanter Leviathan), 26,8 h (gemessen) | Plan 22,9 / 27,7 h stammen aus dem alten Modell |
+| Finale zu viert | 15–20 h | 12,8 h (geplanter Leviathan), 17,1 h (gemessen) | ohne Kabine zählt die volle Leistung von vier Spielern und ihren Maschinen |
 | Vertragsboden Auftrag 8 / 9 | 1 297 / 1 743 | 1 216 / 1 662 | das Spiel rundet je Material ab; Wasser bringt 1 statt 3 Cr/m³ (#244) |
 | Erste größere Maschine | – | 60 min solo (vorher 21 min) | Bohrroboter ab Auftrag 3 statt 1 |
-| Erster Kauf | – | 2,0 min aktiv (vorher 12,3 min mit Einführung) | neue Regel: Kauf nach dem ersten Erdcontainer |
+| Erster Kauf | – | 1,8 min aktiv | Überschuss Stein wird sofort verkauft (Abschnitt 2) |
 
 ## 10. Abgleich Modell ↔ Spiel
 

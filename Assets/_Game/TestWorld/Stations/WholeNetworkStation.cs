@@ -36,7 +36,7 @@ namespace PlanetHarvest.TestWorld.Stations
 
         public override bool OnDemand => true;
 
-        public override StationBudget Budget => new StationBudget().Beam(5, 8).Build(BuildingKind.CollectorStation).Build(BuildingKind.CargoDock)
+        public override StationBudget Budget => new StationBudget().Beam(5, 13).Build(BuildingKind.CollectorStation).Build(BuildingKind.CargoDock)
             .Build(BuildingKind.Merger).Build(BuildingKind.Sorter).Build(BuildingKind.Buffer, 2);
 
         private Building Find(BuildingKind kind, int index = 0) => Kit.Find(Plots, kind, index);
@@ -64,7 +64,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Kit.ChainFrom("Sammelstation → Zusammenführer", collector, 0, 0, merger, BeamTiers.MkIII, 3);
             // The pad lies left of the dock: its chain goes round the right side.
             Kit.ChainFrom("Frachtdock → Zusammenführer", dock, 0, 0, merger, BeamTiers.MkIII, 3, false, At(16, 2), At(7, -2));
-            // A zigzag in Mk II (12 m): its first mast does not reach the sorter yet, so the branch may leave there.
+            // A zigzag in Mk II (12 m): its second mast does not reach the sorter yet, so the branch may leave there.
             var trunk = Kit.ChainFrom("Hauptleitung", merger, 0, 0, sorter, BeamTiers.MkII, 3, false, At(9, -3), At(-6, -8));
             Kit.Branch("Abzweig → Lager B", trunk, 1, At(15, -4), storeB, BeamTiers.MkII);
             Kit.ChainFrom("Sortierer A → Lager A", sorter, 0, 0, storeA, BeamTiers.MkIII, 3);

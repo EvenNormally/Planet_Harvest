@@ -77,17 +77,9 @@ namespace PlanetHarvest.Mining
         /// </summary>
         public float HoverHeight { get; private set; }
         public const float HoverStorey = 4;
-        // Mast preview: port it would link to, why the nearest port in range is unusable, distance to the nearest port.
-        private int statusPort, statusEndpoint;
-        /// <summary>Aimed mast of a standing chain: a branch starts there, or the open chain ends there (junction mast, #292).</summary>
+        /// <summary>Aimed node of a standing chain: it goes on there, a branch starts there, or the open chain ends there (junction mast, #292).</summary>
         private Logistics.BeamLine jointLine;
         private int jointNode, jointPrice;
-        private readonly System.Collections.Generic.List<Logistics.IBeamSource> feedPreview = new System.Collections.Generic.List<Logistics.IBeamSource>(8);
-
-        /// <summary>Sources the previewed hopper would be linked to.</summary>
-        public System.Collections.Generic.IReadOnlyList<Logistics.IBeamSource> FeedPreview => feedPreview;
-        private string statusProblem;
-        private float statusDistance = float.MaxValue;
         // Build tier the player picked with U (-1 = follow the network's default) and the licence it was picked under.
         private int chosenTier = -1, chosenLicense = -1;
         private bool gridShown;
@@ -133,7 +125,7 @@ namespace PlanetHarvest.Mining
         public bool HasTarget { get; private set; }
         public float Yaw { get; private set; }
         public bool Snap { get; private set; } = true;
-        /// <summary>Beam port the player aims at (or the mast preview would connect to); 0 = none.</summary>
+        /// <summary>Beam port the player aims at with the mast tool; 0 = none.</summary>
         public int AimedPort { get; private set; }
         /// <summary>Aimed ground point and normal of the current preview (world).</summary>
         public Vector3 Target { get; private set; }
@@ -245,11 +237,16 @@ namespace PlanetHarvest.Mining
             return Mathf.CeilToInt(height / ConstructionCatalog.LevelStep - .02f);
         }
 
-        /// <summary>Starts (or switches) the build mode; the same choice again cancels it.</summary>
+        /// <summary>
+        /// Starts (or switches) the build mode; the same choice again cancels it. For the beam choice it is the key of the
+        /// mast tool: from the funnel it switches to masts.
+        /// </summary>
         public void Toggle(BuildChoice choice)
         {
-            if (Active == choice && moving == BuildMove.None) { Cancel(); return; }
-            Select(choice);
+            bool funnel = choice == BuildChoice.Beam && Part == BeamPart.Funnel;
+            if (Active == choice && moving == BuildMove.None && !funnel) { Cancel(); return; }
+            if (choice == BuildChoice.Beam) SelectBeam(BeamPart.Mast);
+            else Select(choice);
         }
 
         /// <summary>
@@ -270,6 +267,9 @@ namespace PlanetHarvest.Mining
             // The controls are live at once (a key pressed right after selecting must count).
             Input.Sync(true);
             if (Active == choice) return true;
+            // Another card: the mast tool is left. Back to it from the build panel, its chain goes on.
+            if (choice != BuildChoice.Beam) EndChain();
+            else CloseLeftover();
             ClearRoute();
             Active = choice;
             if (IsGrid) Yaw = BuildChoices.Turns(Yaw) * 90f;
@@ -280,7 +280,16 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
+        /// <summary>Ends the build mode; the chain being built is closed (a click on its last mast goes on with it).</summary>
         public void Cancel()
+        {
+            EndChain();
+            Part = BeamPart.Mast;
+            Suspend();
+        }
+
+        /// <summary>Stops the preview while the build panel is open: the mast tool keeps its open chain and its source.</summary>
+        internal void Suspend()
         {
             if (moving == BuildMove.Building && movingBuilding != 0 && miner && miner.Buildings) miner.Buildings.CancelMove(movingBuilding);
             moving = BuildMove.None;
@@ -297,6 +306,7 @@ namespace PlanetHarvest.Mining
             hasModuleCheck = false;
             if (miner && miner.Beams) miner.Beams.PreviewPort = 0;
             if (ghost) ghost.Hide();
+            marks?.Hide();
             HideGrid();
         }
 
@@ -317,7 +327,7 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
-        /// <summary>Moves node <paramref name="node"/> of a chain (hopper = 0) free of charge.</summary>
+        /// <summary>Moves node <paramref name="node"/> of a chain (funnel or first mast = 0) free of charge.</summary>
         public bool BeginMoveNode(BeamLine line, int node)
         {
             if (!miner || line == null || node < 0 || node >= line.NodeCount) return false;
@@ -325,7 +335,7 @@ namespace PlanetHarvest.Mining
             StartMove(BuildChoice.Beam, BuildMove.Node, node < line.NodeRoots.Count ? line.NodeRoots[node] : null);
             movingLine = line;
             movingNode = node;
-            miner.Notify(Localization.Format("panel.moving", NodeName(node)));
+            miner.Notify(Localization.Format("panel.moving", NodeName(line, node)));
             return true;
         }
 
@@ -341,8 +351,8 @@ namespace PlanetHarvest.Mining
             ghost.Hide();
         }
 
-        private static string NodeName(int node) =>
-            node == 0 ? Localization.Text("build.hopper") : Localization.Format("build.mast", node);
+        private static string NodeName(BeamLine line, int node) => line.IsFunnel(node) ? Localization.Text("build.hopper")
+            : line.Branch && node == 0 ? Localization.Text("beam.junction") : Localization.Format("build.mast", line.MastNumber(node));
 
         // ------------------------------------------------------------------ texts
 
@@ -352,7 +362,7 @@ namespace PlanetHarvest.Mining
             get
             {
                 if (moving == BuildMove.Building) return Localization.Format("panel.moveTitle", Localization.Text(miner.Buildings.Hint(movingBuilding).NameKey));
-                if (moving == BuildMove.Node) return Localization.Format("panel.moveTitle", NodeName(movingNode));
+                if (moving == BuildMove.Node) return Localization.Format("panel.moveTitle", NodeName(movingLine, movingNode));
                 if (IsRobot(Active)) return RobotTitle();
                 if (Active == BuildChoice.Route) return RouteTitle;
                 if (Active == BuildChoice.Module)
@@ -367,15 +377,7 @@ namespace PlanetHarvest.Mining
                     var entry = BuildingCatalog.Get(BuildChoices.KindOf(Active));
                     return Localization.Format("build.price", Localization.Text(entry.NameKey), entry.Price(0));
                 }
-                switch (Active)
-                {
-                    case BuildChoice.ElevatorBase:
-                        return Localization.Text("building.elevatorBase");
-                }
-                var beams = miner.Beams;
-                string name = beams.HasHopper ? Localization.Format("build.mast", beams.MastCount + 1) : Localization.Text("build.hopper");
-                return Localization.Format("build.price", name + " " + Localization.Format("beam.tier", BeamTiers.Numeral(beams.BuildTier)),
-                    beams.NextPrice);
+                return Active == BuildChoice.ElevatorBase ? Localization.Text("building.elevatorBase") : BeamTitle();
             }
         }
 
@@ -386,26 +388,10 @@ namespace PlanetHarvest.Mining
             {
                 if (Active == BuildChoice.ElevatorBase) return Localization.Text("panel.displayOnly");
                 if (Active == BuildChoice.Route) return RouteStatus();
+                if (Active == BuildChoice.Beam) return BeamStatus();
                 if (!HasTarget) return Localization.Text("place.noGround");
                 if (!Preview.Valid) return Localization.Format(Preview.Reason ?? "place.blocked", Preview.Argument);
-                if (jointLine != null) return Localization.Format(miner.Beams.HasHopper ? "build.mergeHere" : "build.branchHere", jointPrice);
-                if (IsRobot(Active)) return Localization.Text(takerNear ? "robot.takerNear" : "robot.takerNone");
-                if (Active == BuildChoice.Beam && moving == BuildMove.None && !miner.Beams.HasHopper)
-                {
-                    if (feedPreview.Count == 0) return Localization.Text("link.willLinkNone");
-                    var names = new System.Text.StringBuilder(64);
-                    for (int i = 0; i < feedPreview.Count; i++)
-                        names.Append(i > 0 ? ", " : "").Append(LinkHud.SourceName(miner, Logistics.BeamNetwork.LinkOf(feedPreview[i])));
-                    return Localization.Format("link.willLink", names.ToString());
-                }
-                if (Active != BuildChoice.Beam || moving != BuildMove.None || !miner.Beams.HasHopper) return Localization.Text("place.ok");
-                var beams = miner.Beams;
-                if (statusPort > 0) return Localization.Format("build.portLink", beams.PortMaterial(statusPort).Name());
-                if (statusEndpoint > 0) return Localization.Text(StoreSorts(statusEndpoint) ? "build.sorterLink" : "build.storeLink");
-                if (statusProblem != null) return Localization.Format("build.portUnusable", Localization.Text(statusProblem));
-                return statusDistance < float.MaxValue
-                    ? Localization.Format("build.portDistance", statusDistance, beams.PortRangeOf(beams.BuildTier))
-                    : Localization.Text("place.ok");
+                return Localization.Text(!IsRobot(Active) ? "place.ok" : takerNear ? "robot.takerNear" : "robot.takerNone");
             }
         }
 
@@ -420,13 +406,7 @@ namespace PlanetHarvest.Mining
                 if (moving != BuildMove.None) return Localization.Text("panel.hintMove");
                 if (Active == BuildChoice.Module) return Localization.Text("panel.hintModule");
                 if (IsGrid) return Localization.Text("panel.hintGrid");
-                bool beam = Active == BuildChoice.Beam;
-                string hint = Localization.Format(beam && miner.Beams.HasHopper ? "build.hintMast" : "build.hint",
-                    Localization.Text(Snap ? "settings.on" : "settings.off"));
-                // The tier key only matters once a higher tier is licensed.
-                if (beam && miner.Beams.License > 0)
-                    hint += "   " + Localization.Format("build.hintTier", BeamTiers.Numeral(miner.Beams.BuildTier));
-                return hint;
+                return Active == BuildChoice.Beam ? BeamHint() : string.Empty;
             }
         }
 
@@ -446,14 +426,8 @@ namespace PlanetHarvest.Mining
                     hash = hash * 31 + (Preview.Valid ? 1 : 0);
                     hash = hash * 31 + (Preview.Reason != null ? Preview.Reason.GetHashCode() : 0);
                     hash = hash * 31 + ArgumentSignature(Preview.Argument);
-                    hash = hash * 31 + statusPort;
-                    hash = hash * 31 + statusEndpoint;
-                    hash = hash * 31 + (jointLine != null ? jointLine.Id * 64 + jointNode : 0);
-                    for (int i = 0; i < feedPreview.Count; i++)
-                        hash = hash * 31 + feedPreview[i].SourceId * 16 + feedPreview[i].Outlet * 2 + (int)feedPreview[i].Device;
-                    hash = hash * 31 + (statusProblem != null ? statusProblem.GetHashCode() : 0);
-                    hash = hash * 31 + (statusDistance < 1e6f ? Mathf.RoundToInt(statusDistance * 10) : -1);
                     hash = hash * 31 + (Snap ? 1 : 0);
+                    if (Active == BuildChoice.Beam) hash = (hash * 31 + BeamSignature()) * 31 + InputHints.Revision;
                     if (Active == BuildChoice.Module)
                     {
                         hash = hash * 31 + (int)modulePart;
@@ -507,6 +481,13 @@ namespace PlanetHarvest.Mining
             if (!ghost) ghost = PlacementGhost.Create(null);
             var mouse = Mouse.current;
             if (Active == BuildChoice.Route) return TickRoute(cancelPressed, mouse?.scroll.ReadValue().y ?? 0);
+            // The cancel key first ends the open chain (or lets go of the source), Esc leaves the tool at once.
+            if (!cancelPressed && Input.Cancel && HasChain)
+            {
+                EndChain();
+                miner.Notify(Localization.Text("beam.toolChainEnded"));
+                return true;
+            }
             if (cancelPressed || Input.Cancel)
             {
                 bool wasMoving = moving != BuildMove.None;
@@ -570,7 +551,7 @@ namespace PlanetHarvest.Mining
             chosenTier = next;
             chosenLicense = beams.License;
             beams.BuildTier = next;
-            miner.Notify(Localization.Format("build.tierChosen", BeamTiers.Numeral(next), beams.RangeOf(next), beams.NextPrice));
+            miner.Notify(Localization.Format("build.tierChosen", BeamTiers.Numeral(next), beams.RangeOf(next), beams.PriceOf(Part, source)));
         }
 
         /// <summary>
@@ -797,11 +778,12 @@ namespace PlanetHarvest.Mining
         {
             HasTarget = false;
             AimedPort = 0;
-            statusPort = statusEndpoint = 0;
+            Click = BeamClick.None;
+            clickSource = default;
+            clickPort = clickEndpoint = jointPrice = 0;
+            aimsDevice = reachesTarget = false;
+            targetGap = 0;
             jointLine = null;
-            feedPreview.Clear();
-            statusProblem = null;
-            statusDistance = float.MaxValue;
             hasGridCheck = false;
             airTarget = false;
             if (miner.Beams) miner.Beams.PreviewPort = 0;
@@ -809,32 +791,13 @@ namespace PlanetHarvest.Mining
             if (Active == BuildChoice.Route) { EvaluateRoute(); return; }
             if (Active == BuildChoice.Module) { EvaluateModule(); return; }
             if (IsGrid) { EvaluateGrid(); return; }
+            if (Active == BuildChoice.Beam) { EvaluateBeam(); return; }
             var view = miner.View.transform;
-            bool mast = Active == BuildChoice.Beam && moving == BuildMove.None && miner.Beams.HasHopper;
-            // Ports sit high on the platform rim: look further for them than for the ground.
-            bool hitSomething = Cast(view, mast ? PortAimReach : EarthMining.BuildReach, out var hit);
-            int port = mast && hitSomething ? PortOf(hit.collider) : 0;
-            if (port == 0 && hitSomething && hit.distance > EarthMining.BuildReach) hitSomething = false;
-            if (port == 0 && AimJoint(hitSomething ? hit.distance + .5f : EarthMining.BuildReach)) return;
-            airTarget = !hitSomething && mast;
-            if (!hitSomething && !airTarget) return;
-            if (port > 0)
-            {
-                // Aiming at a port snaps the mast onto a free site in front of it (Weiterentwicklung von PlanIntakeMast).
-                AimedPort = port;
-                miner.Beams.PreviewPort = port;
-                Preview = miner.Beams.PlanPortMast(port, view.position + view.forward * EarthMining.BuildReach, view.position,
-                    EarthMining.BuildReach, Yaw, out var site, out var siteNormal);
-                Target = site;
-                TargetNormal = siteNormal;
-                HasTarget = true;
-                EvaluatePortStatus();
-                return;
-            }
-            // Decks of the construction kit carry hoppers and masts (BuildGround); robots stay on natural ground.
-            bool onDeck = hitSomething && OnModule(hit);
-            if (hitSomething && !onDeck && !OnPlanet(hit)) return;
-            if (onDeck && Active != BuildChoice.Beam)
+            if (!Cast(view, EarthMining.BuildReach, out var hit)) return;
+            // Robots stay on natural ground, off the decks of the construction kit.
+            bool onDeck = OnModule(hit);
+            if (!onDeck && !OnPlanet(hit)) return;
+            if (onDeck)
             {
                 Target = hit.point;
                 TargetNormal = hit.normal;
@@ -842,46 +805,7 @@ namespace PlanetHarvest.Mining
                 Preview = PlacementResult.Invalid("place.deckOnly");
                 return;
             }
-            if (Active != BuildChoice.Beam) { EvaluateRobot(in hit, view); return; }
-            Vector3 target = airTarget ? view.position + view.forward * (EarthMining.BuildReach * .65f) : hit.point;
-            Vector3 normal = airTarget ? Vector3.zero : hit.normal;
-            if (mast && Snap && !airTarget) SnapToRange(ref target, ref normal);
-            // Hover node: the anchor floats the chosen height above the aimed ground (the network checks the hover rule).
-            if (HoverPreview && !airTarget && HoverHeight > 0)
-                target += Planets.RadialGravity.Up(target, miner.Planet.transform.position) * HoverHeight;
-            Target = target;
-            TargetNormal = normal;
-            HasTarget = true;
-            Preview = Plan(target, Yaw, normal, view.position, EarthMining.BuildReach);
-            EvaluatePortStatus();
-            if (mast && Preview.Valid) miner.Beams.PreviewPort = statusPort;
-        }
-
-        /// <summary>
-        /// Hopper or mast card on a standing mast of another chain: with an open chain it ends there, without one a branch
-        /// starts there. The network's own rules give the reason when it does not work.
-        /// </summary>
-        private bool AimJoint(float reach)
-        {
-            var beams = miner.Beams;
-            if (Active != BuildChoice.Beam || moving != BuildMove.None || !miner.MastOnRay(reach, out var line, out int node)) return false;
-            // The chain being built is extended on the ground, never at its own masts.
-            if (beams.HasHopper && (line == beams.Active || line.From != null && line.From == beams.Active.From && node == 0)) return false;
-            string problem = beams.HasHopper ? beams.MergeProblem(beams.Active, line, node, out jointPrice, out object argument)
-                : beams.BranchProblem(line, node, out jointPrice, out argument);
-            jointLine = line;
-            jointNode = node;
-            var planet = miner.Planet.transform;
-            Vector3 foot = planet.TransformPoint(line.NodeLocal(node));
-            Target = foot;
-            TargetNormal = Planets.RadialGravity.Up(foot, planet.position);
-            HasTarget = true;
-            Preview = new PlacementResult
-            {
-                Valid = problem == null, Reason = problem, Argument = argument,
-                Pose = new Pose(foot, PlacementService.Frame(foot, planet.position, planet.forward, 0))
-            };
-            return true;
+            EvaluateRobot(in hit, view);
         }
 
         /// <summary>Grid building: the registry's preview (same rule as the host) at the aimed ground point.</summary>
@@ -924,23 +848,7 @@ namespace PlanetHarvest.Mining
             return result;
         }
 
-        private bool StoreSorts(int endpoint) => miner.Beams.FindEndpoint(endpoint) is Logistics.IBeamEndpoint store && store.Sorts;
-
-        /// <summary>For a valid mast preview: the port, sorter or store it would link to, or why not; once per evaluation.</summary>
-        private void EvaluatePortStatus()
-        {
-            if (!HasTarget || !Preview.Valid || Active != BuildChoice.Beam || moving != BuildMove.None) return;
-            var beams = miner.Beams;
-            if (!beams.HasHopper)
-            {
-                beams.SourcesNear(Preview.Pose.position, beams.BuildWater, feedPreview);
-                return;
-            }
-            beams.BestTarget(Preview.Pose.position, beams.Active, AimedPort, beams.BuildTier, out statusPort, out statusEndpoint,
-                out statusProblem, out statusDistance);
-        }
-
-        /// <summary>How far the build ray looks for a beam port on the platform rim.</summary>
+        /// <summary>How far the mast tool looks for ports, sources and targets.</summary>
         public const float PortAimReach = 24;
 
         /// <summary>Port index of a collider (COL_Port_XX or anything under SE_Port_XX), 0 for anything else.</summary>
@@ -958,7 +866,7 @@ namespace PlanetHarvest.Mining
         internal PlacementResult Plan(Vector3 target, float yaw, Vector3 normal, Vector3 viewer, float reach)
         {
             if (moving == BuildMove.Node) return miner.Beams.PlanMove(movingLine, movingNode, target, yaw, normal, viewer, reach);
-            return miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget);
+            return miner.Beams.Plan(target, yaw, normal, viewer, reach, airTarget, Part, source);
         }
 
         /// <summary>
@@ -1005,11 +913,11 @@ namespace PlanetHarvest.Mining
 
         private void Show()
         {
+            if (Active == BuildChoice.Beam) { ShowBeam(); return; }
+            marks?.Hide();
             if (Active == BuildChoice.Route) { ShowRoute(); return; }
             if (!HasTarget) { ghost.Hide(); HideGrid(); return; }
             var models = miner.Elevator.Models;
-            var catalog = miner.Placement.Catalog;
-            Vector3 centre = miner.Planet.transform.position;
             if (Active == BuildChoice.Module)
             {
                 // The real part model (no colliders), tinted green or red; the build grid of its site around it.
@@ -1040,35 +948,6 @@ namespace PlanetHarvest.Mining
             }
             HideGrid();
             var shown = ShownResult();
-            Vector3 foot = shown.Pose.position;
-            if (Active == BuildChoice.Beam)
-            {
-                bool hopper = moving == BuildMove.Node ? movingNode == 0 && !movingLine.Branch : !miner.Beams.HasHopper && jointLine == null;
-                bool hovers = HoverPreview;
-                ghost.Show(hopper ? (hovers ? Art.GameModel.HoverHopper : Art.GameModel.BeamHopper)
-                    : hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, models);
-                ghost.Pose(shown, catalog.Footprint(hopper ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast), airTarget || hovers);
-                ghost.HideArea();
-                var beams = miner.Beams;
-                if (moving == BuildMove.None && beams.HasHopper)
-                {
-                    ghost.Circle(beams.LastFoot, beams.NextRange, centre);
-                    int port = Preview.Valid ? statusPort : 0;
-                    var store = Preview.Valid ? beams.FindEndpoint(statusEndpoint) : null;
-                    ghost.Link(beams.Orb(beams.MastCount), beams.MastEmitter(foot), port > 0 ? beams.PortPoint(port)
-                        : store != null ? store.InletPosition : (Vector3?)null);
-                }
-                else
-                {
-                    ghost.HideCircle();
-                    ghost.HideLink();
-                    Vector3 orb = foot + shown.Pose.rotation * Vector3.up * Logistics.BeamNetwork.HopperHeight;
-                    ghost.BeginFeeds();
-                    for (int i = 0; i < feedPreview.Count; i++) ghost.Feed(feedPreview[i].OutletPosition, orb);
-                    ghost.EndFeeds();
-                }
-                return;
-            }
             ShowRobot(in shown);
         }
 
@@ -1076,46 +955,9 @@ namespace PlanetHarvest.Mining
         {
             if (IsRobot(Active)) { ConfirmRobot(); return; }
             if (Active == BuildChoice.Route) { ConfirmRoute(); return; }
-            var view = miner.View.transform;
             if (Active == BuildChoice.Module) return; // Tick places parts itself (the preview stays).
             if (IsGrid) { ConfirmGrid(); return; }
-            switch (Active)
-            {
-                case BuildChoice.ElevatorBase:
-                    return;
-            }
-            if (moving == BuildMove.Node)
-            {
-                if (miner.MoveBeamNode(movingLine, movingNode, Target, Yaw, TargetNormal)) Cancel();
-                return;
-            }
-            // Before the guest's placement request: branch and merge send intents of their own.
-            if (jointLine != null)
-            {
-                if (miner.Beams.HasHopper) miner.MergeBeam(jointLine, jointNode);
-                else miner.BranchBeam(jointLine, jointNode);
-                return;
-            }
-            if (miner.Crew.IsGuest)
-            {
-                miner.Crew.RequestPlacement(airTarget ? "build_air" : "build", Target, Yaw, TargetNormal, AimedPort);
-                miner.Notify(Localization.Text("place.sentToHost"));
-                return;
-            }
-            bool hopperBuilt = !miner.Beams.HasHopper;
-            string name = hopperBuilt ? Localization.Text("build.hopper") : Localization.Format("build.mast", miner.Beams.MastCount + 1);
-            bool built = miner.Beams.TryBuild(Target, miner.Elevator.Freight, out var reason, Yaw, TargetNormal, view.position, EarthMining.BuildReach, airTarget, AimedPort);
-            if (!built) { miner.Notify(reason); return; }
-            if (hopperBuilt && miner.Beams.LastProposal > 0)
-            {
-                miner.Notify(Localization.Format("build.built", name) + " · " + Localization.Format("link.proposed", miner.Beams.LastProposal));
-                return;
-            }
-            var line = miner.Beams.StatusLine;
-            bool linked = line != null && line.MastCount > 0 && miner.Beams.IsConnected(line) && miner.Beams.Active == null;
-            miner.Notify(linked && line.Port == 0 ? Localization.Text(StoreSorts(line.EndpointId) ? "sorter.connected" : "build.storeConnected")
-                : linked ? Localization.Format("build.portConnected", miner.Beams.PortMaterial(line.Port).Name())
-                : Localization.Format("build.built", name));
+            if (Active == BuildChoice.Beam) ConfirmBeam();
         }
 
         /// <summary>Grid building: builds or moves through the registry (the host re-runs the same check); the mode closes.</summary>
@@ -1161,11 +1003,13 @@ namespace PlanetHarvest.Mining
             gridShown = false;
         }
 
-        private void OnDisable() => Cancel();
+        // Only the preview: the network may already be gone when the scene closes.
+        private void OnDisable() => Suspend();
 
         private void OnDestroy()
         {
             HideGrid();
+            marks?.Destroy();
             Input?.Dispose();
             if (ghost) Destroy(ghost.gameObject);
             DestroyRoute();

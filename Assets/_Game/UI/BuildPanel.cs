@@ -275,10 +275,13 @@ namespace PlanetHarvest.UI
 
             var entries = BuildingCatalog.Entries;
             var modules = ConstructionCatalog.Entries;
-            cards = new Card[entries.Count + 1 + modules.Count];
+            int offered = 0;
+            for (int i = 0; i < entries.Count; i++) if (entries[i].Offered) offered++;
+            cards = new Card[offered + 1 + modules.Count];
             int n = 0;
             for (int i = 0; i < entries.Count; i++)
             {
+                if (!entries[i].Offered) continue;
                 cards[n] = MakeCard(n, entries[i].Id, (int)entries[i].Category, entries[i], null, false);
                 n++;
                 // The licence card follows the mast (both are the beam chain).
@@ -288,7 +291,7 @@ namespace PlanetHarvest.UI
                     n++;
                 }
             }
-            if (n == entries.Count)
+            if (n == offered)
             {
                 cards[n] = MakeCard(n, LicenceId, (int)BuildingCategory.Logistics, null, null, true);
                 n++;

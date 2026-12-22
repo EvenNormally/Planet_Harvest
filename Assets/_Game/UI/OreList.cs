@@ -44,6 +44,9 @@ namespace PlanetHarvest.UI
         /// <summary>Extra distance from the bottom edge (the vehicle card sits below while driving).</summary>
         public float Lift { get; set; }
 
+        /// <summary>A plate that stands on the topmost row (the look line); placed here, so it never lies on a find.</summary>
+        public RectTransform Above { get; set; }
+
         public static OreList Create(RectTransform parent, TMP_FontAsset font, FreightProgram program)
         {
             var host = new GameObject("Fundzeile", typeof(RectTransform)).AddComponent<OreList>();
@@ -173,6 +176,9 @@ namespace PlanetHarvest.UI
             Visible = line;
             var host = (RectTransform)transform;
             if (!Mathf.Approximately(host.anchoredPosition.y, 14 + Lift)) host.anchoredPosition = new Vector2(HudKit.Margin, 14 + Lift);
+            if (!Above) return;
+            var top = new Vector2(HudKit.Margin, 14 + Lift + line * (RowHeight + Spacing));
+            if (Above.anchoredPosition != top) Above.anchoredPosition = top;
         }
     }
 }

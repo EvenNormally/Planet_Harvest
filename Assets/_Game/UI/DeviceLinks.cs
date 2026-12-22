@@ -260,8 +260,8 @@ namespace PlanetHarvest.UI
                 case DeviceKind.Building: return Localization.Text(mining.Buildings.Hint(target.Id).NameKey);
                 case DeviceKind.Node:
                     if (mining.Beams.JunctionOf(target.Line, target.Node) is JunctionMast junction) return Localization.Text("beam.junction") + " " + junction.Id;
-                    return target.Node == 0 ? Localization.Text(target.Line.Water ? "building.waterbeam" : "building.hopper") + "  ·  " + DeviceLinks.LineName(mining, target.Line)
-                        : Localization.Format("chain.mast", target.Node) + "  ·  " + DeviceLinks.LineName(mining, target.Line);
+                    return target.Line.IsFunnel(target.Node) ? Localization.Text(target.Line.Water ? "building.waterbeam" : "building.hopper") + "  ·  " + DeviceLinks.LineName(mining, target.Line)
+                        : Localization.Format("chain.mast", target.Line.MastNumber(target.Node)) + "  ·  " + DeviceLinks.LineName(mining, target.Line);
                 default:
                     return Localization.Text(mining.FleetOf(target.Fleet).Spec.NameKey) + " " + (mining.RobotIndex(target) + 1);
             }
@@ -281,7 +281,7 @@ namespace PlanetHarvest.UI
             switch (target.Kind)
             {
                 case DeviceKind.Building: return mining.Buildings.Ledger.Find(target.Id).Entry.Id;
-                case DeviceKind.Node: return target.Node > 0 || target.Line.Branch ? BeamTiers.Hovers(target.Line.Tier(target.Node)) ? "hovernode" : "mast" : target.Line.Water ? "waterbeam" : "hopper";
+                case DeviceKind.Node: return !target.Line.IsFunnel(target.Node) ? BeamTiers.Hovers(target.Line.Tier(target.Node)) ? "hovernode" : "mast" : target.Line.Water ? "waterbeam" : "hopper";
                 default: return target.Fleet == RobotFleet.Giant ? "giant" : target.Fleet == RobotFleet.Sweeper ? "sweeper" : "robot";
             }
         }

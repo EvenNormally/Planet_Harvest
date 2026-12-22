@@ -28,14 +28,14 @@ namespace PlanetHarvest.Mining
         public string ProblemArgument;
         /// <summary>Display name of the aimed object.</summary>
         public string Name;
-        /// <summary>Preview beam (world): from the source outlet or last mast to the hopper or target.</summary>
+        /// <summary>Preview beam (world): from the source outlet to the first mast, or from the last mast to the target.</summary>
         public Vector3 From, To;
         public bool Allowed => Kind != LinkAimKind.None && Problem == null;
     }
 
     /// <summary>
     /// Link mode (ENTSCHEIDUNGEN.md #233): started with O or the build panel's "Verknüpfen" button. First a chain is chosen
-    /// by aiming at one of its nodes and pressing LMB: its hopper means "sources", any mast means "target". Then every aimed
+    /// by aiming at one of its nodes and pressing LMB: its first node means "sources", any other mast means "target". Then every aimed
     /// source (robot box, store, pump, tank, merger, sorter outlet) is linked or unlinked, or every aimed target (port,
     /// store, merger, sorter, sender) is set or cleared. A preview beam shows the connection (mint = possible, red = refused
     /// with the reason in the HUD). RMB goes back to choosing a chain, a second RMB ends the mode. The host decides with
@@ -71,7 +71,7 @@ namespace PlanetHarvest.Mining
         public bool Linking => linking;
         /// <summary>The chosen chain, or null while a chain is still to be chosen.</summary>
         public BeamLine LinkLine => linkLine;
-        /// <summary>The chosen chain's sources are edited (its hopper was chosen); false: its target.</summary>
+        /// <summary>The chosen chain's sources are edited (its first node was chosen); false: its target.</summary>
         public bool LinkFeeds => linkFeeds;
         /// <summary>What the crosshair rests on.</summary>
         public LinkAim LinkAimed => linkAim;
@@ -116,12 +116,15 @@ namespace PlanetHarvest.Mining
             LinkRevision++;
         }
 
-        /// <summary>Chooses the chain whose sources (<paramref name="node"/> 0) or target (a mast) are edited.</summary>
-        public bool ChooseLinkLine(BeamLine line, int node)
+        /// <summary>
+        /// Chooses the chain whose sources (<paramref name="node"/> 0) or target (a mast) are edited. A single mast is both:
+        /// without <paramref name="feeds"/> its sources come first, then its target.
+        /// </summary>
+        public bool ChooseLinkLine(BeamLine line, int node, bool? feeds = null)
         {
             if (!linking || line == null || node < 0 || node >= line.NodeCount) return false;
             linkLine = line;
-            linkFeeds = node == 0 || line.MastCount == 0;
+            linkFeeds = !line.HasMast || (feeds ?? (line.MastCount == 0 ? line.FeederList.Count == 0 : node == 0));
             if (linkOverlay) linkOverlay.Touch();
             linkAim = default;
             linkSignature = 0;
@@ -369,7 +372,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Target under a hit: a port of the elevator or an endpoint building. Returns the signature.</summary>
         private int AimTarget(in RaycastHit hit, ref LinkAim aim)
         {
-            if (linkLine.MastCount == 0) return 0;
+            if (!linkLine.HasMast) return 0;
             int port = BuildPlanner.PortOf(hit.collider);
             int endpoint = 0;
             if (port == 0)

@@ -6,9 +6,9 @@ namespace PlanetHarvest.Progression
     /// <summary>Result of one uplink tick.</summary>
     public readonly struct UplinkResult
     {
-        /// <summary>Volume (cm³) moved from the backpack into elevator containers in this tick.</summary>
+        /// <summary>Volume (cm³) moved from the backpack to the cannon in this tick (stage containers and sales).</summary>
         public readonly long Moved;
-        /// <summary>First deliverable material that stays in the backpack because its container is full, or None.</summary>
+        /// <summary>Always None since the cannon sells what the stage does not take (kept for callers that show it).</summary>
         public readonly MaterialId Blocked;
         /// <summary>True if the backpack held no material of the freight program (nothing the uplink may move).</summary>
         public readonly bool NothingDeliverable;
@@ -28,7 +28,7 @@ namespace PlanetHarvest.Progression
         Off = 0,
         /// <summary>Deliverable material flows into the containers.</summary>
         Conveying = 1,
-        /// <summary>At least one deliverable material waits because its container is full.</summary>
+        /// <summary>No longer reported: the cannon takes every program material (stage container or sale).</summary>
         Backlog = 2,
         /// <summary>The backpack holds nothing the program accepts.</summary>
         NothingDeliverable = 3,
@@ -38,12 +38,11 @@ namespace PlanetHarvest.Progression
 
     /// <summary>
     /// Backpack uplink (skill "carry.remote", stages U1–U5): every 0.25 s a fixed volume budget moves from the personal
-    /// backpack into the elevator containers through the regular <see cref="EarthFreight.Load(HarvestInventory, MaterialId, long)"/>
-    /// path, exactly like unloading at the hopper or a beam chain. Credits and contract progress therefore only come with
-    /// the cabin arrival; the uplink never calls DeliverDirect. Materials the current contract still needs go first, then
-    /// the other program materials in program order; materials outside the program never move. A full container is
-    /// skipped (the rest stays in the backpack), unused budget is lost (no burst after a backlog). Pure rule without
-    /// Unity objects; it runs on the host or solo only.
+    /// backpack to the cannon through the regular <see cref="EarthFreight.Load(HarvestInventory, MaterialId, long)"/>
+    /// path, exactly like unloading at the hopper or a beam chain: stage material fills its container, everything else
+    /// is sold on the spot. Materials the stage still needs go first, then the other program materials in program
+    /// order; materials outside the program never move. Unused budget is lost. Pure rule without Unity objects; it runs
+    /// on the host or solo only.
     /// </summary>
     public static class PackUplink
     {
@@ -78,9 +77,7 @@ namespace PlanetHarvest.Progression
 
         /// <summary>
         /// One tick: moves at most <paramref name="budget"/> from the backpack into the containers. Contract materials with
-        /// a remaining need first (in requirement order), then the other program materials in program order. A material
-        /// whose container takes nothing is skipped; at most two passes (a cabin departure can free a container during the
-        /// first pass). Allocation-free: <paramref name="scratchOrder"/> needs at least
+        /// a remaining need first (in requirement order), then the other program materials in program order. Allocation-free: <paramref name="scratchOrder"/> needs at least
         /// <see cref="HarvestInventory.MaterialSlots"/> entries (<see cref="CreateScratch"/>).
         /// </summary>
         public static UplinkResult Step(HarvestInventory pack, EarthFreight freight, long budget, MaterialId[] scratchOrder)
@@ -111,51 +108,20 @@ namespace PlanetHarvest.Progression
                 }
                 if (!progress) break;
             }
-            return new UplinkResult(moved, FirstBlocked(pack, freight, scratchOrder, count), false);
+            return new UplinkResult(moved, MaterialId.None, false);
         }
 
-        /// <summary>Read-only HUD state (Paused is decided by the caller).</summary>
+        /// <summary>Read-only HUD state (Paused is decided by the caller). The cannon takes everything, so nothing backs up.</summary>
         public static UplinkStatus Status(HarvestInventory pack, EarthFreight freight, int level)
         {
             if (level <= 0 || pack == null || freight == null) return UplinkStatus.Off;
             var materials = freight.Program.Materials;
-            bool deliverable = false;
             for (int i = 0; i < materials.Count; i++)
-            {
-                var material = materials[i].Id;
-                if (pack.AmountOf(material) == 0) continue;
-                deliverable = true;
-                if (freight.Container(material).Free == 0) return UplinkStatus.Backlog;
-            }
-            return deliverable ? UplinkStatus.Conveying : UplinkStatus.NothingDeliverable;
+                if (pack.AmountOf(materials[i].Id) > 0) return UplinkStatus.Conveying;
+            return UplinkStatus.NothingDeliverable;
         }
 
-        /// <summary>
-        /// A material whose container already holds the whole rest the current contract still needs, although the
-        /// container is not full (a full one queues itself), so the uplink driver can send it with
-        /// <see cref="EarthFreight.Ship"/> instead of leaving a partial container waiting for the terminal. None if no
-        /// such material exists, it is already queued, its container ships manually, or the load is below the terminal
-        /// minimum (<see cref="EarthFreight.MinimumShipment"/>), which Ship would refuse.
-        /// </summary>
-        public static MaterialId ContractRemainderReady(EarthFreight freight)
-        {
-            var contract = freight?.Contracts.Current;
-            if (contract == null) return MaterialId.None;
-            var requirements = contract.Requirements;
-            for (int i = 0; i < requirements.Count; i++)
-            {
-                var material = requirements[i].Material;
-                long need = freight.NeededForContract(material);
-                if (need <= 0 || freight.IsQueued(material) || !freight.AutoShip(material)) continue;
-                var bin = freight.Container(material);
-                if (bin.Amount < need || bin.Free == 0) continue;
-                if (bin.Amount < Math.Min(EarthFreight.MinimumShipment, bin.Capacity)) continue;
-                return material;
-            }
-            return MaterialId.None;
-        }
-
-        /// <summary>Fills the order: contract materials still missing (after deliveries, cabin and container), then the rest.</summary>
+        /// <summary>Fills the order: materials the stage containers still take, then the rest (sold on the spot).</summary>
         private static int Order(EarthFreight freight, MaterialId[] order)
         {
             int count = 0;
@@ -166,7 +132,7 @@ namespace PlanetHarvest.Progression
                 for (int i = 0; i < requirements.Count; i++)
                 {
                     var material = requirements[i].Material;
-                    if (freight.NeededForContract(material) - freight.Container(material).Amount > 0) order[count++] = material;
+                    if (freight.NeededForContract(material) > 0) order[count++] = material;
                 }
             }
             var materials = freight.Program.Materials;
@@ -182,13 +148,6 @@ namespace PlanetHarvest.Progression
         {
             for (int i = 0; i < count; i++) if (order[i] == material) return true;
             return false;
-        }
-
-        private static MaterialId FirstBlocked(HarvestInventory pack, EarthFreight freight, MaterialId[] order, int count)
-        {
-            for (int i = 0; i < count; i++)
-                if (pack.AmountOf(order[i]) > 0 && freight.Container(order[i]).Free == 0) return order[i];
-            return MaterialId.None;
         }
     }
 

@@ -85,6 +85,7 @@ namespace PlanetHarvest.Tests
             var freight = new EarthFreight(program ?? Program());
             var state = freight.Capture();
             state.deliveredByMaterial[(int)MaterialId.Soil] = contracts * Unit;
+            state.stage = state.rewardedContracts = contracts;
             state.credits = credits;
             freight.Restore(state);
             Assert.AreEqual(contracts, freight.CompletedContracts);

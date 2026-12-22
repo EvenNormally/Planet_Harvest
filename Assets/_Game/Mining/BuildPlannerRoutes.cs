@@ -38,7 +38,7 @@ namespace PlanetHarvest.Mining
         public RoutePlan Route => routePlan;
         /// <summary>The start of the route is set.</summary>
         public bool RouteStarted => Active == BuildChoice.Route && routeStarted;
-        /// <summary>Points set so far (the hopper of a route from the ground counts).</summary>
+        /// <summary>Points set so far (the first mast of a route from the ground counts).</summary>
         public int RoutePoints => routePoints.Count;
 
         /// <summary>Tier of the planned route: the one picked with the tier key, else the beam build tier below the hover node.</summary>
@@ -331,13 +331,13 @@ namespace PlanetHarvest.Mining
                 return;
             }
             // The first ghost also carries the lines; without a new node it marks the mast the route starts at.
-            if (nodes.Count == 0) PoseRoute(ghost, new RouteNode { Foot = routePlan.Start }, false, Preview.Valid);
-            else PoseRoute(ghost, nodes[0], routePlan.Hopper, Stands(0));
+            if (nodes.Count == 0) PoseRoute(ghost, new RouteNode { Foot = routePlan.Start }, Preview.Valid);
+            else PoseRoute(ghost, nodes[0], Stands(0));
             int models = 0;
             for (int i = 1; i < nodes.Count && models < RouteModels; i++, models++)
             {
                 if (models == routeGhosts.Count) routeGhosts.Add(PlacementGhost.Create(null));
-                PoseRoute(routeGhosts[models], nodes[i], false, Stands(i));
+                PoseRoute(routeGhosts[models], nodes[i], Stands(i));
             }
             HideRoute(models);
 
@@ -356,8 +356,7 @@ namespace PlanetHarvest.Mining
             else if (routeOrder.HasSource && beams.FindSource(routeOrder.source) is IBeamSource source) { from = source.OutletPosition; connected = true; }
             for (int i = 0; i < nodes.Count; i++)
             {
-                Vector3 foot = planet.TransformPoint(nodes[i].Foot);
-                Vector3 to = i == 0 && routePlan.Hopper ? foot + (foot - planet.position).normalized * BeamNetwork.HopperHeight : beams.MastEmitter(foot);
+                Vector3 to = beams.MastEmitter(planet.TransformPoint(nodes[i].Foot));
                 if (connected) ghost.Feed(from, to, true);
                 from = to;
                 connected = true;
@@ -368,19 +367,18 @@ namespace PlanetHarvest.Mining
 
         private bool Stands(int node) => routePlan.BadNode >= 0 ? node != routePlan.BadNode : Preview.Valid;
 
-        private void PoseRoute(PlacementGhost shown, in RouteNode node, bool hopper, bool valid)
+        private void PoseRoute(PlacementGhost shown, in RouteNode node, bool valid)
         {
             bool hovers = BeamTiers.Hovers(routePlan.Tier);
             var planet = miner.Planet.transform;
             Vector3 foot = planet.TransformPoint(node.Foot);
-            shown.Show(hopper ? (hovers ? Art.GameModel.HoverHopper : Art.GameModel.BeamHopper)
-                : hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, miner.Elevator.Models);
+            shown.Show(hovers ? Art.GameModel.HoverNode : Art.GameModel.TractorMast, miner.Elevator.Models);
             var result = new PlacementResult
             {
                 Valid = valid, FoundationDepth = node.Foundation, Contacts = node.Foundation > 0 ? 1 : 0,
                 Pose = new Pose(foot, PlacementService.Frame(foot, planet.position, planet.forward, 0))
             };
-            shown.Pose(result, miner.Placement.Catalog.Footprint(hopper ? PlaceableKind.BeamHopper : PlaceableKind.TractorMast), hovers);
+            shown.Pose(result, miner.Placement.Catalog.Footprint(PlaceableKind.TractorMast), hovers);
         }
 
         private void HideRoute(int from)

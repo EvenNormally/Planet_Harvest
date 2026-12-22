@@ -5,7 +5,7 @@ namespace PlanetHarvest.UI
     /// <summary>What the player stands at or aims at; decides what the interact key does.</summary>
     public enum GuideSpot
     {
-        None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade
+        None, Device, Capsule, PadToStation, PadToPlanet, PadDestinations, Vehicle, LiftToRim, LiftToDeck, Bank, Intake, Terminal, Bin, Arcade, Fire
     }
 
     /// <summary>What the selected hotbar tile holds; decides what the fire key does.</summary>
@@ -132,6 +132,7 @@ namespace PlanetHarvest.UI
             if (c.Dynamite && c.Hand != GuideHand.Consumable) into.Add(new GuideAction(null, GuideKey.QuickThrow, Icon.ActThrow, "guide.quickThrow", GuideTier.More));
             if (c.OnPlanet)
             {
+                into.Add(new GuideAction(null, GuideKey.Map, Icon.ActScan, "guide.map", GuideTier.More));
                 if (c.Collector) into.Add(new GuideAction(Collector, GuideKey.None, Icon.Collector, "guide.collector", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Beam, Icon.ActFlow, "guide.beam", GuideTier.More));
                 if (c.Beams) into.Add(new GuideAction(null, GuideKey.Link, Icon.ActLink, "guide.link", GuideTier.More));
@@ -156,6 +157,7 @@ namespace PlanetHarvest.UI
             into.Add(new GuideAction(Sprint, GuideKey.None, Icon.Speed, "guide.sprint", GuideTier.Hand, null, true));
             into.Add(new GuideAction(null, GuideKey.Inventory, Icon.Backpack, "guide.inventory", GuideTier.Common));
             into.Add(new GuideAction(null, GuideKey.Help, Icon.ActList, "guide.help", GuideTier.Common));
+            into.Add(new GuideAction(null, GuideKey.Map, Icon.ActScan, "guide.map", GuideTier.More));
             into.Add(new GuideAction(null, GuideKey.Pause, Icon.ActList, "guide.pause", GuideTier.More));
         }
 
@@ -176,6 +178,7 @@ namespace PlanetHarvest.UI
                 case GuideSpot.Intake: action = new GuideAction(Interact, GuideKey.None, Icon.ActUnload, "guide.unload", GuideTier.Spot, c.SpotAmount, true); break;
                 case GuideSpot.Terminal: action = new GuideAction(Interact, GuideKey.None, Icon.ActUnload, "guide.terminal", GuideTier.Spot); break;
                 case GuideSpot.Bin: action = new GuideAction(Interact, GuideKey.None, Icon.ActLoad, "guide.binLoad", GuideTier.Spot, c.SpotName); break;
+                case GuideSpot.Fire: action = new GuideAction(Interact, GuideKey.None, Icon.Teleport, "guide.fire", GuideTier.Spot, null, true); break;
                 case GuideSpot.Arcade: action = new GuideAction(Interact, GuideKey.None, Icon.Star, "guide.arcade", GuideTier.Spot); break;
                 default: return;
             }

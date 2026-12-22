@@ -74,6 +74,11 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>A water line: every node passes <see cref="BeamTiers.WaterFactor"/> times the volume of a solid line.</summary>
         public bool Water { get; set; }
+        /// <summary>
+        /// The first node is a mast: without a segment it hands its buffer (<see cref="Hopper"/>) straight to the target at its
+        /// own tier's rate. A chain that starts at a funnel or a junction needs at least one segment.
+        /// </summary>
+        public bool Direct { get; set; }
         public HarvestInventory Hopper { get; }
         /// <summary>Holds the volume of all packets currently in the beam.</summary>
         public HarvestInventory Lane { get; }
@@ -88,6 +93,8 @@ namespace PlanetHarvest.Logistics
         public bool Blocked { get; private set; }
         public int Revision { get; private set; }
         public long Delivered { get; private set; }
+        /// <summary>Material that left the buffer last, None before the first one (picture only; not saved, not replicated).</summary>
+        public MaterialId LastLoaded => (MaterialId)lastLoaded;
 
         public BeamChain(int hopperCubicMetres, int slotsPerSegment, float stepSeconds)
         {
@@ -182,6 +189,24 @@ namespace PlanetHarvest.Logistics
             if (!Spill(start, SlotsPerSegment, spill)) return false;
             RemoveSlots(start);
             RemoveNodeEntry(node);
+            ResizeLane();
+            Revision++;
+            return true;
+        }
+
+        /// <summary>
+        /// Removes the first node; the next mast takes its place and keeps the buffer. The packets of the first segment move
+        /// into <paramref name="spill"/>. Fails without any change when they do not fit, or when the buffer content does not
+        /// fit the buffer of the next mast's tier.
+        /// </summary>
+        public bool TryRemoveFirst(HarvestInventory spill)
+        {
+            if (Segments == 0) return false;
+            long capacity = HopperCapacityFor(tiers[1]);
+            if (capacity < Hopper.Amount || !Spill(0, SlotsPerSegment, spill)) return false;
+            RemoveSlots(0);
+            RemoveNodeEntry(0);
+            if (capacity != Hopper.Capacity) Hopper.Resize(capacity);
             ResizeLane();
             Revision++;
             return true;
@@ -336,7 +361,7 @@ namespace PlanetHarvest.Logistics
         {
             get
             {
-                if (Segments == 0) return -1;
+                if (Segments == 0 && !Direct) return -1;
                 for (int k = 0; k < links.Count; k++) if (!links[k]) return k;
                 return -1;
             }
@@ -361,7 +386,7 @@ namespace PlanetHarvest.Logistics
             int last = slots.Count - 1;
             if (last < 0)
             {
-                RecordFlow(0);
+                RecordFlow(Direct ? HandOver(sink) : 0);
                 return;
             }
             Blocked = false;
@@ -432,6 +457,42 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
+        /// Step of a single mast: one packet of one material goes from the buffer straight to the target. A material the target
+        /// refuses does not stand in the way of the others. Returns the delivered volume.
+        /// </summary>
+        private long HandOver(IBeamSink sink)
+        {
+            bool before = Blocked;
+            Blocked = false;
+            if (Hopper.Amount == 0)
+            {
+                if (before) Revision++;
+                return 0;
+            }
+            long cap = BeamTiers.StepVolume(tiers[0], Water), taken = 0;
+            const int kinds = HarvestInventory.MaterialSlots - 1;
+            int first = (int)NextToLoad(cap);
+            // The usual order first; only when that material is refused, every other one in turn.
+            for (int i = 0; i < kinds && sink != null && links[0]; i++)
+            {
+                int m = 1 + (first - 1 + i) % kinds;
+                long offer = Math.Min(Hopper.AmountOf((MaterialId)m), cap);
+                if (offer <= 0) continue;
+                taken = Math.Max(0, sink.Accept(Hopper, (MaterialId)m, offer));
+                if (taken == 0) continue;
+                lastLoaded = m;
+                waited[m] = 0;
+                Blocked = taken < offer;
+                if (taken == cap) MarkLimited(0);
+                break;
+            }
+            if (taken == 0) Blocked = true;
+            Delivered += taken;
+            if (taken > 0 || Blocked != before) Revision++;
+            return taken;
+        }
+
+        /// <summary>
         /// Material the hopper loads next (#288, E12): the waiting materials take turns, those that fill a whole packet first,
         /// so a thin stream does not waste the beam; after <see cref="PatientLoads"/> loads a small rest goes anyway.
         /// </summary>
@@ -484,7 +545,7 @@ namespace PlanetHarvest.Logistics
         {
             node = -1;
             int masts = Segments;
-            if (masts == 0) return BeamBottleneck.None;
+            if (masts == 0 && !Direct) return BeamBottleneck.None;
             for (int k = 0; k <= masts; k++)
                 if (!links[k]) { node = k; return BeamBottleneck.Interrupted; }
             if (Blocked) { node = masts; return BeamBottleneck.Target; }

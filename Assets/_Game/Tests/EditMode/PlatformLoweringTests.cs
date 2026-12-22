@@ -76,7 +76,7 @@ namespace PlanetHarvest.Tests
                 Vector3 centre = (Vector3)cell + Vector3.one * .5f - origin;
                 Assert.LessOrEqual(new Vector2(centre.x, centre.z).magnitude, 3 + 1e-3f);
             }
-            // Remove and deliver: every removed cell is in orbit, none twice; a second sweep finds nothing.
+            // Remove and deliver: every removed cell is booked at the cannon, none twice; a second sweep finds nothing.
             var freight = new EarthFreight(TestFreight.Act1());
             var booked = new long[HarvestInventory.MaterialSlots];
             foreach (var cell in cells)
@@ -85,12 +85,12 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue((bool)remove.Invoke(data, args));
                 booked[(int)(MaterialId)args[1]] += HarvestInventory.CubicMetre;
             }
-            long deliveredBefore = freight.TotalDelivered;
+            long bookedBefore = TestFreight.Booked(freight);
             for (int m = 1; m < booked.Length; m++)
                 if (booked[m] > 0 && freight.Program.Contains((MaterialId)m)) freight.DeliverDirect((MaterialId)m, booked[m]);
             long total = 0;
             for (int m = 1; m < booked.Length; m++) total += booked[m];
-            Assert.AreEqual(total, freight.TotalDelivered - deliveredBefore, "Every swept cell reached the orbit");
+            Assert.AreEqual(total, TestFreight.Booked(freight) - bookedBefore, "Every swept cell reached the cannon");
             Assert.AreEqual(data.InitialCount - cells.Count, data.SolidCount);
             PlatformLowering.SweptAnchorCells(platformToPlanet, 3, .4f + .5f, .4f - 6, cell => data.IsSolid(cell), cells);
             Assert.IsEmpty(cells);
@@ -134,30 +134,34 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void DirectDeliveryCountsForContractsAndCreditsLikeACabin()
+        public void DirectDeliveryFillsTheStageAndPaysWhatItDoesNotNeed()
         {
+            const long unit = HarvestInventory.CubicMetre;
             var freight = new EarthFreight(TestFreight.Act1());
-            long credits = freight.Credits;
-            freight.DeliverDirect(MaterialId.Stone, 4 * HarvestInventory.CubicMetre);
-            Assert.AreEqual(4 * HarvestInventory.CubicMetre, freight.Delivered(MaterialId.Stone));
-            Assert.Greater(freight.Credits, credits);
+            Assert.AreEqual(0, freight.DeliverDirect(MaterialId.Stone, 4 * unit));
+            Assert.AreEqual(4 * unit, freight.StageLoad(MaterialId.Stone));
+            Assert.AreEqual(0, freight.Credits, "stage material pays with the shot");
+            Assert.AreEqual(10, freight.ValueOf(MaterialId.Stone), "but the platform's own volume does pay then");
+            Assert.AreEqual(11, freight.DeliverDirect(MaterialId.IronOre, unit));
+            Assert.AreEqual(unit, freight.Delivered(MaterialId.IronOre));
+            Assert.AreEqual(11, freight.Credits);
             Assert.AreEqual(0, freight.DeliverDirect(MaterialId.Stone, 0));
         }
 
         [Test]
-        public void HeldCabinWaitsAndStartsWhenReleased()
+        public void HeldLoaderWaitsAndStartsWhenReleased()
         {
-            var freight = new EarthFreight(TestFreight.Act1());
+            var freight = new EarthFreight(TestFreight.Act1()) { Hold = true };
             var pack = new HarvestInventory(20 * HarvestInventory.CubicMetre);
-            pack.TryAdd(MaterialId.Stone, 2 * HarvestInventory.CubicMetre);
+            pack.TryAdd(MaterialId.Stone, 12 * HarvestInventory.CubicMetre);
             freight.Load(pack, MaterialId.Stone);
-            freight.Hold = true;
-            freight.Ship(MaterialId.Stone);
-            Assert.AreEqual(MaterialId.None, freight.Flying, "The cabin waits while the platform sinks");
+            Assert.AreEqual(MaterialId.None, freight.Flying, "The loader waits while the platform sinks");
+            Assert.IsTrue(freight.IsQueued(MaterialId.Stone));
             freight.Hold = false;
             Assert.AreEqual(MaterialId.Stone, freight.Flying);
         }
-            [Test]
+
+        [Test]
         public void ABodyUnderTheSlabIsFoundAndGoesOntoTheDeckOutsideTheTowerFoot()
         {
             const float slab = -1, deck = 0, foot = 2.5f, radius = 12;

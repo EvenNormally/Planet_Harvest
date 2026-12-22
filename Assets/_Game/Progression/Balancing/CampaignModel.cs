@@ -15,9 +15,7 @@ namespace PlanetHarvest.Progression.Balancing
         Travel,
         /// <summary>The backpack uplink: the tool cuts faster than the uplink sends (the player stands or commutes).</summary>
         Uplink,
-        /// <summary>The elevator cabin of the act (stone containers back to back).</summary>
-        Cabin,
-        /// <summary>Beam chains and large machines carry most of the volume (below the cabin).</summary>
+        /// <summary>Beam chains and large machines carry most of the volume.</summary>
         Machines,
         /// <summary>Devices that send their mass straight to orbit (singularity, leviathan).</summary>
         Direct,
@@ -102,8 +100,6 @@ namespace PlanetHarvest.Progression.Balancing
         public int Chains;
         /// <summary>Large machines in operation (m³/min, all together).</summary>
         public double MachineCubicMetresPerMinute;
-        /// <summary>What the elevator ships per minute in this act (all materials together, m³/min).</summary>
-        public double CabinCubicMetresPerMinute;
         /// <summary>Searching, uncovering deposits, caves and reservoirs at the reference radius (minutes, solo).</summary>
         public double ExploreMinutes;
         /// <summary>Building and moving chains, ports and machines (minutes, solo).</summary>
@@ -111,8 +107,8 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Average credits per shipped m³ (volume credits plus bonuses, spread over the act's volume).</summary>
         public double CreditsPerCubicMetre;
         /// <summary>
-        /// Devices that send their mass straight to orbit (singularity, leviathan, m³/min, all together): not limited by
-        /// the cabin, only by the terrain budget (ENTSCHEIDUNGEN.md #124).
+        /// Devices that send their mass straight to orbit (singularity, leviathan, m³/min, all together): limited only by
+        /// the terrain budget (ENTSCHEIDUNGEN.md #124).
         /// </summary>
         public double DirectCubicMetresPerMinute;
         /// <summary>Equipment that sets the pace of the act (for the table).</summary>
@@ -132,11 +128,11 @@ namespace PlanetHarvest.Progression.Balancing
     {
         public readonly string Name;
         public readonly double CubicMetres, Throughput, HaulMinutes, ManualMinutes, OtherMinutes, Minutes, Credits;
-        /// <summary>What one player delivers to the elevator per minute (backpack and uplink, before the cabin).</summary>
+        /// <summary>What one player delivers to the orbital cannon per minute (backpack and uplink).</summary>
         public readonly double PlayerRate;
         /// <summary>What limits the act's throughput.</summary>
         public readonly Bottleneck Limit;
-        /// <summary>Chains and machines together before the cabin (m³/min).</summary>
+        /// <summary>Chains and machines together (m³/min).</summary>
         public readonly double Automated;
         /// <summary>
         /// What the act's chains can carry at their tier (m³/min); NaN in the old rule (machines beside the chains), see
@@ -175,7 +171,8 @@ namespace PlanetHarvest.Progression.Balancing
         public int Players;
         public readonly List<ActEstimate> Acts = new List<ActEstimate>();
         /// <summary>
-        /// Active minutes until the first purchase (hand drill stage 1 after the first container) and until the first locked
+        /// Active minutes until the first purchase (hand drill stage 1, see
+        /// <see cref="ProgressionBalance.FirstPurchase(FreightProgram, long, out double, out long, out bool)"/>) and until the first locked
         /// layer; NaN without a contract program. Wall-clock minutes until the first larger machine.
         /// </summary>
         public double FirstUpgradeMinutes = double.NaN, FirstLockedLayerMinutes = double.NaN, FirstMachineMinutes;
@@ -206,13 +203,11 @@ namespace PlanetHarvest.Progression.Balancing
         public readonly string Name, Equipment;
         public readonly double BackpackCubicMetres, MiningCubicMetresPerMinute, TripMetres, MoveSpeed;
         public readonly int UplinkLevel;
-        /// <summary>Completed contracts: picks the logistics tier and so the cabin.</summary>
-        public readonly int CompletedContracts;
         /// <summary>Large machines that work alongside the crew (not multiplied by the players), m³/min.</summary>
         public readonly double MachineCubicMetresPerMinute;
 
         public ThroughputExample(string name, string equipment, double backpack, double miningPerMinute, double tripMetres,
-            double moveSpeed, int uplinkLevel, int completedContracts, double machinesPerMinute = 0)
+            double moveSpeed, int uplinkLevel, double machinesPerMinute = 0)
         {
             Name = name;
             Equipment = equipment;
@@ -221,7 +216,6 @@ namespace PlanetHarvest.Progression.Balancing
             TripMetres = tripMetres;
             MoveSpeed = moveSpeed;
             UplinkLevel = uplinkLevel;
-            CompletedContracts = completedContracts;
             MachineCubicMetresPerMinute = machinesPerMinute;
         }
 
@@ -232,13 +226,12 @@ namespace PlanetHarvest.Progression.Balancing
     public readonly struct ExampleResult
     {
         public readonly double Solo, SoloWithoutUplink, SoloStanding, FillSeconds, FillSecondsWithUplink;
-        public readonly double CrewHands, CrewTotal, CrewDelivered, Cabin;
+        public readonly double CrewHands, CrewTotal;
         public readonly Bottleneck SoloLimit, CrewLimit;
         public readonly int Crew;
 
         public ExampleResult(double solo, double soloWithoutUplink, double soloStanding, double fillSeconds,
-            double fillSecondsWithUplink, int crew, double crewHands, double crewTotal, double crewDelivered, double cabin,
-            Bottleneck soloLimit, Bottleneck crewLimit)
+            double fillSecondsWithUplink, int crew, double crewHands, double crewTotal, Bottleneck soloLimit, Bottleneck crewLimit)
         {
             Solo = solo;
             SoloWithoutUplink = soloWithoutUplink;
@@ -248,8 +241,6 @@ namespace PlanetHarvest.Progression.Balancing
             Crew = crew;
             CrewHands = crewHands;
             CrewTotal = crewTotal;
-            CrewDelivered = crewDelivered;
-            Cabin = cabin;
             SoloLimit = soloLimit;
             CrewLimit = crewLimit;
         }
@@ -258,12 +249,14 @@ namespace PlanetHarvest.Progression.Balancing
     /// <summary>
     /// Small, testable balancing model (Spieldesign §8: "Ein Tabellenmodell soll schätzen, wie viel Material vorhanden
     /// ist, wie schnell jedes Werkzeug arbeitet und wie lange die Kampagne solo und im Viererteam dauert"). An act lasts
-    /// as long as shipping its volume at min(backpacks + chains + machines, elevator) + orbit-direct devices, capped by
-    /// the engine edit budget, takes, plus searching and building.
+    /// as long as shipping its volume at backpacks + chains + machines + orbit-direct devices, capped by the engine edit
+    /// budget, takes, plus searching and building. The orbital cannon takes whatever arrives (stage container or sale on
+    /// the spot, ENTSCHEIDUNGEN.md #362 ff.), so it never limits the pace.
     /// Since the progression overhaul (plan "Gameplay, Abbau und Progression", section 4) mining is no longer assumed to
     /// be free: one player's backpack round trip is fill time (capacity / raw tool rate) + way there and back + unloading,
     /// and the backpack uplink sends a fixed rate from anywhere (standing: min(R, U); commuting: R·C / (C + (R − U)·T)).
-    /// Early on the tool limits, in the middle tool, way and uplink alternate, in acts 3–4 the cabin limits.
+    /// Early on the tool or the way limits, in acts 2–4 chains and machines (a crew in act 2: the uplink), in the endgame
+    /// the devices that send straight to orbit.
     /// "Four players" is a model figure only: the game has a host and one guest.
     /// All inputs are plain data so the model runs in EditMode tests and writes its tables to Docs/Balancing.
     /// </summary>
@@ -329,7 +322,7 @@ namespace PlanetHarvest.Progression.Balancing
         public static double PlanetVolume(double radius) => 4.0 / 3.0 * Math.PI * radius * radius * radius;
 
         /// <summary>
-        /// What one player delivers to the elevator (m³/min) with a backpack of <paramref name="backpack"/> m³, a tool of
+        /// What one player delivers to the orbital cannon (m³/min) with a backpack of <paramref name="backpack"/> m³, a tool of
         /// <paramref name="miningPerMinute"/> m³/min raw rate, a one-way distance and speed and an uplink of
         /// <paramref name="uplinkPerSecond"/> m³/s (0 = none). Without uplink: C / (C/R + T) with the way
         /// T = 2d/v + unloading. With uplink: R if the uplink keeps up, otherwise the better of standing (U) and commuting
@@ -375,7 +368,7 @@ namespace PlanetHarvest.Progression.Balancing
         public static double PlayerRate(ActPlan act, double scale, out Bottleneck limit) => DeliveryRate(act.BackpackCubicMetres,
             act.MiningCubicMetresPerMinute, act.TripMetres * scale, act.MoveSpeed, act.UplinkCubicMetresPerSecond, out limit);
 
-        /// <summary>Evaluates a worked example for one player and a crew (the cabin from the logistics tier).</summary>
+        /// <summary>Evaluates a worked example for one player and a crew.</summary>
         public static ExampleResult Evaluate(ThroughputExample example, int crew = 4)
         {
             if (crew < 1) throw new ArgumentOutOfRangeException(nameof(crew));
@@ -385,15 +378,13 @@ namespace PlanetHarvest.Progression.Balancing
             double without = DeliveryRate(example.BackpackCubicMetres, example.MiningCubicMetresPerMinute, example.TripMetres,
                 example.MoveSpeed, 0, out _);
             double standing = uplink > 0 ? Math.Min(example.MiningCubicMetresPerMinute, uplink * 60) : 0;
-            double cabin = CabinRate(LogisticsTiers.Factor(example.CompletedContracts));
-            var soloLimit = solo > cabin ? Bottleneck.Cabin : limit;
             double hands = crew * solo;
             double total = hands + example.MachineCubicMetresPerMinute;
-            var crewLimit = total > cabin ? Bottleneck.Cabin : hands >= example.MachineCubicMetresPerMinute ? limit : Bottleneck.Machines;
+            var crewLimit = hands >= example.MachineCubicMetresPerMinute ? limit : Bottleneck.Machines;
             return new ExampleResult(solo, without, standing,
                 FillSeconds(example.BackpackCubicMetres, example.MiningCubicMetresPerMinute, 0),
                 FillSeconds(example.BackpackCubicMetres, example.MiningCubicMetresPerMinute, uplink),
-                crew, hands, total, Math.Min(total, cabin), cabin, soloLimit, crewLimit);
+                crew, hands, total, limit, crewLimit);
         }
 
         /// <summary>
@@ -403,11 +394,11 @@ namespace PlanetHarvest.Progression.Balancing
         public static ThroughputExample[] PlanExamples() => new[]
         {
             new ThroughputExample("Früh (Akt 1)", "Handbohrer St. 0, Rucksack 24, zu Fuß 25 m", 24,
-                ProgressionBalance.HandDrillRate, 25, ProgressionBalance.WalkSpeed, 0, 0),
+                ProgressionBalance.HandDrillRate, 25, ProgressionBalance.WalkSpeed, 0),
             new ThroughputExample("Mittel (Akt 3)", "Saugrüssel St. 3, Rucksack 250, U3, HoverBike 170 m", 250,
-                ProgressionBalance.SuctionTrunkStage3Rate, 60 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 3, 6),
+                ProgressionBalance.SuctionTrunkStage3Rate, 60 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 3),
             new ThroughputExample("Ende (Akt 5)", "Doppelrotor St. 4, Rucksack 1 100, U5, Schaufelradbagger", 1100,
-                ProgressionBalance.TwinRotorStage4Rate, 80 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 5, 12,
+                ProgressionBalance.TwinRotorStage4Rate, 80 * CoastWorldRadius / ReferenceRadius, ProgressionBalance.HoverBikeSpeed, 5,
                 ProgressionBalance.BucketWheelCubicMetresPerMinute)
         };
 
@@ -417,8 +408,8 @@ namespace PlanetHarvest.Progression.Balancing
             if (players < 1 || players > 4) throw new ArgumentOutOfRangeException(nameof(players));
             double volume = planetCubicMetres > 0 ? planetCubicMetres : PlanetVolume(radius);
             double scale = radius / ReferenceRadius;
-            // More players carry in parallel and split searching and building, but share one elevator and machines
-            // that need tending (each extra player adds half a machine operator).
+            // More players carry in parallel and split searching and building, but share chains and machines that need
+            // tending (each extra player adds half a machine operator).
             double searchSplit = 1 + .5 * (players - 1), machineFactor = 1 + .5 * (players - 1);
             var estimate = new CampaignEstimate { Radius = radius, Players = players, PlanetCubicMetres = volume };
             double shipped = 0;
@@ -437,12 +428,10 @@ namespace PlanetHarvest.Progression.Balancing
                     ? LogisticsBalance.ChainedAutomation(act.Chains, chainTier, machines)
                     : act.Chains * ChainCubicMetresPerMinute + machines;
                 double handsAndMachines = manual + automated;
-                double viaCabin = Math.Min(handsAndMachines, act.CabinCubicMetresPerMinute);
-                double total = viaCabin + act.DirectCubicMetresPerMinute;
+                double total = handsAndMachines + act.DirectCubicMetresPerMinute;
                 double throughput = Math.Min(total, EngineCubicMetresPerMinute);
                 var limit = total > EngineCubicMetresPerMinute ? Bottleneck.Engine
-                    : act.DirectCubicMetresPerMinute > viaCabin ? Bottleneck.Direct
-                    : handsAndMachines > act.CabinCubicMetresPerMinute ? Bottleneck.Cabin
+                    : act.DirectCubicMetresPerMinute > handsAndMachines ? Bottleneck.Direct
                     : manual >= automated ? playerLimit : Bottleneck.Machines;
                 double haul = throughput > 0 ? cubicMetres / throughput : double.PositiveInfinity;
                 // Hand carrying moves its share of the volume; that time is what feels like farming.
@@ -460,13 +449,16 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Milestones of plan section 4 (Spieldesign §8: first upgrade, first larger machine and the rest).</summary>
         private void AddMilestones(CampaignEstimate estimate, double radius, double scale)
         {
-            // The first minutes are one player's own pace in act 1 (every crew member fills their own first container).
+            // The first minutes are one player's own pace in act 1 (every crew member brings the first load alone).
             double solo = PlayerRate(Acts[0], scale, out _);
             if (Program != null && solo > 0)
             {
-                if (ProgressionBalance.FirstPurchase(Program, ProgressionBalance.FirstPurchaseCredits, out double firstVolume, out long firstCredits))
+                if (ProgressionBalance.FirstPurchase(Program, ProgressionBalance.FirstPurchaseCredits, out double firstVolume,
+                    out long firstCredits, out bool byShot))
                 {
-                    estimate.FirstUpgradeMinutes = firstVolume / solo + EarthFreight.LegSeconds / 60.0 + BankTripMinutes;
+                    // A sale on the spot pays at once; only the stage's shot has to be loaded, fired and arrive.
+                    double launch = byShot ? EarthFreight.StageLaunchSeconds(Program.Contracts[0].Requirements.Count) / 60.0 : 0;
+                    estimate.FirstUpgradeMinutes = firstVolume / solo + launch + BankTripMinutes;
                     // A funnel pit with 45° walls down to the first layer bound: there the topsoil ends (plan section 4).
                     double floor1 = StrataProfile.For((float)radius).Floor1;
                     double pit = Math.PI / 3 * floor1 * floor1 * floor1;
@@ -559,7 +551,6 @@ namespace PlanetHarvest.Progression.Balancing
             Bottleneck.Mining => "Abbau",
             Bottleneck.Travel => "Weg",
             Bottleneck.Uplink => "Uplink",
-            Bottleneck.Cabin => "Kabine",
             Bottleneck.Machines => "Ketten/Maschinen",
             Bottleneck.Direct => "Orbit-direkt",
             _ => "Terrain-Budget"
@@ -628,16 +619,16 @@ namespace PlanetHarvest.Progression.Balancing
         {
             var c = German;
             var text = new StringBuilder();
-            text.AppendLine(string.Format(c, "| Beispiel | Ausrüstung | Rohabbau m³/min | Füllzeit s (ohne / mit Uplink) | solo ohne Uplink | solo stehend | solo | Engpass solo | Kabine Stein | zu {0} (Modell) | Engpass zu {0} |", crew));
-            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            text.AppendLine(string.Format(c, "| Beispiel | Ausrüstung | Rohabbau m³/min | Füllzeit s (ohne / mit Uplink) | solo ohne Uplink | solo stehend | solo | Engpass solo | zu {0} (Modell) | Engpass zu {0} |", crew));
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             foreach (var example in examples)
             {
                 var r = Evaluate(example, crew);
                 string withUplink = double.IsInfinity(r.FillSecondsWithUplink) ? "Uplink hält mit" : string.Format(c, "{0:0}", r.FillSecondsWithUplink);
-                text.AppendLine(string.Format(c, "| {0} | {1} | {2:N0} | {3:0} / {4} | {5:N0} | {6} | {7:N0} | {8} | {9:N0} | {10:N0} von {11:N0} | {12} |",
+                text.AppendLine(string.Format(c, "| {0} | {1} | {2:N0} | {3:0} / {4} | {5:N0} | {6} | {7:N0} | {8} | {9:N0} | {10} |",
                     example.Name, example.Equipment, example.MiningCubicMetresPerMinute, r.FillSeconds, example.UplinkLevel > 0 ? withUplink : "–",
                     r.SoloWithoutUplink, example.UplinkLevel > 0 ? string.Format(c, "{0:N0}", r.SoloStanding) : "–", r.Solo, Label(r.SoloLimit),
-                    r.Cabin, r.CrewDelivered, r.CrewTotal, Label(r.CrewLimit)));
+                    r.CrewTotal, Label(r.CrewLimit)));
             }
             return text.ToString();
         }
@@ -647,18 +638,12 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Solid cells of the coast world (StarterEarth, r 340 m, ENTSCHEIDUNGEN.md #96/#101/#115), 1 m³ each.</summary>
         public const double CoastWorldCubicMetres = 170.8e6;
         public const double CoastWorldRadius = 340;
-        /// <summary>Cabin round trip (2 × EarthFreight.LegSeconds): one container per trip.</summary>
-        public const double CabinTripsPerMinute = 60 / (2.0 * EarthFreight.LegSeconds);
-
-        /// <summary>Cabin throughput when stone containers (12 m³) ship back to back at a logistics factor (m³/min).</summary>
-        public static double CabinRate(int factor) => 12 * factor * CabinTripsPerMinute;
 
         /// <summary>
-        /// The coast world as it is built (ENTSCHEIDUNGEN.md #124): r 340 m, 18 contracts in six acts, cabin from the
-        /// logistics tiers. Distances and search times are authored at the reference radius like Default() and scale
-        /// with the planet (factor 2.83). Search times are shorter than in Default(): the baked world places the act-1 veins
-        /// round the base and the alien tools (resonance fork, grapple) and vehicles reach deposits from afar.
-        /// Logistics tiers: LogisticsTiers 1 / 4 / 10 / 25 / 100 / 250, alien tools and vehicles from their catalogues.
+        /// The coast world as it is built (ENTSCHEIDUNGEN.md #124): r 340 m, 18 contracts in six acts. Distances and search times
+        /// are authored at the reference radius like Default() and scale with the planet (factor 2.83). Search times are
+        /// shorter than in Default(): the baked world places the act-1 veins round the base and the alien tools (resonance
+        /// fork, grapple) and vehicles reach deposits from afar.
         /// Equipment per act (tool and raw rate, backpack, uplink, movement) follows plan sections 3.2–3.4 and 4.
         /// Act 6 is carried by the singularity launcher and the leviathan, which send their mass straight to orbit; with
         /// <paramref name="measuredLeviathan"/> act 6 uses the pace measured in QA-008 instead of the planned one.
@@ -668,27 +653,27 @@ namespace PlanetHarvest.Progression.Balancing
             var model = new CampaignModel { EngineCubicMetresPerMinute = 1.2e6, Program = program };
             model.Acts.Add(new ActPlan { Name = "1 Landung und Prüfung", Contracts = 4, ContractCubicMetres = 68, Overburden = 2,
                 Equipment = "Handbohrer, Laserpickel", BackpackCubicMetres = 24, TripMetres = 25, MoveSpeed = ProgressionBalance.WalkSpeed,
-                CabinCubicMetresPerMinute = CabinRate(1), ExploreMinutes = 20, BuildMinutes = 4, CreditsPerCubicMetre = 4 });
+                ExploreMinutes = 20, BuildMinutes = 4, CreditsPerCubicMetre = 4 });
             model.Acts.Add(new ActPlan { Name = "2 Logistik aufbauen", Contracts = 2, ContractCubicMetres = 144, Overburden = 4,
                 ClearanceShare = 5e-5, Equipment = "Saugrüssel, Schwebe-Sammler, Ketten", BackpackCubicMetres = 85,
-                TripMetres = 45, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 1, CabinCubicMetresPerMinute = CabinRate(4),
+                TripMetres = 45, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 1,
                 ExploreMinutes = 25, BuildMinutes = 15, CreditsPerCubicMetre = 1.6 });
             model.Acts.Add(new ActPlan { Name = "3 Flüssigkeiten erschließen", Contracts = 3, ContractCubicMetres = 70, Overburden = 10,
                 ClearanceShare = 5e-4, Equipment = "Saugrüssel, Phasen-Zerleger, Riesenbohrer, Schaufelradbagger", BackpackCubicMetres = 250,
                 TripMetres = 60, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 3, MachineCubicMetresPerMinute = 600,
-                CabinCubicMetresPerMinute = CabinRate(10), ExploreMinutes = 40, BuildMinutes = 25, CreditsPerCubicMetre = 2.5 });
+                ExploreMinutes = 40, BuildMinutes = 25, CreditsPerCubicMetre = 2.5 });
             model.Acts.Add(new ActPlan { Name = "4 Industrielle Expansion", Contracts = 3, ContractCubicMetres = 76, Overburden = 30,
                 ClearanceShare = 2e-3, Equipment = "Doppelrotor, Kristall-Krabbler, Nanit-Schwarm, Großroboter", BackpackCubicMetres = 650,
                 TripMetres = 70, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 5, MachineCubicMetresPerMinute = 2400,
-                CabinCubicMetresPerMinute = CabinRate(25), ExploreMinutes = 45, BuildMinutes = 40, CreditsPerCubicMetre = 1.2 });
+                ExploreMinutes = 45, BuildMinutes = 40, CreditsPerCubicMetre = 1.2 });
             model.Acts.Add(new ActPlan { Name = "5 Alien-Technik", Contracts = 3, ContractCubicMetres = 74800, Overburden = 1,
                 ClearanceShare = .03, Equipment = "Singularitäts-Werfer, Krabbler-Stufen, Schaufelradbagger", BackpackCubicMetres = 1100,
                 TripMetres = 80, MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 8, MachineCubicMetresPerMinute = 6000,
-                CabinCubicMetresPerMinute = CabinRate(100), DirectCubicMetresPerMinute = 60000,
+                DirectCubicMetresPerMinute = 60000,
                 ExploreMinutes = 35, BuildMinutes = 40, CreditsPerCubicMetre = .3 });
             model.Acts.Add(new ActPlan { Name = "6 Planetenvernichtung", Contracts = 3, ContractCubicMetres = 557000, Overburden = 0,
                 Equipment = "Leviathan, Singularitäts-Werfer", BackpackCubicMetres = 2000, TripMetres = 80,
-                MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 8, MachineCubicMetresPerMinute = 9000, CabinCubicMetresPerMinute = CabinRate(250),
+                MoveSpeed = ProgressionBalance.HoverBikeSpeed, Chains = 8, MachineCubicMetresPerMinute = 9000,
                 DirectCubicMetresPerMinute = measuredLeviathan ? MeasuredLeviathanCubicMetresPerMinute : PlannedLeviathanCubicMetresPerMinute,
                 ExploreMinutes = 20, BuildMinutes = 30, CreditsPerCubicMetre = .02 });
             ApplyHandEquipment(model);
@@ -697,31 +682,31 @@ namespace PlanetHarvest.Progression.Balancing
 
         /// <summary>
         /// The campaign plan of the large world (radius 120 m, ENTSCHEIDUNGEN.md #67): six acts with the contract
-        /// volumes of ElevatorContracts_Kampagne, tools, vehicles, chains, machines and elevator stages as designed. Kept as
-        /// the comparison model of the radius choice; it uses the same hand equipment per act as the coast world.
+        /// volumes of ElevatorContracts_Kampagne, tools, vehicles, chains and machines as designed. Kept as the
+        /// comparison model of the radius choice; it uses the same hand equipment per act as the coast world.
         /// </summary>
         public static CampaignModel Default(FreightProgram program = null)
         {
             var model = new CampaignModel { Program = program };
             model.Acts.Add(new ActPlan { Name = "1 Landung und Prüfung", Contracts = 4, ContractCubicMetres = 200, Overburden = 1,
-                BackpackCubicMetres = 24, TripMetres = 45, MoveSpeed = 4, CabinCubicMetresPerMinute = 100,
+                BackpackCubicMetres = 24, TripMetres = 45, MoveSpeed = 4,
                 ExploreMinutes = 32, BuildMinutes = 4, CreditsPerCubicMetre = 4 });
             model.Acts.Add(new ActPlan { Name = "2 Logistik aufbauen", Contracts = 4, ContractCubicMetres = 1810, Overburden = .5,
-                BackpackCubicMetres = 85, TripMetres = 70, MoveSpeed = 10.4, Chains = 1, CabinCubicMetresPerMinute = 400,
+                BackpackCubicMetres = 85, TripMetres = 70, MoveSpeed = 10.4, Chains = 1,
                 ExploreMinutes = 55, BuildMinutes = 15, CreditsPerCubicMetre = 1.6 });
             model.Acts.Add(new ActPlan { Name = "3 Flüssigkeiten erschließen", Contracts = 4, ContractCubicMetres = 1370, Overburden = 1.5,
-                BackpackCubicMetres = 250, TripMetres = 90, MoveSpeed = 10.4, Chains = 3, CabinCubicMetresPerMinute = 600,
+                BackpackCubicMetres = 250, TripMetres = 90, MoveSpeed = 10.4, Chains = 3,
                 ExploreMinutes = 95, BuildMinutes = 25, CreditsPerCubicMetre = 2.5 });
             model.Acts.Add(new ActPlan { Name = "4 Industrielle Expansion", Contracts = 4, ContractCubicMetres = 4150, Overburden = 3,
                 BackpackCubicMetres = 650, TripMetres = 110, MoveSpeed = 10.4, Chains = 5, MachineCubicMetresPerMinute = 1500,
-                CabinCubicMetresPerMinute = 2500, ExploreMinutes = 110, BuildMinutes = 40, CreditsPerCubicMetre = 1.2 });
+                ExploreMinutes = 110, BuildMinutes = 40, CreditsPerCubicMetre = 1.2 });
             model.Acts.Add(new ActPlan { Name = "5 Planetarer Rückbau", Contracts = 4, ContractCubicMetres = 380000, Overburden = 0,
                 ClearanceShare = .25, BackpackCubicMetres = 1100, TripMetres = 120, MoveSpeed = 10.4, Chains = 8,
-                MachineCubicMetresPerMinute = 9000, CabinCubicMetresPerMinute = 12000, ExploreMinutes = 70, BuildMinutes = 60,
+                MachineCubicMetresPerMinute = 9000, ExploreMinutes = 70, BuildMinutes = 60,
                 CreditsPerCubicMetre = .05 });
             model.Acts.Add(new ActPlan { Name = "6 Der letzte Brocken", Contracts = 4, ContractCubicMetres = 600000, Overburden = 0,
                 BackpackCubicMetres = 2000, TripMetres = 120, MoveSpeed = 10.4, Chains = 8, MachineCubicMetresPerMinute = 16000,
-                CabinCubicMetresPerMinute = 20000, ExploreMinutes = 45, BuildMinutes = 40, CreditsPerCubicMetre = .02 });
+                ExploreMinutes = 45, BuildMinutes = 40, CreditsPerCubicMetre = .02 });
             ApplyHandEquipment(model);
             return model;
         }

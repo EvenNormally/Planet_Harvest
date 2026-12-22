@@ -41,7 +41,7 @@ namespace PlanetHarvest.Tests
             {
                 Vector3 probe = middle + across * shift;
                 if (!Physics.Raycast(probe + up * 12, -up, out var hit, 30, GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)) continue;
-                if (beams.TryBuild(hit.point, miner.Elevator.Freight, out reason, 0, hit.normal)) return;
+                if (beams.TryBuild(hit.point, miner.Elevator.Freight, out reason, 0, hit.normal, part: BeamPart.Mast)) return;
             }
             Assert.Fail("no place for the branch mast: " + reason);
         }
@@ -84,11 +84,11 @@ namespace PlanetHarvest.Tests
             Fill(trunk.Chain.Hopper);
             yield return new WaitForSeconds(1.5f);
 
-            // The hopper and the last mast before the port are refused, with a reason and without a booking.
+            // The first node and the last mast before the port are refused, with a reason and without a booking.
             long credits = freight.Credits;
             int standing = beams.Junctions.Count;
             Assert.IsFalse(beams.TryBranch(trunk, 0, freight, out string reason));
-            Assert.AreEqual(Localization.Text("beam.junctionHopper"), reason);
+            Assert.AreEqual(Localization.Text(trunk.IsFunnel(0) ? "beam.junctionHopper" : "beam.junctionFirst"), reason);
             Assert.IsFalse(beams.TryBranch(trunk, masts, freight, out reason));
             Assert.AreEqual(credits, freight.Credits);
 
@@ -98,6 +98,7 @@ namespace PlanetHarvest.Tests
             Vector3 orb = beams.Orb(trunk, 2), up2 = (orb - miner.Planet.transform.position).normalized;
             Vector3 eye = orb + Vector3.Cross(up2, (third - second).normalized).normalized * 3;
             view.SetPositionAndRotation(eye, Quaternion.LookRotation(orb - eye, up2));
+            // Planner: the beam tool without an open chain, aimed at a standing mast, offers a branch there.
             miner.Planner.Toggle(BuildChoice.Beam);
             miner.Planner.Refresh();
             Assert.IsTrue(miner.Planner.HasTarget && miner.Planner.Preview.Valid, miner.Planner.Status);

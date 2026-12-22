@@ -10,9 +10,10 @@ using UnityEngine.UI;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// The HUD stays small (ENTSCHEIDUNGEN.md #329): at rest its plates cover at most 9 % of a 16:9 screen, with the next
-    /// step and the aim card at most 14 %, at 100 % UI scale. Measured as the union of everything opaque the HUD draws
-    /// (plates, tiles, key caps; not the glyphs of the texts), so stacking plates does not cheat the number.
+    /// The HUD stays small (ENTSCHEIDUNGEN.md #329): at rest (with the look line) its plates cover at most 9 % of a 16:9
+    /// screen, with the next step and the aim card at most 14 %, at 100 % UI scale. Measured as the union of everything
+    /// opaque the HUD draws (plates, tiles, key caps; not the glyphs of the texts), so stacking plates does not cheat the
+    /// number. See-through plates (alpha below .35: empty hotbar frames, the quiet look line) do not count.
     /// </summary>
     public class HudCoveragePlayTests
     {
@@ -32,6 +33,8 @@ namespace PlanetHarvest.Tests
             var scaler = root.GetComponent<CanvasScaler>();
             try
             {
+                // The HUD stops following the game, so the parts shown here stay while they fade in.
+                hud.enabled = false;
                 scaler.enabled = false;
                 canvas.renderMode = RenderMode.WorldSpace;
                 root.position = new Vector3(0, -5000, 0);
@@ -40,21 +43,27 @@ namespace PlanetHarvest.Tests
                 {
                     // 100 % UI scale: the layout is always 720 high, a bigger screen only draws it sharper.
                     root.sizeDelta = new Vector2(size.x * 720 / size.y, 720);
-                    yield return null;
-                    yield return null;
-                    Canvas.ForceUpdateCanvases();
-
+                    // At rest the look line stands there: the player nearly always looks at some ground.
                     hud.TipCard.gameObject.SetActive(false);
                     hud.Aim.Hide();
+                    hud.Look.Show(MaterialId.Stone, MaterialId.Stone.Name(), Localization.Format("guide.hardness", 1), null);
+                    yield return new WaitForSecondsRealtime(UiMotion.FadeSeconds * 2);
+                    yield return null;
+                    Assert.AreEqual(1, hud.Look.GetComponent<CanvasGroup>().alpha, .001f, "The look line is measured in full.");
                     Canvas.ForceUpdateCanvases();
                     float rest = Covered(root, hud.HudRoot);
                     Assert.Greater(rest, .01f, "The HUD is there.");
                     Assert.LessOrEqual(rest, RestLimit, $"HUD at rest at {size.x}×{size.y}: {rest:P1}");
 
+                    // The aim card takes the place of the look line.
+                    hud.Look.Hide();
                     hud.TipCard.gameObject.SetActive(true);
                     hud.ShowTip(Localization.Text("tip.beam"));
                     hud.Aim.Show("Pufferlager", Localization.Format("device.level", 2, 3), Localization.Text("guide.spot.terminalInfo"), UiKit.Mint, false,
                         .6f, "E", Localization.Text("guide.open"), true);
+                    yield return new WaitForSecondsRealtime(UiMotion.FadeSeconds * 2);
+                    yield return null;
+                    Assert.IsFalse(hud.Look.gameObject.activeSelf, "The look line has faded out.");
                     Canvas.ForceUpdateCanvases();
                     float busy = Covered(root, hud.HudRoot);
                     Assert.Greater(busy, rest, "Tip and aim card add to the area.");
@@ -66,6 +75,7 @@ namespace PlanetHarvest.Tests
             {
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 scaler.enabled = true;
+                hud.enabled = true;
             }
         }
 

@@ -230,7 +230,7 @@ namespace PlanetHarvest.Mining
             var status = Beams.Status(line);
             var facts = new ChainFacts
             {
-                Masts = line.MastCount, Sources = line.FeederList.Count, HasTarget = line.HasTarget, Connected = status.Connected,
+                Masts = line.Masts, Sources = line.FeederList.Count, HasTarget = line.HasTarget, Connected = status.Connected,
                 TargetFull = status.Bottleneck == BeamBottleneck.Target, Replica = Beams.Replica || Crew.IsGuest,
                 Broken = status.Bottleneck == BeamBottleneck.Interrupted, BreakDistance = status.BreakDistance, BreakRange = status.BreakRange,
                 Rate = status.CubicMetresPerMinute, Hopper = line.Chain.Hopper.Amount / unit, HopperCapacity = line.Chain.Hopper.Capacity / unit
@@ -359,7 +359,7 @@ namespace PlanetHarvest.Mining
         {
             if (line == null) return false;
             CloseMenu();
-            return StartLinking() && ChooseLinkLine(line, sources || line.MastCount == 0 ? 0 : line.MastCount);
+            return StartLinking() && ChooseLinkLine(line, sources ? 0 : line.MastCount, sources);
         }
     }
 }

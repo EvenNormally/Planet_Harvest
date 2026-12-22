@@ -17,20 +17,7 @@ namespace PlanetHarvest.Tests
         private static IEnumerator Prepare(EarthMining mining, int contracts, long credits)
         {
             var freight = mining.Elevator.Freight;
-            var program = freight.Program;
-            for (int c = 0; c < contracts; c++)
-                foreach (var need in program.Contracts[c].Requirements)
-                {
-                    long missing = need.Volume - freight.Contracts.Progress(need.Material);
-                    if (missing <= 0) continue;
-                    EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, need.Material, missing / HarvestInventory.CubicMetre);
-                    while (mining.Inventory.AmountOf(need.Material) > 0)
-                    {
-                        freight.Load(mining.Inventory, need.Material);
-                        freight.Ship(need.Material);
-                        freight.Advance(EarthFreight.LegSeconds * 2);
-                    }
-                }
+            DrillRobotPlayTests.FulfilContracts(mining, contracts);
             var state = freight.Capture();
             state.credits = credits;
             freight.Restore(state);

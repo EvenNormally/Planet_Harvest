@@ -209,7 +209,7 @@ namespace PlanetHarvest.Progression.Balancing
 
         /// <summary>
         /// Credits the first <paramref name="completed"/> contracts pay for sure: volume credits of their minimum deliveries
-        /// (per material on the cumulative volume, like the cabin pays) plus their bonuses. Spoil is not counted.
+        /// (per material on the cumulative volume, as the shot of each stage pays it) plus their bonuses. Spoil is not counted.
         /// </summary>
         public static long ContractFloor(FreightProgram program, int completed)
         {
@@ -229,37 +229,48 @@ namespace PlanetHarvest.Progression.Balancing
         }
 
         /// <summary>
-        /// Volume the first deliveries need before the wallet holds <paramref name="price"/>: the first contract's
-        /// requirements in their order, one act-1 container load per cabin trip. False if the first contract alone never
-        /// pays the price.
+        /// Smallest volume (whole m³, as the terrain is cut) after which the wallet holds <paramref name="price"/> in the
+        /// first stage. Stage material pays only when the stage's shot arrives, so there are two ways:
+        /// the shot (every requirement of the first contract, volume credits and bonus, <paramref name="byShot"/> true; the
+        /// loader and the flight take <see cref="EarthFreight.StageLaunchSeconds"/> on top), or the surplus of one stage
+        /// material: its container is filled first and pays nothing yet, every m³ beyond it is sold on the spot.
+        /// The smaller volume wins, the sale on a tie because it does not wait for the shot. Shipped program and hand drill
+        /// stage 1 (15 Cr): the surplus of stone, 12 m³ into the container + 6 m³ sold = 18 m³ for exactly 15 Cr; the shot
+        /// needs 20 m³ soil + 12 m³ stone = 32 m³ and pays 60 Cr. Materials the stage does not ask for (sold from the first
+        /// m³, but veins have to be found) are left out. <paramref name="credits"/> is what the chosen way pays. False if
+        /// neither way ever pays the price.
         /// </summary>
-        public static bool FirstPurchase(FreightProgram program, long price, out double cubicMetres, out long credits)
+        public static bool FirstPurchase(FreightProgram program, long price, out double cubicMetres, out long credits, out bool byShot)
         {
             if (program == null) throw new ArgumentNullException(nameof(program));
             cubicMetres = 0;
             credits = 0;
+            byShot = false;
             if (price <= 0) return true;
             if (program.Contracts.Count == 0) return false;
-            var delivered = new long[HarvestInventory.MaterialSlots];
-            var contract = program.Contracts[0];
-            var requirements = contract.Requirements;
+            var requirements = program.Contracts[0].Requirements;
+            long best = long.MaxValue, stage = 0;
             for (int i = 0; i < requirements.Count; i++)
             {
+                stage += requirements[i].Volume;
                 var spec = program.Material(requirements[i].Material);
-                long load = LogisticsTiers.Capacity(spec, 0);
-                long rest = requirements[i].Volume;
-                while (rest > 0)
-                {
-                    long trip = Math.Min(load, rest);
-                    delivered[(int)spec.Id] += trip;
-                    rest -= trip;
-                    cubicMetres += trip / (double)HarvestInventory.CubicMetre;
-                    bool complete = i == requirements.Count - 1 && rest == 0;
-                    credits = VolumeCredits(program, delivered) + (complete ? contract.BonusCredits : 0);
-                    if (credits >= price) return true;
-                }
+                if (spec.CreditsFor(HarvestInventory.CubicMetre * 1000) <= 0) continue;
+                long sold = HarvestInventory.CubicMetre;
+                while (spec.CreditsFor(sold) < price) sold += HarvestInventory.CubicMetre;
+                if (requirements[i].Volume + sold >= best) continue;
+                best = requirements[i].Volume + sold;
+                credits = spec.CreditsFor(sold);
             }
-            return false;
+            long shot = ContractFloor(program, 1);
+            if (shot >= price && stage < best)
+            {
+                best = stage;
+                credits = shot;
+                byShot = true;
+            }
+            if (best == long.MaxValue) return false;
+            cubicMetres = best / (double)HarvestInventory.CubicMetre;
+            return true;
         }
 
         private static long VolumeCredits(FreightProgram program, long[] delivered)

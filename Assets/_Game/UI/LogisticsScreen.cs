@@ -1,150 +1,206 @@
 using System.Globalization;
-using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Station;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Logistics overview (FieldMenu.Logistics, ENTSCHEIDUNGEN.md #301, plan 7.2): the networks with their worst state,
-    /// delivery and problems; the chains of the chosen network with measured and possible rate; the problem list; and the
-    /// totals (mined, transported, into orbit, in transit, store filling). Every state carries its symbol, so it reads
-    /// without the colour. A chain or problem row opens the one device window (#246). Opened by Tab in the logistics mode,
-    /// from the inventory and from the shipping terminal; Esc/B/Tab close it. A network row shows the load of its busiest
-    /// chain as a column, a chain row its share of the possible rate as a bar, the totals stand in five cells with symbols.
-    /// Rows are a fixed pool; texts are rebuilt only when the statistic, the choice or the language changed.
+    /// World map (FieldMenu.Logistics, successor of the logistics overview #301): a snapshot of the whole planet as a globe
+    /// that turns with a drag or the right stick and zooms with the wheel or the triggers. Every beam line runs over it in
+    /// its state colour and with its flow (<see cref="WorldMapLines"/>), every building, robot, vehicle and crew member has
+    /// a marker (<see cref="WorldMapMarkers"/>); pointing at one shows its card, a click opens the device window. The
+    /// column beside it holds the totals, the material path, the legend and the problems; a click on a problem turns the
+    /// globe there. Opened by Tab in the logistics mode, from the inventory, the shipping terminal and a device window
+    /// (<see cref="EarthMining.MapFocus"/>); Esc/B/Tab close it. Texts are rebuilt only when the statistic, the choice or
+    /// the language changed.
     /// </summary>
     public sealed class LogisticsScreen : MonoBehaviour
     {
         public const string ObjectName = "Logistikübersicht";
-        /// <summary>Button names (test contract): <c>LogistikNetz:i</c>, <c>LogistikKette:i</c>, <c>LogistikProblem:i</c>, <c>Logistik:Welt</c>.</summary>
-        public const string NetworkPrefix = "LogistikNetz:", ChainPrefix = "LogistikKette:", ProblemPrefix = "LogistikProblem:", WorldButton = "Logistik:Welt",
-            MapButton = "Logistik:Karte", FilterButton = "Logistik:Material", MarkButton = "Logistik:Markieren";
+        /// <summary>Button names (test contract); problems: <c>LogistikProblem:i</c>, markers: <see cref="WorldMapMarkers.Prefix"/>.</summary>
+        public const string ProblemPrefix = "LogistikProblem:", WorldButton = "Logistik:Welt", FilterButton = "Logistik:Material",
+            HomeButton = "Weltkarte:ZuMir", RefreshButton = "Weltkarte:Neu";
         public const int Rows = 7;
         public const float Width = 1220, Height = 660;
-        private const float BodyY = 84, PanelHeight = 468, RowHeight = 46, RowGap = 6, ListY = 52;
-        private const float NetX = 20, NetW = 340, ChainX = 372, ChainW = 500, ProblemX = 884, ProblemW = 316;
+        /// <summary>The globe's panel, and the column beside it.</summary>
+        private const float GlobeX = 20, GlobeY = 70, GlobeW = 884, GlobeH = 550, SideX = 916, SideW = 284;
+        private const float TotalsH = 130, FilterY = GlobeY + TotalsH + 8, FilterH = 36, LegendY = FilterY + FilterH + 8, LegendH = 130,
+            ProblemsY = LegendY + LegendH + 8, ProblemsH = GlobeY + GlobeH - ProblemsY;
+        private const float RowHeight = 24, RowStep = 25;
+        /// <summary>Layout pixels a press may move and still be a click; reach of a beam line around the pointer.</summary>
+        private const float ClickSlack = 5, LineReach = 6;
+        /// <summary>Zoom per notch of the wheel and per second of a trigger; pixels per second of the right stick.</summary>
+        private const float WheelZoom = .075f, TriggerZoom = .7f, StickPixels = 420;
+        private const int Totals = 3, States = (int)LineState.Off + 1;
 
         private sealed class Row
         {
             public Button Button;
             public Image Symbol;
             public TextMeshProUGUI Label, State;
-            /// <summary>Share of the possible rate: a column (network) or a segment bar (chain); null in the problem list.</summary>
-            public Glide Gauge;
-            public int Value;
-            /// <summary>Narrow panel: the value goes under the name instead of beside it.</summary>
-            public bool TwoLines;
         }
 
         private EarthMining mining;
-        private RectTransform veil, card;
-        private readonly Row[] networkRows = new Row[Rows], chainRows = new Row[Rows], problemRows = new Row[Rows];
-        private readonly int[] order = new int[256];
-        private TextMeshProUGUI title, subtitle, networkHeading, chainHeading, problemHeading, networkMore, chainMore, problemMore, footer, empty;
-        private Button worldButton, mapButton, filterButton, markButton;
-        private TextMeshProUGUI worldLabel, mapLabel, filterLabel, markLabel;
-        private const int TotalCells = 5, StoreCell = 4;
-        private readonly TextMeshProUGUI[] totalNames = new TextMeshProUGUI[TotalCells], totalValues = new TextMeshProUGUI[TotalCells];
-        private Glide storeRing;
+        private Canvas canvas;
+        private RectTransform veil, card, globe;
+        private WorldMapView view;
+        private WorldMapLines lines;
+        private WorldMapMarkers markers;
+        private WorldMapCard info;
+        private readonly Row[] problemRows = new Row[Rows];
+        private readonly TextMeshProUGUI[] totalNames = new TextMeshProUGUI[Totals], totalValues = new TextMeshProUGUI[Totals], legend = new TextMeshProUGUI[States];
+        private readonly Glide[] totalBars = new Glide[Totals];
+        private TextMeshProUGUI title, legendHeading, problemHeading, problemMore, footer, empty;
+        private Button worldButton, filterButton, homeButton, refreshButton;
+        private TextMeshProUGUI worldLabel, filterLabel, homeLabel, refreshLabel;
         private Image problemLamp;
-        private LogisticsMap map;
-        private bool open, showMap;
+        private bool open, held, dragged, stickHeld;
         private MaterialId filter = MaterialId.None;
-        private int shownSignature = int.MinValue, chosenNetwork = -1;
+        private int shownSignature = int.MinValue, seenFocus, chosenLine;
+        /// <summary>Device the globe last turned to: its card stays while nothing else is pointed at.</summary>
+        private DeviceTarget chosen;
+        private Vector2 pressedAt, lastPointer;
+        private GameObject steadyFocus;
 
-        /// <summary>Rows shown now (tests).</summary>
-        public int NetworkCount { get; private set; }
-        public int ChainCount { get; private set; }
         public int ProblemCount { get; private set; }
-        /// <summary>Id of the chosen network (its smallest chain id), -1 = none.</summary>
-        public int ChosenNetwork => chosenNetwork;
-        /// <summary>The chain panel shows the map instead of the list (#304).</summary>
-        public bool ShowsMap => showMap;
-        public LogisticsMap Map => map;
         /// <summary>Material whose path is shown, None = all.</summary>
         public MaterialId Filter => filter;
+        /// <summary>Parts of the map (tests, other screens).</summary>
+        public WorldMapView View => view;
+        public WorldMapLines Lines => lines;
+        public WorldMapMarkers Markers => markers;
+        public WorldMapCard Info => info;
 
         public void Initialize(EarthMining owner, RectTransform screen)
         {
             mining = owner;
+            canvas = screen.GetComponentInParent<Canvas>();
             veil = ScreenKit.Veil(screen, ObjectName, out card, new Vector2(Width, Height));
             var background = card.gameObject.AddComponent<Image>();
             background.color = UiKit.Deep;
             background.raycastTarget = true;
             UiKit.Round(background, 30);
-            var logo = UiKit.Box(card, 26, 16, 48, 48, Color.white);
+            var logo = UiKit.Box(card, 26, 11, 48, 48, Color.white);
             logo.name = "Logo";
             logo.sprite = IconKit.Get(Icon.ActFlow, UiKit.Orange);
-            title = UiKit.Label(card, UiKit.Font, 86, 12, 240, 38, 30, UiKit.Paper, TextRole.Title, true);
+            title = UiKit.Label(card, UiKit.Font, 86, 15, 330, 40, 30, UiKit.Paper, TextRole.Title, true);
             title.name = "Titel";
-            subtitle = UiKit.Label(card, UiKit.Font, 88, 51, 240, 18, 12, UiKit.Muted, TextRole.Caption, true);
-            subtitle.name = "Untertitel";
-            (worldButton, worldLabel) = ScreenKit.Pill(card, Width - 300, 20, 280, 40, 15, ToggleWorld);
+            (homeButton, homeLabel) = ScreenKit.Pill(card, 486, 16, 120, 38, 15, GoHome);
+            homeButton.name = HomeButton;
+            (refreshButton, refreshLabel) = ScreenKit.Pill(card, 616, 16, 160, 38, 15, TakeSnapshot);
+            refreshButton.name = RefreshButton;
+            (worldButton, worldLabel) = ScreenKit.Pill(card, Width - 20 - 284, 16, 284, 38, 15, ToggleWorld);
             worldButton.name = WorldButton;
-            (filterButton, filterLabel) = ScreenKit.Pill(card, 340, 20, 260, 40, 15, NextFilter);
-            filterButton.name = FilterButton;
-            (markButton, markLabel) = ScreenKit.Pill(card, 612, 20, 296, 40, 15, Mark);
-            markButton.name = MarkButton;
-
-            networkHeading = Panel("Netze", NetX, NetW, networkRows, ChooseNetwork, RowGauge.Column, out networkMore, out _);
-            chainHeading = Panel("Ketten", ChainX, ChainW, chainRows, OpenChain, RowGauge.Bar, out chainMore, out var chainPanel);
-            problemHeading = Panel("Probleme", ProblemX, ProblemW, problemRows, OpenProblem, RowGauge.None, out problemMore, out var problemPanel);
-            problemLamp = UiGauges.Lamp(problemPanel, "Problemlampe", ProblemW - 34, 21, 14);
-            problemHeading.rectTransform.sizeDelta = new Vector2(ProblemW - 32 - 24, problemHeading.rectTransform.sizeDelta.y);
-            empty = UiKit.Label(chainPanel, UiKit.Font, 20, ListY + 8, ChainW - 40, 60, 16, UiKit.Muted, TextRole.Body, false,
-                TextAlignmentOptions.TopLeft);
-            empty.name = "Leer";
-            (mapButton, mapLabel) = ScreenKit.Pill(chainPanel, ChainW - 150, 10, 134, 32, 14, ToggleMap);
-            mapButton.name = MapButton;
-            chainHeading.rectTransform.sizeDelta = new Vector2(ChainW - 32 - 150, chainHeading.rectTransform.sizeDelta.y);
-            map = new LogisticsMap(chainPanel, 12, ListY, ChainW - 24, PanelHeight - ListY - 36);
-            empty.textWrappingMode = TextWrappingModes.Normal;
+            BuildGlobe();
             BuildTotals();
-            footer = ScreenKit.KeyHint(card, 28, Height - 40, Width - 56, TextAlignmentOptions.Center);
+            (filterButton, filterLabel) = ScreenKit.Pill(card, SideX, FilterY, SideW, FilterH, 14, NextFilter);
+            filterButton.name = FilterButton;
+            BuildLegend();
+            BuildProblems();
+            footer = ScreenKit.KeyHint(card, 28, Height - 36, Width - 56, TextAlignmentOptions.Center);
             footer.name = "Fußzeile";
         }
 
-        /// <summary>The totals under the panels: symbol, name and value per cell; the stores as a ring.</summary>
+        // ------------------------------------------------------------------ building
+
+        private void BuildGlobe()
+        {
+            var panel = ScreenKit.Panel(card, "Globus", GlobeX, GlobeY, GlobeW, GlobeH);
+            // Inset, so the square picture stays inside the cut corners.
+            const float inset = 6;
+            var picture = (RectTransform)new GameObject("Weltbild", typeof(RectTransform)).transform;
+            picture.SetParent(panel.rectTransform, false);
+            picture.anchorMin = picture.anchorMax = picture.pivot = Vector2.up;
+            picture.anchoredPosition = new Vector2(inset, -inset);
+            picture.sizeDelta = new Vector2(GlobeW - inset * 2, GlobeH - inset * 2);
+            var image = picture.gameObject.AddComponent<RawImage>();
+            image.raycastTarget = false;
+            globe = picture;
+            var layer = (RectTransform)new GameObject("Marken", typeof(RectTransform)).transform;
+            layer.SetParent(panel.rectTransform, false);
+            layer.anchorMin = layer.anchorMax = layer.pivot = Vector2.up;
+            layer.anchoredPosition = picture.anchoredPosition;
+            layer.sizeDelta = picture.sizeDelta;
+            view = WorldMapView.Create(mining, image);
+            lines = WorldMapLines.Create(mining, view.transform);
+            markers = new WorldMapMarkers(mining, view, layer, ClickMarker);
+            info = new WorldMapCard(mining, panel.rectTransform, 14, GlobeH - WorldMapCard.Height - 14);
+        }
+
+        private static readonly Icon[] TotalSymbols = { Icon.ActMine, Icon.ActFlow, Icon.ActUnload };
+        private static readonly string[] TotalKeys = { "field.total.mined", "field.total.transport", "field.total.orbit" };
+
+        /// <summary>Mined, transported and delivered per minute; the bars compare the three, so a bottleneck shows at once.</summary>
         private void BuildTotals()
         {
-            var bar = (RectTransform)new GameObject("Summen", typeof(RectTransform)).transform;
-            bar.SetParent(card, false);
-            bar.anchorMin = bar.anchorMax = bar.pivot = Vector2.up;
-            bar.anchoredPosition = new Vector2(NetX, -(BodyY + PanelHeight + 12));
-            bar.sizeDelta = new Vector2(Width - NetX * 2, 34);
-            Icon[] symbols = { Icon.ActMine, Icon.ActFlow, Icon.ActUnload, Icon.StateHourglass };
-            const float gap = 8, w = (Width - NetX * 2 - gap * (TotalCells - 1)) / TotalCells;
-            for (int i = 0; i < TotalCells; i++)
+            var panel = ScreenKit.Panel(card, "Summen", SideX, GlobeY, SideW, TotalsH).rectTransform;
+            for (int i = 0; i < Totals; i++)
             {
-                var cell = ScreenKit.Panel(bar, "Summe", i * (w + gap), 0, w, 34, 14).rectTransform;
-                if (i == StoreCell) storeRing = UiGauges.Ring(cell, "Lagerring", 9, 6, 22, UiKit.Orange, 4);
-                else UiKit.Picture(cell, "Symbol", IconKit.Get(symbols[i], UiKit.Cyan), 10, 8, 18, 18);
-                totalNames[i] = UiKit.Label(cell, UiKit.Font, 38, 2, 78, 30, 12, UiKit.Muted, TextRole.Caption);
+                float y = 9 + i * 38;
+                UiKit.Picture(panel, "Symbol", IconKit.Get(TotalSymbols[i], UiKit.Cyan), 14, y + 5, 24, 24);
+                totalNames[i] = UiKit.Label(panel, UiKit.Font, 50, y, 96, 20, 13, UiKit.Muted, TextRole.Caption);
                 totalNames[i].name = "Name";
-                totalValues[i] = UiKit.Label(cell, UiKit.Font, 118, 2, w - 118 - 12, 30, 14, UiKit.Paper, TextRole.Value, true,
-                    TextAlignmentOptions.MidlineRight);
+                totalValues[i] = UiKit.Label(panel, UiKit.Font, 150, y, SideW - 150 - 16, 20, 15, UiKit.Paper, TextRole.Value, true, TextAlignmentOptions.MidlineRight);
                 totalValues[i].name = "Wert";
+                totalBars[i] = UiGauges.Segments(panel, "Anteil", 50, y + 23, SideW - 50 - 16, 7, 20, i == Totals - 1 ? UiKit.Orange : UiKit.Mint);
             }
         }
 
-        private void RefreshTotals(in LogisticsTotals t)
+        private void BuildLegend()
         {
-            for (int i = 0; i < TotalCells; i++) totalNames[i].text = Localization.Text(TotalKeys[i]);
-            totalValues[0].text = Localization.Format("field.rate", t.Mined);
-            totalValues[1].text = Localization.Format("field.rate", t.Transport);
-            totalValues[2].text = Localization.Format("field.rate", t.Orbit);
-            totalValues[3].text = Localization.Format("field.volume", t.InTransit / HarvestInventory.CubicMetre);
-            totalValues[StoreCell].text = Localization.Format("field.share", t.StoreFill * 100);
-            storeRing.Set(t.StoreFill);
-            storeRing.Shape.color = t.StoreFill >= .98f ? UiKit.Selection : UiKit.Orange;
+            var panel = ScreenKit.Panel(card, "Legende", SideX, LegendY, SideW, LegendH).rectTransform;
+            legendHeading = ScreenKit.Heading(panel, null, 14, 4, SideW - 28);
+            legendHeading.name = "Überschrift";
+            for (int i = 0; i < States; i++)
+            {
+                var state = (LineState)i;
+                float x = i % 2 == 0 ? 14 : 146, y = 34 + i / 2 * 23;
+                var ribbon = UiKit.Box(panel, x, y + 8, 10, 4, Tone(state));
+                ribbon.name = "Strahl";
+                UiKit.Picture(panel, "Zustandssymbol", Symbol(state), x + 13, y + 2, 16, 16);
+                legend[i] = UiKit.Label(panel, UiKit.Font, x + 32, y, 98, 20, 12, UiKit.Paper, TextRole.Caption);
+                legend[i].fontSizeMin = 9;
+                legend[i].name = "Zustand";
+            }
         }
 
-        private static readonly string[] TotalKeys = { "field.total.mined", "field.total.transport", "field.total.orbit", "field.total.transit", "field.total.stores" };
+        private void BuildProblems()
+        {
+            var panel = ScreenKit.Panel(card, "Probleme", SideX, ProblemsY, SideW, ProblemsH).rectTransform;
+            problemHeading = ScreenKit.Heading(panel, null, 14, 4, SideW - 28 - 24);
+            problemHeading.name = "Überschrift";
+            problemLamp = UiGauges.Lamp(panel, "Problemlampe", SideW - 32, 12, 14);
+            for (int i = 0; i < Rows; i++)
+            {
+                var row = new Row();
+                const float w = SideW - 20;
+                (row.Button, row.Label) = ScreenKit.Pill(panel, 10, 35 + i * RowStep, w, RowHeight, 12, () => GoToProblem(row));
+                row.Label.alignment = TextAlignmentOptions.MidlineLeft;
+                row.Label.rectTransform.anchoredPosition = new Vector2(30, -1);
+                row.Label.rectTransform.sizeDelta = new Vector2(134, RowHeight - 2);
+                row.Label.fontSizeMin = 9;
+                var tile = (RectTransform)row.Button.transform;
+                row.Symbol = UiKit.Picture(tile, "Zustandssymbol", null, 8, 3, 18, 18);
+                row.State = UiKit.Label(tile, UiKit.Font, 166, 1, w - 166 - 10, RowHeight - 2, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.MidlineRight);
+                row.State.fontSizeMin = 9;
+                row.State.name = "Zustand";
+                row.Button.name = ProblemPrefix + i.ToString(CultureInfo.InvariantCulture);
+                row.Button.gameObject.SetActive(false);
+                problemRows[i] = row;
+            }
+            problemMore = UiKit.Label(panel, UiKit.Font, 14, ProblemsH - 21, SideW - 28, 17, 11, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
+            problemMore.name = "Weitere";
+            empty = UiKit.Label(panel, UiKit.Font, 16, 44, SideW - 32, 96, 14, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.TopLeft);
+            empty.name = "Leer";
+        }
+
+        // ------------------------------------------------------------------ states
 
         /// <summary>State colour from the palette of the UI. States that share a colour differ by their symbol.</summary>
         internal static Color32 Tone(LineState state) => state switch
@@ -156,56 +212,7 @@ namespace PlanetHarvest.UI
 
         internal static Sprite Symbol(LineState state) => IconKit.Get(IconKit.Of(state), Tone(state));
 
-        private static string Tag(LineState state) => state switch
-        {
-            LineState.Normal => UiKit.GoodTag, LineState.Busy => UiKit.WarnTag, LineState.Backlog => UiKit.WarnTag,
-            LineState.Broken => UiKit.BadTag, LineState.NoTaker => UiKit.BadTag, _ => UiKit.MutedTag
-        };
-
-        private enum RowGauge { None, Column, Bar }
-
-        private TextMeshProUGUI Panel(string name, float x, float w, Row[] rows, System.Action<Row> action, RowGauge gauge, out TextMeshProUGUI more, out RectTransform body)
-        {
-            var panel = ScreenKit.Panel(card, name, x, BodyY, w, PanelHeight);
-            body = panel.rectTransform;
-            var heading = ScreenKit.Heading(panel.rectTransform, null, 16, 12, w - 32);
-            for (int i = 0; i < rows.Length; i++) rows[i] = MakeRow(panel.rectTransform, w, ListY + i * (RowHeight + RowGap), action, gauge);
-            more = UiKit.Label(panel.rectTransform, UiKit.Font, 16, PanelHeight - 30, w - 32, 22, 13, UiKit.Muted, TextRole.Caption, false,
-                TextAlignmentOptions.Center);
-            more.name = "Weitere";
-            return heading;
-        }
-
-        private static Row MakeRow(RectTransform parent, float panelWidth, float y, System.Action<Row> action, RowGauge gauge)
-        {
-            // Only the wide chain rows have room for the value beside the name.
-            bool twoLines = gauge != RowGauge.Bar;
-            var row = new Row { TwoLines = twoLines };
-            float w = panelWidth - 24;
-            TextMeshProUGUI label;
-            (row.Button, label) = ScreenKit.Pill(parent, 12, y, w, RowHeight, 14, () => action(row));
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.margin = new Vector4(36, 0, gauge == RowGauge.Column ? 18 : twoLines ? 8 : w * .5f, 0);
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 10;
-            label.fontSizeMax = 14;
-            label.lineSpacing = twoLines ? -18 : 0;
-            row.Label = label;
-            row.Symbol = UiKit.Box((RectTransform)row.Button.transform, 12, 10, 26, 26, Color.white);
-            row.Symbol.name = "Zustandssymbol";
-            row.Symbol.preserveAspect = true;
-            row.Symbol.raycastTarget = false;
-            row.State = UiKit.Label((RectTransform)row.Button.transform, UiKit.Font, w * .5f, 3, w * .5f - 14, RowHeight - 6 - 9, 12, UiKit.Muted,
-                TextRole.Body, false, TextAlignmentOptions.MidlineRight);
-            row.State.name = "Zustand";
-            row.State.raycastTarget = false;
-            var tile = (RectTransform)row.Button.transform;
-            if (gauge == RowGauge.Column) row.Gauge = UiGauges.Column(tile, "Auslastung", w - 22, 8, 8, RowHeight - 18, UiKit.Mint);
-            else if (gauge == RowGauge.Bar) row.Gauge = UiGauges.Segments(tile, "Auslastung", w * .5f, 36, w * .5f - 14, 5, 20, UiKit.Mint);
-            row.Button.gameObject.SetActive(false);
-            return row;
-        }
+        // ------------------------------------------------------------------ commands
 
         private void ToggleWorld()
         {
@@ -214,10 +221,24 @@ namespace PlanetHarvest.UI
             shownSignature = int.MinValue;
         }
 
-        private void ToggleMap()
+        private void TakeSnapshot()
         {
-            showMap = !showMap;
-            shownSignature = int.MinValue;
+            view.Rebuild();
+            mining.RefreshLogistics();
+        }
+
+        private void GoHome()
+        {
+            CentreOnPlayer(false);
+            view.SetZoom(Mathf.Max(view.TargetZoom, .6f));
+        }
+
+        /// <summary>Turns to the player; aboard the station to the foot of the elevator.</summary>
+        private void CentreOnPlayer(bool snap)
+        {
+            if (!mining.Planet) return;
+            if (mining.Location == CrewLocation.Planet) view.Centre(mining.Planet.transform.InverseTransformPoint(mining.CrewPosition), snap);
+            else if (mining.Elevator) view.Centre(mining.Elevator.FootLocal, snap);
         }
 
         /// <summary>Cycles the material path: all, then every material of the program.</summary>
@@ -231,42 +252,75 @@ namespace PlanetHarvest.UI
             shownSignature = int.MinValue;
         }
 
-        private void Mark()
+        /// <summary>Turns the globe to a device and frames its marker; false when it is gone.</summary>
+        public bool Turn(in DeviceTarget target)
         {
-            if (chosenNetwork >= 0) mining.MarkNetwork(chosenNetwork);
+            if (!markers.TryPlace(target, out var local)) return false;
+            chosenLine = target.Kind == DeviceKind.Node ? target.Line.Id : 0;
+            TurnTo(target, local);
+            return true;
         }
 
-        private void ChooseNetwork(Row row)
+        private void TurnTo(in DeviceTarget target, Vector3 local)
         {
-            chosenNetwork = row.Value;
-            shownSignature = int.MinValue;
+            chosen = target;
+            view.Centre(local);
+            view.SetZoom(Mathf.Max(view.TargetZoom, WorldMapView.DeviceZoom));
+            markers.Highlight(target, local);
         }
 
-        private void OpenChain(Row row)
-        {
-            var line = mining.Beams ? mining.Beams.FindLine(row.Value) : null;
-            if (line != null) mining.OpenDevice(DeviceTarget.Of(line, 0));
-        }
-
-        private void OpenProblem(Row row)
+        private void GoToProblem(Row row)
         {
             var problems = mining.LogisticsStatus.Problems;
-            if (row.Value < 0 || row.Value >= problems.Count) return;
-            var problem = problems[row.Value];
+            int index = System.Array.IndexOf(problemRows, row);
+            if (index < 0 || index >= problems.Count) return;
+            var problem = problems[index];
             switch (problem.Kind)
             {
                 case ProblemKind.RobotFull:
-                    mining.OpenDevice(DeviceTarget.Robot((RobotFleet)problem.Fleet, problem.Id));
+                    Turn(DeviceTarget.Robot((RobotFleet)problem.Fleet, problem.Id));
                     break;
                 case ProblemKind.StoreFull:
-                    mining.OpenDevice(DeviceTarget.Building(problem.Id));
+                    Turn(DeviceTarget.Building(problem.Id));
                     break;
                 default:
                     var line = mining.Beams ? mining.Beams.FindLine(problem.Id) : null;
-                    if (line != null) mining.OpenDevice(DeviceTarget.Of(line, 0));
+                    if (line == null || line.NodeCount == 0) break;
+                    if (lines.TryMiddle(problem.Id, out var middle))
+                    {
+                        chosenLine = problem.Id;
+                        TurnTo(default, middle);
+                    }
+                    else Turn(DeviceTarget.Of(line, 0));
                     break;
             }
         }
+
+        private void ClickMarker(int index)
+        {
+            // The release at the end of a drag is no click.
+            if (dragged || !markers.Leads(index)) return;
+            var target = markers.TargetOf(index);
+            if (markers.GroupOf(index) > 1)
+            {
+                if (view.TargetZoom < .995f)
+                {
+                    view.Centre(markers.LocalOf(index));
+                    view.Zoom(.3f);
+                    return;
+                }
+                // As close as it gets: the one that needs attention most.
+                target = markers.TargetOf(markers.WorstOf(index));
+            }
+            if (target.Kind != DeviceKind.None) mining.OpenDevice(target);
+            else
+            {
+                view.Centre(markers.LocalOf(index));
+                view.SetZoom(Mathf.Max(view.TargetZoom, WorldMapView.DeviceZoom));
+            }
+        }
+
+        // ------------------------------------------------------------------ frame
 
         private void Update()
         {
@@ -277,141 +331,249 @@ namespace PlanetHarvest.UI
                 open = wanted;
                 veil.gameObject.SetActive(open);
                 shownSignature = int.MinValue;
-                if (open)
-                {
-                    veil.SetAsLastSibling();
-                    mining.RefreshLogistics();
-                }
+                if (open) Begin();
+                else End();
             }
             if (!open) return;
+            if (seenFocus != mining.MapFocusRevision)
+            {
+                seenFocus = mining.MapFocusRevision;
+                Turn(mining.MapFocus);
+            }
             if (Signature() != shownSignature) Refresh();
             if (EventSystem.current && (!EventSystem.current.currentSelectedGameObject ||
                     !EventSystem.current.currentSelectedGameObject.activeInHierarchy))
-                EventSystem.current.SetSelectedGameObject(networkRows[0].Button.gameObject.activeSelf ? networkRows[0].Button.gameObject : worldButton.gameObject);
+                EventSystem.current.SetSelectedGameObject(homeButton.gameObject);
         }
 
-        private int Signature() => unchecked(((((mining.LogisticsStatus.Revision * 31 + Localization.Revision) * 31 + chosenNetwork) * 31 +
-            (mining.LogisticsMode ? 1 : 0) * 7 + InputHints.Revision) * 31 + (int)filter) * 2 + (showMap ? 1 : 0));
+        private void Begin()
+        {
+            veil.SetAsLastSibling();
+            mining.RefreshLogistics();
+            held = dragged = false;
+            chosenLine = 0;
+            chosen = default;
+            markers.ClearHighlight();
+            view.Show(true);
+            CentreOnPlayer(true);
+        }
+
+        private void End()
+        {
+            ReleaseFocus();
+            info.Hide();
+            lines.Mark(0);
+            markers.ClearHighlight();
+            view.Show(false);
+        }
+
+        private void LateUpdate()
+        {
+            // A click in this frame may already have opened a device window.
+            if (!open || !mining || mining.Menu != FieldMenu.Logistics) return;
+            float deltaTime = Mathf.Min(Time.unscaledDeltaTime, .05f);
+            bool inside = ReadPointer(out var at);
+            ReadGamepad(deltaTime);
+            view.Step(deltaTime);
+            lines.Step(view, filter, deltaTime);
+            markers.Step();
+            // With the gamepad in hand the resting mouse points at nothing.
+            Point(inside && InputHints.Scheme == InputScheme.KeyboardMouse, at);
+        }
+
+        private void OnDisable() => ReleaseFocus();
+
+        private void OnDestroy()
+        {
+            if (view) Destroy(view.gameObject);
+        }
+
+        // ------------------------------------------------------------------ input
+
+        /// <summary>Drag turns, the wheel zooms. Gives the pointer's place on the map, false when it is elsewhere.</summary>
+        private bool ReadPointer(out Vector2 at)
+        {
+            at = default;
+            var mouse = Mouse.current;
+            if (mouse == null) { held = false; return false; }
+            var camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            bool known = RectTransformUtility.ScreenPointToLocalPointInRectangle(globe, mouse.position.ReadValue(), camera, out var local);
+            bool inside = known && globe.rect.Contains(local);
+            at = new Vector2(local.x, -local.y);
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                held = inside;
+                dragged = false;
+                pressedAt = lastPointer = at;
+            }
+            if (held && known)
+            {
+                if (!dragged && (at - pressedAt).sqrMagnitude > ClickSlack * ClickSlack)
+                {
+                    dragged = true;
+                    lastPointer = pressedAt;
+                }
+                if (dragged && at != lastPointer)
+                {
+                    view.Drag(new Vector2(at.x - lastPointer.x, lastPointer.y - at.y));
+                    lastPointer = at;
+                }
+            }
+            if (inside)
+            {
+                float wheel = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(wheel) > .01f) view.Zoom(Mathf.Sign(wheel) * WheelZoom);
+            }
+            return inside;
+        }
+
+        /// <summary>Right stick turns, the triggers zoom.</summary>
+        private void ReadGamepad(float deltaTime)
+        {
+            var pad = Gamepad.current;
+            Vector2 stick = pad != null ? pad.rightStick.ReadValue() : default;
+            bool turning = stick.sqrMagnitude > .04f;
+            HoldFocus(turning);
+            if (pad == null) return;
+            if (turning) view.Drag(-stick * (StickPixels * deltaTime));
+            float zoom = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
+            if (Mathf.Abs(zoom) > .1f) view.Zoom(zoom * TriggerZoom * deltaTime);
+        }
+
+        /// <summary>The menu's own navigation also listens to the right stick: while it turns the globe the focus stays put.</summary>
+        private void HoldFocus(bool hold)
+        {
+            var events = EventSystem.current;
+            if (!events) return;
+            if (!hold)
+            {
+                ReleaseFocus();
+                steadyFocus = events.currentSelectedGameObject;
+                return;
+            }
+            if (!stickHeld)
+            {
+                if (steadyFocus && steadyFocus.activeInHierarchy) events.SetSelectedGameObject(steadyFocus);
+                events.sendNavigationEvents = false;
+                stickHeld = true;
+            }
+        }
+
+        private void ReleaseFocus()
+        {
+            if (!stickHeld) return;
+            stickHeld = false;
+            if (EventSystem.current) EventSystem.current.sendNavigationEvents = true;
+        }
+
+        /// <summary>Card and mark of the thing pointed at: a marker, a beam line, or the marker with the gamepad's focus.</summary>
+        private void Point(bool inside, Vector2 at)
+        {
+            int marker = inside && !dragged ? markers.Pick(at) : -1;
+            int line = inside && !dragged && marker < 0 ? lines.Pick(view, at, LineReach) : 0;
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasReleasedThisFrame)
+            {
+                bool click = held && !dragged;
+                held = dragged = false;
+                if (click && line > 0 && mining.Beams.FindLine(line) is BeamLine chain && mining.OpenDevice(DeviceTarget.Of(chain, 0))) return;
+            }
+            if (marker < 0 && line == 0 && !inside && EventSystem.current) marker = markers.IndexOf(EventSystem.current.currentSelectedGameObject);
+            if (marker >= 0 && !markers.Leads(marker)) marker = -1;
+            if (marker < 0 && line == 0 && chosenLine == 0 && chosen.Kind != DeviceKind.None)
+            {
+                marker = markers.IndexOf(chosen);
+                if (!markers.Seen(marker)) marker = -1;
+            }
+            lines.Mark(line > 0 ? line : chosenLine);
+            if (marker >= 0) info.ShowMarker(markers, marker);
+            else if (line > 0) info.ShowLine(line);
+            else if (chosenLine > 0) info.ShowLine(chosenLine);
+            else info.Hide();
+        }
+
+        // ------------------------------------------------------------------ texts
+
+        private int Signature() => unchecked(((mining.LogisticsStatus.Revision * 31 + Localization.Revision) * 31 + InputHints.Revision) * 31 +
+            (int)filter * 2 + (mining.LogisticsMode ? 1 : 0));
+
+        private static string Key(string path) => "[" + InputHints.Short(path) + "]";
 
         private void Refresh()
         {
             shownSignature = Signature();
             var stats = mining.LogisticsStatus;
-            title.text = Localization.Text("logistics.title").ToUpperInvariant();
-            subtitle.text = Localization.Format("logistics.subtitle", stats.Count, stats.Networks.Count);
+            title.text = Localization.Text("map.title").ToUpperInvariant();
+            homeLabel.text = Localization.Text("map.toMe");
+            refreshLabel.text = Localization.Text("map.refresh");
             worldLabel.text = Localization.Text(mining.LogisticsMode ? "logistics.worldOff" : "logistics.worldOn");
             ScreenKit.SetActive(worldButton, worldLabel, mining.LogisticsMode);
-            mapLabel.text = Localization.Text(showMap ? "logistics.list" : "logistics.map");
             filterLabel.text = filter == MaterialId.None ? Localization.Text("logistics.filterAll") : Localization.Format("logistics.filter", filter.Name());
             ScreenKit.SetActive(filterButton, filterLabel, filter != MaterialId.None);
-            markLabel.text = Localization.Text("logistics.mark");
-            networkHeading.text = Localization.Text("logistics.networks");
-            problemHeading.text = Localization.Format("logistics.problems", stats.Problems.Count + stats.MoreProblems);
-            UiGauges.SetLamp(problemLamp, stats.Problems.Count > 0 ? UiKit.Pink : UiKit.Mint, stats.Problems.Count > 0);
-            // The logistics key works in the world only, so it is not named here.
-            footer.text = UiText.Keys(Localization.Format("field.keysLogistics", MenuKeys.Submit, MenuKeys.Of(GuideKey.Pause) + "/" + MenuKeys.Of(GuideKey.Inventory)));
+            bool pad = InputHints.Scheme == InputScheme.Gamepad;
+            string turn = Key(pad ? "<Gamepad>/rightStick" : "<Mouse>/leftButton");
+            string zoom = pad ? Key("<Gamepad>/leftTrigger") + "/" + Key("<Gamepad>/rightTrigger") : Key("<Mouse>/scroll");
+            footer.text = UiText.Keys(Localization.Format("map.keys", turn, zoom, MenuKeys.Click, MenuKeys.Of(GuideKey.Pause)));
+            legendHeading.text = Localization.Text("map.legend");
+            for (int i = 0; i < States; i++) legend[i].text = Localization.Text("logistics.state." + i);
             RefreshTotals(stats.Totals);
+            RefreshProblems(stats);
+        }
 
-            // Networks: worst state first, then by id.
-            int count = Mathf.Min(stats.Networks.Count, order.Length);
-            for (int i = 0; i < count; i++) order[i] = i;
-            for (int i = 1; i < count; i++)
+        private void RefreshTotals(in LogisticsTotals t)
+        {
+            float most = Mathf.Max(1, Mathf.Max(t.Mined, Mathf.Max(t.Transport, t.Orbit)));
+            for (int i = 0; i < Totals; i++)
             {
-                int value = order[i], at = i;
-                while (at > 0 && Before(stats, value, order[at - 1])) { order[at] = order[at - 1]; at--; }
-                order[at] = value;
+                float rate = i == 0 ? t.Mined : i == 1 ? t.Transport : t.Orbit;
+                totalNames[i].text = Localization.Text(TotalKeys[i]);
+                totalValues[i].text = Localization.Format("field.rate", rate);
+                totalBars[i].Set(rate / most);
             }
-            int chosen = -1;
-            for (int i = 0; i < count; i++) if (stats.Networks[order[i]].Id == chosenNetwork) chosen = order[i];
-            if (chosen < 0 && count > 0) { chosen = order[0]; chosenNetwork = stats.Networks[chosen].Id; }
-            NetworkCount = Mathf.Min(count, Rows);
-            for (int i = 0; i < Rows; i++)
-            {
-                if (i >= NetworkCount) { networkRows[i].Button.gameObject.SetActive(false); continue; }
-                var network = stats.Networks[order[i]];
-                var row = networkRows[i];
-                Show(row, NetworkPrefix, i, network.Id, network.Worst, NetworkName(stats, network),
-                    network.Problems > 0 ? Localization.Format("logistics.networkProblems", network.Delivered, network.Problems)
-                        : Localization.Format("logistics.networkRate", network.Delivered, network.Load * 100), network.Load);
-                ScreenKit.SetActive(row.Button, row.Label, order[i] == chosen);
-            }
-            networkMore.text = count > Rows ? Localization.Format("logistics.more", count - Rows) : string.Empty;
+        }
 
-            // Chains of the chosen network.
-            int chains = 0, shownChains = 0;
-            for (int i = 0; i < stats.Count && chosen >= 0; i++)
-            {
-                if (stats.NetworkOf(i) != chosen) continue;
-                var line = mining.Beams ? mining.Beams.FindLine(stats.Facts(i).Id) : null;
-                if (line == null || (filter != MaterialId.None && !mining.ChainCarries(line, filter))) continue;
-                chains++;
-                if (shownChains >= Rows || showMap) continue;
-                ref readonly var facts = ref stats.Facts(i);
-                Show(chainRows[shownChains++], ChainPrefix, shownChains - 1, facts.Id, stats.State(i), DeviceLinks.LineName(mining, line),
-                    Localization.Format("logistics.rate", facts.Rate, facts.Capacity) + "  ·  " + Tag(stats.State(i)) +
-                    Localization.Text("logistics.state." + (int)stats.State(i)) + UiKit.EndTag, facts.Capacity > 0 ? facts.Rate / facts.Capacity : 0);
-            }
-            for (int i = shownChains; i < Rows; i++) chainRows[i].Button.gameObject.SetActive(false);
-            ChainCount = shownChains;
-            chainHeading.text = chosen >= 0 ? Localization.Format("logistics.chainsOf", NetworkName(stats, stats.Networks[chosen])) : Localization.Text("logistics.chains");
-            chainMore.text = showMap ? Localization.Text("logistics.mapLegend")
-                : chains > shownChains ? Localization.Format("logistics.more", chains - shownChains) : string.Empty;
-            empty.text = stats.Count == 0 ? Localization.Text("logistics.empty")
-                : !showMap && chains == 0 && filter != MaterialId.None ? Localization.Format("logistics.noPath", filter.Name()) : string.Empty;
-            map.Show(showMap);
-            if (showMap) map.Draw(mining, stats, chosen, filter);
-            ScreenKit.SetActive(mapButton, mapLabel, showMap);
-            ScreenKit.SetActive(markButton, markLabel, mining.MarkedNetwork >= 0 && mining.MarkedNetwork == chosenNetwork);
-
-            // Problems with a jump to the device.
+        private void RefreshProblems(LogisticsStats stats)
+        {
             var problems = stats.Problems;
+            int all = problems.Count + stats.MoreProblems;
+            problemHeading.text = Localization.Format("map.problems", all);
+            UiGauges.SetLamp(problemLamp, all > 0 ? UiKit.Pink : UiKit.Mint, all > 0);
             ProblemCount = Mathf.Min(problems.Count, Rows);
             for (int i = 0; i < Rows; i++)
             {
-                if (i >= ProblemCount) { problemRows[i].Button.gameObject.SetActive(false); continue; }
+                var row = problemRows[i];
+                bool shown = i < ProblemCount;
+                if (row.Button.gameObject.activeSelf != shown) row.Button.gameObject.SetActive(shown);
+                if (!shown) continue;
                 var problem = problems[i];
-                Show(problemRows[i], ProblemPrefix, i, i, ProblemState(problem.Kind), ProblemName(problem), Localization.Text("logistics.problem." + (int)problem.Kind));
+                var state = StateOf(problem.Kind);
+                row.Symbol.sprite = Symbol(state);
+                row.Label.text = NameOf(problem);
+                row.State.text = Localization.Text(problem.Kind == ProblemKind.RobotFull || problem.Kind == ProblemKind.StoreFull
+                    ? "logistics.problem." + (int)problem.Kind : "logistics.state." + (int)state);
             }
-            problemMore.text = problems.Count + stats.MoreProblems > Rows ? Localization.Format("logistics.more", problems.Count + stats.MoreProblems - Rows)
-                : problems.Count == 0 ? Localization.Text("logistics.noProblems") : string.Empty;
+            problemMore.text = all > ProblemCount ? Localization.Format("logistics.more", all - ProblemCount) : string.Empty;
+            empty.text = all > 0 ? string.Empty : Localization.Text(stats.Count == 0 ? "logistics.empty" : "logistics.noProblems");
         }
 
-        private static bool Before(LogisticsStats stats, int a, int b)
-        {
-            var x = stats.Networks[a];
-            var y = stats.Networks[b];
-            int severity = LogisticsStats.Severity(x.Worst) - LogisticsStats.Severity(y.Worst);
-            return severity != 0 ? severity > 0 : x.Id < y.Id;
-        }
-
-        private string NetworkName(LogisticsStats stats, in NetworkSummary network)
-        {
-            if (network.Named >= 0 && mining.Beams && mining.Beams.FindLine(stats.Facts(network.Named).Id) is BeamLine named)
-                return Localization.Format("logistics.networkNamed", named.Name, network.Lines);
-            return Localization.Format("logistics.network", network.Id, network.Lines);
-        }
-
-        private static LineState ProblemState(ProblemKind kind) => kind switch
+        private static LineState StateOf(ProblemKind kind) => kind switch
         {
             ProblemKind.LineBroken => LineState.Broken, ProblemKind.LineNoTaker => LineState.NoTaker, _ => LineState.Backlog
         };
 
-        private string ProblemName(in LogisticsProblem problem)
+        private string NameOf(in LogisticsProblem problem)
         {
             switch (problem.Kind)
             {
                 case ProblemKind.RobotFull:
                 {
-                    var fleet = mining.FleetOf((RobotFleet)problem.Fleet);
-                    if (fleet)
-                        for (int i = 0; i < fleet.Count; i++)
-                            if (fleet.Robot(i).Id == problem.Id) return Localization.Text(fleet.Robot(i).Spec.NameKey);
-                    return Localization.Text("logistics.robot");
+                    var target = DeviceTarget.Robot((RobotFleet)problem.Fleet, problem.Id);
+                    return mining.DeviceExists(target) ? DeviceText.Name(mining, target) : Localization.Text("logistics.robot");
                 }
                 case ProblemKind.StoreFull:
                 {
-                    var hint = mining.Buildings ? mining.Buildings.Hint(problem.Id) : default;
-                    return hint.Id > 0 ? Localization.Text(hint.NameKey) : string.Empty;
+                    var target = DeviceTarget.Building(problem.Id);
+                    return mining.DeviceExists(target) ? DeviceText.Name(mining, target) : string.Empty;
                 }
                 default:
                 {
@@ -419,19 +581,6 @@ namespace PlanetHarvest.UI
                     return line != null ? DeviceLinks.LineName(mining, line) : string.Empty;
                 }
             }
-        }
-
-        private static void Show(Row row, string prefix, int slot, int value, LineState state, string label, string text, float share = 0)
-        {
-            row.Value = value;
-            row.Button.name = prefix + slot.ToString(CultureInfo.InvariantCulture);
-            row.Button.gameObject.SetActive(true);
-            row.Symbol.sprite = Symbol(state);
-            row.Label.text = row.TwoLines ? label + "\n<size=80%>" + text + "</size>" : label;
-            row.State.text = row.TwoLines ? string.Empty : text;
-            if (!row.Gauge) return;
-            row.Gauge.Set(share);
-            row.Gauge.Shape.color = Tone(state);
         }
     }
 }

@@ -26,7 +26,7 @@ namespace PlanetHarvest.Tests
         [TearDown] public void RemoveTestDevices() => GameDriver.DisposeCurrent();
 
         private static readonly string[] Ids =
-            { "hopper", "robot", "pump", "teleporter", "elevatorBase", "workshop", "sorter", "buffer", "pumphub", "survey" };
+            { "hopper", "mast", "robot", "pump", "teleporter", "elevatorBase", "workshop", "sorter", "buffer", "pumphub", "survey" };
 
         /// <summary>V opens the build plan anywhere on foot on the planet, whatever is in hand (ENTSCHEIDUNGEN.md #174).</summary>
         private static IEnumerator OpenPanel(GameDriver game)
@@ -103,7 +103,8 @@ namespace PlanetHarvest.Tests
             Assert.IsNotEmpty(GameDriver.TextOf(panel, "Guthaben"));
             GameDriver.Require("Abbauen");
             foreach (var category in CategoryIds) GameDriver.Require("BuildCategory:" + category);
-            var all = BuildingCatalog.Entries.Select(e => e.Id).Append(UI.BuildPanel.LicenceId)
+            // No card for water lines: a chain takes its medium from its source, the mast card builds both.
+            var all = BuildingCatalog.Entries.Where(e => e.Offered).Select(e => e.Id).Append(UI.BuildPanel.LicenceId)
                 .Concat(ConstructionCatalog.Entries.Select(m => m.Id)).ToArray();
             for (int c = 0; c < CategoryIds.Length; c++)
             {
@@ -124,6 +125,7 @@ namespace PlanetHarvest.Tests
                     Assert.IsNotNull(GameDriver.Child(card, "Bild").GetComponent<Image>().sprite, id + ": picture");
                 }
                 Assert.Greater(shown, 0, CategoryIds[c]);
+                Assert.IsNull(GameDriver.Find("BuildEntry:waterbeam"), CategoryIds[c] + ": water lines have no card of their own");
             }
             // Selecting a card fills the detail view and never starts a preview or costs anything.
             foreach (var id in Ids)

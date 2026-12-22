@@ -19,7 +19,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Audit.Rebase();
         }
 
-        /// <summary>A hand-filled chain into the station's building; its hopper stands at (x, z) of the main plot.</summary>
+        /// <summary>A hand-filled chain into the station's building; its funnel stands at (x, z) of the main plot.</summary>
         protected BeamLine Into(string name, Building building, float x, float z, int tier = BeamTiers.MkIII, params Vector3[] via) =>
             building == null ? null : Kit.Chain(name, At(x, z), 0, building.Id, null, tier, false, via);
 
@@ -44,7 +44,7 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
-    /// <summary>41: hopper, one mast, stone port.</summary>
+    /// <summary>41: funnel, one mast, stone port.</summary>
     internal sealed class DirectChainStation : ChainStation
     {
         public DirectChainStation() : base("41") => Scenario("refill", Refill);
@@ -192,7 +192,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("filter", () => Again(false));
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(4, 4).Build(BuildingKind.Sorter).Build(BuildingKind.Merger, 3);
+        public override StationBudget Budget => new StationBudget().Beam(4, 7).Build(BuildingKind.Sorter).Build(BuildingKind.Merger, 3);
 
         internal override void OnBuild()
         {
@@ -284,7 +284,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("share", () => Order(SorterMode.Share));
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(5, 5).Build(BuildingKind.Sorter, 2).Build(BuildingKind.Merger, 3);
+        public override StationBudget Budget => new StationBudget().Beam(5, 10).Build(BuildingKind.Sorter, 2).Build(BuildingKind.Merger, 3);
 
         internal override void OnBuild()
         {
@@ -303,7 +303,8 @@ namespace PlanetHarvest.TestWorld.Stations
             if (c > 0) Kit.ChainFrom("B → Senke", first, 1, 0, c, BeamTiers.MkII, 3);
             if (a > 0) Kit.ChainFrom("Reihe A → Senke", second, 0, 0, a, BeamTiers.MkII, 3);
             if (b > 0) Kit.ChainFrom("Reihe B → Senke", second, 1, 0, b, BeamTiers.MkII, 3);
-            Into("Kette in den Verteiler", Kit.Buildings.Find(first), -2, 13);
+            // A mast at the start, not a funnel: the scenario "circle" offers it a source, which a funnel refuses anyway.
+            Kit.MastChain("Kette in den Verteiler", At(-2, 13), 0, first);
             waiting = Load;
             circle = null;
         }
@@ -418,7 +419,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("open", () => Inlet(true));
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(4, 4).Build(BuildingKind.Merger);
+        public override StationBudget Budget => new StationBudget().Beam(4, 5).Build(BuildingKind.Merger);
 
         internal override void OnBuild()
         {
@@ -551,7 +552,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("close", Close);
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(2, 3).Build(BuildingKind.Merger);
+        public override StationBudget Budget => new StationBudget().Beam(2, 4).Build(BuildingKind.Merger);
 
         internal override void OnBuild()
         {
@@ -697,7 +698,7 @@ namespace PlanetHarvest.TestWorld.Stations
         }
 
         public override StationBudget Budget =>
-            new StationBudget().Beam(1, 1).Build(BuildingKind.DroneSender).Build(BuildingKind.DroneReceiver);
+            new StationBudget().Beam(1, 2).Build(BuildingKind.DroneSender).Build(BuildingKind.DroneReceiver);
 
         internal override void OnBuild()
         {
@@ -752,7 +753,7 @@ namespace PlanetHarvest.TestWorld.Stations
         private string mixing;
         private int Body => Kit.Planet.Earth.WaterBodyAt(TestWorldLayout.Direction(Place));
 
-        public override StationBudget Budget => new StationBudget().Beam(3, 5).Build(BuildingKind.BallTank)
+        public override StationBudget Budget => new StationBudget().Beam(3, 8).Build(BuildingKind.BallTank)
             .Build(BuildingKind.ShorePump).Build(BuildingKind.FloatPump).Build(BuildingKind.PumpHub);
 
         internal override void OnBuild()
@@ -782,12 +783,12 @@ namespace PlanetHarvest.TestWorld.Stations
             return id;
         }
 
-        /// <summary>A water source offered to a chain for solids: refused.</summary>
+        /// <summary>A water source offered to a chain for solids: refused (a funnel would refuse every source).</summary>
         private void Mixing()
         {
             var tank = Find(BuildingKind.BallTank);
             BeamLine solid = null;
-            foreach (var line in Kit.Beams.Lines) if (!line.Water) { solid = line; break; }
+            foreach (var line in Kit.Beams.Lines) if (!line.Water && line.MastStart && line.HasTarget) { solid = line; break; }
             if (tank == null || solid == null) return;
             Kit.Beams.TryLinkFeeder(solid, new BeamLinkRef(BeamDevice.Building, tank.Id, 0), out mixing);
         }

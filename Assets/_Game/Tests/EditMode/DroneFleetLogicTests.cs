@@ -33,9 +33,6 @@ namespace PlanetHarvest.Tests
         public long DroneCells;
         public int ShellCells;
         public float Now;
-        /// <summary>Flies the freight cabin (keeps the intake open); off for backlog tests.</summary>
-        public bool AdvanceFreight = true;
-
         public DroneRig(StrataMap strata = null, IDroneWorld world = null, int level = 0)
         {
             Index = IslandWorld.Index(Data);
@@ -83,7 +80,7 @@ namespace PlanetHarvest.Tests
                 }
                 if (!job.Running) Queue.RemoveAt(i);
             }
-            if (AdvanceFreight) Freight.Advance(dt);
+            Freight.Advance(dt);
             Index.Step(1000000, Now);
         }
 
@@ -97,30 +94,22 @@ namespace PlanetHarvest.Tests
             return done();
         }
 
-        /// <summary>Material put into the intake by the test itself (not by drones).</summary>
-        public long Prefilled;
-
-        /// <summary>Everything the drones booked: their buffers plus the intake (containers, cabin, orbit).</summary>
+        /// <summary>Everything the drones booked: their buffers plus the cannon (stage containers, arm, barrel, orbit).</summary>
         public long DroneBooked
         {
             get
             {
-                long total = Freight.AtDock + Freight.CabinLoad + Freight.TotalDelivered - Prefilled;
+                long total = TestFreight.Booked(Freight);
                 for (int m = 1; m < HarvestInventory.MaterialSlots; m++) total += Fleet.Holding((MaterialId)m);
                 return total;
             }
         }
 
-        /// <summary>Fills the stone container with auto shipping off: the intake takes no stone until shipping resumes.</summary>
-        public void FillStoneIntake()
-        {
-            Freight.SetAutoShip(MaterialId.Stone, false);
-            var bin = Freight.Container(MaterialId.Stone);
-            var pack = new HarvestInventory(bin.Capacity);
-            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, bin.Capacity));
-            Prefilled += Freight.Load(pack, MaterialId.Stone);
-            Assert.AreEqual(0, bin.Free, "the stone intake is full");
-        }
+        /// <summary>
+        /// Connects or cuts the uplink of the drones. The cannon itself never refuses material, so a buffer runs full only
+        /// while no intake is there (no elevator yet, loading).
+        /// </summary>
+        public void ConnectIntake(bool connected) => Context.Freight = connected ? Freight : null;
 
         /// <summary>Captures, serialises and restores the fleet as a load would (running cuts are dropped, index rebuilt).</summary>
         public DroneFleetSnapshot Reload()
@@ -236,12 +225,12 @@ namespace PlanetHarvest.Tests
         public void SnapshotRoundTripMidMission()
         {
             var rig = new DroneRig();
-            rig.FillStoneIntake();
+            rig.ConnectIntake(false);
             rig.Island(Min, Max);
             Assert.IsTrue(rig.RunUntil(() => rig.Fleet[0].State == DroneState.Mining && rig.DroneCells >= 5, 120));
             var before = rig.Fleet[0];
             long buffered = before.Buffer.Amount;
-            Assert.AreEqual(rig.DroneCells * Unit, buffered, "the intake is full: everything is still in the buffer");
+            Assert.AreEqual(rig.DroneCells * Unit, buffered, "no intake: everything is still in the buffer");
             var position = before.Position;
 
             var saved = rig.Reload();
@@ -257,10 +246,32 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Min.x <= saved.drones[0].targetCell.x && saved.drones[0].targetCell.x <= Max.x);
             Assert.AreEqual(rig.DroneCells * Unit, rig.DroneBooked, "nothing booked twice by the reload");
 
-            rig.Freight.SetAutoShip(MaterialId.Stone, true);
+            rig.ConnectIntake(true);
             Assert.IsTrue(rig.RunUntil(() => DroneRig.AllSolidGone(rig.Data, Min, Max), 600), "the restored drone finishes the island");
             Assert.AreEqual(64, rig.DroneCells);
             Assert.AreEqual(64 * Unit, rig.DroneBooked);
+        }
+
+        [Test]
+        public void TheIntakeNeverBacksUpHoweverMuchTheDronesBring()
+        {
+            var rig = new DroneRig();
+            // The stage already has its stone on the arm: whatever the drones bring is sold.
+            var pack = new HarvestInventory(12 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, 12 * Unit));
+            rig.Freight.Load(pack, MaterialId.Stone);
+            Assert.AreEqual(0, rig.Freight.NeededForContract(MaterialId.Stone), "precondition");
+            rig.Island(Min, Max);
+            for (int i = 0; i < 6000 && !DroneRig.AllSolidGone(rig.Data, Min, Max); i++)
+            {
+                rig.Tick(.1f);
+                Assert.AreNotEqual(DroneState.Backlog, rig.Fleet[0].State);
+                Assert.AreNotEqual(DroneState.Backlog, rig.Fleet[1].State);
+            }
+            Assert.AreEqual(64, rig.DroneCells);
+            Assert.IsTrue(rig.RunUntil(() => rig.Fleet.Holding(MaterialId.Stone) == 0, 60));
+            Assert.AreEqual(64 * Unit, rig.Freight.SoldVolume, "all of it sold on the spot");
+            Assert.AreEqual(160, rig.Freight.Credits, "64 m³ stone at 2.5");
         }
 
         [Test]
@@ -334,7 +345,7 @@ namespace PlanetHarvest.Tests
             Assert.Greater(id, 0);
             Assert.IsTrue(rig.RunUntil(() => capsules.Count == 0, 60), "a drone empties the capsule");
             Assert.IsTrue(rig.RunUntil(() => rig.Fleet.Holding(MaterialId.Stone) == 0, 60), "and passes it on to the intake");
-            Assert.AreEqual(6 * Unit, rig.Freight.AtDock + rig.Freight.CabinLoad + rig.Freight.TotalDelivered);
+            Assert.AreEqual(6 * Unit, TestFreight.Booked(rig.Freight));
         }
 
         [Test]

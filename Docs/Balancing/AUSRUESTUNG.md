@@ -80,7 +80,7 @@ Rohrate Riesenbohrer ≈ π · 4² · 2,5 · 60 ≈ 7 500 m³/min, Schaufelradba
 | Großroboter (`Machines/RobotCatalog`) | spielbar (Baumodus H) | 1 200 | 6 | Zone 8×8 oder 16×16 Felder (24–67 m), Tiefe 16/32/64 m oder bis zum Kern, Schale 4 m, Trichter 600 m³, Entladen ≤ 16 m, bis 6 Stück | 6 100 m³/min roh, begrenzt durch die Kette |
 | Traktorstrahl-Kette | spielbar | – | Akt 2 | 1 m³ je 0,5 s, Port in 10 m Reichweite | 120 m³/min |
 | Pumpe | spielbar | – | Akt 3 | 1 m³ je 1,5 s, Tank 10 m³ | 40 m³/min |
-| Kabine | spielbar | – | – | eine Containerladung je Fahrt (2 × 3 s) | 20–200 m³/min je Material |
+| Orbitalkanone (ersetzt die Kabine, #362) | spielbar | – | – | ein Schuss je Stufe; Überschuss wird sofort verkauft | keine Durchsatzgrenze |
 
 ## 5. Nur als Modell vorhanden (`Assets/_Game/Art/Models/…`)
 
@@ -105,8 +105,8 @@ Rohrate Riesenbohrer ≈ π · 4² · 2,5 · 60 ≈ 7 500 m³/min, Schaufelradba
 ## 7. Engpässe (Befund)
 
 1. Abbau ist nie der Engpass; Rucksack, Kette und Kabine begrenzen den Fortschritt auf etwa 200 m³/min.
-   **Korrektur (nach der Umstellung):** gilt nicht mehr. Früh begrenzt der Abbau bzw. der Weg, in der Mitte Abbau, Weg
-   und Uplink, in den Akten 3–4 die Kabine, im Finale die Orbit-direkt-Geräte (`PROGRESSION.md`, Abschnitte 5–7).
+   **Korrektur (nach der Umstellung):** gilt nicht mehr. Früh begrenzt der Abbau bzw. der Weg, danach
+   Uplink, Ketten und Maschinen (keine Kabine mehr, #362), im Finale die Orbit-direkt-Geräte (`PROGRESSION.md`, Abschnitte 5–7).
 2. Die Welt hat r 340 m und laut Bake 171,6 Mio feste Zellen (ENTSCHEIDUNGEN #101). Bei 200 m³/min wären 99,5 %
    erst nach über 14 000 h erreicht; das Finale ist ohne neue Logistik nicht erreichbar.
 3. Bank und Inventar zeigen fest 6 Karten, die Hotbar höchstens 10 Kacheln (heute schon 11 Einträge, der Roboter fällt

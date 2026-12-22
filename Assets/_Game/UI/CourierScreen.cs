@@ -10,7 +10,7 @@ namespace PlanetHarvest.UI
     /// <summary>
     /// Drone routes of a sender (part of the building window, ENTSCHEIDUNGEN.md #240): every sender as a tab with a state
     /// strip (choosing one turns the window to it), the route as a picture (sender, line with its drones under way,
-    /// receiver, waiting volume, countdown of an interval start), the receivers with distance and fill, when a drone
+    /// receiver, waiting materials, countdown of an interval start), the receivers with distance and fill, when a drone
     /// starts, and the materials it takes. Every change goes through <see cref="EarthMining.ConfigureCourier(int, int[])"/>
     /// (a guest asks the host). On/off is the window's own switch.
     /// </summary>
@@ -40,7 +40,8 @@ namespace PlanetHarvest.UI
         private TextMeshProUGUI startLabel, lessLabel, moreLabel;
         private Image fromIcon, toIcon;
         private FlowDashes line;
-        private Glide waitingBar, ring;
+        private UiShape waitingBar;
+        private Glide ring;
 
         protected override string ObjectName => PartName;
         public override GameObject First => receiverButtons[0].gameObject.activeSelf ? receiverButtons[0].gameObject : startButton.gameObject;
@@ -112,7 +113,7 @@ namespace PlanetHarvest.UI
             }
             distance = Text(panel, "Entfernung", 10 + cell + 4, 49, w - 2 * (14 + cell), 16, 12, UiKit.Muted, TextRole.Caption, false, TextAlignmentOptions.Center);
             waiting = Text(panel, "Wartet", 12, 72, 270, 16, 12, UiKit.Paper, TextRole.Caption);
-            waitingBar = UiGauges.Segments(panel, "Wartebalken", 12, 90, 270, 9, 20, UiKit.Orange);
+            waitingBar = UiGauges.Stack(panel, "Wartebalken", 12, 90, 270, 14);
             ring = UiGauges.Ring(panel, "Startzeit", w - 48, 68, 36, UiKit.Orange, 4);
             countdown = Text(panel, "Startsekunden", w - 48, 77, 36, 18, 12, UiKit.Paper, TextRole.Caption, true, TextAlignmentOptions.Center);
             hostOnly = Text(panel, "Startzeithinweis", 292, 72, w - 302, 32, 12, UiKit.Muted, TextRole.Body, false, TextAlignmentOptions.MidlineRight);
@@ -283,8 +284,20 @@ namespace PlanetHarvest.UI
             var start = CourierRules.Start(config);
             long needed = start == CourierStart.MinLoad ? System.Math.Min(load, System.Math.Max(1, CourierRules.Threshold(config)) * unit) : load;
             waiting.text = Localization.Format("fleet.waiting", ready / unit, needed / unit);
-            waitingBar.Set(Mathf.Clamp01((float)((double)ready / needed)));
-            waitingBar.Shape.color = ready >= needed ? UiKit.Mint : UiKit.Orange;
+            waiting.color = ready >= needed ? UiKit.Mint : UiKit.Paper;
+            // The load of the next drone, one part per material in its colour.
+            int part = 0;
+            double free = 1;
+            for (int m = 1; sender.Content != null && m < HarvestInventory.MaterialSlots && part < UiShape.MaxParts && free > 0; m++)
+            {
+                var material = (MaterialId)m;
+                long amount = CourierRules.Carries(program, sender.Config, material) ? sender.Content.AmountOf(material) : 0;
+                if (amount <= 0) continue;
+                double share = System.Math.Min(free, (double)amount / needed);
+                free -= share;
+                waitingBar.SetPart(part++, (float)share, IconKit.MaterialColor(material));
+            }
+            waitingBar.TrimParts(part);
 
             // The clock of an interval start runs on the host only and is not part of the network state.
             bool interval = start == CourierStart.Interval, guest = mining.Crew != null && mining.Crew.IsGuest;

@@ -109,6 +109,31 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void EveryKindHasAFace()
+        {
+            foreach (var kind in Kinds) Assert.AreNotEqual(SheetPart.None, BuildingSheet.Part(kind), kind.ToString());
+            Assert.AreEqual(SheetPart.Tank, BuildingSheet.Part(BuildingKind.BallTank));
+            foreach (var pump in new[] { BuildingKind.ShorePump, BuildingKind.FloatPump, BuildingKind.SuctionTower })
+                Assert.AreEqual(SheetPart.Pump, BuildingSheet.Part(pump), pump.ToString());
+            Assert.AreEqual(SheetPart.Hub, BuildingSheet.Part(BuildingKind.PumpHub));
+            Assert.AreEqual(SheetPart.Receiver, BuildingSheet.Part(BuildingKind.DroneReceiver));
+            Assert.AreEqual(SheetPart.Hangar, BuildingSheet.Part(BuildingKind.Hangar));
+            Assert.AreEqual(SheetPart.Survey, BuildingSheet.Part(BuildingKind.Survey));
+            foreach (var kind in Kinds)
+                if (BuildingCatalog.IsGridKind(kind)) Assert.AreNotEqual(SheetPart.Plain, BuildingSheet.Part(kind), kind + " has a face of its own");
+        }
+
+        [Test]
+        public void ABallTankShowsItsLevelByVolume()
+        {
+            Assert.AreEqual(0, UiFaces.BallLevel(0));
+            Assert.AreEqual(1, UiFaces.BallLevel(1));
+            Assert.AreEqual(.5f, UiFaces.BallLevel(.5f), .001f);
+            Assert.AreEqual(.196f, UiFaces.BallLevel(.1f), .002f, "a tenth of the volume stands a fifth high");
+            Assert.AreEqual(1 - UiFaces.BallLevel(.1f), UiFaces.BallLevel(.9f), .001f);
+        }
+
+        [Test]
         public void ActionsFollowTheKind()
         {
             foreach (var kind in Kinds)
@@ -122,8 +147,6 @@ namespace PlanetHarvest.Tests
                 foreach (var action in new[] { BuildingSheet.Main(kind), BuildingSheet.Second(kind) })
                     if (action != SheetAction.None && action != SheetAction.StartStop)
                         Assert.AreNotEqual("action." + action, Localization.Text("action." + action));
-                var part = BuildingSheet.Part(kind);
-                if (part != SheetPart.None) Assert.AreNotEqual("device.tab." + part, Localization.Text("device.tab." + part));
             }
             var program = BuildingFixture.Program();
             var pack = new HarvestInventory(10 * HarvestInventory.CubicMetre);

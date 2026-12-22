@@ -130,7 +130,7 @@ namespace PlanetHarvest.Tests
         public void TheEquipmentFamiliesAreIndustrialAndNothingElse()
         {
             foreach (var model in new[] { "HandDrill", "PlasmaDrill", "Building_Workshop", "Building_Depot", "Machine_AreaSweeper", "Kit_Floor",
-                         "SpaceElevator_v4", "SpaceElevator_v4_LOD2", "DrillRobot", "RobotBox", "HoverHauler", "DrillTank", "TractorMast", "BeamHopper",
+                         "OrbitalCannon_v1", "OrbitalCannon_v1_LOD2", "DrillRobot", "RobotBox", "HoverHauler", "DrillTank", "TractorMast", "BeamHopper",
                          "CrawlerExcavator", "TowDrone", "Workbench" })
                 Assert.IsTrue(IndustrialPalette.IsIndustrial(model), model);
             foreach (var model in new[] { "AlienCrew", "AlienTool_ResonanceFork", "Container_OreHopper", "Container_GoldVault", "Rock", "TreePalm",

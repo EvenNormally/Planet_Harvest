@@ -243,7 +243,7 @@ namespace PlanetHarvest.Mining
             var chain = line.Chain;
             var facts = new LineFacts
             {
-                Id = line.Id, Masts = line.MastCount, Water = line.Water, HasTarget = line.HasTarget, ToPort = line.Port > 0 && line.Into == null,
+                Id = line.Id, Masts = line.Masts, Water = line.Water, HasTarget = line.HasTarget, ToPort = line.Port > 0 && line.Into == null,
                 Connected = status.Connected || line.Into != null, Broken = status.Bottleneck == BeamBottleneck.Interrupted,
                 TargetFull = status.Bottleneck == BeamBottleneck.Target, Rate = status.CubicMetresPerMinute,
                 Capacity = BeamTiers.CubicMetresPerMinute(BeamTiersOf(line), Beams.Settings.StepSeconds, line.Water),

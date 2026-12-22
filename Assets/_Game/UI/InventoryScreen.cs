@@ -511,7 +511,7 @@ namespace PlanetHarvest.UI
             detailName.text = spec.Name.ToUpperInvariant();
             long need = freight.NeededForContract(selected);
             detailText.text = Localization.Format("inv.detail", spec.DensityKgPerCubicMetre, spec.MilliCreditsPerCubicMetre / 1000f,
-                pack.AmountOf(selected) / unit, freight.Container(selected).Amount / unit) +
+                pack.AmountOf(selected) / unit, freight.StageLoad(selected) / unit) +
                 (need > 0 ? "\n" + UiKit.WarnTag + Localization.Format("inv.detailNeed", (need + unit - 1) / unit) + UiKit.EndTag : string.Empty);
         }
 
@@ -693,8 +693,8 @@ namespace PlanetHarvest.UI
                         // Price of the selected build tier; the tier is named once a higher one is licensed.
                         view.Line2.text = TierPrice(beams, beams.HopperPriceOf(beams.BuildTier));
                         unlocked = beams.Unlocked;
-                        buildable = unlocked && !beams.HasHopper;
-                        view.Status.text = beams.HasHopper ? Localization.Text("inv.bpBuilt") : unlocked ? Localization.Text("inv.bpReady")
+                        buildable = unlocked;
+                        view.Status.text = unlocked ? Localization.Text("inv.bpReady")
                             : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
                         choice = BuildChoice.Beam;
                         entryId = "hopper";
@@ -705,10 +705,10 @@ namespace PlanetHarvest.UI
                         // Reach and price of the selected build tier (Mk I: the TractorBeam asset values).
                         view.Line1.text = Localization.Format("inv.bpMast", beams.RangeOf(beams.BuildTier));
                         view.Line2.text = TierPrice(beams, beams.MastPriceOf(beams.BuildTier));
-                        unlocked = beams.Unlocked && beams.HasHopper;
+                        unlocked = beams.Unlocked;
                         buildable = unlocked;
-                        view.Status.text = unlocked ? Localization.Format("inv.bpMasts", beams.MastCount)
-                            : beams.Unlocked ? Localization.Text("inv.bpNeedsHopper") : Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts);
+                        view.Status.text = !unlocked ? Localization.Format("bank.lockedAfter", beams.Settings.UnlockAfterContracts)
+                            : beams.TotalMasts > 0 ? Localization.Format("inv.bpMasts", beams.TotalMasts) : Localization.Text("inv.bpReady");
                         choice = BuildChoice.Beam;
                         entryId = "mast";
                         break;

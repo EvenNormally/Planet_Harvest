@@ -72,7 +72,7 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>Credits invested in a node, handed back when it is removed.</summary>
         public int RefundOf(BeamLine line, int node) => line.Branch && line.MastCount == 0 ? 0
-            : node == 0 && !line.Branch ? HopperPriceOf(line.Tier(0)) : NodeFactor(line, node) * MastPriceOf(line.Tier(node));
+            : line.IsFunnel(node) ? HopperPriceOf(line.Tier(0)) : NodeFactor(line, node) * MastPriceOf(line.Tier(node));
 
         /// <summary>A junction mast counts as two masts of its tier.</summary>
         private static int NodeFactor(BeamLine line, int node) => line.JunctionAt(node) != null ? 2 : 1;
@@ -85,11 +85,16 @@ namespace PlanetHarvest.Logistics
             if (line == null || !lines.Contains(line) || node < 0 || node >= line.Nodes.Count) return "place.gridChanged";
             if (line.JunctionAt(node) != null) return null;
             if (elevator.Freight.CompletedContracts < JunctionContracts) { argument = JunctionContracts; return "beam.junctionLocked"; }
-            if (node == 0) return "beam.junctionHopper";
+            // The first node has nothing before it that could arrive at a junction.
+            if (node == 0) return line.IsFunnel(0) ? "beam.junctionHopper" : "beam.junctionFirst";
             // Its hand-over reaches the target directly: there would be no chain left behind the junction.
             if (node == line.MastCount && line.HasTarget) return "beam.junctionLast";
             return null;
         }
+
+        /// <summary>The node is the last one of a chain without a target: the next mast goes on there, no junction is needed.</summary>
+        public bool IsOpenEnd(BeamLine line, int node) =>
+            line != null && lines.Contains(line) && node >= 0 && node == line.MastCount && !line.HasTarget && line.JunctionAt(node) == null;
 
         /// <summary>
         /// Why no new chain may leave mast <paramref name="node"/> (localization key), or null. <paramref name="price"/> is
@@ -98,12 +103,15 @@ namespace PlanetHarvest.Logistics
         public string BranchProblem(BeamLine line, int node, out int price, out object argument)
         {
             price = 0;
+            argument = null;
+            // The open end of a chain simply goes on, whatever node it is (a single mast, a funnel).
+            if (IsOpenEnd(line, node)) return null;
             string problem = JunctionProblem(line, node, out argument);
             if (problem != null) return problem;
             var junction = JunctionOf(line, node);
             if (junction == null)
             {
-                if (node < line.MastCount) price = JunctionPriceOf(line.Tier(node));
+                price = JunctionPriceOf(line.Tier(node));
                 return null;
             }
             int leaving = 0;
@@ -122,9 +130,8 @@ namespace PlanetHarvest.Logistics
             string problem = BranchProblem(line, node, out int price, out object argument);
             if (problem != null) { reason = UI.Localization.Format(problem, argument); return false; }
             var junction = JunctionOf(line, node);
-            if (junction == null && node == line.MastCount)
+            if (IsOpenEnd(line, node))
             {
-                // The open end of a chain needs no junction to go on.
                 reason = null;
                 return TrySelect(line);
             }
@@ -156,7 +163,7 @@ namespace PlanetHarvest.Logistics
             if (index < 0 || open.HasTarget) return "place.gridChanged";
             string problem = JunctionProblem(into, node, out argument);
             if (problem != null) return problem;
-            if (open.Water != into.Water) return "link.medium";
+            if (!open.TakesMedium(into.Water)) return "link.medium";
             var junction = JunctionOf(into, node);
             if (junction == null)
             {
@@ -192,6 +199,8 @@ namespace PlanetHarvest.Logistics
             if (problem != null) { reason = UI.Localization.Format(problem, argument); return false; }
             if (!wallet.Spend(price)) { reason = UI.Localization.Format("place.credits", price); return false; }
             var junction = JunctionOf(into, node) ?? Split(into, node);
+            // An empty chain without a source takes the medium of the one it joins.
+            open.Water = junction.Logic.Water;
             open.Chain.AddSegment(junction.Logic.Tier);
             open.Nodes.Add(junction.Local);
             open.Yaws.Add(junction.Yaw);
@@ -456,6 +465,12 @@ namespace PlanetHarvest.Logistics
             {
                 AddLoad(line.Chain.Hopper, into);
                 AddLoad(line.Chain.Lane, into);
+                return;
+            }
+            if (FirstMastOf(line, node))
+            {
+                // The next mast keeps the buffer.
+                AddLoad(line.Chain, 0, into);
                 return;
             }
             if (node == 0)

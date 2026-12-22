@@ -34,10 +34,11 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void SpaceElevatorV4HasPlotsPortsLegsLodsAndColliders()
+        public void OrbitalCannonHasPlotsPortsLegsLodsAndColliders()
         {
             var prefab = Library().Prefab(GameModel.SpaceElevator);
-            Assert.That(AssetDatabase.GetAssetPath(prefab), Does.Contain("SpaceElevator_v4"));
+            Assert.That(AssetDatabase.GetAssetPath(prefab), Does.Contain(Logistics.SpaceElevatorModel.AssetName));
+            Assert.AreEqual("OrbitalCannon_v1", Logistics.SpaceElevatorModel.AssetName);
             var lods = prefab.GetComponent<LODGroup>();
             Assert.NotNull(lods, "LODGroup");
             Assert.AreEqual(3, lods.lodCount);
@@ -48,13 +49,14 @@ namespace PlanetHarvest.Tests
                 Assert.Fail(name + " missing");
                 return null;
             }
-            // Manifest v4 (scale 1): 35 m platform with 13.6 m plot ring, cabin travel 66.5 m, narrow keep-out r 3 m.
+            // The elevator's interface (scale 1): 35 m platform with 13.6 m plot ring, narrow keep-out r 3 m; the carriage of
+            // the loader rides 77 m up the rail.
             Assert.AreEqual(1f, Logistics.SpaceElevatorModel.Scale);
             var platform = Part("SE_Platform").GetComponent<ModelPart>();
             Assert.AreEqual(17.5f, platform.PlatformRadius, .01f);
             Assert.AreEqual(35f, platform.Bounds.size.x, .2f);
             Assert.AreEqual(13.6f, platform.RingRadius, .01f);
-            Assert.AreEqual(66.5f, Part("SE_Cabin").GetComponent<ModelPart>().TravelMax, .01f);
+            Assert.AreEqual(77f, Part("SE_Cabin").GetComponent<ModelPart>().TravelMax, .01f);
             var keepout = Part("COL_CoreAnchor_Keepout");
             Assert.IsTrue(keepout.GetComponent<ModelPart>().Keepout);
             Assert.IsNull(keepout.GetComponent<Collider>(), "Keep-out is a volume, not a collider");
@@ -80,7 +82,18 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, Part("SE_Slot_Intake").GetComponent<ModelPart>().Slot);
             Assert.NotNull(Part("SE_BridgeB_Ramp"));
             // Moving parts carry their followers and every LOD.
-            Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_Gate").parent);
+            Assert.AreEqual(Part("SE_Cabin"), Part("SE_Arm_Turret").parent);
+            Assert.AreEqual(Part("SE_Arm_Turret"), Part("SE_Arm_Upper").parent);
+            Assert.AreEqual(Part("SE_Arm_Upper"), Part("SE_Arm_Fore").parent);
+            Assert.AreEqual(Part("SE_Arm_Fore"), Part("SE_Arm_Wrist").parent);
+            Assert.AreEqual(Part("SE_Arm_Wrist"), Part("SE_Arm_Tip").parent);
+            for (int claw = 1; claw <= 3; claw++) Assert.AreEqual(Part("SE_Arm_Wrist"), Part($"SE_Arm_Claw_{claw:00}").parent);
+            Assert.AreEqual(Part("SE_Tower_Crown"), Part("SE_Rail_Crown").parent);
+            Assert.AreEqual(Part("SE_Tower_Segment_01"), Part("SE_Rail_01").parent);
+            Assert.AreEqual(Part("SE_Capsule"), Part("SE_Capsule_Fill").parent);
+            Assert.AreEqual(Part("SE_Capsule"), Part("SE_Capsule_Glass").parent);
+            Assert.AreEqual(Part("SE_FireConsole"), Part("SE_FireLever").parent);
+            Assert.AreEqual(Part("SE_FireConsole"), Part("COL_FireConsole").parent);
             Assert.AreEqual(Part("SE_Cabin"), Part("COL_Cabin_Floor").parent);
             Assert.AreEqual(Part("SE_Bridge_Straight"), Part("COL_Bridge_Rail_L").parent);
             Assert.AreEqual(Part("SE_BridgeB_Straight"), Part("COL_BridgeB_Rail_L").parent);
@@ -96,8 +109,42 @@ namespace PlanetHarvest.Tests
                 "on the rim like the material ports");
             Assert.AreEqual(Part("SE_Leg_01"), Part("SE_Leg_01_Inner").parent);
             Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_LOD1").parent);
-            // Tether end stays more than 20 m below the station orbit (planet radius + 150 m).
-            float top = Part("SE_Tether").localPosition.y + Part("SE_Tether").GetComponent<ModelPart>().Bounds.max.y;
+            // The cannon's own parts: four bays in reach of the arm, the capsule template with its fill on the inner
+            // floor, eight barrel segments with their rail, four chamber lamps and recoil rods, console and buyer hatch.
+            int bays = 0, segments = 0, rails = 0, lamps = 0, rods = 0;
+            foreach (var t in prefab.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.Contains("_LOD")) continue;
+                if (t.name.StartsWith("SE_Bay_")) bays++;
+                if (t.name.StartsWith("SE_Tower_Segment_")) segments++;
+                if (t.name.StartsWith("SE_Rail_") && char.IsDigit(t.name[t.name.Length - 1])) rails++;
+                if (t.name.StartsWith("SE_Chamber_Light_")) lamps++;
+                if (t.name.StartsWith("SE_Recoil_")) rods++;
+            }
+            Assert.AreEqual(Progression.ContractSpec.MaxRequirements, bays, "one bay per requirement of a stage");
+            Assert.AreEqual(8, segments);
+            Assert.AreEqual(segments, rails, "a rail piece per barrel segment");
+            Assert.AreEqual(Progression.ContractSpec.MaxRequirements, lamps);
+            Assert.AreEqual(4, rods);
+            Assert.NotNull(Part("SE_Buyer"));
+            Assert.NotNull(Part("SE_FireConsole_Light"));
+            var upper = Part("SE_Arm_Upper").GetComponent<ModelPart>();
+            var fore = Part("SE_Arm_Fore").GetComponent<ModelPart>();
+            float reach = upper.Length + fore.Length;
+            Vector3 shoulder = prefab.transform.InverseTransformPoint(Part("SE_Arm_Upper").position);
+            for (int bay = 1; bay <= bays; bay++)
+            {
+                Vector3 foot = prefab.transform.InverseTransformPoint(Part($"SE_Bay_{bay:00}").position);
+                float away = new Vector2(foot.x - shoulder.x, foot.z - shoulder.z).magnitude;
+                Assert.Less(away, reach * .75f, $"bay {bay} lies well inside the reach of the arm");
+            }
+            var capsule = Part("SE_Capsule").GetComponent<ModelPart>();
+            Assert.AreEqual(Logistics.StageCapsule.TemplateHeight, capsule.Bounds.max.y, .02f);
+            Assert.AreEqual(0, capsule.Bounds.min.y, .02f, "pivot at the foot");
+            Assert.AreEqual(0, Part("SE_Capsule_Fill").GetComponent<ModelPart>().Bounds.min.y, .02f, "the fill grows from its pivot");
+            // The muzzle of the full barrel stays more than 20 m below the station orbit (planet radius + 150 m).
+            float top = Part("SE_Tower_Crown").localPosition.y + Part("SE_Tower_Crown").GetComponent<ModelPart>().Bounds.max.y;
+            Assert.AreEqual(84f, top, .1f);
             Assert.Less(top, Station.SpaceStationHub.OrbitAltitude - 20);
         }
 

@@ -37,7 +37,7 @@ namespace PlanetHarvest.Station
         private int signLanguage = -1, signKeys = -1;
         private Animator[] crew = new Animator[0];
         private int cheeredContracts = -1;
-        private bool returning;
+        private int seenArrivals = -1;
         private string news = string.Empty;
         private float newsUntil, nextBoard;
         public StationGravity Gravity { get; private set; }
@@ -47,7 +47,7 @@ namespace PlanetHarvest.Station
         /// <summary>Orbit position 0..1. The host advances it; a guest follows the host's value.</summary>
         public float Phase { get; private set; } = .08f;
         public bool Replica { get; set; }
-        /// <summary>Raised when a full cabin reaches the orbit dock (station shows and plays it).</summary>
+        /// <summary>Raised when the shot of a stage reaches the orbit dock (station shows and plays it).</summary>
         public event System.Action<MaterialId> CargoArrived;
 
         public void Initialize(VoxelPlanet moon, Vector3 baseUp, ModelLibrary models, EarthFreight wallet)
@@ -298,12 +298,13 @@ namespace PlanetHarvest.Station
                 Cheer();
                 Announce("AUFTRAG ERFÜLLT!");
             }
-            if (freight.Returning && !returning && freight.Flying != MaterialId.None)
+            // The shot of a stage reached orbit (#362): the crew is told once per arrival.
+            if (seenArrivals >= 0 && freight.Arrivals > seenArrivals && freight.LastArrival.material != MaterialId.None)
             {
-                Announce($"Fracht angekommen: {freight.Flying.Name()}");
-                CargoArrived?.Invoke(freight.Flying);
+                Announce($"Fracht angekommen: {freight.LastArrival.volume / HarvestInventory.CubicMetre} m³");
+                CargoArrived?.Invoke(freight.LastArrival.material);
             }
-            returning = freight.Returning;
+            seenArrivals = freight.Arrivals;
             if (Time.unscaledTime >= nextBoard) RefreshBoard();
         }
 
@@ -331,16 +332,17 @@ namespace PlanetHarvest.Station
             var text = new System.Text.StringBuilder();
             text.Append($"<b>PLANET IM ORBIT  {progress.OrbitFraction * 100:F2} %</b>\n");
             text.Append(contract == null ? "Alle Aufträge erfüllt\n"
-                : $"{contract.Title} · {freight.Contracts.CurrentProgress / HarvestInventory.CubicMetre}/{contract.RequiredVolume / HarvestInventory.CubicMetre} m³\n");
+                : $"{contract.Title} · {freight.StageProgressTotal / HarvestInventory.CubicMetre}/{contract.RequiredVolume / HarvestInventory.CubicMetre} m³\n");
             text.Append($"<color=#FFD23F>{freight.Credits} Credits</color>");
             int shown = 0;
-            foreach (var spec in freight.Program.Materials)
-            {
-                var bin = freight.Container(spec.Id);
-                if (bin.Amount == 0 || shown >= 3) continue;
-                text.Append(shown == 0 ? "\n" : "  ·  ").Append($"{spec.Name} {bin.Amount / HarvestInventory.CubicMetre}/{bin.Capacity / HarvestInventory.CubicMetre}");
-                shown++;
-            }
+            if (contract != null)
+                foreach (var requirement in contract.Requirements)
+                {
+                    if (shown >= 3) break;
+                    text.Append(shown == 0 ? "\n" : "  ·  ").Append(
+                        $"{requirement.Material.Name()} {freight.StageProgress(requirement.Material) / HarvestInventory.CubicMetre}/{requirement.CubicMetres}");
+                    shown++;
+                }
             if (Time.unscaledTime < newsUntil) text.Append($"\n<color=#80E5BE>{news}</color>");
             board.text = text.ToString();
             var view = Camera.main;

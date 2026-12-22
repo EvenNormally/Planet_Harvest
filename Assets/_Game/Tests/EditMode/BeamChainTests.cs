@@ -118,24 +118,29 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void ElevatorSinkFillsTheMatchingContainerAndBacksUpDuringFlight()
+        public void PortSinkFillsTheStageContainerAndSellsTheRestWithoutBackingUp()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            var sink = new PortSink(freight) { Material = MaterialId.IronOre };
+            var pack = new HarvestInventory(8 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, 8 * Unit));
+            freight.Load(pack, MaterialId.Stone);
+            var sink = new PortSink(freight) { Material = MaterialId.Stone };
             var chain = Chain(1);
-            chain.Hopper.TryAdd(MaterialId.IronOre, 6 * Unit);
-            // The iron container holds 4 m³: the fourth lump fills it, the load moves into the cabin and the container is free again.
+            chain.Hopper.TryAdd(MaterialId.Stone, 6 * Unit);
+            // The stage asks for 12 m³: the fourth lump fills the container and the loader arm fetches it.
             chain.Advance(.5f * 8, sink);
-            Assert.AreEqual(MaterialId.IronOre, freight.Flying);
-            Assert.AreEqual(4 * Unit, freight.CabinLoad);
-            Assert.AreEqual(0, freight.Container(MaterialId.IronOre).Amount);
+            Assert.AreEqual(MaterialId.Stone, freight.Flying);
+            Assert.AreEqual(12 * Unit, freight.CabinLoad);
+            Assert.AreEqual(0, freight.StageLoad(MaterialId.Stone));
+            Assert.AreEqual(0, freight.SoldVolume);
             chain.Advance(.5f * 2, sink);
-            Assert.IsFalse(chain.Blocked, "The container takes lumps while the cabin is away.");
-            Assert.AreEqual(6 * Unit, freight.InFlight + freight.Container(MaterialId.IronOre).Amount + chain.Lane.Amount + chain.Hopper.Amount);
-            freight.Advance(2 * EarthFreight.LegSeconds);
+            Assert.IsFalse(chain.Blocked, "What the stage does not need any more is sold: a port never backs up.");
+            Assert.AreEqual(14 * Unit, TestFreight.Booked(freight) + chain.Lane.Amount + chain.Hopper.Amount);
             chain.Advance(10, sink);
-            Assert.AreEqual(4 * Unit, freight.Delivered(MaterialId.IronOre));
-            Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount);
+            Assert.AreEqual(2 * Unit, freight.SoldVolume);
+            Assert.AreEqual(5, freight.Credits, "2 m³ stone, paid at once");
+            Assert.AreEqual(2 * Unit, freight.Delivered(MaterialId.Stone));
+            Assert.AreEqual(14 * Unit, TestFreight.Booked(freight));
             Assert.AreEqual(0, chain.LumpCount);
         }
 
@@ -154,8 +159,9 @@ namespace PlanetHarvest.Tests
                 stoneChain.Advance(.5f, stonePort);
                 ironChain.Advance(.5f, ironPort);
             }
-            Assert.AreEqual(3 * Unit, freight.Container(MaterialId.Stone).Amount);
-            Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount);
+            Assert.AreEqual(3 * Unit, freight.StageLoad(MaterialId.Stone), "The landing contract asks for stone.");
+            Assert.AreEqual(2 * Unit, freight.Delivered(MaterialId.IronOre), "Iron is not asked for yet: sold.");
+            Assert.AreEqual(5 * Unit, TestFreight.Booked(freight));
             Assert.AreEqual(0, stoneChain.LumpCount + ironChain.LumpCount);
             // A foreign lump at a port is refused and waits (no loss, no double booking).
             var wrong = Chain(1);
@@ -163,7 +169,7 @@ namespace PlanetHarvest.Tests
             for (int i = 0; i < 10; i++) wrong.Advance(.5f, stonePort);
             Assert.IsTrue(wrong.Blocked);
             Assert.AreEqual(Unit, wrong.Lane.Amount + wrong.Hopper.Amount);
-            Assert.AreEqual(0, freight.Container(MaterialId.Soil).Amount);
+            Assert.AreEqual(0, freight.StageLoad(MaterialId.Soil) + freight.Delivered(MaterialId.Soil));
         }
 
         [Test]
@@ -212,7 +218,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void SnapshotValidationRejectsTwoChainsOnOnePort()
+        public void SnapshotValidationBoundsTheChainsOnOnePort()
         {
             var settings = ScriptableObject.CreateInstance<BeamSettings>();
             try
@@ -224,8 +230,17 @@ namespace PlanetHarvest.Tests
                 };
                 var ok = new BeamNetworkSnapshot { lines = new[] { Line(1), Line(2) }, active = -1 };
                 BeamNetwork.Validate(ok, settings, 150, 17);
-                var doubled = new BeamNetworkSnapshot { lines = new[] { Line(2), Line(2) }, active = -1 };
-                Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(doubled, settings, 150, 17));
+                // A port takes several chains at the higher logistics tiers (LogisticsTiers); one more than the best tier is broken.
+                int most = LogisticsTiers.LinesPerPort(int.MaxValue);
+                Assert.Greater(most, 1, "precondition");
+                BeamNetworkSnapshot Crowded(int count)
+                {
+                    var state = new BeamNetworkSnapshot { lines = new BeamLineSnapshot[count], active = -1 };
+                    for (int i = 0; i < count; i++) state.lines[i] = Line(2);
+                    return state;
+                }
+                Assert.DoesNotThrow(() => BeamNetwork.Validate(Crowded(most), settings, 150, 17));
+                Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(Crowded(most + 1), settings, 150, 17));
                 var outside = new BeamNetworkSnapshot { lines = new[] { Line(30) }, active = -1 };
                 Assert.Throws<InvalidDataException>(() => BeamNetwork.Validate(outside, settings, 150, 17));
             }
@@ -233,26 +248,31 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void PortTakingAFractionShrinksTheLumpInsteadOfCountingItTwice()
+        public void ALumpSplitBetweenContainerAndSaleIsCountedOnce()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            var pack = new HarvestInventory(10 * Unit);
-            Assert.IsTrue(pack.TryAdd(MaterialId.IronOre, 7 * Unit / 2));
-            freight.Load(pack, MaterialId.IronOre);
-            var sink = new PortSink(freight) { Material = MaterialId.IronOre };
+            var pack = new HarvestInventory(12 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, 23 * Unit / 2));
+            freight.Load(pack, MaterialId.Stone);
+            var sink = new PortSink(freight) { Material = MaterialId.Stone };
             var chain = Chain(1);
-            chain.Hopper.TryAdd(MaterialId.IronOre, 2 * Unit);
-            long total = 11 * Unit / 2;
+            chain.Hopper.TryAdd(MaterialId.Stone, 2 * Unit);
+            long total = 27 * Unit / 2;
             chain.Advance(.5f * 5, sink);
-            // The container had room for 0.5 m³, ran full and shipped; the other half stays in the head slot.
-            Assert.AreEqual(Unit / 2, chain.SlotVolume(3));
-            Assert.IsTrue(chain.Blocked);
-            Assert.AreEqual(total, freight.Container(MaterialId.IronOre).Amount + freight.InFlight + chain.Lane.Amount + chain.Hopper.Amount);
-            Assert.AreEqual(chain.Lane.Amount + chain.Hopper.Amount, BeamChain.Holding(chain.Capture(), MaterialId.IronOre));
+            // The container had room for 0.5 m³ and ran full; the other half of the lump was sold.
+            Assert.AreEqual(12 * Unit, freight.CabinLoad);
+            Assert.AreEqual(Unit / 2, freight.SoldVolume);
+            // Nothing of the split lump stays at the end of the lane: what stands there is the whole second lump.
+            Assert.AreEqual(Unit, chain.SlotVolume(3));
+            Assert.AreEqual(Unit, chain.Lane.Amount);
+            Assert.IsFalse(chain.Blocked);
+            Assert.AreEqual(total, TestFreight.Booked(freight) + chain.Lane.Amount + chain.Hopper.Amount);
+            Assert.AreEqual(chain.Lane.Amount + chain.Hopper.Amount, BeamChain.Holding(chain.Capture(), MaterialId.Stone));
             chain.Advance(10, sink);
             Assert.AreEqual(0, chain.Lane.Amount);
             Assert.AreEqual(0, chain.LumpCount);
-            Assert.AreEqual(total, freight.Container(MaterialId.IronOre).Amount + freight.InFlight);
+            Assert.AreEqual(total, TestFreight.Booked(freight));
+            Assert.AreEqual(3 * Unit / 2, freight.SoldVolume);
         }
 
         [Test]

@@ -125,5 +125,22 @@ namespace PlanetHarvest.Tests
             Assert.GreaterOrEqual(nodes.Count, 1);
             Assert.LessOrEqual(end.Distance(nodes[nodes.Count - 1].Foot), 10);
         }
+
+        [Test]
+        public void ARouteThatBringsItsFirstMastNeedsNoSecondOne()
+        {
+            var end = new RouteEnd { Kind = RouteEndKind.Device, At = At(0, 6) * (1 + 2 / Radius), Range = 10, Emitter = 3.2f, FromStart = true };
+            Assert.IsTrue(RoutePlanner.Plan(At(0, 0), new Vector3[0], Range, Range, Spacing, Flat, nodes, end));
+            Assert.AreEqual(0, nodes.Count, "the first mast hands over itself");
+            end.FromStart = false;
+            Assert.IsTrue(RoutePlanner.Plan(At(0, 0), new Vector3[0], Range, Range, Spacing, Flat, nodes, end));
+            Assert.GreaterOrEqual(nodes.Count, 1, "a standing node at the start needs a mast behind it");
+            end = new RouteEnd { Kind = RouteEndKind.Device, At = At(0, 40), Range = 10, Emitter = 3.2f, FromStart = true };
+            Assert.IsTrue(RoutePlanner.Plan(At(0, 0), new Vector3[0], Range, Range, Spacing, Flat, nodes, end));
+            Assert.GreaterOrEqual(nodes.Count, 1);
+            Assert.LessOrEqual(end.Distance(nodes[nodes.Count - 1].Foot), 10);
+            Assert.IsTrue(RoutePlanner.Plan(At(0, 0), new Vector3[0], Range, Range, Spacing, Flat, nodes, new RouteEnd { FromStart = true }), "one free mast");
+            Assert.AreEqual(0, nodes.Count);
+        }
     }
 }

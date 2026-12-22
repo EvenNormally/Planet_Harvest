@@ -166,31 +166,31 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void PartialAcceptanceAtThePortShrinksThePacketAndKeepsTheBalance()
+        public void APacketSplitBetweenContainerAndSaleLeavesTheSlotFreeAndKeepsTheBalance()
         {
             var freight = new EarthFreight(TestFreight.Act1());
-            var pack = new HarvestInventory(10 * Unit);
-            Assert.IsTrue(pack.TryAdd(MaterialId.IronOre, 5 * Unit / 2));
-            Assert.AreEqual(5 * Unit / 2, freight.Load(pack, MaterialId.IronOre), "The iron container (4 m³) holds 2.5 m³");
+            var pack = new HarvestInventory(12 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.Stone, 21 * Unit / 2));
+            Assert.AreEqual(21 * Unit / 2, freight.Load(pack, MaterialId.Stone), "The stage's stone container (12 m³) holds 10.5 m³");
             var chain = Chain(BeamTiers.MkII, BeamTiers.MkII);
-            Assert.IsTrue(chain.Hopper.TryAdd(MaterialId.IronOre, 4 * Unit));
-            var port = new PortSink(freight) { Material = MaterialId.IronOre };
-            long total = 13 * Unit / 2;
+            Assert.IsTrue(chain.Hopper.TryAdd(MaterialId.Stone, 4 * Unit));
+            var port = new PortSink(freight) { Material = MaterialId.Stone };
+            long total = 29 * Unit / 2;
             chain.Advance(.5f * 4, port);
             Assert.AreEqual(4 * Unit, chain.SlotVolume(3), "One 4 m³ packet waits at the last mast");
+            Assert.AreEqual(total, TestFreight.Booked(freight) + chain.Lane.Amount + chain.Hopper.Amount);
             chain.Advance(.5f, port);
-            // The container takes 1.5 m³, runs full and ships its 4 m³; 2.5 m³ stay in the head slot.
-            Assert.AreEqual(5 * Unit / 2, chain.SlotVolume(3));
-            Assert.AreEqual(MaterialId.IronOre, chain.Slot(3));
-            Assert.IsTrue(chain.Blocked);
-            Assert.AreEqual(BeamBottleneck.Target, chain.FindBottleneck(out _));
-            Assert.AreEqual(total, freight.Container(MaterialId.IronOre).Amount + freight.InFlight + chain.Lane.Amount + chain.Hopper.Amount);
-            Assert.AreEqual(chain.Lane.Amount + chain.Hopper.Amount, BeamChain.Holding(chain.Capture(), MaterialId.IronOre),
-                "The balance counts the real packet volume, not a whole lump");
-            chain.Advance(.5f, port);
-            Assert.AreEqual(0, chain.Lane.Amount);
+            // The container takes 1.5 m³ and leaves on the loader arm; the other 2.5 m³ are sold.
+            Assert.AreEqual(12 * Unit, freight.CabinLoad);
+            Assert.AreEqual(5 * Unit / 2, freight.SoldVolume);
+            Assert.AreEqual(6, freight.Credits, "2.5 m³ at 2.5, rounded down");
+            Assert.AreEqual(0, chain.SlotVolume(3));
             Assert.AreEqual(MaterialId.None, chain.Slot(3), "A slot is free once its volume is 0");
-            Assert.AreEqual(total, freight.Container(MaterialId.IronOre).Amount + freight.InFlight);
+            Assert.IsFalse(chain.Blocked);
+            Assert.AreNotEqual(BeamBottleneck.Target, chain.FindBottleneck(out _), "The cannon never holds a chain up");
+            Assert.AreEqual(0, chain.Lane.Amount + chain.Hopper.Amount);
+            Assert.AreEqual(0, BeamChain.Holding(chain.Capture(), MaterialId.Stone));
+            Assert.AreEqual(total, TestFreight.Booked(freight));
         }
 
         [Test]
@@ -472,6 +472,7 @@ namespace PlanetHarvest.Tests
             var freight = new EarthFreight(program);
             var state = freight.Capture();
             state.deliveredByMaterial[(int)MaterialId.Soil] = completed * Unit;
+            state.stage = state.rewardedContracts = completed;
             state.credits = credits;
             freight.Restore(state);
             Assert.AreEqual(completed, freight.CompletedContracts);

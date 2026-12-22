@@ -204,8 +204,8 @@ namespace PlanetHarvest.Tests
             var purse = freight.Capture();
             purse.credits = 10000000;
             // Junctions need three finished contracts.
-            for (int m = 1; m < HarvestInventory.MaterialSlots; m++) purse.deliveredByMaterial[m] = 1000 * HarvestInventory.CubicMetre;
-            purse.rewardedContracts = Progression.ContractLedger.CountCompleted(freight.Program, purse.deliveredByMaterial);
+            foreach (var spec in freight.Program.Materials) purse.deliveredByMaterial[(int)spec.Id] = 1000 * HarvestInventory.CubicMetre;
+            purse.stage = purse.rewardedContracts = Progression.ContractLedger.CountCompleted(freight.Program, purse.deliveredByMaterial);
             freight.Restore(purse);
             Assert.GreaterOrEqual(freight.CompletedContracts, BeamNetwork.JunctionContracts, "precondition");
             var random = new System.Random(4711);

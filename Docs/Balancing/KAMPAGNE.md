@@ -13,26 +13,30 @@ Stufentabellen, Meilensteine, Rechenbeispiele und die neuen Ergebnisse stehen in
 Prüfung in `GEOLOGIE.md`. Die Ergebnistabellen weiter unten sind **vor der Umstellung gerechnet** und bleiben als
 Vergleich stehen.
 
+**Umstellung 22.12.2026 (Orbitalkanone, ENTSCHEIDUNGEN #362 ff.):** Die Kabine ist entfallen, die Anlage begrenzt den Durchsatz nicht
+mehr. Küstenwelt jetzt 22,1 h solo und 12,8 h zu viert (gemessener Leviathan 26,8 / 17,1 h), `Default()` bei r 150 m
+27,3 / 16,7 h [Sim]. Alle Kabinenwerte in den älteren Ergebnissen unten sind abgelöst.
+
 ## Rechenweg
 
 Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 
 - **Volumen** = Mindestmengen der Aufträge × (1 + Abraum) + Räumungsanteil × Planetenvolumen; der letzte Akt räumt
   den Rest bis 99,5 % (Finale).
-- **Durchsatz** = min(Rucksäcke + Ketten × 120 m³/min + Großmaschinen, Kabinenleistung des Akts) + Orbit-direkt,
+- **Durchsatz** = Rucksäcke + Ketten × 120 m³/min + Großmaschinen + Orbit-direkt,
   begrenzt durch das Terrain-Budget.
 - **Rucksack-Rundlauf (neu)** = Kapazität / (Kapazität / Rohrate des Werkzeugs + 2 × Weg / Tempo + 1,55 s Abladen).
   Mit Rucksack-Uplink U: Rohrate R, wenn der Uplink mithält, sonst das Bessere aus „stehen“ (U) und „pendeln“
   (R·C / (C + (R − U)·T)). Vor der Umstellung: Kapazität / (2 × Weg / Tempo + 2,85 s), weil „zwei Schläge den
   Rucksack füllen“. **„Abbau ist nie der Engpass“ gilt nicht mehr:** früh begrenzt der Abbau (nah) bzw. der Weg (fern),
-  in der Mitte Abbau, Weg und Uplink, in den Akten 3–4 die Kabine.
+  danach Ketten und Maschinen (zu viert in Akt 2 der Uplink), im Finale die Orbit-direkt-Geräte.
 - **Suchen/Bauen**: geschätzte Minuten je Akt (neue Vorkommen finden, Höhlen/Reservoire freilegen, Ketten und
   Maschinen bauen und umsetzen); Wege und Suchzeit wachsen linear mit dem Radius.
 - **Mehrere Spieler**: Rucksäcke × Spielerzahl; Suchen/Bauen ÷ (1 + 0,5 × weitere Spieler); Maschinenleistung
-  × (1 + 0,5 × weitere Spieler); Kabine und Terrain-Budget bleiben gemeinsam. „Zu viert“ ist eine Modellrechnung;
+  × (1 + 0,5 × weitere Spieler); das Terrain-Budget bleibt gemeinsam. „Zu viert“ ist eine Modellrechnung;
   das Spiel hat Host + einen Gast.
-- **Meilensteine (neu)**: erster Kauf = Handbohrer Stufe 1 (15 Cr) nach dem ersten Erdcontainer (20 m³, 20 Cr, beides aus
-  dem Auftrags-Asset gelesen) + 3 s Kabine + 1 min Station, in aktiven Minuten; erste größere Maschine = Bohrroboter
+- **Meilensteine (neu)**: erster Kauf = Handbohrer Stufe 1 (15 Cr) nach 18 m³ Stein (12 m³ Kapsel, 6 m³
+  Sofortverkauf = 15 Cr, aus dem Auftrags-Asset gelesen) + 1 min Station, in aktiven Minuten; erste größere Maschine = Bohrroboter
   nach Auftrag 3 für 80 Cr; dazu erste gesperrte Schicht, Saugrüssel, Uplink U1, H3, Rampe, Tagebau, H4, Finale
   (`PROGRESSION.md`, Abschnitt 3). Vor der Umstellung: Einführung 9 min + Landevertrag (50 m³, 90 Credits, feste
   Konstanten, die nicht mehr zum Asset passten) + 2 min Bank; Bohrroboter nach Auftrag 4 bzw. 1.
@@ -42,7 +46,6 @@ Ein Akt dauert *Volumen / Durchsatz + Suchen/Bauen*.
 | Annahme | Wert | Wirkung |
 | --- | --- | --- |
 | Suchen/Bauen je Akt (solo, r 120) | 36 / 70 / 120 / 150 / 130 / 85 min | Hauptanteil der Akte 1–4 |
-| Kabinenleistung je Akt | 100 / 400 / 600 / 2 500 / 12 000 / 20 000 m³/min | verlangt mitwachsende Kabine (Elevator-Stufen, M1/M3) |
 | Großmaschinen | 0 / 0 / 0 / 1 500 / 9 000 / 16 000 m³/min | Großbohrer, Tagebau, Bohrkranz (M3) |
 | Terrain-Budget | 20 000 m³/min ≈ 333 Zellen/s | Messung in QA-006 |
 | Räumung Akt 5 | 25 % des Planeten | Rest im Akt 6 |
@@ -101,16 +104,16 @@ Code: `CampaignModel.CoastWorld()`, Test: `LogisticsTierTests.TheCoastWorldCampa
 Neu gegenüber `Default()`:
 
 - **Planetenvolumen** 170,8 Mio m³ (gebackene Zellzahl von `StarterEarth`, nicht die Kugelformel).
-- **Kabine aus den Logistikstufen** (`LogisticsTiers`): eine Containerladung je 6-s-Rundfahrt, Stein-Container
+- **Kabine aus den Logistikstufen** (abgelöst, #362/#364; `LogisticsTiers`): eine Containerladung je 6-s-Rundfahrt, Stein-Container
   12 × Faktor 1 / 4 / 10 / 25 / 100 / 250 → 120 / 480 / 1 200 / 3 000 / 12 000 / 30 000 m³/min.
-- **Orbit-direkt-Durchsatz** (Singularitäts-Werfer, Leviathan) läuft an der Kabine vorbei, begrenzt nur durch das
+- **Orbit-direkt-Durchsatz** (Singularitäts-Werfer, Leviathan) kommt zu Händen, Ketten und Maschinen hinzu, begrenzt nur durch das
   Terrain-Budget: Akt 5 60 000 m³/min, Akt 6 450 000 m³/min, Budget 1,2 Mio m³/min (Plan, Messung QA-008).
 - **Suchzeiten** kürzer als in `Default()` (20 / 25 / 40 / 45 / 35 / 20 min bei r 120, skaliert ×2,83), weil die
   gebackene Welt die ersten Adern an die Basis legt und Fernwerkzeuge Vorkommen aus 9–18 m erreichen. **Annahme für den
   Spieltest.**
 - Räumungsanteile 0 / 0,005 % / 0,05 % / 0,2 % / 3 % des Planeten in den Akten 1–5, Akt 6 räumt den Rest bis 99,5 %.
 
-**Nach der Umstellung (03.12.2026) [Sim]:** 22,6 h solo, 15,1 h zu viert (Leviathan wie geplant); mit dem gemessenen
+**Nach der Umstellung (03.12.2026, noch mit Kabine; aktuelle Werte oben) [Sim]:** 22,6 h solo, 15,1 h zu viert (Leviathan wie geplant); mit dem gemessenen
 Leviathan-Durchsatz aus QA-008 (245 000 statt 450 000 m³/min) 27,4 h solo, 19,4 h zu viert. Erster Kauf nach 2,0 min
 aktiv, Bohrroboter (ab Auftrag 3) nach 60 min. Akttabelle, Ausrüstung je Akt und Abweichungen vom Plan:
 `PROGRESSION.md`, Abschnitte 3, 5, 7 und 9. Bewegung in den Akten 2–6 jetzt HoverBike 10,4 m/s (vorher 9,6 m/s).

@@ -9,16 +9,23 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Rules of a store (part of the building window, ENTSCHEIDUNGEN.md #297): page "materials" with one line per material
-    /// (symbol tile = allowed, stock bar with a mark for minimum and maximum, both set with − and +; a silo chooses its one
-    /// material there), page "ports" with one lane per outlet and arriving chain (lamp, arrow, mode, rank, limit per minute,
-    /// fill level). Every change goes through <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
+    /// Face of a store (part of the building window, ENTSCHEIDUNGEN.md #297). It opens on the page "stock": the store as a
+    /// large vessel with its content as material layers, the amount as a big number and a chip per material. Behind it the
+    /// rules: page "materials" with one line per material (symbol tile = allowed, stock bar with a mark for minimum and
+    /// maximum, both set with − and +; a silo chooses its one material there), page "ports" with one lane per outlet and
+    /// arriving chain (lamp, arrow, mode, rank, limit per minute, fill level). Every change goes through
+    /// <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class StoragePart : DevicePart
     {
         public const string PartName = "Lagerregeln";
         public const string PagePrefix = "Lagerseite:", MaterialPrefix = "LagerMaterial:", MinPrefix = "LagerMindest:", MaxPrefix = "LagerHöchst:",
             OutletPrefix = "LagerAusgang:", InletPrefix = "LagerEingang:";
+        public const string VesselName = "Lagerbehälter", ChooseButton = "LagerWahl";
+        /// <summary>Pages by the number in their tile's name; the tiles stand in the order stock, materials, ports.</summary>
+        public const int MaterialPage = 0, PortPage = 1, StockPage = 2;
+        private const int Pages = 3;
+        private const float StockY = 6, VesselWidth = 212, SideX = 226;
         private const int Rows = HarvestInventory.MaterialSlots - 1, Ports = StorageRules.MaxPorts;
         private const float PageY = 32, HintHeight = 32, HeadHeight = 16, RowHeight = 26, RowStep = 29, LaneHeight = 36, LaneStep = 38;
         // Columns of a material line and of a port lane.
@@ -67,29 +74,37 @@ namespace PlanetHarvest.UI
         private readonly MaterialRow[] materials = new MaterialRow[Rows];
         private readonly PortRow[] outlets = new PortRow[Ports], inlets = new PortRow[Ports];
         private readonly List<int> arriving = new List<int>(Ports);
-        private RectTransform materialPage, portPage, inletHead;
-        private Button materialTab, portTab;
-        private TextMeshProUGUI materialTabLabel, portTabLabel, hint, headMaterial, headStock, headMin, headMax, headOut, headIn, noInlet;
+        private RectTransform stockPage, materialPage, portPage, inletHead;
+        private readonly Button[] tabs = new Button[Pages];
+        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[Pages];
+        private TextMeshProUGUI hint, headMaterial, headStock, headMin, headMax, headOut, headIn, noInlet, chooseLabel;
         private readonly TextMeshProUGUI[] captions = new TextMeshProUGUI[4];
+        private Vessel vessel;
+        private StockView stock;
+        private Button choose;
         private float listHeight;
-        private bool showPorts;
+        private int page = StockPage, shownStore;
+
+        /// <summary>Page shown now, and the number of material layers in the vessel (tests).</summary>
+        public int ShownPage => page;
+        public int Layers { get; private set; }
 
         protected override string ObjectName => PartName;
-        public override GameObject First => materialTab.gameObject;
+        public override GameObject First => choose.gameObject.activeInHierarchy ? choose.gameObject : tabs[page].gameObject;
 
         // ------------------------------------------------------------------ building the part
 
         protected override void Build(float w, float h)
         {
-            float half = (w - 8) * .5f;
-            (materialTab, materialTabLabel) = Pill(root, PagePrefix + 0, 0, 0, half, 26, 12, () => Page(false));
-            (portTab, portTabLabel) = Pill(root, PagePrefix + 1, half + 8, 0, half, 26, 12, () => Page(true));
-            Face(materialTab, materialTabLabel, IconKit.Get(Icon.ActList), 14);
-            Face(portTab, portTabLabel, IconKit.Get(Icon.ActFlow), 14);
+            MakeTab(StockPage, 0, w, Icon.ActLoad);
+            MakeTab(MaterialPage, 1, w, Icon.ActList);
+            MakeTab(PortPage, 2, w, Icon.ActFlow);
             hint = Text(root, "Hinweis", 2, h - HintHeight, w - 4, HintHeight, 12, UiKit.Muted, TextRole.Body);
             listHeight = h - PageY - HintHeight - HeadHeight - 2;
+            BuildStock(w, h);
             materialPage = PageRoot("Materialien", w, h);
             portPage = PageRoot("Anschlüsse", w, h);
+            root.gameObject.AddComponent<FaceWatch>().Hidden = Hidden;
 
             headMaterial = Head(materialPage, "KopfMaterial", 6, 66, TextAlignmentOptions.MidlineLeft);
             headStock = Head(materialPage, "KopfBestand", 74, StockX + StockWidth - 74, TextAlignmentOptions.MidlineRight);
@@ -116,6 +131,24 @@ namespace PlanetHarvest.UI
                 outlets[i] = MakePort(OutletPrefix + i, HeadHeight + i * LaneStep, w, i, true);
                 inlets[i] = MakePort(InletPrefix + i, 0, w, i, false);
             }
+        }
+
+        private void MakeTab(int which, int place, float w, Icon icon)
+        {
+            const float gap = 8;
+            float width = (w - gap * (Pages - 1)) / Pages;
+            (tabs[which], tabLabels[which]) = Pill(root, PagePrefix + which, place * (width + gap), 0, width, 26, 12, () => Page(which));
+            Face(tabs[which], tabLabels[which], IconKit.Get(icon), 14);
+        }
+
+        /// <summary>The store itself: the vessel on the left, beside it the amount and what it is made of.</summary>
+        private void BuildStock(float w, float h)
+        {
+            stockPage = PageRoot("Bestand", w, h);
+            float height = h - PageY - StockY;
+            vessel = UiFaces.Container(stockPage, VesselName, 0, StockY, VesselWidth, height);
+            stock = new StockView(stockPage, SideX, StockY, w - SideX, height, 40);
+            (choose, chooseLabel) = Pill(stockPage, ChooseButton, SideX, StockY + height - 48, w - SideX, 48, 14, () => Page(MaterialPage));
         }
 
         private static TextMeshProUGUI Head(RectTransform parent, string name, float x, float w, TextAlignmentOptions alignment) =>
@@ -274,10 +307,16 @@ namespace PlanetHarvest.UI
 
         private Building Store => mining.Buildings.Ledger.Find(target.Id);
 
-        private void Page(bool ports)
+        private void Page(int which)
         {
-            showPorts = ports;
+            page = which;
             window.Redraw();
+        }
+
+        /// <summary>The window closed or shows another device: the next time it opens on the stock. The guide only covers the page.</summary>
+        private void Hidden()
+        {
+            if (!window.HelpShown || mining.Menu != FieldMenu.Building) page = StockPage;
         }
 
         private void Apply(int[] config)
@@ -355,15 +394,46 @@ namespace PlanetHarvest.UI
         {
             var store = Store;
             if (store == null) return;
-            materialTabLabel.text = Localization.Text("storage.page.materials");
-            portTabLabel.text = Localization.Text("storage.page.ports");
-            ScreenKit.SetActive(materialTab, materialTabLabel, !showPorts);
-            ScreenKit.SetActive(portTab, portTabLabel, showPorts);
-            hint.text = Localization.Text(showPorts ? "rules.hint.ports" : store.Kind == BuildingKind.Silo ? "storage.hint.silo" : "rules.hint.materials");
-            if (materialPage.gameObject.activeSelf == showPorts) materialPage.gameObject.SetActive(!showPorts);
-            if (portPage.gameObject.activeSelf != showPorts) portPage.gameObject.SetActive(showPorts);
-            if (showPorts) FillPorts(store);
-            else FillMaterials(store);
+            if (shownStore != store.Id)
+            {
+                shownStore = store.Id;
+                page = StockPage;
+            }
+            tabLabels[StockPage].text = Localization.Text("storage.head.stock");
+            tabLabels[MaterialPage].text = Localization.Text("storage.page.materials");
+            tabLabels[PortPage].text = Localization.Text("storage.page.ports");
+            for (int i = 0; i < Pages; i++) ScreenKit.SetActive(tabs[i], tabLabels[i], i == page);
+            Show(stockPage, page == StockPage);
+            Show(materialPage, page == MaterialPage);
+            Show(portPage, page == PortPage);
+            // The stock is a picture that needs no explanation.
+            Show(hint.rectTransform, page != StockPage);
+            if (page != StockPage)
+                hint.text = Localization.Text(page == PortPage ? "rules.hint.ports" : store.Kind == BuildingKind.Silo ? "storage.hint.silo" : "rules.hint.materials");
+            if (page == PortPage) FillPorts(store);
+            else if (page == MaterialPage) FillMaterials(store);
+            else FillStock(store);
+        }
+
+        private void FillStock(Building store)
+        {
+            var content = store.Content;
+            bool silo = store.Kind == BuildingKind.Silo;
+            var only = silo ? StorageRules.Only(store.Config) : MaterialId.None;
+            Layers = UiFaces.Layers(vessel, content);
+            stock.Fill(content, only);
+            stock.Amount.Colour = content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
+
+            // Minimum and maximum belong to one material; on a stack of several nobody could tell whose line it is.
+            var marked = silo ? only : stock.Sole;
+            float whole = Mathf.Max(1, content.Capacity / (float)HarvestInventory.CubicMetre);
+            int min = marked != MaterialId.None ? StorageRules.Min(store.Config, marked) : 0, max = marked != MaterialId.None ? StorageRules.Max(store.Config, marked) : 0;
+            vessel.SetMark(0, min > 0 ? Mathf.Min(1, min / whole) : -1);
+            vessel.SetMark(1, max > 0 ? Mathf.Min(1, max / whole) : -1);
+
+            bool unset = silo && only == MaterialId.None;
+            Show((RectTransform)choose.transform, unset);
+            if (unset) chooseLabel.text = Localization.Text("storage.head.choose");
         }
 
         private static bool Listed(MaterialId material) => HarvestInventory.IsResource(material) && material != MaterialId.Water;
@@ -525,6 +595,170 @@ namespace PlanetHarvest.UI
         internal static void Show(RectTransform box, bool visible)
         {
             if (box.gameObject.activeSelf != visible) box.gameObject.SetActive(visible);
+        }
+    }
+
+    /// <summary>Tells a face that it is no longer shown (the window closed, another device or the guide took its place).</summary>
+    internal sealed class FaceWatch : MonoBehaviour
+    {
+        public System.Action Hidden;
+
+        private void OnDisable() => Hidden?.Invoke();
+    }
+
+    /// <summary>
+    /// Remembers the numbers a label was written from, so a refresh with the same numbers writes (and allocates) nothing.
+    /// Keep it in a field that is not readonly.
+    /// </summary>
+    internal struct Written
+    {
+        private long first, second;
+        private int language;
+        private bool seen;
+
+        /// <summary>The label has to be written: another number, another language or the first time.</summary>
+        public bool Changed(long a, long b = 0)
+        {
+            if (seen && first == a && second == b && language == Localization.Revision) return false;
+            first = a;
+            second = b;
+            language = Localization.Revision;
+            return seen = true;
+        }
+    }
+
+    /// <summary>
+    /// What a store holds, in numbers, to stand beside its vessel: the amount as one big number with the capacity, below
+    /// it a chip per material (its layer's colour, symbol, m³). A single material gets one large tile with its name
+    /// instead, because its volume is the big number.
+    /// </summary>
+    internal sealed class StockView
+    {
+        public const string ChipName = "Materialchip", SingleName = "Materialkachel";
+        private const int Most = HarvestInventory.MaterialSlots - 1, Columns = 2;
+        private const float Gap = 4, LargestStep = 38, SingleHeight = 88, SingleIcon = 60, ChipIcon = 22;
+
+        private sealed class Chip
+        {
+            public RectTransform Box;
+            public Image Colour, Symbol;
+            public TextMeshProUGUI Volume;
+            public Written Seen;
+        }
+
+        private readonly Chip[] chips = new Chip[Most];
+        private readonly RectTransform single;
+        private readonly Image singleColour, singleSymbol;
+        private readonly TextMeshProUGUI singleName;
+        private readonly float left, top, width, height;
+        private Written total, named;
+        private int placed = -1;
+
+        public BigNumber Amount { get; }
+        /// <summary>The one material in the store (None: empty or mixed).</summary>
+        public MaterialId Sole { get; private set; }
+
+        public StockView(RectTransform parent, float x, float y, float w, float h, int numberSize)
+        {
+            Amount = UiFaces.Number(parent, "Menge", x + 2, y, w - 2, numberSize);
+            float number = Amount.Root.sizeDelta.y + 8;
+            left = x;
+            top = y + number;
+            width = w;
+            height = h - number;
+            for (int i = 0; i < Most; i++)
+            {
+                var box = ScreenKit.Panel(parent, ChipName, x, top, (w - Gap) / Columns, LargestStep - Gap, 10).rectTransform;
+                var chip = chips[i] = new Chip { Box = box };
+                chip.Colour = UiKit.Box(box, 0, 3, 3, 10, UiKit.Steel);
+                chip.Colour.name = "Farbe";
+                chip.Symbol = UiKit.Picture(box, "Material", null, 7, 0, ChipIcon, ChipIcon);
+                chip.Volume = UiKit.Label(box, UiKit.Font, 0, 0, 10, 10, 13, UiKit.Paper, TextRole.Caption, true);
+                chip.Volume.name = "Menge";
+                box.gameObject.SetActive(false);
+            }
+            single = ScreenKit.Panel(parent, SingleName, x, top, w, SingleHeight, 14).rectTransform;
+            singleColour = UiKit.Box(single, 0, 8, 4, SingleHeight - 16, UiKit.Steel);
+            singleColour.name = "Farbe";
+            singleSymbol = UiKit.Picture(single, "Material", null, 12, (SingleHeight - SingleIcon) * .5f, SingleIcon, SingleIcon);
+            float nameX = 12 + SingleIcon + 8;
+            singleName = UiKit.Label(single, UiKit.Font, nameX, 4, w - nameX - 6, SingleHeight - 8, 16, UiKit.Paper, TextRole.Body, true);
+            singleName.name = "Name";
+            single.gameObject.SetActive(false);
+        }
+
+        /// <summary>Shows a content; <paramref name="only"/> is the material an empty store waits for (None = any).</summary>
+        public void Fill(HarvestInventory content, MaterialId only = MaterialId.None)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            if (total.Changed(Tenths(content.Amount), content.Capacity))
+                Amount.Set(Volume(content.Amount), Localization.Format("window.ofVolume", content.Capacity / unit), Localization.Text("device.content"));
+            int used = 0;
+            var last = MaterialId.None;
+            for (int m = 1; m < HarvestInventory.MaterialSlots; m++)
+                if (content.AmountOf((MaterialId)m) > 0)
+                {
+                    used++;
+                    last = (MaterialId)m;
+                }
+            Sole = used == 1 ? last : MaterialId.None;
+
+            var alone = used == 0 ? only : Sole;
+            StoragePart.Show(single, alone != MaterialId.None);
+            if (alone != MaterialId.None && named.Changed((int)alone))
+            {
+                singleSymbol.sprite = GameIcons.Material(alone);
+                singleColour.color = IconKit.MaterialColor(alone);
+                singleName.text = alone.Name();
+            }
+
+            int shown = used > 1 ? used : 0;
+            Place(shown);
+            for (int m = 1, i = 0; i < shown; m++)
+            {
+                long held = content.AmountOf((MaterialId)m);
+                if (held <= 0) continue;
+                var chip = chips[i++];
+                if (!chip.Seen.Changed(Tenths(held), m)) continue;
+                chip.Symbol.sprite = GameIcons.Material((MaterialId)m);
+                chip.Colour.color = IconKit.MaterialColor((MaterialId)m);
+                chip.Volume.text = Localization.Format("unit.m3", Volume(held));
+            }
+        }
+
+        /// <summary>Two columns of chips; many materials move closer together instead of leaving the field.</summary>
+        private void Place(int count)
+        {
+            if (placed == count) return;
+            placed = count;
+            int rows = Mathf.Max(1, (count + Columns - 1) / Columns);
+            float step = Mathf.Min(LargestStep, (height + Gap) / rows), h = step - Gap, w = (width - Gap) / Columns, icon = Mathf.Min(ChipIcon, h - 4);
+            for (int i = 0; i < Most; i++)
+            {
+                var chip = chips[i];
+                StoragePart.Show(chip.Box, i < count);
+                if (i >= count) continue;
+                Set(chip.Box, left + i % Columns * (w + Gap), top + i / Columns * step, w, h);
+                Set(chip.Colour.rectTransform, 0, 3, 3, h - 6);
+                Set(chip.Symbol.rectTransform, 6, (h - icon) * .5f, icon, icon);
+                Set(chip.Volume.rectTransform, icon + 9, 0, w - icon - 11, h);
+            }
+        }
+
+        private static void Set(RectTransform rect, float x, float y, float w, float h)
+        {
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(w, h);
+        }
+
+        /// <summary>Cubic metres, with a decimal below ten.</summary>
+        internal static string Volume(long held) => (held / (double)HarvestInventory.CubicMetre).ToString(held < 10 * HarvestInventory.CubicMetre ? "0.#" : "0");
+
+        /// <summary>What <see cref="Volume"/> can tell apart: tenths below ten cubic metres, whole ones above.</summary>
+        internal static long Tenths(long held)
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            return held < 10 * unit ? (held + unit / 20) / (unit / 10) : (held + unit / 2) / unit * 10;
         }
     }
 }

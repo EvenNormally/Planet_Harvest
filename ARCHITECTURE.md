@@ -20,27 +20,25 @@ Der komprimierte Spielstand enthält Weltkennung mit Seed, Generatorversion und 
 Dichte in kg/m³, Credits pro m³, Containervolumen, Containertyp und Farbe. Schlüssel bleibt der
 `MaterialId`-Enumwert; seine Zahlenwerte sind Save- und Netzformat und werden nie geändert.
 `ElevatorContractSet` (`ScriptableObjects/ElevatorContracts_Akt1.asset`) listet die lieferbaren Materialien
-(Reihenfolge = Container am Lift) und die geordneten Aufträge mit Mindestmengen mehrerer Materialien und
+(Reihenfolge = Portplätze an der Orbitalkanone) und die geordneten Aufträge mit Mindestmengen mehrerer Materialien und
 einmaligem Abschlussbonus. Der Elevator-Prefab referenziert das Asset und erzeugt daraus ein reines
 `FreightProgram` ohne Unity-Objektbezüge.
 
-`ContractLedger` führt die im Orbit angekommenen Volumen pro Material. Aufträge werden der Reihe nach aus
-diesen Summen bedient: ein Auftrag verbraucht genau seine Mindestmengen, Überschuss bleibt für spätere
-Aufträge stehen. Lieferungen zwischen Stufen sind damit erlaubt, zahlen Volumen-Credits und gehen weder
-verloren noch werden sie doppelt gezählt. Der Bonus eines Auftrags wird genau einmal gezahlt; der Spielstand
+`ContractLedger` führt die gelieferten Volumen pro Material und die Stufe (`Completed`) als eigenen Zustand. Eine Stufe
+endet nur mit der Ankunft ihres Schusses (`CompleteStage`); Verkäufe zählen allein für die Summen (`RecordSale`), nichts
+geht auf spätere Aufträge über (#362). Der Bonus eines Auftrags wird genau einmal gezahlt; der Spielstand
 speichert dafür die Zahl bereits vergüteter Aufträge. Volumen-Credits werden kumulativ und ganzzahlig
-(Tausendstel-Credits) abgerundet, sodass Teillieferungen denselben Betrag wie volle Container ergeben.
+(Tausendstel-Credits) abgerundet, sodass viele kleine Lieferungen denselben Betrag wie eine große ergeben.
 
-**Logistikstufen** (`Progression/LogisticsTiers`, ENTSCHEIDUNGEN.md #124): Mit jedem abgeschlossenen Akt wachsen alle
-Lift-Container und damit die Kabinenladung je Fahrt (Faktor 1 / 4 / 10 / 25 / 100 / 250 nach 0 / 4 / 6 / 9 / 12 / 15
-Aufträgen). Die Stufe folgt allein aus den Lieferungen, Spielstand und Gast brauchen kein eigenes Feld; die
-Spielstandprüfung misst Container und Kabine gegen die Stufe ihrer Lieferungen. Werkzeuge, die direkt in den Orbit
-liefern (Dynamit-Überlauf, Singularität, `ExcavationScheduler.DeliverAll`), zählen für Aufträge, Bonus und Quote, zahlen
-aber keine Volumen-Credits (`DeliverDirect(…, volumeCredits: false)`); der Ankerpfeiler beim Absenken zahlt weiter wie
-eine Kabine.
+**Logistikstufen** (`Progression/LogisticsTiers`, ENTSCHEIDUNGEN.md #124, #364): Nach 0 / 4 / 6 / 9 / 12 / 15 Aufträgen
+nimmt ein Port 1 / 1 / 2 / 2 / 3 / 4 Ketten (`LinesPerPort`). Containergrößen bestimmen sie nicht mehr; den Faktor nutzt nur
+noch das Balancemodell. Die Stufe folgt aus den erfüllten Aufträgen, Spielstand und Gast brauchen kein eigenes Feld.
+Werkzeuge, die ohne Rucksack liefern (Dynamit-Überlauf, Singularität, `ExcavationScheduler.DeliverAll`), füllen zuerst die
+Kapseln der Stufe und zählen für Aufträge, Bonus und Quote, zahlen aber keine Volumen-Credits
+(`DeliverDirect(…, volumeCredits: false)`), auch nicht beim Schuss (#367); der Ankerpfeiler beim Absenken zahlt.
 
 `PlanetProgress` misst die globale Quote als Orbitvolumen relativ zum ursprünglichen festen Planetenvolumen
-und weist Kabine (im Flug), Lift-Container und Rucksäcke getrennt aus. Das HUD zeigt Auftrag, Teilmengen,
+und weist Laderarm, Rohr und Schuss (im Flug), Kapseln auf dem Deck und Rucksäcke getrennt aus. Das HUD zeigt Auftrag, Teilmengen,
 Orbitquote und die getrennten Mengen.
 
 Spielstand Version 2 speichert Liefer- und Containermengen indiziert nach `MaterialId`. Version-1-Stände
@@ -75,7 +73,7 @@ radialen Planet-Hochachse mit Yaw, freier Himmel über dem Platz, Mehrpunktprobe
 Ausgleichsebene (Neigung, Rauheit), Fuß auf dem höchsten Kontakt minus Sinktiefe, Fundament bis unter den tiefsten Kontakt,
 danach die Regeln des Aufrufers. Ergebnis ist ein `PlacementResult` (Pose, Fundamenttiefe, Lokalisierungsschlüssel des
 Grundes). `PlanetPlacement` verbindet das mit der Szene: Terrain-Layer `Terrain` (nur Voxel-Chunks), Überlappung gegen alle
-anderen Layer, Schutzzonen (Elevator-Kernanker, Pad), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock, Containerring mit Laufweg), Wasser,
+anderen Layer, Schutzzonen (Elevator-Kernanker, Pad), freizuhaltende Flächen (Plattform, Brücke, Jetpack-Dock, Teleporter-Balkon), Wasser,
 und eine Standortsuche (`Site`) für vom Spiel gesetzte Objekte. Footprints liegen im `PlacementCatalog`
 (`ScriptableObjects/PlacementRules.asset`). Nutzer: Elevator, Teleporter-Pad, Pumpe, Sammeltrichter, Traktormasten,
 Bohrroboter, Fahrzeuge (Parken/Absteigen), Basis-Deko. `Grounding` baut nur noch das sichtbare Fundament einer bestätigten
@@ -83,7 +81,45 @@ Pose. Der Baumodus (`Mining/BuildPlanner`) zeigt einen Ghost (`PlacementGhost`) 
 Ziel, Normale und Yaw planet-lokal, der Host prüft mit derselben Funktion und meldet das Ergebnis zurück. Gespeichert wird
 die bestätigte Pose (Spielstand Version 7).
 
+## Orbitalkanone (Logistics, Progression)
+
+Entscheidungen #362–#377. Die Kanone ersetzt den Space Elevator; `EarthElevator`, `SpaceElevatorRig`, `SpaceElevatorModel`,
+`EarthFreight`, `ShippingMenu` und die Modellnamen `SE_*` behalten ihre Namen (#363).
+
+- **Regeln (`Progression/EarthFreight`, rein):** Je Anforderung der laufenden Stufe ein Stufencontainer, so groß wie die
+  Anforderung (`StageCapacity`, `StageLoad`, `NeededForContract`; höchstens `ContractSpec.MaxRequirements` = 4). `Load`, `Unload`
+  und `DeliverDirect` füllen zuerst ihn, der Rest wird sofort verkauft (`SoldCredits`, `SoldVolume`, `LastSale`). Abgelehnt wird
+  nichts, hinter der Kanone staut sich also nichts. `Load` wirft nur bei Material außerhalb des Programms.
+- **Lader und Schuss:** Volle Container stehen in `Queue`. `Flying`, `Returning`, `LegProgress` und `CabinLoad` beschreiben den
+  Laderarm (8 s hinauf, 5 s zurück), `Chambered` das Rohr, `State(material)` fasst das je Material zusammen (`CapsuleState`).
+  `CheckFire` nennt den Grund (`FireCheck`), `Fire` startet den Schuss (`ShotFlying`, `ShotProgress`, 5 s). Die Ankunft zahlt
+  Mengengeld und Bonus, schließt die Stufe, öffnet die nächste und meldet `ContractsRewarded`. `Hold` (Absenken) sperrt neue
+  Laderfahrten und den Schuss; was schon am Arm hängt oder fliegt, kommt an. `ForceStage` nur für Entwicklermodus und Szenarien.
+- **Szene (`Logistics/EarthElevator`):** `StageCapsule` je Anforderung in der Ladebucht (`Bay`, `Capsule`; Glas, Füllstand, Schild,
+  Größe logarithmisch über `ScaleFor`). `Slot`/`Plots` sind nur noch die Portplätze je Material. `CargoStream` fliegt vom
+  Trichter zur Kapsel oder zur Ankaufluke. Marker: `ElevatorIntake` (Trichter), `ShippingTerminal` (Verschluss),
+  `LaunchTrigger` (Feuerpult).
+- **Bewegung:** `LoaderMotion` (rein) ist der Fahrplan des Arms, allein aus dem replizierten Laderzustand: greifen, heben,
+  fahren, über die Mündung schwenken, loslassen, zurück. `LoaderArm` rechnet daraus die Gelenke (`RobotIk.TwoBone`, Maße aus der
+  Ruhelage des Modells). `SpaceElevatorRig` setzt Rohrsegmente und Schiene (`SetBuilt`), Schlitten (`SetCarriage`), Kammerlampen,
+  Pultlampe und Rückstoß (`Animate`); `Arm`, `Capsule`, `FireConsole` und `Buyer` dürfen fehlen.
+- **Schuss-Effekt:** `CannonBlast` (Mündungsblitz, Rauchring, Staub auf dem Deck, Geschoss mit Spur; einmal gebaut, ein Schuss
+  stößt nur Partikel aus). Das Ereignis `ShotFired` löst `ViewShake` aus, `ExpeditionAudio` spielt Schuss und Einwurf.
+- **Bedienung und Koop:** `EarthMining.RequestFire` für Feuerpult (`HoldToFire`, 0,8 s) und Ladestand. Absichten: `unload`
+  (Reichweite zum Trichter), `load` (Kapsel im Blick, nur ihr Material und höchstens ihr Rest), `fire` (Abstand zur Plattform,
+  Alarm, `CheckFire`). Der Frachtzustand reist vollständig mit; Arm, Kapseln und Schuss leitet jede Maschine daraus ab.
+- **Ladestand (`UI/ShippingMenu`, `FieldMenu.Shipping`):** Kapseln als Säulen, Sofortverkäufe, Rohr mit Schlitten und Feuerknopf,
+  Plattformstreifen, Knöpfe für Drohnenrouten und Weltkarte.
+- **Spielstand v31:** `FreightSnapshot` mit `stage`, `chamberByMaterial`, `advanceByMaterial`, `unpaidByMaterial`, `shot`,
+  `shotProgress` und den Verkaufssummen; `EarthFreight.Check` prüft geladene Stände. `UpgradeToCannon` migriert
+  30 → 31 (#371). Bilanz: `BalancePool.Containers` = Kapseln, `Cabin` = Arm, Rohr und Schuss, `Orbit` = geliefert samt Verkauf.
+- **Modell:** Kit `Tools/Blender/kanone/` → `OrbitalCannon_v1` in `Art/Models/Base`, Import und Prefab über
+  `Editor/SpaceElevatorImport` (Menü „Orbitalkanone Prefab bauen“). Schnittstellenmaße des Decks stehen in `k_layout.py`.
+- **Testwelt:** Station 64 verkauft stufenfremdes Material, füllt eine ganze Stufe und feuert.
+
 ## Space Elevator v3 (Logistics)
+
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten der Import der `ph_*`-Eigenschaften und `COL_*`, das Auslesen aller Maße durch `SpaceElevatorRig` und die Brücke, nicht mehr Kabine, Halteseil, Rollen und Container je Material.
 
 Modell aus `BlenderExports/SpaceElevator` mit Importskala 0,55 (`SpaceElevatorModel.Scale`). `Editor/SpaceElevatorImport`
 liest die `ph_*`-Properties in `Art/ModelPart`, macht aus `COL_*` Collider (Keep-out nur als Volumen) und baut das Prefab mit
@@ -166,7 +202,8 @@ Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl 
   Kachelhülle aus der Höhenkarte (≈ 3,3-m-Raster, 0,45 m tiefer, ohne Collider); Kacheln innerhalb des fertig geladenen
   Nahbereichs werden ausgeblendet, angeschnittene Kacheln pixelgenau ausgeschnitten (`VoxelPlanet.ReadySpheres` je Fokuspunkt,
   `PlanetFarCut.hlsl`, Schlüsselwort `_PH_FAR_SHELL`), damit ihre groben Schrägen nicht vor echten Grubenwänden stehen.
-  Abbau fern aller Spieler erscheint in der Fernansicht erst beim Näherkommen.
+  Abbau fern aller Spieler erscheint auch in der Fernansicht: `PlanetFarShell.Touch` hört auf `CellMined`/`CellRestored` und senkt
+  die betroffenen Kacheln nach (3 je Bild, `FarShellPlayTests.Far01`); Tunnel sieht man dort nicht.
 - Deko und Bäume suchen ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
   erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt).
 - **Städte** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus
@@ -180,6 +217,8 @@ Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl 
   (`MinerSnapshot.MaxPoseDistance`; vorher 200 m, hätte auf r 340 m Speichern, Koop-Posen und Fahrzeuge abgelehnt).
 
 ## Space Elevator v4: Plattform, Ports, Absenken
+
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten Plattform, Plätze, Ports mit Materialbindung, Beine, Rampen und Absenken (`Hold` hält jetzt Laderarm und Schuss an), nicht mehr die Container je Material und die Kabinenfahrten. Das Versandterminal heißt jetzt Ladestand.
 
 Modell `BlenderExports/SpaceElevator/Scripts/se_build_v4.py`, Import Maßstab 1. `SpaceElevatorRig` liest Plätze
 (`SE_Slot_XX`), Ports (`SE_Port_XX` mit Ring/Licht/Schild), Teleskopbeine (`SE_Leg_XX`) und beide Rampen aus dem
@@ -195,6 +234,8 @@ Spielstand v10 (Kettenliste mit Ports), v11 (`platformDrop`). Koop: Host entsche
 
 ## Space Elevator v5: Neumodell und Deck-Teleporter
 
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten Deck-Teleporter, Balkon, Schnittstellenmaße, Teilenamen und Export-Slots, nicht mehr das Turmmodell mit Kabine und Halteseil (neues Kit `Tools/Blender/kanone`).
+
 Modell `Tools/Blender/elevator/` (`se5_kit`, `se5_layout`, `se5_tower`, `se5_deck`, `se5_teleporter`, `se5_build`,
 `se5_render`, `se5_compare`), Ausgabe `BlenderExports/SpaceElevator/v5`, kopiert über `SpaceElevator_v4*.fbx` (Assetname,
 GUIDs, Prefab bleiben). Alle Schnittstellenmaße kommen aus `se5_layout` (= v4, gemessen mit `measure_v4.py`); Namen,
@@ -206,6 +247,8 @@ Portal-Laibungen `COL_Tower_Base_3..5`. `SpaceElevatorRig.Teleporter` ist Standf
 `FieldVeil.mat` (`ModelLibrary.Spawn` behält Veil-Materialien, `IsVeil`). Lack ohne Abplatzer (Klasse 2, #139). Entscheidungen #133–#139.
 
 ## Versand und Freischaltung (Progression)
+
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten `Unload`, `Load`, der Marker `ElevatorIntake` und `MaterialUnlocks` als einziger Freischaltungszustand, nicht mehr `Ship`/`ShipContract`, `SetAutoShip`, die Container je Material und die Absichten `ship`/`autoship`.
 
 `EarthFreight` (rein, ohne Unity-Objekte): `Unload(pack)` sortiert einen Rucksack in die Container (Annahme-Trichter,
 Marker `ElevatorIntake`), `Load` lädt ein Material (E am Container, Traktorstrahl), `Ship`/`ShipContract` stellen Fahrten in
@@ -230,9 +273,9 @@ Sensorik) verkauft gestufte Fähigkeiten mit Auftragsschwelle.
   Rucksack). `EarthMining` tickt auf Host/Solo jeden Frame den eigenen und den Gast-Rucksack
   (`ExpeditionCrew.PartnerPackOnPlanet`, Stufe aus den Gast-Fähigkeiten); bewegt wird ausschließlich über
   `EarthFreight.Load`, die Materialbilanz bleibt erhalten. Läuft auch im Fahrzeug und mit offenem Menü, ruht auf der
-  Station und in der Pause (dt 0). Reset bei Laden, Teleport, Beitritt und Trennen. Ein vollständig im Container liegender
-  Auftragsrest wird automatisch verschickt (Toast `uplink.remainderSent`). Der Gast berechnet seine HUD-Anzeige
-  lesend aus dem replizierten Rucksack und den Containern (`PackUplink.Status`), ohne neues Paketfeld.
+  Station und in der Pause (dt 0). Reset bei Laden, Teleport, Beitritt und Trennen. Stufenmaterial geht
+  zuerst, alles andere wird verkauft; Rückstau und automatischen Restversand gibt es nicht mehr (#372). Der Gast berechnet seine HUD-Anzeige
+  lesend aus dem replizierten Rucksack (`PackUplink.Status`), ohne neues Paketfeld.
 - **Seitenschub / Schubdüsen** (`Player/MovementBoost`, `RadialPlayer.DashLevel/ThrustLevel`): Q bzw. Leertaste in der
   Luft; `RadialPlayer.BoostsLocked` sperrt beides im Baumodus, in Menüs, auf Fahrzeugen und am Grav-Lift. Rein lokal.
 - **Erzpeilung** (`Progression/OreBearing`, X): Richtung, Entfernung und radiale Tiefe (nie Welt-Y) zum nächsten Erz,
@@ -273,20 +316,29 @@ Grenzen), `AutoBox` (Box wächst mit dem Text), `FitToScreen`, `HudScaler` (HUD 
 
 **HUD** (`EarthHud` setzt zusammen und füllt alle 0,08 s; Teile in `HudParts`): `ContractStrip` (Auftrag), Tippplatte
 „Nächster Schritt“, Kompass, `StatusChips`, `HotbarView` (kleine Felder), `PackBar` (Rucksack gestapelt nach Material),
-`AimCard` (Blickkarte am Visier), `ActionList` (Tastenliste), `OreList` (Fundzeile), Fahrzeugkarte, `Toaster`.
-`HudCoveragePlayTests` hält die Fläche bei höchstens 9 % in Ruhe.
+`AimCard` (Blickkarte am Visier), `LookLine` (Blickzeile unten links), `ActionList` (Tastenliste), `OreList` (Fundzeile),
+Fahrzeugkarte, `Toaster`. `HudCoveragePlayTests` hält die Fläche bei höchstens 9 % in Ruhe. Gestein zeigt die Blickkarte nur
+beim ersten Hinsehen je Material (`FirstLook`, 4 s; bekannt = schon gezeigt, im Rucksack oder schon geliefert), danach die
+Blickzeile (#348). Die Statuschips zeigen Planetenanteil, Credits, Kanone, Roboter, Crew und Bildrate; Störungen und
+Rucksack-Uplink stehen dort nicht mehr (#349).
 
 **Was man jetzt tun kann:** `ActionGuide` (rein) baut aus einem `GuideContext` die Liste `GuideAction`; `Resolve` holt die
 Tasten aus `InputHints` (Aktionen des Input Systems, für direkt gelesene Tasten `InputHints.Raw(GuideKey)`), `Parse`
 zerlegt die Tastenzeilen der Modi. `EarthHud.RefreshGuide` baut nur neu, wenn sich die Signatur der Lage ändert.
 
-**Gerätefenster:** `BuildingScreen` (schmal 440×600 oder breit 880×600, rechts angedockt) mit Übersichtsspalte und den
-`DevicePart`-Teilen (je 416×404). **Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit
-eigener Kamera nur bei offenem Rucksack-Reiter), `ShippingMenu`, `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen`.
+**Gerätefenster (#350–#352):** `BuildingScreen` (immer 440×600, rechts angedockt, ohne Reiter): Kopf, Zustandssatz mit
+Lösungsknopf, Aktionsleiste (Hauptaktion mit Tastenkappe, sonst Symbole; die Fußzeile erklärt die gewählte Kachel) und genau
+ein `DevicePart` von 416×404 als „Gesicht“ des Geräts. Welches, sagt `BuildingSheet.Part` (`SheetPart`, ein Wert je Gerät;
+Trichter → `FunnelFace`, Mast → `RoutePart`, Weiche → `JunctionPart`, Roboter → `DepotScreen`); `PlainFace` ist der Rückfall.
+Grafikbausteine der Gesichter stehen in `UiFaces` (Behälter mit Materialschichten, `WaveFill`, große Zahl, Pfeil). Die Hilfe
+(`HelpPanel`) öffnet über „?“. Verbindungen stehen nur noch bei den Drohnenstationen im Fenster; sonst startet der
+Lösungsknopf das Mastwerkzeug (`EarthMining.StartBeamAt`) oder zeigt das Gerät auf der Weltkarte (`ShowOnMap`).
+**Vollbildmenüs** bauen auf `ScreenKit` auf: `InventoryScreen` (`InventoryPreview` mit eigener Kamera nur bei offenem
+Rucksack-Reiter), `ShippingMenu` (der Ladestand, #374), `BankMenu`, `BuildPanel`, `SkillMenu`, `LogisticsScreen` (die Weltkarte, #359).
 Icons kommen aus `IconLibrary` (`Editor/IconBaker` rendert sie aus den Blender-Modellen); `IconKit` zeichnet Rückfall-,
 Aktions-, Zustands- und Maussymbole aus Code.
 
-**Schilder in der Welt** (Container, Trichterfilter, Ports am Space Elevator, Verbindungs- und Logistikanzeige) bekommen
+**Schilder in der Welt** (Stufenkapseln, Trichterfilter, Ports an der Orbitalkanone, Verbindungs- und Logistikanzeige) bekommen
 ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel` (`Create`, `Dress`, `Write`, `Accent`; in
 `Billboard.cs`). Die Stationsschilder (`Station/SpaceStationHub.RefreshSigns`) folgen Sprache und Eingabegerät.
 
@@ -295,7 +347,7 @@ ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel`
 - **Großabbau:** `Mining/ExcavationJob` (reine Logik: Kapsel/Kugel in Zellkoordinaten, Ziel-Inventar, Schutzprädikat,
   optionaler Überlauf) und `Mining/ExcavationScheduler` (an `VoxelPlanet`, nur Host/Solo): ein gemeinsames Budget von
   1,5 ms / 60 000 Arbeitseinheiten pro Frame, reihum über bis zu 64 Aufträge; die Chunks eines Auftrags werden beim
-  Einreihen im Hintergrund gesampelt. Überlauf geht mit `ExcavationScheduler.DeliverAll` direkt in den Orbit.
+  Einreihen im Hintergrund gesampelt. Überlauf geht mit `ExcavationScheduler.DeliverAll` in die Kapseln der Stufe, der Rest direkt in den Orbit.
   Neue große Abbauwerkzeuge nutzen ausschließlich diesen Weg, nie eine eigene Schleife über `TryMine`.
 - **Meshing/Collider:** `VoxelPlanet.Flush` verwirft ferne Änderungen ohne Meshing, baut die nächsten Chunks zuerst und
   kocht Collider per `Physics.BakeMesh` auf Worker-Threads, während der Hauptthread den nächsten Chunk vernetzt; alle
@@ -308,12 +360,12 @@ ihre Platte und die Leiste in Zustands- oder Materialfarbe über `UI/WorldLabel`
   Herzkammer an; Deko über `PlanetDecoration.ScatterUnderground`.
 - **Planetenherz:** `MaterialId.PlanetHeart` (14), Radius `EarthPlanetField.PlanetHeartRadius` (20 m, #200): fest, nicht
   abbaubar (`VoxelData.TryRemove`), nicht in `InitialCount`. Eigene leuchtende Terrainschicht.
-- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) **und** der Elevator steht auf dem Herz (#200) → `EarthMining.StartFinale` → Paket
+- **Finale:** `PlanetProgress.MinedFraction` ≥ 0,995 (Schutzzellen abgezogen) **und** die Plattform der Kanone steht auf dem Herz (#200) → `EarthMining.StartFinale` → Paket
   `finale` an den Gast, `UI/FinaleCutscene` nach `Progression/FinaleSequence`, danach `EndingScreen`. Flag `finaleDone`
   im Spielstand verhindert eine Wiederholung beim Laden.
 - **Weg zum Finale (#126):** `Progression/FinaleCommentary` (rein) legt Quotenschwellen (25 … 99,49 %), die fehlende
   Planetenmasse bis 99,5 % und den sichtbaren Quotensprung (≥ 0,005 Prozentpunkte je HUD-Takt) fest. `EarthHud.ObserveQuota`
-  zeigt den Elevator-Kommentar als Toast, ab 95 % mit `ViewShake`, und lässt die Planetenanzeige pulsieren. Jede Maschine
+  zeigt den Kommentar der Kanone als Toast, ab 95 % mit `ViewShake`, und lässt die Planetenanzeige pulsieren. Jede Maschine
   rechnet aus ihrem eigenen Terrain, kein Netzpaket. `EarthMining.WorldLoads` (je voller Zustand: Laden, Beitritt,
   zurück zu Solo) setzt die Beobachtung neu, statt den Sprung zu kommentieren. Der Leviathan-Schlund rumpelt
   (`HeavyVehicleDriver`). `ViewShake` wird nur von `AlienToolFx` (Ausführungsreihenfolge 1000, nach den Kamera-Rigs)
@@ -370,7 +422,7 @@ entfernte Zelle wird von `ExcavationJob` genau einmal in den Laderaum bzw. Trich
 ## Baumodus, Gebäude und Logistik (Stand 04.12.2026, Spielstand v18)
 
 Entscheidungen #156–#172, Zahlen in `Docs/Balancing/LOGISTIK.md`. Leitregel: Material steckt immer in genau einem
-Behälter (Rucksack, Puffer, Strahl-Slot, Laderaum, Container, Kabine, Frachtkapsel); verliert ein Behälter seinen
+Behälter (Rucksack, Puffer, Strahl-Slot, Laderaum, Stufenkapsel, Laderarm, Rohr, Frachtkapsel); verliert ein Behälter seinen
 Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
 
 - **Raster (`Planets/Placement`, rein):** `SurfaceGrid` rechnet Zelle ↔ Pose für ein `BuildSite` (Ursprung, Tangente,
@@ -399,13 +451,13 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   aktiv. UI: `UI/BuildPanel` (`Baupanel`, `BuildCategory:<id>`, `BuildEntry:<id>`, `Platzieren`, `Abbauen`,
   `BuildingUpgrade:<zeile>`), `UI/TeleportScreen` (`Teleporterziele`, Basis-Teleporter); Menüzustände
   `FieldMenu.Build/Building/Teleport`. Seit v19 siehe Abschnitt „Baupanel, Werkstatt und Konstruktion“.
-- **Ein Fenster für alle Geräte (#246):** `UI/BuildingScreen` (`Gebäudefenster`, `FieldMenu.Building`) zeigt das Gerät aus
+- **Ein Fenster für alle Geräte (#246, Aufbau seit #350):** `UI/BuildingScreen` (`Gebäudefenster`, `FieldMenu.Building`) zeigt das Gerät aus
   `EarthMining.Device` (`DeviceTarget`: Rastergebäude, Kettenknoten oder Roboter; `Mining/EarthMiningDevice`). Was es sagt und
-  anbietet, entscheidet rein `Buildings/BuildingSheet` (Zustandssatz mit Lösung, Haupt- und Zweitaktion, Sonderteil); die
-  Zielhilfe nutzt dieselben Sätze (`DeviceText.Aim`). Sonderteile sind `DevicePart`-Klassen im selben Fenster
-  (`WorkshopScreen`, `DepotScreen`, `SorterScreen`, `CourierScreen`, `TeleportPanel`, `LinksPanel`, `HelpPanel`); Zeilen der
-  Verbindungen liefert `DeviceLinks`. Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
-  `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, Texte `help.<id>`.
+  anbietet, entscheidet rein `Buildings/BuildingSheet` (Zustandssatz mit Lösung, Haupt- und Zweitaktion, Gesicht `SheetPart`); die
+  Zielhilfe nutzt dieselben Sätze (`DeviceText.Aim`). Gesichter sind `DevicePart`-Klassen im selben Fenster (siehe Abschnitt UI);
+  einen Reiter „Verbindungen“ gibt es nicht mehr (`LinksPanel` entfernt, `DeviceLinks` liefert nur noch Namen und Listen für
+  Mast, Empfänger und Verknüpfen-Modus). Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
+  `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, ein Gesicht, Texte `help.<id>`.
 - **Knotenmasten (#292):** `BeamJunction` (rein, `IBeamEndpoint`: Regel, Warteschleife, Nachfrage rückwärts über `Takes`/`Room`) und
   `BeamNetworkJunctions` (partial `BeamNetwork`: `TryBranch`, `TryMerge`, `TryCut`, Rückbau, Umsetzen, Absinken, Spielstand, Modell).
   Ein Knotenmast ist letzter Knoten der ankommenden und Knoten 0 der abgehenden Ketten (`BeamLine.Into`, `Branch`, `JunctionAt`);
@@ -526,7 +578,7 @@ Entscheidungen #174–#185, Abnahme `Docs/Reports/QA-011-Baupanel-Werkstatt-Kons
 - **Konstruktion (`Construction/`):** `ConstructionCatalog` (`ModuleKind` ist Save- und Netzformat), `ModuleLedger`
   (IDs werden nie wiederverwendet), `ModuleRules` (Check/Place/Remove, Rückbausperre), `DeckGround` (Boden = Gelände
   oder Deckoberseite, rechnerisch), dazu `Buildings/BuildVolumes` (räumliche Überlappung) und `Buildings/HeightLimit`
-  (Turmkrone, #182). `Construction/ModuleRegistry` ist die Szenenseite (ein Objekt je Teil, geteilte Meshes),
+  (Mündung der Kanone, #182). `Construction/ModuleRegistry` ist die Szenenseite (ein Objekt je Teil, geteilte Meshes),
   `BuildPlanner` führt die Arbeitsebene. `PlanetPlacement.Ground` bleibt geländeblind (Elevator); Bauregel, Halt und
   sinkende Masten fragen den Deckboden. Gebäude auf Decks speichern `onDeck`/`deckLevel` und verlieren nie den Halt.
 - **Abbaumodus:** `Mining/EarthMiningDemolish` (Teil von `EarthMining`) bestimmt je Frame das Ziel
@@ -572,7 +624,7 @@ Rein visuell; Weltlayout, Kollider, Spielstand (v15) und Koop sind unverändert 
   `BlenderExports/Scripts/ph_kit2.py` vor jedem Export. Kopien der Overhaul-Skripte in `Tools/Blender/overhaul/`.
 - **Abgenutztes Metall (#275–#277, ersetzt „Stahlflut“ #269–#271):** `ModelLibrary.Spawn` fragt je Slot
   `Art/IndustrialPalette.Finish`: Technikmodelle (`IsIndustrial`: Werkzeuge, `Building_*`, `Machine_*`, `Kit_*`,
-  `SpaceElevator_v4*`, Roboter, Fahrzeuge, Masten, Trichter, Pumpen …) bekommen statt des schlichten Finish die geteilte
+  `SpaceElevator_v4*`, `OrbitalCannon_v1*`, Roboter, Fahrzeuge, Masten, Trichter, Pumpen …) bekommen statt des schlichten Finish die geteilte
   Variante `IndustrialPalette.Worn` (Handwerkzeuge `WornSmall`, feineres Muster). Ausnahmen: Statuslampen, Port-Ringe,
   Glow-Slots und jedes Material mit eigenem `_Tint` (Bauvorschau, Hologramm). `Resources/FieldFinishWorn.shader` teilt den
   Code mit `FieldFinish` (`Art/Shaders/FieldFinish.hlsl`, `PH_WORN`): Im Vertex-Shader wird die Vertexfarbe über die
@@ -654,7 +706,7 @@ Rein visuell und lokal: kein Spielstandfeld, kein Netzpaket (Entscheidungen #262
 | Planets | Seed, Radius, Biome, radiales Gravitationsfeld |
 | Voxel | Chunk-Koordinaten, Dichtefeld, Materialanteile, Meshing, Dirty-Queue |
 | Mining | Werkzeugabfrage, Dichteänderung, tatsächliches entnommenes Volumen |
-| Logistics | Container, Transport und Space-Elevator-Aufträge |
+| Logistics | Stufenkapseln, Transport und Orbitalkanone |
 | Economy | Preise, Transaktionen, Credits; keine Mesh-Abhängigkeit |
 | Progression | Freischaltungen und Upgrades über Konfigurationsdaten |
 | UI/Audio/Art | Darstellung von Zuständen und Ereignissen |
@@ -693,9 +745,9 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v24 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v31 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
-„Verknüpfte Logistik“): seit v17 Werkzeugstufen,
+„Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
 (Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
@@ -851,9 +903,20 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
 - **Verknüpfungen:** Jede Kette führt `Feeders` (`BeamLinkRef`: `BeamDevice` Gebäude/Roboterkiste, Kennung, Auslass;
   höchstens 8) und genau ein Ziel (`Port` oder `EndpointId`). Die Regeln sind rein in `Logistics/BeamLinks`
   (Reichweite, Medium, Limits, Kreisläufe über `IBeamLinkGraph`) und gelten gleich für Vorschau, Host und Gast.
-  Bauvorschläge (`LinkSourcesInReach`, `LinkNewSource`, `PruneFeeders`) halten den gewohnten Ablauf ohne Zusatzschritt.
-  Werkzeug: Verknüpfen-Modus (`Mining/EarthMiningLinks`, `UI/LinkHud`), Gast-Absichten `link_feed`, `link_unfeed`,
-  `link_target`, `link_clear`.
+  **Nichts verknüpft sich von selbst (#354, widerruft #234):** Quelle und Ziel entstehen nur durch einen Klick mit dem
+  Mastwerkzeug oder im Verknüpfen-Modus (`Mining/EarthMiningLinks`, `UI/LinkHud`); `PruneFeeders` löst nur, was außer
+  Reichweite gerät. Gast-Absichten `link_feed`, `link_unfeed`, `link_target`, `link_clear`, dazu `build` (mit Teil und
+  Quelle) und `beam_end`.
+- **Mastketten (#353–#357, Spielstand v30):** `BeamLine.MastStart` = Knoten 0 ist ein Mast; `IsFunnel(node)` unterscheidet
+  ihn vom Trichter, `Masts`/`MastNumber` zählen wie der Spieler (`MastCount` bleibt der letzte Knotenindex). Der Puffer
+  `BeamChain.Hopper` ist dann der unsichtbare Zwischenspeicher des ersten Masts. Reine Bauregeln in `Logistics/BeamBuild`
+  (`BeamPart` Trichter/Mast, `StartsChain`, `ChainLimit`/`ChainsFull`: nur Ketten mit Ziel zählen, `MediumOpen`: das Medium
+  einer leeren, unverbundenen Kette legt die erste Quelle oder das erste Ziel fest). Eine Kette aus einem einzigen Mast liefert
+  über `BeamChain.Direct`/`HandOver` ohne Segment direkt ans Ziel. Trichter nehmen nur Handeinwurf und Fahrzeugladung; an
+  eine Trichterkette lässt sich keine neue Quelle hängen, alte behalten ihre. Masten haben keinen Blocker: Der erste Mast
+  einer neuen Kette prüft deshalb `NodeStandsAt` (kein stehender Knoten näher als der halbe Mastabstand), einzeln und als Strecke. Bauen: `EarthMining.BuildBeam` (solo, Host,
+  Gast), `EndBeamLine`, `SelectBeamLine`; Werkzeug `Mining/BuildPlannerBeams` (partial `BuildPlanner`: `ChooseSource`,
+  `ChooseTarget`, `ContinueChain`, `EndChain`, `Click` sagt, was der Klick tut) mit Lichtmarken aus `BeamToolMarks`.
 - **Quellen und Ziele:** Quellen sind `IBeamSource` mit Auslassnummer (Pufferlager, Zusammenführer, Sortierer-Auslässe
   A/B/C, Drohnenempfänger, Pumpen, Kugeltanks, Roboterkisten), Ziele `IBeamEndpoint` (Ports, Wasseranschluss, Lager,
   Zusammenführer, Sortierer, Drohnensender, Kugeltanks). Gebäude: `Buildings/BuildingEndpoint`, `BufferSource`.
@@ -867,22 +930,30 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Fensterteile `UI/SorterScreen` (Absicht `building_sorter`) und `UI/MergerPart` (Absicht `building_config`).
 - **Gemessene Raten (#300):** `PortFlow` zählt je Ein- und Ausgang in Sekundenfächern; `Rate` ist der Mittelwert der letzten
   zehn vollen Sekunden (nur Host und Solo). `IBeamSource.Rate` speist die Stufenempfehlung der Streckenvorschau (`BeamTiers.TierFor`).
-- **Logistikmodus und Übersicht (#301–#303):** `Logistics/LogisticsStats` (rein) beurteilt jede Kette (`LineState`, sieben Zustände
+- **Logistikmodus und Statistik (#301–#303):** `Logistics/LogisticsStats` (rein) beurteilt jede Kette (`LineState`, sieben Zustände
   mit Farbe und Symbol), fasst Ketten über Union-Find zu Netzen (Knotenmast, gemeinsames Gebäude oder gemeinsame Quelle, nie
-  der Lift), summiert Netze und Gesamtwerte und führt die Problemliste (höchstens 64). `Mining/EarthMiningLogistics` füllt sie
+  die Kanone), summiert Netze und Gesamtwerte und führt die Problemliste (höchstens 64). `Mining/EarthMiningLogistics` füllt sie
   einmal je Sekunde aus `BeamNetwork.Status`, Gebäuden und Robotern und misst Abbau und Orbitlieferung über zehn Sekunden.
   Im Modus färbt `BeamNetwork.ShowStates` die Strahlen in `RefreshLook`, `Mining/LogisticsOverlay` setzt gepoolte Tafeln
   (kleine Welt-Canvases) an die nächsten Ketten. `UI/LogisticsScreen` ist `FieldMenu.Logistics` (20). Gäste bekommen Zustände,
   Raten und Summen des Hosts als Text (`CrewPacket.logisticsStats`, `LogisticsStats.Format/Apply`); nicht im Spielstand.
-  `UI/LogisticsMap` zeichnet ein Netz aus gepoolten Linien (Tangentialebene, Norden oben); `EarthMining.MarkNetwork` markiert ein
-  Netz in der Welt, `ChainCarries` ist der Materialweg, `NoticeJams` meldet Zustandswechsel zu Rückstau oder Unterbrechung (#304).
+  `ChainCarries` ist der Materialweg, `NoticeJams` meldet Zustandswechsel zu Rückstau oder Unterbrechung (#304).
+- **Weltkarte (#359, #360):** `UI/LogisticsScreen` zeigt statt der Listen den Planeten als Globus. `Art/PlanetGlobe` baut beim
+  Öffnen eine Momentaufnahme (Würfelkugel, 6 × 96² Felder, über mehrere Bilder verteilt; reine Mathematik in `GlobeMath`):
+  Höhe aus `EarthPlanetField.SurfaceRadius`, Abbau aus `PlanetFarShell.ShownRadius` bzw. `VoxelPlanet.TryGround` in Chunks mit
+  Abbau, Farbe nach Biom (Tabelle passend zu `EarthTerrain.shader`), Tiefe und Wasserstand. `UI/WorldMapView` hält Bühne,
+  Kamera (nur bei offener Karte) und Textur und liest Maus und Gamepad; `WorldMapLines` baut alle Ketten als ein Band-Mesh
+  (Shader `Resources/GlobeLines`: Zustandsfarbe, Breite nach Auslastung, laufende Striche), `WorldMapMarkers` setzt gepoolte
+  Symbole für Gebäude, Roboter, Fahrzeuge, Kanone und Crew (Zustandsfarbe aus `DeviceStatus`, Gruppen beim Herauszoomen),
+  `WorldMapCard` ist die Karte unter dem Zeiger. `EarthMining.ShowOnMap` (`MapFocus`, `MapFocusRevision`) dreht den Globus auf
+  ein Gerät, `ToggleMap` öffnet die Karte mit M. Die Karte zeigt kleine Gruben erst ab 1,5 m Tiefe; Tunnel sieht man nicht.
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
-  Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
-  des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
+  Kugeltank oder am Wasseranschluss `SE_WaterPort` der Kanone (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
+  des Wassers); dort füllt es die Kapsel einer Wasserstufe, sonst wird es sofort verkauft (#366).
 - **Drohnenstationen:** `Buildings/CourierRules` (rein: Einstellungen, Flugbahn, Phasen Laden/Hin/Entladen/Zurück,
   Platzreservierung beim Empfänger) und `CourierViews` (Darstellung, gepoolt). Kurierladungen sind eine eigene
   Bilanzzeile (`BuildingsSnapshot.couriers`). Fensterteil `UI/CourierScreen` am Sender oder über „Drohnenrouten“ im
-  Versandterminal, Absicht `building_courier`.
+  Ladestand, Absicht `building_courier`.
 - **Modelle und Bewegung:** Blender-Bausatz `Tools/Blender/logistics` (`build_logistics.py -- l01_zusammenfuehrer …`,
   Manifeste in `logistics/manifest`, Import über `RobotModelImport`/`BuildingModelImport`). `Buildings/LogisticsRig`
   bewegt Trommel, Klappen, Wählkopf, Schieber, Landeklammern, Ladearm und Leuchtfeuer aus repliziertem Zustand

@@ -35,6 +35,8 @@ namespace PlanetHarvest.Logistics
         public float Range;
         /// <summary>Height of a mast's emitter above its foot; the reach into a device is measured from there.</summary>
         public float Emitter;
+        /// <summary>The start is a mast of this route itself (not a standing node): it may hand over alone, one mast is enough.</summary>
+        public bool FromStart;
 
         public float Distance(Vector3 foot) => Vector3.Distance(foot + foot.normalized * Emitter, At);
     }
@@ -86,15 +88,16 @@ namespace PlanetHarvest.Logistics
                     into.Add(new RouteNode { Foot = end.At, Fixed = true, Reason = "place.tooClose" });
                     return false;
                 case RouteEndKind.Device:
-                    // The last mast hands over itself: there is always one, and it stands in reach of the inlet.
-                    while (into.Count == 0 || end.Distance(at) > end.Range)
+                    // The last mast hands over itself: there is always one (the start, when the route brings it), and it
+                    // stands in reach of the inlet.
+                    while (into.Count == 0 && !end.FromStart || end.Distance(at) > end.Range)
                     {
                         float way = Mathf.Max(spacing, Arc(at, end.At) - end.Range * RangeShare);
                         if (!Next(ref at, ref reach, end.At, way, range, spacing, site, into, end)) return false;
                     }
                     return true;
                 default:
-                    return into.Count > 0;
+                    return into.Count > 0 || end.FromStart;
             }
         }
 

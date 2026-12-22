@@ -175,10 +175,10 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void FullIntakeMeansBacklogWithoutCutting()
+        public void AFullBufferWithoutAnIntakeMeansBacklogWithoutCutting()
         {
             var rig = new DroneRig();
-            rig.FillStoneIntake();
+            rig.ConnectIntake(false);
             rig.Island(Min, Max);
             Assert.IsTrue(rig.RunUntil(() => rig.Fleet[0].State == DroneState.Backlog, 200), "the buffer runs full");
             Assert.AreEqual(30, rig.DroneCells, "level 1 buffer: 30 m³");
@@ -187,12 +187,12 @@ namespace PlanetHarvest.Tests
             int removed = rig.Data.RemovedCount;
             for (int i = 0; i < 200; i++) rig.Tick(.1f);
             Assert.AreEqual(DroneState.Backlog, rig.Fleet[0].State);
-            Assert.AreEqual(30, rig.DroneCells, "no cutting while the intake is full");
+            Assert.AreEqual(30, rig.DroneCells, "no cutting while the buffer is full");
             Assert.AreEqual(removed, rig.Data.RemovedCount);
             Assert.AreEqual(rig.DroneCells * Unit, rig.DroneBooked);
 
-            rig.Freight.SetAutoShip(MaterialId.Stone, true);
-            Assert.IsTrue(rig.RunUntil(() => rig.DroneCells > 30, 60), "room in the intake: the cut goes on");
+            rig.ConnectIntake(true);
+            Assert.IsTrue(rig.RunUntil(() => rig.DroneCells > 30, 60), "the buffer empties into the cannon: the cut goes on");
             Assert.AreEqual(rig.DroneCells * Unit, rig.DroneBooked);
         }
     }

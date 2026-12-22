@@ -20,9 +20,12 @@ namespace PlanetHarvest.Progression
         public long Volume => CubicMetres * HarvestInventory.CubicMetre;
     }
 
-    /// <summary>One elevator order: minimum deliveries of one or more materials plus a one-time bonus.</summary>
+    /// <summary>One stage of the cannon: the materials one shot carries, plus a one-time bonus.</summary>
     public sealed class ContractSpec
     {
+        /// <summary>Most materials one stage may ask for: the loading bay of the cannon has this many cradles.</summary>
+        public const int MaxRequirements = 4;
+
         private readonly MaterialRequirement[] requirements;
         public string Id { get; }
         private readonly string title, act;
@@ -42,6 +45,8 @@ namespace PlanetHarvest.Progression
             if (bonusCredits < 0) throw new ArgumentOutOfRangeException(nameof(bonusCredits));
             if (requirements == null || requirements.Length == 0)
                 throw new ArgumentException("Auftrag ohne Mindestlieferung.", nameof(requirements));
+            if (requirements.Length > MaxRequirements)
+                throw new ArgumentException($"Auftrag {id} verlangt mehr als {MaxRequirements} Materialien.", nameof(requirements));
             for (int i = 0; i < requirements.Length; i++)
             for (int j = i + 1; j < requirements.Length; j++)
                 if (requirements[i].Material == requirements[j].Material)

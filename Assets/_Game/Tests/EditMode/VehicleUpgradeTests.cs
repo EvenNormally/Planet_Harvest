@@ -41,7 +41,7 @@ namespace PlanetHarvest.Tests
             state.credits = credits;
             state.deliveredByMaterial = new long[HarvestInventory.MaterialSlots];
             state.deliveredByMaterial[(int)MaterialId.Soil] = contracts * Unit;
-            state.rewardedContracts = contracts;
+            state.stage = state.rewardedContracts = contracts;
             freight.Restore(state);
             Assert.AreEqual(contracts, freight.CompletedContracts, "test wallet");
             return freight;

@@ -113,7 +113,8 @@ namespace PlanetHarvest.Tests
             state.modules = new[] { 1, (int)ModuleKind.Floor, 0, 10, 10, 4 };
             state.nextModule = 2;
 
-            string freightBefore = JsonUtility.ToJson(state.freight);
+            var deliveredBefore = (long[])state.freight.deliveredByMaterial.Clone();
+            int unlockedBefore = state.freight.unlocked;
             string bufferBefore = JsonUtility.ToJson(buffer);
             string leviathanBefore = JsonUtility.ToJson(leviathan);
             long stoneBefore = state.Booked(MaterialId.Stone);
@@ -125,7 +126,13 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version);
             Assert.AreEqual(0, state.migrationGrant, "the workshop grant belongs to version 17");
             Assert.AreEqual(0, state.migrationRefund);
-            Assert.AreEqual(freightBefore, JsonUtility.ToJson(state.freight), "credits, deliveries and so the unlocks stay");
+            CollectionAssert.AreEqual(deliveredBefore, state.freight.deliveredByMaterial, "deliveries stay");
+            Assert.AreEqual(unlockedBefore, state.freight.unlocked, "and so do the unlocks");
+            // Version 31: the stage is what the totals had completed, their rest counts for the running contract (soil 10 m³).
+            Assert.AreEqual(2, state.freight.stage);
+            Assert.AreEqual(10 * Unit, state.freight.advanceByMaterial[(int)MaterialId.Soil]);
+            Assert.AreEqual(0, state.freight.advanceByMaterial[(int)MaterialId.CopperOre]);
+            Assert.IsNull(EarthFreight.Check(program, state.freight));
             Assert.AreEqual(75, state.freight.credits);
             Assert.AreEqual(2, ContractLedger.CountCompleted(program, state.freight.deliveredByMaterial));
             Assert.IsNull(state.host.hotbarPins, "nobody has pins yet");

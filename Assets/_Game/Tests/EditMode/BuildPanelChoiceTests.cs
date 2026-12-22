@@ -35,6 +35,23 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void OnlyTheFunnelCardBuildsAFunnel()
+        {
+            foreach (var entry in BuildingCatalog.Entries)
+                Assert.AreEqual(entry.Id == "hopper" ? BeamPart.Funnel : BeamPart.Mast, BuildChoices.PartOf(entry), entry.Id);
+            Assert.AreEqual(BeamPart.Mast, BuildChoices.PartOf(null));
+            Assert.AreEqual("mast", BuildChoices.EntryOf(BuildChoice.Beam).Id);
+        }
+
+        [Test]
+        public void TheSuctionMastIsNoCardButItsIdStaysReadable()
+        {
+            foreach (var entry in BuildingCatalog.Entries) Assert.AreEqual(entry.Id != "waterbeam", entry.Offered, entry.Id);
+            Assert.IsTrue(BuildingCatalog.TryGet("waterbeam", out var water), "names, icons and old hotbar pins");
+            Assert.AreEqual(BuildChoice.Beam, BuildChoices.ForEntry(water));
+        }
+
+        [Test]
         public void GridChoicesRoundTripTheirBuildingKind()
         {
             foreach (BuildingKind kind in Enum.GetValues(typeof(BuildingKind)))
@@ -225,7 +242,7 @@ namespace PlanetHarvest.Tests
             try
             {
                 Localization.Language = GameLanguage.German;
-                Assert.AreEqual("Zu hoch: 1,5 m über der Elevatorspitze", Localization.Format("place.tooHigh", 1.5f).Replace('.', ','));
+                Assert.AreEqual("Zu hoch: 1,5 m über der Mündung der Kanone", Localization.Format("place.tooHigh", 1.5f).Replace('.', ','));
                 Assert.AreEqual("Trägt: Pufferlager", Localization.Format("construct.carries", Localization.Text("building.buffer")));
                 Assert.AreEqual("Konstruktion", Localization.Text("building.category.construction"));
             }

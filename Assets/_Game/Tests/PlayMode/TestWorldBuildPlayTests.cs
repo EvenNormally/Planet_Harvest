@@ -42,7 +42,7 @@ namespace PlanetHarvest.Tests
             yield return Drive("53", 5, "tour");
             yield return Drive("54", 5, "deck", "height");
             yield return Drive("61", 5, "tour", "tour");
-            yield return Drive("64", 60, "ship", "auto");
+            yield return Drive("64", 75, "sell", "fire");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
         }
 
@@ -75,7 +75,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(StationState.Ok, chain.Report.State, TestWorldDriver.Describe(chain));
             TestWorldDriver.Run(chain, "repair");
             yield return TestWorldDriver.Until(chain, () => TestWorldDriver.Row(chain, "blocked").Actual < 1, 60, "the backlog dissolves by itself");
-            yield return Drive("81", 10, "sorterOff", "shippingOff", "shortage", "repair");
+            yield return Drive("81", 10, "sorterOff", "shortage", "repair");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
         }
     }

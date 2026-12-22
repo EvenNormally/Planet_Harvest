@@ -12,13 +12,13 @@ namespace PlanetHarvest.Buildings
         /// <summary>Lowers a building without support.</summary>
         Lower,
         SwitchOn,
-        /// <summary>Opens the partner list for an inlet.</summary>
+        /// <summary>Starts the mast tool with this device as the target: something has to flow in.</summary>
         LinkIn,
-        /// <summary>Opens the partner list for an outlet (a chain: its target).</summary>
+        /// <summary>Starts the mast tool with this device as the source: something has to flow out.</summary>
         LinkOut,
-        /// <summary>Opens the connections.</summary>
+        /// <summary>Shows the device with its lines on the world map.</summary>
         Links,
-        /// <summary>Opens the special part of the building (sorting rules, drone routes, robots).</summary>
+        /// <summary>Goes to the face of the device, where the missing thing is set (sorting rules, drone routes, silo).</summary>
         Part,
         Move,
         /// <summary>Opens the build plan.</summary>
@@ -30,8 +30,19 @@ namespace PlanetHarvest.Buildings
     /// <summary>Main action of a device: the highlighted button, also on E inside the window.</summary>
     public enum SheetAction { None, Store, Take, Survey, Teleport, Fill, StartStop }
 
-    /// <summary>The special part a building shows in the middle of its window.</summary>
-    public enum SheetPart { None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage, Merging, Dock, Collect }
+    /// <summary>The face of a device: the one large part its window shows. Every device has one; None is only "no device".</summary>
+    public enum SheetPart
+    {
+        None, Vehicles, Robots, Sorting, Routes, Teleports, Junction, Storage, Merging, Dock, Collect,
+        /// <summary>Ball tank, pumps, pump hub.</summary>
+        Tank, Pump, Hub,
+        /// <summary>Drone receiver, hangar, survey station.</summary>
+        Receiver, Hangar, Survey,
+        /// <summary>Collecting funnel, any other mast of a chain.</summary>
+        Funnel, Route,
+        /// <summary>Everything without a face of its own.</summary>
+        Plain
+    }
 
     /// <summary>One status sentence: localization key with up to three arguments, its colour and the way out.</summary>
     public readonly struct SheetStatus
@@ -259,6 +270,7 @@ namespace PlanetHarvest.Buildings
         public static bool Switchable(BuildingKind kind) => PumpRules.IsPump(kind) || Stores(kind) || kind == BuildingKind.Hangar ||
             kind == BuildingKind.Sorter || kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock || kind == BuildingKind.CollectorStation;
 
+        /// <summary>The face a building shows in its window.</summary>
         public static SheetPart Part(BuildingKind kind)
         {
             switch (kind)
@@ -274,7 +286,15 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.GreatStore: return SheetPart.Storage;
                 case BuildingKind.CargoDock: return SheetPart.Dock;
                 case BuildingKind.CollectorStation: return SheetPart.Collect;
-                default: return SheetPart.None;
+                case BuildingKind.BallTank: return SheetPart.Tank;
+                case BuildingKind.ShorePump:
+                case BuildingKind.FloatPump:
+                case BuildingKind.SuctionTower: return SheetPart.Pump;
+                case BuildingKind.PumpHub: return SheetPart.Hub;
+                case BuildingKind.DroneReceiver: return SheetPart.Receiver;
+                case BuildingKind.Hangar: return SheetPart.Hangar;
+                case BuildingKind.Survey: return SheetPart.Survey;
+                default: return SheetPart.Plain;
             }
         }
 

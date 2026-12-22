@@ -4,10 +4,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Net;
 using PlanetHarvest.Progression;
+using PlanetHarvest.TestWorld;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -26,7 +29,7 @@ namespace PlanetHarvest.Tests
         private static readonly Vector3Int CoreShell = new Vector3Int(0, 34, 0);
 
         [UnityTest]
-        public IEnumerator MidFlightSaveRestoresCraterPacksAndExactlyOnePayment()
+        public IEnumerator SavesDuringLoadingAndDuringTheShotRestoreCraterPacksAndExactlyOnePayment()
         {
             yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
             yield return null;
@@ -36,17 +39,20 @@ namespace PlanetHarvest.Tests
             // The centre is the indestructible planet heart (ENTSCHEIDUNGEN.md #108): drill in the minable core shell.
             DrillStroke.Cut(moon, miner.Inventory, CoreShell, Vector3.forward, DrillProfile.Bore, 1, _ => false, changes);
             Assert.Greater(changes.Count, 1);
-            var saved = changes.ToArray();
             var cargo = miner.Elevator.Freight;
-            // The core shell is core material: ship whatever the bore yielded most of.
-            var shipped = MaterialId.Stone;
-            foreach (var spec in cargo.Program.Materials)
-                if (miner.Inventory.AmountOf(spec.Id) > miner.Inventory.AmountOf(shipped)) shipped = spec.Id;
-            cargo.Load(miner.Inventory, shipped);
-            if (cargo.Flying == MaterialId.None) Assert.IsTrue(cargo.Ship(shipped));
-            cargo.Advance(.75f);
-            var checkpoint = cargo.Capture();
+            var landing = cargo.Contracts.Current;
+            // The core shell is core material, which the landing stage does not need: it stays in the backpack.
             long pack = miner.Inventory.Amount;
+            Assert.Greater(pack, 0);
+            // The whole stage from real terrain; the loader is on its way up with the first container.
+            CannonDriver.Harvest(miner);
+            cargo.Advance(EarthFreight.LiftSeconds * .4f);
+            Assert.AreEqual(landing.Requirements[0].Material, cargo.Flying);
+            Assert.IsFalse(cargo.Returning);
+            var loading = cargo.Capture();
+            var saved = moon.Data.Removed.ToArray();
+            long paid = landing.BonusCredits;
+            foreach (var need in landing.Requirements) paid += cargo.Program.Material(need.Material).CreditsFor(need.Volume);
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
             {
@@ -54,18 +60,36 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(File.Exists(path), miner.Crew.Status);
                 DrillStroke.Cut(moon, miner.Inventory, CoreShell + Vector3Int.left * 7, Vector3.up, DrillProfile.Disc, 1, _ => false, changes);
                 Assert.IsNotEmpty(changes);
-                cargo.Advance(10);
+                cargo.Advance(60);
+                Assert.AreEqual(FireCheck.Ready, cargo.CheckFire());
                 miner.Crew.Load(path);
                 Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
                 CollectionAssert.AreEquivalent(saved, moon.Data.Removed);
                 Assert.AreEqual(pack, miner.Inventory.Amount);
-                Assert.AreEqual(checkpoint.progress, cargo.LegProgress);
-                Assert.AreEqual(0, cargo.Credits);
-                cargo.Advance(10);
-                long paid = cargo.Program.Material(shipped).CreditsFor(checkpoint.cabinLoad);
+                AssertSameFreight(loading, cargo.Capture(), "while loading");
+                Assert.AreEqual(FireCheck.Loading, cargo.CheckFire());
+
+                // On from there: both containers into the barrel, fire, and save while the shot is on its way.
+                cargo.Advance(60);
+                Assert.IsTrue(cargo.Fire());
+                cargo.Advance(EarthFreight.FlightSeconds * .4f);
+                Assert.IsTrue(cargo.ShotFlying);
+                Assert.AreEqual(0, cargo.Credits, "nothing is paid before the arrival");
+                var flying = cargo.Capture();
+                miner.Crew.Save(path);
+                Assert.AreEqual(UI.Localization.Text("crew.saved"), miner.Crew.Status);
+                cargo.Advance(60);
                 Assert.AreEqual(paid, cargo.Credits);
-                cargo.Advance(10);
+                miner.Crew.Load(path);
+                Assert.AreEqual(UI.Localization.Text("crew.loaded"), miner.Crew.Status);
+                AssertSameFreight(flying, cargo.Capture(), "during the shot");
+                Assert.IsFalse(cargo.Fire(), "the loaded shot is the only one");
+                cargo.Advance(60);
                 Assert.AreEqual(paid, cargo.Credits);
+                Assert.AreEqual(1, cargo.CompletedContracts);
+                cargo.Advance(60);
+                Assert.AreEqual(paid, cargo.Credits);
+                Assert.AreEqual(1, cargo.Arrivals);
                 var invalid = ExpeditionSnapshot.Read(path);
                 invalid.version = 999;
                 ExpeditionSnapshot.Write(path, invalid);
@@ -78,6 +102,124 @@ namespace PlanetHarvest.Tests
                 CollectionAssert.AreEquivalent(saved, moon.Data.Removed);
             }
             finally { File.Delete(path); File.Delete(path + ".bak"); }
+        }
+
+        /// <summary>Loader, barrel, containers, queue and shot of two freight states are the same.</summary>
+        private static void AssertSameFreight(FreightSnapshot expected, FreightSnapshot actual, string when)
+        {
+            Assert.AreEqual(expected.flying, actual.flying, when);
+            Assert.AreEqual(expected.returning, actual.returning, when);
+            Assert.AreEqual(expected.progress, actual.progress, when);
+            Assert.AreEqual(expected.cabinLoad, actual.cabinLoad, when);
+            CollectionAssert.AreEqual(expected.queue, actual.queue, when);
+            CollectionAssert.AreEqual(expected.loadsByMaterial, actual.loadsByMaterial, when);
+            CollectionAssert.AreEqual(expected.chamberByMaterial, actual.chamberByMaterial, when);
+            CollectionAssert.AreEqual(expected.deliveredByMaterial, actual.deliveredByMaterial, when);
+            Assert.AreEqual(expected.shot, actual.shot, when);
+            Assert.AreEqual(expected.shotProgress, actual.shotProgress, when);
+            Assert.AreEqual(expected.stage, actual.stage, when);
+            Assert.AreEqual(expected.arrivals, actual.arrivals, when);
+            Assert.AreEqual(expected.credits, actual.credits, when);
+        }
+
+        /// <summary>The part of a host packet a guest's cannon is drawn from.</summary>
+        [Serializable]
+        private sealed class HostState
+        {
+            public string kind;
+            public ExpeditionSnapshot state;
+        }
+
+        private static IEnumerator Until(GuestProbe guest, Func<bool> condition, string what, float seconds = 15)
+        {
+            for (float end = Time.realtimeSinceStartup + seconds; !condition() && Time.realtimeSinceStartup < end;)
+            {
+                guest.Tick();
+                yield return null;
+            }
+            Assert.IsTrue(condition(), what + " (" + guest.Notice + ")");
+        }
+
+        /// <summary>
+        /// The editor hosts, a raw guest joins over TCP. The guest unloads at the hopper and presses the firing button; the
+        /// host decides (place, stage loaded, one shot), and the state it sends shows the same stage on both sides.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AGuestUnloadsAndFiresAndTheStageArrivesOnBothSides()
+        {
+            const long unit = HarvestInventory.CubicMetre;
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            var elevator = miner.Elevator;
+            var freight = elevator.Freight;
+            miner.Crew.Host(JoinPort);
+            Assert.IsTrue(miner.Crew.Hosting);
+            try
+            {
+                using var guest = new GuestProbe(miner.Planet, "kanone-probe", miner.Beams.Settings);
+                // What this guest's own cannon would show: the same rules, restored from every state the host sends.
+                var replica = new EarthFreight(freight.Program);
+                const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+                var link = (ICrewTransport)typeof(GuestProbe).GetField("link", hidden).GetValue(guest);
+                link.Received += (_, json) =>
+                {
+                    var packet = JsonUtility.FromJson<HostState>(json);
+                    if (packet.kind != "world" && packet.kind != "update" || !(packet.state?.freight?.deliveredByMaterial?.Length > 0)) return;
+                    replica.Restore(packet.state.freight);
+                };
+                guest.Join(JoinPort);
+                yield return Until(guest, () => guest.Ready, "the guest has the world");
+                var member = ((CrewMember[])typeof(ExpeditionCrew).GetField("members", hidden).GetValue(miner.Crew))[guest.Seat];
+
+                // Unload in front of the hopper: soil for the stage, iron is sold.
+                var deck = elevator.transform;
+                Vector3 up = deck.up;
+                Vector3 hopper = deck.TransformPoint(elevator.Rig.IntakeSlot.Value.Rotation * Vector3.forward * (elevator.Rig.TowerFoot + 4f)
+                    + Vector3.up * elevator.Rig.DeckHeight);
+                long soil = freight.StageCapacity(MaterialId.Soil);
+                EarthEquipmentTests.Harvest(miner.Planet, member.Pack, MaterialId.Soil, soil / unit);
+                EarthEquipmentTests.Harvest(miner.Planet, member.Pack, MaterialId.IronOre, 2);
+                guest.SendText("unload", 0, null, hopper, up);
+                yield return Until(guest, () => member.Pack.Amount == 0, "the host empties the guest's backpack");
+                Assert.AreEqual(soil, CannonDriver.Arrived(freight, MaterialId.Soil));
+                Assert.AreEqual(0, freight.Delivered(MaterialId.Soil), "soil waits for the shot");
+                Assert.AreEqual(2 * unit, freight.Delivered(MaterialId.IronOre), "iron is sold");
+                long sold = freight.Credits;
+                Assert.Greater(sold, 0);
+                yield return Until(guest, () => replica.Credits == sold && replica.Flying == MaterialId.Soil, "the guest sees the sale and the loader");
+
+                // Half a stage does not fire.
+                Vector3 rim = deck.TransformPoint(Vector3.forward * (elevator.PlatformRadius - 2) + Vector3.up * elevator.Rig.DeckHeight);
+                guest.SendText("fire", 0, null, rim, up);
+                yield return Until(guest, () => guest.Notice == EarthMining.FireKey(FireCheck.Loading), "refused while stone is missing");
+                Assert.IsFalse(freight.ShotFlying);
+
+                CannonDriver.Harvest(miner);
+                freight.Advance(60);
+                Assert.AreEqual(FireCheck.Ready, freight.CheckFire());
+                // From far away the loaded cannon does not fire either.
+                guest.SendText("fire", 0, null, rim + deck.forward * 40, up);
+                for (float end = Time.realtimeSinceStartup + 1; Time.realtimeSinceStartup < end;)
+                {
+                    guest.Tick();
+                    yield return null;
+                }
+                Assert.IsFalse(freight.ShotFlying, "the guest has to be at the cannon");
+
+                guest.SendText("fire", 0, null, rim, up);
+                yield return Until(guest, () => freight.ShotFlying, "the guest fires");
+                yield return Until(guest, () => replica.ShotFlying, "and sees the shot", EarthFreight.FlightSeconds);
+                guest.SendText("fire", 0, null, rim, up);
+                yield return Until(guest, () => guest.Notice == EarthMining.FireKey(FireCheck.InFlight), "one shot per stage", EarthFreight.FlightSeconds);
+                yield return Until(guest, () => freight.CompletedContracts == 1 && replica.CompletedContracts == 1, "the stage arrives on both sides");
+                Assert.AreEqual(1, freight.Arrivals);
+                Assert.AreEqual(1, replica.Arrivals);
+                Assert.AreEqual(freight.Credits, replica.Credits);
+                Assert.AreEqual(sold + freight.LastArrival.credits, freight.Credits);
+                Assert.AreEqual(freight.StageCapacity(MaterialId.IronOre), replica.StageCapacity(MaterialId.IronOre), "the next stage is open");
+            }
+            finally { miner.Crew.StopSession(); }
         }
 
         [UnityTest]
@@ -169,11 +311,11 @@ namespace PlanetHarvest.Tests
 
         /// <summary>
         /// Two real processes: the Windows build hosts, the editor joins as guest. The guest mines, unloads at the
-        /// intake hopper (hold E), sends the contract at the terminal, and its replica shows what the host decided:
-        /// sorted containers, the cabin trip, the delivery and the unlock state.
+        /// intake hopper (hold E), and its replica shows what the host decided: stage containers, sales and unlock state.
+        /// The few cubic metres do not complete the stage, so the firing button refuses.
         /// </summary>
         [UnityTest]
-        public IEnumerator WindowsHostAcceptsGuestUnloadAndShipment()
+        public IEnumerator WindowsHostAcceptsGuestUnloadAndRefusesAnUnfinishedStage()
         {
             string exe = Path.GetFullPath("Builds/Prototyp/PlanetHarvest.exe");
             if (!File.Exists(exe)) Assert.Ignore("Erfordert den Windows-Build unter Builds/Prototyp.");
@@ -223,13 +365,11 @@ namespace PlanetHarvest.Tests
                 while (miner.Inventory.Amount > 0 && Time.realtimeSinceStartup < limit) yield return null;
                 Assert.AreEqual(0, miner.Inventory.Amount, "Host emptied the guest backpack");
                 Assert.AreEqual(carried, freight.AtDock + freight.InFlight + freight.TotalDelivered, "Replica shows the sorted load");
-                // Terminal: send the contract (host decides), the replica follows the cabin and the delivery.
-                miner.RequestShipContract();
-                limit = Time.realtimeSinceStartup + 20;
-                while (freight.TotalDelivered < carried && Time.realtimeSinceStartup < limit) yield return null;
-                Assert.AreEqual(carried, freight.TotalDelivered, "Delivered on the host, visible on the guest");
-                Assert.Greater(freight.Arrivals, 0);
-                Assert.Greater(freight.Credits, 0);
+                // The stage still misses material: no shot.
+                Assert.AreEqual(FireCheck.Loading, freight.CheckFire());
+                Assert.IsFalse(miner.RequestFire(), "An unfinished stage does not fire");
+                Assert.IsFalse(freight.ShotFlying);
+                Assert.AreEqual(0, freight.Arrivals);
             }
             finally
             {

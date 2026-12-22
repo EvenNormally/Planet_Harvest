@@ -29,12 +29,9 @@ namespace PlanetHarvest.Tests
             var registry = miner.Buildings;
             var entry = BuildingCatalog.Get(BuildingKind.ShorePump);
             Assert.AreEqual("place.lockedAfter", registry.Problem(entry, out _), "the pump comes with the first contract");
-            foreach (var (type, volume) in new[] { (MaterialId.Soil, 20L), (MaterialId.Stone, 12L), (MaterialId.Stone, 12L) })
-            {
-                EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, type, volume);
-                freight.Load(miner.Inventory, type);
-                freight.Advance(EarthFreight.LegSeconds * 2);
-            }
+            CannonDriver.Harvest(miner);
+            CannonDriver.Sell(miner, MaterialId.Stone, 12);
+            CannonDriver.Settle(freight);
             long credits = freight.Credits;
             yield return PumpDriver.Place(game, BuildingKind.ShorePump, 0);
             int id = PumpDriver.Built;
@@ -66,8 +63,9 @@ namespace PlanetHarvest.Tests
                 long delivered = freight.Delivered(MaterialId.Water);
                 freight.Load(miner.Inventory, MaterialId.Water);
                 freight.Load(miner.Inventory, MaterialId.Biomass);
-                Assert.AreEqual(0, freight.Container(MaterialId.Water).Amount, "Water has no container (#239).");
-                Assert.AreEqual(delivered + water, freight.Delivered(MaterialId.Water), "Water goes straight up.");
+                Assert.AreEqual(0, freight.StageCapacity(MaterialId.Water), "The second stage has no container for water.");
+                Assert.AreEqual(delivered + water, freight.Delivered(MaterialId.Water), "So water is sold on the spot.");
+                Assert.AreEqual(1, freight.Delivered(MaterialId.Biomass) / Unit, "And biomass too.");
                 miner.Crew.Load(path);
                 Assert.AreEqual("Expedition geladen", miner.Crew.Status);
                 Assert.AreEqual(pack, miner.Inventory.Amount);

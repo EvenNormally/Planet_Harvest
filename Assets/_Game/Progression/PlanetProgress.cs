@@ -5,7 +5,7 @@ namespace PlanetHarvest.Progression
     /// <summary>
     /// Global extraction state. The campaign goal is the mined share of the minable planet
     /// (<see cref="MinedFraction"/>, ENTSCHEIDUNGEN.md #104); the volume that arrived in orbit is still reported for
-    /// the HUD and the ending statistics, as are cargo in the cabin, in elevator containers and in backpacks.
+    /// the HUD and the ending statistics, as are cargo on the loader arm, in the barrel, in stage containers and in backpacks.
     /// Volumes in cm³, cells in 1-m³ terrain cells.
     /// </summary>
     public readonly struct PlanetProgress

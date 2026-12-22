@@ -94,7 +94,7 @@ namespace PlanetHarvest.Tests
             skills.Restore(levels);
         }
 
-        /// <summary>Everything the elevator holds or has delivered: containers, cabin on the way up, orbit.</summary>
+        /// <summary>Everything the cannon holds or has taken: stage containers, loader arm, barrel, sold or in orbit.</summary>
         private static long Shipped(EarthFreight freight) => freight.AtDock + freight.InFlight + freight.TotalDelivered;
 
         /// <summary>The own backpack plus <see cref="Shipped"/>: constant while only the uplink or the hopper moves material.</summary>
@@ -451,39 +451,30 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator Upl02_AFullContainerKeepsTheRestAndOtherMaterialsFlow()
+        public IEnumerator Upl02_WhatAFullContainerNoLongerTakesIsSoldAndNothingBacksUp()
         {
             using var game = new GameDriver();
             yield return game.Load();
             var miner = game.Miner;
             var pack = miner.Inventory;
             var freight = miner.Elevator.Freight;
-            // The smaller of the soil and stone containers backs up, the other one keeps taking material.
-            var blocked = freight.Container(MaterialId.Soil).Capacity <= freight.Container(MaterialId.Stone).Capacity
-                ? MaterialId.Soil : MaterialId.Stone;
-            var other = blocked == MaterialId.Soil ? MaterialId.Stone : MaterialId.Soil;
-            freight.SetAutoShip(blocked, false);
-            var bin = freight.Container(blocked);
-            for (int i = 0; i < 40 && bin.Free > 0; i++)
-            {
-                int step = (int)System.Math.Min(bin.Free / Unit, pack.FreeFor(blocked) / Unit);
-                Assert.Greater(step, 0);
-                EarthEquipmentTests.Harvest(miner.Planet, pack, blocked, step);
-                freight.Load(pack, blocked);
-            }
-            Assert.AreEqual(0, bin.Free, $"{blocked} container filled through the regular load path");
-            Assert.GreaterOrEqual(freight.Container(other).Free, 3 * Unit);
-            EarthEquipmentTests.Harvest(miner.Planet, pack, blocked, 3);
-            EarthEquipmentTests.Harvest(miner.Planet, pack, other, 3);
+            // The soil container is full (the loader has it); stone still has room for more than 3 m³.
+            CannonDriver.Sell(miner, MaterialId.Soil, freight.StageCapacity(MaterialId.Soil) / Unit);
+            Assert.AreEqual(0, freight.NeededForContract(MaterialId.Soil));
+            Assert.AreEqual(0, freight.Credits);
+            EarthEquipmentTests.Harvest(miner.Planet, pack, MaterialId.Soil, 3);
+            EarthEquipmentTests.Harvest(miner.Planet, pack, MaterialId.Stone, 3);
             yield return StandFar(game);
             long booked = Booked(miner);
             SetSkills(miner, SkillCatalog.CarryRemote, 5);
             yield return new WaitForSeconds(1.5f);
-            Assert.AreEqual(3 * Unit, pack.AmountOf(blocked), "partial acceptance: the rest stays in the pack");
-            Assert.AreEqual(0, pack.AmountOf(other), "the other material keeps flowing");
+            Assert.AreEqual(0, pack.Amount, "both materials flow");
+            Assert.AreEqual(3 * Unit, freight.StageLoad(MaterialId.Stone), "stone fills its container");
+            Assert.AreEqual(3 * Unit, freight.Delivered(MaterialId.Soil), "the surplus soil is sold");
+            Assert.AreEqual(freight.Program.Material(MaterialId.Soil).CreditsFor(3 * Unit), freight.Credits, "and paid at once");
             Assert.AreEqual(booked, Booked(miner), "nothing lost or doubled");
-            Assert.AreEqual(UplinkStatus.Backlog, miner.UplinkStatus);
-            Assert.AreEqual(blocked, miner.UplinkBlocked);
+            Assert.AreEqual(UplinkStatus.NothingDeliverable, miner.UplinkStatus, "an empty pack, no backlog");
+            Assert.AreEqual(MaterialId.None, miner.UplinkBlocked);
         }
 
         /// <summary>Stands on the deck at a local elevator point and turns towards a world target (as ShippingPlayTests).</summary>
@@ -527,7 +518,7 @@ namespace PlanetHarvest.Tests
                 Vector3 stand = intake.Rotation * Vector3.forward * (elevator.Rig.TowerFoot + 4f) + Vector3.up * elevator.Rig.DeckHeight;
                 foreach (var requirement in contract.Requirements)
                 {
-                    long missing = freight.NeededForContract(requirement.Material) - freight.Container(requirement.Material).Amount;
+                    long missing = freight.NeededForContract(requirement.Material);
                     int need = (int)((missing + Unit - 1) / Unit);
                     for (int round = 0; round < 20 && need > 0; round++)
                     {
@@ -547,20 +538,14 @@ namespace PlanetHarvest.Tests
                         InputSystem.QueueStateEvent(pad, new GamepadState());
                         yield return null;
                         Assert.AreEqual(booked, Booked(miner));
-                        // A container that ran full keeps the rest in the pack; the uplink carries it on later.
                     }
                 }
-                // Ship what the contract still waits for and let the cabin fly.
-                for (float until = Time.time + 45; Time.time < until && freight.Contracts.Rewarded == rewarded;)
-                {
-                    foreach (var requirement in contract.Requirements)
-                    {
-                        var material = requirement.Material;
-                        var bin = freight.Container(material);
-                        if (bin.Amount > 0 && !freight.IsQueued(material) && freight.Flying != material) freight.Ship(material);
-                    }
-                    yield return new WaitForSeconds(.25f);
-                }
+                // Let the loader fill the barrel, then fire once.
+                float loading = contract.Requirements.Count * (EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds) + 3;
+                for (float until = Time.time + loading; Time.time < until && freight.CheckFire() != FireCheck.Ready;) yield return null;
+                Assert.AreEqual(rewarded, freight.Contracts.Rewarded, "no bonus before the shot");
+                Assert.IsTrue(miner.RequestFire(), $"the stage is loaded ({freight.CheckFire()})");
+                for (float until = Time.time + EarthFreight.FlightSeconds + 1; Time.time < until && freight.ShotFlying;) yield return null;
                 Assert.AreEqual(rewarded + 1, freight.Contracts.Rewarded, "the contract is rewarded");
                 for (float until = Time.time + 20; Time.time < until && freight.Flying != MaterialId.None;) yield return null;
                 yield return new WaitForSeconds(1);

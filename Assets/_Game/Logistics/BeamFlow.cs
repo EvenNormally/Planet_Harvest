@@ -21,7 +21,9 @@ namespace PlanetHarvest.Logistics
 
     /// <summary>
     /// Status of one chain for the HUD (plan section 6.3/8 S1/E1). Plain data, built without allocation by
-    /// <see cref="BeamNetwork.Status"/>. Node indices: 0 = hopper, k = mast k; a node's piece is what it sends.
+    /// <see cref="BeamNetwork.Status"/>. Nodes are numbered as the player counts them (<see cref="BeamLine.MastNumber"/>):
+    /// 0 = funnel or junction at the start, k = mast k. In a chain that starts at a mast its first node is number 1, so the
+    /// hand-over is always number <see cref="Masts"/>. A node's piece is what it sends.
     /// </summary>
     public struct BeamLineStatus
     {
@@ -43,6 +45,7 @@ namespace PlanetHarvest.Logistics
         /// <summary>Material of the port; None for endpoints (they take several materials) or no target.</summary>
         public MaterialId Material;
         public bool Connected;
+        /// <summary>Masts of the chain, a first mast included (<see cref="BeamLine.Masts"/>).</summary>
         public int Masts;
     }
 }

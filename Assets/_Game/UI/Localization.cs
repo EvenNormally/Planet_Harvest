@@ -74,7 +74,7 @@ namespace PlanetHarvest.UI
             ["vehicle.mount"] = ("[E] {0} fahren", "[E] Ride {0}"),
             ["vehicle.riding"] = ("Fahren mit [WASD]  ·  [E] absteigen", "Drive with [WASD]  ·  [E] get off"),
             ["hud.contractDone"] = ("Auftrag erfüllt! +{0} Credits", "Contract fulfilled! +{0} credits"),
-            ["hud.logisticsTier"] = ("Logistikstufe {0}: Container und Kabine fassen jetzt das {1}-Fache", "Logistics tier {0}: containers and cabin now hold {1} times as much"),
+            ["hud.logisticsTier"] = ("Logistikstufe {0}: {1} Ketten je Port", "Logistics tier {0}: {1} chains per port"),
             ["hud.keys"] = ("Tab  Inventar & Crew     R  Bohrform", "Tab  Inventory & crew     R  drill shape"),
             ["scanner.locked"] = ("Restscanner nach allen Aufträgen", "Residue scanner after all contracts"),
             ["scanner.none"] = ("Restscanner: kein Material in Reichweite", "Residue scanner: no material in range"),
@@ -98,7 +98,7 @@ namespace PlanetHarvest.UI
             ["place.tooFar"] = ("Zu weit vom letzten Mast ({0:F0} m)", "Too far from the last mast ({0:F0} m)"),
             ["place.tooClose"] = ("Zu nah am letzten Mast", "Too close to the last mast"),
             ["place.credits"] = ("{0} Credits nötig", "{0} credits needed"),
-            ["place.robotBase"] = ("Schutzzone um Lift und Teleporter", "Protected zone around lift and teleporter"),
+            ["place.robotBase"] = ("Schutzzone um Kanone und Teleporter", "Protected zone around cannon and teleporter"),
             ["place.sentToHost"] = ("Bauauftrag an den Host ...", "Build request sent to the host ..."),
             // Placement reasons of the build mode (plan 3.3); exactly one is shown in the HUD.
             ["place.lockedAfter"] = ("Freischaltung nach {0} erfüllten Aufträgen", "Unlocks after {0} contracts"),
@@ -113,48 +113,38 @@ namespace PlanetHarvest.UI
             ["build.hopper"] = ("Sammeltrichter", "Collector hopper"),
             ["build.mast"] = ("Traktormast {0}", "Tractor mast {0}"),
             ["build.robot"] = ("Präzisionsroboter", "Precision robot"),
-            ["build.hint"] = ("[LMB]/[E] Bauen   [RMB]/[Esc] Abbrechen   [Q]/[R] Drehen   [G] Raster {0}",
-                "[LMB]/[E] Build   [RMB]/[Esc] Cancel   [Q]/[R] Rotate   [G] Snap {0}"),
+            // Key lines of the beam tool: {0} confirm, {1} cancel, {2} snap (bound keys as chips), {3} on or off.
+            ["build.hint"] = ("{0} Bauen   {1} Abbrechen   {2} Raster {3}", "{0} Build   {1} Cancel   {2} Snap {3}"),
             ["build.price"] = ("{0} · {1} Credits", "{0} · {1} credits"),
             ["build.built"] = ("{0} gebaut", "{0} built"),
-            ["build.hintMast"] = ("Auf einen Port am Elevator, den Boden oder ins Freie zielen · [LMB]/[E] Bauen · [RMB] Zurück · [Q]/[R] Drehen · [G] Raster {0}",
-                "Aim at an elevator port, the ground or into the open · [LMB]/[E] Build · [RMB] Back · [Q]/[R] Turn · [G] Snap {0}"),
-            ["build.intakeSite"] = ("Annahmetrichter anvisiert · Bauplatz in der Einlassgasse freihalten und näher herangehen", "Intake targeted · clear a mast site in the intake lane and move closer"),
-            ["build.intakeLink"] = ("Bauen verbindet mit dem Lift", "Build to link to the elevator"),
-            ["build.intakeDistance"] = ("Lift-Einlass {0:F1} m · Reichweite {1} m", "Elevator intake {0:F1} m · range {1} m"),
-            ["build.liftConnected"] = ("Traktorstrahl mit dem Space Elevator verbunden", "Tractor beam linked to the space elevator"),
-            ["build.portConnected"] = ("Kette am Port {0} angeschlossen · Trichter nimmt jetzt {0}", "Chain linked to the {0} port · its hopper now takes {0}"),
-            ["build.portLink"] = ("Bauen schließt an den Port {0} an", "Build to link to the {0} port"),
-            ["build.sorterLink"] = ("Bauen schließt an den Sortierer an · die Kette darf gemischt laden", "Build to link to the sorter · the chain may carry a mixture"),
-            ["build.storeLink"] = ("Bauen schließt an das Lager oder den Zusammenführer an", "Build to link to the store or merger"),
-            ["build.storeConnected"] = ("Kette ist mit dem Pufferlager verbunden", "Chain connected to the buffer store"),
+            ["build.hintMast"] = ("{0} Wählen oder setzen   {1} Kette beenden   {2} Raster {3}", "{0} Choose or place   {1} End the chain   {2} Snap {3}"),
+            ["build.portConnected"] = ("Kette mit dem Port {0} verbunden", "Chain linked to the {0} port"),
+            ["build.storeConnected"] = ("Kette mit dem Gebäude verbunden", "Chain linked to the building"),
             ["sorter.connected"] = ("Kette ist mit dem Sortierer verbunden und trägt, was seine Regeln verteilen", "Chain connected to the sorter, it carries what its rules hand out"),
-            ["build.portDistance"] = ("Nächster Port {0:F1} m · Port-Reichweite {1} m", "Nearest port {0:F1} m · port range {1} m"),
-            ["build.portUnusable"] = ("Port nicht nutzbar: {0}", "Port unusable: {0}"),
+            ["build.portDistance"] = ("Ziel {0:F1} m entfernt · Reichweite {1:0.#} m", "Target {0:F1} m away · reach {1:0.#} m"),
             ["build.portReserve"] = ("Reserveplatz ohne Material", "reserve plot without a material"),
             ["build.portLocked"] = ("Material noch nicht freigeschaltet", "material not unlocked yet"),
             ["build.portTaken"] = ("schon mit einer anderen Kette verbunden", "already linked to another chain"),
             ["build.portFull"] = ("Port voll auf dieser Logistikstufe", "port full at this logistics tier"),
             ["build.portMaterial"] = ("Kette trägt noch anderes Material", "chain still carries another material"),
-            ["build.portNeedsHopper"] = ("Erst einen Sammeltrichter setzen, dann zum Port bauen", "Place a collector hopper first, then build towards the port"),
             ["build.noPortSite"] = ("Kein freier Mastplatz vor dem Port in Reichweite · näher herangehen", "No free mast site in front of the port within reach · move closer"),
             ["platform.heading"] = ("Plattform", "Platform"),
             ["platform.lowerButton"] = ("Plattform absenken", "Lower platform"),
             ["platform.lowering"] = ("Plattform wird abgesenkt", "Lowering the platform"),
-            ["platform.requested"] = ("Absenken angefordert · wartet auf die Kabine", "Lowering requested · waiting for the cabin"),
+            ["platform.requested"] = ("Absenken angefordert · wartet auf den Laderarm", "Lowering requested · waiting for the loader arm"),
             ["platform.status.ready"] = ("Unter Plattform und Rampen ist alles abgebaut · {0:F1} m Absenken möglich", "Everything under the platform and ramps is mined · {0:F1} m lowering possible"),
             ["platform.status.rock"] = ("Fels unter der Plattform · erst alles darunter abbauen", "Rock under the platform · mine everything beneath it first"),
             ["platform.status.stairsRock"] = ("Fels unter den Rampen · auch unter den Treppen abbauen", "Rock under the ramps · mine beneath the stairs as well"),
             ["platform.status.onHeart"] = ("Die Plattform ruht auf dem Planetenherz", "The platform rests on the planet heart"),
             ["platform.status.busy"] = ("Plattform senkt sich · {0:F1} m", "Platform sinking · {0:F1} m"),
-            ["platform.warning"] = ("Achtung: Die Plattform senkt sich gleich um {0:F1} m · Kabine wartet", "Warning: the platform is about to sink by {0:F1} m · cabin waits"),
+            ["platform.warning"] = ("Achtung: Die Plattform senkt sich gleich um {0:F1} m · Laderarm und Kanone ruhen", "Warning: the platform is about to sink by {0:F1} m · loader arm and cannon rest"),
             ["platform.sinking"] = ("Plattform senkt sich um {0:F1} m", "Platform sinking by {0:F1} m"),
             ["platform.landed"] = ("Plattform steht auf neuer Höhe · {0:F1} m unter der Landung", "Platform stands on its new level · {0:F1} m below the landing"),
             ["platform.anchor"] = ("Ankerpfeiler freigelegt · {0} m³ direkt in den Orbit", "Anchor pillar released · {0} m³ straight into orbit"),
             ["platform.lift"] = ("Brücke eingefahren · der Grav-Lift am Grubenrand bringt dich hinauf (E)", "Bridge retracted · the grav lift at the pit rim takes you up (E)"),
             ["platform.rescued"] = ("Du standest unter der Plattform · zurück aufs Deck gesetzt", "You stood under the platform · put back on the deck"),
             ["platform.vehicleRescued"] = ("Fahrzeug unter der Plattform aufs Deck gehoben.", "Vehicle under the platform lifted onto the deck."),
-            ["place.maxChains"] = ("Jeder Port hat schon eine Kette", "Every port already has a chain"),
+            ["place.maxChains"] = ("Höchstzahl an Ketten erreicht", "Maximum number of chains reached"),
             ["build.robotPlaced"] = ("Präzisionsroboter gräbt", "Precision robot digging"),
             ["build.removed"] = ("Letztes Teil abgebaut", "Last part removed"),
             ["build.removeBlocked"] = ("Abbau erst bei leerem Abschnitt", "Remove only when the section is empty"),
@@ -176,7 +166,8 @@ namespace PlanetHarvest.UI
             if (key == null) return string.Empty;
             if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry) && !LogisticsTexts.TryGetValue(key, out entry) &&
                 !DeviceTexts.TryGetValue(key, out entry) && !LookTexts.TryGetValue(key, out entry) && !FieldTexts.TryGetValue(key, out entry) &&
-                !TestWorldTexts.TryGetValue(key, out entry)) return key;
+                !TestWorldTexts.TryGetValue(key, out entry) && !BeamTexts.TryGetValue(key, out entry) && !WindowTexts.TryGetValue(key, out entry) &&
+                !MapTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
 
@@ -207,6 +198,9 @@ namespace PlanetHarvest.UI
                 foreach (var entry in LookTexts) yield return entry;
                 foreach (var entry in FieldTexts) yield return entry;
                 foreach (var entry in TestWorldTexts) yield return entry;
+                foreach (var entry in BeamTexts) yield return entry;
+                foreach (var entry in WindowTexts) yield return entry;
+                foreach (var entry in MapTexts) yield return entry;
             }
         }
     }

@@ -61,14 +61,27 @@ namespace PlanetHarvest.UI
     /// dashes and target, its mode (<see cref="SorterMode"/>), the program materials as symbol tiles (a click assigns one, the
     /// ones it does not hand out are dimmed), the weight of a share or place of a priority outlet as a segment bar, the limit
     /// per minute and what happens while it is blocked. An outlet that is blocked or has no chain gets an ochre frame. On top
-    /// "contract first" and two presets: 50/50 on A and B, everything to A. Every change goes through
+    /// "contract first" and two presets: 50/50 on A and B, everything to A; below them what waits inside, a bin per material
+    /// (each material has its own buffer in a sorter, a full bin turns its frame ochre). Every change goes through
     /// <see cref="EarthMining.ConfigureSorter(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class SorterScreen : DevicePart
     {
         public const string PartName = "Sortierregeln";
         public const int MaterialButtons = HarvestInventory.MaterialSlots - 1;
-        private const float ListY = 30, MaterialX = 11, MaterialGap = 3;
+        /// <summary>Field with the bins of the content.</summary>
+        public const string BinsName = "Sortierbestand";
+        private const float BinsY = 30, BinsHeight = 37, ListY = 71, MaterialX = 11, MaterialGap = 3, SymbolSize = 18;
+        private const float BinWidth = 9, BinIcon = 18, WidestBin = 48;
+
+        /// <summary>What waits inside of one material: its symbol and a column that is full at the buffer of a material.</summary>
+        private sealed class Bin
+        {
+            public RectTransform Box;
+            public Image Symbol, Full;
+            public Glide Column;
+            public MaterialId Material;
+        }
 
         private sealed class OutletRow
         {
@@ -87,6 +100,8 @@ namespace PlanetHarvest.UI
         }
 
         private readonly OutletRow[] rows = new OutletRow[SorterRules.Outlets];
+        private readonly Bin[] bins = new Bin[MaterialButtons];
+        private int binsPlaced = -1;
         private Button contract;
         private TextMeshProUGUI contractLabel, fiftyLabel, restLabel;
         private float width, filledAt;
@@ -107,13 +122,60 @@ namespace PlanetHarvest.UI
             StoragePart.Tight(fiftyLabel, 4, fifty - 8, 26);
             (preset, restLabel) = Pill(root, "Sortierer:AllesA", w - all, 0, all, 26, 12, () => Apply(Preset(false)));
             StoragePart.Tight(restLabel, 4, all - 8, 26);
+            BuildBins(w);
             float step = (h - ListY) / SorterRules.Outlets;
             for (int o = 0; o < SorterRules.Outlets; o++) rows[o] = MakeRow(o, ListY + o * step, w, step - 4);
         }
 
+        private void BuildBins(float w)
+        {
+            var field = ScreenKit.Panel(root, BinsName, 0, BinsY, w, BinsHeight, 12).rectTransform;
+            for (int i = 0; i < MaterialButtons; i++)
+            {
+                var bin = bins[i] = new Bin { Box = UiKit.Box(field, 0, 0, WidestBin, BinsHeight, Color.clear).rectTransform };
+                bin.Box.name = "Fach";
+                bin.Symbol = UiKit.Picture(bin.Box, "Material", null, 0, (BinsHeight - BinIcon) * .5f, BinIcon, BinIcon);
+                bin.Full = UiKit.Box(bin.Box, BinIcon + 1, 3, BinWidth + 2, BinsHeight - 6, UiKit.Selection);
+                bin.Full.name = "Fach voll";
+                bin.Column = UiGauges.Column(bin.Box, "Füllung", BinIcon + 2, 4, BinWidth, BinsHeight - 8, UiKit.Orange);
+                bin.Box.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>The bins stand in program order like the material tiles below; an empty one is dimmed.</summary>
+        private void FillBins(FreightProgram program, HarvestInventory content)
+        {
+            int used = 0;
+            var materials = program.Materials;
+            for (int i = 0; i < materials.Count && used < MaterialButtons; i++)
+            {
+                var material = materials[i].Id;
+                if (!HarvestInventory.IsResource(material) || material == MaterialId.Water) continue;
+                var bin = bins[used++];
+                if (bin.Material != material)
+                {
+                    bin.Material = material;
+                    bin.Symbol.sprite = GameIcons.Material(material);
+                    bin.Column.Shape.color = IconKit.MaterialColor(material);
+                }
+                float fill = content != null ? (float)(content.AmountOf(material) / (double)HarvestInventory.CubicMetre / SorterRules.BufferCubicMetres) : 0;
+                bin.Column.Set(fill);
+                StoragePart.Dim(bin.Symbol, fill <= 0);
+                StoragePart.Show(bin.Full.rectTransform, fill >= .99f);
+            }
+            if (binsPlaced == used) return;
+            binsPlaced = used;
+            float step = Mathf.Min(WidestBin, (width - 2 * MaterialX) / Mathf.Max(1, used));
+            for (int i = 0; i < MaterialButtons; i++)
+            {
+                StoragePart.Show(bins[i].Box, i < used);
+                bins[i].Box.anchoredPosition = new Vector2(MaterialX + i * step, 0);
+            }
+        }
+
         private OutletRow MakeRow(int outlet, float y, float w, float h)
         {
-            const float sentenceY = 65, bottomY = 92, tile = 24;
+            const float sentenceY = 55, bottomY = 80, tile = 24;
             var row = new OutletRow();
             var box = ScreenKit.Panel(root, "Ausgang", 0, y, w, h, 14).rectTransform;
             UiKit.Box(box, 0, 8, 4, h - 16, BuildingModels.OutletColor(outlet)).name = "Farbe";
@@ -122,18 +184,18 @@ namespace PlanetHarvest.UI
             UiKit.Outline(row.Warning, 14);
 
             // Where it goes: lamp, outlet, dashes, target and the mode.
-            row.Lamp = UiGauges.Lamp(box, "Lampe", 12, 10);
-            row.Title = Text(box, "Name", 30, 5, 74, 22, 13, UiKit.Paper, TextRole.Caption, true);
-            row.Flow = UiGauges.Flow(box, "Fluss", 108, 13, 34, 6, UiKit.Cyan, 3);
-            row.State = Text(box, "Zustand", 150, 5, w - 150 - 114, 22, 12, UiKit.Paper, TextRole.Caption);
-            (row.Mode, row.ModeLabel) = Pill(box, "SorterMode:" + outlet, w - 108, 5, 100, tile, 12, () => NextMode(outlet));
+            row.Lamp = UiGauges.Lamp(box, "Lampe", 12, 8);
+            row.Title = Text(box, "Name", 30, 3, 74, 22, 13, UiKit.Paper, TextRole.Caption, true);
+            row.Flow = UiGauges.Flow(box, "Fluss", 108, 11, 34, 6, UiKit.Cyan, 3);
+            row.State = Text(box, "Zustand", 150, 3, w - 150 - 114, 22, 12, UiKit.Paper, TextRole.Caption);
+            (row.Mode, row.ModeLabel) = Pill(box, "SorterMode:" + outlet, w - 108, 3, 100, tile, 12, () => NextMode(outlet));
             StoragePart.Tight(row.ModeLabel, 4, 92, tile);
 
             for (int i = 0; i < MaterialButtons; i++)
             {
                 int index = i;
-                (row.Materials[i], row.MaterialLabels[i]) = Pill(box, "SorterMaterial:" + outlet + ":" + i, MaterialX, 33, 30, 28, 11, () => Toggle(outlet, index));
-                row.MaterialSymbols[i] = UiKit.Picture((RectTransform)row.Materials[i].transform, "Symbol", null, 4, 3, 20, 20);
+                (row.Materials[i], row.MaterialLabels[i]) = Pill(box, "SorterMaterial:" + outlet + ":" + i, MaterialX, 29, 30, 25, 11, () => Toggle(outlet, index));
+                row.MaterialSymbols[i] = UiKit.Picture((RectTransform)row.Materials[i].transform, "Symbol", null, 4, 1.5f, SymbolSize, SymbolSize);
                 // The tiles carry no names: the one looked at (pointer, keyboard, gamepad) is named at the end of the line below.
                 var look = row.Materials[i].gameObject.AddComponent<EventTrigger>();
                 On(look, EventTriggerType.PointerEnter, () => Look(row, index));
@@ -189,7 +251,7 @@ namespace PlanetHarvest.UI
                 var tile = (RectTransform)row.Materials[i].transform;
                 tile.anchoredPosition = new Vector2(MaterialX + i * (size + MaterialGap), tile.anchoredPosition.y);
                 tile.sizeDelta = new Vector2(size, tile.sizeDelta.y);
-                row.MaterialSymbols[i].rectTransform.anchoredPosition = new Vector2((size - 20) * .5f, -3);
+                row.MaterialSymbols[i].rectTransform.anchoredPosition = new Vector2((size - SymbolSize) * .5f, -1.5f);
             }
         }
 
@@ -253,6 +315,7 @@ namespace PlanetHarvest.UI
             if (Time.unscaledTime - filledAt > 1)
                 for (int o = 0; o < SorterRules.Outlets; o++) Leave(rows[o], rows[o].Looked);
             filledAt = Time.unscaledTime;
+            FillBins(program, building.Content);
             for (int o = 0; o < SorterRules.Outlets; o++) FillRow(rows[o], o, config, program, building);
         }
 

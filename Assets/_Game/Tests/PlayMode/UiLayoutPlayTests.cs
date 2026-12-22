@@ -69,7 +69,7 @@ namespace PlanetHarvest.Tests
             state = freight.Capture();
             state.deliveredByMaterial[(int)MaterialId.Soil] = 20 * HarvestInventory.CubicMetre;
             state.deliveredByMaterial[(int)MaterialId.Stone] = 12 * HarvestInventory.CubicMetre;
-            state.rewardedContracts = 1;
+            state.stage = state.rewardedContracts = 1;
             freight.Restore(state);
         }
 
@@ -175,7 +175,7 @@ namespace PlanetHarvest.Tests
                 state.unlocked = savedMask;
                 state.deliveredByMaterial[(int)MaterialId.Soil] = 0;
                 state.deliveredByMaterial[(int)MaterialId.Stone] = 0;
-                state.rewardedContracts = 0;
+                state.stage = state.rewardedContracts = 0;
                 mining.Elevator.Freight.Restore(state);
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 scaler.enabled = true;

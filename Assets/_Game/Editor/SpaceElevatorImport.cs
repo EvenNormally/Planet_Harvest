@@ -9,7 +9,8 @@ using UnityEngine;
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Import of the space elevator v4 (E:\Planet_Miner\BlenderExports\SpaceElevator, se_build_v4.py): uniform scale
+    /// Import of the orbital cannon (Tools/Blender/kanone, k_build.py; the same conventions as the space elevator v4 it
+    /// replaced): uniform scale
     /// <see cref="SpaceElevatorModel.Scale"/>, Blender custom properties (ph_*) as <see cref="ModelPart"/>, collider
     /// proxies (COL_*) as Box/convex Mesh colliders without renderer, the keep-out volume as bounds only.
     /// </summary>
@@ -92,14 +93,14 @@ namespace PlanetHarvest.Editor
         /// material slot on the shared finish (glow slots SE_Glow_* / PH_glow_* on the emissive glow material, see-through
         /// field slots SE_Field_* on <see cref="VeilPath"/>, without shadows).
         /// </summary>
-        [MenuItem("Planet Harvest/Modelle/Space Elevator v4 Prefab bauen")]
+        [MenuItem("Planet Harvest/Modelle/Orbitalkanone Prefab bauen")]
         public static void BuildPrefab()
         {
             var finish = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.FinishPath);
             var glow = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.GlowPath);
             var veil = FieldVeil();
             var lod0 = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + SpaceElevatorModel.AssetName + ".fbx");
-            if (!lod0 || !finish || !glow) throw new FileNotFoundException("Space Elevator v4 oder Materialien fehlen.");
+            if (!lod0 || !finish || !glow) throw new FileNotFoundException("Modell der Orbitalkanone oder Materialien fehlen.");
             var root = new GameObject(SpaceElevatorModel.AssetName);
             try
             {
@@ -171,7 +172,7 @@ namespace PlanetHarvest.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
-            Debug.Log($"Space Elevator v4: Prefab {PrefabPath} gebaut und in der Modellbibliothek eingetragen.");
+            Debug.Log($"Orbitalkanone: Prefab {PrefabPath} gebaut und in der Modellbibliothek eingetragen.");
         }
 
         /// <summary>See-through energy field material of the v5 model (teleporter light rings).</summary>

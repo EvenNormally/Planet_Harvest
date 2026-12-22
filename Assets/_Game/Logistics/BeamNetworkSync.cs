@@ -82,7 +82,7 @@ namespace PlanetHarvest.Logistics
                 Add(line.Port);
                 Add(line.EndpointId);
                 Add(line.Branch ? line.From.Id : 0);
-                Add((line.Water ? 1 : 0) | (line.LegacyFeeders ? 2 : 0));
+                Add((line.Water ? 1 : 0) | (line.LegacyFeeders ? 2 : 0) | (line.MastStart ? 4 : 0));
                 Add(line.Name.Length);
                 for (int c = 0; c < line.Name.Length; c++) Add(line.Name[c]);
                 Add(line.Feeders.Count);

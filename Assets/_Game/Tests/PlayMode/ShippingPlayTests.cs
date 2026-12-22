@@ -17,7 +17,7 @@ using UnityEngine.TestTools;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Acceptance of shipping, container yard, unlocks, hotbar and inventory navigation on the real planet with the
+    /// Acceptance of the loading bay, sales, the shot, unlocks, hotbar and inventory navigation on the real planet with the
     /// normal player input (synthetic gamepad / keyboard).
     /// </summary>
     public class ShippingPlayTests
@@ -31,7 +31,7 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>Stands the player on the deck at a local elevator point and turns towards a world target.</summary>
-        private static IEnumerator StandAndLook(EarthMining mining, Vector3 local, Vector3 target)
+        internal static IEnumerator StandAndLook(EarthMining mining, Vector3 local, Vector3 target)
         {
             var root = mining.Elevator.transform;
             var body = mining.GetComponent<Rigidbody>();
@@ -47,7 +47,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator MixedBackpackIsSortedAtTheHopperAndTheTerminalShipsTheContract()
+        public IEnumerator MixedBackpackIsSortedAtTheHopperAndTheTerminalFiresTheStage()
         {
             var pad = InputSystem.AddDevice<Gamepad>();
             string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".gz");
@@ -78,15 +78,25 @@ namespace PlanetHarvest.Tests
                 InputSystem.QueueStateEvent(pad, new GamepadState());
                 Assert.IsTrue(ringShown, "Progress ring while holding E");
                 Assert.AreEqual(0, mining.Inventory.Amount, "Backpack emptied in under 2 s");
-                Assert.AreEqual(8 * Unit, freight.Container(MaterialId.Soil).Amount);
-                Assert.AreEqual(5 * Unit, freight.Container(MaterialId.Stone).Amount);
-                Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount);
-                Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.IronOre), "Iron was discovered and has its container");
+                Assert.AreEqual(8 * Unit, freight.StageLoad(MaterialId.Soil));
+                Assert.AreEqual(5 * Unit, freight.StageLoad(MaterialId.Stone));
+                long iron = freight.Program.Material(MaterialId.IronOre).CreditsFor(2 * Unit);
+                Assert.Greater(iron, 0);
+                Assert.AreEqual(2 * Unit, freight.Delivered(MaterialId.IronOre), "The landing stage does not need iron: sold on the spot");
+                Assert.AreEqual(iron, freight.Credits, "and paid at once; the containers pay nothing yet");
+                Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.IronOre), "Iron was discovered");
                 yield return null;
-                Assert.Greater(elevator.Stream.Flying, 0, "Material stream from the hopper to the containers");
+                Assert.Greater(elevator.Stream.Flying, 0, "Material stream from the hopper");
 
-                // Terminal at the tower foot: E opens the shipping menu, "Send contract" sends soil and stone.
-                // On the inner walkway at +x (beside the cabin portal), looking at the tower foot.
+                // The rest of the stage; the two trips of the loader are watched by ElevatorPlayTests.
+                CannonDriver.Harvest(mining);
+                Assert.AreEqual(MaterialId.Soil, freight.Flying, "The loader fetches the first full container");
+                CollectionAssert.AreEqual(new[] { MaterialId.Stone }, freight.Queue);
+                freight.Advance(60);
+                Assert.AreEqual(FireCheck.Ready, freight.CheckFire());
+
+                // Terminal at the tower foot: E opens the loading screen with the firing button in focus.
+                // On the inner walkway at +x, looking at the tower foot.
                 yield return StandAndLook(mining, new Vector3(elevator.Rig.TowerFoot + 2.5f, elevator.Rig.DeckHeight, 0),
                     elevator.transform.position + elevator.transform.up * (elevator.Rig.DeckHeight + 1.5f));
                 Assert.IsTrue(mining.AtTerminal, "Tower foot is the terminal");
@@ -94,21 +104,26 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(FieldMenu.Shipping, mining.Menu);
                 var menu = mining.GetComponent<ShippingMenu>();
                 yield return null;
-                Assert.AreEqual(3, menu.RowCount, "Soil, stone and the discovered iron");
-                var selected = EventSystem.current.currentSelectedGameObject;
-                Assert.IsNotNull(selected, "The contract button has the focus");
+                Assert.AreEqual(2, menu.RowCount, "One row per requirement of the stage: soil and stone");
+                Assert.IsTrue(menu.Fire.interactable, "Ready to fire");
+                Assert.AreSame(menu.Fire.gameObject, EventSystem.current.currentSelectedGameObject, "The firing button has the focus");
                 yield return Press(pad, GamepadButton.South);
-                Assert.AreEqual(MaterialId.Soil, freight.Flying);
-                CollectionAssert.AreEqual(new[] { MaterialId.Stone }, freight.Queue);
-                Assert.AreEqual(2 * Unit, freight.Container(MaterialId.IronOre).Amount, "Iron is not part of the landing contract");
+                Assert.IsTrue(freight.ShotFlying, "Fired");
+                yield return null;
+                Assert.IsFalse(menu.Fire.interactable, "One shot per stage");
                 yield return Press(pad, GamepadButton.East);
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
-                yield return new WaitForSeconds(EarthFreight.LegSeconds * 4 + .5f);
-                Assert.AreEqual(8 * Unit, freight.Delivered(MaterialId.Soil));
-                Assert.AreEqual(5 * Unit, freight.Delivered(MaterialId.Stone));
-                Assert.AreEqual(8 + 12, freight.Credits, "8 m³ soil à 1 + 5 m³ stone à 2.5 = 20.5 → 20 credits");
-                Assert.AreEqual(13 * Unit, freight.Contracts.CurrentProgress);
-                Assert.AreEqual(2, freight.Arrivals);
+                Assert.AreEqual(iron, freight.Credits, "The shot pays when it arrives");
+                until = Time.time + EarthFreight.FlightSeconds + 1;
+                while (Time.time < until && freight.ShotFlying) yield return null;
+                Assert.AreEqual(20 * Unit, freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Stone));
+                Assert.AreEqual(1, freight.CompletedContracts);
+                Assert.AreEqual(1, freight.Arrivals);
+                Assert.AreEqual(1, elevator.Blast.Shots);
+                long stage = 20 + 30 + freight.Program.Contracts[0].BonusCredits;
+                Assert.AreEqual(stage, freight.LastArrival.credits, "20 m³ soil à 1, 12 m³ stone à 2.5 and the bonus");
+                Assert.AreEqual(iron + stage, freight.Credits);
                 // Full balance: every booked m³ was removed from the planet exactly once (save validates it).
                 mining.Crew.Save(path);
                 Assert.AreEqual(Localization.Text("crew.saved"), mining.Crew.Status, "Material balance of the save");
@@ -122,7 +137,23 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator DeckContainersLeaveWalkwaysAndThePlayerWalksEverywhere()
+        public IEnumerator TheStreamOfASaleEndsAfterItsSamples()
+        {
+            yield return Load();
+            var mining = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = mining.Elevator;
+            var pack = new HarvestInventory(3 * Unit);
+            Assert.IsTrue(pack.TryAdd(MaterialId.IronOre, 3 * Unit));
+            Assert.AreEqual(3 * Unit, elevator.Freight.Unload(pack).Sold);
+            yield return null;
+            yield return null;
+            Assert.Greater(elevator.Stream.Flying, 0, "The sale streams to the buyer hatch");
+            yield return new WaitForSeconds(CargoStream.FlightSeconds + 2);
+            Assert.AreEqual(0, elevator.Stream.Flying, "One sale, one stream");
+        }
+
+        [UnityTest]
+        public IEnumerator PortPlotsAndLoadingBayLeaveWalkwaysAndThePlayerWalksEverywhere()
         {
             yield return Load();
             var mining = Object.FindFirstObjectByType<EarthMining>();
@@ -130,16 +161,15 @@ namespace PlanetHarvest.Tests
             var rig = elevator.Rig;
             var root = elevator.transform;
             var freight = elevator.Freight;
-            Assert.NotNull(rig, "Model v4 loaded");
+            Assert.NotNull(rig, "Model loaded");
             Assert.AreEqual(2, rig.Ramps.Count, "Two ramps");
             Assert.GreaterOrEqual(rig.Slots.Count, 16, "Plots for every material plus reserve");
             Assert.IsTrue(rig.IntakeSlot.HasValue, "Intake hopper plot");
-            foreach (var spec in freight.Program.Materials) freight.Unlocks.Unlock(spec.Id);
-            yield return new WaitForSeconds(Logistics.EarthElevator.LandingSeconds + .2f);
-            var size = Logistics.EarthElevator.ContainerSize;
+            // Footprint of a port plot (tangential × radial, m).
+            var size = new Vector2(2, 1.875f);
             float inner = rig.RingRadius - size.y * .5f, outer = rig.RingRadius + size.y * .5f;
-            Assert.GreaterOrEqual(inner - rig.TowerFoot, 3f, "Walkway between tower foot and containers");
-            Assert.GreaterOrEqual(elevator.PlatformRadius - .3f - outer, 2.5f, "Walkway between containers and rim");
+            Assert.GreaterOrEqual(inner - rig.TowerFoot, 3f, "Walkway between tower foot and plots");
+            Assert.GreaterOrEqual(elevator.PlatformRadius - .3f - outer, 2.5f, "Walkway between plots and rim");
             var plots = new List<Vector2>();
             foreach (var plot in rig.Slots) plots.Add(new Vector2(plot.Local.x, plot.Local.z));
             plots.Add(new Vector2(rig.IntakeSlot.Value.Local.x, rig.IntakeSlot.Value.Local.z));
@@ -150,15 +180,33 @@ namespace PlanetHarvest.Tests
                 foreach (var ramp in rig.Ramps)
                     Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(plots[i].x, plots[i].y) * Mathf.Rad2Deg, ramp.Yaw)), 20, $"Plot {i} blocks a ramp");
             }
-            // Every unlocked container stands on its deck plot (not on the ground).
+            // Every port plot lies on the deck (not on the ground).
+            Assert.AreEqual(freight.Program.Materials.Count, elevator.SlotCount);
             for (int i = 0; i < elevator.SlotCount; i++)
-                Assert.AreEqual(rig.DeckHeight, root.InverseTransformPoint(elevator.Slot(i).position).y, .05f, $"Container {i} on the deck");
+                Assert.AreEqual(rig.DeckHeight, root.InverseTransformPoint(elevator.Slot(i).position).y, .05f, $"Plot {i} on the deck");
 
             float innerWalk = (rig.TowerFoot + inner) * .5f, outerWalk = (outer + elevator.PlatformRadius - .3f) * .5f;
+            // The loading bay: every bay leaves the outer walkway free for the largest container, and the containers of the
+            // running stage do not touch each other. Its side of the inner walkway belongs to the loader.
+            Vector3 bayCentre = Vector3.zero;
+            for (int i = 0; i < elevator.BayCount; i++)
+            {
+                Vector3 bay = root.InverseTransformPoint(elevator.Bay(i).position);
+                bayCentre += new Vector3(bay.x, 0, bay.z);
+                float reach = StageCapsule.TemplateDiameter * .5f * StageCapsule.LargestScale;
+                Assert.Less(new Vector2(bay.x, bay.z).magnitude + reach, outerWalk - .4f, $"Bay {i} leaves the outer walkway");
+            }
+            float loading = Mathf.Atan2(bayCentre.x, bayCentre.z) * Mathf.Rad2Deg;
+            bool AtLoader(float angle) => Mathf.Abs(Mathf.DeltaAngle(angle, loading)) < 75;
+            var soil = elevator.Capsule(MaterialId.Soil);
+            var stone = elevator.Capsule(MaterialId.Stone);
+            Assert.Greater(Vector3.Distance(soil.transform.position, stone.transform.position), soil.Radius + stone.Radius + .5f, "Containers stand apart");
+            foreach (var ramp in rig.Ramps) Assert.IsFalse(AtLoader(ramp.Yaw), $"{ramp.Prefix} ends beside the loading bay");
             // Headroom: nothing lower than 2.6 m above the walkways.
             for (float a = 0; a < 360; a += 5)
                 foreach (float r in new[] { innerWalk, outerWalk })
                 {
+                    if (r == innerWalk && AtLoader(a)) continue;
                     Vector3 deck = root.TransformPoint(Quaternion.Euler(0, a, 0) * Vector3.forward * r + Vector3.up * (rig.DeckHeight + .2f));
                     Assert.IsFalse(Physics.Raycast(deck, root.up, 2.4f, ~(1 << 2), QueryTriggerInteraction.Ignore), $"Low ceiling at {a}° r {r:F1}");
                 }
@@ -171,17 +219,34 @@ namespace PlanetHarvest.Tests
             }
             var main = rig.Ramps[0];
             var rear = rig.Ramps[1];
-            // Up the main ramp, once around the tower, once along the rim, between two neighbours, down the rear ramp.
+            // Up the main ramp, once along the rim, around the tower up to the loading bay on both sides, between two
+            // neighbouring plots, down the rear ramp.
             var route = new List<Vector3>();
             for (float t = 0; t <= 1.001f; t += .2f) route.Add(RampPoint(main, t));
-            for (float a = 0; a <= 360; a += 12) route.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * innerWalk);
             for (float a = 0; a <= 360; a += 8) route.Add(Quaternion.Euler(0, a, 0) * Vector3.forward * outerWalk);
+            // Away from the loader first, then as far as it allows, and back to the rear ramp.
+            float turn = -Mathf.Sign(Mathf.DeltaAngle(main.Yaw, loading));
+            var inside = new List<Vector3>();
+            for (float a = 0; a < 360 && !AtLoader(main.Yaw + a * turn); a += 12)
+                inside.Add(Quaternion.Euler(0, main.Yaw + a * turn, 0) * Vector3.forward * innerWalk);
+            Assert.Greater(inside.Count, 15, "Half the tower and more can be walked around inside");
+            route.AddRange(inside);
+            for (int i = inside.Count - 1; i >= 0 && Vector3.Angle(inside[i], Quaternion.Euler(0, rear.Yaw, 0) * Vector3.forward) > 7; i--)
+                route.Add(inside[i]);
+            route.Add(Quaternion.Euler(0, rear.Yaw, 0) * Vector3.forward * innerWalk);
+            route.Add(Quaternion.Euler(0, rear.Yaw, 0) * Vector3.forward * outerWalk);
+            // Two neighbouring plots beside the rear ramp, on the side away from the loader.
+            float beside = rear.Yaw - Mathf.Sign(Mathf.DeltaAngle(rear.Yaw, loading)) * 35;
             var first = rig.Slots[0];
-            Logistics.DeckSlot neighbour = rig.Slots[1];
+            foreach (var plot in rig.Slots)
+                if (Mathf.Abs(Mathf.DeltaAngle(plot.Angle, beside)) < Mathf.Abs(Mathf.DeltaAngle(first.Angle, beside))) first = plot;
+            Logistics.DeckSlot neighbour = rig.Slots[first.Index == rig.Slots[0].Index ? 1 : 0];
             foreach (var plot in rig.Slots)
                 if (plot.Index != first.Index && Mathf.Abs(Mathf.DeltaAngle(plot.Angle, first.Angle)) <
                     Mathf.Abs(Mathf.DeltaAngle(neighbour.Angle, first.Angle))) neighbour = plot;
             float gapAngle = first.Angle + Mathf.DeltaAngle(first.Angle, neighbour.Angle) * .5f;
+            float toGap = Mathf.DeltaAngle(rear.Yaw, gapAngle);
+            for (float a = 8; a < Mathf.Abs(toGap); a += 8) route.Add(Quaternion.Euler(0, rear.Yaw + a * Mathf.Sign(toGap), 0) * Vector3.forward * outerWalk);
             route.Add(Quaternion.Euler(0, gapAngle, 0) * Vector3.forward * outerWalk);
             route.Add(Quaternion.Euler(0, gapAngle, 0) * Vector3.forward * innerWalk);
             route.Add(Quaternion.Euler(0, gapAngle, 0) * Vector3.forward * outerWalk);
@@ -243,42 +308,36 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator NewGameShowsStartContainersAndDiscoveryLandsANewOne()
+        public IEnumerator NewGameShowsTheStageCapsulesAndTheShotBringsTheNextOnes()
         {
             yield return Load();
             var mining = Object.FindFirstObjectByType<EarthMining>();
             var elevator = mining.Elevator;
             var freight = elevator.Freight;
             var hud = mining.GetComponent<EarthHud>();
-            for (int i = 0; i < elevator.SlotCount; i++)
-            {
-                var material = freight.Program.Materials[i].Id;
-                bool start = material == MaterialId.Soil || material == MaterialId.Stone;
-                Assert.AreEqual(start, elevator.Slot(i).gameObject.activeSelf, $"{material} visible at the start");
-            }
+            ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
+            Assert.AreEqual(20 * Unit, freight.StageCapacity(MaterialId.Soil), "As large as the requirement");
+            Assert.AreEqual(12 * Unit, freight.StageCapacity(MaterialId.Stone));
             Assert.AreEqual(2, hud.GetComponentInChildren<OreList>(true).Count, "Ore list: soil and stone");
-            int quartz = freight.Program.IndexOf(MaterialId.Quartz);
-            Vector3 reserved = elevator.Slot(quartz).position;
-            // Discovery: mining quartz long before its contract unlocks its container.
+            // Discovery: mining quartz long before its contract unlocks it, but the stage gets no container for it.
             EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Quartz, 1);
             yield return null;
             yield return null;
             Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.Quartz));
-            Assert.IsTrue(elevator.Slot(quartz).gameObject.activeSelf);
-            Assert.IsTrue(elevator.Landing(MaterialId.Quartz), "The container comes down from orbit");
-            var bin = elevator.Bin(MaterialId.Quartz);
-            Assert.Greater(Vector3.Distance(bin.transform.position, reserved), 2, "Still in the air");
-            yield return new WaitForSeconds(EarthElevator.LandingSeconds + .2f);
-            Assert.Less(Vector3.Distance(elevator.Slot(quartz).position, reserved), .01f, "Reserved slot: nothing moved");
-            Assert.Less(Vector3.Distance(bin.transform.position, reserved + elevator.Slot(quartz).up * (.85f * EarthElevator.ContainerScale)), .05f,
-                "Landed on its plot");
             Assert.AreEqual(3, hud.GetComponentInChildren<OreList>(true).Count, "Ore list shows quartz");
-            // Stage: fulfilling the landing contract activates "Tragwerk" (iron).
-            foreach (var requirement in freight.Program.Contracts[0].Requirements)
-                Deliver(freight, requirement.Material, requirement.CubicMetres);
+            ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
+            // Stage: the shot of the landing contract activates "Tragwerk" (iron and stone).
+            Assert.IsFalse(freight.Unlocks.IsUnlocked(MaterialId.IronOre));
+            CannonDriver.Fill(freight);
+            CannonDriver.Settle(freight);
+            Assert.AreEqual(1, freight.CompletedContracts);
+            yield return null;
             yield return null;
             Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.IronOre));
-            Assert.IsTrue(elevator.Slot(freight.Program.IndexOf(MaterialId.IronOre)).gameObject.activeSelf);
+            ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
+            Assert.IsNotNull(elevator.Capsule(MaterialId.IronOre));
+            Assert.IsNull(elevator.Capsule(MaterialId.Soil));
+            Assert.AreEqual(0, freight.StageLoad(MaterialId.Stone), "Nothing carries over into the next stage");
             // The inventory shows the newly unlocked ore.
             mining.Inventory.TryAdd(MaterialId.IronOre, Unit);
             mining.OpenMenu(FieldMenu.Inventory);
@@ -303,8 +362,8 @@ namespace PlanetHarvest.Tests
                 yield return Load();
                 var mining = Object.FindFirstObjectByType<EarthMining>();
                 var freight = mining.Elevator.Freight;
-                foreach (var requirement in freight.Program.Contracts[0].Requirements)
-                    Deliver(freight, requirement.Material, requirement.CubicMetres);
+                CannonDriver.Fill(freight);
+                CannonDriver.Settle(freight);
                 yield return null;
                 yield return null;
                 var entries = mining.Equipment.Entries;
@@ -370,65 +429,52 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator VersionSevenSaveLoadsIntoTheNewShipping()
+        public IEnumerator VersionSevenSaveLoadsIntoTheCannon()
         {
             string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid() + ".gz");
             try
             {
                 yield return Load();
                 var mining = Object.FindFirstObjectByType<EarthMining>();
-                var freight = mining.Elevator.Freight;
+                var elevator = mining.Elevator;
+                var freight = elevator.Freight;
                 // A version 7 world: stone in its container, a soil load "flying" (old layout: still in the container),
                 // copper in the backpack. Built from real terrain so the balance check of the load applies.
-                EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Stone, 4);
-                freight.Load(mining.Inventory, MaterialId.Stone);
-                EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.Soil, 6);
-                freight.Load(mining.Inventory, MaterialId.Soil);
-                freight.Ship(MaterialId.Soil);
-                freight.Advance(.6f);
+                CannonDriver.Sell(mining, MaterialId.Stone, 4);
+                CannonDriver.Sell(mining, MaterialId.Soil, 6);
                 EarthEquipmentTests.Harvest(mining.Planet, mining.Inventory, MaterialId.CopperOre, 1);
                 mining.Crew.Save(path);
                 Assert.AreEqual(Localization.Text("crew.saved"), mining.Crew.Status);
                 var state = Core.ExpeditionSnapshot.Read(path);
                 state.version = 7;
-                state.freight.loadsByMaterial[(int)MaterialId.Soil] = state.freight.cabinLoad;
-                state.freight.cabinLoad = 0;
+                state.freight.flying = MaterialId.Soil;
+                state.freight.progress = .2f;
                 state.freight.queue = null;
                 state.freight.unlocked = 0;
-                state.freight.manualShipping = 0;
-                state.freight.arrivals = 0;
+                state.freight.chamberByMaterial = state.freight.advanceByMaterial = state.freight.unpaidByMaterial = null;
                 Core.ExpeditionSnapshot.Write(path, state);
                 mining.Crew.Load(path);
                 Assert.AreEqual(Localization.Text("crew.loaded"), mining.Crew.Status, "Version 7 loads");
-                Assert.AreEqual(MaterialId.Soil, freight.Flying);
-                Assert.AreEqual(6 * Unit, freight.CabinLoad, "The flying soil became the cabin load");
-                Assert.AreEqual(0, freight.Container(MaterialId.Soil).Amount);
-                Assert.AreEqual(4 * Unit, freight.Container(MaterialId.Stone).Amount);
+                Assert.AreEqual(MaterialId.None, freight.Flying, "The loader rests: the soil is not enough for its container");
+                Assert.AreEqual(6 * Unit, freight.StageLoad(MaterialId.Soil), "The flying soil stands in the container of the stage");
+                Assert.AreEqual(4 * Unit, freight.StageLoad(MaterialId.Stone));
+                Assert.AreEqual(0, freight.TotalDelivered);
+                Assert.AreEqual(0, freight.Credits);
                 Assert.IsTrue(freight.Unlocks.IsUnlocked(MaterialId.CopperOre), "Copper in the backpack is unlocked");
-                Assert.IsTrue(freight.AutoShip(MaterialId.Stone));
                 yield return null;
-                Assert.IsTrue(mining.Elevator.Slot(freight.Program.IndexOf(MaterialId.CopperOre)).gameObject.activeSelf);
-                Assert.IsFalse(mining.Elevator.Landing(MaterialId.CopperOre), "Loading shows containers without the landing");
-                yield return new WaitForSeconds(EarthFreight.LegSeconds + .3f);
-                Assert.AreEqual(6 * Unit, freight.Delivered(MaterialId.Soil));
+                yield return null;
+                ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
+                // The campaign goes on from there, and the balance still holds.
+                CannonDriver.CompleteStage(mining);
+                Assert.AreEqual(20 * Unit, freight.Delivered(MaterialId.Soil));
+                Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Stone));
+                mining.Crew.Save(path);
+                Assert.AreEqual(Localization.Text("crew.saved"), mining.Crew.Status);
             }
             finally
             {
                 System.IO.File.Delete(path);
                 System.IO.File.Delete(path + ".bak");
-            }
-        }
-
-        /// <summary>Books a delivery through containers and cabin (volume from a scratch pack, not from the terrain).</summary>
-        private static void Deliver(EarthFreight freight, MaterialId material, int cubicMetres)
-        {
-            var pack = new HarvestInventory(cubicMetres * Unit);
-            Assert.IsTrue(pack.TryAdd(material, pack.Capacity));
-            while (pack.Amount > 0 || freight.Container(material).Amount > 0 || freight.Flying != MaterialId.None)
-            {
-                freight.Load(pack, material);
-                freight.Ship(material);
-                freight.Advance(2 * EarthFreight.LegSeconds);
             }
         }
 

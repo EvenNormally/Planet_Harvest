@@ -14,37 +14,48 @@ using Object = UnityEngine.Object;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// ECO-01 (Docs/QA/Gameplay-Abnahme.md): a fresh, regular (no cheats) expedition mines, sorts, ships a partial
-    /// load and buys an upgrade with the earned credits. The material balance check of the save stays active.
+    /// ECO-01 (Docs/QA/Gameplay-Abnahme.md): a fresh, regular (no cheats) expedition mines, unloads at the cannon
+    /// (the stage keeps what it needs, the rest is sold) and buys an upgrade with the earned credits. The material balance check of the save stays active.
     /// </summary>
     public class EconomyLoopPlayTests
     {
         private const long Unit = HarvestInventory.CubicMetre;
 
         [UnityTest]
-        public IEnumerator Eco01_FreshExpeditionShipsAPartialLoadAndBuysAnUpgradeOnce()
+        public IEnumerator Eco01_FreshExpeditionSellsItsSurplusAndBuysAnUpgradeOnce()
         {
             yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
             yield return null;
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var freight = miner.Elevator.Freight;
             Assert.AreEqual(0, freight.Credits);
-            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 10);
+            // The landing stage asks for 12 m³ of stone: a smaller load only fills its container.
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 5);
             var unloaded = freight.Unload(miner.Inventory);
-            Assert.AreEqual(10 * Unit, unloaded.Moved, "sorted into the stone container");
+            Assert.AreEqual(5 * Unit, unloaded.Stored, "into the stone container of the stage");
+            Assert.AreEqual(0, unloaded.Sold);
+            Assert.AreEqual(0, freight.Credits, "a container pays nothing before the shot");
             Assert.AreEqual(0, freight.Unload(miner.Inventory).Moved, "pressing again moves nothing");
-            Assert.IsTrue(miner.RequestShip(MaterialId.Stone), "partial container");
-            miner.RequestShip(MaterialId.Stone);
-            float limit = Time.time + 30;
-            while (freight.TotalDelivered < 10 * Unit && Time.time < limit) yield return null;
-            Assert.AreEqual(10 * Unit, freight.TotalDelivered);
+            Assert.IsFalse(miner.RequestFire(), "a stage without its containers does not fire");
+            // 15 m³ more: 7 complete the container, 8 are sold on the spot.
+            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Stone, 15);
+            unloaded = freight.Unload(miner.Inventory);
+            Assert.AreEqual(7 * Unit, unloaded.Stored);
+            Assert.AreEqual(8 * Unit, unloaded.Sold);
             long credits = freight.Credits;
+            Assert.AreEqual(freight.Program.Material(MaterialId.Stone).CreditsFor(8 * Unit), credits, "paid at once");
+            Assert.AreEqual(unloaded.Credits, credits);
+            Assert.AreEqual(8 * Unit, freight.TotalDelivered);
+            Assert.AreEqual(MaterialId.Stone, freight.Flying, "the loader fetches the full container");
+            Assert.IsFalse(miner.RequestFire(), "soil is still missing");
+            yield return null;
+            Assert.AreEqual(credits, freight.Credits);
 
             // Plan 3.3: the first upgrade is the hand drill's stage 1 (per-tool stages replace the shared tempo boni).
             var tools = miner.Equipment.Tools;
             int price = tools.UpgradePrice(MiningTool.Pick);
             Assert.Greater(price, 0);
-            Assert.GreaterOrEqual(credits, price, "the first partial load pays for the first upgrade");
+            Assert.GreaterOrEqual(credits, price, "the first surplus pays for the first upgrade");
             int cellsBefore = HandToolCatalog.PatternCells(tools.Current(MiningTool.Pick).Pattern, tools.Current(MiningTool.Pick).Cells);
             miner.OpenMenu(FieldMenu.Workshop);
             Assert.IsTrue(miner.ChooseToolLevel(MiningTool.Pick));
@@ -68,7 +79,8 @@ namespace PlanetHarvest.Tests
                     miner.Crew.Load(path);
                     yield return null;
                     Assert.AreEqual(left, freight.Credits, "reload neither pays nor charges again");
-                    Assert.AreEqual(10 * Unit, freight.TotalDelivered);
+                    Assert.AreEqual(8 * Unit, freight.TotalDelivered);
+                    Assert.AreEqual(12 * Unit, CannonDriver.Arrived(freight, MaterialId.Stone) - freight.TotalDelivered, "the stage keeps its container");
                     Assert.AreEqual(1, miner.Equipment.Tools.Level(MiningTool.Pick));
                     Assert.AreEqual(0, miner.Inventory.Amount);
                 }

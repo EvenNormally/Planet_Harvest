@@ -6,7 +6,7 @@ fertig aufgebaut ist. Entscheidungen: `ENTSCHEIDUNGEN.md` #281–#286. Technik: 
 ## Starten
 
 1. Szene `Assets/_Game/Scenes/PlanetHarvest_Testgelaende.unity` öffnen und Play drücken.
-2. Nach dem Laden bauen sich die Stationen in wenigen Sekunden selbst auf. Der Start liegt am Elevator.
+2. Nach dem Laden bauen sich die Stationen in wenigen Sekunden selbst auf. Der Start liegt an der Orbitalkanone.
 3. **F8** öffnet das Fenster der Testwelt.
 
 ## Fenster (F8)
@@ -95,7 +95,7 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | --- | --- | --- | --- |
 | 61 | Lager und Kapazität | Lager mit [E] füllen und leeren, auch über die Grenze. Was nicht hineinpasst, bleibt im Rucksack. | Alle Stufen füllen, überfüllen, leeren |
 | 62 | Mehrfachzugriff | Ein Lager mit einer füllenden und zwei leerenden Ketten. Nichts darf doppelt oder verloren sein. | Trichter nachfüllen · Zwanzigmal von Hand hinein und heraus |
-| 64 | Elevator und Versand | Container am Elevator, Versand und Kabine. Geliefert, geladen und in Fahrt ergeben zusammen die Ladung. | 20 m³ Alien-Legierung versenden · Container füllen, Auto-Versand |
+| 64 | Kanone und Ladestand | Kapseln der Stufe, Sofortverkauf, Laderarm und Schuss. Kapsel, Arm, Rohr und Orbit ergeben zusammen die Ladung. | 20 m³ stufenfremdes Material sofort verkaufen · Stufe füllen, laden und feuern |
 | 65 | Produktion | Platz für Maschinen und Rezepte, sobald es sie gibt. | – |
 | 66 | Lagerregeln | 1 400 m³ Eisenerz, Mindestbestand 1 000. Nur 400 m³ fließen ab, mit höchstens 480 m³/min. | Leeren und neu füllen |
 | 67 | Silo und Großlager | Alle Stufen füllen und leeren. Das Silo nimmt nur sein gewähltes Material an. | Alle Stufen füllen, überfüllen, leeren |

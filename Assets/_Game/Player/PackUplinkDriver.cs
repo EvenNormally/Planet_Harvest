@@ -7,9 +7,7 @@ namespace PlanetHarvest.Player
     /// Runs the backpack uplink of ONE crew slot (create one driver per backpack: host/solo and guest). Host or solo only:
     /// the guest never runs it, the host moves the guest's backpack with the same rule. Plain class without Unity objects,
     /// so frame time, stage and location come in as arguments. Owns its <see cref="UplinkClock"/> (reset off the planet and
-    /// at stage 0) and the order buffer, so a tick allocates nothing. After every tick it sends a container that already
-    /// holds the whole contract rest (<see cref="PackUplink.ContractRemainderReady"/> → <see cref="EarthFreight.Ship"/>);
-    /// Ship never queues a material twice.
+    /// at stage 0) and the order buffer, so a tick allocates nothing.
     /// </summary>
     public sealed class PackUplinkDriver
     {
@@ -20,8 +18,6 @@ namespace PlanetHarvest.Player
         public long LastMoved { get; private set; }
         /// <summary>First blocked material of the last tick, or None.</summary>
         public MaterialId LastBlocked { get; private set; }
-        /// <summary>Material whose contract rest the last call sent up (toast), or None.</summary>
-        public MaterialId LastShipped { get; private set; }
         /// <summary>Total volume this driver moved since its creation (diagnostics, tests).</summary>
         public long TotalMoved { get; private set; }
 
@@ -33,7 +29,6 @@ namespace PlanetHarvest.Player
         {
             LastMoved = 0;
             LastBlocked = MaterialId.None;
-            LastShipped = MaterialId.None;
             if (level <= 0 || pack == null || freight == null)
             {
                 clock.Reset();
@@ -54,11 +49,6 @@ namespace PlanetHarvest.Player
                 if (result.NothingDeliverable) break;
             }
             TotalMoved += LastMoved;
-            if (ticks > 0)
-            {
-                var ready = PackUplink.ContractRemainderReady(freight);
-                if (ready != MaterialId.None && freight.Ship(ready)) LastShipped = ready;
-            }
             return PackUplink.Status(pack, freight, level);
         }
 
@@ -68,7 +58,6 @@ namespace PlanetHarvest.Player
             clock.Reset();
             LastMoved = 0;
             LastBlocked = MaterialId.None;
-            LastShipped = MaterialId.None;
         }
     }
 }

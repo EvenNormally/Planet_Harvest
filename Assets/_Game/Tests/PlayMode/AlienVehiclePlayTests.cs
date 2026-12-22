@@ -133,7 +133,7 @@ namespace PlanetHarvest.Tests
             Assert.Greater(start - Radius(), 8, "it sinks through solid rock");
             Assert.Greater(driver.SwimDepth, 5);
             int removedBefore = planet.Data.RemovedCount;
-            long deliveredBefore = freight.TotalDelivered, creditsBefore = freight.Credits;
+            long arrivedBefore = freight.AtDock + freight.InFlight + freight.TotalDelivered, creditsBefore = freight.Credits;
             int completedBefore = freight.CompletedContracts;
             float worst = 0;
             game.Hold(Key.F, Key.W);
@@ -151,7 +151,7 @@ namespace PlanetHarvest.Tests
             Assert.Greater(cut, 5000, "the maw eats a tube about 32 m wide");
             Assert.AreEqual(0, driver.Cargo.Amount, "the suction buffer is empty after every bite");
             Assert.AreEqual(cut * GameDriver.Unit, swallowed, "every swallowed cell goes to orbit exactly once");
-            Assert.AreEqual(deliveredBefore + swallowed, freight.TotalDelivered, "and is booked as delivered");
+            Assert.AreEqual(arrivedBefore + swallowed, freight.AtDock + freight.InFlight + freight.TotalDelivered, "and is booked at the cannon (stage containers first)");
             if (freight.CompletedContracts == completedBefore)
                 Assert.AreEqual(creditsBefore, freight.Credits, "orbit suction pays no volume credits (B-06)");
         }

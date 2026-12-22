@@ -40,7 +40,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator PadPumpAndContainersStandOnTheirGround()
+        public IEnumerator PadPortPlotsAndStageCapsulesStandOnTheirGround()
         {
             yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
             yield return null;
@@ -54,8 +54,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Physics.Raycast(pad.position + pad.up, -pad.up, out var padGround, 2, ~(1 << 2), QueryTriggerInteraction.Ignore)
                 && padGround.collider.name.StartsWith("COL_Teleporter"), "Teleporter an der Basis: Balkonboden darunter");
             Assert.Less(padGround.distance, 1.1f, "Standfläche bündig mit dem Pad");
-            // Containers stand on their deck plots (v4, ENTSCHEIDUNGEN.md #71): every plot (also the hidden ones) lies on
-            // the deck surface, and each container stands on it.
+            // Every port plot lies on the deck surface, and the containers of the running stage stand in their bays.
             var elevator = mining.Elevator;
             Assert.AreEqual(elevator.Freight.Program.Materials.Count, elevator.SlotCount);
             for (int i = 0; i < elevator.SlotCount; i++)
@@ -64,10 +63,13 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(elevator.Rig.DeckHeight, elevator.transform.InverseTransformPoint(slot.position).y, .02f, $"{slot.name} on the deck");
                 Assert.IsTrue(Physics.Raycast(slot.position + slot.up * .5f, -slot.up, out var deck, 1, ~(1 << 2), QueryTriggerInteraction.Ignore)
                     && deck.collider.name.StartsWith("COL_Platform"), $"{slot.name}: deck collider below");
-                var bin = slot.GetComponentInChildren<EarthCargoBin>(true);
-                var box = bin.GetComponent<BoxCollider>();
-                float bottom = slot.InverseTransformPoint(bin.transform.TransformPoint(box.center - Vector3.up * box.size.y * .5f)).y;
-                Assert.AreEqual(.1f * EarthElevator.ContainerScale, bottom, .15f, $"{bin.name} stands on its plot (body from -0.85, hit box from -0.75)");
+            }
+            ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
+            for (int i = 0; i < elevator.BayCount; i++)
+            {
+                var bay = elevator.Bay(i);
+                Vector3 up = elevator.transform.up;
+                Assert.IsTrue(Physics.Raycast(bay.position + up * .1f, -up, out _, 1, ~(1 << 2), QueryTriggerInteraction.Ignore), $"{bay.name}: ground below");
             }
         }
     }

@@ -54,7 +54,7 @@ namespace PlanetHarvest.Tests
 
             // The whole chain goes with everything on it, for exactly what its nodes cost.
             long credits = freight.Credits;
-            int refund = Enumerable.Range(0, old.NodeCount).Sum(n => beams.RefundOf(old, n)), own = old.OwnMasts;
+            int refund = Enumerable.Range(0, old.NodeCount).Sum(n => beams.RefundOf(old, n)), own = old.OwnMasts + (old.MastStart ? 1 : 0);
             Assert.IsFalse(beams.TryRemoveFrom(old, 0, freight, new HarvestInventory(Unit), out string reason), "no room for the load");
             Assert.AreEqual(credits, freight.Credits);
             Assert.IsTrue(beams.TryRemoveFrom(old, 0, freight, bin, out reason), reason);
@@ -72,12 +72,16 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(beams.PlanRoute(order, plan), plan.Reason);
             var places = plan.Nodes.Select(n => n.Foot).ToArray();
             int price = plan.Price;
-            Assert.AreEqual(beams.HopperPriceOf(tier - 1) + plan.Masts * beams.MastPriceOf(tier - 1), price);
+            Assert.AreEqual(plan.Nodes.Count, plan.Masts, "a route is masts only, no hopper at its start");
+            Assert.AreEqual(plan.Masts * beams.MastPriceOf(tier - 1), price);
             credits = freight.Credits;
             Assert.IsTrue(beams.TryBuildRoute(order, freight, out var line, out reason), reason);
             Assert.AreEqual(credits - price, freight.Credits, "one price");
             Assert.AreEqual(places.Length, line.NodeCount);
             for (int i = 0; i < places.Length; i++) Assert.Less(Vector3.Distance(places[i], line.NodeLocal(i)), .01f);
+            Assert.IsTrue(line.MastStart, "it starts with a mast");
+            Assert.AreEqual(plan.Masts, line.Masts);
+            Assert.AreEqual(0, line.FeederList.Count, "a route from the ground has no source");
             Assert.AreEqual(port, line.Port);
             Assert.IsTrue(beams.IsConnected(line));
             Assert.GreaterOrEqual(line.MastCount, 3, "precondition of the bypass");
@@ -200,8 +204,8 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
-        /// The card, the crosshair and the keys: start on the ground, a point, the port; taking points back; the window's
-        /// route tab names, raises and shortens the route.
+        /// The card, the crosshair and the keys: start on the ground, a point, the port; taking points back; the mast's
+        /// window names, raises and shortens the route.
         /// </summary>
         [UnityTest, Timeout(300000)]
         public IEnumerator TheCardPlansWithTheCrosshairAndTheWindowChangesTheRoute()
@@ -225,6 +229,7 @@ namespace PlanetHarvest.Tests
                 Quaternion.LookRotation(Vector3.ProjectOnPlane(next - from, up).normalized, up));
             yield return new WaitForSeconds(.5f);
 
+            // Planner: the route part of the planner (Route, RouteStarted, RoutePoints, RouteReady, ConfirmRoute, "route.startHere").
             // The crosshair is put exactly there for one evaluation; the keys below go the normal way.
             void Aim(Vector3 target, Vector3 eye)
             {
@@ -269,7 +274,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(credits - price, freight.Credits);
             Assert.AreEqual(lines + 1, beams.Lines.Count);
             var line = beams.Lines.First(l => l.Port == port);
-            Assert.AreEqual(masts, line.MastCount);
+            Assert.IsTrue(line.MastStart, "the first point carries a mast");
+            Assert.AreEqual(masts, line.Masts);
             Assert.IsFalse(planner.RouteStarted, "ready for the next route");
             Assert.AreEqual(BuildChoice.Route, planner.Active);
             yield return null;
@@ -291,9 +297,7 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.3f);
             Assert.IsTrue(miner.OpenDevice(DeviceTarget.Of(line, 1)));
             yield return null;
-            var window = miner.GetComponent<EarthHud>().Building;
-            window.ShowTab(BuildingScreen.Tab.Route);
-            Assert.AreEqual(BuildingScreen.Tab.Route, window.Current);
+            Assert.IsInstanceOf<RoutePart>(miner.GetComponent<EarthHud>().Building.Face, "the route is what the window shows");
             GameDriver.Require(RoutePart.NameField).GetComponent<TMPro.TMP_InputField>().text = "Nordleitung";
             GameDriver.Click(RoutePart.RenameButton);
             Assert.AreEqual("Nordleitung", line.Name);

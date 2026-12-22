@@ -321,7 +321,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Scenario("on", () => Switch(false));
         }
 
-        public override StationBudget Budget => new StationBudget().Beam(2, 2).Build(BuildingKind.Buffer).Build(BuildingKind.Merger)
+        public override StationBudget Budget => new StationBudget().Beam(2, 3).Build(BuildingKind.Buffer).Build(BuildingKind.Merger)
             .Build(BuildingKind.DroneSender).Build(BuildingKind.DroneReceiver);
 
         internal override void OnBuild()
@@ -365,7 +365,8 @@ namespace PlanetHarvest.TestWorld.Stations
         private void RemoveMast()
         {
             var line = LineFrom(Find(BuildingKind.Buffer));
-            if (line == null || line.MastCount == 0) return;
+            // The last mast, also when it is the only one: then the whole chain is gone.
+            if (line == null || !line.HasMast) return;
             var bin = new HarvestInventory(long.MaxValue / 4);
             if (!Kit.Beams.TryRemoveNode(line, line.MastCount, Kit.Freight, bin, out string reason)) Notes.Add("Mast: " + reason);
             for (int m = 1; m < HarvestInventory.MaterialSlots; m++) Audit.Feed((MaterialId)m, -bin.AmountOf((MaterialId)m));

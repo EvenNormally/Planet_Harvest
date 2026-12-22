@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PlanetHarvest.Mining
 {
-    /// <summary>Silhouette of the elevator container that receives a material.</summary>
+    /// <summary>Silhouette of the container model of a material (resource samples, icons).</summary>
     public enum ContainerKind
     {
         PressTub = 0,

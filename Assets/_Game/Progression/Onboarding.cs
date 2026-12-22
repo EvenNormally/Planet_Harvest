@@ -7,16 +7,21 @@ namespace PlanetHarvest.Progression
     {
         public readonly long CarriedCubicMetres, LoadedAtLiftCubicMetres, DeliveredCubicMetres, Credits, CheapestUpgrade;
         public readonly int CompletedContracts, UpgradesBought;
-        public readonly bool BeamUnlocked, HasHopper;
+        /// <summary>HasChain: a chain of masts ends at a target (a port of the elevator, a building).</summary>
+        public readonly bool BeamUnlocked, HasChain;
         /// <summary>The first building stands and its window was never opened (#246).</summary>
         public readonly bool NewBuilding;
         /// <summary>Ore of the current contract the player never had (#257, <see cref="OreGuide.Prospect"/>); None if there is none.</summary>
         public readonly Mining.MaterialId Prospect;
+        /// <summary>Every container of the running stage is full (in the bay, on the arm or in the barrel): time to fire.</summary>
+        public readonly bool StageFull;
 
+        /// <param name="loadedAtLift">Volume in the stage containers, on the loader arm and in the barrel.</param>
         public OnboardingState(long carried, long loadedAtLift, long delivered, int completedContracts, long credits,
-            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasHopper, bool newBuilding = false,
-            Mining.MaterialId prospect = Mining.MaterialId.None)
+            long cheapestUpgrade, int upgradesBought, bool beamUnlocked, bool hasChain, bool newBuilding = false,
+            Mining.MaterialId prospect = Mining.MaterialId.None, bool stageFull = false)
         {
+            StageFull = stageFull;
             Prospect = prospect;
             CarriedCubicMetres = carried;
             LoadedAtLiftCubicMetres = loadedAtLift;
@@ -26,13 +31,13 @@ namespace PlanetHarvest.Progression
             CheapestUpgrade = cheapestUpgrade;
             UpgradesBought = upgradesBought;
             BeamUnlocked = beamUnlocked;
-            HasHopper = hasHopper;
+            HasChain = hasChain;
             NewBuilding = newBuilding;
         }
     }
 
     /// <summary>
-    /// Step-by-step guidance through the core loop (mine → load → ship → credits → upgrade → transport) without a
+    /// Step-by-step guidance through the core loop (mine → fill the stage → fire → credits → upgrade → transport) without a
     /// separate tutorial mode: the next step is derived from what the player has already achieved, so it also works
     /// after loading a save or joining a crew. Returns null once the basics are done.
     /// </summary>
@@ -45,8 +50,9 @@ namespace PlanetHarvest.Progression
                 return s.CarriedCubicMetres == 0
                     ? UI.Localization.Text("tip.mine")
                     : UI.Localization.Text("tip.load");
+            // The first stage: fill its capsules, then fire (one shot per stage, ENTSCHEIDUNGEN.md #362).
             if (s.CompletedContracts == 0)
-                return s.DeliveredCubicMetres == 0
+                return s.StageFull
                     ? UI.Localization.Text("tip.launch")
                     : UI.Localization.Text("tip.contract");
             // Where the next ore lies (#257): before the shop tips, since without it the contract cannot go on.
@@ -55,7 +61,8 @@ namespace PlanetHarvest.Progression
                 return s.Credits >= s.CheapestUpgrade
                     ? UI.Localization.Text("tip.teleport")
                     : UI.Localization.Text("tip.save");
-            if (s.BeamUnlocked && !s.HasHopper)
+            // The first chain: masts from a source (or a funnel filled by hand) to a port. Free masts do not count.
+            if (s.BeamUnlocked && !s.HasChain)
                 return UI.Localization.Text("tip.beam");
             return null;
         }

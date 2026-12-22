@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>Acceptance of the space elevator v3 on the real planet.</summary>
+    /// <summary>Acceptance of the orbital cannon (platform, barrel, loader, shot) on the real planet.</summary>
     public class ElevatorPlayTests
     {
         private static IEnumerator Load()
@@ -113,34 +113,93 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator CabinCarriesAFullContainerUpAndComesBack()
+        public IEnumerator TheLoaderCarriesAFullContainerIntoTheBarrelAndComesBack()
         {
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
             var elevator = miner.Elevator;
             var freight = elevator.Freight;
             var rig = elevator.Rig;
+            long soil = freight.StageCapacity(MaterialId.Soil);
             Vector3 rest = rig.Cabin.localPosition;
-            EarthEquipmentTests.Harvest(miner.Planet, miner.Inventory, MaterialId.Soil, freight.Container(MaterialId.Soil).Capacity / HarvestInventory.CubicMetre);
-            freight.Load(miner.Inventory, MaterialId.Soil);
-            Assert.AreEqual(MaterialId.Soil, freight.Flying, "A full container leaves at once");
-            float highest = 0;
-            bool freightShown = false, gateClosed = false;
-            float end = Time.time + EarthFreight.LegSeconds * 2 + .5f;
-            while (Time.time < end)
+            float bay = elevator.transform.InverseTransformPoint(elevator.Capsule(MaterialId.Soil).transform.position).y;
+            CannonDriver.Sell(miner, MaterialId.Soil, soil / HarvestInventory.CubicMetre);
+            Assert.AreEqual(MaterialId.Soil, freight.Flying, "The loader fetches a full container at once");
+            Assert.AreEqual(soil, freight.CabinLoad);
+            float highest = 0, highestCapsule = 0;
+            float end = Time.time + EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds + 2;
+            while (Time.time < end && freight.Flying != MaterialId.None)
             {
                 yield return null;
                 highest = Mathf.Max(highest, rig.Cabin.localPosition.y - rest.y);
-                freightShown |= rig.Cabin.Find("Fracht in der Kabine");
-                gateClosed |= Quaternion.Angle(rig.Cabin.Find("SE_Cabin_Gate") ? rig.Cabin.Find("SE_Cabin_Gate").localRotation : Quaternion.identity, Quaternion.identity) < 5
-                    && freight.Flying != MaterialId.None;
+                var capsule = elevator.Capsule(MaterialId.Soil);
+                if (!capsule) continue;
+                highestCapsule = Mathf.Max(highestCapsule, elevator.transform.InverseTransformPoint(capsule.transform.position).y - bay);
+                Assert.AreEqual(0, freight.Delivered(MaterialId.Soil), "On the arm nothing is delivered");
             }
-            Assert.Greater(highest, rig.Travel * .9f, "Cabin climbs the built tower");
-            Assert.IsTrue(freightShown, "The load rides in the cabin");
-            Assert.IsTrue(gateClosed, "Gate closed while travelling");
-            Assert.AreEqual(MaterialId.None, freight.Flying);
-            Assert.Less(Mathf.Abs(rig.Cabin.localPosition.y - rest.y), .05f, "Cabin back at the deck");
-            Assert.AreEqual(freight.Container(MaterialId.Soil).Capacity, freight.Delivered(MaterialId.Soil));
+            Assert.AreEqual(MaterialId.None, freight.Flying, "The loader is free again");
+            yield return null;
+            Assert.Greater(highest, rig.Travel * .9f, "The carriage climbs the built barrel");
+            Assert.Greater(highestCapsule, rig.Travel * .9f, "and the container with it");
+            Assert.Less(Mathf.Abs(rig.Cabin.localPosition.y - rest.y), .05f, "Carriage back at the rail foot");
+            Assert.IsNull(elevator.Capsule(MaterialId.Soil), "The container disappeared into the barrel");
+            Assert.IsNotNull(elevator.Capsule(MaterialId.Stone), "The other one still waits in its bay");
+            Assert.AreEqual(soil, freight.Chambered(MaterialId.Soil));
+            Assert.AreEqual(0, freight.Delivered(MaterialId.Soil), "Only the shot delivers");
+            Assert.AreEqual(0, freight.Credits, "and pays");
+            Assert.AreEqual(FireCheck.Loading, freight.CheckFire(), "Stone is still missing");
+        }
+
+        [UnityTest]
+        public IEnumerator TheShotCompletesTheStageAndTheNextContainersStandInTheirBays()
+        {
+            yield return Load();
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var elevator = miner.Elevator;
+            var freight = elevator.Freight;
+            var rig = elevator.Rig;
+            CannonDriver.Harvest(miner);
+            Assert.IsFalse(miner.RequestFire(), "The loader has not brought anything up yet");
+            Assert.IsFalse(freight.ShotFlying);
+            float muzzle = rig.CrownTop;
+            // Two trips of the loader (the result only; TheLoaderCarries… watches one).
+            for (int second = 0; second < 60 && freight.CheckFire() != FireCheck.Ready; second++) freight.Advance(1);
+            Assert.AreEqual(FireCheck.Ready, freight.CheckFire());
+            Assert.AreEqual(0, elevator.Blast.Shots);
+            Assert.IsTrue(miner.RequestFire());
+            Assert.IsFalse(miner.RequestFire(), "One shot per stage");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, elevator.Blast.Shots, "The shot is seen");
+            Assert.IsTrue(elevator.Blast.ShellVisible);
+            Assert.AreEqual(0, freight.CompletedContracts, "The stage counts when the shot arrives");
+            float end = Time.time + EarthFreight.FlightSeconds + 1;
+            while (Time.time < end && freight.ShotFlying) yield return null;
+            Assert.AreEqual(1, freight.CompletedContracts);
+            Assert.AreEqual(1, freight.Arrivals);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, elevator.Blast.Shots);
+            Assert.AreEqual(rig.SegmentHeight, rig.CrownTop - muzzle, .05f, "The barrel grows by one segment per stage");
+            AssertStageStandsInTheBays(elevator);
+        }
+
+        /// <summary>One capsule per requirement of the running stage, each in its bay on (or on a cradle just above) the deck.</summary>
+        internal static void AssertStageStandsInTheBays(EarthElevator elevator)
+        {
+            var requirements = elevator.Freight.Contracts.Current.Requirements;
+            foreach (var spec in elevator.Freight.Program.Materials)
+            {
+                int bay = -1;
+                for (int i = 0; i < requirements.Count; i++) if (requirements[i].Material == spec.Id) bay = i;
+                var capsule = elevator.Capsule(spec.Id);
+                if (bay < 0) { Assert.IsTrue(!capsule, $"{spec.Id} is not part of the stage"); continue; }
+                Assert.IsTrue(capsule, $"{spec.Id} has a container");
+                Assert.Less(Vector3.Distance(capsule.transform.position, elevator.Bay(bay).position), .05f, $"{spec.Id} stands in bay {bay}");
+                float height = elevator.transform.InverseTransformPoint(capsule.transform.position).y - elevator.Rig.DeckHeight;
+                Assert.That(height, Is.InRange(-.05f, .6f), $"{spec.Id} stands on the deck");
+                Assert.AreEqual(StageCapsule.ScaleFor(requirements[bay].Volume), capsule.transform.localScale.y, .001f, $"{spec.Id} is as large as the stage asks");
+            }
         }
 
         [UnityTest]
@@ -176,16 +235,21 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator TetherNeverTouchesTheStationOrbit()
+        public IEnumerator TheFullBarrelNeverReachesTheStationOrbit()
         {
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
-            var rig = miner.Elevator.Rig;
-            rig.SetBuilt(SpaceElevatorRig.SegmentCount);
-            rig.SetTether(1);
-            var root = miner.Elevator.transform;
-            Vector3 top = root.TransformPoint(Vector3.up * rig.TetherTop);
-            Vector3 bottom = root.position;
+            var elevator = miner.Elevator;
+            var rig = elevator.Rig;
+            Assert.AreEqual(EarthElevator.InitialSegments, rig.BuiltSegments);
+            for (int count = EarthElevator.InitialSegments + 1; count <= SpaceElevatorRig.SegmentCount; count++)
+            {
+                float before = rig.CrownTop;
+                rig.SetBuilt(count);
+                Assert.AreEqual(rig.SegmentHeight, rig.CrownTop - before, .05f, $"Segment {count} raises the muzzle");
+            }
+            Vector3 top = elevator.MuzzlePoint;
+            Vector3 bottom = elevator.transform.position;
             float closest = float.MaxValue;
             for (int i = 0; i < 720; i++)
             {
@@ -194,8 +258,8 @@ namespace PlanetHarvest.Tests
                 float t = Mathf.Clamp01(Vector3.Dot(station - bottom, segment) / segment.sqrMagnitude);
                 closest = Mathf.Min(closest, Vector3.Distance(station, bottom + segment * t));
             }
-            // Station deck radius 7.9 m plus dome: keep at least 20 m between the tether tip and the station centre.
-            Assert.Greater(closest, 20, $"Closest approach {closest:F1} m (tether tip {Vector3.Distance(top, miner.Planet.transform.position):F1} m from the centre)");
+            // Station deck radius 7.9 m plus dome: keep at least 20 m between the muzzle and the station centre.
+            Assert.Greater(closest, 20, $"Closest approach {closest:F1} m (muzzle {Vector3.Distance(top, miner.Planet.transform.position):F1} m from the centre)");
         }
     }
 }

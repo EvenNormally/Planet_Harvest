@@ -8,10 +8,11 @@ namespace PlanetHarvest.UI
     /// Graphic displays of the "Feldgerät" UI, assembled from <see cref="UiShape"/> and the plates of <see cref="UiKit"/>:
     /// ring, segment bar, stacked bar, tank column, flow dashes, state lamp, key cap. Positions are layout pixels from the
     /// top left of the parent, like everywhere in the kit. Every display glides to a new value (<see cref="Glide"/>).
+    /// The large graphics of the device faces (vessel, moving water, big number, flow arrow) are in <see cref="UiFaces"/>.
     /// </summary>
     public static class UiGauges
     {
-        private static UiShape Shape(RectTransform parent, string name, ShapeKind kind, float x, float y, float w, float h, Color32 colour)
+        internal static UiShape Shape(RectTransform parent, string name, ShapeKind kind, float x, float y, float w, float h, Color32 colour)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             rect.SetParent(parent, false);

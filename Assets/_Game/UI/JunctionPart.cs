@@ -9,14 +9,14 @@ namespace PlanetHarvest.UI
     /// <summary>
     /// Rule of a junction mast (part of the building window, ENTSCHEIDUNGEN.md #292): even, priority or overflow, one lane per
     /// chain that leaves it in its order (lamp, target, flow dashes and a segment bar for its share of what leaves), then the
-    /// used connections and how full the holding loop is. Every change goes through
+    /// holding loop as a vessel with the material in it, as large as the lanes leave room, and the used connections. Every change goes through
     /// <see cref="EarthMining.SetJunction(BeamLine, int, int)"/> (a guest asks the host).
     /// </summary>
     public sealed class JunctionPart : DevicePart
     {
         public const string PartName = "Weichenregel";
         public const string RulePrefix = "Weiche:", RaisePrefix = "WeicheHoch:", CutPrefix = "WeicheLoesen:";
-        private const float LanesY = 66, LaneHeight = 62, LaneStep = 66;
+        private const float LanesY = 66, LaneHeight = 62, LaneStep = 66, VesselWidth = 136, MostStatus = 204;
 
         private sealed class Lane
         {
@@ -31,10 +31,13 @@ namespace PlanetHarvest.UI
         private readonly Button[] rules = new Button[3];
         private readonly TextMeshProUGUI[] ruleLabels = new TextMeshProUGUI[3];
         private readonly Lane[] lanes = new Lane[BeamJunction.MaxOutlets];
-        private TextMeshProUGUI explain, arrivals, loop;
+        private TextMeshProUGUI explain, arrivals;
         private RectTransform status;
         private Image[] links;
-        private Glide loopBar;
+        private Vessel loop;
+        private BigNumber held;
+        private int lanesLaid = -1, revision = -1;
+        private long heldSeen = -1, roomSeen = -1;
 
         protected override string ObjectName => PartName;
         public override GameObject First => rules[0].gameObject;
@@ -66,11 +69,23 @@ namespace PlanetHarvest.UI
                 (lane.Raise, lane.RaiseLabel) = Pill(box, RaisePrefix + i, w - 120, 33, 112, 24, 12, () => Order(EarthMining.RaiseOutlet + index));
                 StoragePart.Face(lane.Raise, lane.RaiseLabel, IconKit.Get(Icon.ActUpgrade), 14);
             }
-            status = ScreenKit.Panel(root, "Anschlussfeld", 0, LanesY + lanes.Length * LaneStep, w, 64, 14).rectTransform;
-            arrivals = Text(status, "Zuläufe", 12, 5, 292, 18, 12, UiKit.Paper, TextRole.Caption);
-            links = ScreenKit.Pips(status, w - 104, 9, BeamJunction.MaxLinks, 20);
-            loop = Text(status, "Warteschleife", 12, 26, w - 24, 18, 12, UiKit.Muted, TextRole.Caption);
-            loopBar = UiGauges.Segments(status, "Schleife", 12, 48, w - 24, 8, 20, UiKit.Orange);
+            const float statusY = LanesY + BeamJunction.MaxOutlets * LaneStep, textX = VesselWidth + 28;
+            status = ScreenKit.Panel(root, "Anschlussfeld", 0, statusY, w, h - statusY, 14).rectTransform;
+            loop = UiFaces.Container(status, "Warteschleife", 12, 10, VesselWidth, h - statusY - 20);
+            held = UiFaces.Number(status, "Schleifeninhalt", textX, 8, w - textX - 10, 34);
+            links = ScreenKit.Pips(status, textX, 80, BeamJunction.MaxLinks, 20);
+            arrivals = Text(status, "Zuläufe", textX, 96, w - textX - 10, 34, 12, UiKit.Muted, TextRole.Body);
+        }
+
+        /// <summary>The holding loop takes the room the lanes leave.</summary>
+        private void Lay(int count)
+        {
+            if (lanesLaid == count) return;
+            lanesLaid = count;
+            float below = LanesY + count * LaneStep, height = Mathf.Min(MostStatus, BuildingScreen.PartHeight - below);
+            status.anchoredPosition = new Vector2(0, -below);
+            status.sizeDelta = new Vector2(status.sizeDelta.x, height);
+            loop.rectTransform.sizeDelta = new Vector2(VesselWidth, height - 20);
         }
 
         private void Order(int order)
@@ -120,15 +135,20 @@ namespace PlanetHarvest.UI
                 StoragePart.Show((RectTransform)lane.Cut.transform, line.Into != null);
                 lane.CutLabel.text = Localization.Text("junction.cut");
             }
-            float below = LanesY + leaving.Count * LaneStep;
-            if (status.anchoredPosition.y != -below) status.anchoredPosition = new Vector2(0, -below);
+            Lay(Mathf.Min(leaving.Count, lanes.Length));
             int arrive = junction.ArrivingLines.Count;
             arrivals.text = Localization.Format("junction.arrivals", arrive, leaving.Count, BeamJunction.MaxLinks);
             ScreenKit.SetPips(links, arrive + leaving.Count);
-            const double unit = HarvestInventory.CubicMetre;
-            var held = junction.Logic.Loop;
-            loop.text = Localization.Format("junction.loop", (held.Amount / unit).ToString("0.#"), (held.Capacity / unit).ToString("0"));
-            loopBar.Set(held.Capacity > 0 ? (float)((double)held.Amount / held.Capacity) : 0);
+            var content = junction.Logic.Loop;
+            UiFaces.Layers(loop, content);
+            // Written in tenths: the loop is small, and a trace in it shall not read as zero.
+            const long tenth = HarvestInventory.CubicMetre / 10;
+            long now = content.Amount / tenth, room = content.Capacity / HarvestInventory.CubicMetre;
+            if (now == heldSeen && room == roomSeen && revision == Localization.Revision) return;
+            heldSeen = now;
+            roomSeen = room;
+            revision = Localization.Revision;
+            held.Set((now / 10.0).ToString("0.#"), Localization.Format("window.ofVolume", room), Localization.Text("mast.loop"));
         }
     }
 }

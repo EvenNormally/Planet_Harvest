@@ -8,9 +8,10 @@ using UnityEngine.UI;
 namespace PlanetHarvest.UI
 {
     /// <summary>
-    /// Rules of a merger (part of the building window, ENTSCHEIDUNGEN.md #299): evenly, in order or by share, and one lane per
+    /// Face of a merger (part of the building window, ENTSCHEIDUNGEN.md #299): evenly, in order or by share, and one lane per
     /// arriving chain with lamp, flow dashes (the thicker, the more it brings), on/off, a segment bar for its weight or place
-    /// and its limit per minute; below, what leaves, made up of the lanes' colours. Every change goes through
+    /// and its limit per minute; below, over the rest of the face, the store they run into as a vessel with material layers
+    /// and what leaves it, made up of the lanes' colours. Every change goes through
     /// <see cref="EarthMining.ConfigureStorage(int, int[])"/> (a guest asks the host).
     /// </summary>
     public sealed class MergerPart : DevicePart
@@ -18,7 +19,8 @@ namespace PlanetHarvest.UI
         public const string PartName = "Zuflussregeln";
         public const string ModePrefix = "ZuflussArt:", RowPrefix = "Zufluss:";
         private const int Modes = 3;
-        private const float LanesY = 66, LaneHeight = 62, LaneStep = 66;
+        private const float LanesY = 36, LaneHeight = 62, LaneStep = 66;
+        private const float VesselX = 10, VesselY = 8, VesselWidth = 136, SideX = 160;
 
         private sealed class Row
         {
@@ -36,9 +38,13 @@ namespace PlanetHarvest.UI
         private readonly Row[] rows = new Row[MergerRules.MaxInputs];
         private readonly List<int> arriving = new List<int>(MergerRules.MaxInputs);
         private readonly float[] rates = new float[MergerRules.MaxInputs];
-        private TextMeshProUGUI explain, none, outflow;
-        private RectTransform outflowBox;
+        private TextMeshProUGUI outflow;
+        private RectTransform outflowBox, outflowArrow;
         private UiShape outflowBar;
+        private Vessel vessel;
+        private BigNumber amount;
+        private Written amountSeen;
+        private float height, placed = -1;
 
         protected override string ObjectName => PartName;
         public override GameObject First => modes[0].gameObject;
@@ -52,7 +58,6 @@ namespace PlanetHarvest.UI
                 (modes[i], modeLabels[i]) = Pill(root, ModePrefix + i, i * (width + 6), 0, width, 28, 12, () => Apply(MergerRules.WithMode(Config, mode)));
                 StoragePart.Tight(modeLabels[i], 4, width - 8, 28);
             }
-            explain = Text(root, "Erklärung", 2, 31, w - 4, 32, 12, UiKit.Muted, TextRole.Body);
             for (int i = 0; i < rows.Length; i++)
             {
                 int index = i;
@@ -68,12 +73,30 @@ namespace PlanetHarvest.UI
                 row.Weight = StoragePart.MakeStepper(box, RowPrefix + i + ":Rang", 12, 33, 196, 24, 24, direction => Weight(index, direction), MergerRules.MaxWeight);
                 row.Rate = StoragePart.MakeStepper(box, RowPrefix + i + ":Rate", w - 158, 33, 150, 24, 24, direction => Rate(index, direction));
             }
-            none = Text(root, "KeinZufluss", 2, LanesY, w - 4, 24, 12, UiKit.Selection, TextRole.Body);
-            // What leaves: one part per lane in its colour, as wide as its share of what arrives.
-            outflowBox = ScreenKit.Panel(root, "Abflussfeld", 0, LanesY + rows.Length * LaneStep, w, 42, 14).rectTransform;
-            UiKit.Picture(outflowBox, "Richtung", IconKit.Get(Icon.ActUnload), 10, 6, 15, 15).color = UiKit.Muted;
-            outflow = Text(outflowBox, "Abfluss", 30, 4, w - 40, 18, 12, UiKit.Paper, TextRole.Caption, true);
-            outflowBar = UiGauges.Stack(outflowBox, "Anteile", 12, 27, w - 24, 7);
+            // The store and what leaves it: one part per lane in its colour, as wide as its share of what arrives.
+            height = h;
+            outflowBox = ScreenKit.Panel(root, "Abflussfeld", 0, LanesY, w, h - LanesY, 14).rectTransform;
+            vessel = UiFaces.Container(outflowBox, "Zwischenlager", VesselX, VesselY, VesselWidth, h - LanesY - 2 * VesselY);
+            amount = UiFaces.Number(outflowBox, "Menge", SideX, 4, w - SideX - 12, 30);
+            var arrow = UiKit.Picture(outflowBox, "Richtung", IconKit.Get(Icon.ActUnload), SideX, 0, 15, 15);
+            arrow.color = UiKit.Muted;
+            outflowArrow = arrow.rectTransform;
+            outflow = Text(outflowBox, "Abfluss", SideX + 20, 0, w - SideX - 32, 18, 12, UiKit.Paper, TextRole.Caption, true);
+            outflowBar = UiGauges.Stack(outflowBox, "Anteile", SideX, 0, w - SideX - 12, 10);
+        }
+
+        /// <summary>The field below the last lane takes all the room that is left; the fewer chains arrive, the larger the vessel.</summary>
+        private void Place(int lanes)
+        {
+            float top = LanesY + lanes * LaneStep, h = height - top;
+            if (placed == top) return;
+            placed = top;
+            outflowBox.anchoredPosition = new Vector2(0, -top);
+            outflowBox.sizeDelta = new Vector2(outflowBox.sizeDelta.x, h);
+            vessel.rectTransform.sizeDelta = new Vector2(VesselWidth, h - 2 * VesselY);
+            outflowArrow.anchoredPosition = new Vector2(SideX, -(h - 38));
+            outflow.rectTransform.anchoredPosition = new Vector2(SideX + 20, -(h - 40));
+            outflowBar.rectTransform.anchoredPosition = new Vector2(SideX, -(h - 19));
         }
 
         private Building Merger => mining.Buildings.Ledger.Find(target.Id);
@@ -120,7 +143,6 @@ namespace PlanetHarvest.UI
                 modeLabels[i].text = Localization.Text("merger.mode." + i);
                 ScreenKit.SetActive(modes[i], modeLabels[i], i == (int)mode);
             }
-            explain.text = Localization.Text("merger.explain." + (int)mode);
             arriving.Clear();
             var lines = mining.Beams ? mining.Beams.Lines : null;
             // First pass: what arrives and what the weights add up to; the lanes show their shares of it.
@@ -161,15 +183,23 @@ namespace PlanetHarvest.UI
                 rows[i].Line = 0;
                 StoragePart.Show(rows[i].Box, false);
             }
-            StoragePart.Show(none.rectTransform, arriving.Count == 0);
-            none.text = Localization.Text("storage.noInlet");
-            float below = LanesY + (arriving.Count == 0 ? 28 : arriving.Count * LaneStep);
-            if (outflowBox.anchoredPosition.y != -below) outflowBox.anchoredPosition = new Vector2(0, -below);
+            Place(arriving.Count);
+            FillStore(merger.Content);
             outflow.text = mining.Crew.IsGuest ? Localization.Text("rules.outflowHost")
                 : Localization.Format("merger.outflow", Mathf.RoundToInt(merger.Outflow.Rate(1, Time.time)));
             int parts = arrives > 0 ? arriving.Count : 0;
             for (int i = 0; i < parts; i++) outflowBar.SetPart(i, rates[i] / arrives, BuildingModels.OutletColor(i));
             outflowBar.TrimParts(parts);
+        }
+
+        private void FillStore(HarvestInventory content)
+        {
+            UiFaces.Layers(vessel, content);
+            if (content == null) return;
+            if (amountSeen.Changed(StockView.Tenths(content.Amount), content.Capacity))
+                amount.Set(StockView.Volume(content.Amount), Localization.Format("window.ofVolume", content.Capacity / HarvestInventory.CubicMetre),
+                    Localization.Text("device.content"));
+            amount.Colour = content.Free <= 0 ? UiKit.Selection : UiKit.Paper;
         }
 
         /// <summary>

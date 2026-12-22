@@ -46,6 +46,8 @@ namespace PlanetHarvest.Mining
         {
             long credits = Elevator.Freight.Credits;
             if (!Beams.TryBuildRoute(order, Elevator.Freight, out var line, out string reason)) { SayTo(owner, reason); return false; }
+            // An open end just stands there; a click on its last mast with the mast tool goes on.
+            if (!line.HasTarget) Beams.TryEndOpen(line);
             NoticeTo(owner, line.HasTarget ? "route.built" : "route.builtOpen", (credits - Elevator.Freight.Credits).ToString());
             return true;
         }
@@ -86,6 +88,18 @@ namespace PlanetHarvest.Mining
                 return true;
             }
             if (!hitSomething) return false;
+            if (DeviceAt(in hit, ref aim)) return true;
+            if (hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() != planet && !(Modules && Modules.ModuleOf(hit.collider) > 0)) return false;
+            aim.Kind = RouteAimKind.Ground;
+            return true;
+        }
+
+        /// <summary>
+        /// Building or robot box under a hit, with its outlet nearest to the hit point and its endpoint (routes and the mast
+        /// tool). Fills the device part of <paramref name="aim"/>; false when it is neither. No allocation.
+        /// </summary>
+        internal bool DeviceAt(in RaycastHit hit, ref RouteAim aim)
+        {
             var building = hit.collider.GetComponentInParent<BuildingMarker>();
             var device = hit.collider.GetComponentInParent<BeamSourceMarker>();
             if (building && Buildings && Buildings.Hint(building.Id).Valid)
@@ -99,25 +113,20 @@ namespace PlanetHarvest.Mining
                 aim.Device = device.Device;
                 aim.Id = device.Id;
             }
-            if (aim.Id > 0)
+            if (aim.Id <= 0) return false;
+            aim.Kind = RouteAimKind.Device;
+            float nearest = float.MaxValue;
+            var sources = Beams.Sources;
+            for (int i = 0; i < sources.Count; i++)
             {
-                aim.Kind = RouteAimKind.Device;
-                float nearest = float.MaxValue;
-                var sources = Beams.Sources;
-                for (int i = 0; i < sources.Count; i++)
-                {
-                    var source = sources[i];
-                    if (source.Device != aim.Device || source.SourceId != aim.Id) continue;
-                    float distance = (source.OutletPosition - hit.point).sqrMagnitude;
-                    if (distance >= nearest) continue;
-                    nearest = distance;
-                    aim.Source = BeamNetwork.LinkOf(source);
-                    aim.HasSource = true;
-                }
-                return true;
+                var source = sources[i];
+                if (source.Device != aim.Device || source.SourceId != aim.Id) continue;
+                float distance = (source.OutletPosition - hit.point).sqrMagnitude;
+                if (distance >= nearest) continue;
+                nearest = distance;
+                aim.Source = BeamNetwork.LinkOf(source);
+                aim.HasSource = true;
             }
-            if (hit.collider.GetComponentInParent<Voxel.VoxelPlanet>() != planet && !(Modules && Modules.ModuleOf(hit.collider) > 0)) return false;
-            aim.Kind = RouteAimKind.Ground;
             return true;
         }
 

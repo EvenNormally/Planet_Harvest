@@ -5,18 +5,17 @@ using PlanetHarvest.Machines;
 
 namespace PlanetHarvest.Progression.Balancing
 {
-    /// <summary>What limits a robot field (plan section 5.2): the robot's raw rate, its beam chain or the elevator cabin.</summary>
+    /// <summary>What limits a robot field (plan section 5.2): the robot's raw rate or its beam chain.</summary>
     public enum LogisticsLimit
     {
         Robot,
-        Chain,
-        Cabin
+        Chain
     }
 
     /// <summary>Result of clearing one field with a robot whose output runs through a beam chain (minutes, m³/min).</summary>
     public readonly struct FieldClearance
     {
-        /// <summary>Steady pace of the field: min(robot, chain, cabin) in m³/min.</summary>
+        /// <summary>Steady pace of the field: min(robot, chain) in m³/min.</summary>
         public readonly double Rate;
         /// <summary>Until the last cubic metre is delivered, relocations included (min).</summary>
         public readonly double Minutes;
@@ -42,11 +41,10 @@ namespace PlanetHarvest.Progression.Balancing
 
     /// <summary>
     /// Robots through beam chains (plan section 9.2: "Modell rechnet Roboter über Ketten statt daneben"). A robot unloads
-    /// only into a hopper or buffer store, the chain carries it to a port, the cabin ships it: the field's pace is the
-    /// smallest of robot raw rate, chain tier and cabin. Chain values come from <see cref="BeamTiers"/> (Mk I 120,
-    /// Mk II 480, Mk III 1 920 m³/min at the 0.5 s step of TractorBeam.asset), robot values from <see cref="RobotCatalog"/>,
-    /// the cabin from <see cref="CampaignModel.CabinRate"/> and the logistics tiers. Pure functions for EditMode tests and
-    /// Docs/Balancing/LOGISTIK.md.
+    /// only into a hopper or buffer store and the chain carries it to a port of the orbital cannon, which takes everything
+    /// that arrives: the field's pace is the smaller of robot raw rate and chain tier. Chain values come from <see cref="BeamTiers"/> (Mk I 120,
+    /// Mk II 480, Mk III 1 920 m³/min at the 0.5 s step of TractorBeam.asset), robot values from <see cref="RobotCatalog"/>.
+    /// Pure functions for EditMode tests and Docs/Balancing/LOGISTIK.md.
     /// </summary>
     public static class LogisticsBalance
     {
@@ -92,54 +90,29 @@ namespace PlanetHarvest.Progression.Balancing
         /// <summary>Raw rate of a robot type at equal hardness (m³/min, <see cref="RobotSpec.CubicMetresPerMinute"/>).</summary>
         public static double RobotRate(RobotClass robotClass) => RobotCatalog.Spec(robotClass).CubicMetresPerMinute;
 
-        /// <summary>
-        /// Stone cabin of the elevator after <paramref name="completedContracts"/> (m³/min, 12 m³ × logistics factor ×
-        /// 10 trips). Other materials scale with their container size (<see cref="CabinRate(double, int)"/>).
-        /// </summary>
-        public static double StoneCabinRate(int completedContracts) => CampaignModel.CabinRate(LogisticsTiers.Factor(completedContracts));
-
-        /// <summary>Cabin of one material whose base container holds <paramref name="containerCubicMetres"/> m³ (m³/min).</summary>
-        public static double CabinRate(double containerCubicMetres, int completedContracts) =>
-            Math.Max(0, containerCubicMetres) * LogisticsTiers.Factor(completedContracts) * CampaignModel.CabinTripsPerMinute;
-
-        /// <summary>
-        /// Steady pace of a robot unloading into a chain that ships through the cabin: min(robot, chain, cabin). The
-        /// limit names the smallest (robot first, then chain on ties: the cheaper fix comes last).
-        /// </summary>
-        public static double Throughput(double robotRate, double chainRate, double cabinRate, out LogisticsLimit limit)
+        /// <summary>Steady pace of a robot unloading into a chain: min(robot, chain). The limit names the smaller (robot on ties).</summary>
+        public static double Throughput(double robotRate, double chainRate, out LogisticsLimit limit)
         {
             robotRate = Math.Max(0, robotRate);
             chainRate = Math.Max(0, chainRate);
-            cabinRate = double.IsNaN(cabinRate) ? double.PositiveInfinity : Math.Max(0, cabinRate);
-            double rate = robotRate;
-            limit = LogisticsLimit.Robot;
-            if (chainRate < rate)
-            {
-                rate = chainRate;
-                limit = LogisticsLimit.Chain;
-            }
-            if (cabinRate < rate)
-            {
-                rate = cabinRate;
-                limit = LogisticsLimit.Cabin;
-            }
-            return rate;
+            limit = chainRate < robotRate ? LogisticsLimit.Chain : LogisticsLimit.Robot;
+            return Math.Min(robotRate, chainRate);
         }
 
         /// <summary>
         /// Clears a field of <paramref name="cubicMetres"/> with one robot (plan section 5.2). The robot digs at
-        /// min(robot, chain, cabin) because a full robot stops (backlog); every relocation adds
+        /// min(robot, chain) because a full robot stops (backlog); every relocation adds
         /// <paramref name="relocationSeconds"/>. Storage between robot and chain (robot hopper, buffer store) lets the robot
         /// finish earlier: it is free once it has dug everything and the rest fits into the storage while the chain drains,
         /// i.e. after max(volume / robot, (volume − storage) / pace). Transport time of the last packet is left out like
-        /// in the plan (about 8.5 s, below the rounding of the examples). Pass infinity as cabin to leave it out.
+        /// in the plan (about 8.5 s, below the rounding of the examples).
         /// </summary>
-        public static FieldClearance Clear(double cubicMetres, double robotRate, double chainRate, double cabinRate,
-            int relocations = 0, double relocationSeconds = RelocationSeconds, double storageCubicMetres = 0)
+        public static FieldClearance Clear(double cubicMetres, double robotRate, double chainRate, int relocations = 0,
+            double relocationSeconds = RelocationSeconds, double storageCubicMetres = 0)
         {
             if (cubicMetres < 0) throw new ArgumentOutOfRangeException(nameof(cubicMetres));
             if (relocations < 0) throw new ArgumentOutOfRangeException(nameof(relocations));
-            double rate = Throughput(robotRate, chainRate, cabinRate, out var limit);
+            double rate = Throughput(robotRate, chainRate, out var limit);
             double relocation = relocations * Math.Max(0, relocationSeconds) / 60;
             if (!(rate > 0))
                 return new FieldClearance(0, cubicMetres > 0 ? double.PositiveInfinity : relocation,
@@ -155,9 +128,9 @@ namespace PlanetHarvest.Progression.Balancing
         /// Clears a field with a robot type and a uniform chain tier (plan section 5.2 table). <paramref name="relocations"/>
         /// counts the moves between fields (Feld B with a precision robot: 2 048 / 128 = 16).
         /// </summary>
-        public static FieldClearance Clear(double cubicMetres, RobotClass robotClass, int chainTier, double cabinRate,
-            int relocations = 0, double storageCubicMetres = 0) =>
-            Clear(cubicMetres, RobotRate(robotClass), ChainRate(chainTier), cabinRate, relocations, RelocationSeconds,
+        public static FieldClearance Clear(double cubicMetres, RobotClass robotClass, int chainTier, int relocations = 0,
+            double storageCubicMetres = 0) =>
+            Clear(cubicMetres, RobotRate(robotClass), ChainRate(chainTier), relocations, RelocationSeconds,
                 storageCubicMetres + RobotCatalog.Spec(robotClass).HopperCubicMetres);
 
         /// <summary>Work areas of <paramref name="areaCubicMetres"/> needed for a field (ceiling), at least one.</summary>

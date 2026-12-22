@@ -133,7 +133,8 @@ namespace PlanetHarvest.Tests
         /// <summary>
         /// Logistics mode and overview (#301) over the whole test world: every chain is judged, networks join at junctions
         /// and buildings, the backlog station shows up as a problem, P colours the beams and marks the nearest chains,
-        /// Tab opens the overview, every text fits in both languages, and a chain row opens the chain's window.
+        /// the world map shows globe, lines and markers, every text fits in both languages, a problem turns the globe and a
+        /// marker opens its device window.
         /// </summary>
         [UnityTest, Timeout(300000)]
         public IEnumerator TwlLogisticsModeAndOverviewShowEveryChain()
@@ -178,8 +179,39 @@ namespace PlanetHarvest.Tests
             Assert.LessOrEqual(overlay.Shown, LogisticsOverlay.MaxMarks);
             yield return GameDriver.Evidence("logistikmodus", .3f);
 
-            // The overview: networks, chains, problems; every text fits in both languages.
+            // The world map: globe, beam lines, markers and problems; every text fits in both languages.
             miner.OpenMenu(FieldMenu.Logistics);
+            yield return null;
+            var map = hud.Logistics;
+            Assert.IsTrue(map.View.Shown, "the stage is on");
+            yield return Within(20, () => map.View.Globe.Ready && map.View.Settled);
+            Assert.IsTrue(map.View.Globe.Ready, "the snapshot is complete");
+            for (int face = 0; face < Art.GlobeMath.Faces; face++)
+                Assert.AreEqual(Art.GlobeMath.VerticesPerFace(Art.GlobeMath.Quads), map.View.Globe.MeshOf(face).vertexCount, "face " + face);
+            Vector3 player = miner.Planet.transform.InverseTransformPoint(game.Player.transform.position);
+            Assert.Less(Vector3.Angle(player, map.View.Facing), 1, "the globe opens above the player");
+            Assert.AreEqual(miner.Beams.Lines.Count, map.Lines.Lines, "every chain is on the map");
+            Assert.Greater(map.Lines.Segments, 0, "with its spans");
+            Assert.Greater(map.Markers.Plates, 0, "devices are marked");
+
+            // The nearest sorter: turned to, its marker is on the map and framed.
+            int building = 0;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < miner.Buildings.Ledger.Count; i++)
+            {
+                var root = miner.Buildings.Ledger[i].Kind == BuildingKind.Sorter ? miner.Buildings.RootOf(miner.Buildings.Ledger[i].Id) : null;
+                if (!root || (root.position - game.Player.transform.position).sqrMagnitude >= nearest) continue;
+                nearest = (root.position - game.Player.transform.position).sqrMagnitude;
+                building = miner.Buildings.Ledger[i].Id;
+            }
+            Assert.Greater(building, 0, "the station has a sorter");
+            Assert.IsTrue(map.Turn(DeviceTarget.Building(building)));
+            map.View.SetZoom(1);
+            yield return Within(10, () => map.View.Settled && map.Markers.Leads(map.Markers.IndexOf(DeviceTarget.Building(building))));
+            int marker = map.Markers.IndexOf(DeviceTarget.Building(building));
+            Assert.IsTrue(map.Markers.Leads(marker), "its marker is on the map");
+            yield return null;
+            Assert.IsTrue(map.Markers.Highlighted, "and framed");
             var problems = new System.Collections.Generic.List<string>();
             var previous = Localization.Language;
             foreach (var language in new[] { GameLanguage.English, GameLanguage.German })
@@ -188,9 +220,7 @@ namespace PlanetHarvest.Tests
                 yield return null;
                 yield return null;
                 GameDriver.Require(LogisticsScreen.ObjectName);
-                Assert.Greater(hud.Logistics.NetworkCount, 0);
-                Assert.Greater(hud.Logistics.ChainCount, 0);
-                Assert.Greater(hud.Logistics.ProblemCount, 0);
+                Assert.Greater(map.ProblemCount, 0);
                 Canvas.ForceUpdateCanvases();
                 foreach (var label in hud.CanvasRoot.Find(LogisticsScreen.ObjectName).GetComponentsInChildren<TMPro.TMP_Text>())
                 {
@@ -198,48 +228,53 @@ namespace PlanetHarvest.Tests
                     label.ForceMeshUpdate();
                     if (label.isTextOverflowing || (label.isTextTruncated && label.overflowMode != TMPro.TextOverflowModes.Ellipsis))
                         problems.Add($"{language}: {label.transform.parent.name}/{label.name} \"{label.text}\" is cut");
-                    if (label.text.Contains("{0") || label.text.Contains("logistics."))
+                    if (label.text.Contains("{0") || label.text.Contains("logistics.") || label.text.Contains("map."))
                         problems.Add($"{language}: {label.name} shows \"{label.text}\"");
                 }
             }
-            yield return GameDriver.Evidence("logistikuebersicht", .2f);
-            // Another network is chosen by its row.
-            if (hud.Logistics.NetworkCount > 1)
-            {
-                int before = hud.Logistics.ChosenNetwork;
-                GameDriver.Click(LogisticsScreen.NetworkPrefix + 1);
-                yield return null;
-                Assert.AreNotEqual(before, hud.Logistics.ChosenNetwork);
-            }
-            // The map draws the chosen network; the material path keeps only chains with that material.
-            GameDriver.Click(LogisticsScreen.MapButton);
-            yield return null;
-            Assert.IsTrue(hud.Logistics.ShowsMap);
-            Assert.Greater(hud.Logistics.Map.Segments, 0, "the chosen network is drawn");
-            yield return GameDriver.Evidence("logistikkarte", .2f);
-            GameDriver.Click(LogisticsScreen.MapButton);
+            yield return GameDriver.Evidence("weltkarte_nah", .2f);
+
+            // The material path cycles through every material and back to all.
             GameDriver.Click(LogisticsScreen.FilterButton);
             yield return null;
-            Assert.AreNotEqual(MaterialId.None, hud.Logistics.Filter);
-            for (int guard = 0; guard < 20 && hud.Logistics.Filter != MaterialId.None; guard++) GameDriver.Click(LogisticsScreen.FilterButton);
-            Assert.AreEqual(MaterialId.None, hud.Logistics.Filter, "the filter cycles back to all");
+            Assert.AreNotEqual(MaterialId.None, map.Filter);
+            for (int guard = 0; guard < 20 && map.Filter != MaterialId.None; guard++) GameDriver.Click(LogisticsScreen.FilterButton);
+            Assert.AreEqual(MaterialId.None, map.Filter, "the filter cycles back to all");
             yield return null;
 
-            // The world button switches the mode off; a chain row opens the chain's window.
+            // A problem turns the globe to its place.
+            GameDriver.Click(LogisticsScreen.HomeButton);
+            map.View.SetZoom(0);
+            yield return Within(10, () => map.View.Settled);
+            yield return GameDriver.Evidence("weltkarte", .2f);
+            Vector3 heading = map.View.Heading;
+            var first = stats.Problems[0];
+            GameDriver.Click(LogisticsScreen.ProblemPrefix + 0);
+            Assert.Greater(Vector3.Angle(heading, map.View.Heading), .1f, "the globe turns");
+            if (map.Lines.TryMiddle(first.Id, out var middle) && first.Kind < ProblemKind.RobotFull)
+                Assert.Less(Vector3.Angle(middle, map.View.Heading), .5f, "to the chain with the problem");
+            yield return Within(10, () => map.View.Settled);
+            yield return null;
+            Assert.IsTrue(map.Markers.Highlighted, "the place is framed");
+            Assert.IsTrue(map.Info.Shown, "and its card is open");
+
+            // The world button switches the mode off; a marker opens the window of its device.
             GameDriver.Click(LogisticsScreen.WorldButton);
             Assert.IsFalse(miner.LogisticsMode);
             Assert.IsFalse(miner.Beams.ShowsStates);
-            GameDriver.Click(LogisticsScreen.ChainPrefix + 0);
+            Assert.IsTrue(map.Turn(DeviceTarget.Building(building)));
+            map.View.SetZoom(1);
+            yield return Within(10, () => map.View.Settled && map.Markers.Leads(map.Markers.IndexOf(DeviceTarget.Building(building))));
+            GameDriver.Click(WorldMapMarkers.NameOf(MapMarkerKind.Building, building));
             yield return null;
-            Assert.AreEqual(FieldMenu.Building, miner.Menu, "the chain's window opens");
+            Assert.AreEqual(FieldMenu.Building, miner.Menu, "the device window opens");
+            Assert.IsFalse(map.View.Shown, "the stage is off while the map is closed");
             miner.CloseMenu();
             Localization.Language = previous;
 
-            // Marking a network: the overview closes, the mode is on and only that network's chains carry marks.
-            miner.OpenMenu(FieldMenu.Logistics);
-            yield return null;
-            int marked = hud.Logistics.ChosenNetwork;
-            GameDriver.Click(LogisticsScreen.MarkButton);
+            // Marking a network: the mode is on and only that network's chains carry marks.
+            int marked = stats.Networks[0].Id;
+            miner.MarkNetwork(marked);
             Assert.AreEqual(FieldMenu.Closed, miner.Menu);
             Assert.IsTrue(miner.LogisticsMode);
             Assert.AreEqual(marked, miner.MarkedNetwork);
@@ -259,6 +294,12 @@ namespace PlanetHarvest.Tests
             Assert.IsNotEmpty(miner.LastJamNotice, "the jam is reported");
             StringAssert.Contains(Localization.Text("logistics.state." + (int)LineState.Backlog), miner.LastJamNotice);
             Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+
+        /// <summary>Waits until <paramref name="done"/>, at most <paramref name="seconds"/> of real time.</summary>
+        private static IEnumerator Within(float seconds, System.Func<bool> done)
+        {
+            for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end && !done();) yield return null;
         }
 
         private static int StatesOf(EarthMining miner, LineState state)
@@ -299,6 +340,9 @@ namespace PlanetHarvest.Tests
 
             // The junction mast sends everything over the first way.
             TestStation junction = TestWorldDriver.Station("47");
+            // The station's first load (split evenly) has to be through: packets still under way would count for the next rule.
+            yield return TestWorldDriver.Until(junction, () => TestWorldDriver.Has(junction, "way2") &&
+                TestWorldDriver.Row(junction, "way1").Actual + TestWorldDriver.Row(junction, "way2").Actual > 23.9, 40, "the even split is through");
             TestWorldDriver.Run(junction, "priority");
             yield return TestWorldDriver.Until(junction, () => TestWorldDriver.Row(junction, "way1").Expected > 20 && junction.Report.State == StationState.Ok, 40,
                 "priority for the first way");
