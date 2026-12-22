@@ -2607,11 +2607,12 @@ namespace PlanetHarvest.Logistics
                 label.enableAutoSizing = true;
                 label.fontSizeMin = .8f;
                 label.fontSizeMax = 2.4f;
+                // Same plate as every sign in the world: light text on a dark plate, the strip in the material colour.
+                UI.WorldLabel.Dress(label, .02f);
                 portLabels[port.Index] = label;
             }
-            label.text = text;
-            // Dark text on the glowing cyan sign face (contrast); the ring carries the material colour.
-            label.color = new Color(.04f, .07f, .16f);
+            if (label.text != text) UI.WorldLabel.Write(label, text);
+            UI.WorldLabel.Accent(label, colour);
         }
 
         /// <summary>Signals handed to the device tables of one chain (shared, filled per chain).</summary>

@@ -72,26 +72,26 @@ namespace PlanetHarvest.UI
         public static string Effect(MiningTool tool, int level)
         {
             string now = Summary(tool, level);
-            if (level >= HandToolCatalog.MaxStage) return $"{now}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>";
+            if (level >= HandToolCatalog.MaxStage) return $"{now}\n{UiKit.GoodTag}{Localization.Text("bank.maxed")}{UiKit.EndTag}";
             string next = Summary(tool, level + 1), added = NewFeatures(tool, level + 1);
-            string line = now == next ? $"<b>{next}</b>" : $"{now} → <b>{next}</b>";
-            return string.IsNullOrEmpty(added) ? line : $"{line}\n<color=#FFD23F>+ {added}</color>";
+            string line = now == next ? $"<b>{next}</b>" : $"{now}\n→ <b>{next}</b>";
+            return string.IsNullOrEmpty(added) ? line : $"{line}\n{UiKit.WarnTag}+ {added}{UiKit.EndTag}";
         }
 
-        /// <summary>Button line of a tool's upgrade card (key hint only for the tool in hand).</summary>
-        public static string Action(MiningTools tools, MiningTool tool, Progression.EarthFreight wallet, bool inHand)
-        {
-            if (!tools.CanUpgrade(tool)) return Localization.Text("bank.maxed");
-            if (!tools.NextUnlocked(tool, wallet)) return Localization.Format("bank.lockedAfter", tools.NextRequiredContracts(tool));
-            string key = inHand ? "4  " : string.Empty;
-            return $"{key}{Localization.Format("bank.stageBuy", tools.Level(tool) + 1)} · {tools.UpgradePrice(tool)}";
-        }
+        /// <summary>
+        /// Word on the button of a tool's upgrade card: the next stage, or why there is none to buy now. Key and price stand
+        /// beside it as key cap and price tile (<see cref="BankMenu"/>).
+        /// </summary>
+        public static string Action(MiningTools tools, MiningTool tool, Progression.EarthFreight wallet) =>
+            !tools.CanUpgrade(tool) ? Localization.Text("bank.maxed")
+                : !tools.NextUnlocked(tool, wallet) ? Localization.Format("bank.lockedAfter", tools.NextRequiredContracts(tool))
+                : Localization.Format("bank.stageBuy", tools.Level(tool) + 1);
 
         /// <summary>Effect line of the residue scanner card.</summary>
         public static string ScannerEffect(int level)
         {
             string now = Localization.Text("scanner.stage" + level);
-            return level >= HandToolCatalog.ScannerMaxLevel ? $"{now}\n<color=#80ECC4>{Localization.Text("bank.maxed")}</color>"
+            return level >= HandToolCatalog.ScannerMaxLevel ? $"{now}\n{UiKit.GoodTag}{Localization.Text("bank.maxed")}{UiKit.EndTag}"
                 : $"{now} → <b>{Localization.Text("scanner.stage" + (level + 1))}</b>";
         }
     }

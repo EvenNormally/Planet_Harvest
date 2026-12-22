@@ -15,6 +15,24 @@ namespace PlanetHarvest.Logistics
         {
             rest = transform.localPosition;
             hitBox = GetComponent<BoxCollider>();
+            DressSign();
+        }
+
+        /// <summary>
+        /// The sign on the front gets the common look of the world signs. The text shrinks to the front panel, so long
+        /// names ("ALIEN-LEGIERUNG") stay on their container.
+        /// </summary>
+        private void DressSign()
+        {
+            var label = GetComponentInChildren<TMPro.TextMeshPro>(true);
+            if (!label) return;
+            label.rectTransform.sizeDelta = new Vector2(1.02f, .3f);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = .8f;
+            label.fontSizeMax = 2.3f;
+            label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            // Only a hair behind the text: the front panel of the container stands 12 mm behind it.
+            UI.WorldLabel.Dress(label, .006f);
         }
 
         internal void ConfigureOre(MaterialSpec spec, Vector3 position)
@@ -23,7 +41,7 @@ namespace PlanetHarvest.Logistics
             rest = transform.localPosition = position;
             name = spec.Name + "container";
             var label = GetComponentInChildren<TMPro.TextMeshPro>();
-            label.text = spec.Name.ToUpperInvariant();
+            UI.WorldLabel.Write(label, spec.Name.ToUpperInvariant());
             var face = transform.Find("Frachtkörper").GetComponent<Renderer>();
             var colors = new MaterialPropertyBlock();
             colors.SetColor("_BaseColor", spec.ContainerColor);
@@ -34,7 +52,9 @@ namespace PlanetHarvest.Logistics
         internal void Relabel(string materialName)
         {
             var label = GetComponentInChildren<TMPro.TextMeshPro>();
-            if (label) label.text = materialName.ToUpperInvariant();
+            if (!label) return;
+            UI.WorldLabel.Write(label, materialName.ToUpperInvariant());
+            UI.WorldLabel.Accent(label, UI.IconKit.MaterialColor(material));
         }
 
         /// <summary>Puts the container on its deck slot (local to the elevator root).</summary>

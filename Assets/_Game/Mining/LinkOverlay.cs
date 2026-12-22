@@ -31,8 +31,8 @@ namespace PlanetHarvest.Mining
         private static readonly int TintId = Shader.PropertyToID("_Tint");
         private static readonly Color[] Colors =
         {
-            new Color(.38f, .95f, .52f), new Color(.35f, .75f, 1f), new Color(1f, .72f, .3f), new Color(.55f, .6f, .64f),
-            new Color(.8f, .6f, 1f)
+            // Can be linked, is linked, needs attention, refused, a chain in order.
+            UiKit.Mint, UiKit.Cyan, UiKit.Selection, UiKit.Pink, UiKit.Cyan
         };
 
         private readonly List<Mark> marks = new List<Mark>(MaxMarks);
@@ -100,14 +100,14 @@ namespace PlanetHarvest.Mining
                 {
                     var mark = Next(hopper, line.FeederList.Count > 0 ? Tone.Chain : Tone.Attention);
                     if (mark != null && Changed(mark, 1, i, line.FeederList.Count, 0))
-                        mark.Label.text = Localization.Format("link.markSources", i + 1, line.FeederList.Count);
+                        WorldLabel.Write(mark.Label, Localization.Format("link.markSources", i + 1, line.FeederList.Count));
                 }
                 if (line.MastCount == 0) continue;
                 Vector3 mast = beams.Orb(line, line.MastCount);
                 if (!Near(mast)) continue;
                 var last = Next(mast, line.HasTarget ? Tone.Chain : Tone.Attention);
                 if (last != null && Changed(last, 2, i, line.Port, line.EndpointId))
-                    last.Label.text = Localization.Format("link.markTarget", i + 1, LinkHud.TargetName(mining, line));
+                    WorldLabel.Write(last.Label, Localization.Format("link.markTarget", i + 1, LinkHud.TargetName(mining, line)));
             }
         }
 
@@ -125,7 +125,7 @@ namespace PlanetHarvest.Mining
                     var state = beams.FeedState(line, link);
                     var mark = Next(source.OutletPosition, BeamLinks.Healthy(state) ? Tone.Linked : Tone.Attention);
                     if (mark != null && Changed(mark, 3, id, (int)state, 0))
-                        mark.Label.text = Two(LinkHud.SourceName(mining, link), LinkHud.StateText(beams, line, link));
+                        WorldLabel.Write(mark.Label, WorldLabel.TwoLines(LinkHud.SourceName(mining, link), LinkHud.StateText(beams, line, link)));
                     continue;
                 }
                 string problem = beams.FeedProblem(line, link);
@@ -133,8 +133,8 @@ namespace PlanetHarvest.Mining
                 var free = Next(source.OutletPosition, problem == null ? Tone.Possible : Tone.Refused);
                 if (problem == null) Possible++;
                 if (free == null || !Changed(free, 4, id, problem?.GetHashCode() ?? 0, Mathf.RoundToInt(distance))) continue;
-                free.Label.text = Two(LinkHud.SourceName(mining, link), problem == null ? Localization.Format("link.markFree", distance)
-                    : problem == "link.tooFar" ? Localization.Format("link.tooFarBy", distance, source.SupplyRange) : Localization.Text(problem));
+                WorldLabel.Write(free.Label, WorldLabel.TwoLines(LinkHud.SourceName(mining, link), problem == null ? Localization.Format("link.markFree", distance)
+                    : problem == "link.tooFar" ? Localization.Format("link.tooFarBy", distance, source.SupplyRange) : Localization.Text(problem)));
             }
         }
 
@@ -164,7 +164,7 @@ namespace PlanetHarvest.Mining
                 bool reached = beams.IsConnected(line);
                 var mark = Next(at, reached ? Tone.Linked : Tone.Attention);
                 if (mark != null && Changed(mark, 5, port, endpoint, reached ? 1 : 0))
-                    mark.Label.text = Two(name, Localization.Text(reached ? "link.markIsTarget" : "link.state.6"));
+                    WorldLabel.Write(mark.Label, WorldLabel.TwoLines(name, Localization.Text(reached ? "link.markIsTarget" : "link.state.6")));
                 return;
             }
             string problem = beams.TargetProblem(line, port, endpoint, out object argument);
@@ -173,12 +173,10 @@ namespace PlanetHarvest.Mining
             if (problem == null) Possible++;
             var span = argument is Vector2 v ? v : default;
             if (free == null || !Changed(free, 6, port * 4096 + endpoint, problem?.GetHashCode() ?? 0, Mathf.RoundToInt(span.x))) return;
-            if (port > 0 && problem != null) { free.Label.text = string.Empty; return; }
-            free.Label.text = Two(name, problem == null ? Localization.Text("link.markFreeTarget")
-                : problem == "build.portDistance" ? Localization.Format("link.tooFarBy", span.x, span.y) : Localization.Text(problem));
+            if (port > 0 && problem != null) { WorldLabel.Write(free.Label, string.Empty); return; }
+            WorldLabel.Write(free.Label, WorldLabel.TwoLines(name, problem == null ? Localization.Text("link.markFreeTarget")
+                : problem == "build.portDistance" ? Localization.Format("link.tooFarBy", span.x, span.y) : Localization.Text(problem)));
         }
-
-        private static string Two(string name, string state) => name + "\n<size=75%>" + state + "</size>";
 
         private bool Near(Vector3 point) =>
             (point - mining.View.transform.position).sqrMagnitude < EarthMining.LinkReach * EarthMining.LinkReach;
@@ -202,7 +200,7 @@ namespace PlanetHarvest.Mining
             mark.Root.up = up;
             block.SetColor(TintId, Colors[(int)tone]);
             mark.Light.SetPropertyBlock(block);
-            mark.Label.color = Colors[(int)tone];
+            WorldLabel.Accent(mark.Label, Colors[(int)tone]);
             return mark;
         }
 
@@ -211,15 +209,7 @@ namespace PlanetHarvest.Mining
             var root = new GameObject("Marke").transform;
             root.SetParent(transform, false);
             var light = FieldProps.Part(root, "Licht", PrimitiveType.Sphere, Vector3.zero, Vector3.one * .3f, Color.white, finish);
-            var label = new GameObject("Beschriftung").AddComponent<TextMeshPro>();
-            label.transform.SetParent(root, false);
-            label.transform.localPosition = Vector3.up * LabelLift;
-            label.font = UiKit.Font;
-            label.fontSize = 4.2f;
-            label.alignment = TextAlignmentOptions.Bottom;
-            label.rectTransform.sizeDelta = new Vector2(9, 1.2f);
-            label.outlineWidth = .25f;
-            label.gameObject.AddComponent<Billboard>();
+            var label = WorldLabel.Create(root, "Beschriftung", Vector3.up * LabelLift, new Vector2(9, 1.2f), TextAlignmentOptions.Bottom);
             return new Mark { Root = root, Light = light.GetComponent<Renderer>(), Label = label };
         }
 
