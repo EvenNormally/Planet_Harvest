@@ -250,8 +250,15 @@ namespace PlanetHarvest.Mining
                 case DemolishKind.BeamNode:
                 {
                     if (line == null || node < 0 || node >= line.NodeCount) return default;
-                    int refund = node == 0 ? Beams.HopperPriceOf(line.Tier(0)) : Beams.MastPriceOf(line.Tier(node));
-                    return DemolishRules.ForNode(LineIndex(line), node, node == 0, line.MastCount, refund, Total(LoadOf(line, node)), room);
+                    var junction = Beams.JunctionOf(line, node);
+                    var part = DemolishRules.ForNode(LineIndex(line), node, node == 0 && junction == null, line.OwnMasts,
+                        Beams.RefundOf(line, node), Total(LoadOf(line, node)), room);
+                    if (junction != null)
+                    {
+                        part.NameKey = "beam.junction";
+                        part.LockReason = Beams.JunctionRemoveProblem(junction);
+                    }
+                    return part;
                 }
                 case DemolishKind.Robot:
                 {

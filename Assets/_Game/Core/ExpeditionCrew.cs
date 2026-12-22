@@ -53,8 +53,20 @@ namespace PlanetHarvest.Core
         public global::PlanetHarvest.Drones.DroneView[] drones;
         /// <summary>Running number of the drone list; 0 = no drone list in this packet (unchanged).</summary>
         public int droneFrame;
+        /// <summary>
+        /// Host → guest ("world", "update"): number of the beam network's layout. <see cref="beamLayout"/>: the state carries
+        /// the whole network; otherwise <see cref="beamContent"/> holds what changed in its chains (empty = nothing).
+        /// </summary>
+        public int beamStamp;
+        public bool beamLayout;
+        public string beamContent;
         /// <summary>"pose": what the sender's hands show (<see cref="ExpeditionCrew.ActHolding"/> | <see cref="ExpeditionCrew.ActWorking"/>).</summary>
         public int act;
+        /// <summary>
+        /// Host → guest ("update", once a second): states, rates and totals of the logistics overview
+        /// (<see cref="PlanetHarvest.Logistics.LogisticsStats.Format"/>, #301); empty in every other update.
+        /// </summary>
+        public string logisticsStats;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -128,11 +140,16 @@ namespace PlanetHarvest.Core
         private int sentBuildings = -1, sentContent = -1;
         /// <summary>Host: revision of the construction modules the guests have (updates carry them only after a change).</summary>
         private int sentModules = -1;
+        /// <summary>Layout of the beam network the guests have, and when a further change may be sent.</summary>
+        private int sentBeams = -1;
+        private float nextBeamLayout;
         /// <summary>Host: drone views of this tick and the list the guests have (updates carry drones only after a change).</summary>
         private readonly List<global::PlanetHarvest.Drones.DroneView> droneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
         private readonly List<global::PlanetHarvest.Drones.DroneView> sentDroneViews = new List<global::PlanetHarvest.Drones.DroneView>(12);
         /// <summary>Host: running drone list number; next time a moving drone may be resent (state changes go at once).</summary>
         private int droneFrame;
+        /// <summary>Next update that carries the logistics statistic (host).</summary>
+        private float nextStats;
         private float nextDroneMove;
         /// <summary>Seconds between two drone lists that only carry movement (the guest interpolates in between).</summary>
         public const float DroneMoveSeconds = .2f;
@@ -631,8 +648,11 @@ namespace PlanetHarvest.Core
                 sentBuildings = miner.Buildings.Ledger.Revision;
                 sentContent = miner.Buildings.Ledger.ContentRevision;
                 sentModules = miner.Modules ? miner.Modules.Revision : -1;
+                sentBeams = state.beamStamp;
+                miner.Beams.ContentSent();
             }
-            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat };
+            else sentBeams = -1; // The packed content builds on what was sent before, which this guest does not have.
+            var world = new CrewPacket { kind = "world", epoch = next, state = state, seat = member.Seat, beamStamp = state.beamStamp, beamLayout = true };
             AttachDrones(world, true, alone);
             string json = JsonUtility.ToJson(world);
             bytes += json.Length;
@@ -678,6 +698,18 @@ namespace PlanetHarvest.Core
                 sentContent = ledger.ContentRevision;
                 if (parts != null) sentModules = parts.Revision;
             }
+            // The beam network: whole in every full state and after a change of its layout (at most every half second, a mast
+            // that sinks changes it all the time), otherwise only what its chains carry, packed.
+            int beamStamp = miner.Beams.StampLayout();
+            bool beamsChanged = full || (beamStamp != sentBeams && Time.unscaledTime >= nextBeamLayout);
+            string beamContent = null;
+            if (!full && beamsChanged)
+            {
+                sentBeams = beamStamp;
+                nextBeamLayout = Time.unscaledTime + .5f;
+                miner.Beams.ContentSent();
+            }
+            else if (!full && beamStamp == sentBeams) beamContent = miner.Beams.CaptureContent();
             var host = WithLocation(MinerSnapshot.Capture(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades,
                 miner.CrewPosition, miner.CrewRotation, miner.Profile), miner.Location, miner.Equipment.Consumables, miner.Equipment.Pins);
             host.seat = CrewRoster.HostSeat;
@@ -717,7 +749,8 @@ namespace PlanetHarvest.Core
                 playSeconds = miner.PlaySeconds,
                 vehicles = miner.Vehicles.Capture(full),
                 freight = miner.Elevator.Freight.Capture(),
-                logistics = miner.Beams.Capture(),
+                logistics = beamsChanged ? miner.Beams.Capture() : null,
+                beamStamp = beamStamp, beamContent = beamContent,
                 fleet = miner.Fleet.Capture(),
                 waterWorks = miner.Water.Capture(),
                 plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
@@ -823,7 +856,12 @@ namespace PlanetHarvest.Core
             // Finished expeditions load (or join) without replaying the cutscene; updates leave it to the "finale" packet.
             if (full) miner.RestoreFinale(state.finaleDone);
             if (full) miner.RestorePlayTime(state.playSeconds);
-            miner.Beams.Restore(state.logistics);
+            if (full || state.logistics != null)
+            {
+                miner.Beams.Restore(state.logistics);
+                if (guest) miner.Beams.LayoutReceived(state.beamStamp);
+            }
+            else miner.Beams.ApplyContent(state.beamStamp, state.beamContent);
             miner.Fleet.Restore(state.fleet);
             miner.Precision.Restore(state.precision);
             miner.Sweepers.Restore(state.sweepers);
@@ -1133,34 +1171,62 @@ namespace PlanetHarvest.Core
             Send(command);
         }
 
-        /// <summary>Index of a chain in the (replicated) network, -1 if unknown. Guest and host keep the same order.</summary>
-        private int LineIndex(BeamLine line)
+        /// <summary>Host: the chain a guest named (stable id plus the node count it saw), or null when it changed or is gone.</summary>
+        private BeamLine LineFor(int id, int nodesSeen)
         {
-            if (line == null) return -1;
-            var lines = miner.Beams.Lines;
-            for (int i = 0; i < lines.Count; i++) if (lines[i] == line) return i;
-            return -1;
-        }
-
-        /// <summary>Host: the chain a guest named (index plus the node count it saw), or null when stale.</summary>
-        private BeamLine LineFor(int index, int nodesSeen)
-        {
-            var lines = miner.Beams.Lines;
-            if ((uint)index >= (uint)lines.Count) return null;
-            var line = lines[index];
-            return line.NodeCount == nodesSeen ? line : null;
+            var line = miner.Beams.FindLine(id);
+            return line != null && line.NodeCount == nodesSeen ? line : null;
         }
 
         /// <summary>
-        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select"). choice = chain index,
+        /// Guest: an intent on one node of a chain ("beam_upgrade", "beam_remove", "beam_select", "beam_branch", "beam_merge"
+        /// with the open chain's id as tier, "beam_rule" with the order of the junction as tier). choice = chain id,
         /// contact = (node, node count seen, tier); the host refuses stale requests (the chain changed meanwhile).
         /// </summary>
         public void RequestBeamNode(string kind, BeamLine line, int node, int tier = -1)
         {
             if (!link.Joined || !ready || line == null) return;
-            var command = Pose(kind, LineIndex(line));
+            var command = Pose(kind, line.Id);
             command.contact = new Vector3Int(node, line.NodeCount, tier);
             Send(command);
+        }
+
+        /// <summary>Guest: a planned route; the host works it out again and builds all of it or nothing.</summary>
+        public void RequestRoute(RouteOrder order)
+        {
+            if (!link.Joined || !ready || order == null) return;
+            var command = Pose("route_build");
+            command.text = JsonUtility.ToJson(order);
+            Send(command);
+        }
+
+        /// <summary>Guest: a name for a route.</summary>
+        public void RequestRouteName(BeamLine line, string name)
+        {
+            if (!link.Joined || !ready || line == null) return;
+            var command = Pose("route_name", line.Id);
+            command.text = BeamNetwork.CleanName(name);
+            Send(command);
+        }
+
+        /// <summary>Longest order of a route a guest may send (32 points of three written numbers and the fixed fields).</summary>
+        private const int MaxRouteText = 4096;
+
+        /// <summary>Host: a guest's planned route or route name.</summary>
+        private void HandleRouteIntent(CrewMember m, CrewPacket p)
+        {
+            if (p.kind == "route_name")
+            {
+                var line = miner.Beams.FindLine(p.choice);
+                if (line == null) Notice(m, "place.gridChanged");
+                else miner.Beams.TryNameRoute(line, p.text);
+                return;
+            }
+            if (string.IsNullOrEmpty(p.text) || p.text.Length > MaxRouteText) return;
+            RouteOrder order;
+            try { order = JsonUtility.FromJson<RouteOrder>(p.text); }
+            catch (ArgumentException) { return; }
+            if (order != null) miner.BuildRoute(order, m.Seat);
         }
 
         /// <summary>
@@ -1170,7 +1236,7 @@ namespace PlanetHarvest.Core
         public void RequestBeamPlacement(string kind, BeamLine line, int node, Vector3 worldTarget, float yaw, Vector3 worldNormal)
         {
             if (!link.Joined || !ready || line == null) return;
-            var command = Pose(kind, LineIndex(line));
+            var command = Pose(kind, line.Id);
             command.contact = new Vector3Int(node, line.NodeCount, miner.Beams.BuildTier);
             command.target = miner.Planet.transform.InverseTransformPoint(worldTarget);
             command.normal = miner.Planet.transform.InverseTransformDirection(worldNormal);
@@ -1179,13 +1245,13 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
-        /// Guest: a link intent of the link mode (#233). choice = chain index, contact = (node count seen, a, b), zone = c:
+        /// Guest: a link intent of the link mode (#233). choice = chain id, contact = (node count seen, a, b), zone = c:
         /// "link_feed"/"link_unfeed" a = device, b = id, c = outlet; "link_target" a = port, b = endpoint; "link_clear".
         /// </summary>
         public void RequestLink(string kind, BeamLine line, int a, int b, int c)
         {
             if (!link.Joined || !ready || line == null) return;
-            var command = Pose(kind, LineIndex(line));
+            var command = Pose(kind, line.Id);
             command.contact = new Vector3Int(line.NodeCount, a, b);
             command.zone = c;
             Send(command);
@@ -1247,6 +1313,15 @@ namespace PlanetHarvest.Core
             if (!link.Joined || !ready || config == null) return;
             var command = Pose("building_sorter", id);
             command.text = Buildings.SorterConfigText.Format(config);
+            Send(command);
+        }
+
+        /// <summary>Guest: new rules of a store ("building_config", the numbers as text, #297).</summary>
+        public void RequestBuildingConfig(int id, int[] config)
+        {
+            if (!link.Joined || !ready || config == null) return;
+            var command = Pose("building_config", id);
+            command.text = Buildings.BuildingConfigText.Format(config);
             Send(command);
         }
 
@@ -1522,8 +1597,14 @@ namespace PlanetHarvest.Core
             // Discovery unlock for the guests' backpacks too (host decides, replicas follow).
             for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
                 if (members[seat].Ready) miner.Elevator.Freight.Unlocks.Discover(members[seat].Pack);
-            var update = new CrewPacket { kind = "update", state = Capture(false) };
+            var state = Capture(false);
+            var update = new CrewPacket { kind = "update", state = state, beamStamp = state.beamStamp, beamLayout = state.logistics != null, beamContent = state.beamContent };
             AttachDrones(update, false);
+            if (now >= nextStats)
+            {
+                nextStats = now + EarthMining.LogisticsSeconds;
+                update.logisticsStats = miner.HostLogistics;
+            }
             SendToLinked(update);
             pendingCells.Clear();
         }
@@ -1703,7 +1784,13 @@ namespace PlanetHarvest.Core
                 epoch = packet.epoch;
                 LocalSeat = packet.seat;
             }
+            packet.state.beamStamp = packet.beamStamp;
+            packet.state.beamContent = packet.beamContent;
+            // JSON turns the missing network into an empty one: only a packet that says so replaces it.
+            if (!packet.beamLayout) packet.state.logistics = null;
             Apply(packet.state, full, true);
+            // Logistics statistic of the host (#301), once a second; the guest's replica measures nothing itself.
+            if (!string.IsNullOrEmpty(packet.logisticsStats)) miner.TakeHostLogistics(packet.logisticsStats);
             // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
             if (packet.droneFrame > 0 && miner.Drones)
             {
@@ -1966,8 +2053,13 @@ namespace PlanetHarvest.Core
                 HandleRobotIntent(m, p);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" ||
-                p.kind == "beam_move" || p.kind == "beam_insert")
+            if (p.kind == "route_build" || p.kind == "route_name")
+            {
+                HandleRouteIntent(m, p);
+                return;
+            }
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_select" || p.kind == "beam_route" ||
+                p.kind == "beam_move" || p.kind == "beam_insert" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 HandleBeamIntent(m, p);
                 return;
@@ -2122,7 +2214,7 @@ namespace PlanetHarvest.Core
 
         /// <summary>
         /// Host side of the guest's chain intents with the same calls as the host's own (EarthMining → BeamNetwork):
-        /// choice = chain index, contact = (node, node count the guest saw, tier). A chain that changed meanwhile is
+        /// choice = chain id, contact = (node, node count the guest saw, tier). A chain that changed meanwhile is
         /// refused ("place.gridChanged": aim again) instead of acting on the wrong node.
         /// </summary>
         private void HandleBeamIntent(CrewMember m, CrewPacket p)
@@ -2135,11 +2227,20 @@ namespace PlanetHarvest.Core
                 miner.SelectBeamLine(line, m.Seat);
                 return;
             }
-            if (p.kind == "beam_upgrade" || p.kind == "beam_remove")
+            if (p.kind == "beam_upgrade" || p.kind == "beam_remove" || p.kind == "beam_route" || p.kind == "beam_branch" || p.kind == "beam_merge" || p.kind == "beam_rule")
             {
                 float distance = Vector3.Distance(miner.Planet.transform.TransformPoint(line.NodeLocal(node)), p.eye);
                 if (distance > NodeReach) { Notice(m, "place.reach"); return; }
                 if (p.kind == "beam_upgrade") miner.UpgradeBeamNode(line, node, p.contact.z < 0 ? -1 : p.contact.z, m.Seat);
+                else if (p.kind == "beam_route") miner.ChangeRoute(line, node, (RouteAction)p.contact.z, m.Pack, m.Seat);
+                else if (p.kind == "beam_branch") miner.BranchBeam(line, node, m.Seat);
+                else if (p.kind == "beam_rule") miner.SetJunction(line, node, p.contact.z, m.Pack, m.Seat);
+                else if (p.kind == "beam_merge")
+                {
+                    var open = miner.Beams.FindLine(p.contact.z);
+                    if (open == null) Notice(m, "place.gridChanged");
+                    else miner.MergeBeam(open, line, node, m.Seat);
+                }
                 else miner.RemoveBeamNode(line, node, m.Pack, m.Seat);
                 return;
             }
@@ -2249,6 +2350,13 @@ namespace PlanetHarvest.Core
                 // check; the ledger checks them.
                 var courier = Buildings.CourierRules.Parse(p.text);
                 if (courier != null) miner.ConfigureCourier(p.choice, courier, m.Seat);
+                return;
+            }
+            if (p.kind == "building_config")
+            {
+                // Storage rules need no reach either: they can be set from the overview.
+                var rules = Buildings.BuildingConfigText.Parse(p.text);
+                if (rules != null) miner.ConfigureStorage(p.choice, rules, m.Seat);
                 return;
             }
             if (!registry.InReach(p.choice, p.eye, EarthMining.BuildReach + GuestReachSlack)) { Notice(m, "place.reach"); return; }

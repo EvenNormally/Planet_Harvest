@@ -13,11 +13,12 @@ two shutters, under the chin a welding arm for the build drones; on top a rotati
 Unity space, metres, z = flight direction, origin = body centre (as the old model). Conventions: fahrzeug_kit.py.
 The code spins Rotor0..3 about their local y (Quaternion.Euler(0, a, 0)) and looks up "Haken": both kept.
 """
+import functools
 import math
 
 from mathutils import Vector
 
-from fahrzeug_kit import (K, X, Y, Z, Hull, Pen, axis_frame, add_faces, ball, bone_frame, circle, fan, helix, limb, outline, patch,  # noqa: F401
+from fahrzeug_kit import (K, X, Y, Z, Hull, Pen, Scratch, axis_frame, add_faces, ball, bone_frame, circle, fan, helix, limb, outline, patch,  # noqa: F401
                           rounded_rect, sector, shell, smooth, trs, turned)
 
 NAME = "TowDrone"
@@ -102,23 +103,25 @@ Y_V = Vector((0, 1, 0))
 
 # ------------------------------------------------------------------ body
 def body_shell(r, body):
-    BODY.core(body, -0.590, 0.610, -0.004, "graphite_dark", 12, 18)
-    S = BODY.skin
+    BODY.core(body, -0.590, 0.610, (-0.004, -0.009, -0.016)[r.lod], "graphite_dark", 12, 18)     # few facets: keep clear of the panels
+    sink = (0.006, 0.026, 0.045)[r.lod]                     # the coarse body sags: seat the hidden rims deeper there
+    S = functools.partial(BODY.skin, sink=sink)
     # dorsal shell: two petrol panels with the status light between them, a petrol hood over the eye
     S(body, 0.105, 0.420, 36, 144, "petrol", 0.016, corner=0.05, mirror=False, res=0.080)
     S(body, -0.490, 0.035, 36, 144, "petrol", 0.016, corner=0.05, mirror=False, res=0.085)
-    S(body, 0.432, 0.585, 28, 152, "petrol", 0.016, corner=0.03, mirror=False, slant=(0.0, 0.0), res=0.060)
+    S(body, 0.432, 0.579, 28, 152, "petrol", 0.021 if r.lod == 1 else 0.016, corner=0.03, mirror=False, slant=(0.0, 0.0), res=0.060)
     # flanks: light armour in front of and behind the cooling flaps, an orange band at the waist
-    S(body, 0.185, 0.420, -26, 30, "hull", 0.014, corner=0.04, slant=(0.0, -0.05), res=0.080)
-    S(body, -0.490, -0.185, -26, 30, "hull", 0.014, corner=0.04, slant=(0.0, 0.05), res=0.080)
+    flank = (0.014, 0.022, 0.022)[r.lod]
+    S(body, 0.185, 0.420, -26, 30, "hull", flank, corner=0.04, slant=(0.0, -0.05), res=0.080)
+    S(body, -0.490, -0.185, -26, 30, "hull", flank, corner=0.04, slant=(0.0, 0.05), res=0.080)
     # tail collar like the nose: petrol cap, light sides, dark tail plate with the lights
     S(body, -0.582, -0.502, 28, 152, "petrol", 0.016, corner=0.03, mirror=False, res=0.075)
     S(body, -0.578, -0.502, -44, 22, "hull", 0.014, corner=0.03, res=0.070)
     S(body, -0.572, -0.502, -134, -46, "graphite", 0.012, corner=0.03, bevel=0.003, mirror=False, res=0.09)
     S(body, 0.432, 0.580, -44, 22, "hull", 0.014, corner=0.03, res=0.055)
     S(body, -0.470, 0.420, -34, -27.5, "safety", 0.011, corner=0.008, bevel=0.002, res=0.12, lv=1)
-    # belly: graphite plate around the winch, a dark chin under the eye
-    S(body, -0.460, 0.420, -150, -30, "graphite", 0.010, corner=0.05, bevel=0.0, mirror=False, res=0.10)
+    # belly: graphite plate around the winch (ends just short of the orange band), a dark chin under the eye
+    S(body, -0.460, 0.426, -145, -35, "graphite", (0.010, 0.016, 0.026)[r.lod], corner=0.05, bevel=0.0, mirror=False, res=0.10)
     S(body, 0.432, 0.575, -134, -46, "graphite", 0.012, corner=0.03, bevel=0.003, mirror=False, res=0.07)
     # light lines along the shoulders
     for z0, z1 in ((0.190, 0.400), (-0.440, -0.190)):
@@ -126,23 +129,23 @@ def body_shell(r, body):
         S(body, z0, z1, 32.3, 33.7, "glow_cyan", 0.0195, corner=0.005, bevel=0.0, res=0.10, lv=1)
     if r.lod == 0:
         for s in (-1, 1):
-            for z, a in ((0.390, 10), (-0.450, 10), (0.150, 60), (-0.440, 60)):
-                Pen(body, BODY.frame(z, a if s > 0 else 180 - a, 0.0155)).screw((0, 0, 0), Z, 0.0062)
+            for z, a, off in ((0.372, 10, 0.0110), (-0.440, 10, 0.0080), (0.150, 60, 0.0155), (-0.440, 60, 0.0100)):  # the drawn panel sags
+                Pen(body, BODY.frame(z, a if s > 0 else 180 - a, off)).screw((0, 0, 0), Z, 0.0062)
             # decal on the front flank
-            q = Pen(body, BODY.frame(0.360, 4 if s > 0 else 176, 0.0145))
-            q.box((0, 0, 0), (0.070, 0.028, 0.003), "safety", bevel=0.001, lv=0)
-            q.box((0.008, 0, 0.0008), (0.044, 0.006, 0.0035), "hull", bevel=0, lv=0)
+            q = Pen(body, BODY.frame(0.350, 4 if s > 0 else 176, 0.0110))
+            q.box((0, 0, 0), (0.070, 0.028, 0.006), "safety", bevel=0.001, lv=0)
+            q.box((0.008, 0, 0.0025), (0.044, 0.006, 0.0050), "hull", bevel=0, lv=0)
             # hazard stripes on the tail flank
-            q = Pen(body, BODY.frame(-0.400, -12 if s > 0 else 192, 0.0150))
-            q.hazard((0, 0, 0), (0.140, 0.026, 0.004), 5)
+            q = Pen(body, BODY.frame(-0.400, -12 if s > 0 else 192, 0.0065))
+            q.hazard((0, 0, 0), (0.140, 0.026, 0.017), 5, (0, -3, 0))          # deep and tilted: its flat foot stays in the bent panel
 
 
 def nose(r, body):
     """Socket of the scanner eye and the chin."""
     b = Pen(body)
     c = EYE
-    b.ring(c, Z, EYE_R + 0.006, EYE_R + 0.034, -0.080, 0.002, "graphite", 30, lv=2)
-    b.ring(c, Z, EYE_R + 0.024, EYE_R + 0.040, -0.040, -0.016, "safety", 30, lv=1)
+    b.ring(c, Z, EYE_R + 0.018, EYE_R + 0.034, -0.080, 0.002, "graphite", 30, lv=0)
+    b.ring(c, Z, EYE_R + 0.020, EYE_R + 0.030, -0.040, -0.016, "safety", 30, lv=1)
     b.lathe(c, Z, [(EYE_R + 0.010, -0.072), (0.06, -0.090), (0, -0.095)], "graphite_dark", 24, lv=1)
     for s in (-1, 1):
         # cheek lights beside the eye
@@ -152,7 +155,7 @@ def nose(r, body):
     # right cheek: hinge block of the welding arm; left cheek: floodlight
     b.box(ARM + Vector((0, 0.020, -0.012)), (0.100, 0.040, 0.070), "graphite", bevel=0.010, lv=1)
     for s in (-1, 1):
-        b.drum(ARM + Vector((s * 0.042, 0, 0)), X, 0.022, 0.014, "safety", 12, 0, lv=1)
+        b.drum(ARM + Vector((s * 0.046, 0, 0)), X, 0.022, 0.014, "safety", 12, 0, lv=1)
     m = ARM * Vector((-1, 1, 1))
     b.box(m + Vector((0, 0.016, 0.030)), (0.080, 0.040, 0.100), "graphite", bevel=0.010, lv=1)
     b.box(m + Vector((0, 0.000, 0.080)), (0.064, 0.030, 0.008), "glow_amber", bevel=0.002, lv=1)
@@ -161,7 +164,7 @@ def nose(r, body):
 def top(r, body):
     """Beacon pedestal, lamp socket, aerial socket, grab rail, intake."""
     b = Pen(body)
-    b.tube(BEACON + Vector((0, -0.030, 0)), BEACON + Vector((0, 0.002, 0)), 0.052, "graphite", 24, 0.058, open=1, lv=1)
+    b.tube(BEACON + Vector((0, -0.045, 0)), BEACON + Vector((0, 0.002, 0)), 0.052, "graphite", 24, 0.054, open=1, lv=1)
     b.ring(BEACON, Y, 0.040, 0.058, -0.004, 0.006, "safety", 24, lv=1)
     b.box(LAMP + Vector((0, -0.006, 0)), (0.050, 0.016, 0.070), "graphite_dark", bevel=0.006, lv=1)
     b.tube(AERIAL + Vector((0, -0.030, 0)), AERIAL + Vector((0, 0.012, 0)), 0.016, "graphite", 12, 0.013, open=1, lv=1)
@@ -188,11 +191,11 @@ def grills(r, body):
     """Dark radiator behind the cooling flaps."""
     b = Pen(body)
     for s in (-1, 1):
-        f = Pen(body, BODY.frame(0.0, 5 if s > 0 else 175, 0.002))
-        f.box((0, 0, 0.002), (0.300, 0.140, 0.010), "graphite_dark", bevel=0.004, lv=1)
+        f = Pen(body, BODY.frame(0.0, 5 if s > 0 else 175, -0.008))         # clear of the back of the closed flap
+        f.box((-0.003, 0, 0.002), (0.294, 0.140, 0.010), "graphite_dark", bevel=0.004, lv=1)
         for i in range(6):
             f.box((-0.125 + i * 0.050, 0, 0.007), (0.010, 0.112, 0.004), "glow_cyan" if i % 2 else "iron", bevel=0, lv=1)
-        b.box(Vector((s * 0.352, 0.050, GRILL_Z + 0.004)), (0.022, 0.120, 0.016), "graphite", bevel=0.004, lv=1)
+        b.box(Vector((s * 0.347, 0.050, GRILL_Z + 0.004)), (0.032, 0.120, 0.016), "graphite", bevel=0.004, lv=1)
 
 
 def winch_housing(r, body):
@@ -205,7 +208,7 @@ def winch_housing(r, body):
     # fairlead the cable runs through
     b.tube(SWIVEL + Vector((0, 0.040, 0)), SWIVEL + Vector((0, 0.010, 0)), 0.030, "graphite_dark", 16, 0.022, open=1, lv=1)
     b.ring(SWIVEL + Vector((0, 0.010, 0)), (0, -1, 0), 0.012, 0.024, 0, 0.006, "chrome", 16, lv=0)
-    b.hazard((0, -0.2155, 0.090), (0.140, 0.030, 0.004), 5, (90, 0, 0))
+    b.hazard((0, -0.2075, 0.075), (0.140, 0.030, 0.020), 5, (90, 0, 0))              # deep: its back sits in the front edge of the housing
 
 
 def claw_frame(r, body):
@@ -221,12 +224,12 @@ def claw_frame(r, body):
         # two cheeks either side of the finger drum, a strut up to the belly
         for s in (-1, 1):
             b.box(p + t * s * 0.052 + Vector((0, 0.020, 0)) - e * 0.010, (0.016, 0.070, 0.016), "graphite", bevel=0.0, lv=1)
-        b.tube(p - e * 0.080 + Vector((0, 0.030, 0)), p - e * 0.150 + Vector((0, 0.090, 0)), 0.016, "graphite_dark", 8, chamfer=0, lv=1)
+        b.tube(p - e * 0.030 + Vector((0, 0.020, 0)), p - e * 0.180 + Vector((0, 0.115, 0)), 0.016, "graphite_dark", 8, chamfer=0, open=3 if r.lod else 2, lv=1)
     # posts from the ring corners into the belly
     for sx in (-1, 1):
         for sz in (-1, 1):
-            q = Vector((sx * 0.2864, CLAW_Y + 0.020, sz * 0.2864))
-            b.tube(q, Vector((sx * 0.20, -0.110, sz * 0.20)), 0.015, "graphite_dark", 8, chamfer=0, lv=1)
+            q = Vector((sx * 0.2814, CLAW_Y + 0.020, sz * 0.2814))
+            b.tube(q, Vector((sx * 0.20, -0.110, sz * 0.20)), 0.015, "graphite_dark", 8, chamfer=0, open=3 if r.lod else 2, lv=1)
 
 
 # ------------------------------------------------------------------ arms and yokes
@@ -238,12 +241,12 @@ def arm(r, body, i):
     u = Vector((s.x - c.x, 0, s.z - c.z)).normalized()
     j = c + u * (YOKE_R - 0.006)
     mid = s.lerp(j, 0.5) + Vector((0, 0.018, 0))
-    limb(body, [(s.x, s.y, s.z, 0.100, 0.080), (mid.x, mid.y, mid.z, 0.076, 0.062), (j.x, j.y, j.z, 0.064, 0.046)], "hull", 2, 1, 0.4)
+    limb(body, [(s.x, s.y, s.z, 0.100, 0.080), (mid.x, mid.y, mid.z, 0.076, 0.062), (j.x, j.y, j.z, 0.064, 0.046 if r.lod < 2 else 0.040)], "hull", 2, 1, 0.4)
     limb(body, [tuple(s.lerp(j, 0.18) + Vector((0, 0.046, 0))) + (0.030, 0.012), tuple(mid + Vector((0, 0.032, 0))) + (0.026, 0.012),
-                tuple(s.lerp(j, 0.86) + Vector((0, 0.026, 0))) + (0.022, 0.012)], "safety", 3, 1, lv=1)
+                tuple(s.lerp(j, 0.86) + Vector((0, 0.031, 0))) + (0.022, 0.012)], "safety", 3, 1, lv=1)
     # shoulder drum where the arm meets the body
-    b.drum(s - u * 0.010, -u, 0.056, 0.050, "safety", 12, 0)
-    b.tube(s - u * 0.035, s - u * 0.042, 0.036, "graphite", 12, chamfer=0, open=1, lv=1)
+    b.drum(s - u * 0.004, -u, 0.060 if r.lod else 0.056, 0.050, "safety", 16 if r.lod else 12, 0)
+    b.tube(s - u * 0.027, s - u * 0.042, 0.036, "graphite", 12, chamfer=0, open=1, lv=1)
     # power line along the arm
     # yoke ring around the duct, orange cap stripe
     shell(body, c, Y, [(YOKE_R - 0.013, -0.022, "graphite"), (YOKE_R + 0.011, -0.022, "graphite"), (YOKE_R + 0.013, 0.008, "safety"),
@@ -263,7 +266,7 @@ def arm(r, body, i):
     f = Pen(body, bone_frame(h, d, Y, a))
     for e in (-1, 1):
         f.box((-0.010, 0.030, e * 0.046), (0.070, 0.090, 0.014), "graphite", bevel=0.0, lv=1)
-    f.box((-0.020, 0.076, 0), (0.080, 0.030, 0.106), "graphite_dark", bevel=0.006, lv=1)
+    f.box((-0.020, 0.076, 0), (0.080, 0.030, 0.112), "graphite_dark", bevel=0.006, lv=1)
 
 
 # ------------------------------------------------------------------ ducts and rotors
@@ -287,17 +290,21 @@ def duct(r, g, i):
     for e in (-1, 1):
         b.tube(c + Vector((e * 0.292, 0, 0)), c + Vector((e * 0.3085, 0, 0)), 0.018, "chrome", 10, chamfer=0, open=1, lv=1)
         b.box(c + Vector((e * 0.298, 0, 0)), (0.016, 0.070, 0.080), "graphite", bevel=0.0, lv=1)
+    if r.lod == 2:                                       # far away one plain pin still holds the duct in its yoke
+        e = -side(i)[0]
+        b.tube(c + Vector((e * 0.275, 0, 0)), c + Vector((e * 0.325, 0, 0)), 0.018, "chrome", 10, open=3, lv=2)
     # stator spokes and motor below the rotor
     for k in range(3):
         a = math.radians(30 + 120 * k + (0 if sx > 0 else 60))
         d = Vector((math.sin(a), 0, math.cos(a)))
         limb(g, [tuple(c + d * 0.045 + Vector((0, -0.040, 0))) + (0.026, 0.020), tuple(c + d * 0.150 + Vector((0, -0.044, 0))) + (0.018, 0.016),
                  tuple(c + d * 0.250 + Vector((0, -0.042, 0))) + (0.026, 0.020)], "graphite", 1, 1, lv=1)
-    b.lathe(c, Y, [(0, -0.096), (0.024, -0.096), (0.044, -0.082), (0.058, -0.056), (0.058, -0.018), (0, -0.018)], "hull_dark", 16, lv=2)
+    b.lathe(c, Y, [(0, -0.096)] + ([(0.024, -0.096)] if r.lod < 2 else []) + [(0.044, -0.082), (0.058, -0.056), (0.058, -0.018), (0, -0.018)], "hull_dark", 16, lv=2)
     b.lathe(c, Y, [(0, -0.0975), (0.017, -0.0975), (0.021, -0.0945)], "glow_cyan", 12, lv=0)
     # glowing lenses under the duct
+    up = (0.0090, 0.0050) if r.lod == 0 else (0, 0)          # seated in the duct; the few facets of level 1 stay below it
     for k in range(4 if r.lod < 2 else 0):
-        sector(g, c, Y, [(0.2560, -0.0700), (0.2580, -0.0790), (0.2820, -0.0790), (0.2840, -0.0730)], k * 90 + 20, k * 90 + 70, "glow_cyan", 2, lv=1)
+        sector(g, c, Y, [(0.2560, -0.0700 + up[0]), (0.2580, -0.0790), (0.2820, -0.0790), (0.2840, -0.0730 + up[1])], k * 90 + 20, k * 90 + 70, "glow_cyan", 2, lv=1)
 
 
 def rotor(r, g, i):
@@ -305,9 +312,10 @@ def rotor(r, g, i):
     turn = 1 if i % 2 == 0 else -1                      # every second rotor runs the other way (MoveSpec mirror)
     b = Pen(g)
     fan(g, c + Vector((0, 0.008, 0)), Y, 0.046, 0.236, 5, (0.080, 0.100), (38 * turn, 16 * turn), "chrome", "safety", sweep=-14 * turn, thick=0.11, fine=False)
-    b.lathe(c, Y, [(0.054, -0.012), (0.058, 0.004), (0.058, 0.014), (0.046, 0.040), (0.026, 0.053), (0, 0.057)], "petrol", 14, lv=2)
+    under = [(0, -0.012), (0.054, -0.012)] if r.lod == 0 else [(0.052, -0.022)]    # closed below; far away the rim ends in the motor
+    b.lathe(c, Y, under + [(0.058, 0.004), (0.058, 0.014), (0.046, 0.040), (0.026, 0.053), (0, 0.057)], "petrol", 14, lv=2)
     b.band(c, Y, 0.0575, 0.0605, 0.004, 0.012, "safety", 12, lv=0)
-    b.box(c + Vector((0.026, 0.047, 0)), (0.020, 0.010, 0.012), "safety", (0, 0, -22), 0, lv=0)    # mark: the turning can be seen
+    b.box(c + Vector((0.034, 0.0455, 0)), (0.020, 0.010, 0.012), "safety", (0, 0, -33), 0, lv=0)    # mark: the turning can be seen
 
 
 # ------------------------------------------------------------------ landing gear
@@ -315,13 +323,13 @@ def leg(r, g, i):
     """Outer leg, folded under the arm: hinge drum at the hip, orange stripe, collar at the end."""
     h, d, a = hip(i), leg_dir(i), leg_axis(i)
     b = Pen(g)
-    b.drum(h, a, 0.040, 0.074, "safety", 14, 0)
+    b.drum(h, a, 0.040, 0.074, "safety", 16 if r.lod else 14, 0)
     for e in (-1, 1):
-        b.tube(h + a * e * 0.036, h + a * e * 0.044, 0.028, "graphite", 12, chamfer=0, open=1, lv=1)
+        b.tube(h + a * e * 0.036, h + a * e * 0.044, 0.032 if r.lod else 0.028, "graphite", 12, chamfer=0, open=1, lv=1)
     p = lambda s, y=0.0: h + d * s + Vector((0, y, 0))
     limb(g, [tuple(p(0.020)) + (0.058, 0.064), tuple(p(0.200, -0.004)) + (0.060, 0.058), tuple(p(0.420, -0.002)) + (0.052, 0.052),
-             tuple(p(LEG_LEN - 0.060)) + (0.046, 0.048)], "hull", 2, 1, 0.4)
-    limb(g, [tuple(p(0.100, 0.031)) + (0.020, 0.008), tuple(p(0.300, 0.026)) + (0.018, 0.008), tuple(p(0.470, 0.022)) + (0.016, 0.008)], "safety", 2, 1, lv=1)
+             tuple(p(LEG_LEN - 0.060)) + (0.046, 0.048)], "hull", 2, 1, 0.34)
+    limb(g, [tuple(p(0.100, 0.031)) + (0.020, 0.008), tuple(p(0.300, 0.027)) + (0.018, 0.008), tuple(p(0.470, 0.0245)) + (0.016, 0.008)], "safety", 2, 1, lv=1)
     b.tube(p(LEG_LEN - 0.075), p(LEG_LEN - 0.035), 0.033, "graphite", 12, chamfer=0, lv=1)
     # damper alongside the leg
     b.tube(p(0.070, -0.030), p(0.300, -0.030), 0.011, "graphite_dark", 8, chamfer=0, lv=0)
@@ -330,20 +338,21 @@ def leg(r, g, i):
 def telescope(r, g, i):
     h, d = hip(i), leg_dir(i)
     b = Pen(g)
-    b.tube(h + d * (LEG_LEN - LEG_EXT - 0.020), h + d * (LEG_LEN - 0.010), 0.021, "chrome", 12, chamfer=0, lv=1)
+    b.tube(h + d * (LEG_LEN - LEG_EXT - 0.020), h + d * (LEG_LEN + (-0.010 if r.lod < 2 else 0.012)), 0.019, "chrome", 12, chamfer=0, open=1, lv=2)
     # fork of the foot joint
     for e in (-1, 1):
-        b.box(foot(i) + leg_axis(i) * e * 0.024 - d * 0.006, (0.012, 0.040, 0.034), "graphite", (0, math.degrees(math.atan2(d.x, d.z)), 0), 0.0, lv=1)
+        b.box(foot(i) + leg_axis(i) * e * 0.024 - d * 0.001, (0.012, 0.040, 0.034), "graphite", (0, math.degrees(math.atan2(d.x, d.z)), 0), 0.0, lv=1)
 
 
 def footpad(r, g, i):
     """Round foot that stays level: the game turns it back by the leg angle."""
     f = foot(i)
     b = Pen(g)
-    b.tube(f + leg_axis(i) * -0.018, f + leg_axis(i) * 0.018, 0.016, "iron", 8, chamfer=0, lv=1)
-    b.tube(f + Vector((0, -0.004, 0)), f + Vector((0, -0.040, 0)), 0.018, "graphite", 10, 0.030, chamfer=0, open=1, lv=1)
-    b.lathe(f + Vector((0, -0.040, 0)), (0, -1, 0), [(0.040, -0.002), (0.064, 0.008), (0.068, 0.016), (0.066, 0.022), (0, 0.022)], "safety", 12, lv=2)
-    b.lathe(f + Vector((0, -0.062, 0)), (0, -1, 0), [(0, -0.004), (0.060, -0.004), (0.064, 0.002)], "rubber", 12, lv=1)
+    b.tube(f + leg_axis(i) * -0.021, f + leg_axis(i) * 0.021, 0.016, "iron", 8, chamfer=0, open=3, lv=1)
+    b.tube(f + Vector((0, -0.004 if r.lod < 2 else 0, 0)), f + Vector((0, -0.040, 0)), 0.018 if r.lod < 2 else 0.012, "graphite", 10, 0.030, chamfer=0, open=2 if r.lod < 2 else 3, lv=2)
+    b.lathe(f + Vector((0, -0.040, 0)), (0, -1, 0), [(0.024, -0.0087), (0.064, 0.008), (0.068, 0.016), (0.066, 0.022), (0, 0.022)] if r.lod < 2
+            else [(0, -0.0087), (0.066, 0.010), (0.066, 0.022), (0, 0.022)], "safety", 12, lv=2)
+    b.lathe(f + Vector((0, -0.062, 0)), (0, -1, 0), [(0.060, -0.004), (0.064, 0.002), (0.056, 0.002), (0.056, -0.002)], "rubber", 12, lv=0)
 
 
 # ------------------------------------------------------------------ claw, winch, hook
@@ -356,14 +365,14 @@ def finger(r, g, k):
     pts = [(CLAW_R + 0.010, CLAW_Y - 0.030, 0.050, 0.090), (0.500, -0.330, 0.054, 0.110), (0.528, -0.500, 0.050, 0.112),
            (0.512, -0.690, 0.046, 0.100), (0.472, -0.810, 0.042, 0.086), (0.405, -0.866, 0.034, 0.060)]
     limb(g, [tuple(q(rr, y)) + (w, h) for rr, y, w, h in pts[:4]], "hull", 2, 1, 0.4, up=t)
-    limb(g, [tuple(q(rr, y)) + (w, h) for rr, y, w, h in pts[3:]], "graphite", 2, 1, 0.4, up=t)
-    b.box(q(0.516, -0.640), (0.10 if abs(e.x) < 0.5 else 0.054, 0.030, 0.054 if abs(e.x) < 0.5 else 0.10), "safety", (0, 0, 0), 0.0, lv=1)
+    claw = [(0.5180, -0.668, 0.036, 0.090)] + pts[4:]           # the dark tip starts inside the grey limb, a little slimmer
+    limb(g, [tuple(q(rr, y)) + (w, h) for rr, y, w, h in claw], "graphite", 2, 1, 0.4, up=t)
+    b.box(q(0.516, -0.640), (0.108 if abs(e.x) < 0.5 else 0.056, 0.030, 0.056 if abs(e.x) < 0.5 else 0.108), "safety", (0, 0, 0), 0.0, lv=1)
     # orange spine on the outside, rubber pads on the inside
-    limb(g, [tuple(q(rr + 0.026, y)) + (0.012, 0.030) for rr, y in ((0.505, -0.340), (0.535, -0.500), (0.520, -0.680))], "safety", 2, 1, up=t, lv=1)
-    for y0, y1, rr in ((-0.520, -0.600, 0.505), (-0.640, -0.720, 0.488)):
-        ym = (y0 + y1) / 2
-        c = q(rr - 0.026, ym)
-        b.box(c, (0.080 if abs(e.x) < 0.5 else 0.016, 0.070, 0.016 if abs(e.x) < 0.5 else 0.080), "rubber", bevel=0.0, lv=1)
+    limb(g, [tuple(q(rr, y)) + (0.012, 0.030) for rr, y in ((0.531, -0.340), (0.558, -0.500), (0.541, -0.680))], "safety", 2, 1, up=t, lv=1)
+    for ym, r0, r1 in ((-0.560, 0.471, 0.506), (-0.680, 0.454, 0.496)):         # inner face, seat inside the limb
+        c, w = q((r0 + r1) / 2, ym), r1 - r0
+        b.box(c, (0.080 if abs(e.x) < 0.5 else w, 0.070, w if abs(e.x) < 0.5 else 0.080), "rubber", bevel=0.0, lv=1)
     b.tube(p + t * 0.040, p + t * 0.047, 0.022, "graphite", 10, chamfer=0, open=1, lv=1)
     b.tube(p - t * 0.040, p - t * 0.047, 0.022, "graphite", 10, chamfer=0, open=1, lv=1)
 
@@ -384,19 +393,20 @@ def swivel(r, g):
     b = Pen(g)
     c = SWIVEL
     ball(g, c + Vector((0, -0.010, 0)), 0.022, "chrome", 10, lv=1)
-    b.tube(c + Vector((0, -0.020, 0)), c + Vector((0, -0.050, 0)), 0.016, "safety", 14, lv=1)
-    b.tube(c + Vector((0, -0.050, 0)), c + Vector((0, -0.060, 0)), 0.020, "graphite", 14, lv=1)
+    b.tube(c + Vector((0, -0.014, 0)), c + Vector((0, -0.034, 0)), 0.0185, "safety", 14, lv=1)
+    b.tube(c + Vector((0, -0.030, 0)), c + Vector((0, -0.038, 0)), 0.024, "graphite", 14, lv=1)
 
 
 def cable(r, g):
-    Pen(g).tube(SWIVEL + Vector((0, -0.058, 0)), HOOK + Vector((0, 0.020, 0)), 0.0065, "hose", 8, chamfer=0, lv=2)
+    top, end = (-0.034, 0.018) if r.lod < 2 else (0.055, -0.015)   # far away without swivel and eye: from the winch into the block
+    Pen(g).tube(SWIVEL + Vector((0, top, 0)), HOOK + Vector((0, end, 0)), 0.0065, "hose", 8, chamfer=0, open=3, lv=2)
 
 
 def hook(r, g):
     b = Pen(g)
     c = HOOK
     # eye, swivel block with hazard stripes, the hook itself and its latch
-    b.ring(c + Vector((0, 0.012, 0)), X, 0.012, 0.022, -0.007, 0.007, "graphite", 10, chamfer=0, lv=1)
+    b.ring(c + Vector((0, 0.004, 0)), X, 0.009, 0.0175, -0.0095, 0.0095, "graphite", 10, chamfer=0, lv=1)
     b.box(c + Vector((0, -0.040, 0)), (0.060, 0.060, 0.050), "safety", bevel=0.010, lv=2)
     for s in (-1, 1):
         b.hazard(c + Vector((0, -0.040, s * 0.0262)), (0.050, 0.040, 0.004), 3, (0, 0 if s > 0 else 180, 0))
@@ -406,7 +416,7 @@ def hook(r, g):
         n = 12 if r.lod == 0 else 6 if r.lod == 1 else 3
         a = math.radians(180 + 215 * k / n)
         arc.append((0.040 * math.cos(a) + 0.040, -0.140 + 0.048 * math.sin(a), 0))
-    path = [tuple(c + Vector((0, -0.088, 0)))] + [tuple(c + Vector(p)) for p in arc]
+    path = [tuple(c + Vector((0, -0.088 if r.lod < 2 else -0.060, 0)))] + [tuple(c + Vector(p)) for p in arc]
     g.add(K.geo_sweep(path, rounded_rect(0.022, 0.028, 0.008, 1)), None, "safety", keep=True)
     b.box(c + Vector((0.068, -0.110, 0)), (0.008, 0.050, 0.016), "chrome", (0, 0, -24), 0.002, lv=0)
 
@@ -415,32 +425,38 @@ def hook(r, g):
 def eye(r, g):
     b = Pen(g)
     c = EYE
-    ball(g, c, EYE_R, "graphite", 22, lv=2)
-    b.lathe(c, Z, [(EYE_R * 0.72, EYE_R * 0.68), (EYE_R * 0.80, EYE_R * 0.66), (EYE_R * 0.80, EYE_R * 0.76), (EYE_R * 0.70, EYE_R * 0.80)], "chrome", 32, lv=1)
-    b.lathe(c, Z, [(EYE_R * 0.70, EYE_R * 0.76), (EYE_R * 0.56, EYE_R * 0.86), (EYE_R * 0.32, EYE_R * 0.93), (0, EYE_R * 0.95)], "glow_cyan", 32, lv=2)
-    b.lathe(c, Z, [(EYE_R * 0.26, EYE_R * 0.95), (EYE_R * 0.16, EYE_R * 0.985), (0, EYE_R * 0.99)], "dial", 16, lv=1)
+    # ball without the caps nobody sees: the lens closes it in front, the nose hides it behind
+    rings = ((131, 109.5, 88, 66.5, 45), (131, 102, 74, 45), (131, 70, 45))[r.lod]
+    b.lathe(c, Z, [(EYE_R * math.sin(math.radians(a)), EYE_R * math.cos(math.radians(a))) for a in rings], "graphite", 22 if r.lod < 2 else 32, lv=2)
+    # bezel, lens and pupil stay inside a radius of 0.109, so the shutters pass over them
+    b.lathe(c, Z, [(0.080, 0.050), (0.080, 0.0735), (0.070, 0.0785), (0.0705, 0.0710)], "chrome", 32, lv=1)
+    # far away: a full bright disc with a small pupil
+    b.lathe(c, Z, [(0.0715, 0.0740), (0.056, 0.0850), (0.034, 0.0922)] if r.lod < 2 else [(0.0740, 0.0600), (0.0728, 0.0735), (0.050, 0.0880), (0.011, 0.0940)], "glow_cyan", 32, lv=2)
+    b.lathe(c, Z, [(0.0410, 0.0885), (0.0385, 0.0945), (0.022, 0.0985)] if r.lod < 2 else [(0.0155, 0.0910), (0.0148, 0.0965), (0, 0.0985)], "graphite", 22, lv=2)
+    b.lathe(c, Z, [(0.0255, 0.0962), (0.0235, 0.1000), (0, 0.1015)], "dial", 16, lv=1)
     # side ears with small aerials
     for s in (-1, 1):
-        b.tube(c + Vector((s * EYE_R * 0.92, 0, 0)), c + Vector((s * (EYE_R + 0.016), 0, 0)), 0.026, "safety", 16, lv=1)
+        b.tube(c + Vector((s * EYE_R * 0.86, 0, 0)), c + Vector((s * (EYE_R + 0.016), 0, 0)), 0.026, "safety", 16, open=1, lv=1)
 
 
 def shutter(r, g, up):
     """Upper (up = 1) or lower (-1) shutter of the eye: slice of a ball shell turning about x through the eye."""
     c = EYE
-    ro, ri = EYE_R + 0.010, EYE_R + 0.004
-    lo, hi = (40.0, 150.0) if up > 0 else (-40.0, -150.0)
+    ro, ri = EYE_R + (0.0150, 0.0154, 0.0150)[r.lod], EYE_R + (0.0125, 0.0137, 0.0125)[r.lod]            # the middle of the facets still clears bezel and lens
+    lo, hi = (46.0, 150.0) if up > 0 else (-46.0, -150.0)     # open, both edges stand outside the bezel
 
     def fn(u, v):
         th, ph = math.radians(18 + 144 * u), math.radians(lo + (hi - lo) * v)
         n = Vector((math.cos(th), math.sin(th) * math.sin(ph), math.sin(th) * math.cos(ph)))
         return c + n * (ro + ri) / 2, n
-    patch(g, fn, 7, 3, ro - ri, "petrol" if up > 0 else "graphite")
+    nu, nv = ((9, 5), (14, 8), (7, 4))[r.lod]                # the kit halves them on level 1
+    patch(g, fn, nu, nv, ro - ri, "petrol" if up > 0 else "graphite")
     if up > 0:
         def edge(u, v):
-            th, ph = math.radians(18 + 144 * u), math.radians(lo - 4 + 4 * v)
+            th, ph = math.radians(16.5 + 147 * u), math.radians(lo - 3.5 + 4 * v)
             n = Vector((math.cos(th), math.sin(th) * math.sin(ph), math.sin(th) * math.cos(ph)))
-            return c + n * (ro + ri) / 2 + n * 0.002, n
-        patch(g, edge, 8, 1, 0.010, "safety", lv=1)
+            return c + n * (ro + ri) / 2 + n * 0.0015, n
+        patch(g, edge, nu, 1, 0.009, "safety", lv=1)
 
 
 def welder(r, g):
@@ -448,13 +464,13 @@ def welder(r, g):
     b = Pen(g)
     p = ARM
     x = p.x
-    b.tube(p - Vector((0.032, 0, 0)), p + Vector((0.032, 0, 0)), 0.019, "iron", 12, lv=1)
+    b.tube(p - Vector((0.032, 0, 0)), p + Vector((0.032, 0, 0)), 0.019, "iron", 10, lv=1)
     limb(g, [(x, p.y, p.z + 0.010, 0.046, 0.044), (x, p.y - 0.006, p.z + 0.110, 0.042, 0.038), (x, p.y - 0.008, p.z + 0.190, 0.036, 0.032)], "hull", 2, 1, 0.4)
     b.box((x, p.y + 0.021, p.z + 0.100), (0.014, 0.006, 0.120), "safety", bevel=0.0, lv=0)
     b.tube((x, p.y - 0.008, p.z + 0.185), (x, p.y - 0.008, p.z + 0.250), 0.024, "graphite", 14, 0.016, lv=1)
-    b.band((x, p.y - 0.008, 0), Z, 0.023, 0.028, p.z + 0.200, p.z + 0.214, "safety", 14, lv=1)
-    b.tube((x, p.y - 0.008, p.z + 0.250), (x, p.y - 0.008, p.z + 0.268), 0.011, "chrome", 10, open=1, lv=0)
-    b.hose([(x + 0.024, p.y + 0.010, p.z + 0.010), (x + 0.026, p.y + 0.006, p.z + 0.120), (x + 0.018, p.y - 0.002, p.z + 0.200)], 0.0055, n=5, lv=0)
+    b.band((x, p.y - 0.008, 0), Z, 0.020, 0.028, p.z + 0.200, p.z + 0.214, "safety", 14, lv=1)
+    b.tube((x, p.y - 0.008, p.z + 0.244), (x, p.y - 0.008, p.z + 0.268), 0.011, "chrome", 10, open=1, lv=0)
+    b.hose([(x + 0.024, p.y + 0.010, p.z + 0.010), (x + 0.026, p.y + 0.006, p.z + 0.120), (x + 0.021, p.y - 0.002, p.z + 0.203)], 0.0055, n=5, lv=0)
 
 
 TORCH = Vector((ARM.x, ARM.y - 0.008, ARM.z + 0.250))
@@ -469,15 +485,16 @@ def beacon(r, g):
     """Rotating warning light: dark drum with two lenses on opposite sides."""
     b = Pen(g)
     c = BEACON
-    b.tube(c + Vector((0, 0.002, 0)), c + Vector((0, 0.058, 0)), 0.036, "graphite_dark", 20, lv=2)
+    b.tube(c + Vector((0, -0.006 if r.lod < 2 else -0.045, 0)), c + Vector((0, 0.060, 0)), 0.036, "graphite_dark", 20, open=3 if r.lod < 2 else 1, lv=2)
     for e in (-1, 1):
         sector(g, c, Y, [(0.0350, 0.010), (0.0400, 0.012), (0.0400, 0.050), (0.0350, 0.052)], 90 * e - 34, 90 * e + 34, "glow_amber", 4, lv=2)
-    b.lathe(c + Vector((0, 0.058, 0)), Y, [(0.040, 0), (0.040, 0.006), (0.030, 0.014), (0, 0.018)], "safety", 20, lv=1)
+    b.lathe(c + Vector((0, 0.058, 0)), Y, [(0.033, -0.003), (0.040, 0), (0.040, 0.006), (0.030, 0.014), (0, 0.018)], "safety", 20, lv=1)
 
 
 def lamp(r, g):
     b = Pen(g)
-    b.box(LAMP + Vector((0, 0.002, 0)), (0.034, 0.010, 0.054), "glow_mint", bevel=0.004, lv=2)
+    low = 0 if r.lod < 2 else 0.040                       # far away without its socket: down into the body
+    b.box(LAMP + Vector((0, 0.002 - low / 2, 0)), (0.034, 0.010 + low, 0.054), "glow_mint", bevel=0.004, lv=2)
 
 
 def aerial(r, g):
@@ -487,18 +504,50 @@ def aerial(r, g):
     q.tube(AERIAL + Vector((0, 0.292, 0)), AERIAL + Vector((0, 0.316, 0)), 0.0070, "safety", 10, lv=1)
 
 
+def close_back(bm):
+    """Closes the open back of a skin with strips across the section (rows of rim points at the same height)."""
+    rim = sorted({v for e in bm.edges if len(e.link_faces) == 1 for v in e.verts}, key=lambda v: v.co.z)
+    rows = [[rim[0]]]
+    for v in rim[1:]:
+        if v.co.z - rows[-1][-1].co.z > 0.0012:
+            rows.append([])
+        rows[-1].append(v)
+    rows = [sorted(row, key=lambda v: v.co.y) for row in rows]
+    slot = next(iter(bm.faces)).material_index
+    new = []
+    for a, b in zip(rows, rows[1:]):
+        if len(a) == len(b) == 2:
+            new.append((a[0], a[1], b[1], b[0]))
+            continue
+        i = j = 0
+        while i < len(a) - 1 or j < len(b) - 1:
+            if j == len(b) - 1 or i < len(a) - 1 and i / (len(a) - 1) <= j / (len(b) - 1):
+                new.append((a[i], a[i + 1], b[j]))
+                i += 1
+            else:
+                new.append((a[i], b[j + 1], b[j]))
+                j += 1
+    for points in new:
+        face = bm.faces.new(points)
+        face.material_index, face.smooth = slot, True
+    K.bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+
 def flap(r, g, s):
     """Cooling flap on the flank: louvred panel, hinged at its front edge (vertical axis)."""
     a0, a1 = (-16, 22) if s > 0 else (158, 196)
-    BODY_FLAP.skin(g, -0.140, GRILL_Z, a0, a1, "hull", 0.010, 0.004, 0.022, 0.004, mirror=False, res=0.07, lv=2)
+    with Scratch(g) as bm:                                  # panel with a back: an open flap shows its inside
+        bm.faces.layers.int.new("src")
+        BODY_FLAP.skin(g, -0.140, GRILL_Z, a0, a1, "hull", 0.010, (0.0, 0.0, 0.024)[r.lod], 0.022, 0.004, mirror=False, res=0.07, lv=2)
+        close_back(bm)
     if r.lod < 2:
         for k in range(4):
             z = -0.100 + k * 0.060
             f = Pen(g, BODY_FLAP.frame(z, 3 if s > 0 else 177, 0.012))
             f.box((0, 0, 0.002), (0.034, 0.120, 0.006), "petrol", (0, 0, 0), 0.0, lv=1)
-            f.box((0.012, 0, 0.004), (0.010, 0.108, 0.006), "graphite_dark", bevel=0, lv=0)
+            f.box((0.010, 0, 0.004), (0.010, 0.108, 0.006), "graphite_dark", bevel=0, lv=0)
     b = Pen(g)
-    b.tube((s * 0.352, -0.010, GRILL_Z - 0.004), (s * 0.352, 0.110, GRILL_Z - 0.004), 0.007, "graphite", 8, lv=0)
+    b.tube((s * 0.3440, -0.006, GRILL_Z - 0.002), (s * 0.3440, 0.106, GRILL_Z - 0.002), 0.004, "graphite", 8, lv=0)
 
 
 # flap surface: the body hull lifted a little, so the flap lies over the grill
@@ -636,6 +685,15 @@ CLEAR = [(pose, part, others) for pose in ("flug", "grenzen") for part, others i
     [("beladen", "Haken", ("Rumpf", "Greifer0", "Greifer1", "Greifer2", "Greifer3")), ("beladen", "Pendel", ("Rumpf",))] + \
     [("angedockt", f"Greifer{k}", ("Rumpf", "Haken", "Werkarm")) for k in range(4)] + \
     [("arbeit", "Werkarm", ("Greifer0", "Rumpf")), ("arbeit", "Haken", ("Greifer0", "Greifer1"))]
+
+# Exceptions of the geometry audit (fahrzeug_audit.py): parts that slide into each other because that is how they work
+AUDIT_ALLOW = (
+    ("motion", "Blende1", "Rumpf", None, 0, "the lower shutter rests folded into the nose and slides out of it while it closes"),
+    ("motion", "Seil", "Haken", None, 0, "cable length and hook travel are driven together; alone the cable runs past its hook"),
+    ("motion", "Haken", "Seil", None, 0, "the same pair from the other side: the hook moves, the cable shortens with it"),
+    ("motion", "Seil", "Pendel", None, 0, "the upper end of the shortened cable is reeled into the hollow swivel"),
+    ("motion", "Haken", "Pendel", None, 0, "fully reeled in, the eye of the hook docks inside the sleeve of the swivel"),
+)
 
 # Preview only: the origin is the body centre, so every picture lifts the body over the studio floor (a uniform slide of
 # "Rumpf" does not change the CLEAR counts). Cargo box and landing pad: scratch preview script, not part of the model.

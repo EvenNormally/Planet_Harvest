@@ -70,7 +70,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v26), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v29), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil

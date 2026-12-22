@@ -74,7 +74,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Dig(new ExcavationShape(Local(4, 0, 2), Local(4, -2, 2), 2));
             Miner.Crew.Host(ProbePort);
             if (!Miner.Crew.Hosting) { Notes.Add("Port " + ProbePort + " ist belegt"); yield break; }
-            probe = new GuestProbe(Kit.Planet, ProbeId);
+            probe = new GuestProbe(Kit.Planet, ProbeId, Kit.Miner.Beams.Settings);
             probe.Join(ProbePort);
             for (var wait = Wait(() => probe.Ready, 15); wait.MoveNext();) yield return null;
             steps.Add(("joined", probe.Ready && Count(1)));
@@ -125,7 +125,7 @@ namespace PlanetHarvest.TestWorld.Stations
             End();
             for (var wait = Wait(() => Count(0), 10); wait.MoveNext();) yield return null;
             steps.Add(("guestLeft", Count(0)));
-            probe = new GuestProbe(Kit.Planet, ProbeId);
+            probe = new GuestProbe(Kit.Planet, ProbeId, Kit.Miner.Beams.Settings);
             probe.Join(ProbePort);
             for (var wait = Wait(() => probe.Ready, 15); wait.MoveNext();) yield return null;
             pack = Miner.Crew.PackOnPlanet(seat, out _);

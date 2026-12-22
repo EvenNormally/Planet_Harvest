@@ -13,6 +13,8 @@ namespace PlanetHarvest.Logistics
     public sealed class BeamCargoRenderer
     {
         public const int Batch = 256, MaxPieces = 6;
+        /// <summary>Different turns the pieces of one frame share (a rotation per piece cost more than all the rest).</summary>
+        public const int Turns = 32;
 
         private sealed class Kind
         {
@@ -21,6 +23,9 @@ namespace PlanetHarvest.Logistics
             public Matrix4x4 Local;
             public readonly Matrix4x4[] At = new Matrix4x4[Batch];
             public int Count;
+            /// <summary>Model in every turn of this frame.</summary>
+            public readonly Matrix4x4[] Turned = new Matrix4x4[Turns];
+            public int TurnedFrame = -1;
         }
 
         private readonly Kind[] kinds = new Kind[HarvestInventory.MaterialSlots];
@@ -28,6 +33,8 @@ namespace PlanetHarvest.Logistics
         private readonly Material finish, glow;
         private Bounds world;
         private int drawing;
+        private readonly Quaternion[] turns = new Quaternion[Turns];
+        private int turnsFrame = -1;
 
         /// <summary>Pieces drawn in the last frame (tests, measurements).</summary>
         public int Shown { get; private set; }
@@ -56,14 +63,34 @@ namespace PlanetHarvest.Logistics
             return pieces;
         }
 
-        public void Add(MaterialId material, Vector3 position, Quaternion rotation, float scale)
+        /// <summary>Adds a piece in one of the shared turns (any number; it wraps around).</summary>
+        public void Add(MaterialId material, Vector3 position, int turn, float scale)
         {
             int index = (int)material;
             if (index <= 0 || index >= kinds.Length || scale <= .01f) return;
             var kind = kinds[index] ?? (kinds[index] = Make(material));
+            if (kind.TurnedFrame != Time.frameCount) Turn(kind);
             if (kind.Count == Batch) Draw(kind);
-            kind.At[kind.Count++] = Matrix4x4.TRS(position, rotation, new Vector3(scale, scale, scale)) * kind.Local;
+            ref var turned = ref kind.Turned[turn & (Turns - 1)];
+            ref var at = ref kind.At[kind.Count++];
+            at.m00 = turned.m00 * scale; at.m01 = turned.m01 * scale; at.m02 = turned.m02 * scale; at.m03 = turned.m03 * scale + position.x;
+            at.m10 = turned.m10 * scale; at.m11 = turned.m11 * scale; at.m12 = turned.m12 * scale; at.m13 = turned.m13 * scale + position.y;
+            at.m20 = turned.m20 * scale; at.m21 = turned.m21 * scale; at.m22 = turned.m22 * scale; at.m23 = turned.m23 * scale + position.z;
+            at.m30 = at.m31 = at.m32 = 0;
+            at.m33 = 1;
             drawing++;
+        }
+
+        private void Turn(Kind kind)
+        {
+            kind.TurnedFrame = Time.frameCount;
+            if (turnsFrame != Time.frameCount)
+            {
+                turnsFrame = Time.frameCount;
+                float now = Time.time;
+                for (int k = 0; k < Turns; k++) turns[k] = Quaternion.Euler(now * 70 + k * 33, now * 55 + k * 71, k * 47);
+            }
+            for (int k = 0; k < Turns; k++) kind.Turned[k] = Matrix4x4.Rotate(turns[k]) * kind.Local;
         }
 
         /// <summary>Draws everything added since the last call.</summary>

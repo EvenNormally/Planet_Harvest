@@ -328,6 +328,94 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(ShaderLook.Current.SameAs(ShaderLook.Factory), "the game starts with Variante B");
         }
 
+        /// <summary>The ground structure: strength, relief and tile size reach the terrain shader with its texture.</summary>
+        [Test]
+        public void GroundStructureReachesTheTerrainShaderAndZeroSwitchesItOff()
+        {
+            var factory = ShaderLookSettings.VariantB();
+            Assert.Greater(factory.terrainTexture, 0, "the factory look grains the ground");
+            Assert.LessOrEqual(factory.terrainTexture, .6f, "but only slightly: wide areas must stay calm");
+            ShaderLook.Push();
+            var pushed = Shader.GetGlobalVector("_PH_Terrain");
+            Assert.AreEqual(factory.terrainTexture, pushed.x, 1e-4f, "strength");
+            Assert.AreEqual(factory.terrainRelief, pushed.y, 1e-4f, "relief");
+            Assert.AreEqual(1 / factory.terrainScale, pushed.z, 1e-5f, "tiles per metre");
+            Assert.AreEqual(factory.terrainScale, pushed.w, 1e-4f, "tile size");
+            var texture = Shader.GetGlobalTexture("_PH_TerrainDetail") as Texture3D;
+            Assert.IsNotNull(texture, "the volume texture of the structure");
+            Assert.AreEqual(TextureWrapMode.Repeat, texture.wrapMode);
+            Assert.Greater(texture.mipmapCount, 1, "mip levels fade the grain out in the distance");
+            ShaderLook.Current.terrainTexture = 0;
+            ShaderLook.Current.terrainRelief = 0;
+            ShaderLook.Push();
+            Assert.AreEqual(0, Shader.GetGlobalVector("_PH_Terrain").x, "strength 0: flat colour as before");
+            Assert.AreEqual(0, Shader.GetGlobalVector("_PH_Terrain").y);
+            ShaderLook.ResetGroup(LookGroup.Terrain);
+            Assert.AreEqual(factory.terrainTexture, Shader.GetGlobalVector("_PH_Terrain").x, 1e-4f, "the group resets on its own");
+            ShaderLook.Cancel();
+        }
+
+        /// <summary>A file written before the ground structure existed: the player's own look keeps its values and gets the structure.</summary>
+        [Test]
+        public void FilesFromBeforeTheGroundStructureGetItAtFactoryValues()
+        {
+            File.WriteAllText(ShaderLookStore.FilePath, "{\"version\":2,\"hasApplied\":true,\"applied\":{\"contours\":true,\"contourWidth\":2.4,\"dots\":true,\"dotSpacing\":13.0,\"dotDiameter\":5.0,\"wear\":0.3,\"wearScale\":1.6}," +
+                "\"presets\":[{\"name\":\"Eigen\",\"values\":{\"dotSpacing\":11.0,\"dotDiameter\":4.0,\"wearScale\":2.0}}]}");
+            var factory = ShaderLookSettings.VariantB();
+            var store = ShaderLookStore.Load(factory);
+            var applied = store.Applied;
+            Assert.IsNotNull(applied, "the applied look of the same version is kept");
+            Assert.AreEqual(2.4f, applied.contourWidth, 1e-4f);
+            Assert.AreEqual(.3f, applied.wear, 1e-4f);
+            Assert.AreEqual(factory.terrainTexture, applied.terrainTexture, 1e-4f, "missing: factory strength, not 0");
+            Assert.AreEqual(factory.terrainRelief, applied.terrainRelief, 1e-4f);
+            Assert.AreEqual(factory.terrainScale, applied.terrainScale, 1e-4f, "missing: factory tile size, not the smallest");
+            var preset = store.PresetValues(0);
+            Assert.AreEqual(11f, preset.dotSpacing, 1e-4f);
+            Assert.AreEqual(factory.terrainTexture, preset.terrainTexture, 1e-4f, "presets get the structure as well");
+            Assert.AreEqual(factory.terrainScale, preset.terrainScale, 1e-4f);
+        }
+
+        /// <summary>The texture wraps without a seam, and no channel shifts the brightness of the ground.</summary>
+        [Test]
+        public void GroundTextureTilesSeamlesslyAndKeepsTheMeanBrightness()
+        {
+            const int size = 32;
+            var texels = TerrainTextures.Compute(size);
+            Assert.AreEqual(size * size * size, texels.Length);
+            var again = TerrainTextures.Compute(size);
+            for (int n = 0; n < texels.Length; n += 97)
+                Assert.AreEqual(texels[n], again[n], "the same input gives the same texels");
+            double[] sum = new double[4], squares = new double[4], inside = new double[4], seam = new double[4];
+            long steps = 0;
+            for (int z = 0; z < size; z++)
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                Color32 c = texels[(z * size + y) * size + x];
+                // Step to the neighbour in x: inside the cube, and across the border where the texture repeats.
+                Color32 next = texels[(z * size + y) * size + (x + 1) % size];
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    double v = c[channel] / 255.0;
+                    sum[channel] += v;
+                    squares[channel] += v * v;
+                    double step = System.Math.Abs(next[channel] - c[channel]) / 255.0;
+                    if (x == size - 1) seam[channel] += step; else inside[channel] += step;
+                }
+                steps++;
+            }
+            for (int channel = 0; channel < 4; channel++)
+            {
+                double mean = sum[channel] / steps;
+                double deviation = System.Math.Sqrt(squares[channel] / steps - mean * mean);
+                Assert.AreEqual(.5, mean, .012, $"channel {channel}: mean brightness stays");
+                Assert.AreEqual(TerrainTextures.Spread, deviation, .03, $"channel {channel}: the common spread");
+                double insideStep = inside[channel] / (steps - size * size), seamStep = seam[channel] / (size * size);
+                Assert.Less(seamStep, insideStep * 1.6 + .004, $"channel {channel}: the border is no rougher than the inside");
+            }
+        }
+
         [Test]
         public void RenderersContainTheContourFeatureOnce()
         {

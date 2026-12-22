@@ -45,9 +45,6 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(1600 * Unit, BufferRules.Capacity(1));
             Assert.AreEqual(6400 * Unit, BufferRules.Capacity(2));
             Assert.AreEqual(12f, BufferRules.IntakeRadius);
-            Assert.IsTrue(BufferRules.InReach(12, 7));
-            Assert.IsFalse(BufferRules.InReach(12.1f, 7));
-            Assert.IsTrue(BufferRules.InReach(15, 18), "a robot with a longer range keeps it");
         }
 
         [Test]
@@ -104,7 +101,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void BufferEndpointAndRobotTakerFollowTheBuilding()
+        public void BufferEndpointFollowsTheBuilding()
         {
             var program = BuildingFixture.Program();
             var sites = BuildingFixture.Sites();
@@ -126,20 +123,6 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(packet.TryAdd(MaterialId.Stone, Unit));
             Assert.AreEqual(0, endpoint.Accept(packet, MaterialId.Stone, Unit));
             ledger.SetMoving(1, false);
-
-            // Robots: the buffer's centre is (10, 339.75, 10) on the identity planet.
-            var takers = new BufferTakers(ledger, sites, program);
-            Assert.IsTrue(takers.Takes(MaterialId.Stone, new RobotReach(new Vector3(10, 345, 15), 7)));
-            Assert.IsFalse(takers.Takes(MaterialId.Gold, new RobotReach(new Vector3(10, 345, 15), 7)));
-            Assert.IsFalse(takers.Takes(MaterialId.Stone, new RobotReach(new Vector3(30, 340, 10), 7)), "20 m away");
-            Assert.IsTrue(takers.TryNearest(new RobotReach(new Vector3(10, 345, 15), 7), out var nearest));
-            Assert.Less(Vector3.Distance(nearest, new Vector3(10, 339.75f, 10)), .6f, "the preview line ends at the store");
-            Assert.IsFalse(takers.TryNearest(new RobotReach(new Vector3(30, 340, 10), 7), out _));
-            var robot = new HarvestInventory(10 * Unit);
-            Assert.IsTrue(robot.TryAdd(MaterialId.IronOre, 3 * Unit));
-            Assert.AreEqual(3 * Unit, takers.Feed(robot, new RobotReach(new Vector3(10, 345, 15), 7)));
-            Assert.AreEqual(3 * Unit, ledger.Holding(MaterialId.IronOre));
-            Assert.AreEqual(0, robot.Amount);
 
             Assert.IsTrue(BuildRules.Remove(1, ledger, sites, freight, new HarvestInventory(100 * Unit), out _, out _));
             Assert.IsNull(endpoint.Current);
@@ -165,48 +148,6 @@ namespace PlanetHarvest.Tests
             var pack = new HarvestInventory(40 * Unit);
             Assert.IsTrue(BuildRules.Remove(2, ledger, sites, freight, pack, out _, out _));
             Assert.AreEqual(30 * Unit, pack.AmountOf(MaterialId.Stone));
-        }
-
-        // ------------------------------------------------------------------ robot: material without a taker
-
-        [Test]
-        public void ARobotPutsOnlyUntakenMaterialIntoACapsule()
-        {
-            var hopper = new HarvestInventory(48 * Unit);
-            var spill = new HarvestInventory(48 * Unit);
-            var capsules = new SalvageCapsules();
-            Func<MaterialId, bool> takes = material => material == MaterialId.Stone;
-            Vector3 point = new Vector3(0, 340, 0);
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Stone, 20 * Unit));
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Soil, 10 * Unit));
-            Assert.AreEqual(MaterialId.Soil, RobotHopper.Untaken(hopper, takes, out long volume));
-            Assert.IsFalse(RobotHopper.MustSpill(hopper, volume), "less than half the hopper: it may still find a taker");
-            Assert.IsTrue(hopper.TryAdd(MaterialId.IronOre, 14 * Unit));
-            RobotHopper.Untaken(hopper, takes, out volume);
-            Assert.AreEqual(24 * Unit, volume);
-            Assert.IsTrue(RobotHopper.MustSpill(hopper, volume));
-            Assert.IsTrue(RobotHopper.TrySpill(hopper, takes, spill, capsules, point));
-            Assert.AreEqual(20 * Unit, hopper.Amount, "the stone waits for its taker");
-            Assert.AreEqual(20 * Unit, hopper.AmountOf(MaterialId.Stone));
-            Assert.AreEqual(0, spill.Amount);
-            Assert.AreEqual(1, capsules.Count);
-            Assert.AreEqual(10 * Unit, capsules.Holding(MaterialId.Soil));
-            Assert.AreEqual(14 * Unit, capsules.Holding(MaterialId.IronOre));
-
-            // The next load goes into the same capsule; without a place for one everything stays in the hopper.
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Soil, 25 * Unit));
-            Assert.IsTrue(RobotHopper.TrySpill(hopper, takes, spill, capsules, point));
-            Assert.AreEqual(1, capsules.Count);
-            for (int i = 1; capsules.Count < SalvageCapsules.Limit; i++)
-            {
-                var full = new HarvestInventory(Unit);
-                Assert.IsTrue(full.TryAdd(MaterialId.Soil, Unit));
-                Assert.GreaterOrEqual(capsules.Drop(new Vector3(i * 5, 340, 0), full), 0);
-            }
-            Assert.IsTrue(hopper.TryAdd(MaterialId.Soil, 25 * Unit));
-            Assert.IsFalse(RobotHopper.TrySpill(hopper, takes, spill, capsules, new Vector3(0, 340, 50)));
-            Assert.IsFalse(RobotHopper.TrySpill(hopper, takes, spill, null, point));
-            Assert.AreEqual(25 * Unit, hopper.AmountOf(MaterialId.Soil));
         }
 
         // ------------------------------------------------------------------ survey station

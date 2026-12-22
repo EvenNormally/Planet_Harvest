@@ -67,6 +67,38 @@ namespace PlanetHarvest.Tests
             Assert.IsEmpty(director.CheckBalance(), "putting ground back books nothing");
         }
 
+        /// <summary>39: two collection stations with overlapping circles empty a giant's and a sweeper's box (#306).</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwmCollectionDronesEmptyRobotBoxesWithoutCrowding()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var station = TestWorldDriver.Station("39");
+            Assert.IsEmpty(station.Notes);
+            Assert.IsTrue(TestWorldDriver.Director.Teleport(station));
+            yield return new WaitForSeconds(1);
+            AssertOk(station);
+            Assert.AreEqual(0, TestWorldDriver.Row(station, "sharedCrates").Actual, "no box before the scenario");
+            TestWorldDriver.Run(station, "start");
+            Assert.IsEmpty(station.Notes);
+            yield return TestWorldDriver.Until(station, () => TestWorldDriver.Row(station, "dronesAway").Actual > 0, 10, "drones take off");
+            Assert.AreEqual(2, TestWorldDriver.Row(station, "sharedCrates").Actual, "both boxes lie in both circles");
+            Assert.Greater(game.Miner.Buildings.CollectorsShown, 0, "the drones are shown");
+            yield return TestWorldDriver.Until(station, () => TestWorldDriver.Row(station, "collectorA").Actual + TestWorldDriver.Row(station, "collectorB").Actual >= 360 &&
+                                                              TestWorldDriver.Row(station, "dronesAway").Actual == 0, 150, "both boxes are emptied");
+            AssertOk(station);
+            Assert.Greater(TestWorldDriver.Row(station, "collectorA").Actual, 0, "station A got material");
+            Assert.Greater(TestWorldDriver.Row(station, "collectorB").Actual, 0, "station B got material");
+            // The window lists the boxes in the circle.
+            int id = 0;
+            var ledger = game.Miner.Buildings.Ledger;
+            for (int i = 0; i < ledger.Count; i++) if (ledger[i].Kind == PlanetHarvest.Buildings.BuildingKind.CollectorStation) { id = ledger[i].Id; break; }
+            Assert.IsTrue(game.Miner.OpenDevice(DeviceTarget.Building(id)));
+            yield return GameDriver.Evidence("sammelstation", .3f);
+            game.Miner.CloseMenu();
+            Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator TwmLostGroundPausesTheBuildingSinksTheMastAndRobotsKeepTheirBalance()
         {

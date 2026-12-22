@@ -26,6 +26,8 @@ namespace PlanetHarvest.Core
         public bool bloom = true;
         /// <summary>Autosave interval in minutes (0 = off, see <see cref="AutosavePolicy.Choices"/>); older files load 5.</summary>
         public int autosaveMinutes = AutosavePolicy.DefaultMinutes;
+        /// <summary>Frame-rate limit (<see cref="FramePacing.Choices"/>: -1 = VSync, 0 = none, else frames per second); older files load VSync.</summary>
+        public int frameLimit = FramePacing.Default;
 
         /// <summary>Brings every value into its valid range; returns this for chaining.</summary>
         public GameSettings Sanitize(int qualityLevels)
@@ -36,6 +38,7 @@ namespace PlanetHarvest.Core
             if (!Enum.IsDefined(typeof(GameLanguage), language)) language = GameLanguage.German;
             bindings ??= string.Empty;
             autosaveMinutes = AutosavePolicy.Sanitize(autosaveMinutes);
+            frameLimit = FramePacing.Sanitize(frameLimit);
             return this;
         }
 

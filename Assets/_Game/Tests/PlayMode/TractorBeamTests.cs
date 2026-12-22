@@ -180,7 +180,7 @@ namespace PlanetHarvest.Tests
             var stone = BuildChainToPort(miner, stonePort);
             var iron = BuildChainToPort(miner, ironPort);
             Assert.AreEqual(2, beams.Lines.Count);
-            Assert.AreEqual("build.portTaken", beams.PortProblem(null, stonePort), "One chain per port");
+            Assert.AreEqual("build.portFull", beams.PortProblem(null, stonePort), "One chain per port at the first logistics tier");
             yield return null;
 
             // The hopper filter follows the port: iron is refused at the stone hopper and the other way round.

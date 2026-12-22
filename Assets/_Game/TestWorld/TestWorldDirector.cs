@@ -120,6 +120,9 @@ namespace PlanetHarvest.TestWorld
 
         // ------------------------------------------------------------------ running
 
+        private static readonly Unity.Profiling.ProfilerMarker StationsMarker = new Unity.Profiling.ProfilerMarker("PH.TestStations"),
+            MeasureMarker = new Unity.Profiling.ProfilerMarker("PH.TestMeasure");
+
         internal void Tick(float seconds)
         {
             if (!Built)
@@ -133,13 +136,20 @@ namespace PlanetHarvest.TestWorld
                 return;
             }
             Meter.Tick(Time.unscaledDeltaTime);
-            if (!Guest) foreach (var station in stations) if (station.Built) station.Tick(seconds);
+            using (StationsMarker.Auto())
+            {
+                if (!Guest) foreach (var station in stations) if (station.Built) station.Tick(seconds);
+                StepWatch(seconds);
+            }
             wait -= seconds;
             if (wait > 0 || stations.Count == 0) return;
             wait = MeasureInterval;
             measured = (measured + 1) % stations.Count;
-            Measure(stations[measured]);
-            signs[measured].Refresh();
+            using (MeasureMarker.Auto())
+            {
+                Measure(stations[measured]);
+                signs[measured].Refresh();
+            }
         }
 
         /// <summary>Refills the report of a station right now.</summary>
@@ -341,6 +351,37 @@ namespace PlanetHarvest.TestWorld
 
         // ------------------------------------------------------------------ balance
 
+        /// <summary>Seconds between two running balance checks while <see cref="WatchBalance"/> is on.</summary>
+        private const float WatchInterval = 5;
+        private readonly LiveLedger live = new LiveLedger();
+        private float watchWait;
+
+        /// <summary>
+        /// Checks the balance every few seconds and notes in which pools a difference appeared (<see cref="Drifts"/>).
+        /// Off by default: a check captures the whole world and would disturb the measured frame times.
+        /// </summary>
+        public bool WatchBalance { get; set; }
+        public List<LiveLedger.Drift> Drifts { get; } = new List<LiveLedger.Drift>();
+
+        private void StepWatch(float seconds)
+        {
+            if (!WatchBalance || Guest || !OnTestWorld || (watchWait -= seconds) > 0) return;
+            // A running excavation holds blasted material until it ends; the full capture would cut it short.
+            if (Miner.Excavations && Miner.Excavations.Active > 0) return;
+            watchWait = WatchInterval;
+            CheckDrift();
+        }
+
+        /// <summary>One running check now; the number of materials that drifted since the last one.</summary>
+        public int CheckDrift()
+        {
+            var state = Miner.Crew.Capture(true);
+            var mined = Extracted(state);
+            var program = kit.Freight.Program;
+            return live.Check((m, pool) => program.Contains(m) ? state.Booked(m, pool) : 0,
+                m => program.Contains(m) ? Ledger.Expected(m, mined[(int)m]) : 0, Drifts);
+        }
+
         /// <summary>Volume per material missing in the ground, drawn as water or taken from plants.</summary>
         private long[] Extracted(ExpeditionSnapshot state)
         {
@@ -377,19 +418,12 @@ namespace PlanetHarvest.TestWorld
             var mined = Extracted(state);
             var program = kit.Freight.Program;
             Ledger.Rebase(m => program.Contains(m) ? state.Booked(m) : 0, m => program.Contains(m) ? mined[(int)m] : 0);
+            live.Restart();
         }
 
         // ------------------------------------------------------------------ texts for the log
 
-        public int MastCount
-        {
-            get
-            {
-                int masts = 0;
-                foreach (var line in kit.Beams.Lines) masts += line.MastCount;
-                return masts;
-            }
-        }
+        public int MastCount => kit.Beams.TotalMasts;
 
         public string Summary()
         {
@@ -403,6 +437,7 @@ namespace PlanetHarvest.TestWorld
 
         internal void Dispose()
         {
+            Meter.Spikes.Dispose();
             if (Miner && Miner.Planet) Miner.Planet.CellMined -= CountMined;
             foreach (var sign in signs) if (sign) UnityEngine.Object.Destroy(sign.gameObject);
             signs.Clear();

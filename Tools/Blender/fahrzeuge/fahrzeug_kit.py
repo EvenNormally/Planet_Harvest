@@ -13,7 +13,11 @@ What this kit adds:
                 Spin, Turn, Slide, Sway, Bob, Swell driven by a signal) per moving part; all of it goes into the manifest;
   * stage parts r.part(..., stage=n): shown from upgrade stage n on. They do not darken the parts below them, because the
                 game hides them on the lower stages;
-  * preview     pose(turns, slides, scales), studio renders with the baked occlusion, dummy rider, collision probe.
+  * preview     pose(turns, slides, scales), studio renders with the baked occlusion, dummy rider, collision probe;
+  * clean mesh  every shape is drawn into a bmesh of its own, welded (WELD), freed of faces without area and turned the
+                right way round before it joins its part; faces buried inside another closed body of the same part are
+                dropped (cull_buried); every face remembers the line of the vehicle module that drew it (layer "src",
+                read by fahrzeug_audit.py).
 
 Names with a meaning in the game (Vehicles/VehicleBay.cs turns every transform whose name STARTS with one of these about its
 local y, the rotation is overwritten each frame): "Schweber", "Schwebekissen", "Ring". Use them only for parts that may spin.
@@ -22,12 +26,14 @@ local y, the rotation is overwritten each frame): "Schweber", "Schwebekissen", "
 import json
 import math
 import os
+import re
 import sys
 from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "roboter")))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
@@ -62,6 +68,21 @@ class Pen(R01.Pen):
             if max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)) < 0.045:
                 bevel = 0.0
         super().put(geo, m, color, bevel, angle, seg, lv)
+
+    def band(self, c, axis, r_in, r_out, z0, z1, color, n=20, lv=None):
+        """Raised band around a cylinder of radius r_in. Its two rims end BELOW that cylinder, on the line of the flanks:
+        the facets of the cylinder sag, a rim exactly at r_in would hang in the air between them."""
+        e = min(0.003, (z1 - z0) * 0.25)
+        d = min(max(0.0015, r_in * 0.035), 2 * (r_out - r_in), r_in * 0.5)
+        k = e * d / max(1e-9, r_out - r_in)
+        self.lathe(c, axis, [(r_in - d, z0 - k), (r_out, z0 + e), (r_out, z1 - e), (r_in - d, z1 + k)], color, n, lv)
+
+    def screw(self, pos, axis, r=0.007, color="iron"):
+        """Screw head; its open foot reaches half a radius (3 mm at least) into what it sits on, along the same cone."""
+        if self.lod == 0:
+            d = max(0.003, r * 0.5)
+            foot = r * (1 + 0.2 * (d - 0.001) / (r * 0.6 + 0.001))
+            self.p.add(turned([(foot, -d), (r * 0.8, r * 0.6), (0, r * 0.6)], 6), axis_frame(self.at(pos), self.turn @ Vector(axis)), color)
 
 
 # ------------------------------------------------------------------ curves
@@ -108,21 +129,118 @@ def smooth(points, steps):
     return out + [pts[-1]]
 
 
+# ------------------------------------------------------------------ clean shapes
+WELD = 1e-5                     # points of ONE shape closer than this are one point (metres)
+CULL = True                     # drop faces buried in another closed body of the same part
+SRC = {}                        # line of the vehicle module -> "function there/kit shape it called"
+_MODULE = re.compile(r"f\d\d_\w+\.py$")
+
+
+def _source():
+    """Line of the vehicle module (f01_... .py) that is drawing right now: the innermost frame of such a file that is
+    not a method of a pen of its own (f03's HPen would otherwise claim every shape drawn through it)."""
+    f, tool = sys._getframe(1), "?"
+    while f:
+        if _MODULE.match(os.path.basename(f.f_code.co_filename)) and not isinstance(f.f_locals.get("self"), R01.Pen):
+            SRC.setdefault(f.f_lineno, f"{f.f_code.co_name}/{tool}")      # function of the module / kit shape it called
+            return f.f_lineno
+        f, tool = f.f_back, f.f_code.co_name
+    return 0
+
+
+def _islands(bm):
+    """Faces of a bmesh grouped by connected body."""
+    root = list(range(len(bm.verts)))
+    bm.verts.index_update()
+
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+    for e in bm.edges:
+        a, b = find(e.verts[0].index), find(e.verts[1].index)
+        if a != b:
+            root[a] = b
+    out = {}
+    for f in bm.faces:
+        out.setdefault(find(f.verts[0].index), []).append(f)
+    return list(out.values())
+
+
+def _closed(faces):
+    return all(len(e.link_faces) == 2 for f in faces for e in f.edges)
+
+
+def _volume(faces):
+    return sum(f.verts[0].co.dot(f.verts[i].co.cross(f.verts[i + 1].co)) for f in faces for i in range(1, len(f.verts) - 1)) / 6
+
+
+class Scratch:
+    """`with Scratch(part):` whatever is drawn into part.bm inside lands in an empty bmesh, is tidied there and only then
+    joins the part. One shape can so never weld itself to a neighbour, and bevels never see another shape."""
+
+    def __init__(self, part):
+        self.part = part
+
+    def __enter__(self):
+        self.line = _source()
+        self.main, self.part.bm = self.part.bm, bmesh.new()
+        return self.part.bm
+
+    def __exit__(self, kind, value, trace):
+        bm, main = self.part.bm, self.main
+        self.part.bm = main
+        try:
+            if kind is None and len(bm.faces):
+                self.tidy(bm)
+                self.join(bm, main)
+        finally:
+            bm.free()
+        return False
+
+    @staticmethod
+    def tidy(bm):
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=WELD)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=WELD)
+        dead = [f for f in bm.faces if f.calc_area() < 1e-12]
+        if dead:
+            bmesh.ops.delete(bm, geom=dead, context='FACES')
+        loose = [v for v in bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context='VERTS')
+        for faces in _islands(bm):                      # a closed body that came out inside out
+            if _closed(faces) and _volume(faces) < -1e-12:
+                bmesh.ops.reverse_faces(bm, faces=faces)
+
+    def join(self, bm, main):
+        src = main.faces.layers.int["src"]
+        new = {v: main.verts.new(v.co) for v in bm.verts}
+        for f in bm.faces:
+            try:
+                face = main.faces.new([new[v] for v in f.verts])
+            except ValueError:
+                continue
+            face.material_index = f.material_index
+            face.smooth = f.smooth
+            face[src] = self.line
+
+
 # ------------------------------------------------------------------ raw faces
 def add_faces(part, verts, faces, colors):
     """Closed mesh with one colour per face."""
-    bm = part.bm
-    new = [bm.verts.new(K.B(v)) for v in verts]
-    made = []
-    for f, c in zip(faces, colors):
-        try:
-            face = bm.faces.new([new[i] for i in f])
-        except ValueError:
-            continue
-        face.material_index = part._slot(c)
-        face.smooth = True
-        made.append(face)
-    K.bmesh.ops.recalc_face_normals(bm, faces=made)
+    with Scratch(part) as bm:
+        new = [bm.verts.new(K.B(v)) for v in verts]
+        made = []
+        for f, c in zip(faces, colors):
+            try:
+                face = bm.faces.new([new[i] for i in f])
+            except ValueError:
+                continue
+            face.material_index = part._slot(c)
+            face.smooth = True
+            made.append(face)
+        K.bmesh.ops.recalc_face_normals(bm, faces=made)
 
 
 def add_open(part, verts, faces, color, sample, outward):
@@ -130,16 +248,88 @@ def add_open(part, verts, faces, color, sample, outward):
     a, b, c = (Vector(verts[i]) for i in faces[sample][:3])
     if (b - a).cross(c - a).dot(Vector(outward)) < 0:
         faces = [tuple(reversed(f)) for f in faces]
+    with Scratch(part) as bm:
+        new = [bm.verts.new(K.B(v)) for v in verts]
+        slot = part._slot(color)
+        for f in faces:                     # B() is a mirror: the winding turns round
+            try:
+                face = bm.faces.new([new[i] for i in reversed(f)])
+            except ValueError:
+                continue
+            face.material_index = slot
+            face.smooth = True
+
+
+def cull_buried(part, margin):
+    """Deletes the faces of part.bm that lie completely inside ONE other closed, opaque body of the same part, at least
+    `margin` below its surface. The outside of every union of bodies stays whole, so nothing that can be seen changes.
+    Glass and light do not hide anything. Returns the number of faces removed."""
     bm = part.bm
-    new = [bm.verts.new(K.B(v)) for v in verts]
-    slot = part._slot(color)
-    for f in faces:                     # B() is a mirror: the winding turns round
-        try:
-            face = bm.faces.new([new[i] for i in reversed(f)])
-        except ValueError:
-            continue
-        face.material_index = slot
-        face.smooth = True
+    bm.faces.ensure_lookup_table()
+    clear = {i for i, c in enumerate(part.colors) if K.PALETTE[c][1] in (K.GLASS, K.CRYSTAL)}
+    bodies = []
+    for faces in _islands(bm):
+        pts = [v.co for f in faces for v in f.verts]
+        lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+        hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+        hides = len(faces) >= 4 and _closed(faces) and not any(f.material_index in clear for f in faces)
+        bodies.append(SimpleNamespace(faces=faces, lo=lo, hi=hi, hides=hides, tree=None, owner=None))
+
+    def tree(b):
+        """Triangles of a body; owner[i] = its face."""
+        if b.tree is None:
+            index, pts, tris, b.owner = {}, [], [], []
+            for f in b.faces:
+                ids = []
+                for v in f.verts:
+                    if v not in index:
+                        index[v] = len(pts)
+                        pts.append(v.co.copy())
+                    ids.append(index[v])
+                for i in range(1, len(ids) - 1):
+                    tris.append((ids[0], ids[i], ids[i + 1]))
+                    b.owner.append(f)
+            b.tree = BVHTree.FromPolygons(pts, tris, all_triangles=True, epsilon=0.0)
+        return b.tree
+
+    rays = [Vector(d).normalized() for d in ((0.41, 0.83, 0.37), (-0.79, 0.23, 0.57), (0.31, -0.52, -0.79))]
+
+    def inside(t, p):
+        for d in rays:
+            o, n = p, 0
+            for _ in range(64):
+                loc, _, _, _ = t.ray_cast(o, d)
+                if loc is None:
+                    break
+                n += 1
+                o = loc + d * margin * 0.05
+            if n % 2 == 0:
+                return False
+        return True
+
+    dead = set()
+    for a in bodies:
+        for s in bodies:
+            if s is a or not s.hides or any(a.hi[i] < s.lo[i] + margin or a.lo[i] > s.hi[i] - margin for i in range(3)):
+                continue
+            cut = {a.owner[i] for i, _ in tree(a).overlap(tree(s))}
+            for f in a.faces:
+                if f in dead or f in cut:
+                    continue
+                pts = [v.co for v in f.verts]
+                if any(p[i] < s.lo[i] + margin or p[i] > s.hi[i] - margin for p in pts for i in range(3)):
+                    continue
+                centre = f.calc_center_median()
+                if any(s.tree.find_nearest(p)[3] < margin for p in pts + [centre]):
+                    continue
+                if inside(s.tree, centre):
+                    dead.add(f)
+    if dead:
+        bmesh.ops.delete(bm, geom=list(dead), context='FACES')
+        loose = [v for v in bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    return len(dead)
 
 
 # ------------------------------------------------------------------ body surface
@@ -196,6 +386,24 @@ class Hull:
                 faces.append((i * na + k, i * na + j, (i + 1) * na + j, (i + 1) * na + k))
         faces += [tuple(range(na))[::-1], tuple(range(nz * na, (nz + 1) * na))]
         part.add((verts, faces), None, color, keep=True)
+        # the skins of this level seat their hidden rim in the body as it is really drawn (coarse levels sag a lot)
+        part.tool.__dict__.setdefault("hull_cores", {}).setdefault((id(self), part.tool.lod), []).append(
+            BVHTree.FromPolygons([Vector(v) for v in verts], faces, all_triangles=False, epsilon=0.0))
+
+    def _seated(self, part, z, a, off, lift, flip):
+        """Point of a skin's hidden rim: at `off` below the surface, deeper where the drawn body lies deeper than that."""
+        p, n = self.at(z, a, off), self.normal(z, a)
+        top = self.raw(z, a) + n * max(lift, 0.0)
+        if flip:
+            p, n, top = Vector((-p.x, p.y, p.z)), Vector((-n.x, n.y, n.z)), Vector((-top.x, top.y, top.z))
+        trees = part.tool.__dict__.get("hull_cores", {}).get((id(self), part.tool.lod))
+        if not trees:
+            return p
+        gap = max(0.002, part.tool.size * 0.0008)
+        have = max(lift, 0.0) - off
+        hits = [t.ray_cast(top, -n, have + max(12 * gap, have))[3] for t in trees]
+        hits = [d for d in hits if d is not None]
+        return p if not hits or have >= min(hits) + gap else top - n * (min(hits) + gap)
 
     def skin(self, part, z0, z1, a0, a1, color, lift=0.012, sink=0.006, corner=0.03, bevel=0.005, slant=(0.0, 0.0), res=0.045,
              mirror=True, lv=2):
@@ -225,7 +433,7 @@ class Hull:
         mid = max(1, int(math.ceil((length - 2 * corner) / res)))
         nz = max(1, int(math.ceil((z1 - z0) / res * 0.62)))             # the surface bends less along z
 
-        def grid(inset, off):
+        def grid(inset, off, seat=False):
             rc = max(0.0, corner - inset)
             rows = []
             lo, hi = inset, length - inset
@@ -239,6 +447,9 @@ class Hull:
                 a, s = angle(d), d / length
                 lo_z, hi_z = z0 + slant[0] * s + inset + cut, z1 + slant[1] * s - inset - cut
                 for i in range(nz + 1):
+                    if seat:
+                        out.append(self._seated(part, lo_z + (hi_z - lo_z) * i / nz, a, off, lift, flip))
+                        continue
                     p = self.at(lo_z + (hi_z - lo_z) * i / nz, a, off)
                     out.append(Vector((-p.x, p.y, p.z)) if flip else p)
             return out, len(rows)
@@ -252,7 +463,7 @@ class Hull:
         last = loop
         edge = ((b * 0.3, lift - b * 0.3), (0.0, lift - b)) if b > 0.0035 and corner >= 0.03 else ((0.0, lift - b),) if b else ()
         for inset, off in edge + ((0.0, -sink),):
-            ring, _ = grid(inset, off)
+            ring, _ = grid(inset, off, off < 0)
             base = len(verts)
             verts += [ring[i] for i in loop]
             cur = list(range(base, base + len(loop)))
@@ -405,8 +616,24 @@ def ball(part, centre, r, color, n=16, squash=(1, 1, 1), lv=1):
 
 # ------------------------------------------------------------------ the vehicle
 class VehiclePart(R.RobotPart):
+    culled = 0
+
+    def __init__(self, tool, name, pivot=(0, 0, 0), parent=None):
+        super().__init__(tool, name, pivot, parent)
+        self.bm.faces.layers.int.new("src")
+
     def _n(self, n):
         return super()._n(n) if self.tool.lod else n if n < 14 else max(12, int(round(n * 0.64 / 2)) * 2)
+
+    def add(self, geo, matrix, color, bevel=0.0, angle=45.0, segments=2, keep=False):
+        with Scratch(self):
+            super().add(geo, matrix, color, bevel, angle, segments, keep)
+        return self
+
+    def finish(self):
+        if CULL:
+            self.culled = cull_buried(self, max(2e-4, self.tool.size * 2e-5))
+        return super().finish()
 
 
 class Vehicle(R.Robot):
@@ -414,6 +641,7 @@ class Vehicle(R.Robot):
         super().__init__(mod.NAME, "", mod.DESCRIPTION, mod.SIZE, getattr(mod, "AO_REACH", None))
         self.folder = mod.CATEGORY
         self.stages, self.motions = {}, {}
+        self.bake = True                      # False: no occlusion bake (quick audit runs, never for an export)
 
     def part(self, name, pivot=(0, 0, 0), parent=None, stage=0):
         if isinstance(parent, str):
@@ -457,6 +685,8 @@ class Vehicle(R.Robot):
         plain = K.bake_surface
 
         def bake(tool, reach):
+            if not self.bake:
+                return
             plain(tool, reach)
             base = [p for p in tool.parts if p.name not in self.stages]
             if len(base) < len(tool.parts):
@@ -574,6 +804,12 @@ Vehicle.size_of = _size_of
 
 
 # ------------------------------------------------------------------ studio
+# EEVEE needs a GPU context, which a headless Blender on macOS does not get (it ends in the Metal driver); there the
+# previews come from Cycles on the CPU. PH_RENDER_ENGINE = BLENDER_EEVEE | CYCLES overrides the choice.
+ENGINE = os.environ.get("PH_RENDER_ENGINE") or ("CYCLES" if sys.platform == "darwin" else "BLENDER_EEVEE")
+CYCLES_SAMPLES = int(os.environ.get("PH_RENDER_SAMPLES", "24"))
+
+
 def studio(scene, ground=True):
     """Bright outdoor light as in the game, light backdrop, matt floor."""
     K.setup_lighting(scene)
@@ -613,8 +849,14 @@ def shoot(r, path, eye=None, target=None, yaw=0.0, pitch=0.0, distance=4.0, fov=
     cam.rotation_euler = (K.B(target) - K.B(eye)).to_track_quat('-Z', 'Y').to_euler()
     scene.camera = cam
     s = scene.render
-    s.engine = 'BLENDER_EEVEE'
-    scene.eevee.taa_render_samples = 48
+    s.engine = ENGINE
+    if ENGINE == 'CYCLES':
+        scene.cycles.device = 'CPU'
+        scene.cycles.samples = CYCLES_SAMPLES
+        scene.cycles.use_denoising = True
+        scene.cycles.max_bounces = 3
+    else:
+        scene.eevee.taa_render_samples = 48
     s.resolution_x, s.resolution_y = size
     s.image_settings.file_format = 'PNG'
     os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -372,8 +372,8 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   Statuslampe, Bedienung per E, Panel-API `Preview/TryPlace/TryMove/TryRemove/TryUpgrade/TryLower/Use`,
   `TryUpgradeLine`, Werkstatt- und Depot-Ereignisse). Verhalten je Typ in kleinen reinen Klassen: `BufferRules`,
   `SorterRules` (Warteraum 200 m³ je Material, #204), `SurveyFinds`, `PumpHubRules` (stellt `WaterPump.SetInterval`), `DepotRules` (Roboterlimits),
-  `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `RobotTakers` macht Pufferlager zu Abnehmern der Roboter
-  (`IRobotTaker`), `BuildingEndpoint`/`BufferSource` zu Kettenendpunkt und -quelle.
+  `HangarTiers`, `TeleporterRules`, `WorkshopLayout`. `BuildingEndpoint`/`BufferSource` machen Gebäude zu
+  Kettenendpunkt und -quelle; Roboter geben nur über eine verknüpfte Kette, E oder den Rückbau ab (#237).
 - **Baumodus (`Mining/`):** `BuildChoices` ordnet Katalogeintrag ↔ `BuildChoice` ↔ `BuildingKind` zu; `BuildPlanner`
   ist der eine Modus für alles (Rastergebäude über `Buildings.Preview/TryPlace`, freie Geräte über die bestehenden
   Systeme, Umsetzen von Gebäude, Mast und Roboter, Konstruktionsteile mit Arbeitsebene). `BuildInput` liest die Action-Map „Build“
@@ -388,14 +388,49 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   (`WorkshopScreen`, `DepotScreen`, `SorterScreen`, `CourierScreen`, `TeleportPanel`, `LinksPanel`, `HelpPanel`); Zeilen der
   Verbindungen liefert `DeviceLinks`. Befehle laufen über `EarthMining`/`BuildingRegistry`, Gäste senden `building_store`,
   `building_take`, `robot_switch` und die vorhandenen Absichten. Neues Gebäude: Regeln in `BuildingSheet`, Texte `help.<id>`.
+- **Knotenmasten (#292):** `BeamJunction` (rein, `IBeamEndpoint`: Regel, Warteschleife, Nachfrage rückwärts über `Takes`/`Room`) und
+  `BeamNetworkJunctions` (partial `BeamNetwork`: `TryBranch`, `TryMerge`, `TryCut`, Rückbau, Umsetzen, Absinken, Spielstand, Modell).
+  Ein Knotenmast ist letzter Knoten der ankommenden und Knoten 0 der abgehenden Ketten (`BeamLine.Into`, `Branch`, `JunctionAt`);
+  Lage, Drehung und Stufe hält das Netz in allen gleich. Als Ziel hat er die Kennung `EndpointBase + Id`. Nach jeder
+  Topologieänderung `Rewired()` aufrufen. Abgehende Ketten rechnen vor ankommenden (`OrderLines`). Knoten 0 eines Abzweigs ist kein
+  Trichter: nie befüllen, nie als Quelle verknüpfen. `TotalMasts` zählt geteilte Masten einmal.
+- **Strecken (#294):** `RoutePlanner` (rein: Punkte → Mastplätze auf dem Großkreis, seitliche Ausweichplätze, höchstens 90 % der Reichweite) und
+  `BeamNetworkRoutes` (partial `BeamNetwork`: `PlanRoute`, `TryBuildRoute` alles oder nichts, `TryUpgradeRoute`, `TryReverseRoute`, `TryRemoveFrom`, `TryNameRoute`).
+  Vorschau, Host und Gast benutzen denselben `RouteOrder`; der Gast schickt ihn als `route_build`, der Host plant neu. `BuildPlannerRoutes` (partial `BuildPlanner`)
+  übersetzt Fadenkreuz (`EarthMining.AimRoute`) und Tasten in den Auftrag, `UI/RoutePart` ist der Reiter im Gerätefenster. Namen stehen in `BeamLineSnapshot.name` (v27).
 - **Strahlnetz (`Logistics/`):** `BeamTiers` (Stufentabelle Mk I–IV, Lizenz; Mk IV schwebt, `Hovers`, `HoverProblem`), `BeamChain` (Slots mit Material und
   Volumen, Stufe je Knoten, `InsertNode`, `TryRemoveNode`, `TrySetTier`, `SetLinkOpen`, `FindBottleneck`, `Backlog`,
   `DrainTo`), `BeamFlow` (`BeamBottleneck`, `BeamLineStatus`), `BeamNetwork` (Lizenz, Baustufe, Aufrüsten, Umsetzen,
-  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget` und Umhängen `TakeOver` (#204), `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
-  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Trichter und Masten sinken bei Bodenverlust selbst.
-  Darstellung (#247): `RenderLooks` stellt Breite, Farbe und Zustand je Strahl ein (Leerlauf, Fluss, Stau; Shader
-  `Resources/TractorBeam`), `RenderCargo` legt die Frachtstücke um den Strahl, `BeamCargoRenderer` zeichnet sie je Material
-  instanziert aus `ModelLibrary.ResourceMesh`. Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
+  Einfügen, Endpunkte `IBeamEndpoint`, Quellen `IBeamSource`, Zielwahl `BestTarget`, `Reevaluate` nach Bodenverlust und Plattform-Absenkung,
+  `LinesOutOfRangeAfter` für die Vorwarnung, `Status` je Kette). Jede Kette hat eine feste Kennung (`BeamLine.Id`,
+  `FindLine`, nie wiederverwendet, seit v27); Spielstand und Gast-Absichten nennen sie statt des Listenindex. `LogisticsClock`: feste Reihenfolge je Frame (Erzeuger und Lift,
+  Strahlnetz, Gebäude) und höchstens 4 Simulationsschritte je Frame; mehr Zeit verfällt. Trichter und Masten sinken bei Bodenverlust selbst.
+  Darstellung (#247, #295): `BeamNetworkViews` (partial `BeamNetwork`). Strahlen (`BeamStrandRenderer`) und Fracht (`BeamCargoRenderer`)
+  sind instanziert; Farbe, Fluss und Stau stehen je Instanz in `_Tint`/`_Look` (Shader `Resources/TractorBeam`) und werden nur neu
+  berechnet, wenn sich Inhalt, Anschluss oder Übergabe ändert. Trichter und Masten haben ihr Modell nur nahe der Kamera
+  (`NearRange`/`KeepRange`), dahinter zeichnet `BeamFarRenderer` sie gebündelt. Zwischenspeicher für Weltpositionen gelten für eine
+  Lage des Planeten (`planetFrame`). Nur Anzeige: Die Logik kennt weiter Pakete, keine Stücke.
+  Bodenwacht: Ruhende Knoten werden nur geprüft, wenn neben ihnen abgebaut wurde (`VoxelPlanet.CellMined` → `WakeNodes`).
+- **Lagerregeln (#297, #298, Spielstand v28):** `Buildings/StorageRules` (rein) liest die Regeln eines Lagers aus `Building.Config` (61 Zahlen) und beantwortet
+  `Takes`/`Room`/`Accept` für `BuildingEndpoint` sowie `Holds`/`Supply` für `BufferSource`. `IBeamEndpoint.SinkFor(line)` und `Open(line)` geben jeder ankommenden Kette ihren
+  eigenen Eingang; `BeamNetwork.TargetRoom` zieht ab, was alle Ketten zum selben Ziel schon tragen. `PortFlow` (Laufzeit, nicht gespeichert) hält Vorrang und Höchstmenge je Minute.
+  Fenster: `UI/StoragePart`; Gast-Absicht `building_config` (Zahlen als Text, `BuildingConfigText`), geprüft in `EarthMining.ConfigureStorage`.
+- **Sammeldrohnenstation (#306, Spielstand v29):** `Buildings/CollectorRules` (rein) wählt Kisten (Radius, Schwelle, Material, Liste), zählt Andockplätze
+  (`CrateClaims`) und fliegt die Drohnen (`Step` auf dem Host, `Animate` beim Gast). Die Drohnen stehen in `BuildingsSnapshot.collectors` und reisen mit dem
+  Gebäudeinhalt (`ContentRevision`). `BuildingRegistry.Crates` sammelt die Roboterkisten jedes Schritts in eine wiederverwendete Liste; `CourierViews` zeichnet
+  sie in einem eigenen Pool. Abbauen mit fliegenden Drohnen: `CollectorRules.Recall` in `BuildRules.Remove`. Fenster `UI/CollectorPart`.
+- **Frachtdock (#305, Spielstand v29):** `Buildings/DockRules` (rein) entscheidet Betriebsart, Filter, Umladeschritt und Standfläche; `BuildingEndpoint`
+  und `BufferSource` lassen Ketten nur beim Beladen hinein und nur beim Entladen hinaus. `BuildingRegistry.TryDocked` sucht das Fahrzeug auf der
+  reservierten Fläche (`Building.Reserved`, Ebenenpunkt der Baustelle), `StepDocks` lädt auf dem Host alle 0,25 s um. Fenster `UI/DockPart`,
+  Einstellung über dieselbe Absicht `building_config`.
+- **Balancing des Netzes (#307):** `Progression/Balancing/NetworkBalance` hält die Tabellen aus Plan Kap. 11 (Lager, Dock, Sammelstation, Ketten je Port)
+  mit Begründung; `NetworkBalanceTests` gleicht sie mit Katalog und Regeln ab. Ketten je Port nach Logistikstufe: `LogisticsTiers.LinesPerPort`, geprüft in
+  `BeamNetwork.PortProblem` (`LinesAt`). Das ganze Netz läuft als Teststation 82 (`WholeNetworkStation`, nur auf Abruf) in `TestWorldNetworkPlayTests`.
+- **Netz im Koop (#296):** `BeamNetworkSync` zählt mit `StampLayout` jede Änderung am Aufbau (Prüfsumme über Knoten, Stufen, Ziele, Regeln, Namen).
+  Das ganze Netz reist nur bei neuem Stempel (höchstens zweimal je Sekunde), dazwischen packt `BeamContentWriter` die Ketten, deren
+  Inhalt sich geändert hat (`CrewPacket.beamStamp/beamLayout/beamContent`). Mengen sind exakt. Ein Gast wendet Inhalt nur auf den
+  Stempel an, den er hat, und lässt die Fracht zwischen zwei Paketen weitergleiten (`BeamChain.Coast`). Wer neue Felder in den
+  Aufbau einer Kette aufnimmt, muss sie in `LayoutHash` ergänzen, sonst erfahren Gäste die Änderung nicht.
 - **Roboter (`Machines/`, #201–#205):** Ein Robotertyp ist ein `RobotSpec` im `RobotCatalog`, alle drei nutzen dieselbe
   Klasse. Reine Logik:
   - `ZoneGrid`: planetenfestes Würfelkugel-Raster, `RobotZone` = Adresse (Fläche, Tiefenstufe, Größe, Lage). Jede Voxelzelle
@@ -439,9 +474,9 @@ Ort, entsteht eine Frachtkapsel mit demselben Inhalt.
   `Core/FrameMeter` misst je System (`BuildingRegistry`, `DroneFleet`, `BeamNetwork`, Roboterflotten) die Frame-Zeit
   und im Development-Build die Zahl der Allokationen (`LastFrameMs`, `LastFrameAllocations`); `-ph-benchmark-pit`
   nutzt dieselbe Sonde als Vergleichslauf.
-- **Lastverteilung (aus QA-010):** Ruhende Ketten prüfen ihren Boden reihum, eine je Physikschritt (fallende und neue
+- **Lastverteilung (aus QA-010, QA-020):** Ruhende Kettenknoten prüfen ihren Boden nur nach Abbau in ihrer Nähe (fallende und neue
   in jedem Schritt). Die Vermessungsstation frischt ihre Fundliste nach dem ersten Durchlauf mit 400 Zellen je Frame
-  auf. Die Leerlauf-Animation der Strahlen läuft nur bis 140 m um die Kamera.
+  auf. Die Leerlauf-Animation der Masten läuft nur bis 60 m um die Kamera.
 
 ## Baupanel, Werkstatt und Konstruktion (Stand 04.12.2026, Spielstand v19)
 
@@ -806,9 +841,23 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   Zusammenführer, Sortierer, Drohnensender, Kugeltanks). Gebäude: `Buildings/BuildingEndpoint`, `BufferSource`.
 - **Roboterkiste:** `Machines/RobotBox` (rein: Platz am Zonenrand, Versetzregel, Kennung je Roboter) und
   `RobotBoxSource`. Der Kisteninhalt ist der Robotertrichter, also keine neue Bilanzzeile; Roboter laden nur dort ab.
-- **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (`SorterConfig` als 9 Zahlen in
-  `BuildingSnapshot.config`: je Auslass Modus Aus/Filter/Anteil/Rest, Maske, Gewicht; Zuteilung nach Volumen-Defizit).
-  Fensterteil `UI/SorterScreen`, Absicht `building_sorter`.
+- **Zusammenführer / Sortierer:** `Buildings/MergerRules`, `SorterRules` (16 Zahlen in `BuildingSnapshot.config`:
+  je Auslass Modus, Maske, Gewicht; dann Höchstmenge und Blockadeverhalten je Auslass, „Auftragsmaterial zuerst“; 9 Zahlen
+  aus älteren Ständen hebt `SorterRules.Lift`). Wer darf, entscheidet `SorterSplit` (Laufzeit, nicht gespeichert): Defizit bei
+  Anteil, Vorrang nach Rang, Platz am Ziel, Überlauf erst, wenn niemand sonst fragt oder der Warteraum fast voll ist (#299).
+  Zusammenführer: 18 Zahlen, Eingänge nach fester Kettenkennung, Zuteilung in `InletSplit` nur bei Platzmangel.
+  Fensterteile `UI/SorterScreen` (Absicht `building_sorter`) und `UI/MergerPart` (Absicht `building_config`).
+- **Gemessene Raten (#300):** `PortFlow` zählt je Ein- und Ausgang in Sekundenfächern; `Rate` ist der Mittelwert der letzten
+  zehn vollen Sekunden (nur Host und Solo). `IBeamSource.Rate` speist die Stufenempfehlung der Streckenvorschau (`BeamTiers.TierFor`).
+- **Logistikmodus und Übersicht (#301–#303):** `Logistics/LogisticsStats` (rein) beurteilt jede Kette (`LineState`, sieben Zustände
+  mit Farbe und Symbol), fasst Ketten über Union-Find zu Netzen (Knotenmast, gemeinsames Gebäude oder gemeinsame Quelle, nie
+  der Lift), summiert Netze und Gesamtwerte und führt die Problemliste (höchstens 64). `Mining/EarthMiningLogistics` füllt sie
+  einmal je Sekunde aus `BeamNetwork.Status`, Gebäuden und Robotern und misst Abbau und Orbitlieferung über zehn Sekunden.
+  Im Modus färbt `BeamNetwork.ShowStates` die Strahlen in `RefreshLook`, `Mining/LogisticsOverlay` setzt gepoolte Tafeln
+  (kleine Welt-Canvases) an die nächsten Ketten. `UI/LogisticsScreen` ist `FieldMenu.Logistics` (20). Gäste bekommen Zustände,
+  Raten und Summen des Hosts als Text (`CrewPacket.logisticsStats`, `LogisticsStats.Format/Apply`); nicht im Spielstand.
+  `UI/LogisticsMap` zeichnet ein Netz aus gepoolten Linien (Tangentialebene, Norden oben); `EarthMining.MarkNetwork` markiert ein
+  Netz in der Welt, `ChainCarries` ist der Materialweg, `NoticeJams` meldet Zustandswechsel zu Rückstau oder Unterbrechung (#304).
 - **Wasser:** Ketten sind bei ihrem Start fest Wasser- oder Feststoffkette (`BeamLine.Water`). Wasser endet an einem
   Kugeltank oder am Wasseranschluss `SE_WaterPort` des Lifts (`SpaceElevatorRig.UseWaterPort`, Index = Programmplatz
   des Wassers) und wird dort sofort geliefert (`EarthFreight.IsDirect`/`DeliverDirect`); kein Wassercontainer.
@@ -849,7 +898,34 @@ Die Kettenlogik (`Logistics/BeamChain`, Stufen Mk I–IV) ist unverändert; neu 
   - Strahlgeräte: `Logistics/BeamDeviceMotions` für Mast, Trichter, Schwebeknoten, Schwebetrichter (Signale verbunden,
     Fracht fließt, Trichterfüllung; nur nahe am Betrachter) und die Roboterkiste (`MiningRobotFleet.MoveBoxes`).
     `Ring` und `Strahlkern` bewegt weiter `BeamNetwork` selbst.
+- **Geometrieprüfung der Fahrzeuge (#315–#322):** `build_fahrzeug.py -- <modul> --no-export --no-bake --audit <ordner>`
+  misst jede Detailstufe (`fahrzeuge/fahrzeug_audit.py`): Sauberkeit je Teil, flimmernde und zu nahe Flächen, streifende
+  Durchdringungen, sichtbare offene Ränder, schwebende Formen, Kollisionen in Bewegung. Befunde nennen Teil, Quellzeile
+  und Ort; Ausnahmen stehen als `AUDIT_ALLOW` im Modul. Der Bausatz bereinigt jede Form einzeln und entfernt verdeckte
+  Flächen innerhalb eines Teils (`fahrzeug_kit.Scratch`, `cull_buried`). Ein Modell gilt als fertig, wenn Stufe 0 ohne
+  Befund ist und das Manifest bis auf `triangles` dem alten gleicht. `--install` kopiert FBX, Manifest und `.blend`.
 - **Tests:** `BuildingRigTests`, `VehicleRigTests`, `DroneRigTests`, `BeamDeviceMotionTests` prüfen je Modell: jede
   Tabellenzeile findet ihr Teil in Ruhelage ohne Drehung, drei Detailstufen, und kein Teil verlässt beim Arbeiten das Modell.
 - **Offen:** Raupenketten laufen nicht um (nur Räder drehen), Fahrerfiguren sitzen weiter auf der Oberkante statt am
   `Sitzpunkt`, kleine Teile (Hologramme) fehlen in den fernen Detailstufen.
+
+## Bodenstruktur, Bildrate und Bodenproben (Stand 22.12.2026, Spielstand v29 unverändert)
+
+Entscheidungen #308–#314, Messung `Docs/Reports/QA-022-Testwelt-Bildspitzen.md`.
+
+- **Bodenstruktur:** `Art/TerrainTextures.Detail` ist eine zur Laufzeit erzeugte, kachelnde `Texture3D` (64³, Mipmaps;
+  R Korn, G Klumpen, B weiche Flecken, A Höhe; jeder Kanal auf Mittel 0,5 normiert, damit die Helligkeit des Geländes
+  gleich bleibt). `ShaderLook.Push` setzt sie als `_PH_TerrainDetail` und `_PH_Terrain` (x Körnung, y Relief,
+  z 1/Kachel, w Kachel in m). `EarthTerrain.shader` fragt sie nur im Forward-Pass ab (`TerrainGrain`, zwei Maßstäbe,
+  Mischung je Material); Tiefen-, Masken- und Schattenpässe kennen sie nicht. Körnung 0 oder keine gepushten Werte
+  (Editor-Vorschau, Icon-Bake) ergibt das Bild ohne Struktur. Die Werte stehen als Gruppe `LookGroup.Terrain` (Reiter
+  „Boden“) in `LookParams`; es sind damit acht Gruppen.
+- **Bildrate:** `Core/FramePacing` übersetzt `GameSettings.frameLimit` (−1 VSync, 0 unbegrenzt, sonst Bilder je
+  Sekunde) in `QualitySettings.vSyncCount` und `Application.targetFrameRate`; angewandt in `SettingsPanel.Apply`.
+  `FramePacing.MeasureUnlimited` hebt die Grenze für Messungen auf.
+- **Bodenproben:** `VoxelPlanet.EnsureLoadedAlong` lädt entlang eines Strahls nur bis zum ersten Boden und merkt
+  Chunks außerhalb des Streaming-Radius für `HoldSeconds` (20 s) vor; `UnloadFar` lässt sie so lange stehen. Alle
+  Sofort-Ladewege (`BuildPending`, `EnsureLoadedLocal`, `EnsureLoadedAlong`) backen Collider gebündelt als Job und
+  weisen sie vor der Rückkehr zu: Der Collider steht weiterhin, bevor der Aufrufer weitermacht.
+- **Messung:** `TestWorld/FrameSpikes` ordnet Bilder ab 20 ms den Unity-Phasen und den eigenen `PH.*`-Markern zu
+  (`ProfilerRecorder`, kein eingeschalteter Profiler).

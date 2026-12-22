@@ -59,6 +59,7 @@ namespace PlanetHarvest.UI
         public BuildingScreen Building { get; private set; }
         /// <summary>Destination list of the base teleporter and the marker of the survey find (plan §5).</summary>
         public TeleportScreen Teleports { get; private set; }
+        public LogisticsScreen Logistics { get; private set; }
         public SurveyMarkerView SurveyMarker { get; private set; }
         private FieldMenu displayedMenu;
         private EventSystem events;
@@ -69,9 +70,9 @@ namespace PlanetHarvest.UI
         private readonly System.Collections.Generic.List<Image> crosshair = new System.Collections.Generic.List<Image>(5);
         private bool crosshairLocked;
         private static readonly Color32 LockedRed = new Color32(255, 92, 80, 255);
-        public bool EditingAddress => (menus && menus.EditingAddress) || (Shader && Shader.Editing);
+        public bool EditingAddress => (menus && menus.EditingAddress) || (Shader && Shader.Editing) || (Building && Building.Editing);
         private bool initialized, showPerformance;
-        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue, linkSeen = int.MinValue;
+        private int measuredFrames, staticLanguage = -1, buildSeen = int.MinValue, demolishSeen = int.MinValue, linkSeen = int.MinValue, logisticsSeen = int.MinValue;
         private float sampleTime, fps;
 
         private Punch orderPunch;
@@ -305,6 +306,9 @@ namespace PlanetHarvest.UI
             Building.Initialize(mining, screen);
             Teleports = gameObject.AddComponent<TeleportScreen>();
             Teleports.Initialize(mining, screen);
+            // Logistics overview (#301): Tab in the logistics mode, inventory tab, shipping terminal.
+            Logistics = gameObject.AddComponent<LogisticsScreen>();
+            Logistics.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
             SurveyMarker.Initialize(mining, root, compass, CompassHalfWidth);
             Settings = gameObject.AddComponent<SettingsPanel>();
@@ -486,6 +490,21 @@ namespace PlanetHarvest.UI
                 return;
             }
             linkSeen = int.MinValue;
+            if (mining.LogisticsMode && displayedMenu == FieldMenu.Closed && !menuChanged)
+            {
+                // Logistics mode (#301): chains, networks, problems and the keys; follows the statistic (once a second).
+                var stats = mining.LogisticsStatus;
+                int signature = unchecked((stats.Revision * 31 + Localization.Revision) * 31 + InputHints.Revision);
+                if (signature != logisticsSeen)
+                {
+                    logisticsSeen = signature;
+                    hint.text = Localization.Format("logistics.hud", stats.Count, stats.Networks.Count, stats.Problems.Count + stats.MoreProblems) +
+                        "\n<size=85%>" + UiText.Keys(Localization.Text("logistics.hudKeys")) + "</size>";
+                }
+                initialized = false;
+                return;
+            }
+            logisticsSeen = int.MinValue;
             int place = mining.AtIntake ? 1 + (int)(pack.Amount / unit) : mining.AtTerminal ? -1 : 0;
             var state = (mining.Equipment.Slot, mining.Target, mining.Bin ? mining.Bin.Material : MaterialId.None,
                 mining.AtWorkshop || mining.AtPad || mining.NearVehicle != null || mining.Riding != null || mining.AtLift != 0, pack.Revision, cargo.Revision, mining.Equipment.Tools.Active, mining.Menu,
@@ -1074,6 +1093,11 @@ namespace PlanetHarvest.UI
             {
                 argument = status.Material.Name();
                 return "chain.name";
+            }
+            if (Logistics.BeamJunction.IsJunction(status.Endpoint))
+            {
+                argument = status.Endpoint - Logistics.BeamJunction.EndpointBase;
+                return "chain.nameJunction";
             }
             if (status.Endpoint > 0)
             {

@@ -230,8 +230,14 @@ namespace PlanetHarvest.Core
         /// (unchanged) sites out. Not saved.
         /// </summary>
         [NonSerialized] internal Planets.Placement.BuildSiteSnapshot[] knownSites;
+        /// <summary>
+        /// Updates between host and guest: layout number of the beam network, and the packed content of its chains when the
+        /// layout itself did not change (<see cref="logistics"/> is null then). Travels in the packet, never in a save.
+        /// </summary>
+        [NonSerialized] internal int beamStamp;
+        [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 26;
+        public const int CurrentVersion = 29;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
 
@@ -616,6 +622,25 @@ namespace PlanetHarvest.Core
                 // drive mode with the first pattern; the number keeps older builds from joining with the old controls.
                 version = 26;
             }
+            if (version == 26)
+            {
+                // Stable ids of the beam chains (logistics.lines[].id, nextLine, #291): numbered in their order, nothing else
+                // changes. A single chain from before version 10 gets its id when the network takes it over.
+                logistics?.AssignIds();
+                version = 27;
+            }
+            if (version == 27)
+            {
+                // Storage rules, silo and industrial store (buildings.buildings[].config, kinds 16 and 17, #297, #298). A buffer
+                // store without rules works as before; the number keeps older builds from loading rules they do not know.
+                version = 28;
+            }
+            if (version == 28)
+            {
+                // Cargo dock (kind 18, its mode and material in buildings.buildings[].config, #305) and the collection drone
+                // station (plan LOGISTIKNETZ §10): nothing to convert; the number keeps older builds from loading them.
+                version = 29;
+            }
         }
 
         /// <summary>Version 22 → 23: <see cref="guest"/> becomes <see cref="guests"/>[0] (seat 1, no id, no name).</summary>
@@ -855,15 +880,34 @@ namespace PlanetHarvest.Core
         /// </summary>
         public long Booked(MaterialId material)
         {
+            long total = 0;
+            for (int pool = 0; pool < LiveLedger.Pools; pool++) total += Booked(material, (BalancePool)pool);
+            return total;
+        }
+
+        /// <summary>One line of the material balance. Every new kind of container needs its line here (or belongs to one).</summary>
+        public long Booked(MaterialId material, BalancePool pool)
+        {
             int id = (int)material;
-            long packs = At(host?.amounts, id) + (version < 23 ? At(guest?.amounts, id) : 0);
-            if (guests != null) foreach (var member in guests) packs += At(member?.amounts, id);
-            return packs + At(freight?.loadsByMaterial, id) + At(freight?.deliveredByMaterial, id)
-                + (freight != null && freight.flying == material ? freight.cabinLoad : 0)
-                + BeamNetwork.Holding(logistics, material) + Machines.MiningRobot.Holding(fleet, material)
-                + Machines.MiningRobot.Holding(precision, material) + Machines.MiningRobot.Holding(sweepers, material) + Vehicles.VehicleBay.Holding(vehicles, material)
-                + SalvageCapsules.Holding(capsules, material) + Buildings.BuildingLedger.Holding(buildings, material)
-                + global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
+            switch (pool)
+            {
+                case BalancePool.Backpacks:
+                    long packs = At(host?.amounts, id) + (version < 23 ? At(guest?.amounts, id) : 0);
+                    if (guests != null) foreach (var member in guests) packs += At(member?.amounts, id);
+                    return packs;
+                case BalancePool.Containers: return At(freight?.loadsByMaterial, id);
+                case BalancePool.Cabin: return freight != null && freight.flying == material ? freight.cabinLoad : 0;
+                case BalancePool.Orbit: return At(freight?.deliveredByMaterial, id);
+                case BalancePool.Beams: return BeamNetwork.Holding(logistics, material);
+                case BalancePool.Robots:
+                    return Machines.MiningRobot.Holding(fleet, material) + Machines.MiningRobot.Holding(precision, material) +
+                        Machines.MiningRobot.Holding(sweepers, material);
+                case BalancePool.Vehicles: return Vehicles.VehicleBay.Holding(vehicles, material);
+                case BalancePool.Capsules: return SalvageCapsules.Holding(capsules, material);
+                case BalancePool.Buildings: return Buildings.BuildingLedger.Holding(buildings, material);
+                case BalancePool.Drones: return global::PlanetHarvest.Drones.DroneFleetState.Holding(drones, material);
+                default: throw new ArgumentOutOfRangeException(nameof(pool));
+            }
         }
 
         /// <summary>Version 23 crew: the host is seat 0, guests hold distinct seats 1–3 and distinct non-empty ids.</summary>

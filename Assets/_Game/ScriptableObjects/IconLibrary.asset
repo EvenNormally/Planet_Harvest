@@ -40,6 +40,7 @@ MonoBehaviour:
   robot: {fileID: 21300000, guid: 8cc70adc83432664897b2352c4a38147, type: 3}
   pump: {fileID: 21300000, guid: 0675e64ac73818e439697ed79e0eadfa, type: 3}
   buildIds:
+  - route
   - hopper
   - mast
   - hovernode
@@ -47,6 +48,10 @@ MonoBehaviour:
   - robot
   - survey
   - buffer
+  - silo
+  - greatstore
+  - dock
+  - collector
   - teleporter
   - depot
   - pump
@@ -73,6 +78,7 @@ MonoBehaviour:
   - railing
   - corner
   buildSprites:
+  - {fileID: 21300000, guid: 8bc0e1071f5f243539083af5f8d0a734, type: 3}
   - {fileID: 21300000, guid: adc8c14ab573efa49a62bb7eee6ea99a, type: 3}
   - {fileID: 21300000, guid: 8ac62efb46fb4444ba405b27042c32d9, type: 3}
   - {fileID: 21300000, guid: 73e6167362069b24aa95a52d4d92347c, type: 3}
@@ -80,6 +86,10 @@ MonoBehaviour:
   - {fileID: 21300000, guid: f742b7113f35402438e7cef4b5b1062a, type: 3}
   - {fileID: 21300000, guid: 23c28d181b2a6f440a329921d4ce66b4, type: 3}
   - {fileID: 21300000, guid: 57d69e7dc7a0a27439e726e6baea7ba0, type: 3}
+  - {fileID: 21300000, guid: c581c00ff5b5d4d368430f69f073263c, type: 3}
+  - {fileID: 21300000, guid: ef291a963312d4e8fa689c5b3095106c, type: 3}
+  - {fileID: 21300000, guid: 2618157f23ca543cf8e48f87dc1b14ac, type: 3}
+  - {fileID: 21300000, guid: 3894723491d9c484fbafed025dd9c5a3, type: 3}
   - {fileID: 21300000, guid: d4a73bbdc353cff46b5ef3dbef6a02bb, type: 3}
   - {fileID: 21300000, guid: d4d533b4b64a7534aa2a04cd3e3f77a8, type: 3}
   - {fileID: 21300000, guid: 872c1434df5a3c447b9fd160a4a0aa67, type: 3}

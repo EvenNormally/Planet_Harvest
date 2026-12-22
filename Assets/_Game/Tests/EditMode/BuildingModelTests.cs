@@ -99,14 +99,14 @@ namespace PlanetHarvest.Tests
                     }
                 Assert.AreEqual(kind == BuildingKind.Workshop, points.Exit != null, kind + " exit");
                 Assert.AreEqual(kind == BuildingKind.Workshop, points.Bay != null, kind + " bay");
-                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
-                    kind == BuildingKind.DroneSender, points.PortIn != null, kind + " inlet");
-                Assert.AreEqual(kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || PumpRules.HoldsWater(kind) ||
-                    kind == BuildingKind.DroneReceiver, points.PortOut != null, kind + " outlet");
-                Assert.AreEqual(kind == BuildingKind.Sorter, points.PortOutB != null && points.PortOutC != null, kind + " outlets B and C (#238)");
+                Assert.AreEqual(StorageRules.IsStore(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
+                    kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock, points.PortIn != null, kind + " inlet");
+                Assert.AreEqual(StorageRules.IsStore(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || PumpRules.HoldsWater(kind) ||
+                    kind == BuildingKind.DroneReceiver || kind == BuildingKind.CargoDock || kind == BuildingKind.CollectorStation, points.PortOut != null, kind + " outlet");
+                Assert.AreEqual(kind == BuildingKind.Sorter || kind == BuildingKind.GreatStore || kind == BuildingKind.CargoDock, points.PortOutB != null && points.PortOutC != null, kind + " outlets B and C (#238)");
                 Assert.AreEqual(kind == BuildingKind.Teleporter, points.Arrival != null, kind + " arrival");
-                Assert.AreEqual(kind == BuildingKind.Hangar || kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver,
-                    points.Launch != null, kind + " launch");
+                Assert.AreEqual(kind == BuildingKind.Hangar || kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver ||
+                    kind == BuildingKind.CollectorStation, points.Launch != null, kind + " launch");
                 Object.DestroyImmediate(root.gameObject);
             }
         }

@@ -24,7 +24,8 @@ namespace PlanetHarvest.Tests
         private static readonly BuildingKind[] Kinds =
         {
             BuildingKind.Workshop, BuildingKind.Survey, BuildingKind.Buffer, BuildingKind.Teleporter, BuildingKind.Depot, BuildingKind.PumpHub,
-            BuildingKind.BallTank, BuildingKind.Sorter, BuildingKind.Merger, BuildingKind.DroneSender, BuildingKind.DroneReceiver, BuildingKind.Hangar
+            BuildingKind.BallTank, BuildingKind.Sorter, BuildingKind.Merger, BuildingKind.DroneSender, BuildingKind.DroneReceiver, BuildingKind.Hangar,
+            BuildingKind.Silo, BuildingKind.GreatStore, BuildingKind.CargoDock, BuildingKind.CollectorStation
         };
 
         private static void CheckTexts(EarthHud hud, string state, List<string> problems)
@@ -42,7 +43,7 @@ namespace PlanetHarvest.Tests
             }
         }
 
-        private static IEnumerator LookAt(GameDriver game, DeviceTarget target, string name, List<string> problems)
+        internal static IEnumerator LookAt(GameDriver game, DeviceTarget target, string name, List<string> problems)
         {
             var miner = game.Miner;
             var hud = miner.GetComponent<EarthHud>();
@@ -65,6 +66,17 @@ namespace PlanetHarvest.Tests
                     yield return null;
                     CheckTexts(hud, $"{language} {name} {tab}", problems);
                     if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_{tab}", .1f);
+                    var ports = tab == BuildingScreen.Tab.Special ? GameDriver.Find(StoragePart.PagePrefix + 1) : null;
+                    if (ports != null)
+                    {
+                        // The storage rules have a second page: outlets and inlets.
+                        ports.GetComponent<Button>().onClick.Invoke();
+                        yield return null;
+                        CheckTexts(hud, $"{language} {name} ports", problems);
+                        if (language == GameLanguage.German) yield return GameDriver.Evidence($"fenster_{name}_Anschluesse", .1f);
+                        GameDriver.Find(StoragePart.PagePrefix + 0).GetComponent<Button>().onClick.Invoke();
+                        yield return null;
+                    }
                     if (tab != BuildingScreen.Tab.Links) continue;
                     foreach (string add in new[] { LinksPanel.AddIn, LinksPanel.AddOut })
                     {

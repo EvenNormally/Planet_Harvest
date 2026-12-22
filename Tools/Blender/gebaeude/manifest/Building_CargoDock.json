@@ -1,0 +1,1043 @@
+{
+ "name": "Building_CargoDock",
+ "description": "Frachtdock 8 x 8 m, 6 m hoch, freie Abstellflaeche links (-x): Ladehalle mit Rolltor zur Flaeche, Prallpuffern und Docklichtern, Ladeportal mit verfahrbarer Bruecke, Laufkatze und Teleskop-Ladeduese, Puffertrommel mit Einlasslinse auf dem Dach (Port_In), Auslaesse A und B rechts (Port_Out, Port_Out_B), C hinten (Port_Out_C), Pult, Leiter, Antenne, Luefter, Warnleuchte. Bewegte Teile siehe moving.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_CargoDock.fbx",
+ "module": "g18_frachtdock",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Tor0": {
+   "pivot": [
+    -1.73,
+    0.26,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Tor1": {
+   "pivot": [
+    -1.755,
+    1.045,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Tor2": {
+   "pivot": [
+    -1.78,
+    1.83,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Portal": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    -3.8,
+    5.74,
+    0
+   ],
+   "parent": "Portal"
+  },
+  "Kranbruecke": {
+   "pivot": [
+    -2.45,
+    5.2,
+    0
+   ],
+   "parent": "Portal"
+  },
+  "Laufkatze": {
+   "pivot": [
+    -2.45,
+    4.97,
+    0
+   ],
+   "parent": "Kranbruecke"
+  },
+  "Ruessel0": {
+   "pivot": [
+    -2.45,
+    3.72,
+    0
+   ],
+   "parent": "Laufkatze"
+  },
+  "Ruessel1": {
+   "pivot": [
+    -2.45,
+    3.5,
+    0
+   ],
+   "parent": "Ruessel0"
+  },
+  "Ruessel2": {
+   "pivot": [
+    -2.45,
+    3.28,
+    0
+   ],
+   "parent": "Ruessel1"
+  },
+  "Einlasslinse": {
+   "pivot": [
+    1.44,
+    5.66,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Pegel0_0": {
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "parent": "Rumpf"
+  },
+  "Pegel0_1": {
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "parent": "Pegel0_0"
+  },
+  "Pegel0_2": {
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "parent": "Pegel0_1"
+  },
+  "Pegel0_3": {
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "parent": "Pegel0_2"
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.6,
+    4.41,
+    2.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Luefter1": {
+   "pivot": [
+    -0.6,
+    4.41,
+    -2.4
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne": {
+   "pivot": [
+    2.9,
+    4.463,
+    -2.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Antennenschuessel": {
+   "pivot": [
+    2.9,
+    4.73,
+    -2.9
+   ],
+   "parent": "Antenne"
+  },
+  "Linse0": {
+   "pivot": [
+    4.0,
+    1.0,
+    2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Linse1": {
+   "pivot": [
+    4.0,
+    1.0,
+    -2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Linse2": {
+   "pivot": [
+    0.0,
+    1.0,
+    -4.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Hologramm": {
+   "pivot": [
+    0.209,
+    1.23,
+    3.52
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -1.1,
+    3.18,
+    3.375
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -0.8,
+    3.18,
+    3.375
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe3": {
+   "pivot": [
+    -0.5,
+    3.18,
+    3.375
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger": {
+   "pivot": [
+    1.0,
+    1.95,
+    3.42
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    3.62,
+    2.25,
+    3.66
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "anchors": {
+  "Port_In": {
+   "point": [
+    1.44,
+    6.4,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out": {
+   "point": [
+    4.3,
+    1.0,
+    2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out_B": {
+   "point": [
+    4.3,
+    1.0,
+    -2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out_C": {
+   "point": [
+    0.0,
+    1.0,
+    -4.3
+   ],
+   "parent": "Rumpf"
+  },
+  "Bedienpult": {
+   "point": [
+    0.55,
+    1.05,
+    3.92
+   ],
+   "parent": "Rumpf"
+  }
+ },
+ "size": [
+  7.974,
+  5.971,
+  7.98
+ ],
+ "lo": [
+  -3.964,
+  0.0,
+  -4.01
+ ],
+ "hi": [
+  4.01,
+  5.971,
+  3.97
+ ],
+ "triangles": [
+  27442,
+  9088,
+  1514
+ ],
+ "footprint": [
+  8.0,
+  8.0
+ ],
+ "height": 6.0,
+ "moving": [
+  {
+   "name": "Tor0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.73,
+    0.26,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 2.355,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    2.355
+   ],
+   "animation": "gate slat 1 of 4 rises 2.35 m (telescoping roll gate, the lowest travels furthest)"
+  },
+  {
+   "name": "Tor1",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.755,
+    1.045,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 1.57,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    1.57
+   ],
+   "animation": "gate slat 2 of 4 rises 1.57 m (telescoping roll gate, the lowest travels furthest)"
+  },
+  {
+   "name": "Tor2",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.78,
+    1.83,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.785,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.785
+   ],
+   "animation": "gate slat 3 of 4 rises 0.78 m (telescoping roll gate, the lowest travels furthest)"
+  },
+  {
+   "name": "Warnleuchte",
+   "parent": "Portal",
+   "pivot": [
+    -3.8,
+    5.74,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 200,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon on the gantry turns while the dock loads"
+  },
+  {
+   "name": "Kranbruecke",
+   "parent": "Portal",
+   "pivot": [
+    -2.45,
+    5.2,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -0.9,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.9,
+    0.0
+   ],
+   "animation": "loading bridge travels from the hall towards the pad while the dock loads (stays inside the footprint)"
+  },
+  {
+   "name": "Laufkatze",
+   "parent": "Kranbruecke",
+   "pivot": [
+    -2.45,
+    4.97,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 1.6,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -1.6,
+    1.6
+   ],
+   "animation": "trolley runs along the bridge to and fro while the chute fills the vehicle"
+  },
+  {
+   "name": "Ruessel0",
+   "parent": "Laufkatze",
+   "pivot": [
+    -2.45,
+    3.72,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -0.7,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.7,
+    0.0
+   ],
+   "animation": "loading chute segment 1 of 3 lowers 0.7 m into the vehicle while the dock loads"
+  },
+  {
+   "name": "Ruessel1",
+   "parent": "Ruessel0",
+   "pivot": [
+    -2.45,
+    3.5,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -0.7,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.7,
+    0.0
+   ],
+   "animation": "loading chute segment 2 of 3 lowers 0.7 m into the vehicle while the dock loads"
+  },
+  {
+   "name": "Ruessel2",
+   "parent": "Ruessel1",
+   "pivot": [
+    -2.45,
+    3.28,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -0.7,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.7,
+    0.0
+   ],
+   "animation": "loading chute segment 3 of 3 lowers 0.7 m into the vehicle while the dock loads"
+  },
+  {
+   "name": "Einlasslinse",
+   "parent": "Rumpf",
+   "pivot": [
+    1.44,
+    5.66,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet lens on the buffer drum turns while beams deliver"
+  },
+  {
+   "name": "Pegel0_0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.08,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.08
+   ],
+   "animation": "fill gauge segment 1 of 4: rises 0.08 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel0_1",
+   "parent": "Pegel0_0",
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.08,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.08
+   ],
+   "animation": "fill gauge segment 2 of 4: rises 0.08 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel0_2",
+   "parent": "Pegel0_1",
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.08,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.08
+   ],
+   "animation": "fill gauge segment 3 of 4: rises 0.08 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Pegel0_3",
+   "parent": "Pegel0_2",
+   "pivot": [
+    1.44,
+    4.7,
+    -1.2925
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.08,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.08
+   ],
+   "animation": "fill gauge segment 4 of 4: rises 0.08 m at full fill (the column is nested, the segments add up)"
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.6,
+    4.41,
+    2.4
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -300,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "roof vent fan of the hall"
+  },
+  {
+   "name": "Luefter1",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.6,
+    4.41,
+    -2.4
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 300,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "roof vent fan of the hall"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Rumpf",
+   "pivot": [
+    2.9,
+    4.463,
+    -2.9
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 60,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -60,
+    60
+   ],
+   "animation": "dish on the roof looks to and fro while the dock works"
+  },
+  {
+   "name": "Antennenschuessel",
+   "parent": "Antenne",
+   "pivot": [
+    2.9,
+    4.73,
+    -2.9
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 12,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -12,
+    12
+   ],
+   "animation": "dish nods with its swing"
+  },
+  {
+   "name": "Linse0",
+   "parent": "Rumpf",
+   "pivot": [
+    4.0,
+    1.0,
+    2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet A turns while it hands out"
+  },
+  {
+   "name": "Linse1",
+   "parent": "Rumpf",
+   "pivot": [
+    4.0,
+    1.0,
+    -2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet B turns while it hands out"
+  },
+  {
+   "name": "Linse2",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    1.0,
+    -4.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet C turns while it hands out"
+  },
+  {
+   "name": "Hologramm",
+   "parent": "Rumpf",
+   "pivot": [
+    0.209,
+    1.23,
+    3.52
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 30,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "the dock and a vehicle turn as a hologram over the desk"
+  },
+  {
+   "name": "Zeiger",
+   "parent": "Rumpf",
+   "pivot": [
+    1.0,
+    1.95,
+    3.42
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -240,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    -240,
+    0.0
+   ],
+   "animation": "fill dial of the dock's buffer: empty = up left, full = right"
+  }
+ ],
+ "colliders": {
+  "COL_Box_Boden": {
+   "centre": [
+    0.0,
+    0.12,
+    0.0
+   ],
+   "size": [
+    7.9,
+    0.24,
+    7.9
+   ]
+  },
+  "COL_Box_Halle": {
+   "centre": [
+    0.925,
+    2.3,
+    -0.125
+   ],
+   "size": [
+    5.45,
+    4.12,
+    7.05
+   ]
+  },
+  "COL_Box_Puffer": {
+   "centre": [
+    1.44,
+    4.87,
+    0.0
+   ],
+   "size": [
+    2.8,
+    1.22,
+    2.8
+   ]
+  },
+  "COL_Box_BeinH": {
+   "centre": [
+    -3.62,
+    2.72,
+    -3.5
+   ],
+   "size": [
+    0.6,
+    4.96,
+    0.6
+   ]
+  },
+  "COL_Box_TraegerH": {
+   "centre": [
+    -2.505,
+    5.08,
+    -3.5
+   ],
+   "size": [
+    2.71,
+    0.5,
+    0.36
+   ]
+  },
+  "COL_Box_BeinV": {
+   "centre": [
+    -3.62,
+    2.72,
+    3.5
+   ],
+   "size": [
+    0.6,
+    4.96,
+    0.6
+   ]
+  },
+  "COL_Box_TraegerV": {
+   "centre": [
+    -2.505,
+    5.08,
+    3.5
+   ],
+   "size": [
+    2.71,
+    0.5,
+    0.36
+   ]
+  },
+  "COL_Box_Bruecke": {
+   "centre": [
+    -2.45,
+    5.1,
+    0.0
+   ],
+   "size": [
+    0.6,
+    0.5,
+    7.0
+   ]
+  },
+  "COL_Box_Prallpuffer": {
+   "centre": [
+    -1.83,
+    1.05,
+    0.0
+   ],
+   "size": [
+    0.3,
+    1.5,
+    4.7
+   ]
+  },
+  "COL_Box_AuslassA": {
+   "centre": [
+    3.78,
+    1.07,
+    2.0
+   ],
+   "size": [
+    0.52,
+    1.66,
+    0.84
+   ]
+  },
+  "COL_Box_AuslassB": {
+   "centre": [
+    3.78,
+    1.07,
+    -2.0
+   ],
+   "size": [
+    0.52,
+    1.66,
+    0.84
+   ]
+  },
+  "COL_Box_AuslassC": {
+   "centre": [
+    0.0,
+    1.07,
+    -3.78
+   ],
+   "size": [
+    0.84,
+    1.66,
+    0.52
+   ]
+  },
+  "COL_Box_Leiter": {
+   "centre": [
+    3.74,
+    2.725,
+    0.0
+   ],
+   "size": [
+    0.46,
+    4.97,
+    0.62
+   ]
+  },
+  "COL_Box_Pult": {
+   "centre": [
+    0.55,
+    0.72,
+    3.58
+   ],
+   "size": [
+    1.22,
+    0.96,
+    0.6
+   ]
+  },
+  "COL_Box_Lampe": {
+   "centre": [
+    3.62,
+    1.2,
+    3.66
+   ],
+   "size": [
+    0.34,
+    2.0,
+    0.34
+   ]
+  },
+  "COL_Box_Poller": {
+   "centre": [
+    3.7,
+    0.37,
+    -3.7
+   ],
+   "size": [
+    0.26,
+    0.26,
+    0.26
+   ]
+  },
+  "COL_Box_Endtraeger": {
+   "centre": [
+    -3.8,
+    5.5,
+    0.0
+   ],
+   "size": [
+    0.4,
+    0.6,
+    7.3
+   ]
+  }
+ }
+}

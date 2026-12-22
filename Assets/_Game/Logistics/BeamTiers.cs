@@ -73,6 +73,13 @@ namespace PlanetHarvest.Logistics
         public static float CubicMetresPerMinute(int tier, float stepSeconds, bool water) =>
             CubicMetresPerMinute(tier, stepSeconds) * (water ? WaterFactor : 1);
 
+        /// <summary>The lowest tier that carries a rate (m³ per minute); the highest one when none does.</summary>
+        public static int TierFor(float rate, float stepSeconds, bool water)
+        {
+            for (int tier = 0; tier < Highest; tier++) if (CubicMetresPerMinute(tier, stepSeconds, water) >= rate) return tier;
+            return Highest;
+        }
+
         /// <summary>Hopper capacity of a tier (cm³); Mk I is <paramref name="mkOneVolume"/> (from the settings).</summary>
         public static long HopperVolume(int tier, long mkOneVolume)
         {

@@ -25,7 +25,8 @@ namespace PlanetHarvest.Art
             InkId = Shader.PropertyToID("_PH_Ink"), InkMoreId = Shader.PropertyToID("_PH_InkMore"), InkColorId = Shader.PropertyToID("_PH_InkColor"),
             WearId = Shader.PropertyToID("_PH_Wear"), WearMoreId = Shader.PropertyToID("_PH_WearMore"),
             WearSteelId = Shader.PropertyToID("_PH_WearSteel"), WearRustId = Shader.PropertyToID("_PH_WearRust"),
-            PaletteLutId = Shader.PropertyToID("_PH_PaletteLut"), WearDetailId = Shader.PropertyToID("_PH_WearDetail");
+            PaletteLutId = Shader.PropertyToID("_PH_PaletteLut"), WearDetailId = Shader.PropertyToID("_PH_WearDetail"),
+            TerrainId = Shader.PropertyToID("_PH_Terrain"), TerrainDetailId = Shader.PropertyToID("_PH_TerrainDetail");
 
         public static ShaderLookSettings Factory { get { Ensure(); return factory; } }
         public static ShaderLookSettings Applied { get { Ensure(); return applied; } }
@@ -165,6 +166,9 @@ namespace PlanetHarvest.Art
             Shader.SetGlobalVector(WearRustId, s.rustColor.linear);
             Shader.SetGlobalTexture(PaletteLutId, IndustrialPalette.Lut(IndustrialPalette.Roles.Of(s)));
             Shader.SetGlobalTexture(WearDetailId, WearTextures.Detail);
+            float tile = Mathf.Max(s.terrainScale, .5f);
+            Shader.SetGlobalVector(TerrainId, new Vector4(s.terrainTexture, s.terrainRelief, 1 / tile, tile));
+            Shader.SetGlobalTexture(TerrainDetailId, TerrainTextures.Detail);
             Planets.PlanetAtmosphere.ApplyLook(s);
             PostEffects.ApplyLook(s);
             Revision++;

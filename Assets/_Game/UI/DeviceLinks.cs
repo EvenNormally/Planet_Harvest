@@ -35,16 +35,18 @@ namespace PlanetHarvest.UI
 
         public static string LineName(EarthMining mining, BeamLine line)
         {
+            if (!string.IsNullOrEmpty(line?.Name)) return line.Name;
             var lines = mining.Beams.Lines;
             for (int i = 0; i < lines.Count; i++) if (lines[i] == line) return Localization.Format("device.chain", i + 1);
             return string.Empty;
         }
 
-        public static bool HasInlet(EarthMining mining, in DeviceTarget target) => target.Kind == DeviceKind.Node ||
+        public static bool HasInlet(EarthMining mining, in DeviceTarget target) =>
+            (target.Kind == DeviceKind.Node && mining.Beams.JunctionOf(target.Line, target.Node) == null) ||
             (target.Kind == DeviceKind.Building && mining.Buildings.Ledger.Find(target.Id) is Building b &&
              (BuildingSheet.HasInlet(b.Kind) || b.Kind == BuildingKind.DroneReceiver));
 
-        public static bool HasOutlet(EarthMining mining, in DeviceTarget target) => target.Kind != DeviceKind.Building ||
+        public static bool HasOutlet(EarthMining mining, in DeviceTarget target) => target.Kind == DeviceKind.Robot || (target.Kind == DeviceKind.Node && HasInlet(mining, target)) ||
             (mining.Buildings.Ledger.Find(target.Id) is Building b && (BuildingSheet.HasOutlet(b.Kind) || b.Kind == BuildingKind.DroneSender));
 
         /// <summary>The other end is chosen in the routes part, not by linking a chain.</summary>
@@ -110,7 +112,7 @@ namespace PlanetHarvest.UI
                     for (int e = 0; e < beams.Endpoints.Count; e++)
                     {
                         var endpoint = beams.Endpoints[e];
-                        if (endpoint.EndpointId == line.EndpointId || endpoint.Water != line.Water) continue;
+                        if (endpoint is BeamJunction || endpoint.EndpointId == line.EndpointId || endpoint.Water != line.Water) continue;
                         into.Add(TargetOption(mining, line, 0, endpoint.EndpointId, BuildingName(mining, endpoint.EndpointId), endpoint.InletPosition));
                     }
                 }
@@ -219,7 +221,7 @@ namespace PlanetHarvest.UI
         }
 
         private static string Lettered(EarthMining mining, in BeamLinkRef outlet, string name) =>
-            outlet.IsBuilding && mining.Buildings.Ledger.Find(outlet.id)?.Kind == BuildingKind.Sorter ? (char)('A' + outlet.outlet) + ":  " + name : name;
+            outlet.IsBuilding && BuildingSheet.Outlets(mining.Buildings.Ledger.Find(outlet.id)) > 1 ? (char)('A' + outlet.outlet) + ":  " + name : name;
 
         private static void Outlets(EarthMining mining, in DeviceTarget target)
         {
@@ -230,9 +232,7 @@ namespace PlanetHarvest.UI
                 if (index >= 0) outlets.Add(mining.FleetOf(target.Fleet).BoxLink(index));
                 return;
             }
-            var kind = mining.Buildings.Ledger.Find(target.Id)?.Kind ?? BuildingKind.None;
-            if (!BuildingSheet.HasOutlet(kind)) return;
-            int count = kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
+            int count = BuildingSheet.Outlets(mining.Buildings.Ledger.Find(target.Id));
             for (int o = 0; o < count; o++) outlets.Add(new BeamLinkRef(BeamDevice.Building, target.Id, o));
         }
 
@@ -259,6 +259,7 @@ namespace PlanetHarvest.UI
             {
                 case DeviceKind.Building: return Localization.Text(mining.Buildings.Hint(target.Id).NameKey);
                 case DeviceKind.Node:
+                    if (mining.Beams.JunctionOf(target.Line, target.Node) is JunctionMast junction) return Localization.Text("beam.junction") + " " + junction.Id;
                     return target.Node == 0 ? Localization.Text(target.Line.Water ? "building.waterbeam" : "building.hopper") + "  ·  " + DeviceLinks.LineName(mining, target.Line)
                         : Localization.Format("chain.mast", target.Node) + "  ·  " + DeviceLinks.LineName(mining, target.Line);
                 default:
@@ -280,7 +281,7 @@ namespace PlanetHarvest.UI
             switch (target.Kind)
             {
                 case DeviceKind.Building: return mining.Buildings.Ledger.Find(target.Id).Entry.Id;
-                case DeviceKind.Node: return target.Node > 0 ? BeamTiers.Hovers(target.Line.Tier(target.Node)) ? "hovernode" : "mast" : target.Line.Water ? "waterbeam" : "hopper";
+                case DeviceKind.Node: return target.Node > 0 || target.Line.Branch ? BeamTiers.Hovers(target.Line.Tier(target.Node)) ? "hovernode" : "mast" : target.Line.Water ? "waterbeam" : "hopper";
                 default: return target.Fleet == RobotFleet.Giant ? "giant" : target.Fleet == RobotFleet.Sweeper ? "sweeper" : "robot";
             }
         }

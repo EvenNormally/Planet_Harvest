@@ -18,6 +18,7 @@ namespace PlanetHarvest.UI
             ["look.tab.Colours"] = ("Farben", "Colours"),
             ["look.tab.Ink"] = ("Technik", "Gear"),
             ["look.tab.Material"] = ("Metall", "Metal"),
+            ["look.tab.Terrain"] = ("Boden", "Ground"),
             ["look.group.Contours"] = ("Terrainkonturen", "Terrain contours"),
             ["look.group.Dots"] = ("Punktraster", "Dot raster"),
             ["look.group.Shadows"] = ("Schatten", "Shadows"),
@@ -25,6 +26,7 @@ namespace PlanetHarvest.UI
             ["look.group.Colours"] = ("Farben", "Colours"),
             ["look.group.Ink"] = ("Technikkonturen", "Equipment lines"),
             ["look.group.Material"] = ("Abgenutztes Metall", "Worn metal"),
+            ["look.group.Terrain"] = ("Bodenstruktur", "Ground structure"),
             ["look.unit.px"] = ("px", "px"),
             ["look.unit.percent"] = ("%", "%"),
             ["look.unit.m"] = ("m", "m"),
@@ -190,7 +192,17 @@ namespace PlanetHarvest.UI
             ["look.warnColor"] = ("Warnlack", "Warning paint"),
             ["look.warnColor.help"] = ("Verblichener Lack auf orangen und gelben Flächen, Warnstreifen.", "Faded paint on orange and yellow parts, hazard stripes."),
             ["look.rustColor"] = ("Rostfarbe", "Rust colour"),
-            ["look.rustColor.help"] = ("Farbe des Rosts.", "Colour of the rust.")
+            ["look.rustColor.help"] = ("Farbe des Rosts.", "Colour of the rust."),
+
+            ["look.terrainTexture"] = ("Körnung", "Grain"),
+            ["look.terrainTexture.help"] = ("Wie stark Erde, Fels, Gras und Sand in der Helligkeit gekörnt sind. 0 zeigt glatte Farbflächen. In der Ferne blendet die Körnung von selbst aus.",
+                "How strongly soil, rock, grass and sand are grained in brightness. 0 shows flat colour. The grain fades out by itself in the distance."),
+            ["look.terrainRelief"] = ("Relief", "Relief"),
+            ["look.terrainRelief.help"] = ("Wie stark die Körnung das Licht bricht. Nur in der Nähe sichtbar; die Form des Bodens ändert sich nicht.",
+                "How strongly the grain catches the light. Only visible up close; the shape of the ground does not change."),
+            ["look.terrainScale"] = ("Mustergröße", "Pattern size"),
+            ["look.terrainScale.help"] = ("Größe des feinen Musters in Metern. Ein zweites, etwa sechsmal so großes Muster gliedert weite Flächen.",
+                "Size of the fine pattern in metres. A second one, about six times as large, structures wide areas.")
         };
     }
 }

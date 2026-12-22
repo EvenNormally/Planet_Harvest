@@ -65,13 +65,19 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | 41 | Direkte Kette | Trichter, ein Mast, Stein-Port. Alles Eingefüllte muss am Port ankommen. | Trichter nachfüllen |
 | 42 | Lange Kette mit Kurve | Mehrere Masten über den Hügel zum Erde-Port. Gemessen wird der Abstand im Raum, nicht am Boden. | Trichter nachfüllen |
 | 43 | Durchsatz und Engpass | Kette in ein Pufferlager, Stufe wählbar: 120, 480, 1 920 und 4 800 m³/min. Der langsamste Knoten begrenzt die Kette. | Alles Mk I · Alles Mk II · Alles Mk III · Alles Mk IV · Mk III mit einem Knoten Mk I |
-| 44 | Sortierer | Vier Materialien hinein: Ausgang A Eisen, B Kupfer, C der Rest. In keinem Lager darf Fremdes liegen. | Mischung nachfüllen |
-| 45 | Verteiler, auch in Reihe | Sortierer im Modus Anteil: 1 zu 1, dahinter 1 zu 3. Erwartet sind 50, 12,5 und 37,5 Prozent. | Weitere 80 m³ verteilen · Kreis schließen (wird abgelehnt) |
-| 46 | Zusammenführer | Drei Ketten verschiedener Stufen in einen Zusammenführer und weiter zum Quarz-Port. Jeder Eingang wird bedient. | Alle Trichter nachfüllen |
+| 44 | Sortierer | Vier Materialien hinein: Ausgang A Eisen, B Kupfer, C der Rest. In keinem Lager darf Fremdes liegen. | Mischung nachfüllen · Eisenlager zu, C als Überlauf · Wieder nach Filter |
+| 45 | Verteiler, auch in Reihe | Sortierer im Modus Anteil: 1 zu 1, dahinter 1 zu 3. Erwartet sind 50, 12,5 und 37,5 Prozent. | Weitere 80 m³ verteilen · Kreis schließen (wird abgelehnt) · Vorrang für Ausgang A · Wieder halb und halb |
+| 46 | Zusammenführer | Drei Ketten verschiedener Stufen in einen Zusammenführer und weiter zum Quarz-Port. Jeder Eingang wird bedient. | Alle Trichter nachfüllen · Eingang 1 schließen · Eingang 1 öffnen |
+| 47 | Knotenmast | Ein Mast mit zwei Abgängen. Gleichmäßig: 12 und 12 m³. Vorrang: alles über den ersten Abgang. | Gleichmäßig verteilen · Vorrang für Abgang 1 |
 | 48 | Rückstau | Kein Abnehmer: Das Lager füllt sich, die Kette staut bis zum Trichter. Nach dem Öffnen läuft alles ohne Verlust ab. | Ausgang öffnen · Ausgang schließen |
 | 49 | Unterbrechung | Einen Mast herausnehmen und wieder einsetzen, dann das Ziel abreißen. Die Kette hält ihre Ladung und läuft von selbst weiter. | Mast herausnehmen · Mast wieder einsetzen · Ziel abreißen |
 | 4A | Drohnenkurier | Kurierdrohnen fliegen vom Sender zum Empfänger, von dort läuft eine Kette zum Kristall-Port. | Sender nachfüllen · Start nur mit voller Drohne · Start ab 5 m³ |
 | 4B | Wasser | Uferpumpe und Schwimmpumpe füllen über Wasserketten den Kugeltank, der zum Wasser-Port abgibt. Der Teich sinkt dabei. | Wasser in Feststoffkette (wird abgelehnt) · Teich fast leeren · Teich füllen |
+| 4C | Gemischte Hauptleitung | Drei Trichter mit vier Materialien, zwei Strecken münden in die Hauptleitung. Am Ende trennt ein Sortierer Erze von Erde und Stein. | Alle Trichter nachfüllen |
+| 4D | Überlauf | 700 m³ Stein in ein Lager mit Höchstbestand 400. Der Überlauf-Ausgang gibt genau 300 m³ an das Silo weiter. | Leeren und neu füllen |
+| 4E | Blockade | Niemand nimmt das Eisen ab: Es staut bis zur Quelle. Das Kupfer auf derselben Leitung fließt mit vollen 480 m³/min weiter. | Leeren und neu stauen |
+| 4F | Streckenbau | Eine geplante Strecke steht in einem Schritt. Mastzahl und Preis stimmen mit der Vorschau überein. | Abbauen und neu verlegen · Unmögliche Strecke (wird abgelehnt) |
+| 4G | Umbau im Betrieb | Eine laufende Strecke wird aufgerüstet, bekommt eine Umgehung und verliert sie wieder. Kein Kubikmeter geht verloren. | Strecke aufrüsten · Umgehung bauen · Umgehung entfernen |
 
 ### 5x · Gebäude
 
@@ -91,6 +97,8 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 | 62 | Mehrfachzugriff | Ein Lager mit einer füllenden und zwei leerenden Ketten. Nichts darf doppelt oder verloren sein. | Trichter nachfüllen · Zwanzigmal von Hand hinein und heraus |
 | 64 | Elevator und Versand | Container am Elevator, Versand und Kabine. Geliefert, geladen und in Fahrt ergeben zusammen die Ladung. | 20 m³ Alien-Legierung versenden · Container füllen, Auto-Versand |
 | 65 | Produktion | Platz für Maschinen und Rezepte, sobald es sie gibt. | – |
+| 66 | Lagerregeln | 1 400 m³ Eisenerz, Mindestbestand 1 000. Nur 400 m³ fließen ab, mit höchstens 480 m³/min. | Leeren und neu füllen |
+| 67 | Silo und Großlager | Alle Stufen füllen und leeren. Das Silo nimmt nur sein gewähltes Material an. | Alle Stufen füllen, überfüllen, leeren |
 
 ### 7x · Ausfall und Energie
 
@@ -121,7 +129,7 @@ Stationsnummer = Abschnitt des Testplans × 10 + laufende Nummer (Station 43 = A
 
 | Nr. | Station | Was zu sehen und zu prüfen ist | Szenarien |
 | --- | --- | --- | --- |
-| 111 | Lastfeld | Leer, bis ein Lastszenario startet. Messwerte stehen im Reiter Leistung. | Roboterlast: sechs Großroboter · Kettenlast: alle 64 Masten · Fahrzeuglast: schwere Fahrzeuge graben · Geländelast: zwei Krater je Sekunde · Alles zugleich, dazu ein Gast · Last beenden |
+| 111 | Lastfeld | Leer, bis ein Lastszenario startet. Messwerte stehen im Reiter Leistung. | Roboterlast: sechs Großroboter · Kettenlast: vier Ketten mehr, alle gefüllt · Fahrzeuglast: schwere Fahrzeuge graben · Geländelast: zwei Krater je Sekunde · Alles zugleich, dazu ein Gast · Last beenden |
 
 ## Koop mit zwei Spielinstanzen (Handprüfung)
 

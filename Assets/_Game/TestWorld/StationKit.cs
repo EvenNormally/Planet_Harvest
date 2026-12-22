@@ -287,6 +287,76 @@ namespace PlanetHarvest.TestWorld
             return tier;
         }
 
+        /// <summary>
+        /// A second chain from mast <paramref name="node"/> of a standing one (junction mast, #292) over one mast at
+        /// <paramref name="via"/> into a building. Null and a note when the game refuses.
+        /// </summary>
+        public BeamLine Branch(string name, BeamLine from, int node, Vector3 via, int endpoint, int tier = BeamTiers.MkIII)
+        {
+            if (from == null || !Beams.TryBranch(from, node, Freight, out LastReason)) { Notes.Add($"{name}: kein Abzweig ({LastReason})"); return null; }
+            var line = Beams.Active;
+            int ownTier = Beams.BuildTier;
+            Beams.BuildTier = tier;
+            try
+            {
+                foreach (float shift in Shifts)
+                    if (BuildNode(via + Vector3.Cross(Up(via), Flat(via, Beams.LastFoot).normalized) * shift, 0)) break;
+                if (line.EndpointId == endpoint || Beams.TryConnectEndpoint(line, endpoint, out LastReason)) return line;
+                Notes.Add($"{name}: nicht verbunden ({LastReason})");
+                return null;
+            }
+            finally { Beams.BuildTier = ownTier; }
+        }
+
+        /// <summary>
+        /// A hand-filled chain from a hopper that joins mast <paramref name="node"/> of a standing one (#292). Null and a note
+        /// when the game refuses.
+        /// </summary>
+        public BeamLine Merge(string name, Vector3 hopperAt, BeamLine into, int node, int tier = BeamTiers.MkIII)
+        {
+            if (into == null || node >= into.NodeCount) { Notes.Add(name + ": keine Strecke zum Einmünden"); return null; }
+            if (Beams.Active != null && !Abandon(Beams.Active)) { Notes.Add(name + ": offene Kette blockiert"); return null; }
+            int ownTier = Beams.BuildTier;
+            Beams.BuildTier = tier;
+            try
+            {
+                if (!BuildNode(hopperAt, 0)) { Notes.Add($"{name}: Trichter abgelehnt ({LastReason})"); return null; }
+                // The chain being built (it need not be the last in the list once others were taken down).
+                var line = Beams.Active ?? Beams.Lines[Beams.Lines.Count - 1];
+                for (int f = line.FeederList.Count - 1; f >= 0; f--) Beams.TryUnlinkFeeder(line, line.FeederList[f]);
+                for (int i = 0; i < 12; i++)
+                {
+                    if (Beams.TryMerge(line, into, node, Freight, out LastReason)) return line;
+                    if (Beams.Active != line) break;
+                    Vector3 goal = World(into.NodeLocal(node));
+                    float left = Flat(Beams.LastFoot, goal).magnitude;
+                    if (Beams.Active != line || left < Beams.RangeOf(tier) * .8f || !Step(line, goal, left - 3, 0)) break;
+                }
+                Notes.Add($"{name}: mündet nicht ein ({LastReason}; Port {line.Port}, Ziel {line.EndpointId}, Knoten {line.NodeCount}, aktiv {Beams.Active == line})");
+                RemoveLine(line, new HarvestInventory(BinCapacity));
+                return null;
+            }
+            finally { Beams.BuildTier = ownTier; }
+        }
+
+        /// <summary>Takes a junction mast down with everything that leaves it; one arriving chain stays as an open one.</summary>
+        private bool RemoveJunction(JunctionMast junction, HarvestInventory bin)
+        {
+            foreach (var line in new List<BeamLine>(junction.LeavingLines))
+            {
+                if (line.Into != null && !Beams.TryCut(line, bin, out LastReason)) return false;
+                if (Beams.FindLine(line.Id) != line) continue;
+                // Its masts from the far end, then the empty branch itself.
+                for (int node = line.MastCount; node >= 0; node--)
+                    if (!Beams.TryRemoveNode(line, node, Freight, bin, out LastReason)) return false;
+            }
+            for (int i = junction.ArrivingLines.Count - 1; i > 0; i--)
+                if (!Beams.TryCut(junction.ArrivingLines[i], bin, out LastReason)) return false;
+            if (junction.ArrivingLines.Count == 0) return Beams.FindJunction(junction.Id) == null;
+            var last = junction.ArrivingLines[0];
+            return Beams.TryRemoveNode(last, last.MastCount, Freight, bin, out LastReason);
+        }
+
         public bool RemoveLine(BeamLine line, HarvestInventory bin)
         {
             for (int node = line.MastCount; node >= 0; node--)
@@ -314,10 +384,13 @@ namespace PlanetHarvest.TestWorld
                 audit.Count(line.Chain.Lane);
                 if (line.Port > 0) audit.Count(Beams.PortMaterial(line.Port), line.Chain.Delivered);
             }
+            foreach (var junction in Beams.Junctions) if (Inside(plots, junction.Local)) audit.Count(junction.Logic.Loop);
             var ledger = Buildings;
             for (int i = 0; i < ledger.Count; i++) if (Inside(plots, FootOf(ledger[i].Id))) audit.Count(ledger[i].Content);
             for (int i = 0; i < ledger.Couriers.Count; i++)
                 if (Inside(plots, FootOf(ledger.Couriers[i].Sender))) audit.Count(ledger.Couriers[i].Cargo);
+            for (int i = 0; i < ledger.Collectors.Count; i++)
+                if (Inside(plots, FootOf(ledger.Collectors[i].Station))) audit.Count(ledger.Collectors[i].Cargo);
             foreach (var type in Fleets)
             {
                 var fleet = Miner.FleetOf(type);
@@ -424,6 +497,9 @@ namespace PlanetHarvest.TestWorld
         {
             var bin = new HarvestInventory(BinCapacity);
             if (Miner.Excavations) Miner.Excavations.CompleteAll();
+            for (int i = Beams.Junctions.Count - 1; i >= 0; i--)
+                if (i < Beams.Junctions.Count && Inside(plots, Beams.Junctions[i].Local) && !RemoveJunction(Beams.Junctions[i], bin))
+                    Notes.Add("Knotenmast bleibt stehen: " + LastReason);
             for (int i = Beams.Lines.Count - 1; i >= 0; i--)
                 if (i < Beams.Lines.Count && Owns(plots, Beams.Lines[i])) RemoveLine(Beams.Lines[i], bin);
             foreach (var type in Fleets)

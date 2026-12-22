@@ -36,7 +36,9 @@ namespace PlanetHarvest.Tests
             Hud, Pause, Settings, Inventory, BankTools, BankUpgrades, BankGarage, Title, Ending,
             InventoryOres, InventoryLiquid, InventoryTools, InventoryUpgrades, InventoryBlueprints, Shipping,
             // Build plan: logistics cards with the detail view (beam licence upgrade), construction kit, hotbar overlay.
-            BuildPlan, BuildPlanConstruction, BuildPlanHotbar
+            BuildPlan, BuildPlanConstruction, BuildPlanHotbar,
+            // Logistics overview (#301).
+            Logistics
         }
 
         private static bool IsBuildPlan(Screen screen) => screen >= Screen.BuildPlan && screen <= Screen.BuildPlanHotbar;
@@ -195,6 +197,7 @@ namespace PlanetHarvest.Tests
             Screen.Title => FieldMenu.Title,
             Screen.Ending => FieldMenu.Ending,
             Screen.BuildPlan or Screen.BuildPlanConstruction or Screen.BuildPlanHotbar => FieldMenu.Build,
+            Screen.Logistics => FieldMenu.Logistics,
             _ => FieldMenu.Closed
         };
 

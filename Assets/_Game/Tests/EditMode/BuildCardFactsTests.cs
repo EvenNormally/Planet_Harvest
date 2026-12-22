@@ -213,7 +213,7 @@ namespace PlanetHarvest.Tests
             var facts = new UpgradeFact[BuildCardFacts.MaxUpgradeFacts];
             for (int level = 0; level < 2; level++)
             {
-                Assert.AreEqual(1, BuildCardFacts.Upgrade("buffer", level, context, facts));
+                Assert.AreEqual(level == 0 ? 3 : 2, BuildCardFacts.Upgrade("buffer", level, context, facts), "capacity, inlets and – once – an outlet");
                 Assert.AreEqual(FactKind.Capacity, facts[0].Kind);
                 Assert.AreEqual(BufferRules.Capacity(level) / Unit, facts[0].Now, 1e-3f);
                 Assert.AreEqual(BufferRules.Capacity(level + 1) / Unit, facts[0].Next, 1e-3f);

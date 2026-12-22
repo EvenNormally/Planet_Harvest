@@ -1,8 +1,11 @@
 using System.Collections;
 using NUnit.Framework;
 using PlanetHarvest.Buildings;
+using PlanetHarvest.Core;
+using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.TestWorld;
+using PlanetHarvest.UI;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -25,9 +28,10 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return TestWorldDriver.Load(game);
             // The stations run side by side: one wait covers them all.
-            string[] ids = { "41", "42", "43", "44", "45", "46", "48", "49", "4A", "4B" };
+            string[] ids = { "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B", "4C", "4D", "4E", "4F", "4G", "66", "67" };
+            TestWorldDriver.Run(TestWorldDriver.Station("67"), "tour");
             bool all = false;
-            for (float end = Time.time + 70; Time.time < end && !all;)
+            for (float end = Time.time + 110; Time.time < end && !all;)
             {
                 all = true;
                 foreach (string id in ids)
@@ -41,7 +45,228 @@ namespace PlanetHarvest.Tests
             var off = new System.Collections.Generic.List<string>();
             foreach (string id in ids) if (!Ok(id)) off.Add(TestWorldDriver.Describe(TestWorldDriver.Station(id)));
             Assert.IsEmpty(off, string.Join("\n", off));
+            Assert.IsTrue(TestWorldDriver.Has(TestWorldDriver.Station("67"), "foreignRefused"), "the tour through all levels ran");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+
+        /// <summary>Stations 4E, 4F and 4G: rebuilding in full flow, a route laid twice and one refused, iron that backs up again.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlRebuildingWhileRunningLosesNothing()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var director = TestWorldDriver.Director;
+            director.WatchBalance = true;
+            TestStation rebuild = TestWorldDriver.Station("4G"), route = TestWorldDriver.Station("4F"), blockade = TestWorldDriver.Station("4E");
+            yield return new WaitForSeconds(3);
+            TestWorldDriver.Run(route, "impossible");
+            yield return TestWorldDriver.Until(route, () => TestWorldDriver.Has(route, "routeRefused") && route.Report.State == StationState.Ok, 40, "refused and delivered");
+            TestWorldDriver.Run(route, "again");
+            yield return TestWorldDriver.Until(route, () => route.Report.State == StationState.Ok, 40, "the route laid again delivers");
+
+            TestWorldDriver.Run(rebuild, "branch");
+            yield return TestWorldDriver.Until(rebuild, () => TestWorldDriver.Row(rebuild, "branches").Actual == 2, 5, "the branch stands");
+            yield return new WaitForSeconds(5);
+            Assert.IsEmpty(director.CheckBalance(), "with a branch");
+            TestWorldDriver.Run(rebuild, "cut");
+            yield return TestWorldDriver.Until(rebuild, () => TestWorldDriver.Row(rebuild, "branches").Actual < 2, 5, "the branch is gone");
+            TestWorldDriver.Run(rebuild, "upgrade");
+            yield return TestWorldDriver.Until(rebuild, () => rebuild.Report.State == StationState.Ok && TestWorldDriver.Row(rebuild, "rate").HasExpected, 40, "the new rate");
+            Assert.AreEqual(480, TestWorldDriver.Row(rebuild, "rate").Expected, 1);
+
+            yield return TestWorldDriver.Until(blockade, () => TestWorldDriver.Row(blockade, "rate").HasExpected && blockade.Report.State == StationState.Ok, 90,
+                "copper keeps its full rate beside the iron");
+            foreach (var station in new[] { rebuild, route, blockade }) Assert.IsEmpty(station.Notes);
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+            director.CheckDrift();
+            Assert.IsEmpty(director.Drifts, string.Join("; ", director.Drifts));
+        }
+
+        /// <summary>Stations 44 to 46: overflow past a closed store, priority instead of shares, a merger inlet closed and opened.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlSorterAndMergerRulesDistributeAsSet()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var director = TestWorldDriver.Director;
+            director.WatchBalance = true;
+            TestStation sorter = TestWorldDriver.Station("44"), share = TestWorldDriver.Station("45"), merger = TestWorldDriver.Station("46");
+            foreach (var station in new[] { sorter, share, merger })
+                yield return TestWorldDriver.Until(station, () => station.Report.State == StationState.Ok, 60, "as built");
+
+            TestWorldDriver.Run(sorter, "overflow");
+            TestWorldDriver.Run(share, "priority");
+            TestWorldDriver.Run(merger, "close");
+            yield return TestWorldDriver.Until(sorter, () => sorter.Report.State == StationState.Ok, 40, "the iron leaves over C");
+            yield return TestWorldDriver.Until(share, () => TestWorldDriver.Has(share, "first") && share.Report.State == StationState.Ok, 60, "nearly everything over A");
+            yield return TestWorldDriver.Until(merger, () => TestWorldDriver.Has(merger, "inletHolds"), 10, "the inlet is closed");
+            Assert.AreNotEqual(StationState.Ok, merger.Report.State, "its load is still missing at the port");
+
+            // The windows of both with real chains behind them: every row readable in both languages.
+            var problems = new System.Collections.Generic.List<string>();
+            var ledger = game.Miner.Buildings.Ledger;
+            for (int i = 0, seen = 0; i < ledger.Count; i++)
+            {
+                var building = ledger[i];
+                bool shown = building.Kind == BuildingKind.Merger ? game.Miner.Beams.LinesAtEndpoint(building.Id) == 3
+                    : building.Kind == BuildingKind.Sorter && SorterRules.Mode(building.Config, 0) == SorterMode.Priority;
+                if (!shown) continue;
+                var before = building.Config;
+                if (building.Kind == BuildingKind.Merger) Assert.IsTrue(game.Miner.Buildings.Ledger.SetConfig(building.Id, MergerRules.WithMode(before, MergerMode.Priority)));
+                yield return BuildingWindowPlayTests.LookAt(game, DeviceTarget.Building(building.Id), building.Kind + "_Regeln" + seen++, problems);
+                if (building.Kind == BuildingKind.Merger) Assert.IsTrue(game.Miner.Buildings.Ledger.SetConfig(building.Id, before));
+            }
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+
+            TestWorldDriver.Run(sorter, "filter");
+            TestWorldDriver.Run(share, "share");
+            TestWorldDriver.Run(merger, "open");
+            foreach (var station in new[] { sorter, share, merger })
+            {
+                yield return TestWorldDriver.Until(station, () => station.Report.State == StationState.Ok, 60, "back to normal");
+                Assert.IsEmpty(station.Notes);
+            }
+            Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+        }
+
+        /// <summary>
+        /// Logistics mode and overview (#301) over the whole test world: every chain is judged, networks join at junctions
+        /// and buildings, the backlog station shows up as a problem, P colours the beams and marks the nearest chains,
+        /// Tab opens the overview, every text fits in both languages, and a chain row opens the chain's window.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwlLogisticsModeAndOverviewShowEveryChain()
+        {
+            using var game = new GameDriver();
+            yield return TestWorldDriver.Load(game);
+            var miner = game.Miner;
+            var hud = miner.GetComponent<EarthHud>();
+            TestStation backlog = TestWorldDriver.Station("48"), sorter = TestWorldDriver.Station("44");
+            yield return TestWorldDriver.Until(sorter, () => sorter.Report.State == StationState.Ok, 60, "as built");
+            yield return TestWorldDriver.Until(backlog, () => backlog.Report.State == StationState.Ok, 60, "as built");
+            yield return new WaitForSeconds(2.5f);
+            miner.RefreshLogistics();
+            var stats = miner.LogisticsStatus;
+            Assert.AreEqual(miner.Beams.Lines.Count, stats.Count, "every chain is judged");
+            Assert.Less(stats.Networks.Count, stats.Count, "chains join into networks");
+            bool backedUp = false, running = false;
+            for (int i = 0; i < stats.Count; i++)
+            {
+                backedUp |= stats.State(i) == LineState.Backlog;
+                running |= stats.State(i) == LineState.Normal || stats.State(i) == LineState.Busy;
+            }
+            Assert.IsTrue(running, "some chain runs");
+            Assert.IsTrue(backedUp, "the backlog station backs up");
+            Assert.IsNotEmpty(stats.Problems, "and is listed as a problem");
+            Assert.Greater(stats.Totals.Transport, 0, "material goes to the ports");
+            // The sorter feeds the merger over buildings: one network.
+            foreach (var junction in miner.Beams.Junctions)
+                if (junction.ArrivingLines.Count > 0 && junction.LeavingLines.Count > 0)
+                    Assert.AreEqual(stats.NetworkOf(stats.IndexOf(junction.ArrivingLines[0].Id)), stats.NetworkOf(stats.IndexOf(junction.LeavingLines[0].Id)),
+                        "a junction joins its chains");
+
+            // P: beams take the state colours, the nearest chains carry marks.
+            Assert.IsTrue(TestWorldDriver.Director.Teleport(sorter));
+            yield return new WaitForSeconds(.5f);
+            miner.SetLogisticsMode(true);
+            yield return new WaitForSeconds(.6f);
+            Assert.IsTrue(miner.Beams.ShowsStates);
+            var overlay = Object.FindFirstObjectByType<LogisticsOverlay>();
+            Assert.IsNotNull(overlay);
+            Assert.Greater(overlay.Shown, 0, "chains near the player carry marks");
+            Assert.LessOrEqual(overlay.Shown, LogisticsOverlay.MaxMarks);
+            yield return GameDriver.Evidence("logistikmodus", .3f);
+
+            // The overview: networks, chains, problems; every text fits in both languages.
+            miner.OpenMenu(FieldMenu.Logistics);
+            var problems = new System.Collections.Generic.List<string>();
+            var previous = Localization.Language;
+            foreach (var language in new[] { GameLanguage.English, GameLanguage.German })
+            {
+                Localization.Language = language;
+                yield return null;
+                yield return null;
+                GameDriver.Require(LogisticsScreen.ObjectName);
+                Assert.Greater(hud.Logistics.NetworkCount, 0);
+                Assert.Greater(hud.Logistics.ChainCount, 0);
+                Assert.Greater(hud.Logistics.ProblemCount, 0);
+                Canvas.ForceUpdateCanvases();
+                foreach (var label in hud.CanvasRoot.Find(LogisticsScreen.ObjectName).GetComponentsInChildren<TMPro.TMP_Text>())
+                {
+                    if (string.IsNullOrWhiteSpace(label.text)) continue;
+                    label.ForceMeshUpdate();
+                    if (label.isTextOverflowing || (label.isTextTruncated && label.overflowMode != TMPro.TextOverflowModes.Ellipsis))
+                        problems.Add($"{language}: {label.transform.parent.name}/{label.name} \"{label.text}\" is cut");
+                    if (label.text.Contains("{0") || label.text.Contains("logistics."))
+                        problems.Add($"{language}: {label.name} shows \"{label.text}\"");
+                }
+            }
+            yield return GameDriver.Evidence("logistikuebersicht", .2f);
+            // Another network is chosen by its row.
+            if (hud.Logistics.NetworkCount > 1)
+            {
+                int before = hud.Logistics.ChosenNetwork;
+                GameDriver.Click(LogisticsScreen.NetworkPrefix + 1);
+                yield return null;
+                Assert.AreNotEqual(before, hud.Logistics.ChosenNetwork);
+            }
+            // The map draws the chosen network; the material path keeps only chains with that material.
+            GameDriver.Click(LogisticsScreen.MapButton);
+            yield return null;
+            Assert.IsTrue(hud.Logistics.ShowsMap);
+            Assert.Greater(hud.Logistics.Map.Segments, 0, "the chosen network is drawn");
+            yield return GameDriver.Evidence("logistikkarte", .2f);
+            GameDriver.Click(LogisticsScreen.MapButton);
+            GameDriver.Click(LogisticsScreen.FilterButton);
+            yield return null;
+            Assert.AreNotEqual(MaterialId.None, hud.Logistics.Filter);
+            for (int guard = 0; guard < 20 && hud.Logistics.Filter != MaterialId.None; guard++) GameDriver.Click(LogisticsScreen.FilterButton);
+            Assert.AreEqual(MaterialId.None, hud.Logistics.Filter, "the filter cycles back to all");
+            yield return null;
+
+            // The world button switches the mode off; a chain row opens the chain's window.
+            GameDriver.Click(LogisticsScreen.WorldButton);
+            Assert.IsFalse(miner.LogisticsMode);
+            Assert.IsFalse(miner.Beams.ShowsStates);
+            GameDriver.Click(LogisticsScreen.ChainPrefix + 0);
+            yield return null;
+            Assert.AreEqual(FieldMenu.Building, miner.Menu, "the chain's window opens");
+            miner.CloseMenu();
+            Localization.Language = previous;
+
+            // Marking a network: the overview closes, the mode is on and only that network's chains carry marks.
+            miner.OpenMenu(FieldMenu.Logistics);
+            yield return null;
+            int marked = hud.Logistics.ChosenNetwork;
+            GameDriver.Click(LogisticsScreen.MarkButton);
+            Assert.AreEqual(FieldMenu.Closed, miner.Menu);
+            Assert.IsTrue(miner.LogisticsMode);
+            Assert.AreEqual(marked, miner.MarkedNetwork);
+            yield return new WaitForSeconds(.4f);
+            int inNetwork = 0;
+            for (int i = 0; i < stats.Count; i++) if (stats.Networks[stats.NetworkOf(i)].Id == marked) inNetwork++;
+            Assert.AreEqual(Mathf.Min(inNetwork, LogisticsOverlay.MaxMarks), overlay.Shown, "every chain of the marked network, however far");
+            miner.SetLogisticsMode(false);
+            Assert.AreEqual(-1, miner.MarkedNetwork);
+
+            // A running chain that starts to back up says so once.
+            TestWorldDriver.Run(backlog, "open");
+            yield return TestWorldDriver.Until(backlog, () => StatesOf(miner, LineState.Backlog) == 0, 40, "the backlog drains");
+            TestWorldDriver.Run(backlog, "close");
+            float until = Time.realtimeSinceStartup + 60;
+            while (string.IsNullOrEmpty(miner.LastJamNotice) && Time.realtimeSinceStartup < until) yield return null;
+            Assert.IsNotEmpty(miner.LastJamNotice, "the jam is reported");
+            StringAssert.Contains(Localization.Text("logistics.state." + (int)LineState.Backlog), miner.LastJamNotice);
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+
+        private static int StatesOf(EarthMining miner, LineState state)
+        {
+            miner.RefreshLogistics();
+            int count = 0;
+            for (int i = 0; i < miner.LogisticsStatus.Count; i++) if (miner.LogisticsStatus.State(i) == state) count++;
+            return count;
         }
 
         [UnityTest, Timeout(300000)]
@@ -50,6 +275,7 @@ namespace PlanetHarvest.Tests
             using var game = new GameDriver();
             yield return TestWorldDriver.Load(game);
             var director = TestWorldDriver.Director;
+            director.WatchBalance = true;
             TestStation backlog = TestWorldDriver.Station("48"), broken = TestWorldDriver.Station("49"), share = TestWorldDriver.Station("45"),
                 water = TestWorldDriver.Station("4B"), direct = TestWorldDriver.Station("41"), tiers = TestWorldDriver.Station("43");
 
@@ -71,6 +297,12 @@ namespace PlanetHarvest.Tests
             TestWorldDriver.Run(backlog, "open");
             yield return TestWorldDriver.Until(backlog, () => backlog.Report.State == StationState.Ok, 60, "it drains completely");
 
+            // The junction mast sends everything over the first way.
+            TestStation junction = TestWorldDriver.Station("47");
+            TestWorldDriver.Run(junction, "priority");
+            yield return TestWorldDriver.Until(junction, () => TestWorldDriver.Row(junction, "way1").Expected > 20 && junction.Report.State == StationState.Ok, 40,
+                "priority for the first way");
+
             // One slow node limits a fast chain.
             TestWorldDriver.Run(tiers, "slowNode");
             yield return TestWorldDriver.Until(tiers, () => tiers.Report.State == StationState.Ok &&
@@ -82,16 +314,22 @@ namespace PlanetHarvest.Tests
             yield return TestWorldDriver.Until(broken, () => broken.Report.State == StationState.Ok && TestWorldDriver.Has(broken, "noTarget"), 10, "no target");
 
             // A reset touches only its own station.
-            int buildings = game.Miner.Buildings.Ledger.Count, lines = game.Miner.Beams.Lines.Count;
+            int buildings = game.Miner.Buildings.Ledger.Count, lines = game.Miner.Beams.Lines.Count, junctions = game.Miner.Beams.Junctions.Count;
             Assert.IsTrue(director.Reset(direct));
             Assert.IsEmpty(direct.Notes);
             Assert.AreEqual(buildings, game.Miner.Buildings.Ledger.Count);
             Assert.AreEqual(lines, game.Miner.Beams.Lines.Count);
+            Assert.IsTrue(director.Reset(TestWorldDriver.Station("47")));
+            Assert.IsEmpty(TestWorldDriver.Station("47").Notes);
+            Assert.AreEqual(lines, game.Miner.Beams.Lines.Count, "the junction station stands again");
+            Assert.AreEqual(junctions, game.Miner.Beams.Junctions.Count);
             Assert.IsTrue(director.Reset(broken));
             Assert.IsEmpty(broken.Notes);
             Assert.AreEqual(buildings + 1, game.Miner.Buildings.Ledger.Count, "the demolished merger stands again");
             yield return TestWorldDriver.Until(direct, () => direct.Report.State == StationState.Ok, 40, "the rebuilt chain delivers");
             Assert.IsEmpty(director.CheckBalance(), "nothing is lost or doubled in the whole world");
+            director.CheckDrift();
+            Assert.IsEmpty(director.Drifts, "nor at any moment on the way: " + string.Join("; ", director.Drifts));
         }
     }
 }

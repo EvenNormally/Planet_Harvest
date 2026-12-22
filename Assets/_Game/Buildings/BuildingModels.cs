@@ -24,8 +24,8 @@ namespace PlanetHarvest.Buildings
         public Transform PortIn;
         /// <summary>Buffer, merger, pumps and ball tank: outlet that feeds linked chain hoppers; sorter: outlet A. Null for other kinds.</summary>
         public Transform PortOut;
-        /// <summary>Sorter: outlets B and C (#238). Null for other kinds.</summary>
-        public Transform PortOutB, PortOutC;
+        /// <summary>Sorter: outlets B and C (#238); stores: further outlets (#297). Null for other kinds.</summary>
+        public Transform PortOutB, PortOutC, PortOutD;
         /// <summary>Status lamp renderer.</summary>
         public Renderer Lamp;
         /// <summary>Console the player operates the building at (Blender models); null for the primitive fallback.</summary>
@@ -53,7 +53,7 @@ namespace PlanetHarvest.Buildings
         public const string Prefix = "Gebäude:";
         public const string ExitName = "Ausgabe", PortInName = "Port_In", PortOutName = "Port_Out", LampName = "Statuslampe";
         /// <summary>Sorter outlets in Blender models (Port_Out_A … C); Port_Out counts as A.</summary>
-        public const string PortOutAName = "Port_Out_A", PortOutBName = "Port_Out_B", PortOutCName = "Port_Out_C";
+        public const string PortOutAName = "Port_Out_A", PortOutBName = "Port_Out_B", PortOutCName = "Port_Out_C", PortOutDName = "Port_Out_D";
         public const string ConsoleName = "Bedienpult", BayName = "Bucht", ArrivalName = "Ankunft", LaunchName = "Start";
         /// <summary>Prefix of the level marks of a model ("Stufe1" … "Stufe3", shown up to the building's level).</summary>
         public const string LevelMarkPrefix = "Stufe";
@@ -82,6 +82,10 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Workshop: return 5.4f;
                 case BuildingKind.Survey: return 5.7f;
                 case BuildingKind.Buffer: return 4.5f;
+                case BuildingKind.Silo: return 9f;
+                case BuildingKind.GreatStore: return 7.5f;
+                case BuildingKind.CargoDock: return 6f;
+                case BuildingKind.CollectorStation: return 4.2f;
                 case BuildingKind.Teleporter: return 3.6f;
                 case BuildingKind.Depot: return 4.8f;
                 case BuildingKind.PumpHub: return 3.6f;
@@ -107,6 +111,10 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Workshop: return "Building_Workshop";
                 case BuildingKind.Survey: return "Building_Survey";
                 case BuildingKind.Buffer: return "Building_Buffer";
+                case BuildingKind.Silo: return "Building_Silo";
+                case BuildingKind.GreatStore: return "Building_GreatStore";
+                case BuildingKind.CargoDock: return "Building_CargoDock";
+                case BuildingKind.CollectorStation: return "Building_CollectorStation";
                 case BuildingKind.Teleporter: return "Building_Teleporter";
                 case BuildingKind.Depot: return "Building_Depot";
                 case BuildingKind.PumpHub: return "Building_PumpHub";
@@ -125,7 +133,8 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>
         /// Kinds whose Blender model is still to come: they are drawn from primitives until then (tests skip their model
-        /// checks). Empty now: merger, sorter and drone stations come from Tools/Blender/logistics.
+        /// checks). None since phase 10 of the logistics plan (#307): silo, great store, cargo dock and collection station
+        /// have their models (`Tools/Blender/gebaeude/g16`–`g19`).
         /// </summary>
         public static bool AwaitsModel(BuildingKind kind) => false;
 
@@ -146,6 +155,10 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.Workshop: return new Color(.33f, .42f, .56f);
                 case BuildingKind.Survey: return new Color(.22f, .62f, .62f);
                 case BuildingKind.Buffer: return new Color(.52f, .36f, .8f);
+                case BuildingKind.Silo: return new Color(.62f, .5f, .84f);
+                case BuildingKind.GreatStore: return new Color(.42f, .32f, .7f);
+                case BuildingKind.CargoDock: return new Color(.86f, .62f, .2f);
+                case BuildingKind.CollectorStation: return new Color(.34f, .74f, .9f);
                 case BuildingKind.Teleporter: return new Color(.2f, .55f, .78f);
                 case BuildingKind.Depot: return new Color(.88f, .56f, .2f);
                 case BuildingKind.PumpHub: return new Color(.25f, .5f, .88f);
@@ -208,6 +221,8 @@ namespace PlanetHarvest.Buildings
                     points.PortOutB = Socket(authored, PortOutBName, pointPrefix, Quaternion.LookRotation(Vector3.back, Vector3.up));
                     points.PortOutC = Socket(authored, PortOutCName, pointPrefix, Quaternion.LookRotation(Vector3.right, Vector3.up));
                 }
+                // The Blender model of the buffer store has one outlet; its second one comes with level 2.
+                if (kind == BuildingKind.Buffer && level > 0) OutletStub(root, 1, new Vector3(-Size(kind).x * .5f + .3f, 1f, 0), finish);
                 AddLogisticsPorts(root, kind, pointPrefix, ref points);
                 return root;
             }
@@ -233,6 +248,50 @@ namespace PlanetHarvest.Buildings
                     FieldProps.Part(root, "Kuppel", PrimitiveType.Sphere, new Vector3(0, h, 0), new Vector3(w * .85f, 1.2f, d * .85f), body * .85f, finish);
                     FieldProps.Part(root, "Trichter", PrimitiveType.Cylinder, new Vector3(0, h + .7f, -d * .2f), new Vector3(.9f, .35f, .9f), Steel, finish);
                     FieldProps.Part(root, "Auslass", PrimitiveType.Cube, new Vector3(w * .45f, 1f, 0), new Vector3(.5f, .6f, .9f), Steel, finish);
+                    break;
+                case BuildingKind.Silo:
+                    // A tall drum on a ring foot, level bands around it (one per level), the intake hood on top.
+                    FieldProps.Part(root, "Fuß", PrimitiveType.Cylinder, new Vector3(0, .5f, 0), new Vector3(w * .92f, .5f, d * .92f), Steel, finish);
+                    FieldProps.Part(root, "Trommel", PrimitiveType.Cylinder, new Vector3(0, h * .5f, 0), new Vector3(w * .78f, h * .5f - .7f, d * .78f), body, finish);
+                    for (int band = 0; band < LevelMarks; band++)
+                        FieldProps.Part(root, "Ring", PrimitiveType.Cylinder, new Vector3(0, 2.2f + band * 2.2f, 0), new Vector3(w * .82f, .12f, d * .82f), band <= level ? Glow : Steel, finish);
+                    FieldProps.Part(root, "Haube", PrimitiveType.Cylinder, new Vector3(0, h - .5f, 0), new Vector3(w * .4f, .4f, d * .4f), Steel, finish);
+                    break;
+                case BuildingKind.GreatStore:
+                    // Four linked drums under one roof ring on a wide plinth.
+                    FieldProps.Part(root, "Sockel", PrimitiveType.Cube, new Vector3(0, .6f, 0), new Vector3(w * .94f, 1.2f, d * .94f), Steel, finish);
+                    for (int drum = 0; drum < 4; drum++)
+                        FieldProps.Part(root, "Trommel", PrimitiveType.Cylinder,
+                            new Vector3((drum & 1) == 0 ? -w * .22f : w * .22f, 1.2f + (h - 2) * .5f, (drum & 2) == 0 ? -d * .22f : d * .22f),
+                            new Vector3(w * .4f, (h - 2) * .5f, d * .4f), body, finish);
+                    for (int side = 0; side < 4; side++)
+                    {
+                        bool across = side < 2;
+                        float offset = (side & 1) == 0 ? -1 : 1;
+                        FieldProps.Part(root, "Steg", PrimitiveType.Cube, across ? new Vector3(0, h - 1, offset * d * .22f) : new Vector3(offset * w * .22f, h - 1, 0),
+                            across ? new Vector3(w * .5f, .3f, .7f) : new Vector3(.7f, .3f, d * .5f), Steel, finish);
+                    }
+                    FieldProps.Part(root, "Verteiler", PrimitiveType.Cylinder, new Vector3(0, h - .6f, 0), new Vector3(1.6f, .5f, 1.6f), level > 0 ? Glow : Steel, finish);
+                    break;
+                case BuildingKind.CollectorStation:
+                    // A low hangar with a landing deck on its roof, a mast with a beacon and the store drum beside it.
+                    FieldProps.Part(root, "Halle", PrimitiveType.Cube, new Vector3(0, (h - .6f) * .5f, 0), new Vector3(w * .86f, h - .6f, d * .86f), body, finish);
+                    FieldProps.Part(root, "Deck", PrimitiveType.Cylinder, new Vector3(0, h - .45f, 0), new Vector3(w * .7f, .15f, d * .7f), Console, finish);
+                    FieldProps.Part(root, "Ring", PrimitiveType.Cylinder, new Vector3(0, h - .32f, 0), new Vector3(w * .5f, .02f, d * .5f), Glow, finish);
+                    FieldProps.Part(root, "Mast", PrimitiveType.Cube, new Vector3(w * .38f, h - .6f, d * .38f), new Vector3(.2f, .8f, .2f), Steel, finish);
+                    for (int mark = 0; mark < LevelMarks; mark++)
+                        FieldProps.Part(root, "Lampe", PrimitiveType.Cube, new Vector3(w * .44f, .8f + mark * .5f, -d * .3f), new Vector3(.1f, .3f, .3f), mark <= level ? Glow : Steel, finish);
+                    break;
+                case BuildingKind.CargoDock:
+                    // A loading hall, its buffer drum on the roof and a loading arm at the pad side (left); level lamps on the front.
+                    FieldProps.Part(root, "Halle", PrimitiveType.Cube, new Vector3(w * .1f, h * .35f, 0), new Vector3(w * .7f, h * .7f, d * .9f), body, finish);
+                    FieldProps.Part(root, "Puffer", PrimitiveType.Cylinder, new Vector3(w * .18f, h * .7f + .6f, 0), new Vector3(w * .4f, .6f, d * .4f), Steel, finish);
+                    for (int side = -1; side <= 1; side += 2)
+                        FieldProps.Part(root, "Stütze", PrimitiveType.Cube, new Vector3(-w * .4f, h * .5f, side * d * .4f), new Vector3(.4f, h, .4f), Steel, finish);
+                    FieldProps.Part(root, "Brücke", PrimitiveType.Cube, new Vector3(-w * .3f, h - .3f, 0), new Vector3(w * .38f, .5f, d * .9f), body * .85f, finish);
+                    FieldProps.Part(root, "Rüssel", PrimitiveType.Cylinder, new Vector3(-w * .42f, h - 1.6f, 0), new Vector3(.8f, 1.1f, .8f), Steel, finish);
+                    for (int mark = 0; mark < LevelMarks; mark++)
+                        FieldProps.Part(root, "Lampe", PrimitiveType.Cube, new Vector3(w * .46f, 1.2f + mark * .6f, d * .3f), new Vector3(.1f, .35f, .35f), mark <= level ? Glow : Steel, finish);
                     break;
                 case BuildingKind.Teleporter:
                     FieldProps.Part(root, "Plattform", PrimitiveType.Cylinder, new Vector3(0, .15f, 0), new Vector3(w * .9f, .15f, d * .9f), Console, finish);
@@ -358,6 +417,12 @@ namespace PlanetHarvest.Buildings
                 points.Exit = Point(root, pointPrefix + ExitName, new Vector3(-(w * .5f + outward), 0, 0),
                     Quaternion.LookRotation(Vector3.left, Vector3.up));
             }
+            if (kind == BuildingKind.Silo || kind == BuildingKind.GreatStore)
+                for (int o = 0; o < StorageRules.Outputs(kind, level); o++)
+                {
+                    Vector3 at = StoreOutlet(kind, o);
+                    OutletStub(root, o, new Vector3(at.x - Mathf.Sign(at.x) * .55f, at.y, at.z), finish);
+                }
             if (kind == BuildingKind.Buffer || kind == BuildingKind.Sorter)
                 points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(0, h + .8f, -d * .2f), Quaternion.identity);
             AddLogisticsPorts(root, kind, pointPrefix, ref points);
@@ -372,7 +437,12 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Colour of sorter outlet A/B/C (model stubs, sorter screen, link preview).</summary>
         public static Color OutletColor(int outlet) => outlet == 0 ? new Color(.98f, .6f, .16f) : outlet == 1 ? new Color(.38f, .84f, .68f)
-            : new Color(.55f, .62f, 1f);
+            : outlet == 2 ? new Color(.55f, .62f, 1f) : new Color(1f, .82f, .3f);
+
+        /// <summary>Visible stub of an outlet on the left or right side, in the colour of its row in the window.</summary>
+        private static void OutletStub(Transform root, int outlet, Vector3 at, Material finish) =>
+            FieldProps.Part(root, "Auslass " + (char)('A' + outlet), PrimitiveType.Cylinder, at, new Vector3(.5f, .25f, .5f), OutletColor(outlet), finish)
+                .transform.localRotation = Quaternion.Euler(0, 0, 90);
 
         /// <summary>
         /// Ports a model lacks (old Blender models, primitives): merger inlet and outlet, sorter outlets A (left), B (back) and
@@ -382,6 +452,16 @@ namespace PlanetHarvest.Buildings
         {
             Vector2 size = Size(kind);
             float w = size.x, d = size.y, h = BodyHeight(kind);
+            if (kind == BuildingKind.CollectorStation)
+            {
+                // Pad on the roof, outlets A right and B left.
+                if (!points.Launch) points.Launch = Point(root, pointPrefix + LaunchName, new Vector3(0, h - .3f, 0), Quaternion.identity);
+                if (!points.PortOut)
+                    points.PortOut = Point(root, pointPrefix + PortOutAName, new Vector3(w * .5f + .3f, 1f, 0), Quaternion.LookRotation(Vector3.right, Vector3.up));
+                if (!points.PortOutB)
+                    points.PortOutB = Point(root, pointPrefix + PortOutBName, new Vector3(-w * .5f - .3f, 1f, 0), Quaternion.LookRotation(Vector3.left, Vector3.up));
+                return;
+            }
             if (kind == BuildingKind.DroneSender || kind == BuildingKind.DroneReceiver)
             {
                 // Landing pad on the roof, the chain connection on the left side.
@@ -390,6 +470,27 @@ namespace PlanetHarvest.Buildings
                     points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(-w * .5f - .3f, 1.4f, 0), Quaternion.identity);
                 if (kind == BuildingKind.DroneReceiver && !points.PortOut)
                     points.PortOut = Point(root, pointPrefix + PortOutName, new Vector3(-w * .5f - .3f, 1f, 0), Quaternion.LookRotation(Vector3.left, Vector3.up));
+                return;
+            }
+            if (StorageRules.IsStore(kind))
+            {
+                if (!points.PortIn) points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(0, h + .4f, 0), Quaternion.identity);
+                if (!points.PortOut) points.PortOut = Point(root, pointPrefix + PortOutAName, StoreOutlet(kind, 0), Quaternion.LookRotation(Vector3.right, Vector3.up));
+                points.PortOutB = StorePoint(root, kind, 1, pointPrefix + PortOutBName);
+                points.PortOutC = StorePoint(root, kind, 2, pointPrefix + PortOutCName);
+                points.PortOutD = StorePoint(root, kind, 3, pointPrefix + PortOutDName);
+                return;
+            }
+            if (kind == BuildingKind.CargoDock)
+            {
+                // Inlet on the roof, outlets A and B on the right side, C at the back: the left side is the pad.
+                if (!points.PortIn) points.PortIn = Point(root, pointPrefix + PortInName, new Vector3(w * .18f, h + .4f, 0), Quaternion.identity);
+                if (!points.PortOut)
+                    points.PortOut = Point(root, pointPrefix + PortOutAName, new Vector3(w * .5f + .3f, 1f, d * .25f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+                if (!points.PortOutB)
+                    points.PortOutB = Point(root, pointPrefix + PortOutBName, new Vector3(w * .5f + .3f, 1f, -d * .25f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+                if (!points.PortOutC)
+                    points.PortOutC = Point(root, pointPrefix + PortOutCName, new Vector3(0, 1f, -d * .5f - .3f), Quaternion.LookRotation(Vector3.back, Vector3.up));
                 return;
             }
             if (kind != BuildingKind.Sorter && kind != BuildingKind.Merger) return;
@@ -407,6 +508,18 @@ namespace PlanetHarvest.Buildings
             if (!points.PortOutC)
                 points.PortOutC = Point(root, pointPrefix + PortOutCName, new Vector3(w * .5f + .3f, 1f, 0), Quaternion.LookRotation(Vector3.right, Vector3.up));
         }
+
+        /// <summary>Outlet of a store at its sides, 1 m above the foot: A right, B left; the industrial store has two on each side.</summary>
+        private static Vector3 StoreOutlet(BuildingKind kind, int outlet)
+        {
+            Vector2 size = Size(kind);
+            float side = (outlet & 1) == 0 ? 1 : -1;
+            float along = kind != BuildingKind.GreatStore ? 0 : outlet < 2 ? size.y * .25f : -size.y * .25f;
+            return new Vector3(side * (size.x * .5f + .3f), 1f, along);
+        }
+
+        private static Transform StorePoint(Transform root, BuildingKind kind, int outlet, string name) => outlet >= StorageRules.Outputs(kind, 1) ? null
+            : Point(root, name, StoreOutlet(kind, outlet), Quaternion.LookRotation((outlet & 1) == 0 ? Vector3.right : Vector3.left, Vector3.up));
 
         /// <summary>Sets the lamp colour (property block, no material instance).</summary>
         public static void SetLamp(Renderer lamp, BuildingLamp state, MaterialPropertyBlock block)

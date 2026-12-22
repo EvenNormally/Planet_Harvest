@@ -71,6 +71,30 @@ Shader "Planet Harvest/Earth Terrain"
                             lerp(lerp(Hash(i + float3(0,0,1)), Hash(i + float3(1,0,1)), f.x), lerp(Hash(i + float3(0,1,1)), Hash(i + float3(1,1,1)), f.x), f.y), f.z);
             }
 
+            // Surface structure (Art/TerrainTextures.cs, set by Art/ShaderLook.cs): one tiling volume texture in planet
+            // space, R = fine grain, G = clods, B = soft blotches, A = height. A volume needs one lookup per scale, has no
+            // seams on curved ground and continues through the rock, so a fresh cut shows the same grain. Its mip levels
+            // average the grain away with distance: wide areas stay calm. x = strength (0 while nothing is pushed: the
+            // picture is exactly the flat one), y = relief, z = 1 / tile size in metres, w = tile size.
+            TEXTURE3D(_PH_TerrainDetail); SAMPLER(sampler_PH_TerrainDetail);
+            float4 _PH_Terrain;
+            float4 _PH_TerrainDetail_TexelSize;   // x = 1 / edge, z = edge in texels
+
+            // One lookup with the fraction inside a texel eased (smoothstep): plain trilinear filtering has a constant
+            // slope per texel, which up close would light every texel of the relief as its own flat facet. The mip level
+            // is taken from the true coordinates, so the easing never disturbs the fade with distance.
+            half4 TerrainGrain(float3 uvw)
+            {
+                float edge = max(_PH_TerrainDetail_TexelSize.z, 1);
+                float3 texels = uvw * edge;
+                float3 dx = ddx(texels), dy = ddy(texels);
+                float lod = max(0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12)), 0);
+                float3 at = texels + 0.5;
+                float3 whole = floor(at), part = at - whole;
+                part = part * part * (3 - 2 * part);
+                return SAMPLE_TEXTURE3D_LOD(_PH_TerrainDetail, sampler_PH_TerrainDetail, (whole + part - 0.5) / edge, lod) - 0.5h;
+            }
+
             // Layer weights by burial depth in metres; the borders are the hardness borders of Planets/Strata.cs.
             half InSediment(float depth) { return smoothstep(3.7, 4.3, depth) * (1 - smoothstep(12.7, 13.3, depth)); }
             half InBasalt(float depth) { return smoothstep(12.7, 13.3, depth) * (1 - smoothstep(39.6, 40.4, depth)); }
@@ -329,13 +353,38 @@ Shader "Planet Harvest/Earth Terrain"
                 float fine = Noise(p * 3.7);
                 float depth = i.tint.y * i.tint.y * 220;
                 int biome = (int)round(i.tint.z * 16);
+                // Surface structure at two scales: the tile itself up close, and one about six times as large, turned
+                // and shifted so the two never line up, for the middle distance. Beyond that only the patches remain.
+                float tile = max(_PH_Terrain.w, 0.5);
+                float3 turned = float3(dot(p, float3(0.80, 0.36, -0.48)), dot(p, float3(-0.60, 0.48, -0.64)), dot(p, float3(0.0, 0.80, 0.60)));
+                half4 grainNear = TerrainGrain(p * _PH_Terrain.z);
+                half4 grainMid = TerrainGrain(turned * (_PH_Terrain.z * 0.175) + 0.37);
+                float eyeDistance = length(GetWorldSpaceViewDir(i.positionWS));
+                float reach = tile * 0.25;
+                half nearFade = 1 - smoothstep(14 * reach, 42 * reach, eyeDistance);
+                half midFade = 1 - smoothstep(80 * reach, 210 * reach, eyeDistance);
+                // Each stratum mixes the channels its own way: crumbly topsoil (clods), fine-grained sediment, blocky
+                // basalt (cells), crystalline deep rock (grain).
+                half3 mixNear = half3(0.7, 1.0, 0.2), mixMid = half3(0.3, 0.5, 0.4);
+                mixNear = lerp(mixNear, half3(1.2, 0.3, 0.2), InSediment(depth)); mixMid = lerp(mixMid, half3(0.5, 0.2, 0.4), InSediment(depth));
+                mixNear = lerp(mixNear, half3(0.5, 1.2, 0.2), InBasalt(depth)); mixMid = lerp(mixMid, half3(0.2, 0.9, 0.3), InBasalt(depth));
+                mixNear = lerp(mixNear, half3(1.3, 0.4, 0.2), InDeep(depth)); mixMid = lerp(mixMid, half3(0.5, 0.3, 0.3), InDeep(depth));
+                // The patches make some stretches rougher than others, so no repetition can be read.
+                half structure = _PH_Terrain.x * (0.7h + 0.6h * (half)patch);
+                half rockTone = 1 + 0.5h * structure * (dot(grainNear.rgb, mixNear) * nearFade + dot(grainMid.rgb, mixMid) * midFade);
+                // Turf and sand are the widest areas: soft blotches and a fine speckle only, weaker than rock.
+                half turfTone = 1 + 0.32h * structure * ((grainNear.b * 0.5h + grainNear.r * 0.8h) * nearFade + (grainMid.b * 0.7h + grainMid.r * 0.2h) * midFade);
+                half sandTone = 1 + 0.3h * structure * (grainNear.r * nearFade + grainMid.b * 0.5h * midFade);
+                // Height in metres for the relief (lighting only); how much of it shows is set per material below.
+                float height = grainNear.a * (0.05 * tile) * nearFade + grainMid.a * (0.1 * tile) * midFade * nearFade;
+                half relief = 1;
                 half3 color;
                 if (_Layer < 0.5)
                 {
                     // Exposed soil: warm strata like a freshly cut terrace wall; beaches and the harbour shore are sand.
-                    color = DepthRamp(depth) * (0.92 + 0.12 * patch) * Bands(radius, patch, 1.15) * Fracture(p, radius, depth, patch);
+                    color = DepthRamp(depth) * (0.92 + 0.12 * patch) * Bands(radius, patch, 1.15) * Fracture(p, radius, depth, patch) * rockTone;
                     if (biome == 4 && depth < 2.5)
-                        color = SRGBToLinear(lerp(half3(0.93, 0.80, 0.56), half3(0.98, 0.88, 0.66), patch)) * (0.95 + 0.08 * fine);
+                        color = SRGBToLinear(lerp(half3(0.93, 0.80, 0.56), half3(0.98, 0.88, 0.66), patch)) * (0.95 + 0.08 * fine) * sandTone;
                     // Turf per surface biome (EarthPlanetField.SurfaceBiome): yellow-green meadow, alien biomes tinted.
                     half3 grassLow = half3(0.40, 0.60, 0.17), grassHigh = half3(0.66, 0.80, 0.25);
                     if (biome == 1) { grassLow = half3(0.38, 0.62, 0.22); grassHigh = half3(0.62, 0.80, 0.30); }
@@ -345,7 +394,7 @@ Shader "Planet Harvest/Earth Terrain"
                     else if (biome == 7) { grassLow = half3(0.48, 0.16, 0.44); grassHigh = half3(0.76, 0.32, 0.62); }
                     else if (biome == 8) { grassLow = half3(0.44, 0.62, 0.18); grassHigh = half3(0.66, 0.80, 0.27); }
                     half3 grass = SRGBToLinear(lerp(grassLow, grassHigh, smoothstep(0.3, 0.75, patch)));
-                    grass *= 0.94 + 0.1 * fine;
+                    grass *= (0.94 + 0.1 * fine) * turfTone;
                     // Ragged turf lip over a band of dark red earth where the grass ends at a cut or slope.
                     half turf = saturate(i.tint.x);
                     half lip = smoothstep(0.42, 0.62, turf + (Noise(p * 1.9) - 0.5) * 0.45);
@@ -355,10 +404,12 @@ Shader "Planet Harvest/Earth Terrain"
                     half shore = 1 - smoothstep(3.0, 4.6, coast + (patch - 0.5) * 1.2);
                     half3 sand = 0;
                     UNITY_BRANCH
-                    if (shore > 0) sand = ShoreGround(p, radius, coast, slope, patch, fine);
+                    if (shore > 0) sand = ShoreGround(p, radius, coast, slope, patch, fine) * sandTone;
                     color = lerp(color, sand, shore);
                     // No dark earth lip on the beach: the turf frays out over the sand.
-                    color = lerp(color, SRGBToLinear(half3(0.62, 0.29, 0.17)) * (0.9 + 0.15 * fine), earth * (1 - shore));
+                    color = lerp(color, SRGBToLinear(half3(0.62, 0.29, 0.17)) * (0.9 + 0.15 * fine) * rockTone, earth * (1 - shore));
+                    // Sand and turf lie soft: far less relief than open rock and soil.
+                    relief = lerp(lerp(1.0h, 0.4h, shore), 0.35h, lip);
                     grass = lerp(grass, grass * 0.55 + sand * 0.45, shore * 0.8);
                     color = lerp(color, grass, lip);
                 }
@@ -369,22 +420,30 @@ Shader "Planet Harvest/Earth Terrain"
                         * Fracture(p, radius, depth, patch);
                     float seam = frac(radius * 0.55 + 0.25 * patch);
                     color = lerp(color, SRGBToLinear(half3(0.86, 0.62, 0.42)), step(0.94, seam) * 0.5);
-                    color *= 0.94 + 0.1 * fine;
+                    color *= (0.94 + 0.1 * fine) * rockTone;
                     float coast = lerp(-26, 6, i.tint.w);
                     UNITY_BRANCH
                     if (coast < 4.6)
                     {
                         half slope = saturate(dot(normalize(i.normalWS), normalize(TransformObjectToWorldDir(p / max(radius, 1e-3)))));
-                        color = lerp(color, ShoreGround(p, radius, coast, slope, patch, fine), 1 - smoothstep(1.0, 4.0, coast));
+                        color = lerp(color, ShoreGround(p, radius, coast, slope, patch, fine) * sandTone, 1 - smoothstep(1.0, 4.0, coast));
                     }
                 }
                 else
                 {
                     // Ore: host rock speckled with bright, readable mineral facets.
                     float vein = Noise(p * 1.7 + 3.1);
-                    color = lerp(lerp(DepthRamp(depth), _Ground.rgb, 0.6), _Mark.rgb, smoothstep(0.42, 0.5, vein));
+                    // Only the host rock is grained: the mineral facets stay clean and readable.
+                    color = lerp(lerp(DepthRamp(depth), _Ground.rgb, 0.6) * rockTone, _Mark.rgb, smoothstep(0.42, 0.5, vein));
+                    relief = 0.6h;
                 }
                 half3 normalWS = normalize(i.normalWS);
+                // Relief: the grain catches the sun as a soft change of brightness (an emboss). The lighting itself keeps
+                // the true normal: bending it would flip grains across the toon terminator into shadow colour and dots,
+                // which reads as dirt. Dot raster, rim, grids, contours and ambient occlusion are untouched as well.
+                half3 bumped = PlanetBump(normalWS, i.positionWS, height, _PH_Terrain.y * relief);
+                half emboss = clamp(dot(bumped - normalWS, GetMainLight().direction), -0.2h, 0.2h);
+                color *= 1 + 0.7h * emboss;
                 half3 lit = PlanetToonLightFull(PlanetMatte(color), i.positionWS, normalWS, i.clip);
                 // Ore facets glow a little so they read in dark tunnels (art bible: emission only on crystals and devices).
                 if (_Layer > 1.5) lit += _Mark.rgb * 0.28 * smoothstep(0.5, 0.7, Noise(p * 1.7 + 3.1));

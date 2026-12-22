@@ -25,6 +25,12 @@ namespace PlanetHarvest.Progression
 
         public static int Factor(int completed) => Steps[Tier(completed)].factor;
 
+        /// <summary>Chains a port of the lift takes per tier (E3 of the logistics plan, ENTSCHEIDUNGEN.md #307).</summary>
+        private static readonly int[] PortLines = { 1, 1, 2, 2, 3, 4 };
+
+        /// <summary>How many chains may end at one port after <paramref name="completed"/> contracts: 1 / 1 / 2 / 2 / 3 / 4.</summary>
+        public static int LinesPerPort(int completed) => PortLines[Tier(completed)];
+
         /// <summary>Contracts needed for the next tier, or -1 at the top tier.</summary>
         public static int NextAfter(int completed)
         {

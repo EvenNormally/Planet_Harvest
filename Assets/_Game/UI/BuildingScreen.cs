@@ -22,11 +22,11 @@ namespace PlanetHarvest.UI
         public const string MainButton = "Aktion:Haupt", SecondButton = "Aktion:Zweit", SwitchButton = "Aktion:Schalter", UpgradeButton = "Aktion:Ausbauen",
             MoveButton = "Aktion:Versetzen", DemolishButton = "Aktion:Abreissen", FixButton = "Aktion:Lösung", CloseButton = "Fenster:Schließen",
             TabPrefix = "Reiter:";
-        public enum Tab { Special, Links, Help }
+        public enum Tab { Special, Links, Route, Help }
 
         private const float Width = 1240, Height = 690, BodyY = 118, BodyHeight = 522;
         private const float LeftX = 20, LeftWidth = 250, MiddleX = 284, MiddleWidth = 700, RightX = 998, RightWidth = 222;
-        private const float TabHeight = 32, PartY = BodyY + TabHeight + 10, PartHeight = BodyHeight - TabHeight - 10;
+        private const float TabStep = 176, TabHeight = 32, PartY = BodyY + TabHeight + 10, PartHeight = BodyHeight - TabHeight - 10;
         private const float RefreshSeconds = .25f, ConfirmSeconds = 4, MessageSeconds = 7;
         private const int FactRows = 4, ContentRows = 12;
 
@@ -40,13 +40,14 @@ namespace PlanetHarvest.UI
         private readonly TextMeshProUGUI[] factNames = new TextMeshProUGUI[FactRows], factValues = new TextMeshProUGUI[FactRows];
         private readonly Image[] contentIcons = new Image[ContentRows];
         private readonly TextMeshProUGUI[] contentNames = new TextMeshProUGUI[ContentRows], contentValues = new TextMeshProUGUI[ContentRows];
-        private readonly Button[] tabs = new Button[3];
-        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[3];
-        private readonly DevicePart[] specials = new DevicePart[6];
+        private readonly Button[] tabs = new Button[4];
+        private readonly TextMeshProUGUI[] tabLabels = new TextMeshProUGUI[4];
+        private readonly DevicePart[] specials = new DevicePart[11];
         private readonly CardFact[] facts = new CardFact[8];
         private readonly UpgradeFact[] steps = new UpgradeFact[6];
         private LinksPanel links;
         private HelpPanel help;
+        private RoutePart route;
         private DevicePart special;
         private DeviceTarget shown;
         private SheetStatus state;
@@ -56,6 +57,8 @@ namespace PlanetHarvest.UI
 
         public Tab Current { get; private set; }
         public LinksPanel Links => links;
+        /// <summary>A text field of the window has the keyboard.</summary>
+        public bool Editing => open && route != null && route.Editing;
         /// <summary>Status sentence as shown (tests).</summary>
         public string StatusText => status.text;
         public SheetStatus State => state;
@@ -94,18 +97,25 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < tabs.Length; i++)
             {
                 var tab = (Tab)i;
-                (tabs[i], tabLabels[i]) = Pill(card, TabPrefix + tab, MiddleX + i * 186, BodyY, 178, TabHeight, 14, () => ShowTab(tab));
+                (tabs[i], tabLabels[i]) = Pill(card, TabPrefix + tab, MiddleX + i * TabStep, BodyY, TabStep - 8, TabHeight, 14, () => ShowTab(tab));
             }
             specials[(int)SheetPart.Vehicles] = new WorkshopScreen();
             specials[(int)SheetPart.Robots] = new DepotScreen();
             specials[(int)SheetPart.Sorting] = new SorterScreen();
             specials[(int)SheetPart.Routes] = new CourierScreen();
             specials[(int)SheetPart.Teleports] = new TeleportPanel();
+            specials[(int)SheetPart.Junction] = new JunctionPart();
+            specials[(int)SheetPart.Storage] = new StoragePart();
+            specials[(int)SheetPart.Merging] = new MergerPart();
+            specials[(int)SheetPart.Dock] = new DockPart();
+            specials[(int)SheetPart.Collect] = new CollectorPart();
             links = new LinksPanel();
             help = new HelpPanel();
+            route = new RoutePart();
             foreach (var part in specials) part?.Initialize(mining, this, card, MiddleX, PartY, MiddleWidth, PartHeight);
             links.Initialize(mining, this, card, MiddleX, PartY, MiddleWidth, PartHeight);
             help.Initialize(mining, this, card, MiddleX, PartY, MiddleWidth, PartHeight);
+            route.Initialize(mining, this, card, MiddleX, PartY, MiddleWidth, PartHeight);
 
             BuildRight(card);
 
@@ -200,7 +210,7 @@ namespace PlanetHarvest.UI
             if (!open) return;
             if (!shown.Same(mining.Device)) Switched();
             else if (Time.unscaledTime >= refreshAt) Refresh();
-            if (Time.frameCount > openedFrame && mining.MenuInteract) Do(KeyAction);
+            if (Time.frameCount > openedFrame && mining.MenuInteract && !Editing) Do(KeyAction);
             var events = EventSystem.current;
             if (open && events && (!events.currentSelectedGameObject || !events.currentSelectedGameObject.activeInHierarchy)) SelectFirst();
         }
@@ -219,9 +229,15 @@ namespace PlanetHarvest.UI
         }
 
         private SheetPart Special => shown.Kind == DeviceKind.Robot ? SheetPart.Robots
-            : shown.Kind == DeviceKind.Building ? BuildingSheet.Part(mining.Buildings.Ledger.Find(shown.Id).Kind) : SheetPart.None;
+            : shown.Kind == DeviceKind.Building ? BuildingSheet.Part(mining.Buildings.Ledger.Find(shown.Id).Kind)
+            : Junction != null ? SheetPart.Junction : SheetPart.None;
+
+        private JunctionMast Junction => shown.Kind == DeviceKind.Node && mining.Beams ? mining.Beams.JunctionOf(shown.Line, shown.Node) : null;
 
         private bool HasLinks => DeviceLinks.HasInlet(mining, shown) || DeviceLinks.HasOutlet(mining, shown);
+
+        /// <summary>Hopper or mast: the whole route it belongs to.</summary>
+        private bool HasRoute => shown.Kind == DeviceKind.Node;
 
         private void SelectFirst()
         {
@@ -231,11 +247,11 @@ namespace PlanetHarvest.UI
             events.SetSelectedGameObject(first ? first : tabs[(int)Tab.Help].gameObject);
         }
 
-        private DevicePart Part => Current == Tab.Special ? special : Current == Tab.Links ? links : help;
+        private DevicePart Part => Current == Tab.Special ? special : Current == Tab.Links ? links : Current == Tab.Route ? route : help;
 
         public void ShowTab(Tab tab)
         {
-            if (tab == Tab.Special && special == null || tab == Tab.Links && !HasLinks) return;
+            if (tab == Tab.Special && special == null || tab == Tab.Links && !HasLinks || tab == Tab.Route && !HasRoute) return;
             Current = tab;
             Refresh();
         }
@@ -254,7 +270,7 @@ namespace PlanetHarvest.UI
         // ------------------------------------------------------------------ actions
 
         private SheetAction MainAction => shown.Kind == DeviceKind.Building ? BuildingSheet.Main(mining.Buildings.Ledger.Find(shown.Id).Kind)
-            : shown.Kind == DeviceKind.Robot ? SheetAction.StartStop : shown.Node == 0 ? SheetAction.Fill : SheetAction.None;
+            : shown.Kind == DeviceKind.Robot ? SheetAction.StartStop : shown.Node == 0 && Junction == null ? SheetAction.Fill : SheetAction.None;
 
         private SheetAction SecondAction => shown.Kind == DeviceKind.Building ? BuildingSheet.Second(mining.Buildings.Ledger.Find(shown.Id).Kind)
             : shown.Kind == DeviceKind.Robot ? SheetAction.Take : SheetAction.None;
@@ -372,7 +388,7 @@ namespace PlanetHarvest.UI
         {
             for (int i = 0; i < tabs.Length; i++)
             {
-                bool there = i == (int)Tab.Special ? special != null : i != (int)Tab.Links || HasLinks;
+                bool there = i == (int)Tab.Special ? special != null : i == (int)Tab.Links ? HasLinks : i != (int)Tab.Route || HasRoute;
                 tabs[i].gameObject.SetActive(there);
                 if (!there) continue;
                 tabLabels[i].text = Localization.Text(i == (int)Tab.Special ? "device.tab." + Special : "device.tab." + (Tab)i);
@@ -385,10 +401,11 @@ namespace PlanetHarvest.UI
                 if (!tabs[i].gameObject.activeSelf) continue;
                 var rect = (RectTransform)tabs[i].transform;
                 rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
-                x += 186;
+                x += TabStep;
             }
             foreach (var part in specials) part?.Show(part == special && Current == Tab.Special);
             links.Show(Current == Tab.Links);
+            route.Show(Current == Tab.Route);
             help.Show(Current == Tab.Help);
         }
 
@@ -458,7 +475,7 @@ namespace PlanetHarvest.UI
 
         private HarvestInventory Content => shown.Kind == DeviceKind.Building ? mining.Buildings.Ledger.Find(shown.Id).Content
             : shown.Kind == DeviceKind.Robot ? mining.FleetOf(shown.Fleet).Robot(mining.RobotIndex(shown)).Hopper
-            : shown.Node == 0 ? shown.Line.Chain.Hopper : null;
+            : Junction != null ? Junction.Logic.Loop : shown.Node == 0 ? shown.Line.Chain.Hopper : null;
 
         private int LevelIndex => shown.Kind == DeviceKind.Building ? mining.Buildings.Ledger.Find(shown.Id).Level
             : shown.Kind == DeviceKind.Node ? shown.Line.Tier(shown.Node) : 0;
@@ -539,7 +556,7 @@ namespace PlanetHarvest.UI
             }
             else if (shown.Kind == DeviceKind.Node && !maxed)
             {
-                price = BeamTiers.UpgradePrice(mining.Beams.Settings, shown.Node == 0, at, at + 1);
+                price = mining.Beams.UpgradePrice(shown.Line, shown.Node, at + 1);
                 if (at + 1 > mining.Beams.License) { problem = "beam.licenseNeeded"; argument = BeamTiers.Numeral(at + 1); }
                 else if (freight.Credits < price) { problem = "place.credits"; argument = price; }
             }

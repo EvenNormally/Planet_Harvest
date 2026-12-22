@@ -1,0 +1,877 @@
+{
+ "name": "Building_CollectorStation",
+ "description": "Sammeldrohnenstation 6 x 6 m, 4.2 m hoch: achteckige Halle mit Landeplatz auf dem Dach (Start), Entladeluke mit zwei Schiebeklappen, Lauflichtring, Landelichtern, Kistenpeiler, Leuchtfeuer, Antenne, Windsack, Auslass A auf +x (Port_Out) und B auf -x (Port_Out_B, ab Stufe 2), Pult mit Hologramm, Fuellstand, Leiter. Bewegte Teile siehe moving.",
+ "fbx": "Assets/_Game/Art/Models/Buildings/Building_CollectorStation.fbx",
+ "module": "g19_sammelstation",
+ "parts": {
+  "Rumpf": {
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "parent": null
+  },
+  "Landelichtring": {
+   "pivot": [
+    0,
+    3.308,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Lukenklappe0": {
+   "pivot": [
+    -0.01,
+    3.32,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Lukenklappe1": {
+   "pivot": [
+    0.01,
+    3.32,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht0": {
+   "pivot": [
+    1.64,
+    3.306,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht1": {
+   "pivot": [
+    0.0,
+    3.306,
+    1.64
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht2": {
+   "pivot": [
+    -1.64,
+    3.306,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht3": {
+   "pivot": [
+    -0.0,
+    3.306,
+    -1.64
+   ],
+   "parent": "Rumpf"
+  },
+  "Kistenpeiler": {
+   "pivot": [
+    -2.0,
+    3.84,
+    -2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    2.0,
+    3.86,
+    -2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne": {
+   "pivot": [
+    -2.0,
+    3.363,
+    2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Antennenschuessel": {
+   "pivot": [
+    -2.0,
+    3.63,
+    2.0
+   ],
+   "parent": "Antenne"
+  },
+  "Windsack": {
+   "pivot": [
+    2.0,
+    3.86,
+    2.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Linse0": {
+   "pivot": [
+    3.0,
+    1.0,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Hologramm": {
+   "pivot": [
+    -1.36,
+    1.23,
+    2.57
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe1": {
+   "pivot": [
+    -1.35,
+    2.45,
+    2.425
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe2": {
+   "pivot": [
+    -1.05,
+    2.45,
+    2.425
+   ],
+   "parent": "Rumpf"
+  },
+  "Stufe3": {
+   "pivot": [
+    -0.75,
+    2.45,
+    2.425
+   ],
+   "parent": "Rumpf"
+  },
+  "Pegel0_0": {
+   "pivot": [
+    -2.1667,
+    1.25,
+    2.1667
+   ],
+   "parent": "Rumpf"
+  },
+  "Pegel0_1": {
+   "pivot": [
+    -2.1667,
+    1.25,
+    2.1667
+   ],
+   "parent": "Pegel0_0"
+  },
+  "Pegel0_2": {
+   "pivot": [
+    -2.1667,
+    1.25,
+    2.1667
+   ],
+   "parent": "Pegel0_1"
+  },
+  "Zeiger": {
+   "pivot": [
+    1.3,
+    1.0,
+    2.43
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    2.62,
+    2.05,
+    2.62
+   ],
+   "parent": "Rumpf"
+  },
+  "AuslassB": {
+   "pivot": [
+    -2.36,
+    1.0,
+    0
+   ],
+   "parent": "Stufe2"
+  },
+  "Linse1": {
+   "pivot": [
+    -3.0,
+    1.0,
+    0.0
+   ],
+   "parent": "AuslassB"
+  }
+ },
+ "anchors": {
+  "Start": {
+   "point": [
+    0,
+    3.3,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out": {
+   "point": [
+    3.3,
+    1.0,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Bedienpult": {
+   "point": [
+    -1.05,
+    1.05,
+    2.97
+   ],
+   "parent": "Rumpf"
+  },
+  "Port_Out_B": {
+   "point": [
+    -3.3,
+    1.0,
+    0.0
+   ],
+   "parent": "AuslassB"
+  }
+ },
+ "size": [
+  6.02,
+  4.091,
+  5.92
+ ],
+ "lo": [
+  -3.01,
+  0.0,
+  -2.95
+ ],
+ "hi": [
+  3.01,
+  4.091,
+  2.97
+ ],
+ "triangles": [
+  17508,
+  5924,
+  1130
+ ],
+ "footprint": [
+  6.0,
+  6.0
+ ],
+ "height": 4.2,
+ "moving": [
+  {
+   "name": "Landelichtring",
+   "parent": "Rumpf",
+   "pivot": [
+    0,
+    3.308,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -45,
+   "unit": "deg/s",
+   "signal": "always",
+   "rest": 0.0,
+   "range": null,
+   "animation": "running lights in the pad ring circle to guide the drones home"
+  },
+  {
+   "name": "Lukenklappe0",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.01,
+    3.32,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -0.52,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -0.52,
+    0.0
+   ],
+   "animation": "hatch leaf slides aside while a drone lowers its load into the station"
+  },
+  {
+   "name": "Lukenklappe1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.01,
+    3.32,
+    0
+   ],
+   "move": "Slide",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "hatch leaf slides aside while a drone lowers its load into the station"
+  },
+  {
+   "name": "Landelicht0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.64,
+    3.306,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.12,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.12
+   ],
+   "animation": "landing light 0 rises from its collar when the station gets power"
+  },
+  {
+   "name": "Landelicht1",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    3.306,
+    1.64
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.12,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.12
+   ],
+   "animation": "landing light 1 rises from its collar when the station gets power"
+  },
+  {
+   "name": "Landelicht2",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.64,
+    3.306,
+    0.0
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.12,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.12
+   ],
+   "animation": "landing light 2 rises from its collar when the station gets power"
+  },
+  {
+   "name": "Landelicht3",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.0,
+    3.306,
+    -1.64
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.12,
+   "unit": "m",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.12
+   ],
+   "animation": "landing light 3 rises from its collar when the station gets power"
+  },
+  {
+   "name": "Kistenpeiler",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.0,
+    3.84,
+    -2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 40,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "crate locator array sweeps round, listening for the robot boxes"
+  },
+  {
+   "name": "Warnleuchte",
+   "parent": "Rumpf",
+   "pivot": [
+    2.0,
+    3.86,
+    -2.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 200,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon turns while the station works"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.0,
+    3.363,
+    2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 60,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -60,
+    60
+   ],
+   "animation": "dish looks to and fro while drones are out"
+  },
+  {
+   "name": "Antennenschuessel",
+   "parent": "Antenne",
+   "pivot": [
+    -2.0,
+    3.63,
+    2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 12,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -12,
+    12
+   ],
+   "animation": "dish nods with its swing"
+  },
+  {
+   "name": "Windsack",
+   "parent": "Rumpf",
+   "pivot": [
+    2.0,
+    3.86,
+    2.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 70,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -70,
+    70
+   ],
+   "animation": "windsock swings round its mast as the drones come and go"
+  },
+  {
+   "name": "Linse0",
+   "parent": "Rumpf",
+   "pivot": [
+    3.0,
+    1.0,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet A turns while it hands out"
+  },
+  {
+   "name": "Hologramm",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.36,
+    1.23,
+    2.57
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 30,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "a collection drone circles the station as a hologram over the desk"
+  },
+  {
+   "name": "Pegel0_0",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.1667,
+    1.25,
+    2.1667
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.4,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.4
+   ],
+   "animation": "fill gauge segment 1 of 3: rises 0.4 m at full fill"
+  },
+  {
+   "name": "Pegel0_1",
+   "parent": "Pegel0_0",
+   "pivot": [
+    -2.1667,
+    1.25,
+    2.1667
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.4,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.4
+   ],
+   "animation": "fill gauge segment 2 of 3: rises 0.4 m at full fill"
+  },
+  {
+   "name": "Pegel0_2",
+   "parent": "Pegel0_1",
+   "pivot": [
+    -2.1667,
+    1.25,
+    2.1667
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.4,
+   "unit": "m",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.4
+   ],
+   "animation": "fill gauge segment 3 of 3: rises 0.4 m at full fill"
+  },
+  {
+   "name": "Zeiger",
+   "parent": "Rumpf",
+   "pivot": [
+    1.3,
+    1.0,
+    2.43
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "amount": -240,
+   "unit": "deg",
+   "signal": "fill",
+   "rest": 0.0,
+   "range": [
+    -240,
+    0.0
+   ],
+   "animation": "fill dial of the station's store: empty = up left, full = right"
+  },
+  {
+   "name": "Linse1",
+   "parent": "AuslassB",
+   "pivot": [
+    -3.0,
+    1.0,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens ring of outlet B turns while it hands out (outlet B comes with level 2)"
+  }
+ ],
+ "colliders": {
+  "COL_Box_Sockel": {
+   "centre": [
+    0.0,
+    0.12,
+    0.0
+   ],
+   "size": [
+    5.9,
+    0.24,
+    5.9
+   ]
+  },
+  "COL_Box_Halle": {
+   "centre": [
+    0.0,
+    1.77,
+    0.0
+   ],
+   "size": [
+    4.9,
+    3.06,
+    4.9
+   ]
+  },
+  "COL_Box_Pult": {
+   "centre": [
+    -1.05,
+    0.72,
+    2.63
+   ],
+   "size": [
+    1.12,
+    0.96,
+    0.56
+   ]
+  },
+  "COL_Box_Pegel": {
+   "centre": [
+    -1.72,
+    1.6,
+    1.72
+   ],
+   "size": [
+    0.5,
+    2.2,
+    0.5
+   ]
+  },
+  "COL_Box_Lampe": {
+   "centre": [
+    2.62,
+    1.15,
+    2.62
+   ],
+   "size": [
+    0.34,
+    1.9,
+    0.34
+   ]
+  },
+  "COL_Box_Poller": {
+   "centre": [
+    -2.7,
+    0.37,
+    2.7
+   ],
+   "size": [
+    0.26,
+    0.26,
+    0.26
+   ]
+  },
+  "COL_Box_Poller2": {
+   "centre": [
+    2.7,
+    0.37,
+    -2.7
+   ],
+   "size": [
+    0.26,
+    0.26,
+    0.26
+   ]
+  },
+  "COL_Box_AuslassA": {
+   "centre": [
+    2.68,
+    1.07,
+    0.0
+   ],
+   "size": [
+    0.66,
+    1.66,
+    0.84
+   ]
+  },
+  "COL_Box_AuslassB": {
+   "centre": [
+    -2.68,
+    1.07,
+    0.0
+   ],
+   "size": [
+    0.66,
+    1.66,
+    0.84
+   ]
+  },
+  "COL_Box_Leiter": {
+   "centre": [
+    0.0,
+    2.08,
+    -2.57
+   ],
+   "size": [
+    0.66,
+    3.68,
+    0.66
+   ]
+  },
+  "COL_Box_Peiler": {
+   "centre": [
+    -2.0,
+    3.7,
+    -2.0
+   ],
+   "size": [
+    0.5,
+    0.8,
+    0.5
+   ]
+  },
+  "COL_Box_Leuchtfeuer": {
+   "centre": [
+    2.0,
+    3.7,
+    -2.0
+   ],
+   "size": [
+    0.34,
+    0.8,
+    0.34
+   ]
+  },
+  "COL_Box_Antenne": {
+   "centre": [
+    -2.0,
+    3.6,
+    2.0
+   ],
+   "size": [
+    0.8,
+    0.6,
+    0.5
+   ]
+  },
+  "COL_Box_Windsack": {
+   "centre": [
+    2.0,
+    3.65,
+    2.0
+   ],
+   "size": [
+    0.3,
+    0.7,
+    0.3
+   ]
+  }
+ }
+}

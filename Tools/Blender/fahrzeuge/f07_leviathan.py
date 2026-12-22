@@ -18,6 +18,7 @@ the bounds (HeavyVehicleDriver.PlaceRider): the saddle on the head mound is the 
 import math
 
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 import fahrzeug_kit as V
 from fahrzeug_kit import (K, X, Y, Z, Hull, Pen, add_faces, axis_frame, ball, bone_frame, circle, limb,  # noqa: F401
@@ -94,35 +95,57 @@ BODY = Hull([                                            # z, top, waist, bottom
     (-24.0, 13.0, 9.0, 4.7, 5.5, 2.1, 2.1), (-28.5, 11.8, 9.0, 6.0, 4.0, 2.1, 2.1), (TAIL_END, 10.9, 9.0, 7.1, 2.6, 2.1, 2.1)])
 
 
+def seat_skins(part, verts, faces):
+    """The skins of BODY seat their hidden rims in this drawn surface (Hull._seated), as they do in a Hull.core."""
+    part.tool.__dict__.setdefault("hull_cores", {}).setdefault((id(BODY), part.tool.lod), []).append(
+        BVHTree.FromPolygons([Vector(v) for v in verts], faces, all_triangles=False, epsilon=0.0))
+
+
 def body_tube(part, stations, color, na=44, cap_rear=False):
-    """Open body tube through stations (z, offset) from rear to front. Segments stay open where the next one's collar slides
-    in, so no cap face cuts through the collar when the body bends."""
+    """Body tube through stations (z, offset) from rear to front. The rear end stays open where the next segment's collar
+    slides in, so no cap face cuts through the collar when the body bends: a rear wall of LIP and an inner skin close the
+    shell itself. With `cap_rear` the rear is a plain disc and the front rim ends inside the collar."""
     lod = part.tool.lod
     na = max(8, int(na * (1.0, 0.5, 0.3)[lod]))
     verts, faces = [], []
-    for z, off in stations:
+
+    def ring(z, off):
         for k in range(na):
             p = BODY.at(z, 360.0 * k / na, off)
             verts.append((p.x, p.y, z))
+
+    def join(a, b):
+        faces.extend((a * na + k, a * na + (k + 1) % na, b * na + (k + 1) % na, b * na + k) for k in range(na))
+    for z, off in stations:
+        ring(z, off if lod < 2 or off < COLLAR else off - 0.20)      # the coarsest skins sag that much
     for i in range(len(stations) - 1):
-        for k in range(na):
-            j = (k + 1) % na
-            faces.append((i * na + k, i * na + j, (i + 1) * na + j, (i + 1) * na + k))
+        join(i, i + 1)
+    seat_skins(part, verts, list(faces))
     if cap_rear:
         faces.append(tuple(range(na))[::-1])
+    else:
+        n, (z, off) = len(stations), stations[0]
+        if stations[-1][1] < COLLAR:                    # stay clear of the next collar before going down to the own one
+            ring(z + 2.0, off - LIP)
+        ring(z, off - LIP)
+        count = len(verts) // na
+        for i in range(n, count):
+            join(i - 1, i)
+        join(count - 1, 0)
     V.add_open(part, verts, faces, color, 0, BODY.normal((stations[0][0] + stations[1][0]) / 2, 360.0 * 0.5 / na))
 
 
 def stations(z0, z1, n, off=-0.03, shoulder=False):
-    """Even stations from z0 to z1; with `shoulder` the front end rounds in to the collar radius."""
+    """Even stations from z0 to z1; with `shoulder` the front end rounds in and ends below the collar's surface."""
     if shoulder:
         z1 -= SHOULDER
     out = [(z0 + (z1 - z0) * i / n, off) for i in range(n + 1)]
     if shoulder:
-        out += [(z1 + 0.12, off - 0.05), (z1 + 0.22, off - 0.20), (z1 + 0.26, COLLAR + 0.08)]
+        out += [(z1 + 0.12, off - 0.05), (z1 + 0.22, off - 0.20), (z1 + 0.28, COLLAR - 0.15)]
     return out
 
 
+LIP = 0.14                # wall thickness of the body tube at its open rear end
 SHOULDER = 1.7            # the segment's shell starts this far behind its joint
 COLLAR = -0.55            # the collar (offset to the hull) that slides inside the part before
 SKIRT = 0.64              # offset of the flared rim over each joint
@@ -164,8 +187,9 @@ def crystal(part, base, axis, r, h, color, sides=6, lv=1, tip=None, twist=0.0):
     add_faces(part, [tuple(m @ Vector(v)) for v in verts], faces, colors)
 
 
-def horn(part, base, axis, r, h, color, n=10, lv=1, bend=None):
-    """Round tapering spike (bone tooth, dorsal spike); `bend` curves the tip towards that direction."""
+def horn(part, base, axis, r, h, color, n=10, lv=1, bend=None, foot=0.0):
+    """Round tapering spike (bone tooth, dorsal spike); `bend` curves the tip towards that direction, `foot` runs the same
+    cone on below its base, down to what it stands on."""
     if part.tool.lod > lv:
         return
     base, axis = Vector(base), Vector(axis).normalized()
@@ -176,10 +200,11 @@ def horn(part, base, axis, r, h, color, n=10, lv=1, bend=None):
         if bend is not None:
             p = p + Vector(bend) * h * 0.25 * t * t
         pts.append(p)
+    pts[0] = base - axis * foot
     n = n if part.tool.lod == 0 else 6
     verts, faces = [], []
     for k, p in enumerate(pts):
-        rr = r * (1 - k / 5) ** 0.9
+        rr = r * (1 - k / 5) ** 0.9 if k else r * (1 + (1 - 0.8 ** 0.9) * foot / (h / 5))
         nxt = pts[min(5, k + 1)] - pts[max(0, k - 1)]
         m = axis_frame(p, nxt)
         if k == 5:
@@ -221,16 +246,44 @@ def line(part, pts, r, color="glow_orange", lv=1, steps=3, sides=6):
     part.add(K.geo_sweep(path, circle(r, sides if part.tool.lod == 0 else 4)), None, color, keep=True)
 
 
+def rim(part, fn, nu, r, color, v=1.0, lift=0.0, u0=0.0, u1=1.0, sides=6, lv=1):
+    """Round bead along the line v of a patch fn(u, v). It has the patch's own pieces (`nu`, the same steps per level) and
+    normals, with a corner of its section on the normal: so it never weaves in and out of the plate it edges."""
+    lod = part.tool.lod
+    if lod > lv:
+        return
+    n, sides = max(1, int(round(nu * (1, 0.5, 0.25)[lod]))), sides if lod == 0 else 4
+    f = numeric(fn)
+    rows = [f(u0 + (u1 - u0) * i / n, v) for i in range(n + 1)]
+    rows = [(Vector(p) + q.normalized() * lift, q.normalized()) for p, q in rows]
+    ends = [(rows[k][0] - rows[j][0]).normalized() * max(0.03, r * 0.4) for k, j in ((0, 1), (n, n - 1))]
+    rows = [(rows[0][0] + ends[0], rows[0][1])] + rows[1:-1] + [(rows[n][0] + ends[1], rows[n][1])]      # caps stand proud
+    verts, faces = [], []
+    for i, (p, q) in enumerate(rows):
+        t = sum(((rows[k + 1][0] - rows[k][0]).normalized() for k in (i - 1, i) if 0 <= k < n), Vector()).normalized()
+        q = (q - t * q.dot(t)).normalized()
+        b = t.cross(q)
+        verts += [tuple(p + (q * math.cos(2 * math.pi * k / sides) + b * math.sin(2 * math.pi * k / sides)) * r) for k in range(sides)]
+    for i in range(n):
+        faces += [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k) for k in range(sides)]
+    faces += [tuple(range(sides))[::-1], tuple(range(n * sides, (n + 1) * sides))]
+    part.add((verts, faces), None, color, keep=True)
+
+
 def chain_segment(part, a, b, ra, rb, color, band="bone", glow=None, n=16, lv=2):
     """One segment of a barbel or tendril: knuckle ball, tapered skin, a band, optional glowing band."""
     a, b = Vector(a), Vector(b)
     L = (b - a).length
     p = Pen(part)
     ball(part, a, ra * 1.08, "aubergine_dark", n, lv=1)
-    p.lathe(a, b - a, [(ra * 0.9, 0.0), (ra, L * 0.2), ((ra + rb) / 2 * 1.02, L * 0.6), (rb, L * 0.95), (rb * 0.8, L + rb * 0.4)], color, n, lv=lv)
-    p.band(a, b - a, ra * 0.95, ra * 1.12, L * 0.25, L * 0.25 + L * 0.06, band, n, lv=1)
-    if glow:
-        p.band(a, b - a, (ra + rb) / 2 * 0.98, (ra + rb) / 2 * 1.10, L * 0.62, L * 0.62 + L * 0.05, glow, n, lv=0)
+    if part.tool.lod == 2:                              # no knuckles there: a closed spindle, its points inside the neighbours
+        p.lathe(a, b - a, [(0, -ra * 0.5), (ra, L * 0.06), (rb, L * 0.95), (0, L + rb * 0.4)], color, n, lv=lv)
+        return
+    p.lathe(a, b - a, [(ra * 0.9, 0.0), (ra, L * 0.2), ((ra + rb) / 2 * 1.02, L * 0.6), (rb * 0.92, L - rb * 0.5), (rb * 0.5, L)], color, n, lv=lv)
+    mid = (ra + rb) / 2
+    p.band(a, b - a, min(ra, mid * 1.02) * 0.93, ra * 1.12, L * 0.25, L * 0.25 + L * 0.06, band, n, lv=1)
+    if glow:                                            # its foot reaches the skin at the thinner end of the band
+        p.band(a, b - a, (mid * 1.02 + (rb - mid * 1.02) * 0.2) * 0.93, mid * 1.10, L * 0.62, L * 0.62 + L * 0.05, glow, n, lv=0)
 
 
 # ------------------------------------------------------------------ head: maw cup, lip, throat
@@ -264,6 +317,7 @@ def maw_cup(r, b):
             j = (k + 1) % na
             faces.append((i * na + k, i * na + j, (i + 1) * na + j, (i + 1) * na + k))
             colors.append(rows[i][1])
+    seat_skins(b, verts, faces[:(len(zs) - 1) * na])
     last = (len(rows) - 1) * na
     verts.append((0, AXIS_Y, THROAT_END - 0.4))
     for k in range(na):
@@ -286,10 +340,10 @@ def maw_cup(r, b):
         p0 = math.radians(90 - 60 * k)
         n = Vector((math.cos(p0), math.sin(p0), 0))
         t = Vector((0, 0, 1)).cross(n)
-        h = Vector((0, AXIS_Y, HINGE_Z)) + n * HINGE_R
-        Pen(b).tube(h - t * 1.0, h + t * 1.0, 0.30, "aubergine_dark", 18, lv=1)
+        h = Vector((0, AXIS_Y, HINGE_Z + 0.12)) + n * HINGE_R        # stands clear out of the round lip
+        Pen(b).tube(h - t * 1.0, h + t * 1.0, 0.34, "aubergine_dark", 18, lv=1)
         for e in (-1, 1):
-            Pen(b).tube(h + t * e * 1.0, h + t * e * 1.45, 0.38, "bone", 18, lv=1)
+            Pen(b).tube(h + t * e * 1.0 - n * 0.08, h + t * e * 1.45 - n * 0.17, 0.42, "bone", 18, lv=1)      # along the round lip
 
 
 def head_armour(r, b):
@@ -297,7 +351,7 @@ def head_armour(r, b):
     # crown shield and cheek plates
     S(b, 13.0, 24.0, 34, 146, "abyss", 0.40, 0.10, corner=1.0, bevel=0.10, mirror=False, res=0.9)
     S(b, 4.6, 12.6, 40, 140, "abyss", 0.40, 0.10, corner=1.0, bevel=0.10, mirror=False, res=0.9)
-    S(b, 4.6, 24.0, 86, 94, "bone", 0.62, 0.10, corner=0.3, bevel=0.06, mirror=False, res=0.9)
+    S(b, 4.45, 23.86, 86, 94, "bone", 0.62, 0.10, corner=0.3, bevel=0.06, mirror=False, res=0.9)
     S(b, 13.0, 24.0, 13, 17, "bone", 0.46, 0.10, corner=0.6, bevel=0.06, res=0.9)
     for z0, z1 in ((13.0, 16.5), (16.9, 20.4), (20.8, 24.0)):
         S(b, z0, z1, -26, 11, "petrol_dark", 0.38, 0.10, corner=1.0, bevel=0.10, slant=(0.9, 0.9), res=0.9)
@@ -311,13 +365,14 @@ def head_armour(r, b):
         S(b, z - 1.15, z - 0.75, 0, 22, "glow_orange", 0.18, 0.10, corner=0.18, bevel=0.0, res=0.8, lv=1)
     S(b, 4.8, 12.5, 37, 39, "glow_orange", 0.43, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
     for z in (15.0, 17.4, 19.8, 22.2):
-        S(b, z, z + 0.42, 46, 80, "glow_orange", 0.44, 0.10, corner=0.18, bevel=0.0, slant=(1.4, 1.4), res=0.9, lv=1)
+        S(b, z, z + 0.42, 46, 80, "glow_orange", 0.44 if r.lod == 0 else 0.50, 0.10, corner=0.18, bevel=0.0, slant=(1.4, 1.4), res=0.9, lv=1)
     # photophores along the lower flank
     for k in range(9 if r.lod == 0 else 5 if r.lod == 1 else 0):
         z = 23.0 - k * (17.5 / (8 if r.lod == 0 else 4))
+        a = 24.0 if 16.0 < z < 17.0 or 9.5 < z < 10.5 else 22.0                       # clear of the ends of the fin root
         for s in (-1, 1):
-            f = Pen(b, BODY.frame(z, -22 if s > 0 else 202, 0.30))
-            f.lathe((0, 0, 0), Z, [(0.34, 0.0), (0.34, 0.08), (0.24, 0.16), (0, 0.18)], "glow_orange", 14, lv=1)
+            f = Pen(b, BODY.frame(z, -a if s > 0 else 180 + a, 0.30))
+            f.lathe((0, 0, 0), Z, [(0.34, -0.55), (0.34, 0.08), (0.24, 0.16), (0, 0.18)], "glow_orange", 14, lv=1)
             f.ring((0, 0, 0), Z, 0.32, 0.46, -0.05, 0.10, "bone", 16, lv=0)
     # brow ridges over the eyes, bone spikes on the crown ridge
     for s in (-1, 1):
@@ -332,12 +387,12 @@ def head_armour(r, b):
 def eyes(r, b):
     for s in (-1, 1):
         f = Pen(b, eye_frame(s))
-        f.tube((0, 0, -0.30), (0, 0, 0.30), 1.55, "aubergine_dark", 32, open=1, lv=2)
+        f.tube((0, 0, -0.80), (0, 0, 0.30), 1.55, "aubergine_dark", 32, open=1, lv=2)
         f.ring((0, 0, 0.0), Z, 1.30, 1.75, 0.20, 0.55, "bone", 36, 0.06, lv=1)
         f.lathe((0, 0, 0.20), Z, [(1.32, 0.0), (1.26, 0.45), (0.95, 0.88), (0.5, 1.08), (0, 1.14)], "glow_gold", 32, lv=2)
         f.ring((0, 0, 0.62), Z, 1.05, 1.18, 0.0, 0.10, "glow_orange", 32, lv=1)
         f.box((0, 0, 1.10), (0.22, 1.50, 0.12), "graphite_dark", bevel=0.04, lv=1)
-        f.lathe((0.42, 0.38, 1.0), Z, [(0.20, 0.0), (0, 0.06)], "glow_gold", 12, lv=0)
+        f.lathe((0.42, 0.38, 1.0), Z, [(0.20, 0.0), (0, 0.32)], "glow_gold", 12, lv=0)
 
 
 MIRROR_X = Matrix.Diagonal((-1, 1, 1, 1))
@@ -357,12 +412,12 @@ def lid(r, g, s):
     def fn(u, v):
         # shell of a sphere round the lid pivot: u across, v from the upper edge (under the brow) down to the lid edge
         a = math.radians(-62 + 124 * u)
-        e = math.radians(98 - 50 * v)
+        e = math.radians(98 - 50 * v if r.lod < 2 else 108 - 60 * v)       # the coarse shell still reaches the brow plate
         p = Vector((rr * math.cos(e) * math.sin(a) * 1.05, 0.25 + rr * math.sin(e), 0.30 + rr * math.cos(e) * math.cos(a)))
         return m @ p
     patch(g, numeric(fn), 12, 6, 0.16, "abyss_light")
     if r.lod < 2:
-        line(g, [fn(u / 10, 1.0) for u in range(11)], 0.10, "bone", lv=1)
+        rim(g, fn, 12, 0.10, "bone")
 
 
 def lid_axis(s):
@@ -379,8 +434,9 @@ def saddle(r, b):
     """Mound on the head with a bone railing, the saddle on top."""
     blob(b, MOUND, Y, [(0, -0.6), (3.40, -0.6), (3.30, 0.3), (2.90, 1.10), (2.10, 1.70), (1.20, 1.95), (0, 2.00)], "pearl", 40, lv=2)
     p = Pen(b)
-    p.band(MOUND, Y, 3.18, 3.36, 0.20, 0.55, "glow_orange", 40, lv=1)
-    p.band(MOUND, Y, 2.30, 2.55, 1.55, 1.75, "abyss", 36, lv=1)
+    p.lathe(MOUND, Y, [(3.10, 0.12), (3.36, 0.21), (3.36, 0.46), (3.05, 0.62)], "glow_orange", 40, lv=1)
+    # raised ring with an inner wall down into the mound, which falls away below it
+    p.lathe(MOUND, Y, [(2.20, 1.50), (2.55, 1.553), (2.55, 1.747), (2.28, 1.75), (2.28, 1.38)], "abyss", 36, lv=1)
     for k in range(8):
         a = math.radians(22.5 + 45 * k)
         c, sn = math.sin(a), math.cos(a)
@@ -388,7 +444,7 @@ def saddle(r, b):
         horn(b, q, Vector((c * 0.5, 1, sn * 0.5)), 0.16, 0.65, "bone", 8, lv=1)
     # seat pedestal and the seat (human size)
     c = SEAT_POINT
-    p.lathe(Vector((0, MOUND.y + 1.85, c.z)), Y, [(0.62, 0.0), (0.56, 0.20), (0.40, 0.30), (0.30, 0.40)], "abyss", 24, lv=2)
+    p.lathe(Vector((0, MOUND.y + 1.85, c.z)), Y, [(0.62, 0.0), (0.56, 0.20), (0.40, 0.30), (0.30, 0.40), (0, 0.40)], "abyss", 24, lv=2)
     p.box(c + Vector((0, -0.12, 0)), (0.52, 0.18, 0.66), "aubergine_dark", bevel=0.06, lv=2)
     for i in range(4):
         p.box(c + Vector((0, -0.01, -0.24 + i * 0.16)), (0.46, 0.06, 0.14), "aubergine", bevel=0.025, lv=1)
@@ -403,13 +459,13 @@ def orb(r, g):
     """Steering orb on a bone stalk in front of the saddle, with two horn grips."""
     p = Pen(g)
     base = Vector((0, MOUND.y + 1.82, ORB.z))
-    p.tube(base, ORB - Vector((0, 0.12, 0)), 0.07, "bone", 14, lv=1)
+    p.tube(base, ORB - Vector((0, 0.12, 0)), 0.07, "bone", 14, lv=2)
     p.lathe(ORB, Y, [(0, -0.20), (0.16, -0.16), (0.20, 0.0), (0.16, 0.14), (0, 0.18)], "glow_orange", 20, lv=2)
     p.ring(ORB, Y, 0.20, 0.25, -0.03, 0.03, "bone", 22, lv=1)
     for s in (-1, 1):
         g0 = mir(GRIP, s)
         p.bar([ORB + Vector((s * 0.18, -0.06, 0)), ORB + Vector((s * 0.30, 0.02, -0.10)), g0], 0.035, "bone", 0.05, 6, lv=1)
-        p.lathe(g0, (s, 0, 0), [(0.028, -0.05), (0.034, -0.03), (0.034, 0.08), (0.02, 0.10)], "rubber", 12, lv=1)
+        p.lathe(g0, (s, 0, 0), [(0, -0.05), (0.028, -0.05), (0.034, -0.03), (0.034, 0.08), (0.02, 0.10), (0, 0.10)], "rubber", 12, lv=1)
 
 
 # ------------------------------------------------------------------ maw parts
@@ -432,7 +488,7 @@ def tooth_ring(r, g, z, rc, tube, k):
 
 def kern(r, g):
     c = Vector((0, AXIS_Y, KERN_Z))
-    Pen(g).lathe(c, Z, [(0, -0.9), (0.9, -0.75), (1.35, -0.2), (1.30, 0.35), (0.9, 0.85), (0, 1.05)], "glow_orange", 28, lv=2)
+    Pen(g).lathe(c, Z, [(0, -0.80), (0.9, -0.66), (1.35, -0.2), (1.30, 0.35), (0.9, 0.85), (0, 1.05)], "glow_orange", 28, lv=2)
     Pen(g).lathe(c + Vector((0, 0, 0.8)), Z, [(0.45, 0.0), (0.25, 0.25), (0, 0.32)], "glow_gold", 18, lv=1)
     for k in range(7):
         a = 2 * math.pi * k / 7
@@ -468,16 +524,17 @@ def petal(r, g, k):
         def sc(u, v, u0=u0, u1=u1):
             uu = u0 + (u1 - u0) * u
             vv = 0.08 + 0.62 * v
-            return fn(uu, vv) + Vector((math.cos(math.radians(p0 + (uu - 0.5) * 2 * (23.0 - 9.0 * vv))), math.sin(math.radians(p0 + (uu - 0.5) * 2 * (23.0 - 9.0 * vv))), 0)) * 0.24
-        patch(g, numeric(sc), 5, 5, 0.12, "abyss_light", lv=1)
-    edge = [fn(u / 12, 1.0) for u in range(13)]
-    line(g, edge, 0.22, "bone", lv=2, sides=8)
+            return fn(uu, vv) + Vector((math.cos(math.radians(p0 + (uu - 0.5) * 2 * (23.0 - 9.0 * vv))), math.sin(math.radians(p0 + (uu - 0.5) * 2 * (23.0 - 9.0 * vv))), 0)) * 0.22
+        patch(g, numeric(sc), 5, 5, 0.16, "abyss_light", lv=1)
+    rim(g, fn, 12, 0.22, "bone", sides=8, lv=2)
     for j in range(5):
         q = Vector(fn(0.1 + 0.2 * j, 0.98))
         inward = Vector((0, AXIS_Y, q.z)) - Vector((q.x, q.y, q.z))
         inward.z = 0
-        crystal(g, q, inward.normalized() * 0.7 + Vector((0, 0, 0.7)), 0.17, 0.80 if j % 2 == 0 else 0.6, "bone", 6, 1)
-    line(g, [Vector(fn(0.5, v)) + (Vector(fn(0.5, v)) - Vector((0, AXIS_Y, Vector(fn(0.5, v)).z))).normalized() * 0.20 for v in (0.08, 0.35, 0.65, 0.92)],
+        axis = inward.normalized() * 0.7 + Vector((0, 0, 0.7))
+        flat = axis_frame(q, axis).to_3x3().inverted() @ numeric(fn)(0.1 + 0.2 * j, 0.98)[1]       # an edge of the tooth, not a face, looks along the plate's normal
+        crystal(g, q, axis, 0.17, 0.80 if j % 2 == 0 else 0.6, "bone", 6, 1, twist=math.atan2(flat.y, flat.x) - math.pi / 6)
+    line(g, [Vector(fn(0.5, v)) + (Vector(fn(0.5, v)) - Vector((0, AXIS_Y, Vector(fn(0.5, v)).z))).normalized() * (0.20 if r.lod == 0 else 0.24) for v in (0.08, 0.35, 0.65, 0.92)],
          0.14, "glow_orange", lv=1)
 
 
@@ -497,19 +554,20 @@ def gill_geo(s, j):
         a = GILL_A[0] + (GILL_A[1] - GILL_A[0]) * u
         z = zf - 2.5 * v
         off = 0.30 + 0.45 * v + 0.06 * math.sin(math.pi * u)
+        if j == 3:                                      # the last plate rides over the skirt of the first joint
+            w = min(max((v - 0.36) / 0.30, 0.0), 1.0)
+            off += 0.34 * w * w * (3 - 2 * w)
         return BODY.at(z, a if s > 0 else 180 - a, off)
     return fn
 
 
 def gill(r, g, s, j):
     fn = gill_geo(s, j)
-    patch(g, numeric(fn), 4, 8, 0.20, "petrol_dark")
+    patch(g, numeric(fn), 8, 8, 0.20, "petrol_dark")
     if r.lod < 2:
-        line(g, [fn(u / 8, 1.0) for u in range(9)], 0.12, "bone", lv=1)
-        line(g, [Vector(fn(u, 0.62)) + BODY.normal(11.4 - 1.65 * j - 1.2, 0 if s > 0 else 180) * 0.11 for u in (0.1, 0.4, 0.7, 0.92)], 0.08, "glow_orange", lv=1)
-    p = Pen(g)
-    q0, q1 = Vector(fn(0.0, 0.0)), Vector(fn(1.0, 0.0))
-    p.tube(q0, q1, 0.16, "bone", 12, lv=1)
+        rim(g, fn, 8, 0.12, "bone")
+        rim(g, fn, 8, 0.08, "glow_orange", v=0.62, lift=-0.11 * s, u0=0.1, u1=0.92)
+        rim(g, fn, 8, 0.14, "bone", v=0.0)
 
 
 def gill_axis(s, j):
@@ -545,19 +603,21 @@ def fin(r, g, s, outer):
     u0, u1 = (FIN_SPLIT, 1.0) if outer else (0.0, FIN_SPLIT + 0.01)
 
     def fn(u, v):
+        if outer:                                       # the root end lies inside the inner half, clear of its edges
+            v = 0.5 + (v - 0.5) * (1 - 0.03 * max(0.0, 1 - 8 * u))
         return fin_point(s, u0 + (u1 - u0) * u, v)
     patch(g, numeric(fn), 8 if outer else 9, 12, 0.34 if not outer else 0.24, "petrol_dark" if not outer else "membrane")
     # bone rays fanning from the root, glowing trailing edge, pearl leading edge
     for v in (0.12, 0.38, 0.64, 0.88):
         line(g, [fin_point(s, u0 + (u1 - u0) * t, v, 1) + Vector((0, 0.06, 0)) for t in (0.0, 0.35, 0.7, 1.0)], 0.15 if not outer else 0.11, "bone", lv=1)
     line(g, [fin_point(s, u0 + (u1 - u0) * t, 0.0) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 0.22 if not outer else 0.16, "pearl", lv=2, sides=8)
-    line(g, [fin_point(s, u0 + (u1 - u0) * t, 0.995) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 0.12, "glow_orange", lv=1)
+    rim(g, fn, 8 if outer else 9, 0.095 if outer else 0.13, "glow_orange")
     if outer:
         line(g, [fin_point(s, 1.0 - 0.03, v) for v in (0.1, 0.5, 0.9)], 0.13, "glow_orange", lv=1)
     else:
         p = Pen(g)
         root = Vector((s * 9.2, 6.1, 13.0))
-        p.lathe(root - Vector((s * 0.9, 0, 0)), (s, 0, 0), [(1.45, 0.0), (1.50, 0.40), (1.30, 0.85), (0.95, 1.15)], "aubergine", 24, lv=2)
+        p.lathe(root - Vector((s * 0.9, 0, 0)), (s, 0, 0), [(1.45, 0.0), (1.50, 0.40), (1.30, 0.85), (0.95, 1.15), (0, 1.15)], "aubergine", 24, lv=2)
         p.band(root - Vector((s * 0.9, 0, 0)), (s, 0, 0), 1.40, 1.54, 0.50, 0.65, "bone", 24, lv=1)
 
 
@@ -597,7 +657,7 @@ def tendril(r, g, s, i):
         ball(g, b, 0.26, "glow_orange", 16, lv=2)
     for e in (-1, 1):                       # suckers on the inner side
         q = a.lerp(b, 0.5) + Vector((-s * (ra + rb) / 2 * 0.9, 0, e * 0.12))
-        Pen(g).lathe(q, (-s, 0, 0), [(0.11, 0.0), (0.12, 0.05), (0.07, 0.08)], "pearl", 10, lv=0)
+        Pen(g).lathe(q, (-s, 0, 0), [(0.11, -(ra + rb) * 0.3), (0.12, 0.05), (0.07, 0.08), (0, 0.08)], "pearl", 10, lv=0)
 
 
 # ------------------------------------------------------------------ segments, dorsal fins, fluke
@@ -607,36 +667,36 @@ def body_segment(r, g, k):
     last = k + 1 == len(JOINTS)
     nz = max(3, int((zf - zr) * (1.2, 0.6, 0.3)[r.lod]))
     body_tube(g, stations(zr, zf, nz, shoulder=True), "aubergine_dark", cap_rear=last)
-    BODY.core(g, zf - SHOULDER - 0.4, zf + 1.6, COLLAR, "membrane", 4, 44)       # collar inside the part before
+    BODY.core(g, zf - SHOULDER - 0.4, zf + (1.6 if k < 4 else 0.9), COLLAR, "membrane", 4, 44)       # collar inside the part before (shorter in the thin tail)
     for z in (zf - 0.55, zf - 1.05):                                             # ribs on the collar
         BODY.core(g, z - 0.12, z + 0.12, COLLAR + 0.07, "aubergine", 1, 44) if r.lod < 2 else None
     S = BODY.skin
     a0 = zr + (0.25 if last else 0.9)
     a1 = zf - SHOULDER - 0.2
     S(g, a0, a1, 32, 148, "abyss", 0.40, 0.10, corner=0.9, bevel=0.10, mirror=False, res=0.9)
-    S(g, a0, a1, 86, 94, "bone", 0.60, 0.10, corner=0.3, bevel=0.06, mirror=False, res=0.9)
+    S(g, a0 + (0.14 if last else -0.30), a1 - 0.14, 86, 94, "bone", 0.60, 0.10, corner=0.3, bevel=0.06, mirror=False, res=0.9)
     n = max(1, int(round((a1 - a0) / 3.4)))
     w = (a1 - a0 + 0.4) / n
     for i in range(n):
         z0, z1 = a0 + i * w, a0 + (i + 1) * w - 0.4
-        S(g, z0, z1, 4, 28, "petrol_dark", 0.36, 0.10, corner=0.9, bevel=0.08, slant=(0.9, 0.9), res=0.9)
+        S(g, z0, z1, 4, 28, "petrol_dark", 0.36, 0.10, corner=0.9, bevel=0.08, slant=(0.9, 0.9 if i < n - 1 else 0.45 if r.lod < 2 else 0.15), res=0.9)      # the front one ends on its own shoulder
     S(g, a0, a1, -32, -3, "pearl_shade", 0.34, 0.10, corner=0.8, bevel=0.08, res=1.0)
     S(g, a0, a1, -148, -32, "pearl", 0.34, 0.10, corner=1.0, bevel=0.08, mirror=False, res=1.1)
     S(g, a0 + 0.2, a1 - 0.2, 29.2, 30.8, "glow_orange", 0.42, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
-    S(g, a0 + 0.2, a1 - 0.2, -1.8, -0.6, "glow_orange", 0.37, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
+    S(g, -30.5 if last else a0 + 0.2, a1 - 0.2, -1.8, -0.6, "glow_orange", 0.37, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
     # chevron stripes on the back
     L = a1 - a0
     for i in range(max(1, int(L / 2.6))):
         z = a1 - 1.2 - i * 2.6
         if z - 0.4 < a0 + 0.4:
             break
-        S(g, z - 0.35, z, 44, 80, "glow_orange", 0.44, 0.10, corner=0.15, bevel=0.0, slant=(1.1, 1.1), res=0.9, lv=1)
+        S(g, z - 0.35, z, 44, 80, "glow_orange", 0.44 if r.lod == 0 else 0.50, 0.10, corner=0.15, bevel=0.0, slant=(1.1, 1.1), res=0.9, lv=1)
     # photophores
     for i in range(int(L / 1.8) if r.lod == 0 else int(L / 3.6) if r.lod == 1 else 0):
         z = a1 - 0.8 - i * (1.8 if r.lod == 0 else 3.6)
         for s in (-1, 1):
             f = Pen(g, BODY.frame(z, -16 if s > 0 else 196, 0.34))
-            f.lathe((0, 0, 0), Z, [(0.26, 0.0), (0.26, 0.06), (0.18, 0.12), (0, 0.14)], "glow_orange", 12, lv=1)
+            f.lathe((0, 0, 0), Z, [(0.26, -0.12), (0.26, 0.06), (0.18, 0.12), (0, 0.14)], "glow_orange", 12, lv=1)
             f.ring((0, 0, 0), Z, 0.25, 0.36, -0.04, 0.08, "bone", 14, lv=0)
     # skirt: flared rim over the joint behind this segment
     if not last:
@@ -645,13 +705,14 @@ def body_segment(r, g, k):
             z = zr + 0.75 - 1.5 * v
             off = SKIRT + 0.18 * v ** 1.5
             return BODY.at(z, a + 90, off)
-        patch(g, numeric(fn), 40, 3, 0.18, "abyss")
-        line(g, [fn(u / 30, 1.0) for u in range(31)], 0.13, "glow_orange", lv=1, steps=1)
-        line(g, [fn(u / 30, 0.0) for u in range(31)], 0.12, "bone", lv=1, steps=1)
+        patch(g, numeric(fn), 36 if r.lod < 2 else 48, 3, 0.18, "abyss")
+        rim(g, fn, 36, 0.13, "glow_orange")
+        rim(g, fn, 36, 0.12, "bone", v=0.0)
     # dorsal spikes where no dorsal fin stands
     if k >= 3:
-        for z in ((zf + zr) / 2 + 1.2, (zf + zr) / 2 - 1.2):
-            horn(g, BODY.at(z, 90, 0.58), (0, 1, -0.5), 0.36, 1.25 - 0.12 * (k - 3), "bone", 10, lv=1)
+        mid = (zf + zr) / 2                 # the front spikes of 3 and 4 stand on the shoulder and the end of the bone ridge
+        for z, foot in (({3: -20.60, 4: -25.90}.get(k, mid + 1.3), 0.7 if k < 5 else 0.0), (mid - 1.2, 0.0)):
+            horn(g, BODY.at(z, 90, 0.58), (0, 1, -0.5), 0.36, 1.25 - 0.12 * (k - 3), "bone", 10, lv=1, foot=foot)
 
 
 def segment_mid(k):
@@ -674,17 +735,22 @@ def dorsal_fin(r, g, k, height):
         hgt = height * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.7 * (1 - 0.25 * t)
         y = y0 + hgt
         poly.append((z - 0.9 * hgt / height, y))
-    poly = [(zm + half + 0.2, y0 - 0.35)] + poly + [(zm - half - 0.2, y0 - 0.35)]
+    poly[12] = tuple(b + (b - a) * 0.45 for a, b in zip(poly[10], poly[11]))      # the rear edge runs on down into the foot
+    del poly[11]
+    poly = [(zm + half - 0.05, y0 - 1.15)] + poly + [(poly[-1][0] - 0.05, y0 - 1.15)]
     side = Pen(g, bone_frame((0, 0, 0), Z, Y, X))
     side.plate(poly, -0.16, 0.16, "membrane", 0.05, 1, lv=2)
     # bone rays and the glowing edge
     for t in (0.18, 0.40, 0.62, 0.82):
         z = zm + half - 2 * half * t
         hgt = height * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.7 * (1 - 0.25 * t)
-        line(g, [(0, y0 - 0.2, z), (0, y0 + hgt * 0.5, z - 0.45 * hgt / height), (0, y0 + hgt * 0.96, z - 0.86 * hgt / height)], 0.15, "bone", lv=1)
+        line(g, [(0, y0 - 0.5, z), (0, y0 + hgt * 0.5, z - 0.45 * hgt / height), (0, y0 + hgt * 0.96, z - 0.86 * hgt / height)], 0.15, "bone", lv=1)
     edge = [(0, y, z) for z, y in poly[1:-1]]
-    line(g, edge, 0.11, "glow_orange", lv=1, steps=2)
-    Pen(g).box((0, y0 - 0.1, zm), (0.55, 0.40, 2 * half + 0.4), "abyss_light", bevel=0.10, lv=2)
+    line(g, edge, 0.11 if r.lod == 0 else 0.135, "glow_orange", lv=1, steps=2)
+    # the foot follows the slope of the back, its top stands clear above the bone ridge
+    slope = (top(zm + half) - top(zm - half)) / (2 * half)
+    foot = Pen(g, bone_frame((0, y0 + 0.08 - 0.11 * slope, zm - 0.11), (0, slope, 1), (0, 1, -slope), X))
+    foot.box((0, -0.20, 0), (2 * half + 0.18, 0.80, 0.55), "abyss_light", bevel=0.10, lv=2)
 
 
 def dorsal_pivot(k):
@@ -715,7 +781,7 @@ def fluke(r, g):
     line(g, [fn(u / 24, 0.0) for u in range(25)], 0.20, "pearl", lv=2, steps=1)
     for u in (0.08, 0.22, 0.36, 0.64, 0.78, 0.92):
         line(g, [Vector(fn(0.5 + (u - 0.5) * t, t * 0.85)) + Vector((0, 0.2, 0)) for t in (0.05, 0.5, 1.0)], 0.13, "bone", lv=1)
-    Pen(g).lathe(Vector((0, AXIS_Y, FLUKE_Z + 0.9)), (0, 0, -1), [(1.9, 0.0), (1.8, 1.0), (1.2, 2.2), (0.5, 3.0), (0, 3.2)], "aubergine", 24, lv=2)
+    Pen(g).lathe(Vector((0, AXIS_Y, FLUKE_Z + 0.9)), (0, 0, -1), [(1.84, 0.62), (1.8, 1.0), (1.2, 2.2), (0.5, 3.0), (0, 3.2)], "aubergine", 24, lv=2)
 
 
 # ------------------------------------------------------------------ stage parts
@@ -725,8 +791,11 @@ def maw_crown(r, g):
         a = 2 * math.pi * (k + 0.5) / 12
         n = Vector((math.cos(a), math.sin(a), 0))
         base = BODY.at(24.6, math.degrees(a), 0.30)
-        horn(g, base, n * 0.55 + Vector((0, 0, 1)), 0.42, 2.4, "bone", 10, lv=2, bend=n)
+        horn(g, base, n * 0.55 + Vector((0, 0, 1)), 0.42, 2.4, "bone", 10, lv=2, bend=n, foot=0.6)
         crystal(g, base + n * 0.35 + Vector((0, 0, 0.8)), n * 0.4 + Vector((0, 0, 1)), 0.16, 0.9, "glow_orange", 5, 1, "glow_gold")
+
+
+HALO_Z = 25.22           # the ring stands this far forward: behind it the barbels sway (8 degrees) without touching
 
 
 def halo_frame(r, g):
@@ -735,14 +804,14 @@ def halo_frame(r, g):
         a = math.radians(45 + 90 * k)
         n = Vector((math.cos(a), math.sin(a), 0))
         root = BODY.at(21.5, math.degrees(a), 0.30)
-        tip = Vector((0, AXIS_Y, 25.0)) + n * 9.15
-        line(g, [root, root.lerp(tip, 0.5) + n * 0.9, tip - n * 0.35], 0.38, "bone", lv=2, sides=8)
-        Pen(g).lathe(tip - n * 0.30, n, [(0.55, 0.0), (0.50, 0.30), (0.30, 0.45)], "abyss", 16, lv=1)
+        tip = Vector((0, AXIS_Y, HALO_Z)) + n * 9.15
+        line(g, [root, root.lerp(tip, 0.5) + n * 0.9, tip - n * 0.15], 0.38, "bone", lv=2, sides=8)
+        Pen(g).lathe(tip - n * 0.30, n, [(0, 0.0), (0.55, 0.0), (0.50, 0.30), (0.30, 0.45)], "abyss", 16, lv=1)
         crystal(g, root.lerp(tip, 0.5) + n * 1.2, n, 0.2, 0.8, "glow_orange", 5, 1, "glow_gold")
 
 
 def halo(r, g):
-    c = Vector((0, AXIS_Y, 25.0))
+    c = Vector((0, AXIS_Y, HALO_Z))
     shell(g, c, Z, [(9.15, -0.45, "abyss"), (9.6, -0.42, "abyss"), (9.75, 0.0, "pearl_shade"), (9.6, 0.42, "pearl"), (9.15, 0.45, "bone"),
                     (8.95, 0.0, "aubergine_dark")], 72)
     for j in range(16):
@@ -758,13 +827,13 @@ def jets(r, g, k):
         c = Vector((s * 7.6, 6.6, zm))
         blob(g, c, Z, [(0, -2.6), (0.6, -2.5), (1.05, -2.0), (1.25, -1.0), (1.25, 0.6), (1.0, 1.6), (0.55, 2.1), (0, 2.2)], "pearl", 28)
         for z in (-1.4, -0.2, 1.0):
-            blob(g, c + Vector((0, 0, z)), Z, [(1.18, -0.12), (1.32, -0.06), (1.32, 0.06), (1.18, 0.12)], "abyss", 28, lv=1)
+            blob(g, c + Vector((0, 0, z)), Z, [(0.98, -0.14), (1.32, -0.06), (1.32, 0.06), (0.98, 0.14)], "abyss", 28, lv=1)
         Pen(g).ring(c + Vector((0, 0, -2.45)), Z, 0.70, 1.00, -0.15, 0.20, "bone", 28, lv=1)
         Pen(g).lathe(c + Vector((0, 0, -2.3)), Z, [(0, -0.4), (0.72, -0.4), (0.72, -0.1), (0, -0.1)], "glow_orange", 24, lv=2)
         root = BODY.at(zm, 0 if s > 0 else 180, 0.2)
         for dz in (-1.2, 1.0):
-            line(g, [Vector((root.x, root.y + 0.6, zm + dz)), Vector((c.x - s * 0.6, c.y + 0.9, zm + dz))], 0.30, "bone", lv=1)
-            line(g, [Vector((root.x, root.y - 1.2, zm + dz)), Vector((c.x - s * 0.7, c.y - 0.8, zm + dz))], 0.28, "bone", lv=1)
+            line(g, [Vector((root.x, root.y + 0.6, zm + dz)), Vector((c.x - s * 0.3, c.y + 0.45, zm + dz))], 0.30, "bone", lv=2)          # the upper pair carries the organ on every level
+            line(g, [Vector((root.x, root.y - 1.2, zm + dz)), Vector((c.x - s * 0.35, c.y - 0.4, zm + dz))], 0.28, "bone", lv=1)
 
 
 def impeller(r, g, s, k):
@@ -781,16 +850,16 @@ def impeller(r, g, s, k):
 # ------------------------------------------------------------------ assembly
 def build(r):
     b = r.part("Rumpf", pivot=(0, AXIS_Y, 0))
-    body_tube(b, stations(JOINTS[0], 12.0, (8, 4, 2)[r.lod]), "aubergine_dark")
+    body_tube(b, stations(JOINTS[0], 7.94, (4, 2, 1)[r.lod]) + [(8.05, -0.08)], "aubergine_dark")
     maw_cup(r, b), head_armour(r, b), eyes(r, b), saddle(r, b)
     # skirt over the first joint
     zr = JOINTS[0]
 
     def skirt(u, v):
         return BODY.at(zr + 0.75 - 1.5 * v, -130 + 260 * u + 90, SKIRT + 0.18 * v ** 1.5)
-    patch(b, numeric(skirt), 40, 3, 0.18, "abyss")
-    line(b, [skirt(u / 30, 1.0) for u in range(31)], 0.13, "glow_orange", lv=1, steps=1)
-    line(b, [skirt(u / 30, 0.0) for u in range(31)], 0.12, "bone", lv=1, steps=1)
+    patch(b, numeric(skirt), 36 if r.lod < 2 else 48, 3, 0.18, "abyss")
+    rim(b, skirt, 36, 0.13, "glow_orange")
+    rim(b, skirt, 36, 0.12, "bone", v=0.0)
 
     orb(r, r.part("Steuerkugel", ORB, b))
     for name, z, rc, tube in RINGS:
@@ -944,6 +1013,17 @@ CLEAR = [(pose, part, others) for pose in ("schwimmen", "schwimmen2", "kurve") f
                                     ("Ranke_R0", ("Rumpf", "Ranke_L0")), ("Lid_R", ("Rumpf",)))] + \
     [("zu", p, o) for p, o in (("Kiefer0", ("Kiefer1", "Kiefer5", "Ring")), ("Kiefer2", ("Kiefer1", "Kiefer3", "Ring")), ("Lid_L", ("Rumpf",)),
                                ("Flosse_L", ("Rumpf", "Kieme_L2")))]
+
+# Contacts that are right by design (fahrzeug_audit.py takes one part at a time to the ends of its range)
+AUDIT_ALLOW = (
+    ("motion", "Kieme_*", "Kieme_*", None, 0, "gill plates overlap like shingles and the game opens them as one set; opened alone a plate meets its neighbour"),
+    ("motion", "Bartel_?0", "Rumpf", None, 0, "root knuckle of the barbel sits in the cheek: trailing back it lies down against the cheek"),
+    ("motion", "Bartel_?0", "Ring4", None, 0, "forward sway is driven to 8 degrees only and is clear there; the halo is met beyond that, at the unused end of the range"),
+    ("motion", "Ranke_?0", "Rumpf", None, 0, "driven to 15 degrees at most, there the second knuckle just touches the belly plate; 25 is the unused end of the range"),
+    ("motion", "Lid_?", "Rumpf", None, 0, "the folded lid keeps its upper edge in the pocket under the brow plate"),
+    ("float", "Ring*", "*", (0, 9.0, 21.0), 4.0, "tooth rings turn freely in the throat; the ribs they run on are not drawn on level 2"),
+    ("float", "Schlundkern", "*", (0, 9.0, 17.4), 1.0, "the glowing core hovers in the throat by design: it spins and swells"),
+)
 
 # seated figure of 1.8 m (right side, mirrored for the left)
 RIDER = {"hip": (0, 21.08, 11.25), "chest": (0, 21.40, 11.38), "head": (0, 21.70, 11.48), "thigh": (0.11, 21.06, 11.32), "knee": (0.33, 20.90, 11.70),

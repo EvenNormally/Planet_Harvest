@@ -182,7 +182,16 @@ namespace PlanetHarvest.TestWorld.Stations
     {
         private static readonly MaterialId[] Mixed = { MaterialId.IronOre, MaterialId.CopperOre, MaterialId.Stone, MaterialId.Soil };
 
-        public SorterStation() : base("44") => Scenario("refill", Refill);
+        /// <summary>The iron sink is closed: its iron goes over the overflow outlet C.</summary>
+        private bool blocked;
+
+        public SorterStation() : base("44")
+        {
+            Scenario("refill", Refill);
+            Scenario("overflow", () => Again(true));
+            Scenario("filter", () => Again(false));
+        }
+
         public override StationBudget Budget => new StationBudget().Beam(4, 4).Build(BuildingKind.Sorter).Build(BuildingKind.Merger, 3);
 
         internal override void OnBuild()
@@ -199,6 +208,30 @@ namespace PlanetHarvest.TestWorld.Stations
                 if (sorter > 0 && sink > 0) Kit.ChainFrom("Ausgang " + (char)('A' + o), sorter, o, 0, sink, BeamTiers.MkIII, 3);
             }
             Into("Mischkette", Find(BuildingKind.Sorter), 0, 14);
+            Refill();
+        }
+
+        /// <summary>
+        /// All sinks are emptied and the mixture comes once more: with the iron sink closed and C as overflow (it takes the
+        /// rest as well as the iron nobody else takes), or as built.
+        /// </summary>
+        private void Again(bool overflow)
+        {
+            var sorter = Find(BuildingKind.Sorter);
+            var iron = sorter == null ? null : LineFrom(sorter, 0);
+            if (iron == null) return;
+            blocked = overflow;
+            var rules = SorterRules.With(sorter.Config, 2, overflow ? SorterMode.Overflow : SorterMode.Rest, 0, 1);
+            var inlet = MergerRules.WithInlet(Kit.Buildings.Find(iron.EndpointId)?.Config, iron.Id, !overflow, 1, 0, null);
+            if (!Kit.Buildings.SetConfig(sorter.Id, rules) || !Kit.Buildings.SetConfig(iron.EndpointId, inlet)) Notes.Add("Überlauf: Regeln abgelehnt");
+            for (int o = 0; o < 3; o++)
+            {
+                var content = Kit.Buildings.Find(LineFrom(sorter, o)?.EndpointId ?? 0)?.Content;
+                if (content == null) continue;
+                World.Ledger.Discard(content);
+                content.Empty();
+            }
+            Rebase();
             Refill();
         }
 
@@ -222,7 +255,7 @@ namespace PlanetHarvest.TestWorld.Stations
                 long foreign = 0;
                 foreach (var material in Mixed)
                 {
-                    bool mine = SorterRules.Candidates(sorter.Config, material) == 1 << o;
+                    bool mine = blocked && material == MaterialId.IronOre ? o == 2 : SorterRules.Candidates(sorter.Config, material) == 1 << o;
                     if (mine) report.Reach("testworld.row.arrived", Metres(Audit.Fed(material)), Metres(Stored(sink, material)), material: material);
                     else foreign += Stored(sink, material);
                 }
@@ -247,6 +280,8 @@ namespace PlanetHarvest.TestWorld.Stations
         {
             Scenario("again", Again);
             Scenario("circle", Circle);
+            Scenario("priority", () => Order(SorterMode.Priority));
+            Scenario("share", () => Order(SorterMode.Share));
         }
 
         public override StationBudget Budget => new StationBudget().Beam(5, 5).Build(BuildingKind.Sorter, 2).Build(BuildingKind.Merger, 3);
@@ -287,13 +322,40 @@ namespace PlanetHarvest.TestWorld.Stations
             circle = Kit.Beams.TryLinkFeeder(line, new BeamLinkRef(BeamDevice.Building, second.Id, 2), out string reason) ? string.Empty : reason;
         }
 
+        /// <summary>
+        /// The first splitter in order instead of half and half: the load comes slower than outlet A carries, so B gets next
+        /// to nothing. All sinks are emptied and the load comes once more.
+        /// </summary>
+        private void Order(SorterMode mode)
+        {
+            Pair(out var first, out var second);
+            if (first == null || second == null) return;
+            var rules = SorterRules.With(first.Config, 0, mode, 0, 1);
+            rules = SorterRules.With(rules, 1, mode, 0, mode == SorterMode.Priority ? 2 : 1);
+            if (!Kit.Buildings.SetConfig(first.Id, rules)) { Notes.Add("Vorrang: Regeln abgelehnt"); return; }
+            foreach (var (sorter, outlet) in new[] { (first, 1), (second, 0), (second, 1) })
+            {
+                var content = Kit.Buildings.Find(LineFrom(sorter, outlet)?.EndpointId ?? 0)?.Content;
+                if (content == null) continue;
+                World.Ledger.Discard(content);
+                content.Empty();
+            }
+            Rebase();
+            waiting = Load;
+        }
+
         /// <summary>Another load on top: the shares hold for the sum.</summary>
         private void Again() => waiting += Load;
+
+        /// <summary>In order, the load comes no faster than outlet A (Mk II) carries alone: B gets only what A cannot take.</summary>
+        private const double OrderedPerSecond = 5;
 
         internal override void OnTick(float seconds)
         {
             if (waiting <= 0) return;
-            waiting -= Metres(Feed(Line(-2, 13), MaterialId.Stone, waiting));
+            Pair(out var first, out _);
+            bool ordered = first != null && SorterRules.Mode(first.Config, 0) == SorterMode.Priority;
+            waiting -= Metres(Feed(Line(-2, 13), MaterialId.Stone, ordered ? System.Math.Min(waiting, OrderedPerSecond * seconds) : waiting));
         }
 
         private void Pair(out Building first, out Building second)
@@ -315,9 +377,17 @@ namespace PlanetHarvest.TestWorld.Stations
             if (first == null || second == null) return;
             double fed = Metres(Audit.Fed(MaterialId.Stone)), half = Sink(first, 1), quarter = Sink(second, 0), rest = Sink(second, 1);
             bool done = waiting <= 0 && half + quarter + rest >= fed - .5;
-            Share(report, "testworld.row.share50", fed * .5, half, done);
-            Share(report, "testworld.row.share12", fed * .125, quarter, done);
-            Share(report, "testworld.row.share37", fed * .375, rest, done);
+            if (SorterRules.Mode(first.Config, 0) == SorterMode.Priority)
+            {
+                report.Reach("testworld.row.first", fed, quarter + rest, StationUnit.CubicMetres, 2 * Tolerance);
+                report.Compare("testworld.row.second", 0, half, StationUnit.CubicMetres, 2 * Tolerance);
+            }
+            else
+            {
+                Share(report, "testworld.row.share50", fed * .5, half, done);
+                Share(report, "testworld.row.share12", fed * .125, quarter, done);
+                Share(report, "testworld.row.share37", fed * .375, rest, done);
+            }
             if (circle != null) report.Check("testworld.row.circleRefused", circle == "link.circle");
             Balance(report);
         }
@@ -341,7 +411,13 @@ namespace PlanetHarvest.TestWorld.Stations
         private static readonly Vector2[] Hoppers = { new Vector2(-8, 3), new Vector2(0, 9), new Vector2(8, 3) };
         private static readonly int[] Tiers = { BeamTiers.MkI, BeamTiers.MkII, BeamTiers.MkIV };
 
-        public MergerStation() : base("46") => Scenario("refill", Refill);
+        public MergerStation() : base("46")
+        {
+            Scenario("refill", Refill);
+            Scenario("close", () => Inlet(false));
+            Scenario("open", () => Inlet(true));
+        }
+
         public override StationBudget Budget => new StationBudget().Beam(4, 4).Build(BuildingKind.Merger);
 
         internal override void OnBuild()
@@ -351,6 +427,16 @@ namespace PlanetHarvest.TestWorld.Stations
             for (int i = 0; i < 3; i++) Kit.Chain("Eingang " + (i + 1), At(Hoppers[i].x, Hoppers[i].y), 0, merger, null, Tiers[i]);
             Kit.ChainFrom("Ausgang", merger, 0, Kit.PortOf(MaterialId.Quartz), 0, BeamTiers.MkIII, 3);
             Refill();
+        }
+
+        /// <summary>The player closes or opens the inlet of the slowest chain; every hopper gets another load.</summary>
+        private void Inlet(bool on)
+        {
+            var merger = Find(BuildingKind.Merger);
+            var line = Line(Hoppers[0].x, Hoppers[0].y, 3);
+            if (merger == null || line == null) return;
+            if (!Kit.Buildings.SetConfig(merger.Id, MergerRules.WithInlet(merger.Config, line.Id, on, 1, 0, null))) Notes.Add("Zufluss: Regeln abgelehnt");
+            if (!on) Refill();
         }
 
         private void Refill()
@@ -369,7 +455,86 @@ namespace PlanetHarvest.TestWorld.Stations
                 if (line != null) left += Metres(line.Chain.Hopper.Amount + line.Chain.Volume);
             }
             report.Info("testworld.row.inInputs", left, StationUnit.CubicMetres);
+            var closed = Line(Hoppers[0].x, Hoppers[0].y, 3);
+            if (merger != null && closed != null && !MergerRules.InletOn(merger.Config, closed.Id))
+                report.Check("testworld.row.inletHolds", closed.Chain.Hopper.Amount + closed.Chain.Volume > 0);
             Arrived(report, LineFrom(merger), MaterialId.Quartz);
+            Balance(report);
+        }
+    }
+
+    /// <summary>47: a junction mast hands one chain to two, evenly or by priority; both end in the same merger.</summary>
+    internal sealed class JunctionStation : ChainStation
+    {
+        /// <summary>Load, and how far an even split may be off: one step volume of the mast.</summary>
+        private const double Load = 24, Step = 4;
+
+        public JunctionStation() : base("47")
+        {
+            Scenario("even", () => Again(JunctionRule.Even));
+            Scenario("priority", () => Again(JunctionRule.Priority));
+        }
+
+        public override StationBudget Budget => new StationBudget().Beam(3, 3).Build(BuildingKind.Merger);
+
+        private JunctionMast Junction
+        {
+            get
+            {
+                foreach (var junction in Kit.Beams.Junctions) if (TestWorldLayout.Contains(Place, junction.Local)) return junction;
+                return null;
+            }
+        }
+
+        private double waiting;
+        private long first, second;
+
+        internal override void OnBuild()
+        {
+            int merger = Kit.Place(BuildingKind.Merger, Place, 0, -11);
+            if (merger <= 0) return;
+            var line = Kit.Chain("Zulauf und Abgang 1", At(0, 11), 0, merger, null, BeamTiers.MkII, false, At(0, 4), At(-6, -4));
+            Kit.Branch("Abgang 2", line, 1, At(6, -4), merger, BeamTiers.MkII);
+            Count(JunctionRule.Even);
+        }
+
+        /// <summary>The merger is emptied, the rule set and the load sent again.</summary>
+        private void Again(JunctionRule rule)
+        {
+            var merger = Find(BuildingKind.Merger);
+            if (merger == null || Junction == null) return;
+            World.Ledger.Discard(merger.Content);
+            merger.Content.Empty();
+            Rebase();
+            Count(rule);
+        }
+
+        private void Count(JunctionRule rule)
+        {
+            var junction = Junction;
+            waiting = Load;
+            if (junction == null || junction.LeavingLines.Count < 2) return;
+            Kit.Beams.TrySetJunctionRule(junction, rule);
+            first = junction.LeavingLines[0].Chain.Delivered;
+            second = junction.LeavingLines[1].Chain.Delivered;
+        }
+
+        internal override void OnTick(float seconds)
+        {
+            if (waiting > 0) waiting -= Metres(Feed(Line(0, 11, 3), MaterialId.CopperOre, waiting));
+        }
+
+        internal override void Collect(StationReport report)
+        {
+            var junction = Junction;
+            bool stands = junction != null && junction.ArrivingLines.Count == 1 && junction.LeavingLines.Count == 2;
+            report.Check("testworld.row.connected", stands);
+            if (!stands) return;
+            var leaving = junction.LeavingLines;
+            bool even = junction.Logic.Rule == JunctionRule.Even;
+            report.Reach("testworld.row.way1", even ? Load / 2 : Load, Metres(leaving[0].Chain.Delivered - first), tolerance: even ? Step : 1e-3);
+            if (even) report.Reach("testworld.row.way2", Load / 2, Metres(leaving[1].Chain.Delivered - second), tolerance: Step);
+            else report.Compare("testworld.row.way2", 0, Metres(leaving[1].Chain.Delivered - second));
             Balance(report);
         }
     }

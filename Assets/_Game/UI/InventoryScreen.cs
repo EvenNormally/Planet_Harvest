@@ -109,40 +109,49 @@ namespace PlanetHarvest.UI
             logo.sprite = IconKit.Get(Icon.Radius, UiKit.Orange);
             var divider = UiKit.Box(card, 84, 20, 2, 40, new Color32(255, 255, 255, 80));
             divider.name = "Trenner";
-            title = UiKit.Label(card, UiKit.Font, 96, 12, 220, 38, 30, UiKit.Paper, TextRole.Title, true);
-            subtitle = UiKit.Label(card, UiKit.Font, 98, 51, 220, 18, 11, UiKit.Muted, TextRole.Caption, true);
+            title = UiKit.Label(card, UiKit.Font, 96, 12, TabLeft - 102, 38, 30, UiKit.Paper, TextRole.Title, true);
+            subtitle = UiKit.Label(card, UiKit.Font, 98, 51, TabLeft - 104, 18, 11, UiKit.Muted, TextRole.Caption, true);
             subtitle.characterSpacing = 18;
             Sprite[] icons = { IconKit.Get(Icon.Backpack, UiKit.Paper), IconKit.Get(Icon.Drill, UiKit.Paper), IconKit.Get(Icon.Speed, UiKit.Paper), IconKit.Get(Icon.Machine, UiKit.Paper) };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
-                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, 326 + i * TabStride, 16, TabWidth, 48, 18, () => ShowTab((InventoryTab)index));
+                (tabs[i], tabLabels[i]) = ScreenKit.Pill(card, TabLeft + i * TabStride, 16, TabWidth, 48, 18, () => ShowTab((InventoryTab)index));
                 TabIcon(tabs[i], tabLabels[i], icons[i]);
             }
             // Fifth tab: the character screen (its own menu; closing it comes back here).
-            (characterTab, characterTabLabel) = ScreenKit.Pill(card, 326 + tabs.Length * TabStride, 16, TabWidth, 48, 18,
+            (characterTab, characterTabLabel) = ScreenKit.Pill(card, TabLeft + tabs.Length * TabStride, 16, TabWidth, 48, 18,
                 () => mining.OpenMenu(FieldMenu.Character));
             TabIcon(characterTab, characterTabLabel, IconKit.Get(Icon.Radius, UiKit.Paper));
             ScreenKit.SetActive(characterTab, characterTabLabel, false);
+            // Sixth tab: the logistics overview (#301), its own menu.
+            (logisticsTab, logisticsTabLabel) = ScreenKit.Pill(card, TabLeft + (tabs.Length + 1) * TabStride, 16, TabWidth, 48, 18,
+                () => mining.OpenMenu(FieldMenu.Logistics));
+            logisticsTab.name = LogisticsTabName;
+            TabIcon(logisticsTab, logisticsTabLabel, IconKit.Get(Icon.StateTick, UiKit.Paper));
+            ScreenKit.SetActive(logisticsTab, logisticsTabLabel, false);
             var coin = UiKit.Box(card, 1074, 24, 30, 30, Color.white);
             coin.name = "Credits-Symbol";
             coin.sprite = IconKit.Get(Icon.Credits);
             wallet = UiKit.Label(card, UiKit.Font, 1108, 20, 92, 38, 22, UiKit.Selection, TextRole.Value, true);
         }
 
-        private const float TabStride = 148, TabWidth = 142;
-        private Button characterTab;
-        private TextMeshProUGUI characterTabLabel;
+        // Six tabs between the title and the credits (306 … 1066).
+        private const float TabLeft = 306, TabStride = 127, TabWidth = 123;
+        /// <summary>Name of the logistics tab (test contract).</summary>
+        public const string LogisticsTabName = "Reiter:Logistik";
+        private Button characterTab, logisticsTab;
+        private TextMeshProUGUI characterTabLabel, logisticsTabLabel;
 
         private static void TabIcon(Button tab, TextMeshProUGUI label, Sprite sprite)
         {
-            var icon = UiKit.Box(tab.GetComponent<RectTransform>(), 12, 11, 26, 26, Color.white);
+            var icon = UiKit.Box(tab.GetComponent<RectTransform>(), 10, 12, 24, 24, Color.white);
             icon.name = "Reiter-Symbol";
             icon.sprite = sprite;
-            label.rectTransform.anchoredPosition = new Vector2(40, -1);
-            label.rectTransform.sizeDelta = new Vector2(TabWidth - 48, 46);
+            label.rectTransform.anchoredPosition = new Vector2(36, -1);
+            label.rectTransform.sizeDelta = new Vector2(TabWidth - 40, 46);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 11;
+            label.fontSizeMin = 10;
             label.fontSizeMax = 18;
         }
 
@@ -352,6 +361,7 @@ namespace PlanetHarvest.UI
             subtitle.text = Localization.Text("hud.brand");
             string[] tabKeys = { "inv.tabBackpack", "inv.tabTools", "inv.tabUpgrades", "inv.tabBlueprints" };
             characterTabLabel.text = Localization.Text("inv.tabCharacter");
+            logisticsTabLabel.text = Localization.Text("inv.tabLogistics");
             for (int i = 0; i < tabLabels.Length; i++) tabLabels[i].text = Localization.Text(tabKeys[i]);
             string[] filterKeys = { "inv.filterAll", "inv.filterOres", "inv.filterLiquid", "inv.filterOrganic" };
             for (int i = 0; i < filterLabels.Length; i++) filterLabels[i].text = Localization.Text(filterKeys[i]);

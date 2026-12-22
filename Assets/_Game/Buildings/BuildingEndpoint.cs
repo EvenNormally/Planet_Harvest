@@ -1,6 +1,5 @@
 using System;
 using PlanetHarvest.Logistics;
-using PlanetHarvest.Machines;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Progression;
@@ -20,13 +19,16 @@ namespace PlanetHarvest.Buildings
     {
         private readonly BuildingLedger ledger;
         private readonly EarthFreight freight;
+        private readonly Func<float> clock;
+        private readonly System.Collections.Generic.Dictionary<int, Inlet> inlets = new System.Collections.Generic.Dictionary<int, Inlet>();
 
-        public BuildingEndpoint(BuildingLedger ledger, int buildingId, EarthFreight freight)
+        public BuildingEndpoint(BuildingLedger ledger, int buildingId, EarthFreight freight, Func<float> clock = null)
         {
             this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             this.freight = freight ?? throw new ArgumentNullException(nameof(freight));
             if (buildingId <= 0) throw new ArgumentOutOfRangeException(nameof(buildingId));
             EndpointId = buildingId;
+            this.clock = clock ?? (() => 0f);
         }
 
         public int EndpointId { get; }
@@ -36,8 +38,8 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Kinds that take chains.</summary>
         public static bool Receives(BuildingKind kind) =>
-            kind == BuildingKind.Buffer || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
-            kind == BuildingKind.DroneSender;
+            StorageRules.IsStore(kind) || kind == BuildingKind.Sorter || kind == BuildingKind.Merger || kind == BuildingKind.BallTank ||
+            kind == BuildingKind.DroneSender || kind == BuildingKind.CargoDock;
 
         /// <summary>The ball tank takes water lines, every other endpoint solid ones (#239).</summary>
         public bool Water => Current?.Kind == BuildingKind.BallTank;
@@ -68,6 +70,8 @@ namespace PlanetHarvest.Buildings
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water;
             if (material == MaterialId.Water) return false;
             if (building.Kind == BuildingKind.DroneSender) return CourierRules.Carries(freight.Program, building.Config, material);
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Inflows(building) && DockRules.Passes(freight.Program, building.Config, material);
+            if (StorageRules.IsStore(building.Kind)) return StorageRules.Takes(building, freight.Program, material);
             return building.Kind == BuildingKind.Sorter ? SorterRules.Takes(freight.Program, building.Config, material)
                 : BufferRules.Takes(freight.Program, material);
         }
@@ -79,25 +83,72 @@ namespace PlanetHarvest.Buildings
             BuildingKind.Merger => MergerRules.MaxInputs,
             BuildingKind.BallTank => PumpRules.TankInputs,
             BuildingKind.DroneSender => MergerRules.MaxInputs,
-            _ => 1
+            BuildingKind.Sorter => 1,
+            BuildingKind.CargoDock => DockRules.Ports(Current.Level),
+            _ => Current is Building store ? Math.Max(1, StorageRules.Inputs(store.Kind, store.Level)) : 1
         };
+
+        /// <summary>False while the player closed the inlet of this chain (stores #297, mergers #299).</summary>
+        public bool Open(int line)
+        {
+            var building = Current;
+            if (building == null) return true;
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Inflows(building);
+            return building.Kind == BuildingKind.Merger ? MergerRules.InletOn(building.Config, line)
+                : !StorageRules.IsStore(building.Kind) || StorageRules.InletOn(building.Config, line);
+        }
+
+        /// <summary>The inlet of one chain: stores keep a priority and a limit for each.</summary>
+        public IBeamSink SinkFor(int line)
+        {
+            if (!inlets.TryGetValue(line, out var inlet)) inlets[line] = inlet = new Inlet(this, line);
+            return inlet;
+        }
+
+        private sealed class Inlet : IBeamSink
+        {
+            private readonly BuildingEndpoint endpoint;
+            private readonly int line;
+
+            public Inlet(BuildingEndpoint endpoint, int line)
+            {
+                this.endpoint = endpoint;
+                this.line = line;
+            }
+
+            public long Accept(HarvestInventory source, MaterialId material, long volume) => endpoint.Accept(line, source, material, volume);
+        }
 
         public long Room(MaterialId material)
         {
             var building = Current;
             if (building == null) return 0;
             if (building.Kind == BuildingKind.BallTank) return material == MaterialId.Water ? building.Content.FreeFor(MaterialId.Water) : 0;
-            // A full store or merger stops every material alike: nothing to hold back there.
+            if (StorageRules.IsStore(building.Kind)) return StorageRules.Room(building, material);
+            if (building.Kind == BuildingKind.CargoDock) return DockRules.Room(building, freight.Program, material);
+            // A full merger stops every material alike: nothing to hold back there.
             return building.Kind == BuildingKind.Sorter ? SorterRules.Room(building.Content, material) : long.MaxValue;
         }
 
         /// <summary>Takes up to <paramref name="volume"/> of an arriving packet (partly when full); 0 while unavailable.</summary>
-        public long Accept(HarvestInventory source, MaterialId material, long volume)
+        public long Accept(HarvestInventory source, MaterialId material, long volume) => Accept(0, source, material, volume);
+
+        private long Accept(int line, HarvestInventory source, MaterialId material, long volume)
         {
             var building = Current;
             if (building == null || !Available || source == null || volume <= 0) return 0;
+            if (StorageRules.IsStore(building.Kind))
+                return StorageRules.Accept(building, freight.Program, line, source, material, volume, clock());
+            if (building.Kind == BuildingKind.Merger)
+                return MergerRules.Accept(building, freight.Program, line, source, material, volume, clock());
             if (building.Kind == BuildingKind.BallTank)
                 return material == MaterialId.Water ? source.TransferTo(building.Content, MaterialId.Water, volume) : 0;
+            if (building.Kind == BuildingKind.CargoDock)
+            {
+                long docked = DockRules.Accept(building, freight.Program, source, material, volume);
+                building.Inflow.Count(Math.Max(1, line), docked, clock());
+                return docked;
+            }
             // A drone sender keeps room for the loads its drones bring back, or a returning drone could never land and the
             // sender would stay locked (no drone free, removal refused).
             if (building.Kind == BuildingKind.DroneSender)
@@ -109,73 +160,12 @@ namespace PlanetHarvest.Buildings
                 volume = Math.Min(volume, Math.Max(0, room));
                 if (volume <= 0) return 0;
             }
-            return building.Kind == BuildingKind.Sorter
-                ? SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume)
-                : BufferRules.Accept(building.Content, freight.Program, source, material, volume);
-        }
-    }
-
-    /// <summary>
-    /// Robot taker for every buffer store of a ledger (pure, <see cref="IRobotTaker"/>): a robot unloads from the edge of its zone
-    /// into each working buffer within <see cref="BufferRules.InReach"/>. Positions are the buffers' canonical poses in
-    /// world space through <see cref="PlanetToWorld"/> (the scene sets it to the planet's localToWorldMatrix). Register it
-    /// next to the beam network with the robots. No allocation.
-    /// </summary>
-    public sealed class BufferTakers : IRobotTaker
-    {
-        private readonly BuildingLedger ledger;
-        private readonly BuildSites sites;
-        private readonly FreightProgram program;
-
-        public BufferTakers(BuildingLedger ledger, BuildSites sites, FreightProgram program)
-        {
-            this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
-            this.sites = sites ?? throw new ArgumentNullException(nameof(sites));
-            this.program = program ?? throw new ArgumentNullException(nameof(program));
-        }
-
-        public Matrix4x4 PlanetToWorld { get; set; } = Matrix4x4.identity;
-
-        public bool Takes(MaterialId material, in RobotReach reach)
-        {
-            if (!BufferRules.Takes(program, material)) return false;
-            for (int i = 0; i < ledger.Count; i++)
-                if (InReach(ledger[i], in reach)) return true;
-            return false;
-        }
-
-        public long Feed(HarvestInventory source, in RobotReach reach)
-        {
-            if (source == null || source.Amount == 0) return 0;
-            long moved = 0;
-            for (int i = 0; i < ledger.Count && source.Amount > 0; i++)
-            {
-                var building = ledger[i];
-                if (InReach(building, in reach)) moved += BufferRules.Feed(building.Content, program, source);
-            }
+            if (building.Kind != BuildingKind.Sorter) return BufferRules.Accept(building.Content, freight.Program, source, material, volume);
+            bool empty = building.Content.AmountOf(material) == 0;
+            long moved = SorterRules.Accept(building.Content, freight.Program, building.Config, source, material, volume);
+            if (empty && moved > 0) building.Split.Arrived(material, clock());
+            building.Inflow.Count(Math.Max(1, line), moved, clock());
             return moved;
-        }
-
-        public bool TryNearest(in RobotReach reach, out Vector3 world)
-        {
-            world = default;
-            float nearest = float.MaxValue;
-            for (int i = 0; i < ledger.Count; i++)
-            {
-                if (!InReach(ledger[i], in reach) || !BuildRules.TryPose(ledger[i], sites, PlanetToWorld, out Pose pose)) continue;
-                float distance = reach.Distance(pose.position);
-                if (distance >= nearest) continue;
-                nearest = distance;
-                world = pose.position;
-            }
-            return nearest < float.MaxValue;
-        }
-
-        private bool InReach(Building building, in RobotReach reach)
-        {
-            if (building.Kind != BuildingKind.Buffer || building.Paused || building.Content == null) return false;
-            if (!BuildRules.TryPose(building, sites, PlanetToWorld, out Pose pose)) return false;
-            return BufferRules.InReach(reach.Distance(pose.position), reach.Range);
         }
     }
 }

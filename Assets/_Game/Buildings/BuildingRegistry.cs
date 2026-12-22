@@ -45,12 +45,13 @@ namespace PlanetHarvest.Buildings
     /// Scene side of the grid buildings (plan §3–§4, §8): owns the <see cref="BuildingLedger"/>, keeps one scene object per
     /// building (<c>Gebäude:&lt;id&gt;</c> at the middle of the front edge, forward out of the operating side, with the
     /// named points <c>Gebäude:&lt;id&gt;.Ausgabe</c>, <c>.Port_In</c>, <c>.Port_Out</c>), watches their support, and wires
-    /// every building into the existing systems (beam endpoints and sources, robot takers, pump hub, depot levels,
+    /// every building into the existing systems (beam endpoints and sources, pump hub, depot levels,
     /// workshop delivery, survey finds, field teleporter). The build panel calls the public API only: solo and host
     /// decide at once with <see cref="BuildRules"/>, a guest sends the same request as an intent (<c>building_*</c>) and
     /// the host decides with the same rules. Every refusal names exactly one localization key and its argument
     /// (<see cref="LastReason"/>, <see cref="LastArgument"/>, and the message shown).
     /// </summary>
+    [DefaultExecutionOrder(LogisticsClock.BuildingOrder)]
     public sealed class BuildingRegistry : MonoBehaviour, IBeamRoutes
     {
         /// <summary>Support checks per frame (plan §8).</summary>
@@ -128,13 +129,11 @@ namespace PlanetHarvest.Buildings
         private readonly List<BufferSource> sources = new List<BufferSource>(8);
         private readonly List<SurveySlot> surveys = new List<SurveySlot>(2);
         private readonly SupportWatch watch = new SupportWatch();
-        private readonly RobotTakers takers = new RobotTakers();
         private readonly long[] load = new long[HarvestInventory.MaterialSlots];
         private readonly Vector3[] zonePositions = new Vector3[WorkshopLayout.MaxAssemblyCandidates],
             zoneForwards = new Vector3[WorkshopLayout.MaxAssemblyCandidates];
         private bool legacyPending;
         private float nextLegacyTry;
-        private BufferTakers bufferTakers;
         private MaterialPropertyBlock lampBlock;
         private EarthMining miner;
         private VoxelPlanet planet;
@@ -159,12 +158,12 @@ namespace PlanetHarvest.Buildings
         public BuildingHint AimedHint => Hint(Aimed);
         /// <summary>Highest depot level (-1 = no depot, 0 = level 1, 1 = level 2).</summary>
         public int DepotLevel => DepotRules.LevelOf(Ledger);
-        /// <summary>Robot takers of the buildings (buffer stores), assigned to every robot and fleet as <c>ExtraTaker</c>.</summary>
-        public IRobotTaker Takers => takers;
         /// <summary>Localization key of the last refusal of a local call (null after a success) and its argument.</summary>
         public string LastReason { get; private set; }
         public object LastArgument { get; private set; }
-        private CourierViews courierViews;
+        private CourierViews courierViews, collectorViews;
+        /// <summary>Robot boxes for the collection drones, filled again every step (reused, no allocation).</summary>
+        private readonly List<Crate> crates = new List<Crate>(64);
         private Func<int, Vector3?> padOf;
 
         /// <summary>The window of the first drone sender (button in the elevator's shipping terminal); its routes part lists them all.</summary>
@@ -177,12 +176,15 @@ namespace PlanetHarvest.Buildings
 
         /// <summary>Courier drones shown now (tests).</summary>
         public int CouriersShown => courierViews?.Visible ?? 0;
+        /// <summary>Collection drones shown now (tests).</summary>
+        public int CollectorsShown => collectorViews?.Visible ?? 0;
 
         /// <summary>Planet-local landing pad of a drone station, or null (no view yet, other kind).</summary>
         public Vector3? PadOf(int id)
         {
             var view = ViewOf(id);
-            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver)) return null;
+            if (view == null || !view.Root || (view.Kind != BuildingKind.DroneSender && view.Kind != BuildingKind.DroneReceiver &&
+                                               view.Kind != BuildingKind.CollectorStation)) return null;
             return planet.transform.InverseTransformPoint(PointOrTop(view, view.Points.Launch));
         }
 
@@ -207,6 +209,7 @@ namespace PlanetHarvest.Buildings
             lampBlock = new MaterialPropertyBlock();
             padOf = PadOf;
             courierViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
+            collectorViews = new CourierViews(transform, finish, miner.Elevator ? miner.Elevator.Models : null);
             voxelGround = new VoxelGround(planet);
             // Construction modules are left out of the physics overlap: the module ledger decides building volumes
             // (BuildWorld.Modules), so a plate above the roof or a wall along the outline does not block.
@@ -214,8 +217,6 @@ namespace PlanetHarvest.Buildings
             deckCheck = (pose, entry) => miner.Placement.Obstruction(pose, entry.Footprint, ignoredRoot);
             remover = catcher => BuildRules.Remove(removingId, Ledger, Sites, Wallet, catcher, out removedRefund, out removeReason,
                 Modules);
-            bufferTakers = new BufferTakers(Ledger, Sites, Wallet.Program) { PlanetToWorld = PlanetToWorld };
-            takers.Add(bufferTakers);
             planet.CellMined += OnCellMined;
             if (miner.Beams) miner.Beams.Routes = this;
             Sync();
@@ -309,7 +310,6 @@ namespace PlanetHarvest.Buildings
         private void Tick()
         {
             if (!miner) return;
-            if (bufferTakers != null) bufferTakers.PlanetToWorld = PlanetToWorld;
             if (Ledger.Revision != shownRevision) Sync();
             CheckSupport();
             AnimateLowering();
@@ -319,6 +319,8 @@ namespace PlanetHarvest.Buildings
             StepPumps(Time.deltaTime);
             StepRigs(Time.deltaTime);
             StepCouriers(Time.deltaTime);
+            StepDocks();
+            StepCollectors(Time.deltaTime);
             if (legacyPending && !Guest && Time.time >= nextLegacyTry) ConvertLegacyWorkshops();
             if (hubDirty) ApplyHub();
             if (linksDirty)
@@ -546,6 +548,12 @@ namespace PlanetHarvest.Buildings
                         var lines = miner.Beams.Lines;
                         for (int i = 0; i < lines.Count; i++) if (lines[i].EndpointId == building.Id) input.Inlets++;
                     }
+                    break;
+                case BuildingKind.CollectorStation:
+                    var collectors = Ledger.Collectors;
+                    for (int i = 0; i < collectors.Count; i++)
+                        if (collectors[i].Station == building.Id && collectors[i].Phase == CollectorPhase.Unloading) input.Docked = true;
+                    input.Working |= input.Docked;
                     break;
                 case BuildingKind.DroneSender:
                 case BuildingKind.DroneReceiver:
@@ -1007,7 +1015,7 @@ namespace PlanetHarvest.Buildings
                 var endpoint = EndpointOf(building.Id);
                 if (endpoint == null)
                 {
-                    endpoint = new BuildingEndpoint(Ledger, building.Id, Wallet);
+                    endpoint = new BuildingEndpoint(Ledger, building.Id, Wallet, clock);
                     endpoints.Add(endpoint);
                 }
                 endpoint.InletPosition = PointOrTop(view, view?.Points.PortIn);
@@ -1018,22 +1026,22 @@ namespace PlanetHarvest.Buildings
                 var building = Ledger[i];
                 if (!BufferSource.Hands(building.Kind)) continue;
                 var view = ViewOf(building.Id);
-                // Outlets: one for the buffer store, the merger and the drone receiver, A/B/C for the sorter (#238); the
+                // Outlets: one for the merger and the drone receiver, up to four for a store, A/B/C for the sorter (#238); the
                 // ball tank hands out through its water source above (#239).
-                int outlets = building.Kind == BuildingKind.Sorter ? SorterRules.Outlets : 1;
+                int outlets = BuildingSheet.Outlets(building);
                 for (int outlet = 0; outlet < outlets; outlet++)
                 {
                     var source = SourceOf(building.Id, outlet);
                     bool fresh = source == null;
                     if (fresh)
                     {
-                        source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock);
+                        source = new BufferSource(Ledger, building.Id, Wallet.Program, outlet, clock, wanted ??= material => Wallet.NeededForContract(material) > 0);
                         sources.Add(source);
                     }
                     source.OutletPosition = PointOrTop(view, OutletPoint(view, outlet));
                     if (beams) beams.RegisterSource(source);
                     // Sorter outlets are linked by the player only: a proposal would send everything one way.
-                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter) beams.LinkNewSource(source);
+                    if (beams && fresh && !Guest && building.Id >= firstNewId && building.Kind != BuildingKind.Sorter && outlet == 0) beams.LinkNewSource(source);
                 }
             }
         }
@@ -1054,6 +1062,111 @@ namespace PlanetHarvest.Buildings
             if (Guest) CourierRules.Animate(Ledger, seconds);
             else CourierRules.Step(Ledger, Wallet.Program, padOf, seconds, Time.time);
             courierViews.Show(couriers, padOf, planet.transform, seconds);
+        }
+
+        private float nextDock;
+
+        /// <summary>
+        /// Collection drones (#306): the host flies them and books their loads (pure <see cref="CollectorRules.Step"/>),
+        /// guests move the replicated drones on; both show them.
+        /// </summary>
+        private void StepCollectors(float seconds)
+        {
+            var collectors = Ledger.Collectors;
+            if (collectors.Count == 0 && Ledger.CountOf(BuildingKind.CollectorStation) == 0)
+            {
+                if (collectorViews.Visible > 0) collectorViews.Show(collectors, padOf, planet.transform, seconds);
+                return;
+            }
+            FillCrates();
+            CollectorRules.Measure(Ledger, crates, padOf);
+            if (Guest) CollectorRules.Animate(Ledger, seconds);
+            else CollectorRules.Step(Ledger, Wallet.Program, crates, padOf, seconds);
+            collectorViews.Show(collectors, padOf, planet.transform, seconds);
+        }
+
+        /// <summary>The robot boxes now: every placed robot with a box, keyed by its box link (<see cref="Machines.RobotBox.LinkId"/>).</summary>
+        public IReadOnlyList<Crate> Crates
+        {
+            get
+            {
+                FillCrates();
+                return crates;
+            }
+        }
+
+        private void FillCrates()
+        {
+            crates.Clear();
+            for (var kind = RobotFleet.Precision; kind <= RobotFleet.Giant; kind++)
+            {
+                if (!(miner.FleetOf(kind) is MiningRobotFleet fleet) || !fleet) continue;
+                for (int i = 0; i < fleet.Count; i++)
+                {
+                    var robot = fleet.Robot(i);
+                    if (robot.Box == Vector3.zero || robot.Id <= 0) continue;
+                    crates.Add(new Crate
+                    {
+                        Key = Machines.RobotBox.LinkId(fleet.Spec.Class, robot.Id), Class = fleet.Spec.Class, Local = robot.Box, Hopper = robot.Hopper
+                    });
+                }
+            }
+        }
+
+        /// <summary>
+        /// Cargo docks (#305): the host moves material between each dock and the vehicle a player parked on its pad, a
+        /// quarter second at a time (pure <see cref="DockRules.Transfer"/>). Guests see the replicated holds and stores.
+        /// </summary>
+        private void StepDocks()
+        {
+            if (Guest || Time.time < nextDock || Ledger.CountOf(BuildingKind.CargoDock) == 0) return;
+            nextDock = Time.time + DockRules.StepSeconds;
+            for (int i = 0; i < Ledger.Count; i++)
+            {
+                var dock = Ledger[i];
+                if (dock.Kind != BuildingKind.CargoDock || dock.Paused || !TryDocked(dock, out var kind)) continue;
+                DockRules.Transfer(dock, miner.Vehicles.Cargo(kind), Wallet.Program, DockRules.StepSeconds);
+            }
+        }
+
+        /// <summary>
+        /// The vehicle with a hold that stands on a dock's pad: parked, or a heavy vehicle whose driver stopped there (a hover
+        /// vehicle someone rides is not docked). Its height must be near the dock's, so a vehicle in a tunnel below is not.
+        /// </summary>
+        public bool TryDocked(Building dock, out VehicleKind kind)
+        {
+            kind = default;
+            var bay = miner ? miner.Vehicles : null;
+            if (dock == null || dock.Kind != BuildingKind.CargoDock || bay == null || Sites == null || !Sites.TryGet(dock.Address.Site, out var site))
+                return false;
+            var pad = dock.Reserved;
+            var root = ViewOf(dock.Id)?.Root;
+            float floor = root ? SurfaceGrid.HeightAbovePlane(site, planet.transform.InverseTransformPoint(root.position)) : 0;
+            for (int i = 0; i < VehicleBay.Count; i++)
+            {
+                var candidate = (VehicleKind)i;
+                if (!bay.Owned(candidate) || bay.Cargo(candidate) == null) continue;
+                if (bay.Rider(candidate) >= 0 && !VehicleBay.Spec(candidate).Heavy) continue;
+                bay.Pose(candidate, out var position, out _);
+                Vector3 local = planet.transform.InverseTransformPoint(position);
+                if (Mathf.Abs(SurfaceGrid.HeightAbovePlane(site, local) - floor) > DockRules.PadHeight) continue;
+                if (!DockRules.OnPad(pad, SurfaceGrid.PlanePoint(site, local))) continue;
+                kind = candidate;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>World point in the middle of a dock's pad, on the site's tangent plane (tests, help arrows).</summary>
+        public bool TryPadCentre(int id, out Vector3 world)
+        {
+            world = default;
+            var dock = Ledger.Find(id);
+            if (dock == null || dock.Kind != BuildingKind.CargoDock || Sites == null || !Sites.TryGet(dock.Address.Site, out var site)) return false;
+            var pad = dock.Reserved;
+            var plane = new Vector2((pad.x + pad.width * .5f) * SurfaceGrid.CellSize, (pad.y + pad.height * .5f) * SurfaceGrid.CellSize);
+            world = planet.transform.TransformPoint(SurfaceGrid.PointOnPlane(site, plane));
+            return true;
         }
 
         /// <summary>World position of a named point at its final place (also while the lowering animates).</summary>
@@ -1077,9 +1190,10 @@ namespace PlanetHarvest.Buildings
         }
 
         private static Transform OutletPoint(View view, int outlet) => view == null ? null
-            : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : view.Points.PortOut;
+            : outlet == 1 ? view.Points.PortOutB : outlet == 2 ? view.Points.PortOutC : outlet == 3 ? view.Points.PortOutD : view.Points.PortOut;
 
         private static readonly Func<float> clock = () => Time.time;
+        private Func<MaterialId, bool> wanted;
 
         private void SyncSurveys()
         {
@@ -1187,6 +1301,7 @@ namespace PlanetHarvest.Buildings
             if (entry.IsGrid) return Ledger.CountOf(entry.Kind);
             switch (entry.Id)
             {
+                case "route":
                 case "hopper": return miner.Beams ? miner.Beams.Lines.Count : 0;
                 case "mast": return miner.Beams ? miner.Beams.TotalMasts : 0;
                 case "hovernode": return miner.Beams ? miner.Beams.HoveringNodes : 0;
@@ -1209,6 +1324,7 @@ namespace PlanetHarvest.Buildings
             switch (entry.Id)
             {
                 case "hopper": return miner.Beams ? miner.Beams.HopperPriceOf(miner.Beams.BuildTier) : entry.Price(0);
+                case "route": return miner.Beams ? miner.Beams.MastPriceOf(miner.Planner.RouteTier) : entry.Price(0);
                 case "mast": return miner.Beams ? miner.Beams.MastPriceOf(miner.Beams.BuildTier) : entry.Price(0);
                 case "hovernode":
                     return miner.Beams ? (miner.Beams.HasHopper ? miner.Beams.MastPriceOf(Logistics.BeamTiers.MkIV)
@@ -1235,6 +1351,7 @@ namespace PlanetHarvest.Buildings
             string problem = null;
             switch (entry.Id)
             {
+                case "route":
                 case "hopper":
                 case "mast":
                     if (miner.Beams && !miner.Beams.Unlocked) { argument = miner.Beams.Settings.UnlockAfterContracts; return "place.lockedAfter"; }
@@ -1633,6 +1750,7 @@ namespace PlanetHarvest.Buildings
             // A drone receiver keeps the room its incoming drones were promised, or they could never unload.
             long room = building.Kind == BuildingKind.DroneReceiver ? CourierRules.FreeRoom(building, Ledger.Couriers) : long.MaxValue;
             long moved = building.Kind == BuildingKind.BallTank ? PumpRules.Store(building, pack)
+                : StorageRules.IsStore(building.Kind) ? StorageRules.Feed(building, Wallet.Program, pack)
                 : BufferRules.Feed(building.Content, Wallet.Program, pack, room);
             if (moved <= 0) return Refuse(owner, building.Content.Free <= 0 || room <= 0 ? "sheet.storeFull" : "sheet.nothingToStore", null);
             Report(owner, "buffer.stored", Cubic(moved), Cubic(building.Content.Amount));

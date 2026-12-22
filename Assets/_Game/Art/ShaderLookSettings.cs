@@ -13,7 +13,8 @@ namespace PlanetHarvest.Art
         Light = 3,
         Colours = 4,
         Ink = 5,
-        Material = 6
+        Material = 6,
+        Terrain = 7
     }
 
     public enum LookKind
@@ -25,7 +26,8 @@ namespace PlanetHarvest.Art
 
     /// <summary>
     /// Every value of the stylised look in one plain object (no Unity objects, JSON-serialisable): terrain contours,
-    /// dot raster, shadows, light, colour grade, ink lines on the industrial equipment and its worn metal. The field
+    /// dot raster, shadows, light, colour grade, ink lines on the industrial equipment, its worn metal and the surface
+    /// structure of the ground. The field
     /// initialisers are "Variante B", the factory look (ENTSCHEIDUNGEN #272–#280). The
     /// project default lives in <see cref="ShaderLookConfig"/>, the values a player tries out in a runtime copy
     /// (<see cref="ShaderLook"/>), the applied ones and own presets in <see cref="ShaderLookStore"/>.
@@ -108,6 +110,14 @@ namespace PlanetHarvest.Art
         public Color paintColor = new Color(.26f, .42f, .42f, 1);
         public Color warnColor = new Color(.70f, .55f, .27f, 1);
         public Color rustColor = new Color(.50f, .25f, .13f, 1);
+
+        // Surface structure of the terrain (soil, rock, turf, sand): slight, and calm on huge areas.
+        /// <summary>How much the grain varies the brightness of the ground (0 = flat colour as before).</summary>
+        public float terrainTexture = .5f;
+        /// <summary>How much the grain catches the light up close (a bump on the lighting only, the ground stays as it is).</summary>
+        public float terrainRelief = .4f;
+        /// <summary>Size of one tile of the fine pattern in metres (a second, coarser one is about six times as large).</summary>
+        public float terrainScale = 4;
 
         /// <summary>Largest dot diameter as a part of the dot pitch: above it neighbouring dots would merge.</summary>
         public const float MaxDotFill = .92f;
@@ -319,7 +329,11 @@ namespace PlanetHarvest.Art
             new LookParam("ironColor", LookGroup.Material, s => s.ironColor, (s, v) => s.ironColor = v),
             new LookParam("paintColor", LookGroup.Material, s => s.paintColor, (s, v) => s.paintColor = v),
             new LookParam("warnColor", LookGroup.Material, s => s.warnColor, (s, v) => s.warnColor = v),
-            new LookParam("rustColor", LookGroup.Material, s => s.rustColor, (s, v) => s.rustColor = v)
+            new LookParam("rustColor", LookGroup.Material, s => s.rustColor, (s, v) => s.rustColor = v),
+
+            new LookParam("terrainTexture", LookGroup.Terrain, 0, 1, .01f, 2, "", s => s.terrainTexture, (s, v) => s.terrainTexture = v),
+            new LookParam("terrainRelief", LookGroup.Terrain, 0, 1, .01f, 2, "", s => s.terrainRelief, (s, v) => s.terrainRelief = v),
+            new LookParam("terrainScale", LookGroup.Terrain, 1, 12, .1f, 1, "look.unit.m", s => s.terrainScale, (s, v) => s.terrainScale = v)
         };
 
         public static LookParam Find(string id)
@@ -329,7 +343,7 @@ namespace PlanetHarvest.Art
             return null;
         }
 
-        public const int GroupCount = 7;
+        public const int GroupCount = 8;
 
         /// <summary>Most values of one group (the panel's page height).</summary>
         public const int MaxGroupSize = 12;

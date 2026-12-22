@@ -96,7 +96,7 @@ namespace PlanetHarvest.Mining
                 var line = beams.Lines[i];
                 if (line.NodeCount == 0) continue;
                 Vector3 hopper = beams.Orb(line, 0);
-                if (Near(hopper))
+                if (Near(hopper) && !line.Branch)
                 {
                     var mark = Next(hopper, line.FeederList.Count > 0 ? Tone.Chain : Tone.Attention);
                     if (mark != null && Changed(mark, 1, i, line.FeederList.Count, 0))

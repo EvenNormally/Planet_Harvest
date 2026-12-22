@@ -48,6 +48,23 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void TheFinaleSettlesTheLoadOfADroneUnderWayAndTheDroneComesHomeEmpty()
+        {
+            var program = BuildingFixture.Program();
+            var ledger = Stations(program, BuildingFixture.Sites(), 50 * Unit, 0, Route());
+            Fly(ledger, program, 8);
+            Assert.AreEqual(CourierPhase.Out, ledger.Couriers[0].Phase, "precondition: a load is in the air");
+            var catcher = new HarvestInventory(1000 * Unit);
+            Assert.AreEqual(50 * Unit, ledger.DrainContents(catcher, program), "sender and drone");
+            Assert.AreEqual(50 * Unit, catcher.AmountOf(MaterialId.Stone));
+            Assert.AreEqual(0, ledger.Holding(MaterialId.Stone), "nothing stays in the air");
+            Assert.AreEqual(0, ledger.DrainContents(catcher, program), "a second run finds nothing");
+            Fly(ledger, program, 90);
+            Assert.AreEqual(0, ledger.Couriers.Count, "the empty drone landed");
+            Assert.AreEqual(0, ledger.Holding(MaterialId.Stone));
+        }
+
+        [Test]
         public void SettingsAreCheckedAndTravelAsText()
         {
             Assert.IsTrue(CourierRules.Valid(CourierRules.Default()));

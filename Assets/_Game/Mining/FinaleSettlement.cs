@@ -12,7 +12,7 @@ namespace PlanetHarvest.Mining
     /// already), open workshop orders are delivered, then every buffer of the automation is settled once through the
     /// direct delivery (<see cref="ExcavationScheduler.DeliverAll"/>: counts for statistics, contracts and the quota,
     /// no volume credits). Settled are drone buffers, robot hoppers (drill robot and every fleet), packets and hoppers of
-    /// every beam chain, building stores, salvage capsules and vehicle holds. Backpacks, elevator containers and the cabin
+    /// every beam chain, building stores, courier loads under way, salvage capsules and vehicle holds. Backpacks, elevator containers and the cabin
     /// stay as they are (the finale never touched them). Material outside the freight program stays booked where it is.
     /// Every settled cubic metre leaves its container and lands in the delivered line, so the material balance holds;
     /// a second run finds nothing left to book. A guest never settles; it receives the result through the normal sync.
@@ -33,7 +33,7 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
-        /// Moves the freight-program material of the beam chains, building stores and salvage capsules into
+        /// Moves the freight-program material of the beam chains, building stores (with courier loads) and salvage capsules into
         /// <paramref name="catcher"/> (each may be null), adds every directly held buffer, and settles everything with
         /// <see cref="Settle"/>. Returns the delivered volume (cm³). Whatever the catcher could not deliver stays in it
         /// (cannot happen: it only takes program material); the caller decides where such a rest goes.

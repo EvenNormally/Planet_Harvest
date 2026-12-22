@@ -55,7 +55,7 @@ namespace PlanetHarvest.Tests
             foreach (var at in TestWorldLayout.Sites)
                 Assert.AreEqual(SiteFounding.Founded, sites.Found(TestWorldLayout.Direction(at.x, at.y) * R, Vector3.ProjectOnPlane(Vector3.forward,
                     TestWorldLayout.Direction(at.x, at.y)).normalized, out _), "grid at " + at);
-            foreach (var id in new[] { "34", "36", "4Aa", "4B", "51", "52", "53", "54", "55", "61", "62", "71" })
+            foreach (var id in new[] { "29", "34", "39", "82", "36", "4Aa", "4B", "51", "52", "53", "54", "55", "61", "62", "66", "67", "71", "4D" })
                 Assert.GreaterOrEqual(sites.Find(TestWorldLayout.Direction(TestWorldLayout.Plot(id)) * R), 0, id + " lies on a building grid");
         }
 
@@ -198,7 +198,7 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(t.degrees, Mathf.Atan2(rise, 8) * Mathf.Rad2Deg, 1, "terrace " + t.degrees);
             }
             foreach (var id in new[] { "11", "12", "21", "22", "26", "27", "36", "37", "41", "42a", "43", "44", "45", "46", "48", "49", "4A", "4Aa",
-                         "51", "53", "54", "55", "61", "62", "64", "65", "71", "72", "81", "81a", "91", "101", "111" })
+                         "51", "53", "54", "55", "61", "62", "64", "65", "66", "67", "4D", "71", "72", "81", "81a", "91", "101", "111" })
             {
                 float radius = TestWorldLayout.Plot(id).Radius;
                 for (int k = 0; k < 16; k++)

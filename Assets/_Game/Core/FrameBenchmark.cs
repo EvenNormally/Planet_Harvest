@@ -99,6 +99,9 @@ namespace PlanetHarvest.Core
         {
             if (!mining)
             {
+                // A measurement never runs capped, whatever the settings say.
+                FramePacing.MeasureUnlimited = true;
+                FramePacing.Apply(FramePacing.Unlimited);
                 mining = FindFirstObjectByType<EarthMining>();
                 if (!mining) return;
                 started = Time.unscaledTime;

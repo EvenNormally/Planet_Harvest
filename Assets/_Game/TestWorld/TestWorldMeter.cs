@@ -22,6 +22,9 @@ namespace PlanetHarvest.TestWorld
         private long bytesBefore, bytes;
         private float seconds;
 
+        /// <summary>Where the long frames come from (profiler markers of the phases and of the game's own systems).</summary>
+        public FrameSpikes Spikes { get; } = new FrameSpikes();
+
         public TestWorldMeter(EarthMining owner)
         {
             miner = owner;
@@ -54,6 +57,7 @@ namespace PlanetHarvest.TestWorld
             seconds = 0;
             bytes = 0;
             collections = GC.CollectionCount(0);
+            Spikes.Restart();
             meshBefore = miner.Planet.RebuildMilliseconds;
             bytesBefore = Bytes();
         }
@@ -61,6 +65,7 @@ namespace PlanetHarvest.TestWorld
         internal void Tick(float frameSeconds)
         {
             frames[next] = frameSeconds * 1000;
+            Spikes.Tick(frameSeconds * 1000);
             next = (next + 1) % Capacity;
             if (count < Capacity) count++;
             total++;

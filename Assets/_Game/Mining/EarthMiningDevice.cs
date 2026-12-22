@@ -53,7 +53,7 @@ namespace PlanetHarvest.Mining
         /// <summary>Opens the window (from the field, from another window or from the shipping terminal). False when the target is gone.</summary>
         public bool OpenDevice(in DeviceTarget target)
         {
-            if (Menu != FieldMenu.Closed && Menu != FieldMenu.Building && Menu != FieldMenu.Shipping) return false;
+            if (Menu != FieldMenu.Closed && Menu != FieldMenu.Building && Menu != FieldMenu.Shipping && Menu != FieldMenu.Logistics) return false;
             if (!DeviceExists(target)) return false;
             Device = target;
             deviceOpened = true;
@@ -160,6 +160,11 @@ namespace PlanetHarvest.Mining
             var ledger = Buildings.Ledger;
             switch (building.Kind)
             {
+                case BuildingKind.Silo:
+                    var only = StorageRules.Only(building.Config);
+                    facts.NoMaterial = only == MaterialId.None;
+                    facts.ForeignRest = !facts.NoMaterial && building.Content.Amount > building.Content.AmountOf(only);
+                    break;
                 case BuildingKind.Sorter:
                     facts.StuckOutlet = Buildings.StuckOutlet(id, out var stuck);
                     facts.StuckMaterial = stuck.Name();
@@ -190,6 +195,30 @@ namespace PlanetHarvest.Mining
                     break;
                 case BuildingKind.Hangar:
                     facts.Line = Drones != null ? Drones.HangarStatus(id) : null;
+                    break;
+                case BuildingKind.CollectorStation:
+                {
+                    var collectors = ledger.Collectors;
+                    facts.Count = CollectorRules.Away(collectors, id);
+                    facts.Problem = CollectorRules.Problem(building, collectors);
+                    var pad = Buildings.PadOf(id);
+                    var crates = Buildings.Crates;
+                    int radius = CollectorRules.Radius(building.Config, building.Level);
+                    for (int i = 0; pad.HasValue && i < crates.Count; i++)
+                        if (CollectorRules.Selected(building.Config, crates[i].Key) && CollectorRules.InReach(pad.Value, crates[i], radius)) facts.Working++;
+                    break;
+                }
+                case BuildingKind.CargoDock:
+                    facts.Count = DockRules.Mode(building.Config) == DockMode.Load ? 1 : 0;
+                    if (Buildings.TryDocked(building, out var docked))
+                    {
+                        var hold = Vehicles.Cargo(docked);
+                        var program = Elevator.Freight.Program;
+                        facts.Line = global::PlanetHarvest.Vehicles.VehicleBay.Spec(docked).Name;
+                        facts.ForeignRest = DockRules.Done(building, hold, program);
+                        facts.NoMaterial = !facts.ForeignRest && DockRules.Blocked(building, hold, program);
+                        facts.Rate = DockRules.Rate(building.Level) * 60;
+                    }
                     break;
             }
             return facts;

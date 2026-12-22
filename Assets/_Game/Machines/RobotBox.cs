@@ -80,6 +80,7 @@ namespace PlanetHarvest.Machines
         public float SupplyRange => RobotBox.SupplyRange;
         public bool Available => Robot.Placed && Robot.Hopper.Amount > 0 && !Robot.Hopper.InTransit;
         public bool Stopped => !Robot.Placed;
+        public float Rate => Robot.Spec.CubicMetresPerMinute;
         public bool Holds(MaterialId material) => Robot.Placed && Robot.Hopper.AmountOf(material) > 0;
 
         public long Supply(HarvestInventory hopper, MaterialId material, long limit) =>

@@ -106,6 +106,24 @@ namespace PlanetHarvest.Editor
             Debug.Log($"IconBaker: {written.Count} Bauplan-Bilder nach {Folder} gebacken.");
         }
 
+        /// <summary>Bakes only the build plan pictures that do not exist yet (a new card), the others stay as they are.</summary>
+        [MenuItem("Planet Harvest/Fehlende Bauplan-Bilder backen")]
+        public static void BakeMissingBuildIcons()
+        {
+            var models = LoadModels();
+            var jobs = new List<Job>();
+            var buildIds = new List<string>();
+            AddBuildJobs(models, jobs, buildIds);
+            jobs.RemoveAll(job => File.Exists($"{Folder}/{job.Name}.png"));
+            var written = Render(jobs);
+            AssetDatabase.Refresh();
+            foreach (var path in written.Values) ImportAsSprite(path);
+            var library = LoadOrCreateLibrary();
+            AssignBuild(library, written, buildIds);
+            Store(models, library);
+            Debug.Log($"IconBaker: {written.Count} fehlende Bauplan-Bilder nach {Folder} gebacken.");
+        }
+
         /// <summary>Every id the build panel shows a picture for, in panel order (catalogue, licence, construction kit).</summary>
         public static List<string> BuildIds()
         {
@@ -164,6 +182,11 @@ namespace PlanetHarvest.Editor
                     }, BuildingYaw));
                     continue;
                 }
+                if (entry.Id == "route")
+                {
+                    jobs.Add(new Job(BuildPrefix + entry.Id, root => RouteModel(models, root), DeviceYaw));
+                    continue;
+                }
                 var model = DeviceModel(entry.Id);
                 if (model == null)
                 {
@@ -211,6 +234,34 @@ namespace PlanetHarvest.Editor
         }
 
         // ------------------------------------------------------------------ rendering
+
+        /// <summary>A short route: hopper and two masts with the beam between them.</summary>
+        private static bool RouteModel(ModelLibrary models, Transform root)
+        {
+            const float step = 2.6f;
+            Vector3 from = default;
+            for (int i = 0; i < 3; i++)
+            {
+                var node = models.Spawn(i == 0 ? GameModel.BeamHopper : GameModel.TractorMast, root, finishMaterial);
+                if (!node) return false;
+                Vector3 foot = new Vector3((i - 1) * step, 0, 0);
+                node.localPosition = foot;
+                Vector3 orb = foot + Vector3.up * (i == 0 ? Logistics.BeamNetwork.HopperHeight : Logistics.BeamNetwork.OrbHeight);
+                if (i > 0)
+                {
+                    var beam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    beam.hideFlags = HideFlags.HideAndDontSave;
+                    Object.DestroyImmediate(beam.GetComponent<Collider>());
+                    beam.transform.SetParent(root, false);
+                    beam.transform.localPosition = (from + orb) / 2;
+                    beam.transform.localRotation = Quaternion.FromToRotation(Vector3.up, orb - from);
+                    beam.transform.localScale = new Vector3(.16f, Vector3.Distance(from, orb) / 2, .16f);
+                    beam.GetComponent<Renderer>().sharedMaterial = ModelLibrary.Glow;
+                }
+                from = orb;
+            }
+            return true;
+        }
 
         private static Material finishMaterial;
 

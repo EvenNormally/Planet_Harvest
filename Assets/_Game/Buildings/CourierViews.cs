@@ -49,13 +49,43 @@ namespace PlanetHarvest.Buildings
                 var courier = couriers[i];
                 var local = CourierRules.Position(courier, padOf);
                 if (!local.HasValue) continue;
-                if (count == shown.Count) shown.Add(Create(count));
-                var item = shown[count++];
-                if (!item.Root.gameObject.activeSelf) { item.Root.gameObject.SetActive(true); item.Placed = false; item.Rig?.Reset(); }
-                Vector3 up = local.Value.sqrMagnitude > 1e-6f ? local.Value.normalized : Vector3.up;
-                // Hover above the pad while docked; lift the pod a little while loading and unloading.
                 bool docked = courier.Phase == CourierPhase.Loading || courier.Phase == CourierPhase.Unloading;
-                Vector3 position = local.Value + up * (docked ? 1.2f + .4f * Mathf.Sin(courier.Progress * Mathf.PI) : 1.2f);
+                Place(count++, local.Value, docked, courier.Progress, courier.Cargo, planet, seconds);
+            }
+            Hide(count);
+        }
+
+        /// <summary>Collection drones (#306) in the same pool kind (a pool of their own).</summary>
+        public void Show(IReadOnlyList<Collector> collectors, Func<int, Vector3?> padOf, Transform planet, float seconds)
+        {
+            int count = 0;
+            for (int i = 0; i < collectors.Count; i++)
+            {
+                var c = collectors[i];
+                var local = CollectorRules.Position(c, padOf);
+                if (!local.HasValue) continue;
+                bool docked = c.Phase == CollectorPhase.Loading || c.Phase == CollectorPhase.Unloading;
+                Place(count++, local.Value, docked, c.Progress, c.Cargo, planet, seconds);
+            }
+            Hide(count);
+        }
+
+        private void Hide(int count)
+        {
+            for (int i = count; i < shown.Count; i++)
+                if (shown[i].Root.gameObject.activeSelf) shown[i].Root.gameObject.SetActive(false);
+            Visible = count;
+        }
+
+        private void Place(int i, Vector3 local, bool docked, float progress, HarvestInventory cargo, Transform planet, float seconds)
+        {
+            {
+                if (i == shown.Count) shown.Add(Create(i));
+                var item = shown[i];
+                if (!item.Root.gameObject.activeSelf) { item.Root.gameObject.SetActive(true); item.Placed = false; item.Rig?.Reset(); }
+                Vector3 up = local.sqrMagnitude > 1e-6f ? local.normalized : Vector3.up;
+                // Hover above the pad while docked; lift the pod a little while loading and unloading.
+                Vector3 position = local + up * (docked ? 1.2f + .4f * Mathf.Sin(progress * Mathf.PI) : 1.2f);
                 Vector3 world = planet.TransformPoint(position);
                 Vector3 worldUp = planet.TransformDirection(up);
                 Vector3 heading = item.Placed ? world - item.Last : Vector3.zero;
@@ -66,8 +96,8 @@ namespace PlanetHarvest.Buildings
                 item.Last = world;
                 item.Placed = true;
                 // Rotors faster in flight, the pod swings with the flight and hides when empty.
-                bool flying = courier.Phase == CourierPhase.Out || courier.Phase == CourierPhase.Back;
-                bool loaded = courier.Cargo.Amount > 0;
+                bool flying = !docked;
+                bool loaded = cargo.Amount > 0;
                 if (item.Rig != null)
                     // On the pad it stands on its legs and works the winch while loading and unloading.
                     item.Rig.Step(seconds, world, worldUp, !docked, loaded, docked, docked);
@@ -81,15 +111,12 @@ namespace PlanetHarvest.Buildings
                 {
                     item.Pod.localRotation = Quaternion.Euler(flying ? 6 * Mathf.Sin(Time.time * 2.3f + i) : 0, 0, 0);
                     item.PodRenderer.GetPropertyBlock(block);
-                    block.SetColor(ColorId, (Color)UI.IconKit.MaterialColor(Dominant(courier.Cargo)));
+                    block.SetColor(ColorId, (Color)UI.IconKit.MaterialColor(Dominant(cargo)));
                     item.PodRenderer.SetPropertyBlock(block);
                 }
                 bool blink = Mathf.Repeat(Time.time * 1.5f + i * .37f, 1) < .15f;
                 if (item.Beacon.gameObject.activeSelf != blink) item.Beacon.gameObject.SetActive(blink);
             }
-            for (int i = count; i < shown.Count; i++)
-                if (shown[i].Root.gameObject.activeSelf) shown[i].Root.gameObject.SetActive(false);
-            Visible = count;
         }
 
         public void Clear()

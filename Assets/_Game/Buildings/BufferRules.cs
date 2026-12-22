@@ -1,18 +1,17 @@
-using System;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
 
 namespace PlanetHarvest.Buildings
 {
     /// <summary>
-    /// Buffer store (plan §4): mixed storage of 400 / 1 600 / 6 400 m³ that takes every material of the freight program,
-    /// partly when it runs full. Material only moves by <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>,
+    /// Plain storage (merger, drone receiver; the stores with rules: <see cref="StorageRules"/>): takes every material of the
+    /// freight program, partly when it runs full. Material only moves by <see cref="HarvestInventory.TransferTo(HarvestInventory, MaterialId, long)"/>,
     /// so every cubic metre stays booked once. Pure functions over the building's <see cref="Building.Content"/>; the
-    /// beam endpoint and the robot taker wrap them (<see cref="BuildingEndpoint"/>, <see cref="BufferTakers"/>).
+    /// beam endpoint and source wrap them (<see cref="BuildingEndpoint"/>, <see cref="BufferSource"/>).
     /// </summary>
     public static class BufferRules
     {
-        /// <summary>Robots unload into a buffer within this distance of their stand (or their own range, if larger).</summary>
+        /// <summary>A linked chain hopper draws from the store within this distance of its outlet (m).</summary>
         public const float IntakeRadius = 12;
 
         /// <summary>Capacity of a level in cm³.</summary>
@@ -22,9 +21,6 @@ namespace PlanetHarvest.Buildings
         public static bool Takes(FreightProgram program, MaterialId material) =>
             program != null && HarvestInventory.IsResource(material) && program.Contains(material);
 
-        /// <summary>Whether a robot at <paramref name="distance"/> (stand → buffer) with its unload range reaches the buffer.</summary>
-        public static bool InReach(float distance, float robotRange) => distance <= Math.Max(robotRange, IntakeRadius);
-
         /// <summary>Beam intake: takes up to <paramref name="volume"/> of one material (partly when full). Returns the moved volume.</summary>
         public static long Accept(HarvestInventory content, FreightProgram program, HarvestInventory source, MaterialId material,
             long volume)
@@ -33,7 +29,7 @@ namespace PlanetHarvest.Buildings
             return source.TransferTo(content, material, volume);
         }
 
-        /// <summary>Robot unloading: takes what fits of every program material of <paramref name="source"/>. Returns the moved volume.</summary>
+        /// <summary>Backpack unloading: takes what fits of every program material of <paramref name="source"/>. Returns the moved volume.</summary>
         public static long Feed(HarvestInventory content, FreightProgram program, HarvestInventory source, long limit = long.MaxValue)
         {
             if (content == null || source == null || source.Amount == 0) return 0;

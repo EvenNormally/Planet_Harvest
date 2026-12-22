@@ -102,6 +102,8 @@ namespace PlanetHarvest.Planets.Placement
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             foreach (var animator in t.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
+            // The aim looks through every ghost.
+            foreach (var collider in t.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
         }
 
         public void Hide()
@@ -193,11 +195,15 @@ namespace PlanetHarvest.Planets.Placement
 
         public void BeginFeeds() => feedCount = 0;
 
-        public void Feed(Vector3 from, Vector3 to)
+        private static readonly AnimationCurve even = AnimationCurve.Constant(0, 1, 1), pointed = AnimationCurve.Linear(0, 2.6f, 1, .5f);
+
+        /// <summary>One line; <paramref name="directed"/> lets it taper towards where the material goes.</summary>
+        public void Feed(Vector3 from, Vector3 to, bool directed = false)
         {
             if (feedCount == feeds.Count) feeds.Add(Line("Zuleitung", false));
             var line = feeds[feedCount++];
             line.enabled = true;
+            line.widthCurve = directed ? pointed : even;
             line.positionCount = 2;
             line.SetPosition(0, from);
             line.SetPosition(1, to);

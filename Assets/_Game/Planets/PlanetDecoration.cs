@@ -725,8 +725,11 @@ namespace PlanetHarvest.Planets
             UpdateSectors();
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker UpdateMarker = new Unity.Profiling.ProfilerMarker("PH.Decoration");
+
         private void Update()
         {
+            using var _ = UpdateMarker.Auto();
             if (pendingCover.Count > 0) ApplyCover();
             UpdateSectors();
             // Floating islands bob gently; three transforms, no allocation.

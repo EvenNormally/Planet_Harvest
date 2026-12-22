@@ -17,7 +17,7 @@ namespace PlanetHarvest.Logistics
         [SerializeField, Range(1, 8)] private int slotsPerSegment = 4;
         [SerializeField, Range(.1f, 2)] private float stepSeconds = .5f;
         [SerializeField, Range(1, 24), Tooltip("Mk I")] private int hopperCubicMetres = 6;
-        [SerializeField, Range(2, 64)] private int maximumMasts = 64;
+        [SerializeField, Range(2, 1024)] private int maximumMasts = 1024;
         [SerializeField, Range(4, 16), Tooltip("Reichweite vom letzten Mast zum Port am Elevator")] private float portRange = 10;
 
         public int HopperPrice => hopperPrice;

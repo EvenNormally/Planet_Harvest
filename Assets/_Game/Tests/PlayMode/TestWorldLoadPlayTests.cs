@@ -38,6 +38,8 @@ namespace PlanetHarvest.Tests
         public IEnumerator TwlEveryLoadRunsAndKeepsTheBalance()
         {
             using var game = new GameDriver();
+            // A measurement never runs capped by the frame-rate setting.
+            FramePacing.MeasureUnlimited = true;
             yield return TestWorldDriver.Load(game);
             var director = TestWorldDriver.Director;
             var station = TestWorldDriver.Station("111");
@@ -45,7 +47,7 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(5);
             director.Meter.Restart();
             yield return new WaitForSeconds(10);
-            TestContext.WriteLine("Grundlast: " + director.Meter.Describe());
+            TestContext.WriteLine("Grundlast: " + director.Meter.Describe() + "\n  " + director.Meter.Spikes.Describe());
             foreach (var scenario in new[] { "robots", "chains", "vehicles", "terrain", "all" })
             {
                 TestWorldDriver.Run(station, scenario);
@@ -53,7 +55,7 @@ namespace PlanetHarvest.Tests
                 // The start itself (placing, meshing the field) is not part of the running load.
                 director.Meter.Restart();
                 yield return new WaitForSeconds(12);
-                string measured = director.Meter.Describe();
+                string measured = director.Meter.Describe() + "\n  " + director.Meter.Spikes.Describe();
                 director.Measure(station);
                 TestContext.WriteLine(scenario + ": " + measured + "\n" + TestWorldDriver.Describe(station));
                 if (station.Notes.Count > 0) wrong.Add(scenario + ": " + string.Join(", ", station.Notes));

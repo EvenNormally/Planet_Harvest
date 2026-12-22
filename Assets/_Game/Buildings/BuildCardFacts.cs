@@ -141,7 +141,7 @@ namespace PlanetHarvest.Buildings
             LabelRadius = "fact.radius", LabelFinds = "fact.finds", LabelLimit = "fact.limit",
             LabelRobotLimit = "fact.robotLimit", LabelSweeperLimit = "fact.sweeperLimit", LabelTank = "fact.tank",
             LabelLoad = "fact.load", LabelCoupling = "fact.coupling", LabelOutlets = "fact.outlets", LabelInputs = "fact.inputs", LabelDrones = "fact.drones", LabelSpeed = "fact.speed", LabelHeight = "fact.height",
-            LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight";
+            LabelRise = "fact.rise", LabelHoverHeight = "fact.hoverHeight", LabelTransfer = "fact.transfer";
 
         /// <summary>Upgrade line of the beam licence (<see cref="BuildingCatalog.UpgradeLines"/>).</summary>
         public const string BeamLine = "beam";
@@ -228,6 +228,7 @@ namespace PlanetHarvest.Buildings
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
                     Put(into, ref n, FactKind.Capacity, BeamHopper(c, tier), 0, UnitCubicMetre, LabelHopper);
                     break;
+                case "route":
                 case "mast":
                     Put(into, ref n, FactKind.Range, BeamRange(c, tier), 0, UnitMetre, LabelRange);
                     Put(into, ref n, FactKind.Rate, BeamRate(c, tier), 0, UnitRate, LabelRate);
@@ -260,6 +261,17 @@ namespace PlanetHarvest.Buildings
                 case "survey":
                     Put(into, ref n, FactKind.Radius, SurveyRadius(0), 0, UnitMetre, LabelRadius);
                     Put(into, ref n, FactKind.Count, SurveyMarks(0), 0, UnitCount, LabelFinds);
+                    PutSize(into, ref n, entry);
+                    break;
+                case "silo":
+                case "greatstore":
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    PutSize(into, ref n, entry);
+                    Put(into, ref n, FactKind.Count, StorageRules.Inputs(entry.Kind, 0), 0, UnitCount, LabelInputs);
+                    break;
+                case "dock":
+                    Put(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(0)), 0, UnitCubicMetre, LabelCapacity);
+                    Put(into, ref n, FactKind.Rate, DockRules.Rate(0) * 60, 0, UnitRate, LabelTransfer);
                     PutSize(into, ref n, entry);
                     break;
                 case "buffer":
@@ -301,6 +313,11 @@ namespace PlanetHarvest.Buildings
                     Put(into, ref n, FactKind.Count, CourierRules.DronesOf(0), 0, UnitCount, LabelDrones);
                     Put(into, ref n, FactKind.Capacity, CourierRules.LoadOf(0), 0, UnitCubicMetre, LabelLoad);
                     Put(into, ref n, FactKind.Speed, CourierRules.Speed, 0, UnitSpeed, LabelSpeed);
+                    break;
+                case "collector":
+                    Put(into, ref n, FactKind.Count, CollectorRules.DronesOf(0), 0, UnitCount, LabelDrones);
+                    Put(into, ref n, FactKind.Capacity, CollectorRules.LoadOf(0), 0, UnitCubicMetre, LabelLoad);
+                    Put(into, ref n, FactKind.Radius, CollectorRules.RadiusOf(0), 0, UnitMetre, LabelRadius);
                     break;
                 case "dronereceiver":
                     PutSize(into, ref n, entry);
@@ -367,8 +384,18 @@ namespace PlanetHarvest.Buildings
             switch (entry.Kind)
             {
                 case BuildingKind.Buffer:
-                    Change(into, ref n, FactKind.Capacity, CubicMetres(BufferRules.Capacity(level)), CubicMetres(BufferRules.Capacity(next)),
+                case BuildingKind.Silo:
+                case BuildingKind.GreatStore:
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
                         UnitCubicMetre, LabelCapacity);
+                    Change(into, ref n, FactKind.Count, StorageRules.Inputs(entry.Kind, level), StorageRules.Inputs(entry.Kind, next), UnitCount, LabelInputs);
+                    Change(into, ref n, FactKind.Count, StorageRules.Outputs(entry.Kind, level), StorageRules.Outputs(entry.Kind, next), UnitCount, LabelOutlets);
+                    break;
+                case BuildingKind.CargoDock:
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
+                        UnitCubicMetre, LabelCapacity);
+                    Change(into, ref n, FactKind.Rate, DockRules.Rate(level) * 60, DockRules.Rate(next) * 60, UnitRate, LabelTransfer);
+                    Change(into, ref n, FactKind.Count, DockRules.Ports(level), DockRules.Ports(next), UnitCount, LabelOutlets);
                     break;
                 case BuildingKind.Survey:
                     Change(into, ref n, FactKind.Radius, SurveyRadius(level), SurveyRadius(next), UnitMetre, LabelRadius);
@@ -393,6 +420,13 @@ namespace PlanetHarvest.Buildings
                 case BuildingKind.DroneSender:
                     Change(into, ref n, FactKind.Count, CourierRules.DronesOf(level), CourierRules.DronesOf(next), UnitCount, LabelDrones);
                     Change(into, ref n, FactKind.Capacity, CourierRules.LoadOf(level), CourierRules.LoadOf(next), UnitCubicMetre, LabelLoad);
+                    break;
+                case BuildingKind.CollectorStation:
+                    Change(into, ref n, FactKind.Count, CollectorRules.DronesOf(level), CollectorRules.DronesOf(next), UnitCount, LabelDrones);
+                    Change(into, ref n, FactKind.Capacity, CollectorRules.LoadOf(level), CollectorRules.LoadOf(next), UnitCubicMetre, LabelLoad);
+                    Change(into, ref n, FactKind.Radius, CollectorRules.RadiusOf(level), CollectorRules.RadiusOf(next), UnitMetre, LabelRadius);
+                    Change(into, ref n, FactKind.Capacity, CubicMetres(entry.StorageVolume(level)), CubicMetres(entry.StorageVolume(next)),
+                        UnitCubicMetre, LabelCapacity);
                     break;
                 case BuildingKind.Merger:
                 case BuildingKind.BallTank:
