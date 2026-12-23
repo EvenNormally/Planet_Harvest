@@ -1,30 +1,21 @@
-"""10 Nanit-Schwarm (AlienTool_NaniteHive) after Werkzeuge/bilder_neu/10_Nanit-Schwarm_*.png.
+"""10 Nanit-Schwarm (AlienTool_NaniteHive) v4: a living beehive that floats in front of the hand.
 
-Alien tool: an orb of dark hexagonal cells with glowing cyan seams (the swarm core) closed towards the back by five
-overlapping, deep violet shell segments like a calyx (rolled front lip, engraved ridges, thin gold rims, a big gold
-crescent horn on the top one, small horns on the two lower ones), a round gold crown with six blunt fingers around
-the cyan front crystal, a gold collar and fork behind the orb. Neck and grip are ONE inverted J (pistol arc): a
-swollen violet body with gold edge rails, three almond cyan charge windows per side, a dorsal gold plate (coil window,
-fin) that runs on as the back strap, a gold hub with three medallions in the bend, a strongly curved grip with thick
-violet bulges on its front, cyan lozenges on the strap and a forward-tilted gold butt ring with a glowing base.
-A thin cyan orbit with four faceted nanites circles the core; two tighter orbits carry two small nanites each.
+Alien-Tech after the Art Bible (organic, crystalline, nothing bolted, one accent: lime = AlienToolFx.Accent). Five thick
+mother-of-pearl shells, coiled like an old straw skep, hover around a dark honeycomb whose cells glow with resting
+nanites; some cells are capped with a pearl lid. The mouth of the hive points along +Z, a faceted queen crystal floats
+in front of it inside a lens ring. Behind the hive three glowing charge lenses hang between floating pearl vertebrae
+(nothing connects them), then comes a carapace over the bend and a dark, soft grip with a hovering back shell. Nanites
+with comet tails circle the hive.
 
-Unity space, metres, +Z = working direction, pivot = centre of the grip. Dimensions are read off the side view
-(1 px = 0.0006 m, origin at px (722, 505)) and the two oblique views.
-
-Moving parts:
-  Segment_Oben, _LinksOben, _LinksUnten,         shell segments, pivot on their rear hinge, swing outwards about the
+Unity space, metres, +Z = working direction, pivot = centre of the grip. Moving parts, pivots, axes and channels are
+those of v3 (the game reads them from ToolRigs.cs):
+  Segment_Oben, _LinksOben, _LinksUnten,         hive shells, pivot on their rear hinge, swing outwards about the
   _RechtsUnten, _RechtsOben                      azimuth tangent (release), breathe slightly while held
-  Bahn_Gross                                     big orbit ring + 4 nanites, spins about its tilted normal
-  Bahn_Klein_1 / Bahn_Klein_2                    tight orbits (2 small nanites each), spin; leave with the swarm and
+  Bahn_Gross                                     big orbit: 4 nanites with tails, spins about its tilted normal
+  Bahn_Klein_1 / Bahn_Klein_2                    tight orbits (2 small nanites each); leave with the swarm and
                                                  come back from the core while the tool recharges
   Schwarm                                        the released swarm cloud (hidden inside the core at rest)
-  Kern_Glow, Kristall_Front, Lade_1..3           glow-only parts (core seams, front crystal, charge windows)
-Everything else is the static Gehaeuse.
-
-NOTE on rotation signs: the kit's key_angle(axis, +deg) shows in Blender (and therefore in the imported FBX take) the
-mirror of Unity's Quaternion.AngleAxis(+deg, axis) that Player/ToolRig.cs uses (checked numerically: +90 about up
-turns +Z to -X in Blender, to +X in Unity). animate() therefore keys -deg, so preview take and game rig match.
+  Kern_Glow, Kristall_Front, Lade_1..3           glow-only parts (cell floors, queen crystal, charge lenses)
 """
 import math
 import random
@@ -38,56 +29,42 @@ NAME = "AlienTool_NaniteHive"
 CATEGORY = "AlienTech"
 GAME_MODEL = "AlienNaniteHive"
 
-K.PALETTE["nanit_violett"] = ((0.33, 0.12, 0.58), K.PAINTED)        # shell segments
-K.PALETTE["nanit_violett_hell"] = ((0.50, 0.29, 0.78), K.PAINTED)   # engraved ridges on the segments
-K.PALETTE["nanit_zelle"] = ((0.17, 0.13, 0.33), K.PAINTED)          # hexagonal core cells
-K.PALETTE["nanit_griff"] = ((0.25, 0.20, 0.42), K.JOINT)            # grip and barrel body
-K.PALETTE["nanit_gold"] = ((0.85, 0.75, 0.58), K.METAL)             # champagne gold frame
-K.PALETTE["nanit_gold_dunkel"] = ((0.62, 0.53, 0.40), K.METAL)
-K.PALETTE["nanit_dunkel"] = ((0.09, 0.10, 0.15), K.JOINT)           # medallion inlays
-K.PALETTE["glow_tuerkis"] = ((0.32, 0.96, 0.90), K.CRYSTAL)         # nanites and crystals
+ALIEN = getattr(K, "ALIEN", 10)
+K.PALETTE["nanit_schale"] = ((0.92, 0.88, 0.86), ALIEN)          # hive shells, vertebrae
+K.PALETTE["nanit_innen"] = ((0.40, 0.32, 0.60), ALIEN)           # inside of the shells
+K.PALETTE["nanit_wabe"] = ((0.20, 0.16, 0.33), ALIEN)            # honeycomb web
+K.PALETTE["nanit_griff"] = ((0.13, 0.11, 0.21), K.JOINT)         # grip
+K.PALETTE["glow_lime"] = ((0.80, 1.00, 0.30), K.CRYSTAL)
+K.PALETTE["glow_lime_tief"] = ((0.56, 0.82, 0.12), K.CRYSTAL)    # floors of the cells: large areas glow calmer
 
-# The reference views look more from the side (1) and more from straight behind (3) than the 05 set.
-VIEWS = (("1_vorne-schraeg", 120.0, 25.0), ("2_seite", 90.0, 2.0), ("3_hinten-oben", 12.0, 44.0))
+VIEWS = (("1_vorne-schraeg", 130.0, 20.0), ("2_seite", 90.0, 2.0), ("3_hinten-oben", 20.0, 30.0))
 
-def px(x, y):
-    """Pixel of the side view (10_Nanit-Schwarm_2_seite.png, front to the left) -> Unity point (0, y, z):
-    0.0006 m per pixel, shifted so that the middle of the grip sits at the origin."""
-    return Vector((0.0, (505 - y) * 0.0006 + 0.012, (722 - x) * 0.0006 + 0.016))
-
-
-C = px(382, 300)                  # centre of the swarm core
-S = 1.2                           # scale of the cradle lathes (drawn at a 0.06 m core)
-S_CAGE = 0.95                     # scale of the front cage and crystal (drawn at a 0.06 m core)
-EZ = 1.08                         # the orb is slightly longer than wide
-R_CELL = 0.0726                   # top of the hexagonal cells
-R_SEAM = 0.0702                   # glowing sphere under the cells (seams)
-R_IN = 0.0775                     # inside of the shell segments
-TH_SIDE, TH_BACK = 14.0, 165.0    # front edge recedes at the sides; hinge line near the rear pole (polar, deg)
-# name, azimuth (deg, from +X towards +Y), half width (deg), front edge (polar deg), horn size, radial lift: five
-# plates that close the orb towards the back like a calyx and overlap a little (the lift decides which plate lies on
-# top); the top one reaches forward to the cage, the upper flank plates stay short so the cell band shows on both
-# flanks, the lower ones form the big cheeks of the side view
-SEGMENTS = (("Segment_Oben", 90.0, 39.0, 32.0, 1.0, 0.004), ("Segment_LinksOben", 162.0, 39.0, 76.0, 0.0, 0.0),
-            ("Segment_LinksUnten", 234.0, 39.0, 50.0, 0.6, 0.002), ("Segment_RechtsUnten", 306.0, 39.0, 50.0, 0.6, 0.0),
-            ("Segment_RechtsOben", 18.0, 39.0, 76.0, 0.0, 0.002))
-
-ORBIT_N = Vector((-0.45, 0.73, 0.51)).normalized()   # the big orbit, read off the three reference views
+# ---- contract (v3)
+OLD_SIZE = (0.231, 0.343, 0.404)
+SLOTS_MAX = 4
+BUDGET = (25000, 8000, 2000)
+C = Vector((0.0, 0.135, 0.220))          # centre of the hive
+EZ = 1.08                                # the hive is slightly longer than wide
+TH_BACK = 165.0                          # polar angle of the hinge line near the rear pole
+# name, azimuth (deg, from +X towards +Y), front edge (polar deg)
+SEGMENTS = (("Segment_Oben", 90.0, 34.0), ("Segment_LinksOben", 162.0, 47.0), ("Segment_LinksUnten", 234.0, 55.0),
+            ("Segment_RechtsUnten", 306.0, 55.0), ("Segment_RechtsOben", 18.0, 47.0))
+ORBIT_N = Vector((-0.45, 0.73, 0.51)).normalized()
 ORBIT_R = 0.128
 SMALL_ORBITS = (("Bahn_Klein_1", Vector((0.60, 0.55, 0.58)).normalized(), 0.108),
                 ("Bahn_Klein_2", Vector((-0.60, 0.55, 0.58)).normalized(), 0.114))
+LADE = ((0.0, 0.11097, 0.09299), (0.0, 0.11456, 0.05758), (0.0, 0.11264, 0.03096))
+CRYSTAL = C + Vector((0.0, 0.0, 0.0912))
+SHOTS = (("bewegung_auf", dict(yaw=125, pitch=18, frame=195)), ("bewegung_schwarm", dict(yaw=120, pitch=15, frame=200)))
+PIVOTS = {"Kern_Glow": tuple(C), "Kristall_Front": tuple(CRYSTAL), "Bahn_Gross": tuple(C), "Bahn_Klein_1": tuple(C),
+          "Bahn_Klein_2": tuple(C), "Schwarm": tuple(C), "Lade_1": LADE[0], "Lade_2": LADE[1], "Lade_3": LADE[2],
+          "Segment_Oben": (0.0, 0.15739, 0.12976), "Segment_LinksOben": (-0.02031, 0.1416, 0.13394),
+          "Segment_LinksUnten": (-0.01285, 0.11731, 0.13185), "Segment_RechtsUnten": (0.01255, 0.11773, 0.13394),
+          "Segment_RechtsOben": (0.0208, 0.14176, 0.13185)}
 
-# Neck and grip are one continuous inverted J (pistol arc): from the back of the orb up and back, round the bend
-# with the medallions and down into the curved grip with the butt slightly forward. Centre line from the side view;
-# (half width, half height) per control point. +sy of the sweep frame is the inside of the J (under the neck, front
-# of the grip), -sy the outside (top of the neck, back of the grip).
-NECK = [px(505, 372), px(585, 342), px(660, 334), px(712, 342), px(743, 370), px(758, 415), px(770, 480),
-        px(782, 548), px(779, 602), px(762, 640)]
-NECK_SIZE = [(0.027, 0.037), (0.025, 0.034), (0.024, 0.033), (0.026, 0.034), (0.030, 0.036), (0.028, 0.039),
-             (0.028, 0.037), (0.029, 0.035), (0.027, 0.031), (0.025, 0.028)]
-N_NECK = 81
-U_BEND = 4 / 9                    # curve parameter of the bend (control point 4)
-WINDOWS = (0.12, 0.21, 0.30)      # curve parameters of the three almond charge windows
+R_WEB = 0.0680                           # top of the honeycomb web
+R_FLOOR = 0.0600                         # glowing floors of the cells
+R_SHELL = 0.0835                         # middle of the hive shells
 
 # ---- timing (s) and motion; the game uses the same values through RIG below
 SHOT_RISE, SHOT_FALL = 0.25, 1.2
@@ -98,10 +75,9 @@ SWARM_REACH = 0.32                # how far the cloud flies (m, model space) at 
 # One successful swarm start = one Strike (shot). The cooldown (60 s) drives charge; a held button during the
 # cooldown starts nothing and sends no event, so nothing moves beyond the idle motion and the recharge.
 PROFILE = {"spin_up": 0.2, "spin_down": 0.5, "hold": 0.3, "shot_rise": SHOT_RISE, "shot_fall": SHOT_FALL}
-# longest dimension 0.404 m x 0.96 = 0.39 m, as large in the hand as the old hive
 HAND = {"scale": 0.96}
 # charge: 0 right after a release, 1 when ready again (idle = empty value, work = full value)
-# Shell segments open over the release and close slowly; while held they breathe out of step (2 to 6 full periods
+# Shells open over the release and close slowly; while held they breathe out of step (2 to 6 full periods
 # in the 8 s idle loop). Their hinge axes are filled in below from SEGMENTS.
 RIG = [
     {"part": seg[0], "kind": "swing", "by": "shot", "axis": None, "idle": 0.0, "work": OPEN_ANGLE,
@@ -118,11 +94,11 @@ RIG = [
      "work": 600.0},
     {"part": "Bahn_Klein_2", "kind": "scale", "by": "charge", "axis": [1, 1, 1], "idle": 0.0, "work": 1.0},
     # the swarm cloud: shoots forward out of the core, swirls; scale = lerp(-1.5, 1.6, w) (clamped at 0 in the
-    # game), so it only shows beyond the cage (w > 0.48) and dissolves out there instead of flying back
+    # game), so it only shows beyond the hive (w > 0.48) and dissolves out there instead of flying back
     {"part": "Schwarm", "kind": "spin", "by": "shot", "axis": [0, 0, 1], "idle": 0.0, "work": 300.0},
     {"part": "Schwarm", "kind": "slide", "by": "shot", "axis": [0, 0, 1], "idle": 0.0, "work": SWARM_REACH},
     {"part": "Schwarm", "kind": "scale", "by": "shot", "axis": [1, 1, 1], "idle": -1.5, "work": 1.6},
-    # glow: core seams and charge windows fill up again over the cooldown, the front crystal flashes on release
+    # glow: cells and charge lenses fill up again over the cooldown, the queen crystal flashes on release
     {"part": "Kern_Glow", "kind": "glow", "by": "charge", "idle": 0.5, "work": 2.4, "pulse_idle": 0.0,
      "pulse_work": 0.35, "hz_idle": 0.5, "hz_work": 0.5},
     {"part": "Kristall_Front", "kind": "glow", "by": "shot", "idle": 2.2, "work": 4.5},
@@ -130,8 +106,6 @@ RIG = [
     {"part": "Lade_2", "kind": "glow", "by": "charge", "idle": 0.5, "work": 2.6},
     {"part": "Lade_3", "kind": "glow", "by": "charge", "idle": 0.0, "work": 2.6},
 ]
-
-SWAP_UVW = Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1)))  # (u, v, w) -> (x=w, y=v, z=u)
 
 
 def hinge_axis(phi):
@@ -146,19 +120,9 @@ for _ch in RIG:
         _ch["axis"] = [round(v, 5) for v in hinge_axis(_phi)]
 
 
-# ------------------------------------------------------------------ small geometry helpers (Unity space)
-def orb(rho, theta, phi):
-    """Point on the (slightly elongated) orb around C: polar angle theta from +Z, azimuth phi from +X to +Y (deg)."""
-    t, p = math.radians(theta), math.radians(phi)
-    return C + Vector((rho * math.sin(t) * math.cos(p), rho * math.sin(t) * math.sin(p), rho * math.cos(t) * EZ))
-
-
-def orb_dir(d, rho):
-    return C + Vector((d.x * rho, d.y * rho, d.z * rho * EZ))
-
-
+# ------------------------------------------------------------------ geometry helpers (also used by t11)
 def spline(ctrl, n):
-    """Catmull-Rom curve through the control points, n segments."""
+    """Catmull-Rom curve through control points of any dimension, n segments."""
     P = [Vector(c) for c in ctrl]
     P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
     segs = len(ctrl) - 1
@@ -173,452 +137,485 @@ def spline(ctrl, n):
     return out
 
 
-def frames_along(points):
-    """Parallel transport frames (point, tangent, normal, binormal), same convention as K.geo_sweep."""
-    pts = [Vector(p) for p in points]
-    t0 = (pts[1] - pts[0]).normalized()
-    ref = Vector((0, 1, 0)) if abs(t0.y) < 0.9 else Vector((1, 0, 0))
-    normal = t0.cross(ref).normalized()
-    out = []
-    for i, p in enumerate(pts):
-        if i == 0:
-            t = t0
-        elif i == len(pts) - 1:
-            t = (pts[i] - pts[i - 1]).normalized()
-        else:
-            t = ((p - pts[i - 1]).normalized() + (pts[i + 1] - p).normalized()).normalized()
-        normal = (normal - t * normal.dot(t)).normalized()
-        out.append((p, t, normal, t.cross(normal)))
-    return out
-
-
-def geo_sweep_var(points, sections, caps=True):
-    """Sweep with one 2D section per path point (all sections with the same vertex count)."""
-    verts, faces, rings = [], [], []
-    for (p, t, nm, bn), sec in zip(frames_along(points), sections):
-        ring = []
-        for sx, sy in sec:
-            verts.append(tuple(p + nm * sx + bn * sy))
-            ring.append(len(verts) - 1)
-        rings.append(ring)
-    n = len(sections[0])
-    for a, b in zip(rings, rings[1:]):
-        faces += [(a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]) for k in range(n)]
-    if caps:
-        faces.append(tuple(reversed(rings[0])))
-        faces.append(tuple(rings[-1]))
-    return verts, faces
-
-
-def tube(part, points, radii, color, sides=8, bevel=0.0):
-    """Round sweep with a radius per point (tapered rails, prongs, horns)."""
-    part.add(geo_sweep_var(points, [K.circle(r, sides) for r in radii]), None, color, bevel)
-
-
-def ellipse(a, b, n=16):
-    return [(a * math.cos(2 * math.pi * k / n), b * math.sin(2 * math.pi * k / n)) for k in range(n)]
-
-
-def geo_ico():
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
-    v = [tuple(x.co) for x in bm.verts]
-    f = [tuple(x.index for x in face.verts) for face in bm.faces]
-    bm.free()
-    return v, f
-
-
-ICO = None
-
-
-def gem(part, center, radius, color="glow_tuerkis", rot=(0, 0, 0), stretch=(1.0, 1.0, 1.0)):
-    """Faceted nanite (icosahedron, flat facets)."""
-    global ICO
-    if ICO is None:
-        ICO = geo_ico()
-    part.add(ICO, K.trs(center, rot, tuple(radius * s for s in stretch)), color)
-
-
-def geo_bipyramid(n, r, front, back, band=0.0):
-    """Crystal: n-sided ring (optional straight band) with a tip at +z (front) and -z (back)."""
-    verts = []
-    zs = (-band / 2, band / 2) if band > 0 else (0.0,)
-    for z in zs:
-        verts += [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)]
-    tip_f, tip_b = len(verts), len(verts) + 1
-    verts += [(0, 0, front), (0, 0, -back)]
-    top = (len(zs) - 1) * n
-    faces = [(top + k, top + (k + 1) % n, tip_f) for k in range(n)]
-    faces += [((k + 1) % n, k, tip_b) for k in range(n)]
-    if band > 0:
-        faces += [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
-    return verts, faces
-
-
-def lozenge(part, matrix, length, height, thick, color="glow_cyan"):
-    """Flat diamond inlay: long along local z, high along local y, thin along local x."""
-    part.add(geo_bipyramid(4, 1.0, 1.0, 1.0), matrix @ Matrix.Diagonal((thick, height, length, 1.0)), color)
-
-
 def frame_from(origin, x, y, z):
-    m = Matrix((x.normalized(), y.normalized(), z.normalized())).transposed().to_4x4()
+    m = Matrix((Vector(x).normalized(), Vector(y).normalized(), Vector(z).normalized())).transposed().to_4x4()
     m.translation = Vector(origin)
     return m
 
 
-# ------------------------------------------------------------------ swarm core
-def core_cells(body):
-    """Goldberg tiling (dual of an icosphere, 12 pentagons + 150 hexagons): raised dark cells with a chamfered top;
-    the glowing sphere below (Kern_Glow) shows in the seams."""
+def rim_samples(n, rim, steps):
+    """(position 0..1, share of the full thickness) with extra samples where the edge rounds off over `rim`."""
+    out = [(rim * (1 - math.cos(a)), math.sin(a)) for a in (math.pi / 2 * i / steps for i in range(steps))]
+    inner = [(rim + (1 - 2 * rim) * i / n, 1.0) for i in range(n + 1)]
+    return out + inner + [(1 - s, f) for s, f in reversed(out)]
+
+
+def pillow(part, surf, thick, nu, nv, color, rim=(0.1, 0.1), steps=3, relief=None, inside=None, keep=False):
+    """Thick floating shell with a fully rounded rim. surf(u, v) -> (point, outward normal), u, v in 0..1; thick = whole
+    thickness (number or function of u, v), relief(u, v) = extra height of the outside, inside = colour of the inner face."""
+    us, vs = rim_samples(nu, rim[0], steps), rim_samples(nv, rim[1], steps)
+    nI, nJ = len(us), len(vs)
+    verts, outer, inner = [], {}, {}
+    for i, (u, fu) in enumerate(us):
+        for j, (v, fv) in enumerate(vs):
+            p, n = surf(u, v)
+            p, n = Vector(p), Vector(n).normalized()
+            f = fu * fv
+            t = (thick(u, v) if callable(thick) else thick) * 0.5 * f
+            up = t + (relief(u, v) * f if relief else 0.0)
+            outer[i, j] = len(verts)
+            verts.append(tuple(p + n * up))
+            if f <= 1e-6:
+                inner[i, j] = outer[i, j]
+            else:
+                inner[i, j] = len(verts)
+                verts.append(tuple(p - n * t))
+    front = [(outer[i, j], outer[i + 1, j], outer[i + 1, j + 1], outer[i, j + 1]) for i in range(nI - 1) for j in range(nJ - 1)]
+    back = [(inner[i, j], inner[i, j + 1], inner[i + 1, j + 1], inner[i + 1, j]) for i in range(nI - 1) for j in range(nJ - 1)]
+    before = len(part.bm.faces)
+    add(part, (verts, front + back), None, color, keep)
+    if inside and len(part.bm.faces) == before + len(front) + len(back):
+        slot = part._slot(inside)
+        part.bm.faces.ensure_lookup_table()
+        for k in range(before + len(front), before + len(front) + len(back)):
+            part.bm.faces[k].material_index = slot
+
+
+def add(part, geo, matrix, color, keep=False, bevel=0.0):
+    """Part.add; `keep` holds the shape on every level of detail. Blender guesses the outside of thin, coarse shells wrong
+    now and then, so the signed volume of the new faces decides."""
+    before = len(part.bm.faces)
+    part.add(geo, matrix, color, bevel, keep=keep)
+    part.bm.faces.ensure_lookup_table()
+    new = part.bm.faces[before:]
+    if not new:
+        return
+    mid = sum((f.calc_center_median() for f in new), Vector()) / len(new)
+    if sum((f.calc_center_median() - mid).dot(f.normal) * f.calc_area() for f in new) < 0:
+        bmesh.ops.reverse_faces(part.bm, faces=new)
+
+
+def geo_tube(points, radii, sides, normal=None, flat=1.0):
+    """Tube with a radius per point; radius 0 at an end closes it in a tip, otherwise a flat cap. flat = squash of the
+    section across `normal` (constant reference direction)."""
+    pts = [Vector(p) for p in points]
+    ref = Vector(normal) if normal is not None else None
+    verts, faces, rings = [], [], []
+    last = None
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        if ref is not None:
+            a = (ref - t * ref.dot(t)).normalized()
+        elif last is None:
+            a = t.orthogonal().normalized()
+        else:
+            a = (last - t * last.dot(t)).normalized()
+        last = a
+        b = t.cross(a)
+        r = radii[i]
+        if r <= 1e-6:
+            rings.append([len(verts)])
+            verts.append(tuple(p))
+            continue
+        ring = []
+        for k in range(sides):
+            w = 2 * math.pi * k / sides
+            ring.append(len(verts))
+            verts.append(tuple(p + a * (r * flat * math.cos(w)) + b * (r * math.sin(w))))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        if len(a) == 1:
+            faces += [(a[0], b[(k + 1) % sides], b[k]) for k in range(sides)]
+        elif len(b) == 1:
+            faces += [(a[k], a[(k + 1) % sides], b[0]) for k in range(sides)]
+        else:
+            faces += [(a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]) for k in range(sides)]
+    if len(rings[0]) > 1:
+        faces.append(tuple(reversed(rings[0])))
+    if len(rings[-1]) > 1:
+        faces.append(tuple(rings[-1]))
+    return verts, faces
+
+
+def round_profile(points, r, steps):
+    """Closed (radius, z) outline with every corner rounded by r (lathe with closed=True)."""
+    P = [Vector((p[0], p[1])) for p in points]
+    out = []
+    for i, p in enumerate(P):
+        a, b = P[i - 1], P[(i + 1) % len(P)]
+        da, db = (a - p), (b - p)
+        q = min(r, da.length * 0.48, db.length * 0.48)
+        s, e = p + da.normalized() * q, p + db.normalized() * q
+        for k in range(steps + 1):
+            t = k / steps
+            v = (1 - t) ** 2 * s + 2 * (1 - t) * t * p + t * t * e
+            out.append((v.x, v.y))
+    return out
+
+
+def geo_crystal(radius, front, back, n=6):
+    """Faceted crystal along local Z (flat facets: every face has its own corners)."""
+    ring = [(radius * math.cos(2 * math.pi * k / n), radius * math.sin(2 * math.pi * k / n), 0.0) for k in range(n)]
+    tris = []
+    for k in range(n):
+        a, b = ring[k], ring[(k + 1) % n]
+        tris += [(a, b, (0, 0, front)), (b, a, (0, 0, -back))]
+    verts, faces = [], []
+    for t in tris:
+        faces.append(tuple(range(len(verts), len(verts) + 3)))
+        verts += t
+    return verts, faces
+
+
+def add_facets(part, geo, matrix, bright, deep, keep=True):
+    """Crystal whose facets alternate between two tones of the accent: emissive faces would melt into one blot."""
+    verts, faces = geo
+    mid = K.B(matrix @ Vector())
+    for pick, color in (((0, 3), bright), ((1, 2), deep)):
+        before = len(part.bm.faces)
+        part.add((verts, [f for i, f in enumerate(faces) if i % 4 in pick]), matrix, color, keep=keep)
+        part.bm.faces.ensure_lookup_table()
+        inward = [f for f in part.bm.faces[before:] if (f.calc_center_median() - mid).dot(f.normal) < 0]
+        bmesh.ops.reverse_faces(part.bm, faces=inward)
+        loose = [v for v in part.bm.verts if not v.link_faces]
+        bmesh.ops.delete(part.bm, geom=loose, context='VERTS')
+
+
+def geo_nanite(r):
+    """A nanite: a stretched octahedron, tip along local Z."""
+    v = [(r * 0.62, 0, 0), (0, r * 0.62, 0), (-r * 0.62, 0, 0), (0, -r * 0.62, 0), (0, 0, r * 1.25), (0, 0, -r * 0.8)]
+    f = [(k, (k + 1) % 4, 4) for k in range(4)] + [((k + 1) % 4, k, 5) for k in range(4)]
+    return v, f
+
+
+def shimmer(tool, tints):
+    """Mother-of-pearl in the vertex colours: the shell colours in `tints` {palette name: ((colour, share), ...)} drift
+    into two neighbouring hues along the shape, so the shells shimmer even where the shader adds nothing."""
+    objs = [o for o in tool.root.children_recursive if o.type == 'MESH']
+    base = {name: K.PALETTE[name][0] for name in tints}
+    for o in objs:
+        me = o.data
+        names = [m.name[3:] for m in me.materials]
+        if not any(n in tints for n in names):
+            continue
+        col = me.color_attributes["Col"]
+        data = [0.0] * (len(me.loops) * 4)
+        col.data.foreach_get("color_srgb", data)
+        mw = o.matrix_world
+        rot = mw.to_3x3().normalized()
+        wave = []
+        for v in me.vertices:
+            p = mw @ v.co
+            n = rot @ v.normal
+            wave.append((0.5 + 0.5 * math.sin(3.1 * n.x + 2.3 * n.z - 1.7 * n.y + 17 * p.y + 0.4),
+                         0.5 + 0.5 * math.sin(2.7 * n.y - 2.9 * n.x + 1.9 * n.z - 21 * p.z + 2.1)))
+        for poly in me.polygons:
+            name = names[poly.material_index]
+            if name not in tints:
+                continue
+            (c1, s1), (c2, s2) = tints[name]
+            b = base[name]
+            for li in poly.loop_indices:
+                w1, w2 = wave[me.loops[li].vertex_index]
+                w1, w2 = w1 * s1, w2 * s2
+                for k in range(3):
+                    x = b[k] + (c1[k] - b[k]) * w1
+                    data[li * 4 + k] = x + (c2[k] - x) * w2
+        col.data.foreach_set("color_srgb", data)
+
+
+# ------------------------------------------------------------------ the hive
+def orb(rho, theta, phi):
+    """Point on the (slightly elongated) hive around C: polar angle theta from +Z, azimuth phi from +X to +Y (deg)."""
+    t, p = math.radians(theta), math.radians(phi)
+    return C + Vector((rho * math.sin(t) * math.cos(p), rho * math.sin(t) * math.sin(p), rho * math.cos(t) * EZ))
+
+
+def orb_normal(theta, phi):
+    t, p = math.radians(theta), math.radians(phi)
+    return Vector((math.sin(t) * math.cos(p), math.sin(t) * math.sin(p), math.cos(t) / EZ)).normalized()
+
+
+def orb_dir(d, rho):
+    return C + Vector((d.x * rho, d.y * rho, d.z * rho * EZ))
+
+
+def shell(t, part, phi, front):
+    """One hive shell: five coils like a straw skep, an ogive front lip, dark violet inside."""
+    coils = 4
+    half = 31.0
+
+    def surf(u, v):
+        s = 2 * v - 1
+        th0 = front + 15.0 * abs(s) ** 1.7                      # the lip reaches forward in the middle
+        th = th0 + (TH_BACK - 4.0 - th0) * u
+        wide = half * (1.0 - 0.10 * (1 - u) ** 2 - 0.10 * u ** 6)
+        return orb(R_SHELL + 0.002 * math.sin(math.pi * u), th, phi + wide * s), orb_normal(th, phi + wide * s)
+
+    def relief(u, v):
+        # the valleys between the coils fall on rows of the grid (rim_samples), so the creases stay clean
+        w = abs(math.sin(math.pi * coils * min(1.0, max(0.0, (u - 0.045) / 0.91))))
+        return 0.0108 * (1 - (1 - w) ** 1.5) * (1.0 - 0.45 * u)
+
+    pillow(part, surf, 0.0095, t.pick(coils * 6, coils * 3, 4), t.pick(7, 4, 2), "nanit_schale", rim=(0.045, 0.11),
+           steps=t.pick(3, 1, 1), relief=relief if t.lod < 2 else (lambda u, v: 0.004), inside="nanit_innen", keep=True)
+
+
+def honeycomb(t, body, glow):
+    """Big hexagonal cells (dual of an icosphere: 12 pentagons, 30 hexagons) as one thick rounded web over a glowing ball.
+    Some cells are capped with a pearl lid, in others a nanite sleeps."""
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
-    rot = Matrix.Rotation(math.radians(20), 3, 'X') @ Matrix.Rotation(math.radians(12), 3, 'Y')
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    # one hexagon looks exactly forward
+    six = next(v for v in bm.verts if len(v.link_faces) == 6)
+    rot = six.co.normalized().rotation_difference(Vector((0, 0, 1))).to_matrix()
     centres = {f.index: (rot @ f.calc_center_median()).normalized() for f in bm.faces}
+    steps = t.pick(((1.0, 0.0012), (0.90, 0.0), (0.80, 0.0022), (0.76, 0.0100)),
+                   ((1.0, 0.0), (0.84, 0.0008), (0.76, 0.0100)), ())
+    k_cell = 0
     for v in bm.verts:
         n = (rot @ v.co).normalized()
+        theta = math.degrees(n.angle(Vector((0, 0, 1))))
+        if theta > t.pick(150, 140, 105):
+            continue
         ring = [centres[f.index] for f in v.link_faces]
-        t = n.orthogonal().normalized()
-        b = n.cross(t)
-        ring.sort(key=lambda p: math.atan2((p - n).dot(b), (p - n).dot(t)))
+        a = n.orthogonal().normalized()
+        b = n.cross(a)
+        ring.sort(key=lambda p: math.atan2((p - n).dot(b), (p - n).dot(a)))
+        m = len(ring)
+        if t.lod == 2:                                           # far away: lit plates on a dark ball
+            verts = [tuple(orb_dir((n + (p - n) * 0.74).normalized(), R_WEB - 0.0012)) for p in ring]
+            verts.append(tuple(orb_dir(n, R_FLOOR - 0.004)))
+            add(glow, (verts, [tuple(range(m))] + [((i + 1) % m, i, m) for i in range(m)]), None, "glow_lime_tief", keep=True)
+            continue
         verts, faces = [], []
-        rims = []
-        for inset, rho in ((0.86, R_SEAM - 0.0030), (0.86, R_CELL - 0.0016), (0.72, R_CELL)):
-            rim = []
+        for inset, down in steps:
             for p in ring:
-                d = (n + (p - n) * inset).normalized()
-                verts.append(tuple(orb_dir(d, rho)))
-                rim.append(len(verts) - 1)
-            rims.append(rim)
-        verts.append(tuple(orb_dir(n, R_CELL + 0.0012)))
-        top = len(verts) - 1
-        k = len(ring)
-        faces.append(tuple(reversed(rims[0])))
-        for a, b2 in zip(rims, rims[1:]):
-            faces += [(a[i], a[(i + 1) % k], b2[(i + 1) % k], b2[i]) for i in range(k)]
-        faces += [(rims[2][i], rims[2][(i + 1) % k], top) for i in range(k)]
-        body.add((verts, faces), None, "nanit_zelle")
+                verts.append(tuple(orb_dir((n + (p - n) * inset).normalized(), R_WEB - down)))
+        for r in range(len(steps) - 1):
+            faces += [(r * m + i, r * m + (i + 1) % m, (r + 1) * m + (i + 1) % m, (r + 1) * m + i) for i in range(m)]
+        # an open strip has no inside: close it below the floor so the kit can orient it
+        low = len(verts)
+        for p in ring:
+            verts.append(tuple(orb_dir(p, R_FLOOR - 0.004)))
+        last = (len(steps) - 1) * m
+        faces += [(last + i, last + (i + 1) % m, low + (i + 1) % m, low + i) for i in range(m)]
+        faces += [(low + i, low + (i + 1) % m, (i + 1) % m, i) for i in range(m)]
+        add(body, (verts, faces), None, "nanit_wabe", keep=True)
+        k_cell += 1
+        kind = (k_cell * 7) % 5 if theta > 20 else -1
+        if kind == 1 and t.lod < 2:                              # pearl lid
+            size = 0.70 * (ring[0] - n).length * R_WEB
+            m4 = K.axis_frame(orb_dir(n, R_WEB - t.pick(0.0052, 0.0036, 0)), Vector((n.x, n.y, n.z / EZ)))
+            body.lathe(m4, [(0, -0.003), (size, -0.003), (size, 0.0005), (size * 0.86, 0.0030), (size * 0.5, 0.0048),
+                            (0, 0.0056)], "nanit_schale", n=18)
+        elif kind == 3 and t.lod < 2:                            # sleeping nanite
+            m4 = K.axis_frame(orb_dir(n, R_FLOOR + 0.0030), Vector((n.x, n.y, n.z / EZ)))
+            add(glow, geo_nanite(0.0075), m4, "glow_lime", keep=True)
     bm.free()
+    if t.lod == 2:
+        prof = [(0.0, R_FLOOR * EZ)] + [(R_FLOOR * math.sin(math.pi * i / 7), R_FLOOR * math.cos(math.pi * i / 7) * EZ)
+                                        for i in range(1, 7)] + [(0.0, -R_FLOOR * EZ)]
+        add(body, K.geo_lathe_z(prof, 12), Matrix.Translation(C), "nanit_wabe", keep=True)
+        return
+    rings = t.pick(18, 10, 6)
+    prof = [(R_FLOOR * math.sin(math.pi * i / rings) if 0 < i < rings else 0.0, R_FLOOR * math.cos(math.pi * i / rings) * EZ)
+            for i in range(rings + 1)]
+    add(glow, K.geo_lathe_z(prof, t.pick(32, 18, 10)), Matrix.Translation(C), "glow_lime_tief", keep=True)
 
 
-def core_glow(glow):
-    prof = [(0.0, R_SEAM * EZ)]
-    for i in range(1, 20):
-        a = math.pi * i / 20
-        prof.append((R_SEAM * math.sin(a), R_SEAM * math.cos(a) * EZ))
-    prof.append((0.0, -R_SEAM * EZ))
-    glow.lathe(Matrix.Translation(C), prof, "glow_cyan", n=36)
+def mouth(t, body, crystal):
+    """Queen crystal floating in the hive mouth, held by nothing but a hovering lens ring in three pieces."""
+    add_facets(crystal, geo_crystal(0.0190, 0.0320, 0.0200, 6), K.trs(tuple(CRYSTAL), (0, 0, 30)), "glow_lime",
+               "glow_lime_tief")
+    for i in range(3):
+        mid = 90 + 120 * i
+
+        def surf(u, v, mid=mid):
+            a = math.radians(mid - 52 + 104 * u)
+            w = (v - 0.5) * 0.0230 * (0.50 + 0.50 * math.sin(math.pi * u))
+            d = Vector((math.cos(a), math.sin(a), 0))
+            return C + d * (0.0390 - 0.55 * w) + Vector((0, 0, 0.0850 + w)), d + Vector((0, 0, 0.55))
+        pillow(body, surf, 0.0095, t.pick(10, 6, 3), t.pick(2, 1, 1), "nanit_schale", rim=(0.10, 0.36),
+               steps=t.pick(3, 1, 1), keep=True)
 
 
-def core_m():
-    return Matrix.Translation(C) @ Matrix.Diagonal((S, S, S, 1.0))
+# ------------------------------------------------------------------ neck, carapace and grip
+# centre line from the hive to the butt: the bend sits behind and above the fist, the grip runs through the origin
+GRIP_LINE = [(0.0, 0.096, 0.0230), (0.0, 0.082, 0.0190), (0.0, 0.050, 0.0085), (0.0, 0.020, 0.0020), (0.0, 0.0, -0.0010),
+             (0.0, -0.030, -0.0045), (0.0, -0.056, -0.0050), (0.0, -0.072, -0.0020)]
+GRIP_SIZE = [(0.012, 0.014), (0.0225, 0.0270), (0.0245, 0.0300), (0.0235, 0.0280), (0.0245, 0.0295), (0.0235, 0.0285),
+             (0.0240, 0.0300), (0.0200, 0.0250)]
 
 
-def front_cage(body):
-    """Round gold crown in front of the orb: socket, back ring, six short struts, a rounded crown ring and six blunt
-    fingers that close around the front crystal."""
-    M = Matrix.Translation(C) @ Matrix.Diagonal((S_CAGE, S_CAGE, S_CAGE, 1.0))
-    body.lathe(M, [(0.012, 0.050), (0.030, 0.056), (0.032, 0.064), (0.012, 0.064)], "nanit_gold_dunkel", n=32,
-               closed=True)
-    body.lathe(M, [(0.026, 0.062), (0.0350, 0.062), (0.0375, 0.0665), (0.0375, 0.0725), (0.0345, 0.0770),
-                   (0.026, 0.0770)], "nanit_gold", n=40, closed=True)
-    torus = [(0.0305 + 0.0068 * math.cos(2 * math.pi * k / 12), 0.0900 + 0.0068 * math.sin(2 * math.pi * k / 12))
-             for k in range(12)]
-    body.lathe(M, torus, "nanit_gold", n=40, closed=True)
-    for k in range(6):
-        a = math.radians(k * 60 + 30)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        pts = [C + (d * r + Vector((0, 0, z))) * S_CAGE for r, z in ((0.0330, 0.0740), (0.0340, 0.0820),
-                                                                      (0.0315, 0.0880))]
-        tube(body, pts, [0.0052 * S_CAGE] * 3, "nanit_gold", sides=8)
-        b = math.radians(k * 60)
-        e = Vector((math.cos(b), math.sin(b), 0))
-        ctrl = [e * 0.0310 + Vector((0, 0, 0.0920)), e * 0.0290 + Vector((0, 0, 0.1040)),
-                e * 0.0225 + Vector((0, 0, 0.1140)), e * 0.0180 + Vector((0, 0, 0.1170))]
-        pts = [C + q * S_CAGE for q in spline(ctrl, 8)]
-        radii = [0.0060, 0.0060, 0.0058, 0.0056, 0.0054, 0.0052, 0.0050, 0.0040, 0.0008]
-        tube(body, pts, [r * S_CAGE for r in radii], "nanit_gold", sides=10)
+def neck(t, body, lade):
+    """Charge lenses between floating vertebrae: every vertebra is a thick pearl ring that rises into a dorsal scale."""
+    path = [Vector((0, 0.1140, 0.1130)), Vector(LADE[0]), Vector((0, 0.1140, 0.0750)), Vector(LADE[1]),
+            Vector((0, 0.1150, 0.0440)), Vector(LADE[2])]
+    for i, (at, r) in enumerate(((path[0], 0.0300), (path[2], 0.0275), (path[4], 0.0255))):
+        for s in (-1, 1):                                        # two half shells with a slit above and below
+            def surf(u, v, at=at, r=r, s=s, i=i):
+                a = math.radians(-84 + 168 * u)
+                d = Vector((s * math.cos(a), math.sin(a) * 1.04, 0))
+                w = (v - 0.5) * (0.0150 + 0.0070 * (0.5 + 0.5 * math.sin(a)))
+                back = -0.0060 * math.sin(a)                     # leans back at the top like a gill
+                return at + d * (r + 0.0035 * (0.5 - v)) + Vector((0, 0, w + back)), d + Vector((0, 0, -0.12))
+            pillow(body, surf, 0.0095, t.pick(10, 6, 3), t.pick(2, 1, 1), "nanit_schale", rim=(0.07, 0.34),
+                   steps=t.pick(3, 1, 1), keep=True)
+        # dorsal scale over the slit, larger towards the hive
+        top = at + Vector((0, r + 0.0035, -0.004))
+        size = (1.15, 1.0, 0.85)[i]
+
+        def fin(u, v, top=top, size=size):
+            x = (v - 0.5) * 0.0300 * size * math.sin(math.pi * (0.20 + 0.72 * u)) ** 0.7
+            z = 0.016 - 0.044 * u
+            y = 0.0025 + 0.020 * u ** 1.5
+            return top + Vector((x, y * size - 14.0 * x * x, z * size)), Vector((x * 28, 1.0, 0.8 * u))
+        pillow(body, fin, 0.0095, t.pick(6, 3, 1), t.pick(4, 2, 1), "nanit_schale", rim=(0.12, 0.24), steps=t.pick(3, 1, 1),
+               keep=t.lod < 2)
+    for part, at, r in zip(lade, LADE, (0.0245, 0.0228, 0.0212)):
+        m = Matrix.Translation(Vector(at))
+        prof = t.pick([(0, -0.0062), (r * 0.45, -0.0054), (r * 0.82, -0.0028), (r, 0.0), (r * 0.82, 0.0028),
+                       (r * 0.45, 0.0054), (0, 0.0062)], [(0, -0.006), (r * 0.8, -0.003), (r, 0.0), (r * 0.8, 0.003), (0, 0.006)],
+                      [(0, -0.006), (r, 0.0), (0, 0.006)])
+        add(part, K.geo_lathe_z(prof, t.pick(28, 16, 8)), m, "glow_lime", keep=True)
 
 
-def front_crystal(part):
-    m = Matrix.Translation(C + Vector((0, 0, 0.096 * S_CAGE))) @ Matrix.Diagonal((S_CAGE, S_CAGE, S_CAGE, 1.0))
-    part.add(geo_bipyramid(8, 0.0185, 0.034, 0.022, band=0.010), m, "glow_tuerkis")
-
-
-def rear_cradle(body):
-    """Gold collar behind the orb; the dorsal plate forks into two short prongs that hug its back."""
-    body.lathe(core_m(), [(0.014, -0.092), (0.026, -0.092), (0.0345, -0.082), (0.0385, -0.069), (0.0365, -0.058),
-                          (0.014, -0.058)], "nanit_gold", n=36, closed=True)
-    for s in (-1, 1):
-        ctrl = [C + Vector((s * 0.004, -0.006, -0.090)), orb(R_IN + 0.0090, 166, 90 - s * 26),
-                orb(R_IN + 0.0130, 158, 90 - s * 44)]
-        pts = spline(ctrl, 10)
-        tube(body, pts, [0.0060 * (1 - i / 10) ** 0.6 + 0.0008 for i in range(11)], "nanit_gold", sides=8)
-
-
-# ------------------------------------------------------------------ shell segments
-def petal_rho(u, v):
-    """Outer radius of a segment: thick bulging middle, rolled thinner edges."""
-    lip = 0.0045 * math.exp(-(u / 0.07) ** 2) * (max(0.0, 1 - v * v) ** 0.3)   # rolled lip on the front edge
-    return R_IN + 0.0055 + lip + 0.0100 * (math.sin(math.pi * u) ** 0.6) * (max(0.0, 1 - v * v) ** 0.5)
-
-
-def petal_theta(u, v, front):
-    thf = front + TH_SIDE * v * v
-    return thf + (TH_BACK - thf) * u
-
-
-def petal(part, phi_c, half, front, horn, lift):
-    NU, NV = 14, 16
-    outer, inner = [], []
-    for i in range(NU + 1):
-        u = i / NU
-        ro, ri = [], []
-        for j in range(NV + 1):
-            v = -1 + 2 * j / NV
-            th, ph = petal_theta(u, v, front), phi_c + half * v
-            ro.append(orb(petal_rho(u, v) + lift, th, ph))
-            ri.append(orb(R_IN + lift, th, ph))
-        outer.append(ro)
-        inner.append(ri)
-    W = NV + 1
-    verts = [tuple(p) for row in outer for p in row] + [tuple(p) for row in inner for p in row]
-    base = (NU + 1) * W
-
-    def o(i, j):
-        return i * W + j
-
-    def n(i, j):
-        return base + i * W + j
-
-    faces = []
-    for i in range(NU):
-        for j in range(NV):
-            faces.append((o(i, j), o(i + 1, j), o(i + 1, j + 1), o(i, j + 1)))
-            faces.append((n(i, j), n(i, j + 1), n(i + 1, j + 1), n(i + 1, j)))
-    for j in range(NV):
-        faces.append((o(0, j), o(0, j + 1), n(0, j + 1), n(0, j)))
-        faces.append((o(NU, j), n(NU, j), n(NU, j + 1), o(NU, j + 1)))
-    for i in range(NU):
-        faces.append((o(i, 0), n(i, 0), n(i + 1, 0), o(i + 1, 0)))
-        faces.append((o(i, NV), o(i + 1, NV), n(i + 1, NV), n(i, NV)))
-    part.add((verts, faces), None, "nanit_violett", bevel=0.0014, angle=50)
-    # engraved ridges parallel to the front edge
-    for u in (0.20, 0.27, 0.34, 0.41):
-        vs = [-0.80 + 1.60 * k / 18 for k in range(19)]
-        pts = [orb(petal_rho(u, v) + lift + 0.0002, petal_theta(u, v, front), phi_c + half * v) for v in vs]
-        tube(part, pts, [0.0011 + 0.0005 * math.sin(math.pi * k / 18) for k in range(19)], "nanit_violett_hell",
-             sides=6)
-    # gold rim on the front edge and a crescent horn on the middle line
-    vs = [-0.97 + 1.94 * k / 28 for k in range(29)]
-    pts = [orb(petal_rho(0, v) + lift - 0.0016, petal_theta(0, v, front) - 0.8, phi_c + half * v) for v in vs]
-    tube(part, pts, [0.0034 * (1 - abs(v) ** 3) ** 0.5 + 0.0007 for v in vs], "nanit_gold", sides=8)
-    if horn > 0:
-        crescent(part, phi_c, horn, front - 2.0)
-
-
-def crescent(part, phi_c, size, th0):
-    """Gold crescent horn standing on the middle line of a segment: from its front edge up and back to a sharp tip."""
-    p = math.radians(phi_c)
-    radial = Vector((math.cos(p), math.sin(p), 0.0))
-    poly_o, poly_i = [], []
-    n = 22
+def grip(t, body):
+    n = t.pick(30, 16, 7)
+    line, size = spline(GRIP_LINE, n), spline(GRIP_SIZE, n)
+    sides = t.pick(20, 12, 8)
+    rings = []
     for i in range(n + 1):
-        s = i / n
-        th = math.radians(th0 + 72 * size * s)
-        r_i = 0.0835 + 0.034 * size * s * s
-        w = 0.0175 * size * math.sin(math.pi * (0.12 + 0.88 * s)) ** 0.9
-        r_o = r_i + w
-        poly_o.append((r_o * math.sin(th), r_o * math.cos(th) * EZ))
-        poly_i.append((r_i * math.sin(th), r_i * math.cos(th) * EZ))
-    poly = poly_o + list(reversed(poly_i[:-1]))
-    m = frame_from(C, radial, Vector((0, 0, 1)), radial.cross(Vector((0, 0, 1))))
-    half = 0.0042 * max(0.7, size)
-    part.add(K.geo_prism(poly, -half, half), m, "nanit_gold", bevel=0.0018, angle=40)
+        u = i / n
+        tan = (line[min(i + 1, n)] - line[max(i - 1, 0)]).normalized()
+        fwd = Vector((1, 0, 0)).cross(tan).normalized()
+        if fwd.z < 0:
+            fwd.negate()
+        hw, hd = size[i]
+        # three soft finger swells on the front
+        swell = 0.0032 * (0.5 - 0.5 * math.cos(2 * math.pi * (u - 0.26) / 0.19)) if 0.26 <= u <= 0.83 and t.lod < 2 else 0.0
+        ring = []
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            c, s = math.cos(a), math.sin(a)
+            e = 2 / 2.3
+            ring.append(line[i] + Vector((hw * math.copysign(abs(c) ** e, c), 0, 0))
+                        + fwd * (hd * math.copysign(abs(s) ** e, s) + swell * max(0.0, s) ** 1.2))
+        rings.append(ring)
+    verts = [tuple(p) for r in rings for p in r]
+    faces = [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+             for i in range(n) for k in range(sides)]
+    faces += [tuple(reversed(range(sides))), tuple(range(n * sides, (n + 1) * sides))]
+    add(body, (verts, faces), None, "nanit_griff", keep=True)
 
+    # hovering back shell along the grip, runs from the carapace to the butt
+    def back(u, v):
+        x = u * n * 0.70 + 0.27 * n
+        i = min(int(x), n - 1)
+        f = x - i
+        p = line[i].lerp(line[i + 1], f)
+        hw, hd = size[i].lerp(size[i + 1], f)
+        tan = (line[i + 1] - line[i]).normalized()
+        fwd = Vector((1, 0, 0)).cross(tan).normalized()
+        if fwd.z < 0:
+            fwd.negate()
+        a = math.radians(66) * (2 * v - 1) * (0.62 + 0.38 * math.sin(math.pi * (0.10 + 0.72 * (1 - u))))
+        d = Vector((math.sin(a), 0, 0)) * (hw + 0.0066) - fwd * (math.cos(a) * (hd + 0.0060))
+        return p + d, Vector((math.sin(a) / hw, 0, 0)) - fwd * (math.cos(a) / hd)
+    pillow(body, back, 0.0070, t.pick(14, 6, 3), t.pick(8, 5, 2), "nanit_schale", rim=(0.06, 0.14), steps=t.pick(3, 1, 1),
+           keep=True)
 
-# ------------------------------------------------------------------ neck and grip (one J-shaped sweep)
-def neck_size(i):
-    u = i / N_NECK * (len(NECK) - 1)
-    k = min(int(u), len(NECK) - 2)
-    f = u - k
-    a, b = NECK_SIZE[k], NECK_SIZE[k + 1]
-    f = f * f * (3 - 2 * f)
-    return a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
-
-
-def neck_section(i, n=24):
-    """Rounded section; thick violet bulges on the inside (front) of the grip."""
-    hw, hh = neck_size(i)
-    u = i / N_NECK
-    ridge = 0.5 - 0.5 * math.cos(2 * math.pi * (u - 0.57) / 0.092) if 0.57 <= u <= 0.938 else 0.0
-    sec = []
-    for k in range(n):
-        a = 2 * math.pi * k / n
-        inner = max(0.0, math.sin(a))
-        bump = ridge * 0.0095 * inner ** 1.3
-        sec.append((hw * math.cos(a) * (1 + 0.25 * bump / hh), (hh + bump) * math.sin(a)))
-    return sec
-
-
-def neck_frames():
-    return frames_along(spline(NECK, N_NECK))
-
-
-def at(fr, u):
-    return fr[min(N_NECK, max(0, round(u * N_NECK)))]
-
-
-def rail(body, fr, u0, u1, fx, fy, r, color="nanit_gold"):
-    pts = []
-    for i in range(round(u0 * N_NECK), round(u1 * N_NECK) + 1):
-        p, t, nm, bn = fr[i]
-        hw, hh = neck_size(i)
-        pts.append(p + nm * (fx * hw) + bn * (fy * hh))
-    n = len(pts) - 1
-    tube(body, pts, [r * min(1.0, 0.35 + 0.65 * min(k, n - k) / 2.5) for k in range(n + 1)], color, sides=8)
-
-
-def almond(c, t, bn, length, height, n=20):
-    return [c + t * (length * math.cos(2 * math.pi * k / n))
-            + bn * (height * math.sin(2 * math.pi * k / n) * abs(math.sin(2 * math.pi * k / n)) ** 0.35)
-            for k in range(n)]
-
-
-def neck(body, lade):
-    fr = neck_frames()
-    body.add(geo_sweep_var([f[0] for f in fr], [neck_section(i) for i in range(N_NECK + 1)]), None, "nanit_griff")
-    # gold frame: swollen edge rails along the neck (outer and inner), the dorsal plate that runs on as the back strap
-    # down the grip to the butt
-    for s in (-1, 1):
-        rail(body, fr, 0.0, 0.50, s * 0.80, -0.60, 0.0072)
-        rail(body, fr, 0.0, 0.42, s * 0.78, 0.68, 0.0074)
-    pts, secs = [], []
-    for i in range(round(0.02 * N_NECK), N_NECK + 1):
-        p, t, nm, bn = fr[i]
-        hw, hh = neck_size(i)
-        pts.append(p - bn * (hh - 0.0008))
-        secs.append(ellipse(0.70 * hw, 0.0062, 14))
-    body.add(geo_sweep_var(pts, secs), None, "nanit_gold")
-    # almond charge windows with gold frames on both flanks of the neck
-    for part, u in zip(lade, WINDOWS):
-        p, t, nm, bn = at(fr, u)
-        hw, hh = neck_size(round(u * N_NECK))
-        for s in (-1, 1):
-            c = p + nm * (s * hw * 0.97) + bn * (0.04 * hh)
-            lozenge(part, frame_from(c, nm * s, bn, t), 0.0150, 0.0080, 0.0032)
-            body.add(K.geo_sweep(almond(c + nm * (s * 0.0006), t, bn, 0.0175, 0.0102), K.circle(0.0021, 6),
-                                 caps=False, closed=True), None, "nanit_gold")
-    # window in the dorsal plate with the cyan coil of the swarm feed
-    p, t, nm, bn = at(fr, 0.22)
-    hw, hh = neck_size(round(0.22 * N_NECK))
-    m = frame_from(p - bn * (hh + 0.0030), nm, -bn, t)
-    body.box((0, 0, 0), (0.0120, 0.0040, 0.0380), "nanit_griff", bevel=0.0015, matrix=m)
-    for i in range(5):
-        body.ring(m @ Matrix.Translation((0, 0.0, -0.014 + i * 0.0070)), 0.0016, 0.0036, -0.0016, 0.0016,
-                  "glow_cyan", n=12, bevel=0.0)
-    # dorsal fin and the claw under the neck (drawn in the side view)
-    fin = [px(618, 300), px(596, 290), px(578, 274), px(566, 262), px(574, 280), px(566, 292), px(566, 306),
-           px(620, 310)]
-    body.add(K.geo_prism([(q.z, q.y) for q in fin], -0.0034, 0.0034), SWAP_UVW, "nanit_gold", bevel=0.0012)
-    spur = [px(580, 378), px(604, 390), px(622, 406), px(636, 430), px(624, 424), px(608, 410), px(588, 398),
-            px(570, 392)]
-    body.add(K.geo_prism([(q.z, q.y) for q in spur], -0.0036, 0.0036), SWAP_UVW, "nanit_gold", bevel=0.0012)
-    # the bend: gold hub through the neck with a medallion on each flank and one on the outside, tilted back-up
-    p, t, nm, bn = at(fr, U_BEND)
-    hw, hh = neck_size(round(U_BEND * N_NECK))
-    body.cyl(K.axis_frame(p, (1, 0, 0)), 0.0290, -(hw + 0.0030), hw + 0.0030, "nanit_gold", n=40, bevel=0.0025)
-    for s in (-1, 1):
-        medallion(body, p + Vector((s * (hw + 0.0030), 0, 0)), (s, 0, 0), 0.0225)
-    medallion(body, p - bn * (hh + 0.0050), tuple(-bn), 0.0270)
-    # cyan lozenges on both flanks of the back strap
-    i = round(0.66 * N_NECK)
-    p, t, nm, bn = fr[i]
-    hw, hh = neck_size(i)
-    for s in (-1, 1):
-        c = p - bn * (hh - 0.0020) + nm * (s * hw * 0.66)
-        lozenge(body, frame_from(c, nm * s, bn, t), 0.0190, 0.0055, 0.0034, "glow_tuerkis")
-    # butt: gold ring with the glowing base, tilted forward towards the viewer
-    p, t, nm, bn = fr[-1]
-    m = K.axis_frame(p - t * 0.004, t)
-    body.lathe(m, [(0.018, -0.006), (0.0290, -0.006), (0.0335, 0.002), (0.0340, 0.010), (0.0310, 0.0145),
-                   (0.018, 0.0145)], "nanit_gold", n=40, closed=True)
-    body.cyl(m, 0.0205, -0.004, 0.0125, "nanit_dunkel", n=32, bevel=0.0008)
-    body.ring(m, 0.0110, 0.0190, 0.0110, 0.0145, "glow_cyan", n=32, bevel=0.0)
-    for k in range(4):
-        body.box((0, 0, 0.0140), (0.0040, 0.0400, 0.0030), "nanit_gold", rot=(0, 0, 45 + 90 * k), bevel=0.0008,
-                 matrix=m)
-
-
-def medallion(body, origin, axis, r):
-    """Concentric gold / dark / cyan rings with a crystal in the middle."""
-    m = K.axis_frame(origin, axis)
-    body.lathe(m, [(0, -0.004), (r, -0.004), (r * 1.02, 0.0015), (r * 0.94, 0.0030), (0, 0.0030)], "nanit_gold",
-               n=36, bevel=0.0)
-    body.cyl(m, r * 0.86, 0.0010, 0.0036, "nanit_dunkel", n=36, bevel=0.0006)
-    body.ring(m, r * 0.66, r * 0.78, 0.0030, 0.0046, "glow_cyan", n=36, bevel=0.0)
-    body.ring(m, r * 0.52, r * 0.60, 0.0030, 0.0050, "nanit_gold", n=32, bevel=0.0)
-    body.ring(m, r * 0.30, r * 0.42, 0.0030, 0.0046, "glow_cyan", n=32, bevel=0.0)
-    body.add(geo_bipyramid(6, r * 0.26, r * 0.32, 0.002), m @ Matrix.Translation((0, 0, 0.0040)), "glow_tuerkis")
+    # carapace over the bend: a beetle back that closes the row of vertebrae
+    def cap(u, v):
+        s = 2 * v - 1
+        th = math.radians(2 + 150 * u)                            # from the front over the top down the back
+        half = math.radians(84) * (0.78 + 0.22 * math.sin(math.pi * min(1.0, u * 1.25))) * (1 - 0.62 * u ** 2.6)
+        ph = s * half
+        c = Vector((0, 0.0840, 0.0130))
+        d = Vector((math.sin(ph), math.cos(ph) * math.sin(th), math.cos(ph) * math.cos(th)))
+        lean = 0.012 * u * u
+        return c + Vector((d.x * 0.0350, d.y * 0.0420, d.z * 0.0380 - lean)), Vector((d.x / 0.035, d.y / 0.042, d.z / 0.038))
+    pillow(body, cap, 0.0095, t.pick(12, 7, 3), t.pick(10, 6, 3), "nanit_schale", rim=(0.08, 0.09), steps=t.pick(3, 2, 1),
+           relief=lambda u, v: 0.0045 * math.exp(-((v - 0.5) / 0.06) ** 2) * math.sin(math.pi * u), keep=True)
+    # touch lens under the index finger
+    add(body, K.geo_lathe_z([(0, -0.003), (0.0085, -0.001), (0.0070, 0.0022), (0, 0.0036)], t.pick(18, 10, 6)),
+        frame_from((0, 0.0560, 0.0405), (1, 0, 0), (0, 1.0, 0.30), (0, -0.30, 1.0)) @ Matrix.Diagonal((0.8, 1.35, 1, 1)),
+        "glow_lime", keep=t.lod < 2)
+    # butt drop, floating below the grip
+    m = Matrix.Translation(line[-1] + Vector((0, -0.0035, -0.0010))) @ K.trs((0, 0, 0), (90, 0, 0), (0.82, 1.05, 1.0))
+    body.lathe(m, [(0, 0.0005), (0.0190, 0.0010), (0.0245, 0.0045), (0.0245, 0.0085), (0.0190, 0.0140), (0.0090, 0.0175),
+                   (0, 0.0182)], "nanit_schale", n=24)
 
 
 # ------------------------------------------------------------------ orbits and swarm
 def orbit_basis(n):
-    e1 = n.cross(Vector((1, 0, 0)))
-    if e1.length < 1e-3:
-        e1 = n.cross(Vector((0, 1, 0)))
-    e1.normalize()
+    e1 = n.cross(Vector((1, 0, 0))).normalized()
     return e1, n.cross(e1)
 
 
-def big_orbit(part):
-    e1, e2 = orbit_basis(ORBIT_N)
-    ring = [C + (e1 * math.cos(a) + e2 * math.sin(a)) * ORBIT_R for a in [2 * math.pi * k / 96 for k in range(96)]]
-    part.add(K.geo_sweep(ring, K.circle(0.00135, 6), caps=False, closed=True), None, "glow_cyan")
-    for i, deg in enumerate((18, 62, 196, 244)):
-        a = math.radians(deg)
-        gem(part, C + (e1 * math.cos(a) + e2 * math.sin(a)) * ORBIT_R, 0.0098, rot=(23 * i, 37 * i + 10, 11 * i))
-
-
-def small_orbit(part, n, r):
+def comet(t, part, n, r, deg, size, tail, sense, tube):
+    """A nanite on its orbit, flying in the direction of the spin, with a thin tail behind it."""
     e1, e2 = orbit_basis(n)
-    for i, deg in enumerate((40, 220)):
-        a = math.radians(deg)
-        gem(part, C + (e1 * math.cos(a) + e2 * math.sin(a)) * r, 0.0050, rot=(31 * i, 17, 50 * i))
+
+    def on(a):
+        return C + (e1 * math.cos(a) + e2 * math.sin(a)) * r
+    a0 = math.radians(deg)
+    fly = (e2 * math.cos(a0) - e1 * math.sin(a0)) * sense
+    side = (on(a0) - C).normalized()
+    add(part, geo_nanite(size), frame_from(on(a0), side, fly.cross(side), fly), "glow_lime", keep=True)
+    k = t.pick(max(6, int(tail / 5)), max(4, int(tail / 9)), max(3, int(tail / 20)))
+    pts = [on(a0 - sense * math.radians(4 + (tail - 4) * i / k)) for i in range(k + 1)]
+    add(part, geo_tube(pts, [tube * (1 - i / k) ** 0.7 for i in range(k)] + [0.0], t.pick(6, 5, 3), normal=n), None,
+        "glow_lime_tief", keep=True)
 
 
-def swarm(part):
+def swarm(t, part):
     """The released cloud, modelled hidden inside the core (scaled and pushed out by the rig)."""
     rnd = random.Random(10)
-    for i in range(24):
+    for i in range(26):
         while True:
             d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))
             if d.length <= 1:
                 break
-        pos = C + Vector((d.x * 0.030, d.y * 0.030, d.z * 0.040))
-        gem(part, pos, rnd.uniform(0.0032, 0.0055), rot=(rnd.uniform(0, 90), rnd.uniform(0, 90), 0))
+        size, turn = rnd.uniform(0.0036, 0.0062), (rnd.uniform(-30, 30), rnd.uniform(-30, 30), rnd.uniform(0, 90))
+        if t.lod == 2 and i % 2:
+            continue
+        add(part, geo_nanite(size), K.trs(tuple(C + Vector((d.x * 0.031, d.y * 0.031, d.z * 0.040))), turn), "glow_lime",
+            keep=True)
 
 
 # ------------------------------------------------------------------ assembly
-def build():
-    t = K.Tool(NAME, CATEGORY, "Nanit-Schwarm v3: Schwarmkern mit Sechseckzellen, fuenf Schalensegmente (oeffnen "
-                               "beim Freisetzen), Nanitenbahnen, Pivot = Griffmitte, +Z.")
+def shape(t):
     body = t.part("Gehaeuse")
-    core_cells(body)
-    front_cage(body)
-    rear_cradle(body)
-    fr = neck_frames()
-    lade = [t.part(f"Lade_{i + 1}", tuple(at(fr, u)[0])) for i, u in enumerate(WINDOWS)]
-    neck(body, lade)
-    core_glow(t.part("Kern_Glow", C))
-    front_crystal(t.part("Kristall_Front", C + Vector((0, 0, 0.096 * S_CAGE))))
-    for name, phi, half, front, horn, lift in SEGMENTS:
-        seg = t.part(name, orb(R_IN + lift + 0.005, TH_BACK, phi))
-        petal(seg, phi, half, front, horn, lift)
-    big_orbit(t.part("Bahn_Gross", C))
-    for name, n, r in SMALL_ORBITS:
-        small_orbit(t.part(name, C), n, r)
-    swarm(t.part("Schwarm", C))
-    t.build()
+    lade = [t.part(f"Lade_{i + 1}", at) for i, at in enumerate(LADE)]
+    core = t.part("Kern_Glow", tuple(C))
+    honeycomb(t, body, core)
+    mouth(t, body, t.part("Kristall_Front", tuple(CRYSTAL)))
+    neck(t, body, lade)
+    grip(t, body)
+    for name, phi, front in SEGMENTS:
+        shell(t, t.part(name, PIVOTS[name]), phi, front)
+    big = t.part("Bahn_Gross", tuple(C))
+    for deg in (18, 108, 198, 288):
+        comet(t, big, ORBIT_N, ORBIT_R, deg, 0.0125, 74, 1, 0.0024)
+    for (name, n, r), sense in zip(SMALL_ORBITS, (-1, 1)):
+        part = t.part(name, tuple(C))
+        for deg in (40, 220):
+            comet(t, part, n, r, deg, 0.0066, 48, sense, 0.0014)
+    swarm(t, t.part("Schwarm", tuple(C)))
+
+
+PEARL = ((0.93, 0.68, 0.88), 0.72), ((0.62, 0.86, 0.84), 0.55)
+
+
+def build():
+    t = K.Tool(NAME, CATEGORY, "Nanit-Schwarm v4: schwebender Bienenkorb aus fuenf Perlmuttschalen um eine leuchtende Wabe, "
+                               "Ladelinsen zwischen Wirbeln, Naniten mit Schweif, Pivot = Griffmitte, +Z.")
+    t.size = 0.4
+    t.build_levels(shape)
+    shimmer(t, {"nanit_schale": PEARL, "nanit_innen": (((0.62, 0.36, 0.66), 0.5), ((0.26, 0.40, 0.66), 0.5)),
+                "nanit_wabe": (((0.30, 0.16, 0.42), 0.6), ((0.12, 0.20, 0.38), 0.6))})
     animate(t)
     return t
 

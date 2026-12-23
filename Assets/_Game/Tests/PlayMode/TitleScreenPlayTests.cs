@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
+using PlanetHarvest.Art;
 using PlanetHarvest.Core;
 using PlanetHarvest.Mining;
 using PlanetHarvest.UI;
@@ -98,6 +99,86 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, mining.Planet.Data.RemovedCount, "the show mines nothing");
             Assert.AreEqual(SaveSlots.SavePath(folder, 2), mining.Crew.SavePath, "the expedition saves to its slot");
             Assert.IsFalse(SaveSlots.HasSave(folder, 2), "starting writes nothing yet");
+        }
+
+        /// <summary>Reads the feet where they are drawn: after every LateUpdate that moves the figure or its legs.</summary>
+        [DefaultExecutionOrder(400)]
+        private sealed class FootProbe : MonoBehaviour
+        {
+            public PlanetHarvest.Characters.CharacterRig Rig;
+            public Vector3 Centre;
+            public int Frames;
+            public float Sum, Highest = float.NegativeInfinity;
+            private Transform[] ankles, balls;
+
+            private void LateUpdate()
+            {
+                ankles ??= new[] { ModelLibrary.Find(Rig.transform, "Foot_L"), ModelLibrary.Find(Rig.transform, "Foot_R") };
+                balls ??= new[] { ModelLibrary.Find(Rig.transform, "Toe_L"), ModelLibrary.Find(Rig.transform, "Toe_R") };
+                float lower = float.PositiveInfinity;
+                for (int i = 0; i < 2; i++)
+                    lower = Mathf.Min(lower, Mathf.Min(Above(ankles[i].position) - Rig.SoleRest.x, Above(balls[i].position) - Rig.SoleRest.y));
+                Frames++;
+                Sum += lower;
+                Highest = Mathf.Max(Highest, lower);
+            }
+
+            private float Above(Vector3 point)
+            {
+                Vector3 up = (point - Centre).normalized;
+                return Physics.Raycast(point + up, -up, out var hit, 3, Planets.Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore)
+                    ? hit.distance - 1 : float.PositiveInfinity;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheTitleCarrierWalksOnTheGround()
+        {
+            yield return LoadWithTitle();
+            var mining = UnityEngine.Object.FindFirstObjectByType<EarthMining>();
+            var title = UnityEngine.Object.FindFirstObjectByType<TitleScreen>();
+            for (float limit = Time.realtimeSinceStartup + 20; (!title.Show || !title.Show.Ready) && Time.realtimeSinceStartup < limit;)
+                yield return null;
+            Assert.IsTrue(title.Show && title.Show.Ready, "the title scene is built");
+            var rig = title.Show.Carrier;
+            Assert.IsTrue(rig, "the carrier is a playable character");
+            Assert.AreEqual(0, Time.timeScale, "the game time stands still");
+            yield return new WaitForSecondsRealtime(.6f);
+
+            var probe = new GameObject("Fußprobe").AddComponent<FootProbe>();
+            probe.Rig = rig;
+            probe.Centre = mining.Planet.transform.position;
+            Vector3 from = rig.transform.position;
+            Vector3 ahead = rig.transform.forward;
+            float started = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(1.2f);
+            float seconds = Time.realtimeSinceStartup - started;
+            Vector3 way = rig.transform.position - from;
+            Assert.IsTrue(rig.Animator.GetCurrentAnimatorStateInfo(0).IsName("Fortbewegung"), "the carrier is in the walking state");
+            Assert.Greater(rig.Animator.GetFloat("Forward"), 1, "and really walks");
+            Assert.That(way.magnitude / seconds, Is.InRange(1f, 2f), "it covers ground at a stroll");
+            Assert.Greater(Vector3.Dot(way.normalized, ahead), .8f, "and looks where it goes");
+            Assert.Greater(probe.Frames, 5);
+            Assert.That(probe.Sum / probe.Frames, Is.InRange(-.05f, .05f), "the lower foot is on the ground");
+            Assert.Less(probe.Highest, .1f, "at no moment both feet float");
+            UnityEngine.Object.Destroy(probe.gameObject);
+
+            if (!GameDriver.EvidenceOn) yield break;
+            yield return GameDriver.Evidence("titel");
+            // Two close shots from the side, a moment apart: the feet are on the ground and the stride moves on.
+            var eye = new GameObject("Nahaufnahme").AddComponent<Camera>();
+            eye.depth = 100;
+            eye.fieldOfView = 35;
+            eye.nearClipPlane = .05f;
+            for (int shot = 1; shot <= 2; shot++)
+            {
+                var body = rig.transform;
+                Vector3 aim = body.position + body.up * .85f + body.forward * .5f;
+                eye.transform.position = aim + body.right * 3.4f + body.up * .15f;
+                eye.transform.rotation = Quaternion.LookRotation(aim - eye.transform.position, body.up);
+                yield return GameDriver.Evidence("titel_traeger_" + shot, .22f);
+            }
+            UnityEngine.Object.Destroy(eye.gameObject);
         }
 
         [UnityTest]

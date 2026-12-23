@@ -1,0 +1,13 @@
+{
+  "model": "High_Plaza",
+  "half": [5.93, 5.92],
+  "height": 4.3,
+  "foundation": 3.0,
+  "bury": 2.0,
+  "site": true,
+  "interior": [],
+  "tris": [8128, 2344, 840],
+  "extra_tris": {"reveal": 406, "lines": 330},
+  "colliders": 5,
+  "reveal": {"part": "High_Plaza_Reveal", "kind": "rise", "amount": 2.6, "axis": [0, 1, 0], "pivot": [0.0, 0.95, 0.0]}
+}

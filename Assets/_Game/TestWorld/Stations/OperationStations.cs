@@ -403,11 +403,11 @@ namespace PlanetHarvest.TestWorld.Stations
             if (!Miner.ConfigureCourier(sender, route, Miner.RiderId)) Notes.Add("Sender: Route abgelehnt");
 
             Kit.ChainFrom("Lager → Sortierer", store, 0, 0, sorter, BeamTiers.MkIII, 3);
-            Kit.ChainFrom("Sortierer A → Eisen-Port", sorter, 0, Kit.PortOf(MaterialId.IronOre), 0, BeamTiers.MkIII, 3);
+            Kit.ChainFrom("Sortierer A → Eisen-Port", sorter, 0, Kit.PortOf("81"), 0, BeamTiers.MkIII, 3);
             Kit.ChainFrom("Sortierer B → Sender", sorter, 1, 0, sender, BeamTiers.MkIII, 3);
             Kit.ChainFrom("Sortierer C → Zusammenführer", sorter, 2, 0, merger, BeamTiers.MkIII, 3);
             Kit.ChainFrom("Zusammenführer → Abraum", merger, 0, 0, tailings, BeamTiers.MkIII, 3);
-            Kit.ChainFrom("Empfänger → Kupfer-Port", receiver, 0, Kit.PortOf(MaterialId.CopperOre), 0, BeamTiers.MkIII, 3);
+            Kit.ChainFrom("Empfänger → Kupfer-Port", receiver, 0, Kit.PortOf("81a"), 0, BeamTiers.MkIII, 3);
             int robot = Kit.Robot(Miner.Precision, Place, TestWorldLayout.MixedField.x, TestWorldLayout.MixedField.y, 16, 16);
             if (robot >= 0) Kit.ChainFromBox("Roboterkiste → Lager", Miner.Precision, robot, store);
             World.SwitchRobots(this, true);

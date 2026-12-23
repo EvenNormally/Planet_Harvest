@@ -183,7 +183,7 @@ namespace PlanetHarvest.Mining
         public EarthLandscape Landscape => landscape;
         private ExpeditionRules rules;
         public ExpeditionRules Rules => rules ??= new ExpeditionRules(Elevator.Freight.Program, Equipment.UpgradeCatalog,
-            Elevator.BeamSettings, Elevator.RobotSettings, Elevator.WaterSettings, landscape.IsPlant);
+            Elevator.BeamSettings, Elevator.RobotSettings, Elevator.WaterSettings);
         public bool AtHopper { get; private set; }
         /// <summary>Chain of the aimed hopper (filter, fill), null when not aiming at one.</summary>
         public Logistics.BeamLine AimedHopper { get; private set; }
@@ -719,6 +719,7 @@ namespace PlanetHarvest.Mining
             // The workshop grant lands together with the bonus of the contract that earns it (Plan 4.1).
             Elevator.Freight.ContractsRewarded += _ => CheckWorkshopGrant();
             Elevator.ShotFired += ShakeFromShot;
+            Elevator.Rumbled += ShakeFromCharge;
             // Every robot type is a fleet with the same rules; all of them share one zone grid and one reservation ledger.
             Zones = new Machines.ZoneGrid(planet.Earth.CoreRadius);
             RobotZones = new Machines.ZoneLedger();
@@ -736,6 +737,7 @@ namespace PlanetHarvest.Mining
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
             landscape.Populate(planet, view, Elevator.Models, Placement);
+            PrepareSites();
             Placement.Water = landscape.InLake;
             Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
             player.Water = landscape.TryWaterDepth;
@@ -781,12 +783,20 @@ namespace PlanetHarvest.Mining
             gameObject.AddComponent<Core.DeveloperMode>().Initialize(this);
         }
 
-        /// <summary>Reach (m from the muzzle) and peak (m) of the camera shake when the cannon fires.</summary>
-        public const float ShotShakeReach = 220, ShotShakePeak = .3f, ShotShakeSeconds = 1.1f;
+        /// <summary>Reach (m from the muzzle), peak (m) and length (s) of the camera shake when the cannon fires.</summary>
+        public const float ShotShakeReach = 340, ShotShakePeak = .5f, ShotShakeSeconds = 3.2f;
+        /// <summary>Trembling around the deck while the charge builds up: reach (m from the platform) and peak (m) at full strength.</summary>
+        public const float ChargeShakeReach = 80, ChargeShakePeak = .08f;
 
         private void ShakeFromShot()
         {
             if (View && Elevator) ViewShake.Start(View, Elevator.MuzzlePoint, ShotShakeReach, ShotShakePeak, ShotShakeSeconds);
+        }
+
+        private void ShakeFromCharge(float strength)
+        {
+            if (View && Elevator)
+                ViewShake.Start(View, Elevator.transform.position, ChargeShakeReach, ChargeShakePeak * strength, EarthElevator.RumbleInterval * 2.5f);
         }
 
         private void OnDestroy()
@@ -794,6 +804,7 @@ namespace PlanetHarvest.Mining
             Time.timeScale = 1;
             // The player's actions (and maps created in code) go with this scene; hints of the next scene attach anew.
             UI.InputHints.Detach();
+            ReleaseSites();
             if (BasePad) Destroy(BasePad.gameObject);
             if (ParkingAnchor && PadOnDeck) Destroy(ParkingAnchor.gameObject);
             if (Hub) Destroy(Hub.gameObject);
@@ -904,19 +915,43 @@ namespace PlanetHarvest.Mining
             }
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker CountProtectedMarker = new Unity.Profiling.ProfilerMarker("PH.CountProtected");
+        /// <summary>
+        /// Protected cells that were solid on the untouched planet, for the platform where it stands now: while it does not
+        /// move, a recount only asks which of these (about a thousand) were mined.
+        /// </summary>
+        private readonly List<Vector3Int> protectedSolid = new List<Vector3Int>(2048);
+        private Matrix4x4 protectedFrame;
+        private bool protectedKnown;
+
         private int CountProtected()
         {
+            using var _ = CountProtectedMarker.Auto();
+            var data = planet.Data;
+            // Planet cells in the frame of the elevator (its keep-out sinks with the platform).
+            var frame = Elevator.transform.worldToLocalMatrix * planet.transform.localToWorldMatrix;
+            // A teleporter on the ground has a foundation of its own that is not part of the frame: collected every time.
+            if (!protectedKnown || frame != protectedFrame || (BasePad && !PadOnDeck)) CollectProtected(frame);
+            int count = 0;
+            for (int i = 0; i < protectedSolid.Count; i++) if (!data.IsRemoved(protectedSolid[i])) count++;
+            return count;
+        }
+
+        private void CollectProtected(Matrix4x4 frame)
+        {
+            protectedSolid.Clear();
+            protectedFrame = frame;
+            protectedKnown = true;
             var rig = Elevator.Rig;
             float radius = (rig != null ? rig.KeepoutRadius : 3) + 1, bottom = (rig != null ? rig.KeepoutBottom : -8) - 1,
                 top = (rig != null ? rig.KeepoutTop : 2) + 1;
             GetCellBox(Elevator.transform, new Vector3(-radius, bottom, -radius), new Vector3(radius, top, radius), out var lowA, out var highA);
-            int count = CountProtectedIn(lowA, highA, lowA, lowA - Vector3Int.one);
+            CollectProtectedIn(lowA, highA, lowA, lowA - Vector3Int.one, frame);
             if (BasePad && !PadOnDeck)
             {
                 GetCellBox(BasePad.transform, new Vector3(-2.6f, -(padFoundation + 2.5f), -2.6f), new Vector3(2.6f, 2.5f, 2.6f), out var lowB, out var highB);
-                count += CountProtectedIn(lowB, highB, lowA, highA);
+                CollectProtectedIn(lowB, highB, lowA, highA, frame);
             }
-            return count;
         }
 
         /// <summary>Planet-cell bounds of a box given in the local space of a transform.</summary>
@@ -934,23 +969,24 @@ namespace PlanetHarvest.Mining
             high = Vector3Int.FloorToInt(hi);
         }
 
-        /// <summary>Protected solid cells in a cell box, skipping cells of an already counted box.</summary>
-        private int CountProtectedIn(Vector3Int low, Vector3Int high, Vector3Int skipLow, Vector3Int skipHigh)
+        /// <summary>Protected cells of a cell box that were solid originally, skipping cells of an already collected box.</summary>
+        private void CollectProtectedIn(Vector3Int low, Vector3Int high, Vector3Int skipLow, Vector3Int skipHigh, Matrix4x4 frame)
         {
             var data = planet.Data;
-            int count = 0;
+            bool pad = BasePad && !PadOnDeck;
             for (int x = low.x; x <= high.x; x++)
             for (int y = low.y; y <= high.y; y++)
             for (int z = low.z; z <= high.z; z++)
             {
                 if (x >= skipLow.x && x <= skipHigh.x && y >= skipLow.y && y <= skipHigh.y && z >= skipLow.z && z <= skipHigh.z) continue;
                 var cell = new Vector3Int(x, y, z);
-                if (!data.IsSolid(cell) || !IsFoundation(cell)) continue;
+                // Same rule as IsFoundation, with one matrix instead of two transforms. It comes first: the box round the
+                // tilted keep-out holds some thirty times the cells of the keep-out, and a cell of a chunk that is not
+                // sampled is computed from the planet field.
+                if (!Elevator.InFootprint(frame.MultiplyPoint3x4(new Vector3(x + .5f, y + .5f, z + .5f))) && !(pad && IsFoundation(cell))) continue;
                 // The indestructible heart is not part of the initial count (VoxelData), so it is not subtracted either.
-                if (data.MaterialAt(cell) == MaterialId.PlanetHeart) continue;
-                count++;
+                if (data.IsOriginalSolid(cell)) protectedSolid.Add(cell);
             }
-            return count;
         }
 
         /// <summary>
@@ -1327,16 +1363,6 @@ namespace PlanetHarvest.Mining
             }
             // The cannon takes every program material (stage container or sale): nothing blocks the uplink any more.
             UplinkBlocked = MaterialId.None;
-        }
-
-        private long BiomassVolume => Elevator.WaterSettings.BiomassPerPlant * HarvestInventory.CubicMetre;
-
-        /// <summary>Takes a plant for good and books its biomass. Host side for both crew members.</summary>
-        public bool HarvestPlant(HarvestInventory pack, Vector3Int plant)
-        {
-            if (pack.Free < BiomassVolume || !landscape.Harvest(plant)) return false;
-            pack.TryAdd(MaterialId.Biomass, BiomassVolume);
-            return true;
         }
 
         /// <summary>
@@ -1727,6 +1753,7 @@ namespace PlanetHarvest.Mining
             var f = FleetOf(fleet);
             if (!f) { NoticeTo(owner, "place.blocked"); return false; }
             if (!f.TryPlace(in order, worldTarget, out string reason, yaw, worldNormal, viewer, BuildReach)) { SayTo(owner, reason); return false; }
+            ClearPlants(worldTarget, fleet == RobotFleet.Giant ? 5 : MastClearing);
             NoticeTo(owner, fleet == RobotFleet.Giant ? "giant.placed" : fleet == RobotFleet.Sweeper ? "sweeper.placed" : "build.robotPlaced");
             return true;
         }
@@ -1938,6 +1965,7 @@ namespace PlanetHarvest.Mining
                 SayTo(owner, reason);
                 return false;
             }
+            ClearPlants(worldTarget, fleet == RobotFleet.Giant ? 5 : MastClearing);
             NoticeTo(owner, "build.moved");
             return true;
         }
@@ -2268,6 +2296,7 @@ namespace PlanetHarvest.Mining
                 SayTo(owner, reason);
                 return false;
             }
+            ClearPlants(worldTarget, MastClearing);
             NoticeTo(owner, "build.moved");
             return true;
         }
@@ -2287,6 +2316,7 @@ namespace PlanetHarvest.Mining
                 SayTo(owner, reason);
                 return false;
             }
+            ClearPlants(worldTarget, MastClearing);
             NoticeTo(owner, "build.inserted");
             return true;
         }
@@ -2330,6 +2360,7 @@ namespace PlanetHarvest.Mining
                 return false;
             }
             beamBuilder = owner;
+            if (!inAir) ClearPlants(worldTarget, MastClearing);
             var line = Beams.LastBuilt;
             if (line.Port > 0 && Beams.IsConnected(line)) NoticeTo(owner, "build.portConnected", Beams.PortMaterial(line.Port).Name());
             else if (line.EndpointId > 0 && Beams.IsConnected(line))
@@ -2871,6 +2902,7 @@ namespace PlanetHarvest.Mining
             if (Planner && Menu != FieldMenu.Build && Planner.Active == BuildChoice.None) Planner.EndChain();
             CheckEnding();
             CheckWorkshopGrant();
+            StepSites();
             RideLift();
             FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
@@ -3203,22 +3235,8 @@ namespace PlanetHarvest.Mining
                 Equipment.Strike();
                 return;
             }
-            // A plant in or behind the face of an aimed building (reeds under a shore pump) never takes E from the building.
-            bool aimsBuilding = hitSomething && Buildings && hit.collider.GetComponentInParent<BuildingMarker>();
-            if (holdsTool && landscape.TryFindPlant(view.transform.position, view.transform.forward,
-                !hitSomething ? toolReach : aimsBuilding ? hit.distance - .05f : hit.distance + .3f, out var plant))
-            {
-                AimingAtPlant = true;
-                // One plant per press with every tool (the continuous tools too).
-                if (player.MinePressed && Inventory.Free >= BiomassVolume)
-                {
-                    DropToolInput();
-                    if (Crew.IsGuest) Crew.Request("plant", 0, plant);
-                    else HarvestPlant(Inventory, plant);
-                    Equipment.Strike();
-                }
-                return;
-            }
+            // The forest in the way: a held tool cuts the plant under the crosshair before the ground behind it (EarthMiningFlora).
+            if (holdsTool && onPlanet && RunPlants(fired, input, activeTool, activeLevel, toolReach, hitSomething, hit)) return;
             bool aimsPlanet = hitSomething && hit.distance <= toolReach && hit.collider.GetComponentInParent<VoxelPlanet>() == planet;
             var cell = aimsPlanet ? planet.CellAt(hit) : default;
             if (aimsPlanet)

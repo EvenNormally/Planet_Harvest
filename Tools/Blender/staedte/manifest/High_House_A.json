@@ -1,0 +1,13 @@
+{
+  "model": "High_House_A",
+  "half": [3.85, 3.61],
+  "height": 7.2,
+  "foundation": 3.0,
+  "bury": 3.5,
+  "site": true,
+  "interior": [[0, 1.8, 0, 5.8, 3.0, 4.6]],
+  "tris": [8266, 2428, 968],
+  "extra_tris": {"reveal": 646, "lines": 378},
+  "colliders": 7,
+  "reveal": {"part": "High_House_A_Reveal", "kind": "turn", "amount": 150, "axis": [0, 1, 0], "pivot": [1.9, 5.0, 0.3]}
+}

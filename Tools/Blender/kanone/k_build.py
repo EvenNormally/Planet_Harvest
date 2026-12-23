@@ -24,6 +24,8 @@ import k_barrel as Br  # noqa: E402
 import k_rail as Ra  # noqa: E402
 import k_arm as Ar  # noqa: E402
 import k_capsule as Ca  # noqa: E402
+import k_containers as Co  # noqa: E402
+import k_pose as Ps  # noqa: E402
 import k_deck as Dk  # noqa: E402
 import k_teleporter as Tp  # noqa: E402
 
@@ -39,7 +41,7 @@ polar = K.polar
 
 
 def build_colliders(m):
-    """Collider set of the elevator (same names) around the new breech, plus carriage, bay, console, braces, buyer."""
+    """Collider set of the elevator (same names) around the new breech, plus carriage, ring rail, cradles, console, buyer."""
     D = Lo.DECK
     m.col_cyl("COL_Platform_Deck", (0, D - 1.2, 0), Lo.PR, 2.4, 32)
     for i in range(48):
@@ -57,21 +59,18 @@ def build_colliders(m):
     for i, a in enumerate(Br.FEET):
         m.col_box("COL_Tower_Foot_%02d" % (i + 1), tuple(polar(7.0, a, D + 1.0)), (0.8, 2.0, 1.9), rot=(0, a, 0))
     # carriage (name kept from the cabin floor: follows SE_Cabin)
-    m.col_box("COL_Cabin_Floor", tuple(Lo.plane(7.8, 5.15)), (2.4, 3.6, 2.6), rot=(0, Lo.RAIL_A, 0), props={"ph_follows": "SE_Cabin"})
-    for i, yaw in enumerate(Lo.BAY_ANGLES):
-        c = Lo.bay_point(yaw)
+    m.col_box("COL_Cabin_Floor", tuple(Lo.plane(8.1, 10.65)), (2.0, 3.8, 2.6), rot=(0, Lo.RAIL_A, 0), props={"ph_follows": "SE_Cabin"})
+    # box girder of the ring rail (roof over the deck around the breech)
+    ry0, ry1 = Lo.GIRDER_Y0 - 0.05, Lo.CRANE_Y
+    for i in range(16):
+        a = 22.5 * i
+        m.col_box("COL_Ring_Rail_%02d" % (i + 1), tuple(polar(6.9, a, (ry0 + ry1) / 2)), (2 * Lo.GEAR_R * math.tan(math.radians(11.25)), ry1 - ry0, 1.36), rot=(0, a, 0))
+    for i in range(len(Lo.SLOT_ANGLES)):
+        c = Lo.bay_point(i)
         m.col_cyl("COL_Bay_%02d" % (i + 1), (c.x, D + 0.2, c.z), 1.5, 0.4, 16, {"ph_follows": "SE_Bay_%02d" % (i + 1)})
     c = Ca.console_matrix() @ Vector((0, 0.62, 0.02))
     m.col_box("COL_FireConsole", tuple(c), (2.0, 1.3, 1.05), rot=(0, Lo.CONSOLE_A, 0), props={"ph_follows": "SE_FireConsole"})
     m.col_box("COL_Buyer", tuple(polar(6.1, Lo.BUYER_A, Lo.BUYER_Y)), (2.2, 2.2, 1.3), rot=(0, Lo.BUYER_A, 0), props={"ph_follows": "SE_Buyer"})
-    k = 0
-    for a in Lo.BRACE_ANGLES:
-        for f, t in Br.brace_legs(a):
-            k += 1
-            q = f.lerp(t, 0.24)
-            z = (t - f).normalized()
-            c = m.col("COL_Brace_%02d" % k, tuple(q))
-            c.add(K.geo_box(), K.beam_matrix(f - z * 0.7, f.lerp(t, 0.5), 0.95, 0.95), "graphite")
     ang = math.degrees(math.atan2(3.0, 10.0))
     for prefix, o in (("SE_Bridge", 0.0), ("SE_BridgeB", 180.0)):
         tag = "" if o == 0 else "B"
@@ -115,11 +114,12 @@ def build(lod, scene):
     m = K.Model(colls, root)
     t0 = time.time()
     Br.build(m)
+    Ra.build_ring_rail(m)
     Ra.build_rail(m)
     Ra.build_carriage(m)
     Ar.build_arm(m)
-    Ca.build_capsule(m)
     Ca.build_bay(m)
+    Co.build_containers(m)
     Ca.build_console(m)
     K.BEVEL = False
     Dk.build_platform(m)
@@ -204,11 +204,29 @@ def measure():
                 "elbow": pt(Ar.ELBOW), "wrist": pt(Ar.WRIST), "tip": pt(Ar.TIP), "upper_length": round((Ar.ELBOW - Ar.SHOULDER).length, 4),
                 "fore_length": round((Ar.WRIST - Ar.ELBOW).length, 4), "head_length": round((Ar.TIP - Ar.WRIST).length, 4)},
         "travel_max": Lo.TRAVEL, "muzzle_y": Lo.MUZZLE_Y, "bore_radius": Lo.BORE_R,
-        "bay": {"radius": Lo.BAY_R, "yaw": list(Lo.BAY_ANGLES), "points": [pt(Lo.bay_point(a)) for a in Lo.BAY_ANGLES]},
-        "capsule": {"height": Lo.CAP_H, "radius": Lo.CAP_R, "neck_radius": Lo.NECK_R, "inner_floor": Lo.CAP_FLOOR, "fill_height": Lo.CAP_FILL_H},
+        "ring_rail": {"radius": Lo.CRANE_R, "top": Lo.CRANE_Y, "underside": Lo.GIRDER_Y0, "gear_radius": Lo.GEAR_R, "guide_radius": Lo.RAIL_FACE,
+                      "guide_y": [Lo.GUIDE_Y0, Lo.GUIDE_Y1], "switch_angle": Lo.RAIL_A, "wheel_radius": 0.21, "pinion_radius": 0.40},
+        "bays": [{"name": "SE_Bay_%02d" % (k + 1), "angle": a, "radius": Lo.RING_C, "y": round(Lo.BAY_Y, 4), "point": pt(Lo.bay_point(k)), "kind": Lo.KINDS[k],
+                  "reach": {str(s): round(Ps.reach(Ps.bay_wrist(s)), 3) for s in (1.0, Lo.CAP_SCALE)}} for k, a in enumerate(Lo.all_slots()[0])],
+        "capsules": capsules(objs),
+        "capsule_contract": {"height": Lo.CAP_H, "max_radius": Lo.CAP_R, "neck_radius": Lo.NECK_R, "largest_scale": Lo.CAP_SCALE},
         "console": {"angle": Lo.CONSOLE_A, "radius": Lo.CONSOLE_R, "lever_axis": pt(polar(1, Lo.CONSOLE_A + 90))},
         "objects": objs,
     }
+
+
+def capsules(objs):
+    """Name, height, largest radius (about the foot) and triangles of every container template."""
+    out = []
+    for kind in Lo.KINDS:
+        name = "SE_Capsule_" + kind
+        parts = [n for n in objs if n == name or n.startswith(name + "_")]
+        foot = objs[name]["pivot"]
+        far = max(math.hypot(q.x - foot[0], q.z - foot[2]) for n in parts for o in (bpy.data.objects[n],) for q in (K.U(o.matrix_world @ v.co) for v in o.data.vertices))
+        out.append({"name": name, "height": round(objs[name]["max"][1] - foot[1], 3), "radius": round(far, 3),
+                    "tris": [sum(objs[n]["tris"][k] for n in parts) for k in range(3)], "parts": parts,
+                    "fill_floor": round(objs[name + "_Fill"]["pivot"][1] - foot[1], 3), "fill_height": objs[name + "_Fill"]["props"]["ph_length"]})
+    return out
 
 
 def export():

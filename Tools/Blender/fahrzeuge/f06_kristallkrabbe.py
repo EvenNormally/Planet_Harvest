@@ -1,12 +1,14 @@
 """f06 crystal crab (AlienVehicle_CrystalCrawler): a broad eight-legged crab of alien make, half shell, half crystal.
 
-A flat heart-shaped carapace (aubergine, pearl rims, pink veins) on eight three-part legs; two unequal claws in front, left
-the heavy crusher, right the slim cutter; between them the dissolving field, a lens behind iris blades inside two counter
-rotating rings. Jaws, mouth flaps, palps, stalked eyes with lids, two antennae. On the back six vent plates with crystal
-clusters, the big crown crystal, the rider's saddle with its yoke, gills on the rear flanks and the tail curled under the
-stern. Stage parts: Kristallspeicher (1), Grossspeicher (2), Feldschwingen with two field arms and wheels (3).
+A broad vaulted shell of mother-of-pearl over a dark core: six ribbed scallops on the back (the vent plates), a fringe of
+smaller ones between the legs, a ridge of pink crystals that ends in the crown behind the rider. Eight three-part legs, armour
+that floats round a slender core, with lenses for joints and a big crystal for a claw. Two unequal claws in front, left the
+heavy crusher, right the slim cutter; between them the dissolving field, a lens behind iris blades inside two counter rotating
+rings. Jaws, mouth flaps, palps, stalked eyes with lids, two antennae; saddle with yoke, gills on the rear flanks, the tail
+curled under the stern. Stage parts: Kristallspeicher (1), Grossspeicher (2), Feldschwingen with two field arms and wheels (3).
+Nothing is bolted, there is no metal and no paint; one accent only (pink, glow slots).
 
-Files: f06_mass.py (dimensions, joints, small shapes), f06_beine.py, f06_scheren.py, f06_panzer.py (shapes), this file
+Files: f06_mass.py (dimensions, joints, colours, shape library), f06_beine.py, f06_scheren.py, f06_panzer.py (shapes), this file
 (movements, poses, checks). f06_takt.py plays the movements like the game does.
 
 The legs are not in the movement table: Vehicles/WalkerLegs.cs sets hip, knee and foot from the way the body walks, so the
@@ -322,6 +324,11 @@ SHOTS = (
     ("laden", dict(target=MID, yaw=215, pitch=18, distance=15.0, stage=3, pose="laden")),
     ("entladen", dict(target=MID, yaw=40, pitch=16, distance=15.0, stage=2, pose="entladen")),
     ("fahrer", dict(target=(0, 3.4, 0.3), yaw=-118, pitch=14, distance=7.0, stage=1, dummy=True)),
+    ("stufe1", dict(target=MID, yaw=40, pitch=20, distance=15.0, stage=1)),
+    ("stufe2", dict(target=MID, yaw=40, pitch=20, distance=15.0, stage=2)),
+    ("stufe3", dict(target=MID, yaw=40, pitch=20, distance=15.0, stage=3)),
+    ("fern", dict(target=MID, yaw=212, pitch=12, distance=50.0, stage=3)),
+    ("lod0", dict(target=MID, yaw=212, pitch=20, distance=16.0, stage=3, level=0)),
     ("lod1", dict(target=MID, yaw=212, pitch=20, distance=16.0, stage=3, level=1)),
     ("lod2", dict(target=MID, yaw=212, pitch=20, distance=16.0, stage=3, level=2)),
 )

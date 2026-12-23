@@ -63,7 +63,7 @@ namespace PlanetHarvest.Core
             if (keys == null) return;
             if (keys.f12Key.wasPressedThisFrame)
             {
-                open = !open;
+                Show(!open);
                 player.SetMenuOpen(open);
             }
             if (keys.f6Key.wasPressedThisFrame) ToggleFlight();
@@ -82,10 +82,31 @@ namespace PlanetHarvest.Core
             if (log.Count > 6) log.RemoveAt(log.Count - 1);
         }
 
-        private void OnGUI()
+        /// <summary>
+        /// Receives OnGUI for the panel. A component of its own that is only enabled while the panel is open: Unity prepares
+        /// IMGUI events for every enabled OnGUI (and allocates for them) even if it returns at once.
+        /// </summary>
+        private sealed class Panel : MonoBehaviour
         {
-            // useGUILayout is off while closed, so the closed panel costs no IMGUI layout pass.
-            useGUILayout = open;
+            public DeveloperMode Owner;
+            private void OnGUI() { if (Owner) Owner.DrawPanel(); }
+        }
+
+        private Panel panel;
+
+        private void Show(bool visible)
+        {
+            open = visible;
+            if (visible && !panel)
+            {
+                panel = gameObject.AddComponent<Panel>();
+                panel.Owner = this;
+            }
+            if (panel) panel.enabled = visible;
+        }
+
+        private void DrawPanel()
+        {
             if (!open || miner == null) return;
             GUI.skin.label.wordWrap = true;
             // Centred between the HUD columns, scaled for 1080p; opaque so the HUD below stays out of the way.
@@ -200,7 +221,7 @@ namespace PlanetHarvest.Core
                 miner.Planet.Earth.Depth(info), 1f / Mathf.Max(1e-4f, Time.smoothDeltaTime)));
             foreach (var line in log) GUILayout.Label("· " + line);
             GUILayout.EndScrollView();
-            if (GUILayout.Button(Localization.Text("dev.close"))) { open = false; player.SetMenuOpen(false); }
+            if (GUILayout.Button(Localization.Text("dev.close"))) { Show(false); player.SetMenuOpen(false); }
             GUI.DragWindow();
         }
 
@@ -213,7 +234,7 @@ namespace PlanetHarvest.Core
         }
 
         private static readonly string[] DevSites =
-            { "harbour.quay", "harbour.lowerQuay", "locks.third", "workshop.front", "hightown.lookout", "observatory.footplate", "lake.mountain", "lake.spore", "cave.first" };
+            { "harbour.quay", "harbour.lowerQuay", "locks.third", "workshop.front", "hightown.lookout", "observatory.front", "lake.mountain", "lake.spore", "cave.first" };
 
         private void TeleportToSite(PlanetHarvest.Planets.BakedWorld.Site site)
         {
@@ -506,7 +527,7 @@ namespace PlanetHarvest.Core
         public bool PlayFinale()
         {
             if (!CanCheat || miner.Finale == null || miner.Finale.Playing) return false;
-            open = false;
+            Show(false);
             Tainted = true;
             Report(Localization.Text("finale.devPlay"));
             miner.RehearseFinale();

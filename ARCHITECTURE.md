@@ -83,7 +83,7 @@ die bestätigte Pose (Spielstand Version 7).
 
 ## Orbitalkanone (Logistics, Progression)
 
-Entscheidungen #362–#377. Die Kanone ersetzt den Space Elevator; `EarthElevator`, `SpaceElevatorRig`, `SpaceElevatorModel`,
+Entscheidungen #362–#385. Die Kanone ersetzt den Space Elevator; `EarthElevator`, `SpaceElevatorRig`, `SpaceElevatorModel`,
 `EarthFreight`, `ShippingMenu` und die Modellnamen `SE_*` behalten ihre Namen (#363).
 
 - **Regeln (`Progression/EarthFreight`, rein):** Je Anforderung der laufenden Stufe ein Stufencontainer, so groß wie die
@@ -91,35 +91,47 @@ Entscheidungen #362–#377. Die Kanone ersetzt den Space Elevator; `EarthElevato
   und `DeliverDirect` füllen zuerst ihn, der Rest wird sofort verkauft (`SoldCredits`, `SoldVolume`, `LastSale`). Abgelehnt wird
   nichts, hinter der Kanone staut sich also nichts. `Load` wirft nur bei Material außerhalb des Programms.
 - **Lader und Schuss:** Volle Container stehen in `Queue`. `Flying`, `Returning`, `LegProgress` und `CabinLoad` beschreiben den
-  Laderarm (8 s hinauf, 5 s zurück), `Chambered` das Rohr, `State(material)` fasst das je Material zusammen (`CapsuleState`).
-  `CheckFire` nennt den Grund (`FireCheck`), `Fire` startet den Schuss (`ShotFlying`, `ShotProgress`, 5 s). Die Ankunft zahlt
-  Mengengeld und Bonus, schließt die Stufe, öffnet die nächste und meldet `ContractsRewarded`. `Hold` (Absenken) sperrt neue
-  Laderfahrten und den Schuss; was schon am Arm hängt oder fliegt, kommt an. `ForceStage` nur für Entwicklermodus und Szenarien.
-- **Szene (`Logistics/EarthElevator`):** `StageCapsule` je Anforderung in der Ladebucht (`Bay`, `Capsule`; Glas, Füllstand, Schild,
-  Größe logarithmisch über `ScaleFor`). `Slot`/`Plots` sind nur noch die Portplätze je Material. `CargoStream` fliegt vom
-  Trichter zur Kapsel oder zur Ankaufluke. Marker: `ElevatorIntake` (Trichter), `ShippingTerminal` (Verschluss),
-  `LaunchTrigger` (Feuerpult).
-- **Bewegung:** `LoaderMotion` (rein) ist der Fahrplan des Arms, allein aus dem replizierten Laderzustand: greifen, heben,
-  fahren, über die Mündung schwenken, loslassen, zurück. `LoaderArm` rechnet daraus die Gelenke (`RobotIk.TwoBone`, Maße aus der
-  Ruhelage des Modells). `SpaceElevatorRig` setzt Rohrsegmente und Schiene (`SetBuilt`), Schlitten (`SetCarriage`), Kammerlampen,
-  Pultlampe und Rückstoß (`Animate`); `Arm`, `Capsule`, `FireConsole` und `Buyer` dürfen fehlen.
-- **Schuss-Effekt:** `CannonBlast` (Mündungsblitz, Rauchring, Staub auf dem Deck, Geschoss mit Spur; einmal gebaut, ein Schuss
-  stößt nur Partikel aus). Das Ereignis `ShotFired` löst `ViewShake` aus, `ExpeditionAudio` spielt Schuss und Einwurf.
+  Laderarm (12 s hinauf, 7 s zurück, für jeden Platz gleich lang), `Chambered` das Rohr, `State(material)` fasst das je Material
+  zusammen (`CapsuleState`). `CheckFire` nennt den Grund (`FireCheck`), `Fire` startet den Schuss (`ShotFlying`): 9 s Zündung,
+  12 s Flug, `ShotProgress` läuft über beides zusammen (`ShotSeconds` = 21), `Igniting` und `ShotRemaining` sind daraus abgeleitet.
+  Erst die Ankunft zahlt Mengengeld und Bonus, schließt die Stufe, öffnet die nächste und meldet `ContractsRewarded`. `Hold`
+  (Absenken) sperrt neue Laderfahrten und den Schuss; was schon am Arm hängt oder fliegt, kommt an, und die Plattform wartet
+  darauf (#385). `ForceStage` nur für Entwicklermodus und Szenarien.
+- **Szene (`Logistics/EarthElevator`):** zwölf Plätze im Ring um das Rohr, Platz i gehört Material i des Programms (`BayAzimuth`,
+  `Container(material)`; `Capsule(material)` nur, solange die Stufe es verlangt). Auf jedem steht immer eine `StageCapsule` aus
+  der Vorlage ihres Materials (`SpaceElevatorRig.CapsuleFor(ContainerKind)`): offen (`Open`, Größe logarithmisch über `ScaleFor`,
+  Füllstand, Schild) oder verschlossen (`Seal`, dunkel, „wird sofort verkauft“). `Slot`/`Plots` sind die Portplätze je Material.
+  `CargoStream` fliegt vom Trichter zur Kapsel oder zur Ankaufluke. Marker: `ElevatorIntake` (Trichter), `ShippingTerminal`
+  (Verschluss), `LaunchTrigger` (Feuerpult).
+- **Bewegung:** `LoaderMotion` (rein) ist der Fahrplan des Arms, allein aus dem replizierten Laderzustand: auf der Ringschiene zum
+  Platz, greifen, über den Ring heben, auf dem kürzeren Weg zurück zur Weiche bei 270° (`HomeAzimuth`), am Rohr hinauf, über die
+  Mündung schwenken, loslassen, zurück. Gäste lassen den Fortschritt zwischen zwei Paketen selbst weiterlaufen. `LoaderArm`
+  rechnet daraus die Gelenke (`RobotIk.TwoBone`, Maße aus der Ruhelage des Modells). `SpaceElevatorRig` setzt Rohrsegmente und
+  Schiene (`SetBuilt`), Schlitten (`SetCarriage(height, azimuthDegrees)`), Kammerlampen, Pultlampe und Rückstoß (`Animate`);
+  `Arm`, `Capsule`, `FireConsole` und `Buyer` dürfen fehlen.
+- **Zündfolge (`Logistics/FiringSequence`, rein, #383):** `At(age, segments)` liefert aus dem Alter des Schusses das ganze Bild
+  (`FiringFrame`): `Lock` 0–2 s, `Charge` bis zum Schuss bei 9 s, `Flight` bis 21 s, `Afterglow` bis 30 s. `FiringClock` führt die
+  Zeit (Host genau, Gast geglättet) und steigt beim Laden oder Beitreten in der richtigen Phase ein. Daran hängen Segment- und
+  Kammerlampen, der Feuerhebel, der Rückstoß (`RecoilTravel`), `CannonBlast` (Spulen, Ventile, Blitz, Druckwelle, Rauchsäule,
+  Geschoss mit Spur; einmal gebaut, ein Schuss bewegt und stößt nur aus) und `Audio/CannonVoice`. Der Blitz beleuchtet die
+  Umgebung über `_PH_Blast` in `PlanetToon.hlsl`. `ShotFired` und `Rumbled` lösen `ViewShake` aus.
 - **Bedienung und Koop:** `EarthMining.RequestFire` für Feuerpult (`HoldToFire`, 0,8 s) und Ladestand. Absichten: `unload`
   (Reichweite zum Trichter), `load` (Kapsel im Blick, nur ihr Material und höchstens ihr Rest), `fire` (Abstand zur Plattform,
   Alarm, `CheckFire`). Der Frachtzustand reist vollständig mit; Arm, Kapseln und Schuss leitet jede Maschine daraus ab.
-- **Ladestand (`UI/ShippingMenu`, `FieldMenu.Shipping`):** Kapseln als Säulen, Sofortverkäufe, Rohr mit Schlitten und Feuerknopf,
-  Plattformstreifen, Knöpfe für Drohnenrouten und Weltkarte.
-- **Spielstand v31:** `FreightSnapshot` mit `stage`, `chamberByMaterial`, `advanceByMaterial`, `unpaidByMaterial`, `shot`,
-  `shotProgress` und den Verkaufssummen; `EarthFreight.Check` prüft geladene Stände. `UpgradeToCannon` migriert
-  30 → 31 (#371). Bilanz: `BalancePool.Containers` = Kapseln, `Cabin` = Arm, Rohr und Schuss, `Orbit` = geliefert samt Verkauf.
+- **Ladestand (`UI/ShippingMenu`, `FieldMenu.Shipping`):** Kapseln als Säulen in Ringreihenfolge, Sofortverkäufe, Rohr mit
+  Schlitten und Feuerknopf, Plattformstreifen, Knöpfe für Drohnenrouten und Weltkarte.
+- **Spielstand (seit v31):** `FreightSnapshot` mit `stage`, `chamberByMaterial`, `advanceByMaterial`, `unpaidByMaterial`, `shot`,
+  `shotProgress` und den Verkaufssummen; `EarthFreight.Check` prüft geladene Stände. `UpgradeToCannon` migriert 30 → 31 (#371).
+  Bilanz: `BalancePool.Containers` = Kapseln, `Cabin` = Arm, Rohr und Schuss, `Orbit` = geliefert samt Verkauf.
 - **Modell:** Kit `Tools/Blender/kanone/` → `OrbitalCannon_v1` in `Art/Models/Base`, Import und Prefab über
-  `Editor/SpaceElevatorImport` (Menü „Orbitalkanone Prefab bauen“). Schnittstellenmaße des Decks stehen in `k_layout.py`.
+  `Editor/SpaceElevatorImport` (Menü „Orbitalkanone Prefab bauen“). Schnittstellenmaße des Decks und die Ringwinkel stehen in
+  `k_layout.py`, die zwölf Vorlagen `SE_Capsule_<ContainerKind>` in `k_containers.py`; `k_check.py` prüft ihren Vertrag, die freie
+  Rundfahrt und die Reichweite des Arms (#379).
 - **Testwelt:** Station 64 verkauft stufenfremdes Material, füllt eine ganze Stufe und feuert.
 
 ## Space Elevator v3 (Logistics)
 
-> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten der Import der `ph_*`-Eigenschaften und `COL_*`, das Auslesen aller Maße durch `SpaceElevatorRig` und die Brücke, nicht mehr Kabine, Halteseil, Rollen und Container je Material.
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten der Import der `ph_*`-Eigenschaften und `COL_*`, das Auslesen aller Maße durch `SpaceElevatorRig` und die Brücke, nicht mehr Kabine, Halteseil, Rollen und die alten Container.
 
 Modell aus `BlenderExports/SpaceElevator` mit Importskala 0,55 (`SpaceElevatorModel.Scale`). `Editor/SpaceElevatorImport`
 liest die `ph_*`-Properties in `Art/ModelPart`, macht aus `COL_*` Collider (Keep-out nur als Volumen) und baut das Prefab mit
@@ -176,17 +188,18 @@ frei, gründet die geplanten Bauraster und baut je Frame eine Station; `Core/Tes
   TCP-Gast im selben Prozess. Nach einem Zurücksetzen schickt `ExpeditionCrew.ResendWorld` den Vollzustand.
 - **Speichern:** nur in `TestGround.SaveFolder`; nach dem Laden setzt `Director.Loaded` die Bilanzen neu auf.
 
-## Küstenplanet: gebackene Grundwelt, Streaming, Städte (Stand 01.12.2026)
+## Küstenplanet: gebackene Grundwelt, Streaming, Städte (Stand 23.12.2026, Weltversion 4)
 
 Seit dem Küstenplaneten ist die Grundwelt **eine feste, versionierte Datei für alle Spieler**:
 `Assets/_Game/World/Kuestenplanet.bytes` (≈ 3,7 MB, Deflate), referenziert von `StarterEarth.asset` (`bakedWorld`) und damit im
 Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl **Planet Harvest → Welt → Küstenplanet neu backen**
 (`Editor/WorldBakeTool`, Batch: `-executeMethod PlanetHarvest.Editor.WorldBakeTool.BakeFromCommandLine`).
 
-- `Planets/CoastWorldGenerator` (rein, nur Bake und Tests): Entwurf als vorzeichenbehaftete Abstände und Höhenprofile –
+- `Planets/CoastWorldGenerator` (rein, nur Bake und Tests, `Version` = 4): Entwurf als vorzeichenbehaftete Abstände und Höhenprofile –
   Meer (⅓ der Oberfläche, Sichelbucht, Klippen, Strände, zwei Inseln, Hafenbecken), Bergsee zwischen Basaltwänden mit Buchten,
   Ausläufer und Schleusengraben, Sporensee mit Landzunge, Wasserscheide, Landeplateau, Terrassen der Städte („Pads“ im lokalen
-  Kugelrahmen), Höhlen, Erzadern, Orte und Bauteilposen, Laufroute (Großkreis z = 0 mit Umweg um die Basis).
+  Kugelrahmen), Höhlen, Erzadern, Orte und Bauteilposen, Verschüttung der Bauwerke, Biome (Urwald als Normalfall, #399),
+  Laufroute (Großkreis z = 0 mit Umweg um die Basis).
 - `Planets/BakedWorld`: Würfelkugel-Höhenkarte (6 × 641² Stützstellen, äquiangular, gemeinsame Kantenwerte, bilinear), Biom- und
   Wasserkörperkarte (Becken, in das eine Richtung entwässert), Kapseln (Höhlen), orientierte Kisten (Sedimentpfropfen, Werkstatt),
   Adern, Orte (`spawn`, `harbour.quay`, `locks.third`, `workshop.portal`, `observatory.relief`, `pump` …), Bauteile, Route,
@@ -204,21 +217,70 @@ Player-Build enthalten. Erzeugt wird sie nur durch den expliziten Editor-Befehl 
   `PlanetFarCut.hlsl`, Schlüsselwort `_PH_FAR_SHELL`), damit ihre groben Schrägen nicht vor echten Grubenwänden stehen.
   Abbau fern aller Spieler erscheint auch in der Fernansicht: `PlanetFarShell.Touch` hört auf `CellMined`/`CellRestored` und senkt
   die betroffenen Kacheln nach (3 je Bild, `FarShellPlayTests.Far01`); Tunnel sieht man dort nicht.
-- Deko und Bäume suchen ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
-  erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt).
-- **Städte** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus
-  `BlenderExports/FBX/Coast*`): Bauteile an ihren gebackenen Posen (lokal oben = radial), `COL_*`-Hilfskörper als MeshCollider,
-  Stadtgruppen unter 330 m Abstand aktiv. Das Sternwarten-Relief wird zur Laufzeit aus der Höhenkarte erzeugt (alte Uferlinie
+- Deko (Steine, Kristalle, Pflanzen in Höhlen und Seen) sucht ihren Boden über `VoxelPlanet.TryGround`/`TryVoxelRay` (Voxeldaten statt Collider); Deko wird je Sektor
+  erst beim ersten Sichtkontakt instanziert (Dichte auf r ≈ 180 m gedeckelt). Alles, was an der Oberfläche wächst, kommt aus
+  `Planets/Flora` (Abschnitt „Wildnis“).
+- **Städte und Einzelruinen** (`Planets/CoastSettlements`, Modelle über `Art/CoastModelSet` ← `Editor/CoastModelImport` aus
+  `Art/Models/Coast`, Kit `Tools/Blender/staedte`): 92 Bauwerke an ihren gebackenen Posen (lokal oben = radial) auf der Ebene
+  `PhysicsLayers.Structure`, `COL_*`-Hilfskörper als Kollider. Unter 330 m Abstand entstehen sie zu zweit je Bild, eine Stadt als
+  Gruppe, jede Einzelruine für sich. Bodenkontakt, Verschüttung und Freilegen: nächster Abschnitt. Das Sternwarten-Relief wird zur Laufzeit aus der Höhenkarte erzeugt (alte Uferlinie
   = Sporensee + 1,4 m, gleiche Ausrichtung wie die Sichtöffnung), die Werkstatt hat eine Lampe.
 - Wasser: `WaterSurfaces` baut die Flächen aus der Wasserkarte; `TryWaterDepth` fragt das Becken der Richtung und dessen Pegel
   ab. Nur der Bergsee (Index 0) hat einen Pumpvorrat; `PumpStation.Basin` ist das Becken vor dem Einlass, das Meer bleibt fest.
-- Spielstände: Schema unverändert (v14); der Weltschlüssel `earth-starter/base/<Basisversion>` bindet sie an die Grundwelt.
-  Stände einer anderen Basis werden mit `save.otherBase` abgelehnt, die Datei bleibt. Positionsplausibilität jetzt 2 km
+- Spielstände: Der Weltschlüssel `earth-starter/base/<Basisversion>` bindet sie an die Grundwelt.
+  Stände einer anderen Basis, auch der Küstenwelt vor Weltversion 4, werden mit `save.otherBase` abgelehnt, die Datei bleibt.
+  Positionsplausibilität 2 km
   (`MinerSnapshot.MaxPoseDistance`; vorher 200 m, hätte auf r 340 m Speichern, Koop-Posen und Fahrzeuge abgelehnt).
+
+## Bauwerke und Grabungsstätten (Stand 23.12.2026, Spielstand v32)
+
+Entscheidungen #386–#395.
+
+- **Maße (`Planets/StructureSpecs`):** eine Zeile je Modell (halbe Grundfläche, Höhe, Fundament, Verschüttung, Stätte ja/nein,
+  Bewegung, Innenräume). Die Tabelle zwischen den Marken `// <specs>` schreibt das Menü „Küstenmodelle: Maße aus Manifesten
+  übernehmen“ aus `Tools/Blender/staedte/manifest/*.json`. Danach muss die Welt neu gebacken werden.
+- **Bodenkontakt (`Planets/StructureSiting`, rein):** `Place` tastet die Grundfläche im 1-m-Raster ab und legt die Bodenlinie auf
+  den tiefsten Punkt; das Fundament reicht 3 m darunter. Der Bake ebnet nur ein, was Fundament und Verschüttung nicht verdecken, und
+  häuft dann die Hügel in die Höhenkarte (`Bury`, `FillRooms`). Handhöhen gibt es nicht mehr.
+- **Regel (`Progression/ExcavationSites`, rein):** Kennung = Index in `BakedWorld.Structures`. Die Grabung sind die ursprünglich
+  festen Zellen der Hülle, die nicht ganz im Mauerwerk liegen; frei ab 92 % (`ClearedShare`). Gezählt wird über die Zellereignisse,
+  also bei jedem Abbauweg; die Zellliste entsteht erst in der Nähe und portionsweise (`Step`). `Restore` und `Capture` kennen nur
+  fertige Stätten, `Check` prüft geladene Stände.
+- **Ablauf (`Mining/EarthMiningSites`):** `FinishSite` läuft nur bei Host und Solo, zahlt einmal über `ExcavationRewards` (Credits, bei
+  einer ganzen Stadt dazu Dynamit, nie Material) und meldet die Stätte mit `Crew.AnnounceSite`. Beim Gast übernimmt
+  `SiteFinishedByHost`.
+- **Bild:** `SiteReveal` (`RevealTimeline`, 6 s: Staub, drei Linien, bewegliches Teil `<Modell>_Reveal`), gesteuert von `SiteStage`
+  (zwei Plätze). Laden, Beitritt und Streaming setzen den Endzustand sofort.
+- **Zielen:** `PhysicsLayers.InteractionMask` lässt die Ebene `Structure` aus. Werkzeuge, E und die Gastprüfung des Hosts gehen durch
+  Mauern hindurch; Körper, Geschosse und Platzierung nicht.
+- **Anzeige:** Blickkarte bis 24 m (`EarthHud.ShowSite`), Symbole auf der Weltkarte (`MapMarkerKind.Site`), Texte in
+  `UI/LocalizationSites`.
+
+## Wildnis: instanzierte Pflanzen und Roden (Stand 23.12.2026, Spielstand v32)
+
+Entscheidungen #396–#403.
+
+- **Feld (`Planets/Flora/FloraField`, rein):** Würfelkugel mit Sektoren von rund 28 m, je Sektor 521 feste Plätze (`PlantId` = Sektor +
+  Index). Art, Variante, Drehung und Größe folgen aus Weltschlüssel, Biom, Hang und Wasser, Host und Gast rechnen dasselbe. Lichtungen um
+  Landepol und Plattform; Dornenbänder entlang einer Rauschlinie. `FloraSpecies` ist Teil des Spielstandformats: nur hinten ergänzen.
+- **Zustand (`FloraState`):** nur gefällte Pflanzen, ein Bitset je berührtem Sektor. Fehlt die tragende Zelle, ist die Pflanze weg, ohne
+  dass es gespeichert wird.
+- **Szene (`FloraWorld`, `FloraRenderer`, `FloraFalls`):** kein GameObject je Pflanze. `Graphics.RenderMeshInstanced` in drei Stufen
+  (Bäume 35 / 80 / 160 m, Unterholz 12 / 25 / 45 m), Sektoren strömen mit einem Budget je Bild nach. Dahinter färbt `EarthTerrain.shader`
+  den Boden als Kronendach (`Canopy`). Kollision aus einem Vorrat von Kapseln im Umkreis von 12 m um die Spieler, nur für Bäume, Dornen und
+  liegende Stämme. `TryFindPlant` rechnet, ohne Physik.
+- **Form:** `Art/Shaders/Flora.hlsl` (`FloraShape`) verformt jede Instanz nach ihrem Standort, in allen Pässen gleich; der Fuß bleibt
+  stehen. Keine Kontur- und keine Tuschemaske. Meshes und Eigenschaften je Art liegen in `ScriptableObjects/FloraCatalog.asset`
+  (`Editor/FloraImport` aus dem Kit `Tools/Blender/pflanzen`).
+- **Roden (`Mining/PlantCutting`, rein; `Mining/EarthMiningFlora`):** Werkzeug halten, Dauer = Zähigkeit durch Tempo des Werkzeugs.
+  `HarvestPlant` bucht Biomasse, soweit der Rucksack Platz hat (`PlantBiomass`), der Rest verfällt.
+- **Räumen ohne Ertrag (`ClearPlants`, Host/Solo):** Gebäude, Konstruktionsteile, Masten, Roboter und gefahrene Fahrzeuge
+  (`VehicleBay.CrushPlants`: Schwebefahrzeuge nur Unterholz, schwere Maschinen auch Bäume).
+- **Messung:** `-ph-benchmark-forest` schreibt `benchmark-forest.txt`.
 
 ## Space Elevator v4: Plattform, Ports, Absenken
 
-> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten Plattform, Plätze, Ports mit Materialbindung, Beine, Rampen und Absenken (`Hold` hält jetzt Laderarm und Schuss an), nicht mehr die Container je Material und die Kabinenfahrten. Das Versandterminal heißt jetzt Ladestand.
+> Abgelöst durch die Orbitalkanone (ENTSCHEIDUNGEN #362 ff.); weiter gelten Plattform, Plätze, Ports mit Materialbindung, Beine, Rampen und Absenken (`Hold` hält jetzt Laderarm und Schuss an), nicht mehr die alten Container und die Kabinenfahrten. Das Versandterminal heißt jetzt Ladestand.
 
 Modell `BlenderExports/SpaceElevator/Scripts/se_build_v4.py`, Import Maßstab 1. `SpaceElevatorRig` liest Plätze
 (`SE_Slot_XX`), Ports (`SE_Port_XX` mit Ring/Licht/Schild), Teleskopbeine (`SE_Leg_XX`) und beide Rampen aus dem
@@ -745,16 +807,17 @@ Versioniertes Save-Schema: Welt-Seed + Generatorversion + Chunk-Deltas + Inventa
 Container + Wirtschaft/Upgrades. Stabile Material-IDs, keine Scene-Objekt-Referenzen.
 Atomisches Schreiben mit Sicherung und Migration; Änderungen am Generator dürfen alte
 Saves nicht still verändern. Determinismus, Chunk-Ränder, Masse/Volumen und Roundtrips testen.
-Aktuell Spielstand v31 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
+Aktuell Spielstand v32 (`ExpeditionSnapshot.CurrentVersion`, auch Kennung im Koop-Handshake und in der Steam-Lobby;
 v22 Wasserkörper, v23 Crew mit vier Plätzen, siehe „Koop mit bis zu vier Spielern“, v24 verknüpfte Logistik, siehe
-„Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“): seit v17 Werkzeugstufen,
+„Verknüpfte Logistik“, v31 Orbitalkanone, siehe „Orbitalkanone“, v32 Pflanzen (`flora`, `plantBiomass`) und Grabungsstätten
+(`excavated`), siehe „Wildnis“ und „Bauwerke und Grabungsstätten“; `plants` entfällt dabei): seit v17 Werkzeugstufen,
 gestufte Fähigkeiten (Uplink, Seitenschub, Schubdüsen, Erzfach, Erzpeilung) und Fahrzeugstufen samt Arbeitsebene; v18
 ergänzt Baufelder, Rastergebäude, Frachtkapseln, Strahlstufen, weitere Roboterflotten, Fertigungsaufträge und Drohnen
 (Abschnitt „Baumodus, Gebäude und Logistik“); v19 ergänzt Hotbar-Verknüpfungen, Konstruktionsteile, Gebäude auf Decks
 und den Platz laufender Werkstattaufträge (Abschnitt „Baupanel, Werkstatt und Konstruktion“); v20 macht Strahlstufe und
 Lizenz 3 (Mk IV, Schwebeknoten) gültig, ohne Daten zu ändern (Abschnitt „Schwebeknoten Mk IV“); v21 speichert Roboter mit
 Zonenadresse, Schale und Standplatz statt Quader (#205). Ältere Stände werden migriert, sofern ihre Weltkennung noch passt;
-mit Generator 8 (#200) passt keine ältere Küstenwelt mehr.
+mit Generator 8 (#200) und erneut mit Generator 9 und Weltversion 4 (#405) passt keine ältere Küstenwelt mehr.
 
 ## Schwebeknoten Mk IV (Stand 05.12.2026, Spielstand v20)
 
@@ -878,6 +941,9 @@ reinen Funktionen und sendet den Zustand (10 Hz) und beim Beitritt den vollstän
   gezielt an ein Mitglied (`NoticeTo(seat, …)`) oder an alle (`NoticeGuests`). Getrennte Mitglieder behalten ihren Platz.
 - **Spielstand v23:** `MinerSnapshot` mit `seat`, `id`, `name`, `online`; `guests[]` statt `guest`. Die Bilanz zählt
   alle Rucksäcke, auch die abwesender Mitglieder. Migration 22 → 23 macht den alten Gast zu Platz 1 ohne Kennung.
+- **Pflanzen und Grabungen (v32, #395, #406):** `flora` reist nur im Vollzustand, danach nennt `CrewPacket.felled` die neu gefällten
+  Pflanzen. `excavated` kommt nur nach einer Änderung mit (`excavatedSent`). `site` ist eine einmalige Nachricht des Hosts für Animation,
+  Klang und Text. Der Gast sendet beim Roden `plant` mit seinem Zielstrahl, der Host schneidet mit eigener Uhr (`CrewMember.PlantCuts`).
 - **Steam (`Net/SteamService`, `SteamLobby`):** Steamworks.NET `2025.165.0`, App-ID nur in `SteamService.AppId` (480,
   Test-App). Kein Start im Batchmodus. Freundeslobby für 4 mit `game`, `version`, `state`; Einladung über das Overlay,
   Beitritt über `GameLobbyJoinRequested_t` oder `+connect_lobby`. `Editor/SteamBuildStep` legt `steam_appid.txt` neben
@@ -1024,3 +1090,45 @@ Entscheidungen #308–#314, Messung `Docs/Reports/QA-022-Testwelt-Bildspitzen.md
   weisen sie vor der Rückkehr zu: Der Collider steht weiterhin, bevor der Aufrufer weitermacht.
 - **Messung:** `TestWorld/FrameSpikes` ordnet Bilder ab 20 ms den Unity-Phasen und den eigenen `PH.*`-Markern zu
   (`ProfilerRecorder`, kein eingeschalteter Profiler).
+
+## Modelle, Figurenbewegung und Leistung (Stand 23.12.2026 b, Spielstand v32 unverändert)
+
+Entscheidungen #408–#431, Messung `Docs/Reports/QA-026-Modelle-Figuren-Leistung.md`.
+
+- **Alien-Werkzeuge:** Die sechs Geräte kommen aus `Tools/Blender/werkzeuge/t06…t11` mit drei Detailstufen in einem FBX
+  (`<Teil>__L1`, `__L2` als Kinder des Teils; `Editor/ToolModelImport.ToolModelLevels` baut die `LODGroup`). `build_tool.py`
+  prüft den Vertrag und exportiert sonst nichts; `--install` kopiert nur den geprüften Stand. `ToolRigBinding` bewegt
+  weiter nur `<Teil>`; der Leuchtkanal setzt `_Glow` auch an den Kindern der Detailstufen. Auch die dritte Person bekommt
+  ein Rig (`CharacterRig.HoldTool`).
+- **Alien-Schale:** Materialklasse 10 (`uv1.x` = 11) hat in `Art/Shaders/FieldFinish.hlsl` einen Perlmutt-Zweig. Klasse 11
+  ist abgenutzter Satinlack; Alien-Modelle dürfen sie nicht für Schalen verwenden.
+- **Fahrzeuge:** Alle sieben fahrbaren Modelle sind neu, bei gleichem Vertrag (Teile, Eltern, Drehpunkte, Anker, Maße
+  ±10 %). `VehicleMotions` änderte sich nur beim Riesenbohrer (`Bohrsegment*` drehen gemeinsam) und beim Leviathan (Ranken).
+  `VehicleBay.BuildHeavy` nutzt `Sitzpunkt`/`Kamerapunkt` für Läufer **und** Leviathan.
+- **Figuren:** Körper aus `char_specs.py`/`char_kit.py` (flache Facetten mit weichen Fasen, 25 Knochen wie bisher), Clips
+  aus `char_anims.py`. Beine in Bodenclips entstehen aus Fußzielen (`char_gait.py`: Standphase, Abrollen über den Ballen,
+  Zweiknochen-Lösung, als FK gebacken). Das Manifest nennt je Laufclip `speed` (m/s) und `stride`; `clipcheck.py` prüft
+  Sohle (höchstens 1 cm im Boden), Rutschen (höchstens 2 cm) und Durchdringung und ist vor jedem Export Pflicht.
+- **Gang zur Laufzeit:** Der Mischbaum hält jeden Clip bei seinem echten Tempo (Idle 0, `Stroll` 1,5, `Walk` 4, `Run` 7,
+  `WalkBack` 3, Seitschritte 3,5 m/s). `Characters/GaitBlend` (reine Logik) rechnet aus dem Ist-Tempo den Faktor `Pace` für
+  den Zustand `Fortbewegung`, sodass die Füße nicht rutschen; Idle mischt sich nur unter 0,3 m/s bei. `FootPlanting` stellt
+  die Füße nach der Animator-Auswertung auf den echten Boden (ein Strahl je Fuß entlang des eigenen Unten der Figur,
+  `LegSolver`), nur in der Nähe und ohne Allokation. Ob eine Figur in der Luft ist, sagt das Posenbit `ActAirborne`, nicht
+  mehr die Steiggeschwindigkeit.
+- **Titel:** `UI/TitleShow` stellt alle Figuren auf `CharacterAvatar.CentreHeight`; der Träger läuft mit `Stroll` und folgt
+  dem Boden je Bild über einen Strahl. `CharacterRig` setzt Tempo ungedämpft, wenn die Zeit steht (`SetMotionNow`).
+- **Kanone:** `Editor/SpaceElevatorImport.CannonMerge` fasst unbewegte Teile beim Import je Detailstufe zusammen
+  (`Statisch`, `Statisch_Klein`); was `SpaceElevatorRig` liest, bleibt einzeln. Kennung in den `.fbx.meta`
+  (`userData: ph-merge-1`).
+- **Speichern:** `Core/SaveQueue` schreibt Autospeicherstände im Hintergrund (Erfassen und Prüfen im Hauptthread, ein
+  Auftrag zur Zeit, ein wartender wird vom neueren ersetzt). F5, Menü und Beenden schreiben synchron bzw. rufen
+  `FlushSaves()`.
+- **Koop:** `Core/CrewSections` vergleicht den Text der Abschnitte Fracht, Fahrzeuge, Flotte, Präzision, Kehrer,
+  Wasserwerke und Ausrüstung je Platz. Unveränderte nennt `CrewPacket.same` (Bitmaske: 1 Fracht, 2 Fahrzeuge, 4 Flotte,
+  8 Präzision, 16 Kehrer, 32 Wasserwerke, 256 << Platz Ausrüstung); der Gast setzt seine gehaltene Kopie ein. Posen reisen
+  je Takt. Host und Gast brauchen denselben Stand.
+- **Nichts jedes Bild neu:** `FloraRenderer` behält Stapel bis zu einer Bewegung des Auges (0,25 m, 1,5°) oder einer
+  Sektoränderung (`Planets/Flora/FloraHold`), `PlanetDecoration` baut Sektoren mit Zeitbudget, `VoxelPlanet` verwendet
+  Chunk-Objekte wieder, Station und Hologramm ruhen ab 80 m. Vorschaukameras (Zieltextur, ohne Schatten) bekommen keine
+  Konturmasken (`ShaderLookFeature.IsPreview`). Bewegte HUD-Teile liegen auf eigenen Unter-Canvas.
+- **Testwelt:** Liefernde Stationen zielen auf den Port ihrer Seite; die Zuordnung steht nur in `TestWorldLayout.Ports`.

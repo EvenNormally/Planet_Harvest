@@ -44,11 +44,19 @@ namespace PlanetHarvest.TestWorld
         private readonly List<HarvestInventory> loops = new List<HarvestInventory>();
         private int beamStamp;
         public int Updates { get; private set; }
+        /// <summary>Felled plants as this guest knows them: the join snapshot plus the plants of every later update.</summary>
+        public Planets.Flora.FloraState Flora { get; } = new Planets.Flora.FloraState();
+        /// <summary>Plants that came with updates (not with the join snapshot).</summary>
+        public int PlantsReceived { get; private set; }
         /// <summary>The host's last logistics statistic (#301), empty until one arrived.</summary>
         public string LogisticsStats { get; private set; } = string.Empty;
         /// <summary>Localization key of the last notice or refusal the host sent.</summary>
         public string Notice { get; private set; }
         public long BytesReceived => link.BytesReceived;
+        /// <summary>Finished excavation sites as this guest knows them; null until the world arrived.</summary>
+        public int[] Excavated { get; private set; }
+        /// <summary>Sites whose animation the host announced, in order (once per site).</summary>
+        public List<int> SitesShown { get; } = new List<int>();
 
         public void Join(int port) => link.Join("127.0.0.1", port, Time.unscaledTime);
 
@@ -82,6 +90,10 @@ namespace PlanetHarvest.TestWorld
                 packet.choice = chain;
                 packet.contact = new Vector3Int(node, nodesSeen, tier);
             });
+
+        /// <summary>"plant": one aim packet of a guest that stands at <paramref name="feet"/> and holds its tool at a plant.</summary>
+        public void SendPlant(Planets.Flora.PlantId plant, Vector3 feet, Vector3 up, Vector3 forward) =>
+            Send("plant", feet, up, forward, packet => packet.contact = new Vector3Int(plant.Sector, plant.Index, 0));
 
         /// <summary>An intent with an id and a text (a planned route, a name) by a guest that stands at <paramref name="foot"/>.</summary>
         public void SendText(string kind, int id, string text, Vector3 foot, Vector3 up) =>
@@ -120,6 +132,7 @@ namespace PlanetHarvest.TestWorld
                 case "world":
                     if (packet.epoch != epoch) { epoch = packet.epoch; Cells.Clear(); }
                     Take(packet.state);
+                    Flora.Restore(packet.state?.flora);
                     Seat = packet.seat;
                     TakeBeams(packet);
                     break;
@@ -127,7 +140,15 @@ namespace PlanetHarvest.TestWorld
                     Updates++;
                     if (!string.IsNullOrEmpty(packet.logisticsStats)) LogisticsStats = packet.logisticsStats;
                     Take(packet.state);
+                    for (int i = 0; packet.felled != null && i + 1 < packet.felled.Length; i += 2)
+                    {
+                        Flora.Remove(new Planets.Flora.PlantId(packet.felled[i], packet.felled[i + 1]));
+                        PlantsReceived++;
+                    }
                     TakeBeams(packet);
+                    break;
+                case "site":
+                    SitesShown.Add(packet.choice);
                     break;
                 case "notice":
                 case "reject":
@@ -146,6 +167,7 @@ namespace PlanetHarvest.TestWorld
             if (state == null) return;
             if (state.removed != null) Cells.UnionWith(state.removed);
             Take(state.terrain);
+            if (state.excavatedSent) Excavated = state.excavated ?? Array.Empty<int>();
             if (state.buildings != null && state.buildings.nextId > 0) Buildings = state.buildings;
         }
 

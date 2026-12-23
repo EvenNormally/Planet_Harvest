@@ -54,7 +54,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(Physics.Raycast(pad.position + pad.up, -pad.up, out var padGround, 2, ~(1 << 2), QueryTriggerInteraction.Ignore)
                 && padGround.collider.name.StartsWith("COL_Teleporter"), "Teleporter an der Basis: Balkonboden darunter");
             Assert.Less(padGround.distance, 1.1f, "Standfläche bündig mit dem Pad");
-            // Every port plot lies on the deck surface, and the containers of the running stage stand in their bays.
+            // Every port plot lies on the deck surface, and the containers stand on their pedestals on the plots.
             var elevator = mining.Elevator;
             Assert.AreEqual(elevator.Freight.Program.Materials.Count, elevator.SlotCount);
             for (int i = 0; i < elevator.SlotCount; i++)
@@ -62,7 +62,7 @@ namespace PlanetHarvest.Tests
                 var slot = elevator.Slot(i);
                 Assert.AreEqual(elevator.Rig.DeckHeight, elevator.transform.InverseTransformPoint(slot.position).y, .02f, $"{slot.name} on the deck");
                 Assert.IsTrue(Physics.Raycast(slot.position + slot.up * .5f, -slot.up, out var deck, 1, ~(1 << 2), QueryTriggerInteraction.Ignore)
-                    && deck.collider.name.StartsWith("COL_Platform"), $"{slot.name}: deck collider below");
+                    && (deck.collider.name.StartsWith("COL_Platform") || deck.collider.name.StartsWith("COL_Bay")), $"{slot.name}: deck collider below");
             }
             ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
             for (int i = 0; i < elevator.BayCount; i++)

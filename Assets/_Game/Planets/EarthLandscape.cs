@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PlanetHarvest.Art;
+using PlanetHarvest.Planets.Flora;
 using PlanetHarvest.Voxel;
 using UnityEngine;
 
@@ -10,24 +11,17 @@ namespace PlanetHarvest.Planets
         private VoxelPlanet planet;
         private Camera view;
         private Material sky, water, foliage;
-        private Mesh treeMesh, lakeMesh;
+        private Mesh lakeMesh;
         private readonly List<Mesh> lakeMeshes = new List<Mesh>();
         /// <summary>Water surfaces of the large lakes (index 1.. of EarthPlanetField.Lakes).</summary>
         public IReadOnlyList<Mesh> LakeMeshes => lakeMeshes;
-        // Final Blender trees when assigned; the generated pine stays as fallback (and is the only mesh we own).
-        private Mesh[] treeMeshes;
-        private readonly Dictionary<Vector3Int, GameObject> trees = new Dictionary<Vector3Int, GameObject>();
-        private readonly HashSet<Vector3Int> harvested = new HashSet<Vector3Int>();
         public Transform LakeSurface { get; private set; }
-        public int PlantCount => trees.Count;
-        public int HarvestRevision { get; private set; }
-        public IEnumerable<Vector3Int> Harvested => harvested;
-        public int HarvestedCount => harvested.Count;
-        public IEnumerable<Vector3Int> PlantKeys => trees.Keys;
         public Transform Mushroom { get; private set; }
         public PlanetDecoration Decoration { get; private set; }
         /// <summary>Instanced 3D grass on the turf near the camera (visual only).</summary>
         public GrassRenderer Grass { get; private set; }
+        /// <summary>Trees, giant mushrooms and undergrowth: what grows, what was felled, collision and drawing.</summary>
+        public FloraWorld Flora { get; private set; }
         /// <summary>The three cities of the coast planet (baked worlds only).</summary>
         public CoastSettlements Settlements { get; private set; }
         /// <summary>
@@ -215,48 +209,17 @@ namespace PlanetHarvest.Planets
                     pad.localScale = Vector3.one * (.9f + .25f * (i % 3));
                 }
             }
-            treeMesh = Pine();
-            var round = models ? models.PropMesh(PropModel.TreeRound) : null;
-            var spire = models ? models.PropMesh(PropModel.TreeSpire) : null;
-            treeMeshes = round && spire ? new[] { round, spire } : new[] { treeMesh };
-            // v2 trees add variety; which mesh a tree uses is cosmetic, its key (cell) stays the same.
-            if (round && spire)
-            {
-                var extra = new List<Mesh>(treeMeshes);
-                foreach (var kind in new[] { PropModel.TreeBulb, PropModel.TreePalm, PropModel.TreeSpiral })
-                {
-                    var mesh = models.PropMesh(kind);
-                    if (mesh) extra.Add(mesh);
-                }
-                treeMeshes = extra.ToArray();
-            }
             Physics.SyncTransforms();
-            // Trees scale with the surface (200 on the 120-m planet).
-            int treeCount = Mathf.RoundToInt(200 * moon.Earth.Radius * moon.Earth.Radius / (120f * 120f));
-            for (int i = 0; i < treeCount; i++)
+            // The cities first: vegetation and decoration keep off their footprints.
+            if (moon.Earth.Baked != null && models && models.Coast)
             {
-                float y = 1 - 2 * (i + .5f) / treeCount;
-                float ring = Mathf.Sqrt(1 - y * y);
-                float angle = i * 2.399963f;
-                Plant(new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)), i);
+                Settlements = new GameObject("Küstenstädte").AddComponent<CoastSettlements>();
+                Settlements.transform.SetParent(transform, false);
+                Settlements.Build(moon, models.Coast, foliage);
             }
-            // A small grove frames the lake from the landing site (prototype planets).
-            for (int i = 0; i < 10 && moon.Earth.Baked == null; i++)
-            {
-                float angle = i * 2.399963f;
-                Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (moon.Earth.Lakes[0].Radius + .5f + i % 3);
-                Plant((EarthPlanetField.LakeDirection * moon.Earth.Radius + offset).normalized, i);
-            }
-            // Berry bushes are a second, smaller biomass source (one harvest each, same rules as trees).
-            var berry = models ? models.PropMesh(PropModel.BushBerry) : null;
-            if (berry)
-                for (int i = 0; i < 40; i++)
-                {
-                    float y = 1 - 2 * (i + .37f) / 40;
-                    float ring = Mathf.Sqrt(1 - y * y);
-                    float angle = i * 2.399963f + 1.1f;
-                    Plant(new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle)), i, berry, .32f);
-                }
+            Flora = new GameObject("Pflanzen").AddComponent<FloraWorld>();
+            Flora.transform.SetParent(transform, false);
+            Flora.Initialize(moon, camera, models ? models.Flora : null, KeepsPlantsOut);
             PlaceMushroom(moon.Earth, models);
             PlaceFlags(moon, models);
             Decoration = new GameObject("Dekoration").AddComponent<PlanetDecoration>();
@@ -265,14 +228,6 @@ namespace PlanetHarvest.Planets
             Decoration.Scatter(moon, models, IsReserved, IsBuiltUp);
             PlaceBaseProps(moon, models);
             PlaceLilyPads(moon, models);
-            if (moon.Earth.Baked != null && models && models.Coast)
-            {
-                Settlements = new GameObject("Küstenstädte").AddComponent<CoastSettlements>();
-                Settlements.transform.SetParent(transform, false);
-                Settlements.Build(moon, models.Coast, foliage);
-            }
-            planet.CellMined += RemoveUnsupportedTree;
-            planet.CellRestored += RestoreTree;
         }
 
         // Easter egg: a confetti mushroom on the floor of the crystal cave.
@@ -467,53 +422,18 @@ namespace PlanetHarvest.Planets
             ShowWater();
         }
 
+        private static readonly int LocalUpId = Shader.PropertyToID("_LocalUp"), SunDirectionId = Shader.PropertyToID("_SunDirection");
+
         /// <summary>Sky up vector and the local afternoon sun for a viewer position (visual only, see PlanetAtmosphere).</summary>
         public void RefreshView(Vector3 viewPosition)
         {
             if (!sky) return;
-            sky.SetVector("_LocalUp", (viewPosition - transform.position).normalized);
+            sky.SetVector(LocalUpId, (viewPosition - transform.position).normalized);
             Vector3 toSun = PlanetAtmosphere.UpdateView(sunLight, transform, viewPosition, planet ? planet.Earth.Radius : 0);
-            sky.SetVector("_SunDirection", toSun);
+            sky.SetVector(SunDirectionId, toSun);
         }
 
         private Light sunLight;
-
-        private void Plant(Vector3 normal, int index) => Plant(normal, index, null, 1);
-
-        /// <summary>Trunk height factor of each plant for the harvest ray (trees 1, bushes ~0.3).</summary>
-        private readonly Dictionary<Vector3Int, float> plantHeight = new Dictionary<Vector3Int, float>();
-
-        private void Plant(Vector3 normal, int index, Mesh mesh, float height)
-        {
-            var field = planet.Earth;
-            Vector3 point = normal * field.SurfaceRadius(normal);
-            if (IsReserved(point)) return;
-            if (planet.Streaming)
-            {
-                // Streamed worlds: ground from the voxel data (no colliders far away at start).
-                if (!planet.TryGround(normal, out var local, out var groundNormal, out var groundCell) || Vector3.Dot(groundNormal, normal) < .7f
-                    || trees.ContainsKey(groundCell) || field.InLakeBasin(normal, out _)) return;
-                var plant = Model(mesh ? "Beerenbusch" : "Kiefer", mesh ? mesh : treeMeshes[index % treeMeshes.Length], foliage);
-                plant.transform.localPosition = local - normal * .09f;
-                plant.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0, index * 37, 0);
-                plant.transform.localScale = Vector3.one * (mesh ? 1.1f + .1f * (index % 3) : .72f + .13f * (index % 6));
-                trees.Add(groundCell, plant);
-                plantHeight[groundCell] = height;
-                return;
-            }
-            var ray = new Ray(transform.TransformPoint(normal * (field.Extent + 3)), transform.TransformDirection(-normal));
-            if (!Physics.Raycast(ray, out var hit, 23, Placement.GroundLayer.GroundMask, QueryTriggerInteraction.Ignore) ||
-                hit.collider.GetComponentInParent<VoxelPlanet>() != planet ||
-                Vector3.Dot(hit.normal, -ray.direction) < .7f) return;
-            Vector3Int cell = planet.CellAt(hit);
-            if (trees.ContainsKey(cell)) return;
-            var tree = Model(mesh ? "Beerenbusch" : "Kiefer", mesh ? mesh : treeMeshes[index % treeMeshes.Length], foliage);
-            tree.transform.position = hit.point + ray.direction * .09f;
-            tree.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0,index * 37,0);
-            tree.transform.localScale = Vector3.one * (mesh ? 1.1f + .1f * (index % 3) : .72f + .13f * (index % 6));
-            trees.Add(cell, tree);
-            plantHeight[cell] = height;
-        }
 
         /// <summary>Lake basin and the landing base stay free of plants and decoration (planet-local point).</summary>
         public bool IsReserved(Vector3 point)
@@ -535,6 +455,15 @@ namespace PlanetHarvest.Planets
         }
 
         /// <summary>
+        /// Ground that never carries plants (planet-local point): footprints of the old cities and the cap of the test
+        /// world. Depends on the world only, never on play, so every client grows the same forest; what the
+        /// player builds is cleared with <see cref="FloraWorld.Clear"/>.
+        /// </summary>
+        private bool KeepsPlantsOut(Vector3 point) =>
+            (Settlements != null && Settlements.IsReserved(point)) ||
+            (TestWorldGenerator.Is(planet.Earth) && TestWorld.TestWorldLayout.InCap(point));
+
+        /// <summary>
         /// Metres of water above a world point (negative above the surface). False outside every water body. Every body
         /// uses the level of its visible surface, so swimming and picture always agree (host and guest).
         /// </summary>
@@ -549,60 +478,6 @@ namespace PlanetHarvest.Planets
         /// pumping is land.
         /// </summary>
         public bool InLake(Vector3 world) => planet && Water != null && Water.InWater(transform.InverseTransformPoint(world));
-
-        public bool IsPlant(Vector3Int key) => trees.ContainsKey(key);
-
-        /// <summary>Finds the nearest standing plant whose trunk passes the view ray within reach.</summary>
-        public bool TryFindPlant(Vector3 origin, Vector3 direction, float reach, out Vector3Int key)
-        {
-            key = default;
-            float best = reach;
-            foreach (var pair in trees)
-            {
-                var tree = pair.Value.transform;
-                if (!pair.Value.activeSelf) continue;
-                float scale = tree.localScale.x * plantHeight[pair.Key];
-                for (int i = 0; i < 3; i++)
-                {
-                    Vector3 point = tree.position + tree.up * (.6f + i * 1.1f) * scale;
-                    float along = Vector3.Dot(point - origin, direction);
-                    if (along <= 0 || along >= best) continue;
-                    if ((point - (origin + direction * along)).sqrMagnitude > (.75f * scale) * (.75f * scale)) continue;
-                    best = along;
-                    key = pair.Key;
-                }
-            }
-            return best < reach;
-        }
-
-        /// <summary>Removes a standing plant for good. Returns false if it does not exist or is gone.</summary>
-        public bool Harvest(Vector3Int key)
-        {
-            if (!trees.TryGetValue(key, out var tree) || !tree.activeSelf || !harvested.Add(key)) return false;
-            tree.SetActive(false);
-            HarvestRevision++;
-            return true;
-        }
-
-        /// <summary>Applies the harvested set of a save; other plants stand again where their ground exists.</summary>
-        public void ApplyHarvested(Vector3Int[] keys)
-        {
-            harvested.Clear();
-            if (keys != null) foreach (var key in keys) if (trees.ContainsKey(key)) harvested.Add(key);
-            foreach (var pair in trees) pair.Value.SetActive(!harvested.Contains(pair.Key) && planet.Data.IsSolid(pair.Key));
-            HarvestRevision++;
-        }
-
-        private void RemoveUnsupportedTree(Vector3Int cell)
-        {
-            if (!trees.TryGetValue(cell, out var tree)) return;
-            tree.SetActive(false);
-        }
-
-        private void RestoreTree(Vector3Int cell)
-        {
-            if (trees.TryGetValue(cell, out var tree) && !harvested.Contains(cell)) tree.SetActive(true);
-        }
 
         private GameObject Model(string label, Mesh mesh, Material finish)
         {
@@ -644,44 +519,9 @@ namespace PlanetHarvest.Planets
             return mesh;
         }
 
-        private static Mesh Pine()
-        {
-            var vertices = new List<Vector3>();
-            var colors = new List<Color>();
-            var indices = new List<int>();
-            void Tier(float bottom, float top, float width, float tip, Color color, float twist)
-            {
-                for (int j = 0; j < 7; j++)
-                {
-                    Vector3 Ring(int k) => new Vector3(Mathf.Cos(k * 2 * Mathf.PI / 7 + twist), 0,
-                        Mathf.Sin(k * 2 * Mathf.PI / 7 + twist));
-                    Vector3 a = Ring(j), b = Ring(j + 1);
-                    int n = vertices.Count;
-                    vertices.Add(a * width + Vector3.up * bottom);
-                    vertices.Add(a * tip + Vector3.up * top);
-                    vertices.Add(b * tip + Vector3.up * top);
-                    vertices.Add(b * width + Vector3.up * bottom);
-                    for (int k = 0; k < 4; k++) colors.Add(color);
-                    indices.Add(n); indices.Add(n+1); indices.Add(n+3);
-                    if (tip > 0) { indices.Add(n+1); indices.Add(n+2); indices.Add(n+3); }
-                }
-            }
-            Tier(0,1.8f,.17f,.1f,new Color(.36f,.21f,.11f),0);
-            Tier(.85f,2.55f,1.05f,0,new Color(.09f,.34f,.21f),0);
-            Tier(1.49f,3.08f,.85f,0,new Color(.12f,.44f,.27f),.39f);
-            Tier(2.13f,3.66f,.61f,0,new Color(.23f,.55f,.32f),.14f);
-            var mesh = new Mesh { name = "Etagenkiefer" };
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(indices,0);
-            mesh.RecalculateNormals();
-            return mesh;
-        }
-
         private void OnDestroy()
         {
-            if (planet) { planet.CellMined -= RemoveUnsupportedTree; planet.CellRestored -= RestoreTree; }
-            Destroy(treeMesh); Destroy(lakeMesh);
+            Destroy(lakeMesh);
             foreach (var mesh in lakeMeshes) Destroy(mesh);
             Destroy(foliage); Destroy(water); Destroy(sky);
             foreach (var material in waterMaterials) Destroy(material);

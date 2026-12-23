@@ -326,6 +326,14 @@ namespace PlanetHarvest.Tests
             Assert.Fail($"The cannon never comes to rest: {freight.CheckFire()}, loader {freight.Flying}");
         }
 
+        /// <summary>Winds a running firing sequence on until just before the shot leaves the barrel.</summary>
+        public static void SkipIgnition(EarthFreight freight, float left = .2f)
+        {
+            Assert.IsTrue(freight.Igniting, "The firing sequence runs");
+            if (freight.ShotRemaining > left) freight.Advance(freight.ShotRemaining - left);
+            Assert.IsTrue(freight.Igniting, "The shot is still in the barrel");
+        }
+
         /// <summary>Brings in what the running stage still needs without touching the planet (such a save has no balance).</summary>
         public static void Fill(EarthFreight freight)
         {

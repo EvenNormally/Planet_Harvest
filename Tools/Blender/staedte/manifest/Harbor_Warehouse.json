@@ -1,0 +1,13 @@
+{
+  "model": "Harbor_Warehouse",
+  "half": [7.95, 4.98],
+  "height": 7.57,
+  "foundation": 3.0,
+  "bury": 4.0,
+  "site": true,
+  "interior": [[0, 2.1, -0.3, 14, 3.9, 7.0]],
+  "tris": [12704, 3500, 1314],
+  "extra_tris": {"reveal": 448, "lines": 234},
+  "colliders": 7,
+  "reveal": {"part": "Harbor_Warehouse_Reveal", "kind": "turn", "amount": -100, "axis": [0, 1, 0], "pivot": [1.6, 0.2, 3.95]}
+}

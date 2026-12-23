@@ -1,0 +1,13 @@
+{
+  "model": "Harbor_MarketHall",
+  "half": [8.75, 5.75],
+  "height": 9.07,
+  "foundation": 3.0,
+  "bury": 4.4,
+  "site": true,
+  "interior": [[0, 2.2, 0, 14.6, 4.1, 8.8]],
+  "tris": [15960, 4866, 1348],
+  "extra_tris": {"reveal": 348, "lines": 648},
+  "colliders": 7,
+  "reveal": {"part": "Harbor_MarketHall_Reveal", "kind": "rise", "amount": 1.9, "axis": [0, 1, 0], "pivot": [0.0, 7.75, 0.0]}
+}

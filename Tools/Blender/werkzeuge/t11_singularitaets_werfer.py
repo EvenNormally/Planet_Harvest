@@ -1,61 +1,63 @@
-"""11 Singularitaets-Werfer (AlienTool_SingularityLauncher) after Werkzeuge/bilder_neu/11_Singularitaets-Werfer_*.png.
+"""11 Singularitaets-Werfer (AlienTool_SingularityLauncher) v4: a heavy two-handed thrower that carries a black hole.
 
-Alien pistol: fat violet hull with pearl trim (front collar that runs out into two forward horns, chevron wings and a
-spine on top, swoosh bands on the flanks), teal crystal inlays, a domed rear cap with a diamond, an indigo wrapped
-pistol grip with a flared pearl pommel and a trigger guard. In front of a stepped violet emitter floats an armillary
-cage of three nested pearl rings around a black micro-singularity with a cyan rim.
+Alien-Tech after the Art Bible (organic, crystalline, nothing bolted, one accent: white on black = AlienToolFx.Accent).
+An obsidian body of overlapping scales, like the back of an armadillo, hovers around a white light core that shines
+through every gap. Three pearl tusks reach forward out of a floating collar and hold a cage of three nested rings
+without touching it; in its middle hangs a black ball with a bright halo and a tilted disc of light. A crescent keel
+sweeps from the pommel to the collar and carries the second grip. The rear ends in an eye that repeats the motif
+(black ball, white ring): the charge display the player looks at.
 
-Unity space, metres, +Z = throw direction, pivot = middle of the grip axis. Dimensions are read off the side view
-(1 px = 0.001 m, grip middle at px (763, 490)) and the two oblique views.
-
-Moving parts (all pivots on the cage centre unless noted):
-  Ring_Aussen   horizontal ring, rolls about +Z (mounted on the emitter axle at its rear node)
-  Ring_Mitte    front-facing band, child of Ring_Aussen, hinged about X (gem bearings at +-X)
-  Ring_Innen    thin side ring, child of Ring_Mitte, hinged about Y (bearings at +-Y)
+Unity space, metres, +Z = throw direction, pivot = middle of the grip axis. Moving parts, pivots, axes and channels are
+those of v3 (the game reads them from ToolRigs.cs), all on the cage centre unless noted:
+  Ring_Aussen   horizontal ring, rolls about +Z
+  Ring_Mitte    front-facing ring, child of Ring_Aussen, tumbles about X
+  Ring_Innen    side ring, child of Ring_Mitte, tumbles about Y
   Kugel         black singularity (scale: gone at the throw, grows back over the cooldown)
-  Kugel_Halo    inverted glow shell behind the ball = cyan rim from every side (scale + glow)
-  Ladering      pearl ring on the emitter (pivot on the emitter axis), spins while recharging
-  Ladering_Licht  glow dashes on the Ladering (child), charge lights
-  Ladeleuchten  static charge lights: rear cap ring and diamond arcs, flank slits
+  Kugel_Halo    inverted glow shell behind the ball = white rim from every side, plus the disc of light (scale + glow)
+  Ladering      floating petals in front of the emitter (pivot on the emitter axis), spin while recharging
+  Ladering_Licht  glow dashes between the petals (child), charge lights
+  Ladeleuchten  static charge lights: light core below the scales, emitter lens, rear eye, beads in the tusks
 """
 import math
 
-import bpy
+import bmesh
 from mathutils import Matrix, Vector
 
 import werkzeug_kit as K
+from t10_nanit_schwarm import add, frame_from, pillow, round_profile, shimmer, spline
 
 NAME = "AlienTool_SingularityLauncher"
 CATEGORY = "AlienTech"
 GAME_MODEL = "AlienSingularityLauncher"
 
-# the reference sheet looks lower from the front and straight down the barrel from behind
-VIEWS = (("1_vorne-schraeg", 130.0, 18.0), ("2_seite", 90.0, 2.0), ("3_hinten-oben", 0.0, 20.0))
+VIEWS = (("1_vorne-schraeg", 130.0, 18.0), ("2_seite", 90.0, 2.0), ("3_hinten-oben", 25.0, 25.0))
 
+ALIEN = getattr(K, "ALIEN", 10)
 K.PALETTE.update({
-    "pearl": ((0.91, 0.85, 0.81), K.GLASS),
-    "pearl_dark": ((0.74, 0.66, 0.64), K.GLASS),
-    "violet": ((0.42, 0.18, 0.55), K.PAINTED),
-    "violet_dark": ((0.27, 0.10, 0.37), K.PAINTED),
-    "violet_light": ((0.50, 0.27, 0.66), K.PAINTED),
-    "indigo": ((0.21, 0.19, 0.44), K.JOINT),
-    "indigo_dark": ((0.13, 0.11, 0.29), K.JOINT),
-    "void": ((0.012, 0.012, 0.020), K.GLASS),
-    "glow_teal": ((0.04, 0.70, 0.66), K.CRYSTAL),
-    "glow_halo": ((0.02, 0.70, 0.95), K.CRYSTAL),
+    "werfer_perle": ((0.96, 0.93, 0.92), ALIEN),            # tusks, rings, keel
+    "werfer_schwarz": ((0.105, 0.095, 0.150), K.GLASS),     # obsidian scales: polished
+    "werfer_griff": ((0.085, 0.080, 0.115), K.JOINT),       # grips
+    "werfer_leere": ((0.010, 0.010, 0.016), K.MATTE),       # the singularity, emitter dish, rear eye
+    "glow_white": ((0.98, 0.97, 1.00), K.CRYSTAL),
 })
 
-CAGE = Vector((0.0, 0.165, 0.520))     # centre of the armillary cage and the singularity
-BALL_R = 0.040
-HALO_R = 0.052
-# nested rings: (inner radius, outer radius, axial width); each sweeps a sphere inside the next one
-INNEN = (0.089, 0.097, 0.014)
-MITTE = (0.101, 0.111, 0.030)
-AUSSEN = (0.114, 0.127, 0.030)          # outer diameter ~ hull height behind the collar
-EMIT_Y = CAGE.y                         # emitter / Ladering axis (0, EMIT_Y, z)
-LADERING_Z = 0.347
-CAP_Y = 0.183                           # rear cap axis height
-CAP_S = 0.90                            # rear cap scale across (the hull bulges wider than the cap)
+# ---- contract (v3)
+OLD_SIZE = (0.295, 0.463, 0.776)
+SLOTS_MAX = 4
+BUDGET = (25000, 8000, 2000)
+CAGE = Vector((0.0, 0.165, 0.520))     # centre of the cage and the singularity
+EMIT = Vector((0.0, 0.165, 0.347))     # pivot of the Ladering on the emitter axis
+CAP = Vector((0.0, 0.183, -0.080))     # rear eye
+PIVOTS = {"Ladeleuchten": tuple(CAP), "Ladering": tuple(EMIT), "Ladering_Licht": tuple(EMIT)}
+PIVOTS.update({n: tuple(CAGE) for n in ("Ring_Aussen", "Ring_Mitte", "Ring_Innen", "Kugel", "Kugel_Halo")})
+
+BALL_R, HALO_R = 0.050, 0.0600
+DISC = (0.0625, 0.0740)
+# nested rings (inner radius, outer radius, width): each sweeps a ball that fits into the next one
+INNEN = (0.0800, 0.0915, 0.0180)
+MITTE = (0.0955, 0.1080, 0.0240)
+AUSSEN = (0.1120, 0.1300, 0.0340)
+SHOTS = (("wurf_ringe", dict(yaw=125, pitch=15, frame=292)), ("laden", dict(yaw=125, pitch=15, frame=360)))
 
 # ---- game data (manifest -> gen_tool_rigs.py -> Assets/_Game/Player/ToolRigs.cs)
 RECHARGE = 8.0                          # MiningTools: Singularitaets-Werfer cooldown (charge source runs over it)
@@ -89,631 +91,344 @@ RIG = [
 ]
 
 
-# ------------------------------------------------------------------ local geometry helpers (Unity space)
-def V(*a):
-    return Vector(a)
+
+# ------------------------------------------------------------------ the body
+HULL = [(-0.100, 0.1850, 0.055), (-0.060, 0.1835, 0.069), (0.000, 0.1820, 0.082), (0.080, 0.1790, 0.095),
+        (0.170, 0.1730, 0.107), (0.250, 0.1685, 0.112), (0.330, 0.1650, 0.105)]
+TALL = 1.10                              # the hull is a little higher than wide
 
 
-def superellipse(hw, hh, n=16, e=2.0, start=0.0):
-    pts = []
-    for k in range(n):
-        a = 2 * math.pi * (k + start) / n
-        c, s = math.cos(a), math.sin(a)
-        pts.append((hw * math.copysign(abs(c) ** (2 / e), c), hh * math.copysign(abs(s) ** (2 / e), s)))
-    return pts
+def hull(z):
+    """(centre height, radius) of the hull at z."""
+    z = min(HULL[-1][0], max(HULL[0][0], z))
+    for (z0, y0, r0), (z1, y1, r1) in zip(HULL, HULL[1:]):
+        if z <= z1:
+            f = (z - z0) / (z1 - z0)
+            f = f * f * (3 - 2 * f) * 0.35 + f * 0.65
+            return y0 + (y1 - y0) * f, r0 + (r1 - r0) * f
+    return HULL[-1][1:]
 
 
-def geo_loft(rings, cap0=True, cap1=True):
-    """Rings of equal length (closed polygons, 3D) joined into a tube; caps as n-gons."""
-    n = len(rings[0])
-    verts = [tuple(p) for r in rings for p in r]
-    faces = []
-    for i in range(len(rings) - 1):
-        a, b = i * n, (i + 1) * n
-        faces += [(a + k, a + (k + 1) % n, b + (k + 1) % n, b + k) for k in range(n)]
-    if cap0:
-        faces.append(tuple(range(n - 1, -1, -1)))
-    if cap1:
-        faces.append(tuple(range((len(rings) - 1) * n, len(rings) * n)))
-    return verts, faces
+def on_hull(z, deg, lift=0.0):
+    """Point on the hull at azimuth deg (0 = right, 90 = top) and its outward normal."""
+    y, r = hull(z)
+    a = math.radians(deg)
+    d = Vector((math.cos(a), math.sin(a) * TALL, 0))
+    slope = (hull(z + 0.004)[1] - hull(z - 0.004)[1]) / 0.008
+    n = Vector((math.cos(a), math.sin(a) / TALL, -slope)).normalized()
+    return Vector((0, y, z)) + d * r + n * lift, n
 
 
-def frames_along(points, sides, closed=False):
-    """(point, tangent, side, binormal) per point; `side` is projected perpendicular to the tangent."""
-    pts = [Vector(p) for p in points]
-    n = len(pts)
-    out = []
-    for i, p in enumerate(pts):
-        if closed:
-            t = pts[(i + 1) % n] - pts[i - 1]
-        elif i == 0:
-            t = pts[1] - pts[0]
-        elif i == n - 1:
-            t = pts[-1] - pts[-2]
-        else:
-            t = pts[i + 1] - pts[i - 1]
-        t.normalize()
-        s = Vector(sides[i])
-        s = (s - t * s.dot(t)).normalized()
-        out.append((p, t, s, t.cross(s)))
-    return out
+def light_core(t, lights):
+    """White core below the scales; only the gaps show it."""
+    zs = t.pick([-0.044, -0.02, 0.03, 0.09, 0.17, 0.262], [-0.044, 0.02, 0.12, 0.262], [-0.044, 0.262])
+    n = t.pick(24, 14, 8)
+    rings = [[tuple(on_hull(z, 360 * k / n, -0.0150)[0]) for k in range(n)] for z in zs]
+    add(lights, K.geo_loft(rings), None, "glow_white", keep=True)
 
 
-def geo_sweep_frames(points, sections, sides, closed=False, caps=True):
-    """Sweeps per-point sections (sx along `side`, sy along tangent x side) along a 3D polyline."""
+# rear end and front end of a scale (z), the lift of its rear edge over the next one
+TIERS = ((0.190, 0.335, 0.0170), (0.066, 0.214, 0.0160), (-0.058, 0.090, 0.0130))
+
+
+def scales(t, body):
+    """Three tiers of obsidian scales: a back plate with a pointed rear edge and two flank plates each. Every tier lifts
+    its rear edge over the next one, so the light core shows from behind."""
+    for i, (z0, z1, lift) in enumerate(TIERS):
+        for mid, half, point in ((90, 50, 0.034), (-10, 46, 0.018), (190, 46, 0.018)):
+            def surf(u, v, z0=z0, z1=z1, lift=lift, mid=mid, half=half, point=point):
+                s = 2 * v - 1
+                rear = z0 - point * (1 - abs(s) ** 1.6) + 0.008
+                z = z1 + (rear - z1) * u
+                wide = half * (1 - 0.05 * u ** 3)
+                p, n = on_hull(z, mid + wide * s, 0.001 + lift * u ** 1.5)
+                return p, n + Vector((0, 0, -0.35 * u * lift / 0.013))
+            ridge = 0.0055 if mid == 90 else 0.0
+            pillow(body, surf, 0.0115, t.pick(6, 3, 2), t.pick(8, 4, 2) if mid == 90 else t.pick(6, 3, 2), "werfer_schwarz",
+                   rim=(0.07, 0.07), steps=t.pick(2, 1, 1), keep=True,
+                   relief=lambda u, v, ridge=ridge: ridge * math.exp(-((v - 0.5) / 0.05) ** 2) * u)
+        if i == 0:                                               # one long belly plate, the grips grow through it
+            pillow(body, lambda u, v: on_hull(0.325 - 0.375 * u, 270 + 64 * (v - 0.5) * (1 - 0.25 * u * u), 0.0), 0.0100,
+                   t.pick(5, 3, 2), t.pick(4, 2, 1), "werfer_schwarz", rim=(0.04, 0.12), steps=t.pick(2, 1, 1), keep=True)
+        # pearl drop riding on the back, larger towards the front
+        size = (1.0, 0.86, 0.72)[i]
+
+        def drop(u, v, z0=z0, z1=z1, size=size, lift=lift):
+            s = 2 * v - 1
+            w = 21 * size * math.sin(math.pi * min(1.0, 0.10 + 0.86 * u ** 0.75)) ** 0.9
+            z = z1 - 0.030 - 0.086 * size * u
+            p, n = on_hull(z, 90 + w * s, 0.0145 + lift * ((z1 - z) / (z1 - z0)) ** 1.5 + 0.007 * u)
+            return p, n
+        pillow(body, drop, 0.0110, t.pick(6, 3, 2), t.pick(3, 2, 1), "werfer_perle", rim=(0.10, 0.20), steps=t.pick(2, 1, 1),
+               keep=True)
+
+
+def emitter(t, body, lights, ring, light):
+    """Concave black dish with a white lens, in front of it the floating petals of the Ladering."""
+    m = Matrix.Translation((0, EMIT.y, 0))
+    prof = [(0.0, 0.2960), (0.030, 0.2985), (0.055, 0.3060), (0.078, 0.3180), (0.092, 0.3310), (0.098, 0.3390), (0.1035, 0.3400),
+            (0.1060, 0.3340), (0.1060, 0.3000), (0.0, 0.2700)]
+    if t.lod == 2:
+        prof = [prof[k] for k in (0, 3, 5, 7, 8, 9)]
+    add(body, K.geo_lathe_z(prof, t.pick(40, 20, 10)), m, "werfer_leere", keep=True)
+    add(lights, K.geo_lathe_z([(0, 0.290), (0.026, 0.2985), (0.021, 0.3060), (0.012, 0.3100), (0, 0.3112)], t.pick(24, 14, 8)), m,
+        "glow_white", keep=True)
+    if t.lod == 2:                                               # far away: one ring instead of petals
+        add(ring, K.geo_lathe_z([(0.0745, 0.341), (0.0945, 0.348), (0.0880, 0.354), (0.0745, 0.349)], 12, closed=True), m,
+            "werfer_perle", keep=True)
+    for k in range(6):
+        mid = 60 * k + 30
+
+        def petal(u, v, mid=mid):
+            a = math.radians(mid + (u - 0.5) * 47)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            r = 0.0745 + 0.0200 * v
+            return Vector((0, EMIT.y, EMIT.z - 0.006 + 0.010 * v + 0.004 * (u - 0.5))) + d * r, Vector((0, 0, 1)) - d * 0.5
+        if t.lod < 2:
+            pillow(ring, petal, 0.0080, t.pick(4, 2, 2), 1, "werfer_perle", rim=(0.12, 0.30), steps=t.pick(2, 1, 1),
+                   keep=True)
+        a = math.radians(60 * k)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        add(light, K.geo_ellipsoid(0.0026, 0.0095, 0.0026, t.pick(8, 5, 3), t.pick(6, 4, 2)),
+            frame_from(Vector((0, EMIT.y, EMIT.z)) + d * 0.0850, d.cross(Vector((0, 0, -1))), d, (0, 0, 1)), "glow_white", keep=True)
+
+
+def rear_eye(t, body, lights):
+    """Charge display at the back: a black ball in a white ring inside a floating pearl iris."""
+    m = K.axis_frame((CAP.x, CAP.y + 0.0018, 0.0), (0, 0, -1)) @ Matrix.Diagonal((1.0, TALL, 1.0, 1.0))
+    add(body, K.geo_lathe_z([(0, 0.060), (0.0600, 0.060), (0.0600, 0.0850), (0.0500, 0.0905), (0, 0.0905)], t.pick(36, 20, 10)), m,
+        "werfer_leere", keep=True)
+    n = t.pick(30, 18, 10)
+    add(lights, K.geo_lathe_z(round_profile([(0.0340, 0.088), (0.0425, 0.088), (0.0425, 0.0955), (0.0340, 0.0955)], 0.003,
+                                            t.pick(3, 1, 1)) if t.lod < 2 else [(0.0340, 0.090), (0.0425, 0.090), (0.0380, 0.0960)], n, closed=True), m, "glow_white", keep=True)
+    r = 0.0270
+    k = t.pick(8, 5, 3)
+    add(body, K.geo_lathe_z([(0, 0.0860), (r, 0.0880)] + [(r * math.cos(math.pi / 2 * i / k), 0.0880 + 0.0190 * math.sin(math.pi / 2 * i / k))
+                                                          for i in range(1, k)] + [(0, 0.1070)], n), m, "werfer_leere", keep=True)
+    for i in range(3):                                           # iris in three pieces, gaps where the tusks sit in front
+        mid = 90 + 120 * i
+
+        def iris(u, v, mid=mid):
+            a = math.radians(mid + (u - 0.5) * 108)
+            d = Vector((math.cos(a), math.sin(a) * TALL, 0))
+            return Vector((0, CAP.y + 0.0018, -0.0790 - 0.0110 * (1 - v))) + d * (0.0530 + 0.0190 * v), \
+                Vector((0, 0, -1)) + d * 0.75
+        pillow(body, iris, 0.0110, t.pick(9, 5, 3), 1, "werfer_perle", rim=(0.06, 0.32), steps=t.pick(2, 1, 1),
+               keep=True)
+
+
+# ------------------------------------------------------------------ collar and tusks
+def blade(t, part, path, width, thick, n, sides, color, e=2.2, side=(1, 0, 0)):
+    """Rounded blade along `path`: width along `side`, thickness across; both are lists over the control points. The ends
+    close in a round nose."""
+    line = spline(path, n)
+    prof = spline([Vector((w, h, 0)) for w, h in zip(width, thick)], n)
+    side = Vector(side).normalized()
     rings = []
-    for (p, t, s, b), sec in zip(frames_along(points, sides, closed), sections):
-        rings.append([p + s * sx + b * sy for sx, sy in sec])
-    if closed:
-        rings.append(rings[0])
-        v, f = geo_loft(rings, False, False)
-        return v, f
-    return geo_loft(rings, caps, caps)
+    for i, p in enumerate(line):
+        tan = (line[min(i + 1, n)] - line[max(i - 1, 0)]).normalized()
+        a = (side - tan * side.dot(tan)).normalized()
+        b = tan.cross(a)
+        hw, hh = max(1e-4, prof[i].x), max(1e-4, prof[i].y)
+        ends = ((1.0, 0.0),)
+        nose = t.pick((0.38, 0.82), (0.65,), ())
+        reach = min(hw, hh)
+        if i == 0:
+            ends = tuple((f, -reach * math.sqrt(1 - f * f)) for f in nose) + ends
+        elif i == n:
+            ends = ends + tuple((f, reach * math.sqrt(1 - f * f)) for f in reversed(nose))
+        if t.lod == 2 and i in (0, n):                           # no round nose: a longer, slightly drawn-in end
+            ends = ((0.85, reach * (-0.7 if i == 0 else 0.7)),)
+        for f, along in ends:
+            ring = []
+            for k in range(sides):
+                w = 2 * math.pi * k / sides
+                c, s = math.cos(w), math.sin(w)
+                ring.append(p + tan * along + a * (hw * f * math.copysign(abs(c) ** (2 / e), c))
+                            + b * (hh * f * math.copysign(abs(s) ** (2 / e), s)))
+            rings.append(ring)
+    add(part, K.geo_loft(rings), None, color, keep=True)
 
 
-def catmull(points, steps=6):
-    pts = [Vector(p) for p in points]
-    out = []
-    for i in range(len(pts) - 1):
-        p0 = pts[i - 1] if i > 0 else pts[i] * 2 - pts[i + 1]
-        p1, p2 = pts[i], pts[i + 1]
-        p3 = pts[i + 2] if i + 2 < len(pts) else pts[i + 1] * 2 - pts[i]
-        for k in range(steps):
-            t = k / steps
-            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
-                              + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
-    out.append(pts[-1])
-    return out
+# (distance from the axis, z) of a tusk; it keeps clear of the ball the outer ring sweeps (0.135 m around the cage)
+TUSK = [(0.1180, 0.2820), (0.1420, 0.3260), (0.1580, 0.3800), (0.1600, 0.4600), (0.1520, 0.5260), (0.1350, 0.5820),
+        (0.1080, 0.6260)]
 
 
-def bolt(part, pos, axis, radius, height, color="pearl", n=8):
-    m = K.axis_frame(pos, axis)
-    part.lathe(m, [(0, -0.002), (radius, -0.002), (radius, height * 0.5), (radius * 0.7, height), (0, height)],
-               color, n=n)
+def tusks(t, body, lights):
+    for deg in (90, 210, 330):
+        a = math.radians(deg)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        across = Vector((-math.sin(a), math.cos(a), 0))
+        at = [Vector((0, CAGE.y, z)) + d * r for r, z in TUSK]
+        blade(t, body, at[:3], [0.0150, 0.0230, 0.0200], [0.0100, 0.0140, 0.0125], t.pick(6, 3, 2), t.pick(14, 8, 5), "werfer_perle",
+              side=across)
+        rest = [at[2] + (at[3] - at[2]) * 0.30] + at[3:]
+        blade(t, body, rest, [0.0190, 0.0175, 0.0140, 0.0095, 0.0022], [0.0120, 0.0110, 0.0090, 0.0065, 0.0020],
+              t.pick(14, 7, 3), t.pick(14, 8, 5), "werfer_perle", side=across)
+        # bead of light floating in the joint
+        gap = at[2] + (at[3] - at[2]) * 0.03
+        gap = (gap + rest[0]) / 2 + Vector((0, 0, 0.002))
+        add(lights, K.geo_ellipsoid(0.0145, 0.0085, 0.0050, t.pick(14, 8, 5), t.pick(8, 5, 3)), frame_from(gap, across, d, (0, 0, 1)),
+            "glow_white", keep=True)
+    # the lower tusks run out over the flanks in a long swoosh
+    for sign in (-1, 1):
+        ctrl = [(0.250, -27, 0.0190), (0.200, -17, 0.0230), (0.140, -7, 0.0200), (0.075, 2, 0.0190), (0.005, 9, 0.0160)]
+        pts, out = [], []
+        for z, deg, lift in ctrl:
+            p, n = on_hull(z, deg if sign > 0 else 180 - deg, lift)
+            pts.append(p)
+            out.append(n)
+        blade(t, body, pts, [0.0030, 0.0140, 0.0125, 0.0080, 0.0015], [0.0030, 0.0070, 0.0070, 0.0050, 0.0015], t.pick(12, 6, 3),
+              t.pick(12, 7, 4), "werfer_perle", side=out[2].cross(Vector((0, 0, 1))))
+    # collar: three floating arcs between the tusks
+    for mid in (30, 150, 270):
+        def arc(u, v, mid=mid):
+            a = math.radians(mid + (u - 0.5) * 92)
+            d = Vector((math.cos(a), math.sin(a) * 1.04, 0))
+            w = (v - 0.5) * (0.0300 + 0.0140 * math.sin(math.pi * u))
+            return Vector((0, CAGE.y, 0.3430 + w)) + d * (0.1200 + 0.10 * w), d + Vector((0, 0, 0.10))
+        pillow(body, arc, 0.0150, t.pick(10, 5, 3), t.pick(2, 1, 1), "werfer_perle", rim=(0.07, 0.28), steps=t.pick(2, 1, 1),
+               keep=True)
 
 
-def gem(part, pos, axis, radius, height, color="glow_teal", n=6, base=0.0):
-    """Faceted cut stone (table + crown) standing on `pos` along `axis`."""
-    m = K.axis_frame(pos, axis)
-    part.lathe(m, [(0, base - 0.002), (radius, base - 0.002), (radius, base + height * 0.35),
-                   (radius * 0.55, base + height), (0, base + height)], color, n=n)
-
-
-# ------------------------------------------------------------------ hull (violet body)
-# (z, centre height, half width, half height) of the egg-shaped hull, from the side view and the rear view
-HULL = [(0.352, 0.160, 0.086, 0.118), (0.336, 0.166, 0.092, 0.124), (0.300, 0.161, 0.090, 0.119),
-        (0.240, 0.173, 0.097, 0.128), (0.160, 0.180, 0.106, 0.132), (0.085, 0.183, 0.112, 0.128),
-        (0.020, 0.188, 0.110, 0.118), (-0.022, 0.189, 0.098, 0.102), (-0.048, 0.184, 0.079, 0.081)]
-HULL_N = 2.35
-_TABLE = [tuple(v) for v in catmull([V(*r) for r in HULL], 6)]
-
-
-def hull_at(z):
-    """(centre y, half width, half height) of the hull section at z (clamped to the hull)."""
-    tab = _TABLE
-    if z >= tab[0][0]:
-        return tab[0][1:]
-    if z <= tab[-1][0]:
-        return tab[-1][1:]
-    for (z0, *a), (z1, *b) in zip(tab, tab[1:]):
-        if z1 <= z <= z0:
-            t = (z0 - z) / (z0 - z1)
-            return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-    return tab[-1][1:]
-
-
-def _hull_field(x, y, z):
-    yc, a, b = hull_at(z)
-    return abs(x / a) ** HULL_N + abs((y - yc) / b) ** HULL_N
-
-
-def hull_normal(x, y, z, e=0.0015):
-    """Outward normal of the hull (numerical gradient of its implicit superellipse field)."""
-    g = Vector((_hull_field(x + e, y, z) - _hull_field(x - e, y, z),
-                _hull_field(x, y + e, z) - _hull_field(x, y - e, z),
-                _hull_field(x, y, z + e) - _hull_field(x, y, z - e)))
-    return g.normalized() if g.length > 1e-9 else Vector((0, 1, 0))
-
-
-def surf_side(z, y, side, off=0.0):
-    """Point on the flank (side -1 / +1) at height y, pushed `off` along the normal; returns (point, normal)."""
-    yc, a, b = hull_at(z)
-    s = max(-0.985, min(0.985, (y - yc) / b))
-    x = side * a * (1 - abs(s) ** HULL_N) ** (1 / HULL_N)
-    n = hull_normal(x, y, z)
-    return Vector((x, y, z)) + n * off, n
-
-
-def surf_top(z, x, off=0.0, sign=1):
-    """Point on the top (sign 1) or bottom (sign -1) at lateral x; returns (point, normal)."""
-    yc, a, b = hull_at(z)
-    s = max(-0.985, min(0.985, x / a))
-    y = yc + sign * b * (1 - abs(s) ** HULL_N) ** (1 / HULL_N)
-    n = hull_normal(x, y, z)
-    return Vector((x, y, z)) + n * off, n
-
-
-def hull(part):
-    rings = []
-    zs = [r[0] for r in _TABLE]
-    for z in zs:
-        yc, a, b = hull_at(z)
-        rings.append([V(a * math.copysign(abs(c) ** (2 / HULL_N), c), yc + b * math.copysign(abs(s) ** (2 / HULL_N), s), z)
-                      for c, s in ((math.cos(2 * math.pi * k / 56), math.sin(2 * math.pi * k / 56)) for k in range(56))])
-    part.add(geo_loft(rings), None, "violet")
-
-
-def band_section(w, h, n=8, sink=0.003):
-    """Raised band on a surface: x = height above the surface (normal), y = across."""
-    top = []
-    for k in range(n + 1):
-        a = math.pi * k / n
-        top.append((h * (0.55 + 0.45 * math.sin(a)) if 0 < k < n else h * 0.35, -w * math.cos(a)))
-    return [(-sink, w * 0.98)] + list(reversed(top)) + [(-sink, -w * 0.98)]
-
-
-def surface_band(part, samples, width, height, color, taper=(0.15, 0.15), n=8):
-    """samples = [(point, normal)], width/height may be callables of t in [0, 1]."""
-    pts = [p for p, _ in samples]
-    secs = []
-    m = len(samples)
-    for i in range(m):
-        t = i / (m - 1)
-        k = 1.0
-        if t < taper[0]:
-            k = 0.12 + 0.88 * math.sin(0.5 * math.pi * t / taper[0])
-        elif t > 1 - taper[1]:
-            k = 0.12 + 0.88 * math.sin(0.5 * math.pi * (1 - t) / taper[1])
-        w = width(t) if callable(width) else width
-        h = height(t) if callable(height) else height
-        secs.append(band_section(w * k, h * (0.5 + 0.5 * k), n))
-    part.add(geo_sweep_frames(pts, secs, [nn for _, nn in samples]), None, color)
-
-
-def engraving(part, samples, radius=0.0019, color="pearl"):
-    pts = [p for p, _ in samples]
-    sec = K.circle(radius, 6)
-    part.add(geo_sweep_frames(pts, [sec] * len(pts), [nn for _, nn in samples]), None, color)
-
-
-def explode(geo):
-    """Every face gets its own vertices, so the crystal shades flat per facet."""
-    verts, faces = geo
-    out_v, out_f = [], []
-    for f in faces:
-        idx = []
-        for i in f:
-            out_v.append(verts[i])
-            idx.append(len(out_v) - 1)
-        out_f.append(tuple(idx))
-    return out_v, out_f
-
-
-def lens_crystal(part, frame, color="glow_teal", rim_color="pearl", nu=7, nv=4, height=0.012, rim=True,
-                 rim_w=0.0065, rim_h=0.0075):
-    """Pointed-oval crystal plate, raised and cut into flat facets, in a pearl setting; frame(u, v) -> (point, normal)
-    on the hull for u in [0, 1] along and v in [-1, 1] across."""
-    rings = []
-    for i in range(nu + 1):
-        u = 0.02 + 0.96 * i / nu
-        bulge = math.sin(math.pi * u) ** 0.5
-        ring = []
-        for j in range(nv + 1):
-            v = -1 + 2 * j / nv
-            p, n = frame(u, v)
-            ridge = 1 - 0.85 * abs(v) ** 1.2
-            # alternate the facet heights a little so neighbouring facets catch the light differently
-            jitter = 1 + 0.30 * ((i + j) % 2)
-            ring.append(p + n * (0.0012 + height * bulge * ridge * jitter))
-        for j in range(nv, -1, -1):
-            v = -1 + 2 * j / nv
-            p, n = frame(u, v)
-            ring.append(p - n * 0.004)
-        rings.append(ring)
-    part.add(explode(geo_loft(rings)), None, color)
-    if rim:
-        outline = [frame(u / 28, 1.0) for u in range(29)] + [frame(1 - u / 28, -1.0) for u in range(1, 28)]
-        pts = [p for p, _ in outline]
-        sec = band_section(rim_w, rim_h, 6)
-        part.add(geo_sweep_frames(pts, [sec] * len(pts), [n for _, n in outline], closed=True), None, rim_color)
-
-
-def blade_band(part, samples, width, height, color="pearl", spike=0.30, blunt=0.06):
-    """Broad domed pearl band that starts blunt and runs out into a sharp spike (sickle / blade shape)."""
-    def w(t):
-        if t > 1 - spike:
-            return 0.0012 + (width - 0.0012) * ((1 - t) / spike) ** 1.2
-        if t < blunt:
-            return width * (0.55 + 0.45 * t / blunt)
-        return width
-    surface_band(part, samples, w, lambda t: height * (0.55 + 0.45 * min(1.0, (1 - t) / spike)), color,
-                 taper=(0.0, 0.0))
-
-
-# ------------------------------------------------------------------ front: collar with horns, emitter
-def collar(part):
-    """Pearl collar around the hull front; a top and a bottom horn grow out of it and frame the cage (side view: C)."""
-    yc = 0.164
-    n = 56
-    pts, secs, sides, inner = [], [], [], []
-    for k in range(n):
-        phi = 2 * math.pi * k / n
-        c, sn = math.cos(phi), math.sin(phi)
-        # follows the hull edge at the flanks and flares forward towards top and bottom where the horns start,
-        # so the side view shows one C from horn tip to horn tip
-        z = 0.338 + 0.050 * abs(sn) ** 3
-        pts.append(V(0.116 * c, yc + 0.148 * sn, z))
-        sides.append(V(c / 0.116, sn / 0.148, 0.0))
-        w = 0.030 - 0.013 * abs(sn) ** 2
-        secs.append(superellipse(0.0085, w, 14, 1.6))
-        inner.append(V(0.107 * c, yc + 0.139 * sn, z - 0.004))
-    part.add(geo_sweep_frames(pts, secs, sides, closed=True), None, "pearl")
-    # violet bell lining between the hull edge and the flared collar
-    yc0, a0, b0 = hull_at(0.334)
-    edge = [V(a0 * 0.99 * math.copysign(abs(math.cos(2 * math.pi * k / n)) ** (2 / HULL_N), math.cos(2 * math.pi * k / n)),
-              yc0 + b0 * 0.99 * math.copysign(abs(math.sin(2 * math.pi * k / n)) ** (2 / HULL_N),
-                                              math.sin(2 * math.pi * k / n)), 0.334) for k in range(n)]
-    part.add(geo_loft([edge, inner], False, False), None, "violet_dark")
-    claws(part)
-    # spine on top from the crystal forward into the collar, keel underneath
-    for sign, zs in ((1, (0.270, 0.290, 0.310, 0.330)), (-1, (0.250, 0.280, 0.310, 0.335))):
-        path = [surf_top(z, 0.0, 0.003, sign)[0] for z in zs]
-        m = len(path)
-        hsecs = []
-        for i in range(m):
-            k = 0.5 + 0.5 * i / (m - 1)
-            hsecs.append([(-0.006, -0.010 * k), (0.004 + 0.008 * k, -0.004), (0.006 + 0.010 * k, 0.0),
-                          (0.004 + 0.008 * k, 0.004), (-0.006, 0.010 * k)])
-        part.add(geo_sweep_frames(path, hsecs, [V(0, sign, 0)] * m), None, "pearl")
-
-
-def claws(part):
-    """Two heavy sickle claws (top, bottom) in the side plane that grip around the cage: about a third of the hull
-    height wide at the root, running out into sharp tips. Their inner edge stays outside the sphere and the gem ring
-    the rolling outer ring sweeps."""
-    for sign in (1, -1):
-        n = 26
-        pts, secs, sides = [], [], []
-        for i in range(n + 1):
-            u = i / n
-            th = math.radians(154 + (80 - 154) * u)          # polar angle around the cage, 0 = forward
-            r_in = 0.152 + 0.010 * (1 - u)
-            width = 0.003 + 0.080 * (1 - u) ** 0.85
-            radial = V(0.0, sign * math.sin(th), math.cos(th))
-            pts.append(CAGE + radial * (r_in + width / 2))
-            sides.append(radial)
-            thick = 0.0025 + 0.019 * (1 - u) ** 0.6
-            secs.append(superellipse(width / 2, thick, 18, 1.7))
-        part.add(geo_sweep_frames(pts, secs, sides), None, "pearl")
-        # raised ridge along the claw
-        ridge = [CAGE + V(0.0, sign * math.sin(math.radians(150 + (86 - 150) * k / 16)),
-                          math.cos(math.radians(150 + (86 - 150) * k / 16))) * (0.178 - 0.018 * k / 16)
-                 for k in range(17)]
-        rsecs = []
-        for k in range(17):
-            f = 1 - k / 16
-            rsecs.append(superellipse(0.0045 * f + 0.001, 0.0040 * f + 0.0012, 8, 2.0))
-        rpts = ridge
-        for sx in (-1, 1):
-            offs = []
-            for k, p in enumerate(rpts):
-                f = 1 - k / 16
-                offs.append(p + V(sx * (0.0025 + 0.017 * f ** 0.6), 0, 0))
-            part.add(geo_sweep_frames(offs, rsecs, [V(sx, 0, 0)] * len(offs)), None, "pearl_dark")
-
-
-def emitter(part):
-    """Stepped violet funnel in front of the hull with the pearl axle that carries the cage."""
-    m = Matrix.Translation((0, EMIT_Y, 0))
-    part.lathe(m, [(0, 0.318), (0.088, 0.318), (0.088, 0.334), (0.086, 0.340), (0.072, 0.341), (0.072, 0.0)],
-               "violet_dark", n=48, bevel=0.0)
-    part.lathe(m, [(0, 0.338), (0.070, 0.338), (0.068, 0.356), (0.064, 0.360), (0.054, 0.361), (0, 0.361)],
-               "violet", n=48)
-    part.lathe(m, [(0, 0.359), (0.052, 0.359), (0.050, 0.368), (0.045, 0.371), (0.034, 0.372), (0, 0.372)],
-               "violet_dark", n=40)
-    part.lathe(m, [(0, 0.370), (0.032, 0.370), (0.030, 0.376), (0.022, 0.380), (0, 0.380)], "pearl", n=32)
-    part.ring(m, 0.042, 0.046, 0.3705, 0.3725, "pearl", n=40, bevel=0.0)
-    part.cyl(m, 0.0075, 0.378, 0.394, "pearl_dark", n=16, bevel=0.0)
-
-
-def ladering(ring, light):
-    m = Matrix.Translation((0, EMIT_Y, 0))
-    ring.lathe(m, [(0.071, 0.341), (0.083, 0.341), (0.086, 0.344), (0.086, 0.350), (0.083, 0.353), (0.071, 0.353)],
-               "pearl", n=56, closed=True)
-    for k in range(8):
-        a = 2 * math.pi * (k + 0.5) / 8
-        radial = V(math.cos(a), math.sin(a), 0)
-        tang = V(-math.sin(a), math.cos(a), 0)
-        mm = Matrix((tang, radial, V(0, 0, 1))).transposed().to_4x4()
-        mm.translation = V(0, EMIT_Y, 0) + radial * 0.0865 + V(0, 0, 0.347)
-        ring.box((0, 0, 0), (0.010, 0.006, 0.012), "pearl_dark", bevel=0.0015, matrix=mm)
-        a2 = 2 * math.pi * k / 8
-        radial = V(math.cos(a2), math.sin(a2), 0)
-        tang = V(-math.sin(a2), math.cos(a2), 0)
-        mm = Matrix((tang, radial, V(0, 0, 1))).transposed().to_4x4()
-        mm.translation = V(0, EMIT_Y, 0) + radial * 0.0775 + V(0, 0, 0.3535)
-        light.box((0, 0, 0), (0.018, 0.0040, 0.0030), "glow_teal", bevel=0.0010, matrix=mm)
-
-
-# ------------------------------------------------------------------ top: spine plates, crystal, chevron wings
-def top_details(body):
-    # big pointed-oval crystal plate on the top, in a pearl setting
-    def top_frame(u, v, z0=0.278, z1=0.092, w=0.040):
-        z = z0 + (z1 - z0) * u
-        x = v * w * math.sin(math.pi * u) ** 0.8
-        return surf_top(z, x, 0.0)
-    lens_crystal(body, top_frame, height=0.016, nu=7, nv=4)
-    # two sickle blades along the top shoulders that run back into spikes over the rear rim
-    for s in (-1, 1):
-        ctrl = [V(s * x, 0, z) for z, x in ((0.300, 0.020), (0.250, 0.046), (0.185, 0.062), (0.120, 0.070),
-                                            (0.055, 0.073), (0.000, 0.071), (-0.040, 0.064), (-0.062, 0.056))]
-        blade_band(body, [surf_top(p.z, p.x, 0.001) for p in catmull(ctrl, 3)], 0.015, 0.013, spike=0.35)
-    # small chevron in front of the crystal, crescent behind it
-    for pts_xz, width, height, color in (
-            (((-0.046, 0.226), (-0.034, 0.262), (-0.016, 0.290), (0.0, 0.302)), 0.012, 0.012, "pearl"),
-            (((-0.052, -0.030), (-0.046, 0.010), (-0.032, 0.050), (0.0, 0.082)), 0.022, 0.016, "pearl")):
-        ctrl = [V(x, 0, z) for x, z in pts_xz] + [V(-x, 0, z) for x, z in reversed(pts_xz[:-1])]
-        path = catmull(ctrl, 3)
-        samples = [surf_top(p.z, p.x, 0.001) for p in path]
-        surface_band(body, samples, lambda t, w=width: 0.0015 + w * math.sin(math.pi * t) ** 1.3,
-                     lambda t, h=height: h * (0.45 + 0.55 * math.sin(math.pi * t)), color, taper=(0.02, 0.02))
-    # rear spine between the wings
-    spine = [surf_top(z, 0.0, 0.002) for z in (0.074, 0.045, 0.015, -0.015)]
-    surface_band(body, spine, 0.005, 0.012, "pearl", taper=(0.05, 0.5))
-
-
-def flank_details(body, lights):
-    for s in (-1, 1):
-        # broad diagonal blade from the collar foot up to the rear rim, running out into a spike over the rim
-        ctrl = [(0.336, 0.060), (0.290, 0.084), (0.220, 0.117), (0.150, 0.145), (0.080, 0.168),
-                (0.020, 0.188), (-0.030, 0.200), (-0.066, 0.206)]
-        pts = catmull([V(0, y, z) for z, y in ctrl], 3)
-        blade_band(body, [surf_side(p.z, p.y, s, 0.001) for p in pts], 0.021, 0.013, spike=0.32)
-        # lower chine blade back to the rim
-        ctrl = [(0.334, 0.042), (0.260, 0.036), (0.190, 0.042), (0.120, 0.055), (0.060, 0.072),
-                (0.010, 0.092), (-0.030, 0.110), (-0.062, 0.122)]
-        pts = catmull([V(0, y, z) for z, y in ctrl], 3)
-        blade_band(body, [surf_side(p.z, p.y, s, 0.001) for p in pts], 0.013, 0.011, spike=0.30)
-
-        # big faceted crystal plate on the lower flank, between the two blades
-        def side_frame(u, v, s=s):
-            za, ya, zb, yb = 0.255, 0.074, 0.040, 0.128
-            z = za + (zb - za) * u
-            yy = ya + (yb - ya) * u
-            w = 0.027 * math.sin(math.pi * u) ** 0.8
-            return surf_side(z - v * w * 0.25, yy + v * w, s, 0.0)
-        lens_crystal(body, side_frame, height=0.014, nu=7, nv=4)
-
-        # rainbow engraving (three nested arcs) on the upper flank
-        for r in (0.018, 0.032, 0.046):
-            arc = [surf_side(0.115 + r * math.cos(a), 0.215 + r * math.sin(a), s, 0.0005)
-                   for a in (math.pi * k / 14 for k in range(15))]
-            engraving(body, arc, 0.0024)
-        # darker layer lines in the violet shell
-        for ctrl in (((0.330, 0.160), (0.280, 0.176), (0.220, 0.182), (0.170, 0.178), (0.130, 0.172)),
-                     ((0.070, 0.150), (0.020, 0.160), (-0.030, 0.172)),
-                     ((0.260, 0.014), (0.190, 0.020), (0.120, 0.034), (0.070, 0.050)),
-                     ((0.230, 0.255), (0.170, 0.275), (0.100, 0.282), (0.040, 0.278))):
-            pts = catmull([V(0, y, z) for z, y in ctrl], 4)
-            surface_band(body, [surf_side(p.z, p.y, s, 0.0) for p in pts], 0.0045, 0.0022, "violet_dark",
-                         taper=(0.3, 0.3), n=4)
-        # small crescent scale behind the collar
-        cres = []
-        for k in range(9):
-            t = k / 8
-            cres.append(surf_side(0.298 - 0.018 * math.sin(math.pi * t), 0.225 - 0.090 * t, s, 0.001))
-        surface_band(body, cres, 0.008, 0.011, "pearl", taper=(0.35, 0.35))
-        # two glow slits low on the front flank (charge lights)
-        for (za, ya), (zb, yb) in (((0.322, 0.100), (0.266, 0.110)), ((0.318, 0.062), (0.272, 0.064))):
-            pts = [V(0, ya + (yb - ya) * t, za + (zb - za) * t) for t in (k / 6 for k in range(7))]
-            samples = [surf_side(p.z, p.y, s, 0.0) for p in pts]
-            surface_band(lights, samples, 0.0032, 0.0035, "glow_teal", taper=(0.4, 0.4), n=6)
-
-
-# ------------------------------------------------------------------ rear cap
-def rear_cap(body, lights):
-    m = Matrix.Translation((0, CAP_Y, 0)) @ Matrix.Diagonal((CAP_S, CAP_S, 1.0, 1.0))
-    body.lathe(m, [(0.074, -0.042), (0.088, -0.044), (0.092, -0.049), (0.092, -0.064), (0.088, -0.070),
-                   (0.074, -0.070)], "pearl", n=56, closed=True)
-    lights.lathe(m, [(0.078, -0.069), (0.087, -0.069), (0.087, -0.075), (0.078, -0.076)], "glow_teal", n=56,
-                 closed=True)
-    body.lathe(m, [(0.0, -0.068), (0.081, -0.068), (0.080, -0.078), (0.074, -0.088), (0.060, -0.097),
-                   (0.040, -0.103), (0.0, -0.106)], "violet", n=56)
-    # pearl ring on the dome, inner glow arcs, pearl arcs and the diamond
-    body.lathe(m, [(0.058, -0.0955), (0.066, -0.0925), (0.068, -0.0945), (0.060, -0.0995)], "pearl", n=48,
-               closed=True)
-
-    def arc_band(part, r, z, w, h, color, a0, a1, n=12):
-        pts = [V(CAP_S * r * math.cos(a), CAP_Y + CAP_S * r * math.sin(a), z) for a in
-               (math.radians(a0 + (a1 - a0) * k / n) for k in range(n + 1))]
-        secs = [band_section(w, h, 4, 0.002)] * len(pts)
-        part.add(geo_sweep_frames(pts, secs, [V(0, 0, -1)] * len(pts)), None, color)
-    for a0, a1 in ((28, 152), (208, 332)):
-        arc_band(lights, 0.048, -0.1010, 0.0030, 0.0030, "glow_teal", a0, a1)
-        arc_band(body, 0.036, -0.1040, 0.0030, 0.0035, "pearl", a0 + 8, a1 - 8)
-    # diamond (vertical, faceted) in the centre
-    dm = K.trs((0, CAP_Y, -0.1035), (0, 0, 0), (0.024, 0.052, 0.020))
-    verts = [(0, 0.5, 0), (0.5, 0, 0), (0, -0.5, 0), (-0.5, 0, 0), (0.22, 0.20, -0.5), (0.22, -0.20, -0.5),
-             (-0.22, -0.20, -0.5), (-0.22, 0.20, -0.5), (0, 0, 0.3)]
-    faces = [(0, 1, 4), (1, 5, 4), (1, 2, 5), (2, 6, 5), (2, 3, 6), (3, 7, 6), (3, 0, 7), (0, 4, 7), (4, 5, 6, 7),
-             (0, 8, 1), (1, 8, 2), (2, 8, 3), (3, 8, 0)]
-    lights.add((verts, faces), dm, "glow_teal")
-    body.lathe(K.trs((0, CAP_Y, -0.1035), (0, 0, 0), (0.6, 1.25, 1)),
-               [(0.016, -0.001), (0.021, -0.001), (0.021, 0.002), (0.016, 0.003)], "pearl", n=4, closed=True)
-
-
-# ------------------------------------------------------------------ grip, pommel, trigger
+# ------------------------------------------------------------------ grips and keel
 GRIP_U = Vector((0.0, 0.956, 0.294))     # up along the grip axis (top leans forward)
 GRIP_F = Vector((0.0, -0.294, 0.956))    # forward, perpendicular to the axis
 
 
-def grip_ring(t, hw, hd, shift=0.0, n=20):
-    c = GRIP_U * t + GRIP_F * shift
-    return [c + V(1, 0, 0) * x + GRIP_F * y for x, y in superellipse(hw, hd, n, 2.4)]
+def grips(t, body):
+    # main grip through the origin
+    ts = [0.100, 0.075, 0.045, 0.015, -0.015, -0.045, -0.068, -0.082]
+    hw = [0.0340, 0.0310, 0.0300, 0.0320, 0.0300, 0.0318, 0.0300, 0.0250]
+    hd = [0.0460, 0.0390, 0.0370, 0.0400, 0.0370, 0.0395, 0.0370, 0.0310]
+    blade(t, body, [GRIP_U * k for k in ts], hw, hd, t.pick(20, 8, 3), t.pick(18, 10, 6), "werfer_griff", e=2.4)
+
+    def strap(u, v):
+        k = 0.066 - 0.134 * u
+        a = math.radians(62) * (2 * v - 1) * (0.70 + 0.30 * math.sin(math.pi * (0.2 + 0.7 * u)))
+        d = Vector((math.sin(a) * 0.0385, 0, 0)) - GRIP_F * (math.cos(a) * 0.0475)
+        return GRIP_U * k + d, Vector((math.sin(a) / 0.0385, 0, 0)) - GRIP_F * (math.cos(a) / 0.0475)
+    pillow(body, strap, 0.0085, t.pick(7, 3, 2), t.pick(6, 4, 2), "werfer_perle", rim=(0.07, 0.14), steps=t.pick(2, 1, 1), keep=True)
+    # keel: pommel crescent, second grip, front crescent that points at the collar
+    yz = [(-0.0960, -0.0300), (-0.1040, 0.0150), (-0.1000, 0.0650), (-0.0800, 0.1080), (-0.0640, 0.1300)]
+    blade(t, body, [Vector((0, y, z)) for y, z in yz], [0.0260, 0.0230, 0.0180, 0.0165, 0.0190], [0.0100, 0.0110, 0.0100, 0.0110, 0.0150],
+          t.pick(13, 7, 3), t.pick(14, 8, 5), "werfer_perle")
+    yz = [(-0.0510, 0.1470), (-0.0360, 0.1650), (-0.0200, 0.1840), (-0.0040, 0.2030), (0.0120, 0.2220), (0.0260, 0.2380)]
+    blade(t, body, [Vector((0, y, z)) for y, z in yz], [0.0220, 0.0260, 0.0245, 0.0265, 0.0250, 0.0210],
+          [0.0230, 0.0275, 0.0255, 0.0275, 0.0260, 0.0220], t.pick(16, 7, 3), t.pick(18, 10, 6), "werfer_griff", e=2.3)
+    yz = [(0.0370, 0.2540), (0.0400, 0.2800), (0.0330, 0.3150), (0.0150, 0.3520), (-0.0080, 0.3800)]
+    blade(t, body, [Vector((0, y, z)) for y, z in yz], [0.0200, 0.0180, 0.0140, 0.0090, 0.0020], [0.0150, 0.0120, 0.0095, 0.0070, 0.0020],
+          t.pick(11, 6, 3), t.pick(14, 8, 5), "werfer_perle")
+    # touch lens for the throw, under the index finger
+    p = GRIP_U * 0.050 + GRIP_F * 0.0375
+    add(body, K.geo_ellipsoid(0.0095, 0.0150, 0.0055, t.pick(16, 10, 6), t.pick(8, 5, 3)), frame_from(p, (1, 0, 0), GRIP_U, GRIP_F),
+        "glow_white", keep=t.lod < 2)
 
 
-def grip(body):
-    # wrapped indigo grip: six pillowed bands
-    bands = [(0.082, 0.058), (0.058, 0.034), (0.034, 0.010), (0.010, -0.014), (-0.014, -0.040), (-0.040, -0.068)]
-    for i, (t0, t1) in enumerate(bands):
-        rings = []
-        for k, f in enumerate((0.0, 0.12, 0.5, 0.88, 1.0)):
-            t = t0 + (t1 - t0) * f
-            pinch = (0.90, 0.985, 1.0, 0.985, 0.90)[k]
-            belly = 1.0 + 0.05 * math.sin(math.pi * (0.5 - t / 0.16))
-            rings.append(grip_ring(t, 0.032 * pinch * belly, 0.041 * pinch * belly, 0.002 * math.sin(t * 30)))
-        body.add(geo_loft(rings, i == 0, i == len(bands) - 1), None, "indigo" if i % 2 == 0 else "indigo")
-    # inner core so the grooves read dark
-    body.add(geo_loft([grip_ring(0.084, 0.028, 0.036), grip_ring(-0.070, 0.028, 0.036)]), None, "indigo_dark")
-    # flared pearl pommel that kicks back, with a crystal underneath
-    rings = [grip_ring(-0.058, 0.0335, 0.0425), grip_ring(-0.062, 0.0355, 0.0450, -0.001),
-             grip_ring(-0.078, 0.0370, 0.0490, -0.008), grip_ring(-0.094, 0.0375, 0.0545, -0.016),
-             grip_ring(-0.104, 0.0355, 0.0530, -0.018), grip_ring(-0.107, 0.0320, 0.0490, -0.018)]
-    body.add(geo_loft(rings), None, "pearl")
-    # violet groove ring around the cuff
-    body.add(geo_loft([grip_ring(-0.085, 0.0378, 0.0515, -0.011), grip_ring(-0.088, 0.0381, 0.0525, -0.012)],
-                      False, False), None, "violet_dark")
-    m = Matrix((V(1, 0, 0), GRIP_F, GRIP_U)).transposed().to_4x4()
-    m.translation = GRIP_U * -0.1075 + GRIP_F * -0.018
-    body.lathe(m @ K.trs((0, 0, 0), (0, 0, 0), (0.75, 1.0, 1.0)),
-               [(0, 0.001), (0.042, 0.001), (0.040, -0.004), (0, -0.006)], "violet_dark", n=24)
-    lightm = m @ K.trs((0, 0, -0.004), (180, 0, 0), (0.62, 0.92, 1.0))
-    body.lathe(lightm, [(0, -0.001), (0.036, -0.001), (0.028, 0.005), (0, 0.007)], "glow_teal", n=8)
-    # pearl collar where the grip enters the hull
-    body.add(geo_loft([grip_ring(0.092, 0.038, 0.047), grip_ring(0.080, 0.037, 0.046),
-                       grip_ring(0.071, 0.034, 0.043)]), None, "pearl")
-
-
-def trigger(body):
-    # round pearl guard ring from the hull underside around the trigger into the grip front
-    zc, yc, r = 0.104, 0.024, 0.044
-    path = [V(0, yc + r * math.sin(a), zc + r * math.cos(a))
-            for a in (math.radians(84 - 262 * k / 30) for k in range(31))]
-    sec = superellipse(0.0080, 0.0072, 12, 2.2)
-    body.add(geo_sweep_frames(path, [sec] * len(path), [V(1, 0, 0)] * len(path)), None, "pearl")
-    pts = catmull([V(0, 0.068, 0.092), V(0, 0.046, 0.084), V(0, 0.028, 0.086), V(0, 0.018, 0.098)], 4)
-    secs = [superellipse(0.0055, 0.0042 * (1 - 0.5 * i / (len(pts) - 1)), 10, 2.5) for i in range(len(pts))]
-    body.add(geo_sweep_frames(pts, secs, [V(1, 0, 0)] * len(pts)), None, "pearl")
-
-
-# ------------------------------------------------------------------ armillary cage
-def ring_band(part, axis, r_in, r_out, width, color="pearl", n=72, rib=None):
+# ------------------------------------------------------------------ the cage
+def arc_ring(t, part, axis, spec, color, pieces, gap, n, bulge=0.0, line=0.0):
+    """Ring round `axis` in `pieces` arcs with `gap` degrees between them; bulge = how much an arc swells in its middle,
+    line = width of a line of light on the outside."""
+    r0, r1, width = spec
     m = K.axis_frame(CAGE, axis)
-    t = r_out - r_in
-    prof = [(r_in + t / 2 + u, v) for u, v in K.rounded_rect(t, width, min(t, width) * 0.38, 3)]
-    part.lathe(m, prof, color, n=n, closed=True)
-    if rib:
-        for off in rib:
-            part.lathe(m, [(r_out - 0.0005, off - 0.0016), (r_out + 0.0012, off - 0.0010),
-                           (r_out + 0.0012, off + 0.0010), (r_out - 0.0005, off + 0.0016)], "pearl_dark", n=n,
-                       closed=True)
+    steps = t.pick(3, 1, 1)
+    span = 360 / pieces - gap
+    mid, hr, hw = (r0 + r1) / 2, (r1 - r0) / 2, width / 2
+    if gap <= 0:
+        prof = round_profile([(r0, -hw), (r1, -hw), (r1, hw), (r0, hw)], hr * 0.8, t.pick(2, 1, 1))
+        add(part, K.geo_lathe_z(prof if t.lod < 2 else [(r0, -hw), (r1, -hw), (r1, hw), (r0, hw)], t.pick(56, 28, 14), closed=True), m, color, keep=True)
+    else:
+        cut = round_profile([(-hr, -hw), (hr, -hw), (hr, hw), (-hr, hw)], hr * 0.8, t.pick(2, 1, 1))
+        if t.lod == 2:
+            cut = [(-hr, -hw), (hr, -hw), (hr, hw), (-hr, hw)]
+        for i in range(pieces):
+            c0 = 360 / pieces * (i + 0.5)
+            stations = [(j / n, 1.0) for j in range(n + 1)]
+            nose = [(math.sin(math.pi / 2 * k / steps), 1 - math.cos(math.pi / 2 * k / steps)) for k in range(steps)]
+            tip = math.degrees(hr / mid)
+            rings = []
+            for u, f, off in [(0.0, max(0.12, s), -tip * (1 - c)) for s, c in nose] + [(u, f, 0.0) for u, f in stations] + \
+                    [(1.0, max(0.12, s), tip * (1 - c)) for s, c in reversed(nose)]:
+                a = math.radians(c0 + (u - 0.5) * (span - 2 * tip) + (-tip + -off if u == 0.0 and f < 1 else tip - off if u == 1.0 and f < 1 else 0))
+                w = 1 + bulge * (math.sin(math.pi * u) - 0.5)
+                rings.append([m @ Vector(((mid + x * f) * math.cos(a), (mid + x * f) * math.sin(a), y * f * w)) for x, y in cut])
+            add(part, K.geo_loft(rings), None, color, keep=True)
+    if line > 0:
+        add(part, K.geo_lathe_z([(r1 - 0.0012, -line / 2), (r1 + 0.0012, 0.0), (r1 - 0.0012, line / 2)],
+                                t.pick(56, 28, 14), closed=True), m, "glow_white", keep=True)
 
 
-def housing(part, axis, r0, r1, radius, color="pearl", n=8):
-    m = K.axis_frame(CAGE, axis)
-    part.lathe(m, [(0, r0), (radius * 0.9, r0), (radius, r0 + 0.002), (radius, r1 - 0.003),
-                   (radius * 0.8, r1), (0, r1)], color, n=n, bevel=0.0)
+def cage(t, aussen, mitte, innen):
+    arc_ring(t, aussen, (0, 1, 0), AUSSEN, "werfer_perle", 4, 14, t.pick(9, 4, 2), bulge=0.30)
+    m = K.axis_frame(CAGE, (0, 1, 0))
+    for k in range(4):                                           # beads of light in the gaps
+        a = math.radians(90 * k)
+        d = m.to_3x3() @ Vector((math.cos(a), math.sin(a), 0))
+        add(aussen, K.geo_ellipsoid(0.0055, 0.0070, 0.0100, t.pick(8, 5, 4), t.pick(6, 4, 2)),
+            frame_from(CAGE + d * 0.1210, d.cross(Vector((0, 1, 0))), d, (0, 1, 0)), "glow_white", keep=True)
+    arc_ring(t, mitte, (0, 0, 1), MITTE, "werfer_schwarz", 1, 0, 0, line=0.0060)
+    arc_ring(t, innen, (1, 0, 0), INNEN, "werfer_perle", 2, 16, t.pick(17, 8, 4), bulge=0.50)
 
 
-def gem_set(part, pos, axis, radius, height):
-    """Cut stone in a pearl bezel with four prongs."""
-    m = K.axis_frame(pos, axis)
-    part.lathe(m, [(radius * 0.80, -0.001), (radius * 1.32, -0.001), (radius * 1.32, 0.0025), (radius * 1.15, 0.0042),
-                   (radius * 0.95, 0.0042), (radius * 0.80, 0.002)], "pearl_dark", n=16, closed=True)
-    gem(part, pos, axis, radius, height, base=0.001)
-    for k in range(4):
-        a = math.pi / 4 + k * math.pi / 2
-        part.box((radius * 1.02 * math.cos(a), radius * 1.02 * math.sin(a), 0.0045),
-                 (radius * 0.28, radius * 0.28, 0.006), "pearl", bevel=radius * 0.08, matrix=m)
+def ball(t, radius, n, rings):
+    return K.geo_ellipsoid(radius, radius, radius, t.pick(n, n * 5 // 8, 10), t.pick(rings, rings * 5 // 8, 5))
 
 
-def cage(aussen, mitte, innen):
-    ai, ao, aw = AUSSEN
-    mi, mo, mw = MITTE
-    ii, io, iw = INNEN
-    # outer ring: horizontal (normal Y), gem bearings at +-X for the middle ring, gem node in front, mount at the back
-    ring_band(aussen, (0, 1, 0), *AUSSEN, rib=(-0.0075, 0.0075))
-    for sx in (-1, 1):
-        housing(aussen, (sx, 0, 0), ai + 0.0005, ao + 0.012, 0.021)
-        gem_set(aussen, CAGE + V(sx * (ao + 0.011), 0, 0), (sx, 0, 0), 0.0130, 0.0085)
-    housing(aussen, (0, 0, 1), ai + 0.0005, ao + 0.009, 0.017)
-    gem_set(aussen, CAGE + V(0, 0, ao + 0.008), (0, 0, 1), 0.0100, 0.0070)
-    housing(aussen, (0, 0, -1), ai + 0.0005, ao + 0.010, 0.018)
-    aussen.ring(K.axis_frame(CAGE, (0, 0, -1)), 0.0080, 0.0190, ao + 0.001, ao + 0.005, "pearl_dark", n=8, bevel=0.0)
-
-    # middle ring: front-facing band (normal Z), axle stubs at +-X into the outer bearings, bearings at +-Y
-    ring_band(mitte, (0, 0, 1), *MITTE, rib=(-0.0095, 0.0095))
-    for sx in (-1, 1):
-        mitte.cyl(K.axis_frame(CAGE, (sx, 0, 0)), 0.0060, mo - 0.004, ai + 0.010, "pearl_dark", n=12, bevel=0.0)
-    for sy in (-1, 1):
-        housing(mitte, (0, sy, 0), io + 0.0012, ai - 0.0015, 0.0115)
-        gem(mitte, CAGE + V(0, sy * (ai - 0.0025), 0), (0, sy, 0), 0.0060, 0.0016)
-
-    # inner ring: thin side ring (normal X), axle stubs at +-Y into the middle bearings, studs front and back
-    ring_band(innen, (1, 0, 0), *INNEN)
-    for sy in (-1, 1):
-        innen.cyl(K.axis_frame(CAGE, (0, sy, 0)), 0.0045, io - 0.004, mo - 0.004, "pearl_dark", n=10, bevel=0.0)
-    for sz in (-1, 1):
-        gem(innen, CAGE + V(0, 0, sz * (io - 0.0005)), (0, 0, sz), 0.0050, 0.0030, n=6)
-
-
-def sphere(part, radius, color, n=40, rings=20):
-    prof = [(radius * math.sin(math.pi * k / rings), -radius * math.cos(math.pi * k / rings)) for k in range(rings + 1)]
-    prof[0] = (0.0, prof[0][1])
-    prof[-1] = (0.0, prof[-1][1])
-    part.lathe(Matrix.Translation(CAGE), prof, color, n=n)
+def singularity(t, kugel, halo):
+    m = Matrix.Translation(CAGE)
+    add(kugel, ball(t, BALL_R, 32, 16), m, "werfer_leere", keep=True)
+    # inside-out shell: only its far half renders (Unity culls back faces), a white rim around the ball from every side
+    add(halo, ball(t, HALO_R, 32, 14), m, "glow_white", keep=True)
+    bmesh.ops.reverse_faces(halo.bm, faces=list(halo.bm.faces))
+    tilt = K.axis_frame(CAGE, (0.30, 0.88, -0.36))
+    mid = (DISC[0] + DISC[1]) / 2
+    add(halo, K.geo_lathe_z([(DISC[0], 0.0), (mid - 0.002, -0.0011), (DISC[1], 0.0), (mid - 0.002, 0.0011)], t.pick(40, 20, 10), closed=True),
+        tilt, "glow_white", keep=True)
 
 
 # ------------------------------------------------------------------ build
-def build():
-    t = K.Tool(NAME, CATEGORY, "Singularitaets-Werfer (T11) v3: Pistole mit Armillar-Kaefig aus drei Ringen um eine "
-                               "schwarze Singularitaet, Pivot = Griffmitte, +Z. Ring_Aussen rollt um Z, Ring_Mitte "
-                               "(X) und Ring_Innen (Y) taumeln und richten sich beim Wurf in eine Ebene aus, Kugel "
-                               "verschwindet beim Wurf und waechst ueber die Abklingzeit nach.")
+def shape(t):
     body = t.part("Gehaeuse")
-    hull(body)
-    collar(body)
-    emitter(body)
-    top_details(body)
-    grip(body)
-    trigger(body)
-    lights = t.part("Ladeleuchten", (0.0, CAP_Y, -0.08))
-    flank_details(body, lights)
-    rear_cap(body, lights)
-    ring = t.part("Ladering", (0.0, EMIT_Y, LADERING_Z))
-    ring_light = t.part("Ladering_Licht", (0.0, EMIT_Y, LADERING_Z), parent=ring)
-    ladering(ring, ring_light)
+    lights = t.part("Ladeleuchten", tuple(CAP))
+    ring = t.part("Ladering", tuple(EMIT))
+    ring_light = t.part("Ladering_Licht", tuple(EMIT), parent=ring)
+    light_core(t, lights)
+    scales(t, body)
+    emitter(t, body, lights, ring, ring_light)
+    rear_eye(t, body, lights)
+    tusks(t, body, lights)
+    grips(t, body)
     aussen = t.part("Ring_Aussen", tuple(CAGE))
     mitte = t.part("Ring_Mitte", tuple(CAGE), parent=aussen)
     innen = t.part("Ring_Innen", tuple(CAGE), parent=mitte)
-    cage(aussen, mitte, innen)
-    ball = t.part("Kugel", tuple(CAGE))
-    sphere(ball, BALL_R, "void")
-    halo = t.part("Kugel_Halo", tuple(CAGE))
-    sphere(halo, HALO_R, "glow_halo", n=36, rings=18)
-    t.build()
-    # the halo is an inside-out shell: only its far half renders (Unity culls back faces), so it shows as a glowing
-    # rim around the black ball from every side
-    t.obj("Kugel_Halo").data.flip_normals()
-    mat = t.material("glow_halo")
-    mat.use_backface_culling = True
-    preview_materials(t)
+    cage(t, aussen, mitte, innen)
+    singularity(t, t.part("Kugel", tuple(CAGE)), t.part("Kugel_Halo", tuple(CAGE)))
+
+
+def build():
+    t = K.Tool(NAME, CATEGORY, "Singularitaets-Werfer v4: schwebende Obsidianschuppen um einen weissen Lichtkern, drei Stosszaehne "
+                               "halten den Ringkaefig um die schwarze Kugel, zweiter Griff im Kiel, Pivot = Griffmitte, +Z.")
+    t.size = 0.7
+    t.build_levels(shape)
+    shimmer(t, {"werfer_perle": (((0.93, 0.78, 0.92), 0.50), ((0.76, 0.90, 0.92), 0.45)),
+                "werfer_schwarz": (((0.20, 0.10, 0.27), 0.75), ((0.07, 0.14, 0.25), 0.75))})
+    for name, rough, shine in (("werfer_schwarz", 0.22, 0.5), ("werfer_leere", 0.9, 0.05)):        # preview only
+        node = t.material(name).node_tree.nodes["Principled BSDF"]
+        node.inputs["Roughness"].default_value, node.inputs["Specular IOR Level"].default_value = rough, shine
+    cull_preview(t.material("glow_white"))
     animate(t)
     return t
 
 
-def preview_materials(t):
-    """Blender preview only (Unity renders every slot with Field Finish): glossy pearl like the GLASS class in game,
-    glow at a strength that keeps its colour instead of burning out to white."""
-    for name, rough in (("pearl", 0.24), ("pearl_dark", 0.30), ("void", 0.12)):
-        bsdf = t.material(name).node_tree.nodes.get("Principled BSDF")
-        if bsdf:
-            bsdf.inputs["Roughness"].default_value = rough
-    for name, strength in (("glow_teal", 0.8), ("glow_halo", 1.2)):
-        bsdf = t.material(name).node_tree.nodes.get("Principled BSDF")
-        if bsdf:
-            bsdf.inputs["Base Color"].default_value = (0.0, 0.0, 0.0, 1.0)
-            bsdf.inputs["Emission Strength"].default_value = strength
+def cull_preview(mat):
+    """Preview only: hide back faces like Unity does, or the inside-out halo would cover the black ball."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    side, clear, mix = (nodes.new(k) for k in ("ShaderNodeNewGeometry", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))
+    links.new(side.outputs["Backfacing"], mix.inputs[0])
+    links.new(nodes["Principled BSDF"].outputs[0], mix.inputs[1])
+    links.new(clear.outputs[0], mix.inputs[2])
+    links.new(mix.outputs[0], nodes["Material Output"].inputs["Surface"])
 
 
 # ------------------------------------------------------------------ animation: the game's rig, sampled per frame
@@ -765,33 +480,27 @@ def simulate(frames, strike_frame):
     return out
 
 
-IDLE_END = 288          # 12 s: one roll of the outer ring, 2 / 3 tumbles of middle / inner ring, 9 breaths
-THROW = IDLE_END        # Einsatz starts exactly with the throw event (simulation time)
-LADEN = THROW + 24      # the shot envelope is over after 0.92 s
+IDLE_END = 288              # 12 s: one roll of the outer ring, 2 / 3 tumbles of middle / inner ring, 9 breaths
+THROW = IDLE_END + 1        # the throw event falls on the first frame after the loop, so Idle ends as it began
+LADEN = IDLE_END + 24       # the shot envelope is over after 0.92 s
 END = THROW + int(RECHARGE * K.FPS)
-CLIP0 = 1               # frame 0 = modelled rest pose (ball at scale 1), the clips start at frame 1
 
 
 def animate(t):
-    """Frame 0 rest pose; Idle 1-289 (loop), Einsatz 289-313 (throw at 289: rings align, ball gone),
-    Laden 313-481 (ball grows back). The kit mirrors Unity into Blender, so key_angle(theta) shows up in Unity as
+    """Idle 0-288 (loop, frame 0 = modelled rest pose), Einsatz 288-312 (throw at 289: rings align, ball gone), Laden
+    312-481 (ball grows back). The kit mirrors Unity into Blender, so key_angle(theta) shows up in Unity as
     AngleAxis(-theta): the take keys the negated rig angle, so clip and game turn the same way."""
     vals = simulate(END, THROW)
-    index = {}
-    for c, ch in enumerate(RIG):
-        index.setdefault((ch["part"], ch["kind"]), c)
-    for f in range(-1, END + 1):
-        v = vals[max(0, f)]          # frame 0 (f = -1) is the rest pose = the state at the start of Idle
-        k = f + CLIP0
-        t.key_angle("Ring_Aussen", k, (0, 0, 1), -v[index[("Ring_Aussen", "spin")]])
-        t.key_angle("Ring_Mitte", k, (1, 0, 0), -v[index[("Ring_Mitte", "swing")]])
-        t.key_angle("Ring_Innen", k, (0, 1, 0), -v[index[("Ring_Innen", "swing")]])
-        t.key_angle("Ladering", k, (0, 0, 1), -v[index[("Ladering", "spin")]])
-        # never exactly 0: a zero scale breaks the FBX matrix bake (Unity's rig clamps to 1e-4 as well)
-        t.key_scale("Kugel", k, max(0.002, v[index[("Kugel", "scale")]]))
-        t.key_scale("Kugel_Halo", k, max(0.002, v[index[("Kugel_Halo", "scale")]]))
-    t.section("Idle", CLIP0, True)
-    t.section("Einsatz", THROW + CLIP0, False)
-    t.section("Laden", LADEN + CLIP0, False)
-    t.end(END + CLIP0)
+    index = {(ch["part"], ch["kind"]): c for c, ch in enumerate(RIG)}
+    for f, v in enumerate(vals):
+        for part, kind, axis in (("Ring_Aussen", "spin", (0, 0, 1)), ("Ring_Mitte", "swing", (1, 0, 0)),
+                                 ("Ring_Innen", "swing", (0, 1, 0)), ("Ladering", "spin", (0, 0, 1))):
+            t.key_angle(part, f, axis, -v[index[part, kind]])
+        for part in ("Kugel", "Kugel_Halo"):
+            # never exactly 0: a zero scale breaks the FBX matrix bake (Unity's rig clamps to 1e-4 as well)
+            t.key_scale(part, f, max(0.002, v[index[part, "scale"]]))
+    t.section("Idle", 0, True)
+    t.section("Einsatz", IDLE_END, False)
+    t.section("Laden", LADEN, False)
+    t.end(END)
     t.name_actions("SingularitaetsWerfer")

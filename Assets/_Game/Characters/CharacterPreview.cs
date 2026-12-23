@@ -1,5 +1,6 @@
 using PlanetHarvest.Art;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace PlanetHarvest.Characters
 {
@@ -41,6 +42,7 @@ namespace PlanetHarvest.Characters
             turntable.SetParent(transform, false);
             finish = FieldProps.Finish();
             Avatar = CharacterAvatar.Create("Figur", models, look, finish, turntable, false);
+            Prepare();
             var plate = FieldProps.Part(turntable, "Sockel", PrimitiveType.Cylinder, Vector3.down * .03f, new Vector3(1.5f, .03f, 1.5f),
                 new Color(.16f, .2f, .24f), finish);
             DestroyImmediate(plate.GetComponent<Collider>());
@@ -55,6 +57,9 @@ namespace PlanetHarvest.Characters
             lens.nearClipPlane = .2f;
             lens.farClipPlane = 12;
             lens.targetTexture = Texture;
+            var data = lens.GetUniversalAdditionalCameraData();
+            data.renderShadows = false;
+            data.renderPostProcessing = false;
             lens.enabled = false;
             key = AddLight("Vorschaulicht", new Vector3(1.8f, 3.0f, 2.4f), 2.6f, new Color(1f, .96f, .9f));
             fill = AddLight("Fülllicht", new Vector3(-2.2f, 1.6f, -1.2f), 1.1f, new Color(.75f, .85f, 1f));
@@ -84,8 +89,21 @@ namespace PlanetHarvest.Characters
             if (!Avatar) return;
             int before = Avatar.Look != null ? Avatar.Look.Character : -1;
             Avatar.Apply(look);
+            Prepare();
             // a newly chosen miner says hello
             if (before >= 0 && look != null && look.Character != before && Avatar.Rig) Avatar.Rig.Play(Gesture.Wave);
+        }
+
+        /// <summary>
+        /// The figure moves although the title or the pause menu stops the game time, and stands on its plate instead of
+        /// looking for ground. A new character brings a new rig, so this runs after every change.
+        /// </summary>
+        private void Prepare()
+        {
+            var rig = Avatar.Rig;
+            if (!rig) return;
+            rig.PlantFeet(false);
+            if (rig.Animator) rig.Animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         }
 
         /// <summary>Turns the figure (degrees, drag).</summary>

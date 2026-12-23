@@ -1,0 +1,12 @@
+{
+  "model": "Harbor_Quay",
+  "half": [7.12, 2.2],
+  "height": 3.2,
+  "foundation": 3.0,
+  "bury": 1.5,
+  "site": false,
+  "interior": [],
+  "tris": [4628, 1666, 136],
+  "extra_tris": {"reveal": 0, "lines": 216},
+  "colliders": 4
+}

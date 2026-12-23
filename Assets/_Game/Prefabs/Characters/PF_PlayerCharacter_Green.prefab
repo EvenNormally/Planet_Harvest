@@ -45,7 +45,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 194fe598c18644f2b8dc1ec82269d5e8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Characters.CharacterRig
-  faceRect: {x: 0.0914, y: 0.12, z: 0.9086, w: 0.92}
+  faceRect: {x: 0.0521, y: 0.075, z: 0.9479, w: 0.935}
+  gait:
+    idle: 10
+    stroll:
+      speed: 1.5
+      seconds: 0.75
+    walk:
+      speed: 4
+      seconds: 0.5
+    run:
+      speed: 7
+      seconds: 0.4166667
+    back:
+      speed: 3
+      seconds: 0.5
+    strafe:
+      speed: 3.5
+      seconds: 0.4166667
+  soleRest: {x: 0.16999994, y: 0.049999975}
 --- !u!1001 &4328133400853924637
 PrefabInstance:
   m_ObjectHideFlags: 0

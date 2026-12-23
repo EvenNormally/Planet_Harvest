@@ -47,6 +47,47 @@ namespace PlanetHarvest.Tests
             }
         }
 
+        /// <summary>
+        /// Every chain that delivers runs straight to a port on its own side of the cannon as it is modelled now: neither under
+        /// the deck nor over a ramp, where no mast may stand, and no port gets more chains than it takes.
+        /// </summary>
+        [Test]
+        public void DeliveringStationsLieInFrontOfTheirPort()
+        {
+#if UNITY_EDITOR
+            var library = UnityEditor.AssetDatabase.LoadAssetAtPath<Art.ModelLibrary>("Assets/_Game/ScriptableObjects/ModelLibrary.asset");
+            var program = UnityEditor.AssetDatabase.LoadAssetAtPath<Progression.ElevatorContractSet>(
+                "Assets/_Game/ScriptableObjects/ElevatorContracts_Akt1.asset").CreateProgram();
+            var model = Object.Instantiate(library.Prefab(Art.GameModel.SpaceElevator));
+            try
+            {
+                var rig = new Logistics.SpaceElevatorRig(model.transform);
+                rig.UseWaterPort(program.IndexOf(MaterialId.Water) + 1);
+                // The elevator stands with its main ramp towards the landing site (EarthElevator.Place).
+                Vector3 up = TestWorldLayout.Centre;
+                var frame = Quaternion.Inverse(Quaternion.LookRotation(Vector3.ProjectOnPlane(TestWorldLayout.Spawn - up, up), up));
+                static float Bearing(Vector3 local) => Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+                Assert.AreEqual(2, rig.Ramps.Count);
+                foreach (var (id, material) in TestWorldLayout.Ports)
+                {
+                    var port = rig.PortOf(program.IndexOf(material) + 1);
+                    Assert.IsNotNull(port, material + " has a port");
+                    float from = Bearing(frame * TestWorldLayout.Direction(TestWorldLayout.Plot(id))), way = Mathf.DeltaAngle(from, Bearing(port.Receiver));
+                    Assert.Less(Mathf.Abs(way), 45, $"{id}: the port of {material} lies on its side of the cannon");
+                    foreach (var ramp in rig.Ramps)
+                    {
+                        float across = Mathf.DeltaAngle(from, Bearing(model.transform.InverseTransformPoint(ramp.Straight.position)));
+                        Assert.IsFalse(across * way > 0 && Mathf.Abs(across) < Mathf.Abs(way), $"{id}: a ramp lies between the plot and the port of {material}");
+                    }
+                }
+                int limit = Progression.LogisticsTiers.LinesPerPort(Machines.RobotCatalog.Giant.UnlockAfterContracts);
+                foreach (var group in TestWorldLayout.Ports.GroupBy(p => p.material))
+                    Assert.LessOrEqual(group.Count(), limit, group.Key + ": chains at one port at the stage of the test world");
+            }
+            finally { Object.DestroyImmediate(model); }
+#endif
+        }
+
         [Test]
         public void PlannedBuildingGridsStayApartAndCoverTheStationsThatBuild()
         {

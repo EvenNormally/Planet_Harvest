@@ -457,11 +457,12 @@ namespace PlanetHarvest.TestWorld.Stations
         }
     }
 
-    /// <summary>26: a loaded hauler at a hopper with a chain to the titanium port; collector and transfer beam beside it.</summary>
+    /// <summary>26: a loaded hauler at a hopper with a chain to the port in front of it; collector and transfer beam beside it.</summary>
     internal sealed class TransferStation : DriveStation
     {
         private const float HopperX = 3, HopperZ = 4;
         private const VehicleKind Hauler = VehicleKind.HoverHauler, Collector = VehicleKind.DriftCollector, Drill = VehicleKind.GiantDrill;
+        private static readonly MaterialId Goods = TestWorldLayout.PortMaterial("26");
         private double beamed = -1, collected = -1, leftInPack;
         private bool loaded;
 
@@ -477,7 +478,7 @@ namespace PlanetHarvest.TestWorld.Stations
         internal override void OnBuild()
         {
             beamed = collected = -1;
-            Kit.Chain("Umschlag → Titan-Port", At(HopperX, HopperZ), Kit.PortOf(MaterialId.Titanium), 0);
+            Kit.Chain("Umschlag → Port", At(HopperX, HopperZ), Kit.PortOf("26"), 0);
             Load();
         }
 
@@ -489,7 +490,7 @@ namespace PlanetHarvest.TestWorld.Stations
             Audit.Rebase();
             loaded = true;
             Put(Hauler, HopperX - 7, HopperZ - 4);
-            Feed(Bay.Cargo(Hauler), MaterialId.Titanium, 300);
+            Feed(Bay.Cargo(Hauler), Goods, 300);
         }
 
         private IEnumerator Unload()
@@ -553,7 +554,7 @@ namespace PlanetHarvest.TestWorld.Stations
                 Audit.Report(report, "testworld.row.balance");
                 report.Info("testworld.row.inHold", Metres(Bay.Cargo(Hauler).Amount), StationUnit.CubicMetres);
             }
-            if (line != null) report.Info("testworld.row.arrived", Metres(line.Chain.Delivered), StationUnit.CubicMetres, MaterialId.Titanium);
+            if (line != null) report.Info("testworld.row.arrived", Metres(line.Chain.Delivered), StationUnit.CubicMetres, Goods);
             if (beamed >= 0) report.Compare("testworld.row.beamed", 200, beamed);
             if (collected < 0) return;
             report.Info("testworld.row.collected", collected, StationUnit.CubicMetres);

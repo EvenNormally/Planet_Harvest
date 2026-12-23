@@ -84,7 +84,7 @@ namespace PlanetHarvest.Tests
         public void GeneratorFiveLayersTheResourcesByDepthInActOrder()
         {
             var field = new EarthPlanetField(7219);
-            Assert.AreEqual(8, EarthPlanetField.GeneratorVersion);
+            Assert.AreEqual(9, EarthPlanetField.GeneratorVersion);
             Assert.AreEqual(150, field.Radius);
             // The indestructible heart (60 % of this planet's core) sits inside the minable core-material shell.
             Assert.AreEqual(MaterialId.PlanetHeart, field.MaterialAt(Vector3.zero));
@@ -145,7 +145,7 @@ namespace PlanetHarvest.Tests
             }
             CollectionAssert.IsSupersetOf(biomes, new[] { SurfaceBiome.Meadow, SurfaceBiome.Highland, SurfaceBiome.MushroomForest,
                 SurfaceBiome.RockField, SurfaceBiome.Shore, SurfaceBiome.CrystalSteppe, SurfaceBiome.GlowMarsh,
-                SurfaceBiome.TentacleJungle, SurfaceBiome.SporeFields });
+                SurfaceBiome.TentacleJungle, SurfaceBiome.SporeFields, SurfaceBiome.DeepForest });
             // The landing site (and the base beside it) stands on solid ground without caves below.
             Vector3 spawn = field.SpawnDirection;
             Assert.AreEqual(SurfaceBiome.Meadow, field.BiomeAt(spawn));

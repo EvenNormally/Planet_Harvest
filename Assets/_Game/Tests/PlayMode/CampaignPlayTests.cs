@@ -31,7 +31,15 @@ namespace PlanetHarvest.Tests
             foreach (var contract in miner.Elevator.Freight.Program.Contracts)
                 foreach (var requirement in contract.Requirements)
                     if (requirement.Material == MaterialId.Biomass) biomass += requirement.CubicMetres;
-            Assert.GreaterOrEqual(landscape.PlantCount * miner.Elevator.WaterSettings.BiomassPerPlant, biomass);
+            // The first sectors of the forest already hold more than every contract asks for.
+            double grown = 0;
+            var plants = new System.Collections.Generic.List<Planets.Flora.PlantInfo>();
+            for (int sector = 0; sector < miner.Flora.Map.SectorCount && grown < biomass * 2; sector++)
+            {
+                Planets.Flora.FloraField.Plants(miner.Flora.Map, sector, plants);
+                foreach (var plant in plants) grown += plant.Yield;
+            }
+            Assert.GreaterOrEqual(grown, biomass * 2, "enough biomass grows on the planet");
             Assert.AreEqual(12, miner.Elevator.Freight.Program.Materials.Count, "Twelve elevator containers incl. gold, titanium, alloy and core.");
         }
     }

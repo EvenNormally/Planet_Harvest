@@ -12,7 +12,8 @@ namespace PlanetHarvest.UI
     /// beam, one carries ore round the site, a drone circles above, and the borrowed player camera swings slowly round
     /// it all. Everything is show: no voxel is mined, nothing is booked, nothing is saved, so the world under the title
     /// stays untouched. It runs on unscaled time because the title freezes a solo game.
-    /// The ground is found by ray casts against the planet; until the terrain round the site is meshed the show waits
+    /// The ground is found by ray casts against the planet (the carrier's in every frame, everyone stands on their feet);
+    /// until the terrain round the site is meshed the show waits
     /// (<see cref="Ready"/>), then builds once. Radial throughout: "up" is always away from the planet centre.
     /// </summary>
     [DefaultExecutionOrder(210)]
@@ -25,7 +26,8 @@ namespace PlanetHarvest.UI
         private const float CameraRadius = 11, CameraSwing = 58, CarrierRadius = 6.2f, DroneRadius = 3.6f;
         private const int ArcSamples = 25, PathSamples = 40, LumpsPerDriller = 2;
         private const float LumpSeconds = 3.4f;
-        private const float CarrierSpeed = 1.5f;
+        /// <summary>Metres per second of the carrier, the ground speed of the clip "Stroll".</summary>
+        public const float CarrierSpeed = 1.5f;
 
         private static readonly int TintId = Shader.PropertyToID("_Tint");
         private static readonly int GlowId = Shader.PropertyToID("_Glow");
@@ -51,7 +53,6 @@ namespace PlanetHarvest.UI
 
         // Site frame (world space): centre of the planet, site point on the ground and its tangent frame.
         private Vector3 centre, site, up, forward, side;
-        private float bodyHeight = 1.1f;
         private readonly float[] arcFloor = new float[ArcSamples];
 
         private Material suit, glow, beamFinish, lumpFinish;
@@ -72,13 +73,17 @@ namespace PlanetHarvest.UI
         private Transform beam, beamTip, laserBody;
         private Vector3 beamFrom, beamTo;
         private Transform carrier, drone;
-        private readonly Vector3[] path = new Vector3[PathSamples];
-        private bool hasPath;
+        private Characters.CharacterRig carrierRig;
+        /// <summary>Distance of the ground under the carrier from the planet centre (kept where a ray finds none).</summary>
+        private float carrierFloor;
 
         /// <summary>The scene is built and the camera is on it.</summary>
         public bool Ready { get; private set; }
         /// <summary>Aliens at work (0 while waiting for the terrain).</summary>
         public int Actors { get; private set; }
+
+        /// <summary>The miner that carries ore round the site; null without the character models or without ground.</summary>
+        public Characters.CharacterRig Carrier => carrierRig;
 
         public static TitleShow Begin(EarthMining owner)
         {
@@ -167,8 +172,7 @@ namespace PlanetHarvest.UI
             if (away.sqrMagnitude < .01f) away = Vector3.ProjectOnPlane(planet.transform.forward, homeUp);
             away.Normalize();
             Physics.SyncTransforms();
-            if (Ground(home, out var homeGround)) bodyHeight = Mathf.Clamp(Vector3.Dot(home - homeGround, homeUp), .9f, 1.4f);
-            else if (!anyway) return false;
+            if (!Ground(home, out var homeGround) && !anyway) return false;
             bool siteFound = Ground(home + away * SiteDistance, out site);
             if (!siteFound && !anyway) return false;
             if (!siteFound) site = homeGround + away * SiteDistance;
@@ -183,9 +187,8 @@ namespace PlanetHarvest.UI
             var boulderSpot = Polar(48, 1.5f);
             bool g0 = Ground(work0, out work0), g1 = Ground(work1, out work1);
             bool g2 = Ground(laserStand, out laserStand), g3 = Ground(boulderSpot, out boulderSpot);
-            hasPath = true;
-            for (int i = 0; i < PathSamples; i++)
-                hasPath &= Ground(Polar(i * 360f / PathSamples, CarrierRadius), out path[i]);
+            bool hasPath = true;
+            for (int i = 0; i < PathSamples && hasPath; i++) hasPath = Ground(Polar(i * 360f / PathSamples, CarrierRadius), out _);
             if (!anyway && !(g0 && g1 && g2 && g3 && hasPath)) return false;
 
             float siteRadius = (site - centre).magnitude;
@@ -239,7 +242,7 @@ namespace PlanetHarvest.UI
             if (character >= 0 && models && models.Characters)
             {
                 var avatar = Characters.CharacterAvatar.Create(name, models, Characters.CharacterLook.Default(character), suit, transform);
-                avatar.transform.SetPositionAndRotation(ground + radial * bodyHeight, pose);
+                avatar.transform.SetPositionAndRotation(ground + radial * Characters.CharacterAvatar.CentreHeight, pose);
                 rig = avatar.Rig;
                 if (rig && rig.Animator)
                 {
@@ -247,6 +250,7 @@ namespace PlanetHarvest.UI
                     motion.updateMode = AnimatorUpdateMode.UnscaledTime;
                     motion.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     motion.Update(Random.value * 2);
+                    rig.PlantFeet(true, true);
                     return avatar.transform;
                 }
                 Destroy(avatar.gameObject);
@@ -254,7 +258,7 @@ namespace PlanetHarvest.UI
             }
             var body = CrewAvatar.Create(name, models, suit);
             body.SetParent(transform, true);
-            body.SetPositionAndRotation(ground + radial * bodyHeight, pose);
+            body.SetPositionAndRotation(ground + radial * Characters.CharacterAvatar.CentreHeight, pose);
             if (models && models.CrewController)
             {
                 motion = body.GetComponentInChildren<Animator>();
@@ -327,7 +331,9 @@ namespace PlanetHarvest.UI
 
         private void BuildCarrier(ModelLibrary models)
         {
-            carrier = Alien(models, "Titel · Träger", path[0], path[1] - path[0], WalkState, 3, out _, out var carrierRig);
+            Ground(Polar(0, CarrierRadius), out var start);
+            carrierFloor = (start - centre).magnitude;
+            carrier = Alien(models, "Titel · Träger", start, side, WalkState, 3, out _, out carrierRig);
             if (carrierRig)
             {
                 // a full pack of crystal and stone instead of a lump on the back
@@ -336,7 +342,7 @@ namespace PlanetHarvest.UI
                 full[(int)MaterialId.CopperOre] = 4;
                 full[(int)MaterialId.Crystal] = 2;
                 carrierRig.SetPack(full, 12);
-                carrierRig.SetMotion(CarrierSpeed, 0);
+                carrierRig.SetMotionNow(CarrierSpeed, 0);
                 return;
             }
             var load = Lump(OreColours[1]);
@@ -502,15 +508,14 @@ namespace PlanetHarvest.UI
         private void PoseCarrier(float t)
         {
             if (!carrier) return;
-            // 1.5 m/s round the site.
-            float lap = Mathf.Repeat(t * CarrierSpeed / (2 * Mathf.PI * CarrierRadius), 1) * PathSamples;
-            int index = (int)lap;
-            Vector3 from = path[index % PathSamples], to = path[(index + 1) % PathSamples];
-            Vector3 ground = Vector3.LerpUnclamped(from, to, lap - index);
-            Vector3 radial = (ground - centre).normalized;
-            Vector3 heading = Vector3.ProjectOnPlane(to - from, radial);
-            if (heading.sqrMagnitude < 1e-6f) return;
-            carrier.SetPositionAndRotation(ground + radial * bodyHeight, Quaternion.LookRotation(heading.normalized, radial));
+            // Round the site, on the real ground of every frame.
+            float a = t * CarrierSpeed / CarrierRadius;
+            Vector3 spot = Polar(a * Mathf.Rad2Deg, CarrierRadius);
+            if (Ground(spot, out var ground)) carrierFloor = (ground - centre).magnitude;
+            Vector3 radial = (spot - centre).normalized;
+            Vector3 heading = Vector3.ProjectOnPlane(side * Mathf.Cos(a) - forward * Mathf.Sin(a), radial);
+            carrier.SetPositionAndRotation(centre + radial * (carrierFloor + Characters.CharacterAvatar.CentreHeight),
+                Quaternion.LookRotation(heading.normalized, radial));
         }
 
         private void PoseDrone(float t)

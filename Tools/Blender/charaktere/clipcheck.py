@@ -1,6 +1,12 @@
-"""Interpenetration check over every clip: samples each animation, splits the deformed LOD0 mesh by the bone that drives
-each triangle and reports triangle pairs of parts that must never meet (forearm or glove in body, helmet or pack;
-glove in glove; leg in leg). Parts that are built to overlap at a joint (shoulder in chest, thigh in hip) are not compared."""
+"""Checks over every clip of a figure (build_characters.py --clipcheck):
+
+  * check(): interpenetration. Samples each animation, splits the deformed LOD0 mesh by the bone that drives each triangle
+    and reports triangle pairs of parts that must never meet (forearm or glove in body, helmet or pack; glove in glove;
+    leg in leg). Parts that are built to overlap at a joint (shoulder in chest, thigh in hip) are not compared.
+  * ground(): feet. Plays the clips as the game does (poses keyed on whole frames, cubic in between) and measures the
+    lowest point of the boots, and in the gaits how far the standing sole slides against the ground at clip speed."""
+import numpy as np
+
 import bpy
 from mathutils.bvhtree import BVHTree
 
@@ -55,3 +61,101 @@ def check(rig, body, clip_fns, apply_pose, samples=8):
                 if hits:
                     found.append((name, round(t, 2), "+".join(a), "+".join(b), hits))
     return found
+
+
+# ------------------------------------------------------------------ feet
+MAX_DEPTH = 0.01  # sole below the ground (metres)
+MAX_SLIP = 0.02  # standing foot against the ground over one stance (metres)
+MAX_FLOAT = 0.01  # lowest point of a standing foot above the ground (metres)
+
+
+def keyed(fn, frames, loop):
+    """frame (float) -> pose, interpolated like an imported clip: keys on whole frames, cubic with smooth tangents."""
+    keys = [fn(f / frames) for f in range(frames + 1)]
+
+    def key(i):
+        return keys[i % frames] if loop else keys[max(0, min(frames, i))]
+
+    def pose(f):
+        i = int(np.floor(f + 1e-6))
+        u = f - i
+        if abs(u) < 1e-6:
+            return key(i)
+        a, b, c, d = key(i - 1), key(i), key(i + 1), key(i + 2)
+        zero = (0.0, 0.0, 0.0)
+        out = {}
+        for bone in set(b) | set(c):
+            va, vb, vc, vd = (k.get(bone, zero) for k in (a, b, c, d))
+            out[bone] = tuple(
+                vb[j] + 0.5 * u * (vc[j] - va[j] + u * (2 * va[j] - 5 * vb[j] + 4 * vc[j] - vd[j]
+                                                       + u * (3 * (vb[j] - vc[j]) + vd[j] - va[j]))) for j in range(3))
+        return out
+
+    return pose
+
+
+class Boots:
+    """Fast skinning of the boot vertices (linear, like the engine)."""
+
+    def __init__(self, rig, body):
+        self.rig = rig
+        names = {g.index: g.name for g in body.vertex_groups}
+        self.sides = {}
+        for side in ("L", "R"):
+            bones = ["LowerLeg_" + side, "Foot_" + side, "Toe_" + side]
+            co, weights = [], []
+            for v in body.data.vertices:
+                w = {names.get(g.group): g.weight for g in v.groups}
+                row = [w.get(b, 0.0) for b in bones]
+                if v.co.z < 0.15 and sum(row) > 0.5:
+                    co.append((*v.co, 1.0))
+                    weights.append([x / sum(row) for x in row])
+            self.sides[side] = (bones, np.array(co), np.array(weights))
+
+    def points(self, side):
+        bones, co, weights = self.sides[side]
+        out = np.zeros((len(co), 3))
+        for k, b in enumerate(bones):
+            m = np.array(self.rig.pose.bones[b].matrix @ self.rig.data.bones[b].matrix_local.inverted())
+            out += weights[:, k:k + 1] * (co @ m.T)[:, :3]
+        return out
+
+
+def ground(rig, body, clips, apply_pose, ground_names, fps=24, sub=4):
+    """clips: char_anims.clips(). Returns [{clip, lowest, frame, slip, float, ok}], slip and float only for gaits."""
+    boots = Boots(rig, body)
+    report = []
+    for name, frames, loop, fn, meta in clips:
+        if name not in ground_names:
+            continue
+        pose = keyed(fn, frames, loop)
+
+        def at(f, sides=("L", "R")):
+            apply_pose(rig, pose(f))
+            bpy.context.view_layer.update()
+            return {s: boots.points(s) for s in sides}
+
+        step = 1.0 / sub if frames < 100 else 1.0
+        lowest, when = 1e9, 0.0
+        for k in range(int(frames / step) + 1):
+            low = min(p[:, 2].min() for p in at(k * step).values())
+            if low < lowest:
+                lowest, when = float(low), k * step
+        row = {"clip": name, "lowest": lowest, "frame": when, "slip": 0.0, "float": 0.0}
+        speed = meta.get("speed", 0.0)
+        if speed:
+            carry = np.array([*meta["heading"], 0.0]) * speed / fps * step  # way of the figure per sample
+            for side, start, stop in meta["stance"]:
+                slid, last = np.zeros(3), None
+                for k in range(int(round((stop - start) / step)) + 1):
+                    p = at(start + k * step, (side,))[side]
+                    h = p[:, 2] - p[:, 2].min()
+                    row["float"] = max(row["float"], float(p[:, 2].min()))
+                    if last is not None:
+                        touch = np.exp(-(h + last[1]) / 0.0015)
+                        slid += ((p - last[0] + carry) * touch[:, None]).sum(axis=0) / touch.sum()
+                        row["slip"] = max(row["slip"], float(np.hypot(slid[0], slid[1])))
+                    last = (p, h)
+        row["ok"] = lowest >= -MAX_DEPTH and row["slip"] <= MAX_SLIP and row["float"] <= MAX_FLOAT
+        report.append(row)
+    return report

@@ -98,6 +98,12 @@ namespace PlanetHarvest.UI
             {
                 int worst = markers.WorstOf(index);
                 var member = markers.TargetOf(worst);
+                if (markers.KindOf(worst) == MapMarkerKind.Site && markers.KindOf(index) == MapMarkerKind.Site)
+                {
+                    // Only ruins lie under this plate (they are collected last): how far their city is.
+                    Write(Localization.Format("site.mapGroup", group), SiteText.CityState(mining.Digs, markers.NumberOf(index)), UiKit.Muted, -1, string.Empty);
+                    return;
+                }
                 Write(Localization.Format("map.group", group), member.Kind != DeviceKind.None
                     ? DeviceText.Name(mining, member) + ": " + DeviceText.Status(mining.DeviceStatus(member)) : Localization.Text("map.groupHint"),
                     markers.ToneOf(worst), -1, string.Empty);
@@ -122,6 +128,16 @@ namespace PlanetHarvest.UI
                     Write(global::PlanetHarvest.Vehicles.VehicleBay.Spec(kind).Name,
                         rider >= 0 && mining.Crew != null ? Localization.Format("map.driven", mining.Crew.NameOf(rider)) : Localization.Text("map.parked"),
                         UiKit.Muted, hold != null ? Share(hold.Amount, hold.Capacity) : -1, hold != null ? Volume(hold.Amount) : string.Empty);
+                    break;
+                }
+                case MapMarkerKind.Site:
+                {
+                    int site = markers.NumberOf(index);
+                    bool done = mining.Digs.IsDone(site), known = mining.Digs.IsKnown(site);
+                    float share = mining.Digs.Progress(site);
+                    Write(SiteText.Name(mining.Digs, site), Localization.Text(done ? "site.done" : "site.open") + "\n" + SiteText.CityState(mining.Digs, site),
+                        done ? UiKit.Mint : UiKit.Muted, known ? share : -1,
+                        known ? Localization.Format("site.percent", Mathf.FloorToInt(share * 100)) : string.Empty);
                     break;
                 }
                 case MapMarkerKind.Mate:

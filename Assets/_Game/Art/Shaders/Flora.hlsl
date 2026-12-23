@@ -1,0 +1,107 @@
+// Planet Harvest · shape of the instanced vegetation (Planets/Flora/FloraRenderer), shared by every pass of
+// Flora.shader so that depth, shadow and colour always agree.
+//   vertex colour rgb  base colour (sRGB), a = baked occlusion (1 = open)
+//   uv1.x              material class + 1 (8 wood, 9 foliage, 7 glow, 1 matte: gills, caps)
+//   uv1.y              bend weight: 0 at the ground, 1 at the tips
+// The instance matrix carries foot point, growth direction, turn and uniform size. Every instance derives its own shape
+// (stretch, twist, bend, lumps) from its foot point, so no two plants look alike; the foot itself never moves, which
+// keeps trunks inside their colliders. Include after the UnityPerMaterial CBUFFER (_Fade, _Flex).
+#ifndef PLANET_HARVEST_FLORA_INCLUDED
+#define PLANET_HARVEST_FLORA_INCLUDED
+
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+float4 _PH_GrassPush;   // xyz eye of the player, w = radius (written by GrassRenderer)
+
+struct FloraInput
+{
+    float4 positionOS : POSITION;
+    float3 normalOS : NORMAL;
+    float4 color : COLOR;
+    float2 surface : TEXCOORD1;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+
+struct FloraVertex
+{
+    float3 positionWS;
+    float3 normalWS;
+    float3 shapeOS;     // deformed, before wind: anchor of the dot raster
+    float3 normalOS;
+    float size;
+    float4 own;         // four values -1..1 of this instance
+};
+
+// Four smooth pseudo-random values of an instance. Sines of the foot point instead of a frac hash: tiny differences
+// between two passes stay tiny differences and never become another plant.
+float4 FloraOwn(float3 origin)
+{
+    return sin(float4(dot(origin, float3(4.71, 3.13, 5.39)), dot(origin, float3(-3.37, 5.91, 2.23)),
+        dot(origin, float3(2.89, -4.43, 6.17)), dot(origin, float3(6.53, 2.07, -3.71))));
+}
+
+FloraVertex FloraShape(FloraInput v)
+{
+    FloraVertex o;
+    float4x4 m = GetObjectToWorldMatrix();
+    float3 origin = float3(m._m03, m._m13, m._m23);
+    float3 axis = float3(m._m01, m._m11, m._m21);
+    float size = max(length(axis), 1e-4);
+    float3 up = axis / size;
+    float4 own = FloraOwn(origin);
+    float weight = saturate(v.surface.y);
+    float strength = _Flex.z;
+
+    float3 p = v.positionOS.xyz;
+    float3 n = v.normalOS;
+    float height = max(p.y, 0);
+    // Stretch: taller or stouter, and an oval instead of a round crown. The trunk keeps its girth at the ground.
+    float grow = smoothstep(0.0, 0.35, weight) * strength;
+    float3 stretch = 1 + float3(0.13 * own.y + 0.10 * own.z, 0.12 * own.x, 0.13 * own.y - 0.10 * own.z) * float3(grow, strength, grow);
+    p *= stretch;
+    n /= stretch;
+    // Twist round the growth axis.
+    float twist = own.w * 0.55 * weight * strength, sn, cs;
+    sincos(twist, sn, cs);
+    p.xz = float2(p.x * cs - p.z * sn, p.x * sn + p.z * cs);
+    n.xz = float2(n.x * cs - n.z * sn, n.x * sn + n.z * cs);
+    // Bend towards a side of its own, more towards the top.
+    float2 lean = float2(own.z, own.x) * 0.13 + float2(own.w, own.y) * 0.05;
+    p.xz += lean * height * weight * strength;
+    n.y -= dot(n.xz, lean) * weight * strength;
+    // Lumps: branches and cap rims shift against each other.
+    float3 wave = sin(p.yzx * 1.3 + own.xyz * 5.0) * float3(1, 0.6, 1) + 0.5 * sin(p.zxy * 2.9 + own.wzy * 7.0);
+    p += wave * 0.045 * min(height, 5.0) * weight * strength;
+
+    // Grows out of the ground at the edge of the view.
+    float fade = 1 - smoothstep(_Fade.x, _Fade.y, length(origin - _WorldSpaceCameraPos));
+    float3 world = mul(m, float4(p * fade, 1)).xyz;
+
+    // Wind: slow gusts that travel across the forest and a quick flutter of the tips.
+    float3 along = normalize(cross(up, float3(0.31, 0.83, 0.47)));
+    float3 across = cross(up, along);
+    float t = _Time.y, phase = dot(origin, float3(0.21, 0.13, 0.17));
+    float gust = sin(t * 0.9 + phase) * 0.6 + sin(t * 1.9 + phase * 2.3) * 0.25 + sin(t * 0.35 + phase * 0.4) * 0.5;
+    float flutter = sin(t * 5.3 + dot(p, float3(1.7, 0.9, 2.1)) + own.x * 3.0);
+    float reach = weight * weight * min(height, 6.0) * size * fade * _Flex.y;
+    world += (along * gust + across * sin(t * 1.3 + phase * 1.7) * 0.4) * 0.035 * reach;
+    world += (across * flutter) * 0.012 * weight * size * fade * _Flex.y;
+
+    // Undergrowth leans away from the player walking through it.
+    float3 away = world - _PH_GrassPush.xyz;
+    away -= up * dot(away, up);
+    float gap = length(away);
+    float push = saturate(1 - gap / max(_PH_GrassPush.w * 1.4, 0.01)) * step(abs(dot(_PH_GrassPush.xyz - origin, up)), 3.5) * _Flex.x;
+    world += (away / max(gap, 1e-3)) * push * 0.55 * weight - up * push * 0.25 * weight;
+
+    o.positionWS = world;
+    // The instance scale is uniform, so the matrix itself turns the normal.
+    o.normalWS = normalize(mul((float3x3)m, n));
+    o.shapeOS = p;
+    o.normalOS = normalize(n);
+    o.size = size;
+    o.own = own;
+    return o;
+}
+
+#endif

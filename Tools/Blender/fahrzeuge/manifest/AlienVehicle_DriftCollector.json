@@ -1,6 +1,6 @@
 {
  "name": "AlienVehicle_DriftCollector",
- "description": "Schwebe-Sammler: Manta-Gleiter mit Sammelmaul (sechs Lippenblaetter, Wirbel), Fuehlern, zwei Greiftentakeln, vier Schwebegondeln, Kristallkern, Sammelring und Landestuetzen. Pivot = Boden.",
+ "description": "Schwebe-Sammler: Rochen aus Perlmuttschalen mit Sammelmund (sechs Blaetter, Wirbel), Kopfflossen, zwei Greifarmen aus schwebenden Gliedern, vier Schwebelinsen, Kristallkern, Sammelring und Speicherblasen je Ausbaustufe. Pivot = Boden.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienVehicle_DriftCollector.fbx",
  "module": "f05_driftcollector",
  "parts": {
@@ -582,7 +582,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -624,7 +624,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -666,7 +666,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -708,7 +708,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -873,7 +873,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -915,7 +915,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -957,7 +957,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -999,7 +999,7 @@
      0.0
     ],
     "rest": 0,
-    "min": -30,
+    "min": -20,
     "max": 20,
     "unit": "deg",
     "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -1627,7 +1627,7 @@
   },
   "Sammelkrone": {
    "pivot": [
-    0,
+    0.0,
     1.022,
     1.262
    ],
@@ -1636,7 +1636,7 @@
   },
   "Kronenrad": {
    "pivot": [
-    0,
+    0.0,
     1.022,
     1.292
    ],
@@ -1802,24 +1802,24 @@
   }
  },
  "size": [
-  4.442,
-  1.041,
-  3.606
+  4.433,
+  1.024,
+  3.798
  ],
  "lo": [
-  -2.221,
-  0.152,
-  -1.884
+  -2.216,
+  0.162,
+  -2.088
  ],
  "hi": [
-  2.221,
-  1.193,
-  1.722
+  2.216,
+  1.186,
+  1.71
  ],
  "triangles": [
-  59740,
-  22491,
-  5985
+  59388,
+  20795,
+  4029
  ],
  "moving": [
   {
@@ -2707,7 +2707,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -2748,7 +2748,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -2789,7 +2789,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -2830,7 +2830,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_L*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -3047,7 +3047,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 0 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -3088,7 +3088,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 1 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -3129,7 +3129,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 2 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -3170,7 +3170,7 @@
     0.0
    ],
    "rest": 0,
-   "min": -30,
+   "min": -20,
    "max": 20,
    "unit": "deg",
    "hint": "gatherer tentacle segment 3 (pivot = its root joint, child of the one before). Row of the set 'Tentakel_R*': a travelling wave always, curled up (-) at speed, reaching forward/down while parked",
@@ -3382,7 +3382,7 @@
    "name": "Kronenrad",
    "parent": "Sammelkrone",
    "pivot": [
-    0,
+    0.0,
     1.022,
     1.292
    ],
@@ -3439,7 +3439,7 @@
    0
   ],
   "legFootY": 0.0,
-  "groundClearance": 0.155,
+  "groundClearance": 0.16,
   "petals": 6,
   "tentacleSegments": 4,
   "stages": {

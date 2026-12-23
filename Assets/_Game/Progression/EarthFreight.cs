@@ -43,7 +43,7 @@ namespace PlanetHarvest.Progression
         public long[] advanceByMaterial;
         /// <summary>Version 31: part of the stage load that pays no credits per volume (device deliveries, B-06).</summary>
         public long[] unpaidByMaterial;
-        /// <summary>Version 31: the shot is on its way to orbit, and how far (0 … 1).</summary>
+        /// <summary>Version 31: the shot is under way (firing sequence and flight), and how far (0 … 1).</summary>
         public bool shot;
         public float shotProgress;
         /// <summary>Version 31: credits and volume of everything sold on the spot so far.</summary>
@@ -188,10 +188,16 @@ namespace PlanetHarvest.Progression
     /// </summary>
     public sealed class EarthFreight
     {
-        /// <summary>Loader arm: grab, ride up and drop / ride back down (seconds).</summary>
-        public const float LiftSeconds = 8, ReturnSeconds = 5;
-        /// <summary>Flight of the shot to orbit (seconds).</summary>
-        public const float FlightSeconds = 5;
+        /// <summary>
+        /// Loader arm (seconds): round the ring rail to the container, grab it, back, ride up and drop it / ride back down.
+        /// The same for every container, wherever it stands.
+        /// </summary>
+        public const float LiftSeconds = 12, ReturnSeconds = 7;
+        /// <summary>
+        /// A shot from the button to the arrival in orbit (seconds): the firing sequence (breech locks, charge climbs the
+        /// barrel), then the flight. <see cref="ShotProgress"/> runs from 0 to 1 over both; there is no way back once it began.
+        /// </summary>
+        public const float IgnitionSeconds = 9, FlightSeconds = 12, ShotSeconds = IgnitionSeconds + FlightSeconds;
         /// <summary>Share of the way back after which the arm is clear of the muzzle and the cannon may fire.</summary>
         public const float MuzzleClear = .25f;
 
@@ -199,10 +205,10 @@ namespace PlanetHarvest.Progression
 
         /// <summary>
         /// Seconds from the last full container to the stage's arrival in orbit when the loader works without a pause:
-        /// one way up per container, the ways back in between, then the flight (balancing model).
+        /// one way up per container, the ways back in between, then the firing sequence and the flight (balancing model).
         /// </summary>
         public static float StageLaunchSeconds(int containers) =>
-            Math.Max(0, containers) * LiftSeconds + Math.Max(0, containers - 1) * ReturnSeconds + ReturnSeconds * MuzzleClear + FlightSeconds;
+            Math.Max(0, containers) * LiftSeconds + Math.Max(0, containers - 1) * ReturnSeconds + ReturnSeconds * MuzzleClear + ShotSeconds;
 
         /// <summary>By program index; null = the stage has no container for the material.</summary>
         private readonly HarvestInventory[] bins;
@@ -228,9 +234,13 @@ namespace PlanetHarvest.Progression
         public long CabinLoad { get; private set; }
         /// <summary>Full containers waiting for the arm, in order (the one on the arm is not part of it).</summary>
         public IReadOnlyList<MaterialId> Queue => queue;
-        /// <summary>The shot of the running stage is on its way to orbit, and how far (0 … 1).</summary>
+        /// <summary>The shot of the running stage is under way (firing sequence and flight), and how far (0 … 1).</summary>
         public bool ShotFlying { get; private set; }
         public float ShotProgress { get; private set; }
+        /// <summary>The firing sequence runs, the shot has not left the barrel yet.</summary>
+        public bool Igniting => ShotFlying && ShotProgress * ShotSeconds < IgnitionSeconds;
+        /// <summary>Seconds until the shot leaves the barrel while <see cref="Igniting"/>, then until it arrives; 0 without a shot.</summary>
+        public float ShotRemaining => !ShotFlying ? 0 : (Igniting ? IgnitionSeconds : ShotSeconds) - ShotProgress * ShotSeconds;
         /// <summary>Counts shots that arrived in orbit; <see cref="LastArrival"/> describes the latest (first material, whole volume, credits with bonus).</summary>
         public int Arrivals { get; private set; }
         public (MaterialId material, long volume, long credits) LastArrival { get; private set; }
@@ -718,7 +728,10 @@ namespace PlanetHarvest.Progression
             return hold ? FireCheck.Held : FireCheck.Ready;
         }
 
-        /// <summary>The firing button: one shot per stage, with every container of the stage in the barrel.</summary>
+        /// <summary>
+        /// The firing button: one shot per stage, with every container of the stage in the barrel. It starts the firing
+        /// sequence, which nothing stops any more.
+        /// </summary>
         public bool Fire()
         {
             if (CheckFire() != FireCheck.Ready) return false;
@@ -733,7 +746,7 @@ namespace PlanetHarvest.Progression
             if (!(seconds > 0)) return;
             if (ShotFlying)
             {
-                ShotProgress += seconds / FlightSeconds;
+                ShotProgress += seconds / ShotSeconds;
                 if (ShotProgress >= 1) Arrive();
             }
             AdvanceLoader(seconds);

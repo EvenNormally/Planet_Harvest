@@ -1,0 +1,13 @@
+{
+  "model": "Harbor_Lighthouse",
+  "half": [4.04, 4.03],
+  "height": 23.9,
+  "foundation": 3.0,
+  "bury": 11.0,
+  "site": true,
+  "interior": [[0, 2.6, 0, 4.0, 4.6, 4.0]],
+  "tris": [11803, 3772, 1208],
+  "extra_tris": {"reveal": 570, "lines": 288},
+  "colliders": 8,
+  "reveal": {"part": "Harbor_Lighthouse_Reveal", "kind": "rise", "amount": 2.3, "axis": [0, 1, 0], "pivot": [0.0, 17.8, 0.0]}
+}

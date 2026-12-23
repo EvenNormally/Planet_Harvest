@@ -170,8 +170,16 @@ namespace PlanetHarvest.Tests
             Assert.IsFalse(miner.RequestFire(), "One shot per stage");
             yield return null;
             yield return null;
-            Assert.AreEqual(1, elevator.Blast.Shots, "The shot is seen");
-            Assert.IsTrue(elevator.Blast.ShellVisible);
+            Assert.AreEqual(1, elevator.Blast.Shots, "The firing sequence is seen");
+            Assert.AreEqual(FiringPhase.Lock, elevator.Firing.Phase, "First the breech locks");
+            Assert.IsFalse(elevator.Blast.ShellVisible, "The shot has not left the barrel yet");
+            Assert.IsTrue(freight.Igniting);
+            int blasts = 0;
+            elevator.ShotFired += () => blasts++;
+            CannonDriver.SkipIgnition(freight);
+            for (float limit = Time.time + 3; Time.time < limit && !elevator.Firing.Fired;) yield return null;
+            Assert.AreEqual(1, blasts, "One bang");
+            Assert.IsTrue(elevator.Blast.ShellVisible, "The shell climbs into the sky");
             Assert.AreEqual(0, freight.CompletedContracts, "The stage counts when the shot arrives");
             float end = Time.time + EarthFreight.FlightSeconds + 1;
             while (Time.time < end && freight.ShotFlying) yield return null;
@@ -180,25 +188,35 @@ namespace PlanetHarvest.Tests
             yield return null;
             yield return null;
             Assert.AreEqual(1, elevator.Blast.Shots);
+            Assert.AreEqual(1, blasts);
+            Assert.AreEqual(FiringPhase.Afterglow, elevator.Firing.Phase, "The barrel still glows");
+            Assert.IsFalse(elevator.Blast.ShellVisible);
             Assert.AreEqual(rig.SegmentHeight, rig.CrownTop - muzzle, .05f, "The barrel grows by one segment per stage");
             AssertStageStandsInTheBays(elevator);
         }
 
-        /// <summary>One capsule per requirement of the running stage, each in its bay on (or on a cradle just above) the deck.</summary>
+        /// <summary>
+        /// Every material has its container on its own pedestal of the ring, always the same: open and as large as the
+        /// requirement for what the stage asks, sealed for everything else.
+        /// </summary>
         internal static void AssertStageStandsInTheBays(EarthElevator elevator)
         {
-            var requirements = elevator.Freight.Contracts.Current.Requirements;
-            foreach (var spec in elevator.Freight.Program.Materials)
+            var materials = elevator.Freight.Program.Materials;
+            Assert.AreEqual(materials.Count, elevator.BayCount);
+            for (int bay = 0; bay < materials.Count; bay++)
             {
-                int bay = -1;
-                for (int i = 0; i < requirements.Count; i++) if (requirements[i].Material == spec.Id) bay = i;
-                var capsule = elevator.Capsule(spec.Id);
-                if (bay < 0) { Assert.IsTrue(!capsule, $"{spec.Id} is not part of the stage"); continue; }
+                var spec = materials[bay];
+                long required = elevator.Freight.StageRequired(spec.Id);
+                var capsule = elevator.Container(spec.Id);
                 Assert.IsTrue(capsule, $"{spec.Id} has a container");
+                Assert.IsTrue(capsule.gameObject.activeInHierarchy, $"{spec.Id}: the ring is always complete");
+                Assert.AreEqual(required > 0, capsule.InStage, $"{spec.Id}: open only for the running stage");
+                Assert.AreEqual(required > 0, (bool)elevator.Capsule(spec.Id), spec.Id.ToString());
+                Assert.AreEqual(required > 0, capsule.GetComponent<Collider>().enabled, $"{spec.Id}: only an open container is one to load");
                 Assert.Less(Vector3.Distance(capsule.transform.position, elevator.Bay(bay).position), .05f, $"{spec.Id} stands in bay {bay}");
                 float height = elevator.transform.InverseTransformPoint(capsule.transform.position).y - elevator.Rig.DeckHeight;
                 Assert.That(height, Is.InRange(-.05f, .6f), $"{spec.Id} stands on the deck");
-                Assert.AreEqual(StageCapsule.ScaleFor(requirements[bay].Volume), capsule.transform.localScale.y, .001f, $"{spec.Id} is as large as the stage asks");
+                Assert.AreEqual(required > 0 ? StageCapsule.ScaleFor(required) : 1, capsule.transform.localScale.y, .001f, $"{spec.Id} is as large as the stage asks");
             }
         }
 

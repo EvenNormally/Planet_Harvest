@@ -35,8 +35,8 @@ ModelImporter:
       name: Idle
       takeName: Scene
       internalID: -623603649343465320
-      firstFrame: 1
-      lastFrame: 289
+      firstFrame: 0
+      lastFrame: 288
       wrapMode: 2
       orientationOffsetY: 0
       level: 0
@@ -64,8 +64,8 @@ ModelImporter:
       name: Einsatz
       takeName: Scene
       internalID: -1609281748187839663
-      firstFrame: 289
-      lastFrame: 313
+      firstFrame: 288
+      lastFrame: 312
       wrapMode: 8
       orientationOffsetY: 0
       level: 0
@@ -93,7 +93,7 @@ ModelImporter:
       name: Laden
       takeName: Scene
       internalID: 723096430288179899
-      firstFrame: 313
+      firstFrame: 312
       lastFrame: 481
       wrapMode: 8
       orientationOffsetY: 0

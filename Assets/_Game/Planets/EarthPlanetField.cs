@@ -7,8 +7,26 @@ namespace PlanetHarvest.Planets
     /// <summary>What a box of cells contains, decided conservatively from field bounds (chunk storage).</summary>
     public enum ChunkFill : byte { Air, Solid, Mixed }
 
-    /// <summary>Surface regions of generator 5 (Spieldesign §4); decoration and the soil layer follow them.</summary>
-    public enum SurfaceBiome : byte { Meadow, Highland, MushroomForest, RockField, Shore, CrystalSteppe, GlowMarsh, TentacleJungle, SporeFields }
+    /// <summary>
+    /// Surface regions of generator 5 (Spieldesign §4); vegetation, decoration and the soil layer follow them. The values are
+    /// stored in baked worlds and as index / 16 in the terrain's vertex colour: append only, at most 15.
+    /// </summary>
+    public enum SurfaceBiome : byte
+    {
+        Meadow, Highland, MushroomForest, RockField, Shore, CrystalSteppe, GlowMarsh, TentacleJungle, SporeFields,
+        /// <summary>Primeval forest of the overgrown planet (generator 9), the most common biome.</summary>
+        DeepForest = 9
+    }
+
+    public static class SurfaceBiomes
+    {
+        /// <summary>Number of biomes; tables with a row per biome are this long.</summary>
+        public const int Count = (int)SurfaceBiome.DeepForest + 1;
+
+        /// <summary>Biomes with a closed stand of plants one has to cut through (the far view shows them as canopy).</summary>
+        public static bool IsForest(SurfaceBiome biome) => biome == SurfaceBiome.DeepForest || biome == SurfaceBiome.MushroomForest ||
+            biome == SurfaceBiome.TentacleJungle || biome == SurfaceBiome.GlowMarsh || biome == SurfaceBiome.SporeFields;
+    }
 
     /// <summary>A lake basin: centre direction (unit), radius of the basin in metres and its depth below the rim.</summary>
     public readonly struct LakeBasin
@@ -52,7 +70,7 @@ namespace PlanetHarvest.Planets
     }
 
     /// <summary>
-    /// The planet as an immutable density field in planet-local metres (positive = solid), generator 8: a 120-m world
+    /// The planet as an immutable density field in planet-local metres (positive = solid), generator 9: a 120-m world
     /// (ENTSCHEIDUNGEN.md #67/#69) with meadows, hills and mountain ridges, mushroom forests, rock fields, the lake,
     /// a network of galleries with chambers, deep crystal caverns and ores layered by depth in act order (copper near
     /// the surface, iron in the rock zone, titanium, gold and alien alloy deeper, core material at the centre). The
@@ -60,12 +78,13 @@ namespace PlanetHarvest.Planets
     /// Generator 7 adds the underworld (<see cref="UnderworldPlan"/>): mid-depth cave systems, giant domes, alien ruins,
     /// ore nests, a chamber with a window down to the indestructible planet heart (<see cref="HeartRadius"/>).
     /// Generator 8 doubles the heart of large planets and moves the core shell outwards (the elevator ends on the heart).
+    /// Generator 9 overgrows the planet: primeval forest instead of open meadow (<see cref="SurfaceBiome.DeepForest"/>).
     /// Carved volumes are capsules kept in a coarse bucket grid so a sample only tests the caves near it.
     /// The field has no mutable random state; every value depends on the seed and the position only.
     /// </summary>
     public sealed class EarthPlanetField
     {
-        public const int GeneratorVersion = 8;
+        public const int GeneratorVersion = 9;
         /// <summary>
         /// Radius (m) of the indestructible planet heart at the centre, inside the minable core-material shell. Exact on
         /// every planet whose core is large enough (radius from 222 m, so the live world); smaller test planets shrink it
@@ -528,11 +547,12 @@ namespace PlanetHarvest.Planets
             float relief = Relief(n);
             if (relief * Mountain(n) > .25f) return SurfaceBiome.Highland;
             if (Region(n, 2.2f, 43) > .72f) return SurfaceBiome.RockField;
-            if (Region(n, 1.9f, 53) > .63f) return SurfaceBiome.CrystalSteppe;
+            if (Region(n, 1.9f, 53) > .69f) return SurfaceBiome.CrystalSteppe;
             if (Region(n, 2.4f, 59) > .63f) return SurfaceBiome.TentacleJungle;
             if (Region(n, 2.1f, 61) > .64f) return SurfaceBiome.SporeFields;
             if (Region(n, 2.6f, 47) > .66f) return SurfaceBiome.MushroomForest;
-            return SurfaceBiome.Meadow;
+            // Generator 9: the rest is overgrown; meadows are small clearings (and the landing cap above).
+            return Region(n, 7.5f, 67) > .8f ? SurfaceBiome.Meadow : SurfaceBiome.DeepForest;
         }
 
         /// <summary>
@@ -581,6 +601,7 @@ namespace PlanetHarvest.Planets
             SurfaceBiome.MushroomForest => soilDepth + .5f,
             SurfaceBiome.CrystalSteppe => 1f,
             SurfaceBiome.TentacleJungle => soilDepth + .5f,
+            SurfaceBiome.DeepForest => soilDepth + .5f,
             _ => soilDepth
         };
 
@@ -871,7 +892,7 @@ namespace PlanetHarvest.Planets
         private static float MaxAbundance(MaterialId ore)
         {
             float best = 0;
-            for (int b = 0; b <= (int)SurfaceBiome.SporeFields; b++) best = Mathf.Max(best, OreDistribution.Abundance((SurfaceBiome)b, ore));
+            for (int b = 0; b < SurfaceBiomes.Count; b++) best = Mathf.Max(best, OreDistribution.Abundance((SurfaceBiome)b, ore));
             return best;
         }
 

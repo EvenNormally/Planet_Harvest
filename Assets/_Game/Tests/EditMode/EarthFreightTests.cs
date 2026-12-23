@@ -55,7 +55,7 @@ namespace PlanetHarvest.Tests
                 int revision = freight.Revision;
                 while (freight.Flying != MaterialId.None) freight.Advance(EarthFreight.LiftSeconds);
                 if (freight.CheckFire() == FireCheck.Ready) Assert.IsTrue(freight.Fire());
-                if (freight.ShotFlying) freight.Advance(EarthFreight.FlightSeconds);
+                if (freight.ShotFlying) freight.Advance(EarthFreight.ShotSeconds);
                 if (freight.Revision == revision) return;
             }
             Assert.Fail("The freight never came to rest.");
@@ -371,7 +371,7 @@ namespace PlanetHarvest.Tests
             freight.Hold = false;
             Assert.IsTrue(freight.Fire());
             Assert.AreEqual(FireCheck.InFlight, freight.CheckFire());
-            freight.Advance(EarthFreight.FlightSeconds);
+            freight.Advance(EarthFreight.ShotSeconds);
             Assert.AreEqual(FireCheck.Loading, freight.CheckFire(), "The next stage is empty.");
             TestFreight.Complete(freight, 3);
             Assert.AreEqual(FireCheck.NoStage, freight.CheckFire());
@@ -389,7 +389,7 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(30, freight.ValueOf(MaterialId.Stone));
             Assert.IsTrue(freight.Fire());
             Assert.IsFalse(freight.Fire(), "One shot per stage.");
-            freight.Advance(EarthFreight.FlightSeconds / 2);
+            freight.Advance(EarthFreight.ShotSeconds / 2);
             Assert.AreEqual(.5f, freight.ShotProgress, 1e-5f);
             Assert.IsFalse(freight.Fire());
             Assert.AreEqual(0, freight.Credits, "Nothing is paid before the arrival.");
@@ -398,7 +398,7 @@ namespace PlanetHarvest.Tests
             // The stage is closed while the shot flies: more soil is a sale.
             Assert.AreEqual(Unit, freight.Load(Pack((MaterialId.Soil, 1)), MaterialId.Soil));
             Assert.AreEqual(1, freight.Credits);
-            freight.Advance(EarthFreight.FlightSeconds / 2);
+            freight.Advance(EarthFreight.ShotSeconds / 2);
             Assert.IsFalse(freight.ShotFlying);
             Assert.AreEqual(1, freight.Arrivals);
             Assert.AreEqual((MaterialId.Soil, 32 * Unit, 60L), freight.LastArrival);
@@ -421,7 +421,7 @@ namespace PlanetHarvest.Tests
         {
             var freight = LoadedLanding();
             float expected = EarthFreight.StageLaunchSeconds(2), time = 0;
-            Assert.AreEqual(27.25f, expected, 1e-4f, "8 + 5 + 8, a quarter of the way back, 5 of flight.");
+            Assert.AreEqual(12 + 7 + 12 + 1.75f + EarthFreight.ShotSeconds, expected, 1e-4f, "Two ways up, one back, a quarter of the second, the shot.");
             const float step = 1 / 64f;
             while (freight.CompletedContracts == 0 && time < 60)
             {
@@ -430,6 +430,30 @@ namespace PlanetHarvest.Tests
                 time += step;
             }
             Assert.AreEqual(expected, time, 3 * step);
+        }
+
+        [Test]
+        public void TheFiringSequenceComesBeforeTheFlightAndNothingStopsIt()
+        {
+            var freight = LoadedLanding();
+            freight.Advance(2 * (EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds));
+            Assert.IsFalse(freight.Igniting);
+            Assert.AreEqual(0, freight.ShotRemaining);
+            Assert.IsTrue(freight.Fire());
+            Assert.IsTrue(freight.Igniting);
+            Assert.AreEqual(EarthFreight.IgnitionSeconds, freight.ShotRemaining, 1e-4f);
+            freight.Hold = true;
+            freight.Advance(EarthFreight.IgnitionSeconds - .5f);
+            Assert.IsTrue(freight.Igniting, "A held cannon (platform about to sink) finishes its shot.");
+            Assert.AreEqual(.5f, freight.ShotRemaining, 1e-3f);
+            freight.Advance(1);
+            Assert.IsFalse(freight.Igniting);
+            Assert.IsTrue(freight.ShotFlying);
+            Assert.AreEqual(EarthFreight.FlightSeconds - .5f, freight.ShotRemaining, 1e-3f);
+            Assert.AreEqual(0, freight.CompletedContracts, "The stage counts on arrival.");
+            freight.Advance(EarthFreight.FlightSeconds);
+            Assert.AreEqual(1, freight.CompletedContracts);
+            Assert.AreEqual(0, freight.ShotRemaining);
         }
 
         [Test]
@@ -537,14 +561,14 @@ namespace PlanetHarvest.Tests
             var freight = LoadedLanding();
             freight.Advance(2 * (EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds));
             Assert.IsTrue(freight.Fire());
-            freight.Advance(EarthFreight.FlightSeconds / 2);
+            freight.Advance(EarthFreight.ShotSeconds / 2);
             var copy = TestFreight.Reload(freight);
             Assert.IsTrue(copy.ShotFlying);
             Assert.AreEqual(.5f, copy.ShotProgress, 1e-5f);
             Assert.AreEqual(32 * Unit, copy.InFlight);
             Assert.AreEqual(0, copy.Credits);
             Assert.AreEqual(FireCheck.InFlight, copy.CheckFire());
-            copy.Advance(EarthFreight.FlightSeconds / 2 + .01f);
+            copy.Advance(EarthFreight.ShotSeconds / 2 + .01f);
             Assert.AreEqual(60, copy.Credits);
             Assert.AreEqual(1, copy.Arrivals);
             var after = TestFreight.Reload(copy);
@@ -573,7 +597,8 @@ namespace PlanetHarvest.Tests
                     handedOver += amount * Unit;
                     Assert.AreEqual(handedOver, TestFreight.Booked(freight), $"{amount} m³ {material} handed over");
                 }
-                for (int step = 0; step < 60; step++)
+                // Two containers at 19 s each and 21 s of firing sequence and flight fit into 120 steps of 0.7 s.
+                for (int step = 0; step < 120; step++)
                 {
                     freight.Advance(.7f);
                     freight.Fire();

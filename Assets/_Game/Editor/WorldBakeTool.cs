@@ -60,6 +60,7 @@ namespace PlanetHarvest.Editor
                         case SurfaceBiome.Highland: b = new Color(.62f, .6f, .42f); break;
                         case SurfaceBiome.TentacleJungle: b = new Color(.2f, .6f, .35f); break;
                         case SurfaceBiome.SporeFields: b = new Color(.72f, .82f, .3f); break;
+                        case SurfaceBiome.DeepForest: b = new Color(.12f, .42f, .2f); break;
                         default: b = new Color(.45f, .75f, .3f); break;
                     }
                     c = b * Mathf.Lerp(.5f, 1.25f, Mathf.InverseLerp(-2, 34, h));

@@ -936,6 +936,9 @@ namespace PlanetHarvest.Buildings
             RefreshGrass(view.Root.position, size);
             view.Root.SetPositionAndRotation(view.Target, pose.rotation);
             RefreshGrass(view.Target, size);
+            // The builder clears its own ground: plants in the footprint and on the two metres one works the building from go
+            // without a yield (host; guests get the list).
+            if (miner) miner.ClearPlants(centre, size.magnitude * .5f + 2);
             view.LowerStart = -1;
         }
 

@@ -33,7 +33,7 @@ namespace PlanetHarvest.Tests
         }
 
         /// <summary>
-        /// Trees and rocks scattered before a building do not grow through its floor or stand in its gate, and come
+        /// Rocks scattered before a building do not grow through its floor or stand in its gate, and come
         /// back when it is dismantled.
         /// </summary>
         [UnityTest]

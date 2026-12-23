@@ -43,6 +43,8 @@ namespace PlanetHarvest.UI
         private readonly Card[] cards = new Card[Cards];
         private readonly Image[] chambers = new Image[Cards], chamberIcons = new Image[Cards];
         private Image[] plots;
+        /// <summary>Requirements of the stage in the order their containers stand round the cannon, from the main ramp on.</summary>
+        private readonly int[] ring = new int[Cards];
         private TextMeshProUGUI title, subtitle, listHeading, stageTitle, saleHeading, sale, saleHint, cannonHeading, status, loader, reward, freightPay,
             fireLabel, fireHint, footer, platformHeading, platformDepth, platformStatus, lowerLabel, routesLabel, logisticsLabel;
         private CountUp wallet;
@@ -267,7 +269,19 @@ namespace PlanetHarvest.UI
             fresh = false;
         }
 
-        /// <summary>The containers of the stage: one card per requirement, in the order of the bays.</summary>
+        /// <summary>Order of the cards: round the cannon as one walks past the open containers (direction of their pedestals).</summary>
+        private void SortByRing(IReadOnlyList<MaterialRequirement> wanted, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float at = mining.Elevator.BayAzimuth(wanted[i].Material);
+                int place = i;
+                for (; place > 0 && mining.Elevator.BayAzimuth(wanted[ring[place - 1]].Material) > at; place--) ring[place] = ring[place - 1];
+                ring[place] = i;
+            }
+        }
+
+        /// <summary>The open containers of the stage: one card per requirement, in the order of the ring.</summary>
         private void RefreshStage(EarthFreight freight)
         {
             const long unit = HarvestInventory.CubicMetre;
@@ -279,6 +293,7 @@ namespace PlanetHarvest.UI
             {
                 stageSignature = signature;
                 RowCount = count;
+                SortByRing(wanted, count);
                 stageTitle.text = current != null ? current.Title : Localization.Text("hud.contractsDone");
                 subtitle.text = current != null
                     ? Localization.Format("ship.subtitle", freight.CompletedContracts + 1, freight.Contracts.Count)
@@ -289,7 +304,7 @@ namespace PlanetHarvest.UI
                     cards[i].Rect.gameObject.SetActive(used);
                     cards[i].Signature = 0;
                     if (!used) continue;
-                    var material = wanted[i].Material;
+                    var material = wanted[ring[i]].Material;
                     cards[i].Name.text = material.Name();
                     cards[i].Icon.sprite = GameIcons.Material(material);
                     cards[i].Fill.Shape.color = IconKit.MaterialColor(material);
@@ -298,8 +313,8 @@ namespace PlanetHarvest.UI
             for (int i = 0; i < count; i++)
             {
                 var item = cards[i];
-                var material = wanted[i].Material;
-                long required = wanted[i].Volume, done = freight.StageProgress(material), value = freight.ValueOf(material);
+                var material = wanted[ring[i]].Material;
+                long required = wanted[ring[i]].Volume, done = freight.StageProgress(material), value = freight.ValueOf(material);
                 var state = freight.State(material);
                 Show(item.Fill, required > 0 ? (float)done / required : 1, fresh);
                 int mark = System.HashCode.Combine(done / unit, required, value, (int)state) | 1;
@@ -330,8 +345,8 @@ namespace PlanetHarvest.UI
             int count = wanted != null ? Mathf.Min(wanted.Count, Cards) : 0;
             var check = mining.Elevator.PlatformAlarm ? FireCheck.Held : freight.CheckFire();
             bool busy = freight.Flying != MaterialId.None;
-            int tenths = freight.ShotFlying ? Mathf.CeilToInt((1 - freight.ShotProgress) * EarthFreight.FlightSeconds * 10) : 0;
-            int signature = System.HashCode.Combine(freight.Revision, (int)check, tenths, (int)freight.Flying, freight.Returning, Localization.Revision) | 1;
+            int tenths = Mathf.CeilToInt(freight.ShotRemaining * 10);
+            int signature = System.HashCode.Combine(freight.Revision, (int)check, tenths, (int)freight.Flying, freight.Returning, freight.Igniting, Localization.Revision) | 1;
             if (signature == cannonSignature) return;
             cannonSignature = signature;
             long pay = 0;
@@ -340,7 +355,7 @@ namespace PlanetHarvest.UI
                 bool used = i < count;
                 chambers[i].gameObject.SetActive(used);
                 if (!used) continue;
-                var material = wanted[i].Material;
+                var material = wanted[ring[i]].Material;
                 bool inBarrel = freight.State(material) == CapsuleState.Chambered;
                 chambers[i].color = inBarrel ? UiKit.TileActive : UiKit.Ink;
                 chamberIcons[i].gameObject.SetActive(inBarrel);
@@ -348,7 +363,7 @@ namespace PlanetHarvest.UI
                 pay += freight.ValueOf(material);
             }
             bool ready = check == FireCheck.Ready;
-            status.text = freight.ShotFlying ? Localization.Format("ship.flight", tenths * .1f) : Localization.Text(EarthMining.FireKey(check));
+            status.text = freight.ShotFlying ? Localization.Format(freight.Igniting ? "ship.ignition" : "ship.flight", tenths * .1f) : Localization.Text(EarthMining.FireKey(check));
             Color32 tone = ready || freight.ShotFlying ? UiKit.Mint : check == FireCheck.Held ? UiKit.Selection : UiKit.Cyan;
             status.color = ready ? (Color)UiKit.Mint : (Color)UiKit.Paper;
             UiGauges.SetLamp(statusLamp, tone, ready);

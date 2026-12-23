@@ -828,11 +828,8 @@ namespace PlanetHarvest.Core
                     if (m >= 0 && m < slots) extracted[m] += Unit;
                 }
             var water = miner.Elevator.WaterSettings;
-            if (water)
-            {
-                extracted[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
-                extracted[(int)MaterialId.Biomass] += (state.plants != null ? state.plants.Length : 0) * (long)water.BiomassPerPlant * Unit;
-            }
+            if (water) extracted[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
+            extracted[(int)MaterialId.Biomass] += state.plantBiomass;
             var differences = new StringBuilder();
             long injected = 0, booked = 0, mined = 0;
             foreach (var spec in Freight.Program.Materials)

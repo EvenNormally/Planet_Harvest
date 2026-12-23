@@ -64,6 +64,10 @@ PALETTE = {
     "stencil": ("SE_Stencil", hexc("#D8D3C6"), WORN_PAINT, 0.6, 0.0),
     "white": ("SE_PortTint", (0.96, 0.96, 0.96), WORN_PAINT, 0.4, 0.0),
     "bulk": ("SE_Bulk", (0.96, 0.96, 0.96), MATTE, 0.9, 0.0),
+    "brass": ("SE_Brass", hexc("#C08A35"), WORN_PAINT, 0.4, 0.4),
+    "copper": ("SE_Copper", hexc("#A0452F"), WORN_PAINT, 0.4, 0.4),
+    "green": ("SE_TankGreen", hexc("#4E8A3C"), WORN_PAINT, 0.55, 0.0),
+    "violet": ("SE_AlienViolet", hexc("#6A47A8"), WORN_PAINT, 0.45, 0.2),
     "cyan": ("SE_Glow_Cyan", hexc("#22DDF0"), CRYSTAL, 0.3, 0.0),
     "cyan_soft": ("SE_Glow_CyanSoft", hexc("#5FC9D6"), CRYSTAL, 0.3, 0.0),
     "warn": ("SE_Glow_Warning", hexc("#FFC24A"), CRYSTAL, 0.3, 0.0),
@@ -72,7 +76,8 @@ PALETTE = {
 }
 # Highest wear mask per colour: above about 0.45 the worn shader strips the paint completely (cover 0.7 for red and
 # blue, 0.5 for the warning yellow), so painted parts keep patches of paint even on edges and thin tubes.
-MASK_CAP = {"red": 0.4, "red_dark": 0.4, "blue": 0.5, "blue_dark": 0.5, "blue_pale": 0.5, "hazard": 0.12, "primer": 0.15}
+MASK_CAP = {"red": 0.4, "red_dark": 0.4, "blue": 0.5, "blue_dark": 0.5, "blue_pale": 0.5, "hazard": 0.12, "primer": 0.15, "brass": 0.15, "copper": 0.3, "green": 0.4,
+            "violet": 0.4}
 EMISSION = {"cyan": 3.0, "cyan_soft": 1.6, "warn": 3.0, "field": 1.2}
 
 CUR_LOD = 0
@@ -914,11 +919,12 @@ def collapse_for_export(objs):
                 new_names.append(n)
         remap = [new_names.index(export_slot(m.name if m else "")) for m in src.materials]
         me = src.copy()
+        # Read the indices first: clearing the material list resets every face to slot 0.
+        idx = [0] * len(src.polygons)
+        src.polygons.foreach_get("material_index", idx)
         me.materials.clear()
         for n in new_names:
             me.materials.append(slot_mats[n])
-        idx = [0] * len(me.polygons)
-        me.polygons.foreach_get("material_index", idx)
         me.polygons.foreach_set("material_index", [remap[i] for i in idx])
         restore.append((o, src))
         o.data = me

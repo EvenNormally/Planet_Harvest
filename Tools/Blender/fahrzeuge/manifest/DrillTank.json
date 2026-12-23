@@ -1,6 +1,6 @@
 {
  "name": "DrillTank",
- "description": "Riesenbohrer: Kettenfahrzeug mit Teleskop-Bohrkopf (Schneidkrone, vier gegenlaeufige Kegelsegmente, Spitze), vier Stuetzen, Kuppel fuer den Fahrer, Luefter, Auspuffklappen, Rundumleuchten. Pivot = Boden.",
+ "description": "Riesenbohrer: Kettenfahrzeug mit wuchtigem Bohrkegel (Zahnkranz, vier Segmente mit durchlaufender Spirale, Spitze) auf Teleskop, achteckiger Bohrlafette, Kabine mit Kuppel, Leiter und Tuer, geripptem Bunker, vier Stuetzen. Pivot = Boden.",
  "fbx": "Assets/_Game/Art/Models/Vehicles/DrillTank.fbx",
  "module": "f03_riesenbohrer",
  "parts": {
@@ -796,14 +796,14 @@
      1.0
     ],
     "rest": 0,
-    "min": -420,
+    "min": 0,
     "max": 420,
     "unit": "deg/s",
-    "hint": "cone segment 0, turns against its neighbours (the hand of its flight follows the spin)",
+    "hint": "cone segment 0; all four turn together, + winds the flight backwards (rock travels to the bunker)",
     "drive": [
      {
       "move": "Spin",
-      "amount": 140,
+      "amount": 170,
       "signal": "Dig"
      },
      {
@@ -829,19 +829,19 @@
      1.0
     ],
     "rest": 0,
-    "min": -420,
+    "min": 0,
     "max": 420,
     "unit": "deg/s",
-    "hint": "cone segment 1, turns against its neighbours (the hand of its flight follows the spin)",
+    "hint": "cone segment 1; all four turn together, + winds the flight backwards (rock travels to the bunker)",
     "drive": [
      {
       "move": "Spin",
-      "amount": -200,
+      "amount": 170,
       "signal": "Dig"
      },
      {
       "move": "Spin",
-      "amount": -12,
+      "amount": 12,
       "signal": "Ridden"
      }
     ]
@@ -862,14 +862,14 @@
      1.0
     ],
     "rest": 0,
-    "min": -420,
+    "min": 0,
     "max": 420,
     "unit": "deg/s",
-    "hint": "cone segment 2, turns against its neighbours (the hand of its flight follows the spin)",
+    "hint": "cone segment 2; all four turn together, + winds the flight backwards (rock travels to the bunker)",
     "drive": [
      {
       "move": "Spin",
-      "amount": 260,
+      "amount": 170,
       "signal": "Dig"
      },
      {
@@ -895,19 +895,19 @@
      1.0
     ],
     "rest": 0,
-    "min": -420,
+    "min": 0,
     "max": 420,
     "unit": "deg/s",
-    "hint": "cone segment 3, turns against its neighbours (the hand of its flight follows the spin)",
+    "hint": "cone segment 3; all four turn together, + winds the flight backwards (rock travels to the bunker)",
     "drive": [
      {
       "move": "Spin",
-      "amount": -320,
+      "amount": 170,
       "signal": "Dig"
      },
      {
       "move": "Spin",
-      "amount": -12,
+      "amount": 12,
       "signal": "Ridden"
      }
     ]
@@ -1944,8 +1944,8 @@
   }
  },
  "size": [
-  4.593,
-  4.071,
+  4.594,
+  4.069,
   10.14
  ],
  "lo": [
@@ -1955,13 +1955,13 @@
  ],
  "hi": [
   2.297,
-  4.081,
+  4.079,
   6.9
  ],
  "triangles": [
-  89679,
-  47629,
-  11591
+  54529,
+  29167,
+  7093
  ],
  "moving": [
   {
@@ -2665,14 +2665,14 @@
     1.0
    ],
    "rest": 0,
-   "min": -420,
+   "min": 0,
    "max": 420,
    "unit": "deg/s",
-   "hint": "cone segment 0, turns against its neighbours (the hand of its flight follows the spin)",
+   "hint": "cone segment 0; all four turn together, + winds the flight backwards (rock travels to the bunker)",
    "drive": [
     {
      "move": "Spin",
-     "amount": 140,
+     "amount": 170,
      "signal": "Dig"
     },
     {
@@ -2697,19 +2697,19 @@
     1.0
    ],
    "rest": 0,
-   "min": -420,
+   "min": 0,
    "max": 420,
    "unit": "deg/s",
-   "hint": "cone segment 1, turns against its neighbours (the hand of its flight follows the spin)",
+   "hint": "cone segment 1; all four turn together, + winds the flight backwards (rock travels to the bunker)",
    "drive": [
     {
      "move": "Spin",
-     "amount": -200,
+     "amount": 170,
      "signal": "Dig"
     },
     {
      "move": "Spin",
-     "amount": -12,
+     "amount": 12,
      "signal": "Ridden"
     }
    ]
@@ -2729,14 +2729,14 @@
     1.0
    ],
    "rest": 0,
-   "min": -420,
+   "min": 0,
    "max": 420,
    "unit": "deg/s",
-   "hint": "cone segment 2, turns against its neighbours (the hand of its flight follows the spin)",
+   "hint": "cone segment 2; all four turn together, + winds the flight backwards (rock travels to the bunker)",
    "drive": [
     {
      "move": "Spin",
-     "amount": 260,
+     "amount": 170,
      "signal": "Dig"
     },
     {
@@ -2761,19 +2761,19 @@
     1.0
    ],
    "rest": 0,
-   "min": -420,
+   "min": 0,
    "max": 420,
    "unit": "deg/s",
-   "hint": "cone segment 3, turns against its neighbours (the hand of its flight follows the spin)",
+   "hint": "cone segment 3; all four turn together, + winds the flight backwards (rock travels to the bunker)",
    "drive": [
     {
      "move": "Spin",
-     "amount": -320,
+     "amount": 170,
      "signal": "Dig"
     },
     {
      "move": "Spin",
-     "amount": -12,
+     "amount": 12,
      "signal": "Ridden"
     }
    ]

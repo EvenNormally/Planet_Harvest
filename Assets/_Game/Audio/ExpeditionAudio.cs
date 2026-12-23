@@ -8,13 +8,14 @@ namespace PlanetHarvest.Audio
     public sealed class ExpeditionAudio : MonoBehaviour
     {
         private AudioSource source;
-        private AudioClip drill, launch, arrival, siren, implosion, cannon, clunk;
+        private AudioClip drill, launch, arrival, siren, implosion, clunk;
+        private CannonVoice cannon;
         /// <summary>One cue per alien tool (index = tool - ResonanceFork): ringing fork, cracking lash, rising grapple,
         /// shimmering splitter, chittering swarm, the singularity's whistle.</summary>
         private readonly AudioClip[] alien = new AudioClip[6];
         private float nextSiren;
         private MaterialId lastFlight;
-        private bool returning, shot;
+        private bool returning;
         private int arrivals = -1;
         private EarthMining miner;
         /// <summary>Pump sound: up to three 3D loops at the nearest working pumps.</summary>
@@ -36,7 +37,7 @@ namespace PlanetHarvest.Audio
             launch = Tone("Liftstart", .54f, 82, 380, .08f);
             arrival = Tone("Orbitbestätigung", .26f, 475, 760, 0);
             siren = Tone("Plattformsirene", .6f, 540, 820, 0);
-            cannon = Tone("Kanonenschuss", 1.6f, 150, 28, .55f);
+            cannon = new CannonVoice(transform);
             clunk = Tone("Kapsel im Rohr", .32f, 120, 60, .3f);
             alien[0] = Tone("Resonanzgabel", .5f, 880, 620, 0);
             alien[1] = Tone("Plasmapeitsche", .3f, 1400, 300, .35f);
@@ -79,6 +80,20 @@ namespace PlanetHarvest.Audio
             if (volume <= .01f) return;
             source.pitch = 1;
             source.PlayOneShot(implosion, volume);
+        }
+
+        private AudioClip siteFreed;
+        /// <summary>Distance (m) up to which a finished excavation site is heard.</summary>
+        public const float SiteReach = 220;
+
+        /// <summary>A ruin was dug free: earth runs off, three rising tones, a deep chord (<see cref="SiteChime"/>). Quieter with distance.</summary>
+        public void SiteFreed(float distance)
+        {
+            float volume = .5f * (1 - Mathf.Clamp01(distance / SiteReach));
+            if (volume <= .01f) return;
+            if (!siteFreed) siteFreed = SiteChime.Create();
+            source.pitch = 1;
+            source.PlayOneShot(siteFreed, volume);
         }
 
         public void Contact(MaterialId material)
@@ -138,7 +153,9 @@ namespace PlanetHarvest.Audio
         {
             PumpSound();
             var freight = miner.Elevator.Freight;
-            // The loader arm starts with a container, drops it into the barrel; the shot; its arrival in orbit.
+            var ear = Camera.main;
+            cannon.Update(miner.Elevator, ear ? ear.transform.position : miner.transform.position);
+            // The loader arm starts with a container, drops it into the barrel; the arrival of a shot in orbit.
             if (freight.Flying != MaterialId.None && freight.Flying != lastFlight && !freight.Returning)
             {
                 source.pitch = 1;
@@ -149,11 +166,6 @@ namespace PlanetHarvest.Audio
                 source.pitch = 1;
                 source.PlayOneShot(clunk, .3f);
             }
-            if (freight.ShotFlying && !shot)
-            {
-                source.pitch = 1;
-                source.PlayOneShot(cannon, .6f);
-            }
             if (arrivals >= 0 && freight.Arrivals > arrivals)
             {
                 source.pitch = 1;
@@ -161,7 +173,6 @@ namespace PlanetHarvest.Audio
             }
             lastFlight = freight.Flying;
             returning = freight.Returning;
-            shot = freight.ShotFlying;
             arrivals = freight.Arrivals;
             // Siren while the platform warns and sinks.
             if (miner.Elevator.PlatformAlarm && Time.time >= nextSiren)
@@ -197,9 +208,10 @@ namespace PlanetHarvest.Audio
             Destroy(launch);
             Destroy(arrival);
             Destroy(siren);
-            Destroy(cannon);
+            cannon?.Dispose();
             Destroy(clunk);
             Destroy(implosion);
+            if (siteFreed) Destroy(siteFreed);
             Destroy(pumpLoop);
             foreach (var clip in alien) Destroy(clip);
         }

@@ -229,11 +229,8 @@ namespace PlanetHarvest.Tests
                         }
                     probe.Cells = cells?.Length ?? 0;
                     var water = miner.Elevator.WaterSettings;
-                    if (water)
-                    {
-                        probe.extracted[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
-                        probe.extracted[(int)MaterialId.Biomass] += (state.plants != null ? state.plants.Length : 0) * (long)water.BiomassPerPlant * Unit;
-                    }
+                    if (water) probe.extracted[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
+                    probe.extracted[(int)MaterialId.Biomass] += state.plantBiomass;
                     foreach (var spec in miner.Elevator.Freight.Program.Materials) probe.booked[(int)spec.Id] = state.Booked(spec.Id);
                 }
                 finally

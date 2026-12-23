@@ -11,7 +11,7 @@ namespace PlanetHarvest.Tests
     /// <summary>Ore provinces (#257): tables, the generated planet, the world key and the prospecting hints.</summary>
     public class OreDistributionTests
     {
-        private const int BiomeCount = (int)SurfaceBiome.SporeFields + 1;
+        private const int BiomeCount = SurfaceBiomes.Count;
 
         [Test]
         public void TheTablesGiveEachBiomeItsOwnOresAndKeepTheAverage()

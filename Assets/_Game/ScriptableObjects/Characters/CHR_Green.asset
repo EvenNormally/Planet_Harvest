@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: PlanetHarvest.Runtime::PlanetHarvest.Characters.CharacterDefinition
   key: green
   prefab: {fileID: 6372499682645333180, guid: 4ecee83e4dde1489baa05051ac23c2ce, type: 3}
-  suit: {r: 0.4862745, g: 0.6039216, b: 0.29803923, a: 1}
-  faceRect: {x: 0.0914, y: 0.12, z: 0.9086, w: 0.92}
+  suit: {r: 0.5254902, g: 0.6, b: 0.32941177, a: 1}
+  faceRect: {x: 0.0521, y: 0.075, z: 0.9479, w: 0.935}

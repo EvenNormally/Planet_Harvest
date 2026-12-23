@@ -335,38 +335,58 @@ namespace PlanetHarvest.Tests
         // ------------------------------------------------------------------ cities and secrets
 
         [Test]
-        public void ThreeCitiesStandWithTheirPartsAndAllModelsExist()
+        public void ThreeCitiesAndTheLoneRuinsStandWithTheirPartsAndAllModelsExist()
         {
             var groups = World.Structures.GroupBy(s => s.Group).ToDictionary(g => g.Key, g => g.ToList());
-            CollectionAssert.AreEquivalent(new[] { "Hafenstadt", "Schleusenstadt", "Hochstadt" }, groups.Keys);
-            Assert.AreEqual(3, groups["Schleusenstadt"].Count(s => s.Model == "Lock_Chamber"), "three lock chambers");
-            Assert.AreEqual(1, groups["Hafenstadt"].Count(s => s.Model == "Harbor_TowerA") + 0);
-            Assert.AreEqual(1, groups["Hafenstadt"].Count(s => s.Model == "Harbor_TowerB"), "two related towers");
-            Assert.AreEqual(1, groups["Hochstadt"].Count(s => s.Model == "High_Observatory"));
-            // Every city has dwellings or workrooms besides its landmark.
-            Assert.IsTrue(groups["Hafenstadt"].Any(s => s.Model.Contains("Warehouse")));
-            Assert.IsTrue(groups["Schleusenstadt"].Any(s => s.Model == "Lock_Workbench") && groups["Schleusenstadt"].Any(s => s.Model.Contains("TerraceHouse")));
-            Assert.IsTrue(groups["Hochstadt"].Any(s => s.Model.Contains("TerraceHouse")) && groups["Hochstadt"].Any(s => s.Model == "High_CisternCourt"));
+            CollectionAssert.AreEquivalent(new[] { CoastWorldGenerator.HarbourCity, CoastWorldGenerator.LockCity, CoastWorldGenerator.HighTown, CoastWorldGenerator.Wilds }, groups.Keys);
+            int Count(string group, string model) => groups[group].Count(s => s.Model == model);
+            const string harbour = CoastWorldGenerator.HarbourCity, locks = CoastWorldGenerator.LockCity, high = CoastWorldGenerator.HighTown;
+            Assert.AreEqual(1, Count(harbour, "Harbor_Lighthouse"));
+            Assert.AreEqual(2, Count(harbour, "Harbor_TowerHouse"), "two related towers");
+            Assert.GreaterOrEqual(Count(harbour, "Harbor_Quay"), 4, "a closed row of quays");
+            Assert.AreEqual(1, Count(harbour, "Harbor_ShipHull"));
+            Assert.AreEqual(3, Count(locks, "Lock_Chamber"), "three lock chambers");
+            Assert.AreEqual(3, Count(locks, "Lock_Gate"));
+            Assert.AreEqual(3, Count(locks, "Lock_Stairs"));
+            Assert.GreaterOrEqual(Count(locks, "Lock_Aqueduct"), 3, "a row of arches");
+            Assert.AreEqual(1, World.Structures.Count(s => s.Model == "Harbor_Workshop"), "one secret workshop");
+            Assert.AreEqual(1, Count(locks, "Harbor_Workshop"), "at the third lock");
+            Assert.AreEqual(1, Count(high, "High_Observatory"));
+            Assert.AreEqual(1, Count(high, "High_Plaza"));
+            Assert.GreaterOrEqual(Count(high, "High_RingWall"), 8, "a ring wall");
+            // Every city has dwellings besides its landmark, and most of what stands there is worth digging out.
+            Assert.IsTrue(groups[harbour].Any(s => s.Model.Contains("House_")));
+            Assert.IsTrue(groups[locks].Any(s => s.Model.Contains("TerraceHouse_")));
+            Assert.IsTrue(groups[high].Any(s => s.Model.Contains("House_")));
+            foreach (var city in new[] { harbour, locks, high })
+                Assert.GreaterOrEqual(groups[city].Count(s => StructureSpecs.TryGet(s.Model, out var spec) && spec.IsSite), 10, city + ": excavation sites");
+            // Every model of the kit is used somewhere, every lone kind at least twice.
+            foreach (var spec in StructureSpecs.All)
+                Assert.GreaterOrEqual(World.Structures.Count(s => s.Model == spec.Model), spec.Model.StartsWith("Wild_") ? 2 : 1, spec.Model);
 #if UNITY_EDITOR
             var set = UnityEditor.AssetDatabase.LoadAssetAtPath<Art.CoastModelSet>("Assets/_Game/ScriptableObjects/CoastModels.asset");
-            foreach (var s in World.Structures) Assert.IsNotNull(set.Find(s.Model), "prefab for " + s.Model);
-            foreach (var prefab in set.Prefabs)
-                if (prefab.name.Contains("Tower") || prefab.name.Contains("Chamber") || prefab.name.Contains("Stair") || prefab.name == "High_Observatory")
-                    Assert.Greater(prefab.GetComponentsInChildren<MeshCollider>(true).Length, 0, prefab.name + " is walkable");
+            foreach (var model in World.Structures.Select(s => s.Model).Distinct())
+            {
+                var prefab = set.Find(model);
+                Assert.IsNotNull(prefab, "prefab for " + model);
+                Assert.Greater(prefab.GetComponentsInChildren<Collider>(true).Length, 0, model + " is solid");
+                StructureSpecs.TryGet(model, out var spec);
+                if (spec.IsSite) Assert.IsNotNull(Art.ModelLibrary.Find(prefab.transform, model + "_Reveal"), model + " has its moving part");
+            }
 #endif
             foreach (var s in World.Structures)
                 Assert.AreEqual(1, Vector3.Dot(s.Rotation * Vector3.up, s.Position.normalized), .001f, s.Model + " stands upright on the sphere");
         }
 
         [Test]
-        public void TheWorkshopUnderTheThirdLockIsClosedByMineableSedimentWithCopperVeins()
+        public void TheWorkshopAtTheThirdLockIsClosedByMineableSedimentWithCopperVeins()
         {
             var portal = Site("workshop.portal");
             Vector3 Point(float x, float y, float z) => portal.Position + portal.Rotation * new Vector3(x, y, z);
             int sediment = 0, copper = 0;
-            for (float z = -.4f; z > -2.3f; z -= .5f)
+            for (float z = 1.5f; z > -1.5f; z -= .5f)
             for (float x = -1.4f; x <= 1.4f; x += .7f)
-            for (float y = .4f; y < 3.3f; y += .7f)
+            for (float y = .4f; y < 3; y += .7f)
             {
                 var m = Field.MaterialAt(Point(x, y, z));
                 Assert.AreNotEqual(MaterialId.None, m, "the entrance is closed");
@@ -375,19 +395,23 @@ namespace PlanetHarvest.Tests
             }
             Assert.Greater(sediment, copper, "sediment plug");
             Assert.Greater(copper, 0, "copper-green streaks in the sediment");
+            var workshop = World.Structures.First(s => s.Model == "Harbor_Workshop");
+            Assert.IsTrue(StructureSpecs.TryGet(workshop.Model, out var spec));
             int air = 0;
-            for (float z = -3.2f; z > -10; z -= .5f)
+            for (float z = -1.7f; z > -2 * spec.HalfZ; z -= .5f)
                 if (Field.MaterialAt(Point(0, 1.5f, z)) == MaterialId.None) air++;
-            Assert.Greater(air, 10, "the workshop room lies behind the plug");
-            Assert.AreNotEqual(MaterialId.None, Field.MaterialAt(Point(0, -.5f, -6)), "solid floor");
-            Assert.AreNotEqual(MaterialId.None, Field.MaterialAt(Point(0, 3.5f, -6)), "solid ceiling");
-            // Under the third lock: the room lies below the third chamber's floor level.
+            Assert.GreaterOrEqual(air, 5, "the open room lies behind the plug");
+            var boat = Site("workshop.boat");
+            Assert.AreEqual(MaterialId.None, Field.MaterialAt(boat.Position), "the patched model boat stands in the open room");
+            Assert.Less(StructureSiting.Distance(spec, workshop.Position, workshop.Rotation, boat.Position), 0, "inside the workshop");
+            Assert.AreNotEqual(MaterialId.None, Field.MaterialAt(Point(0, -.5f, -spec.HalfZ)), "solid floor");
+            Assert.IsFalse(Field.MaterialAt(Point(0, 1.5f, -2 * spec.HalfZ - 1)) == MaterialId.None, "earth behind the building");
+            // At the foot of the third lock: next to it and well below its chamber.
             var third = Site("locks.third");
-            Assert.Less(Point(0, 3.5f, -6).magnitude, third.Position.magnitude - 4, "below the third chamber");
-            Assert.Less(Vector3.Distance(Point(0, 1.5f, -6), third.Position), 20, "next to and under the third chamber");
-            // Copper veins on the face round the portal give it away.
+            Assert.Less(portal.Position.magnitude, third.Position.magnitude - 4, "below the third chamber");
+            Assert.Less(Vector3.Distance(portal.Position, third.Position), 45, "near the third chamber");
+            // Copper veins in the earth round the portal give it away.
             Assert.GreaterOrEqual(World.Veins.Count(v => v.Material == MaterialId.CopperOre && Vector3.Distance(v.A, Point(0, 1.5f, 0)) < 8), 3);
-            Assert.IsTrue(World.Structures.Any(s => s.Model == "Lock_ModelBoat" && Vector3.Distance(s.Position, Point(0, 1, -7.5f)) < 3), "the patched model boat");
         }
 
         [Test]
@@ -403,15 +427,20 @@ namespace PlanetHarvest.Tests
             float height = relief.Position.magnitude - Field.LevelOf(Lake(CoastWorldGenerator.SporeLakeName));
             Assert.Less(metres, Mathf.Sqrt(2 * Field.Radius * (height + 1.9f)) + Mathf.Sqrt(2 * Field.Radius * 1.5f), "the tongue is above the horizon");
             Assert.IsFalse(ShippedWorld.Wet(spit.Position.normalized), "the tongue is dry land today");
-            // Seen from the footplate eye (1.9 m, 2.6 m behind the relief centre) the tongue lies below the horizon by
-            // the curvature; it must stay above the slit's sill (0.3 m high, outer wall face 5.0 m in front of the centre).
+            // Seen from the footplate eye (1.9 m, 2.6 m behind the relief centre) the tongue lies below the horizon by the
+            // curvature: the slit of the model has to open that far down.
             var foot = Site("observatory.footplate");
             Vector3 eye = foot.Position + foot.Position.normalized * 1.9f;
             Vector3 toTongue = spit.Position - eye;
             float below = Mathf.Asin(Mathf.Clamp(Vector3.Dot(toTongue.normalized, -eye.normalized), -1, 1)) * Mathf.Rad2Deg;
-            float sill = Mathf.Atan2(1.9f - .3f, 2.6f + 5.0f) * Mathf.Rad2Deg;
-            TestContext.WriteLine($"Tongue {below:F1} degrees below the eye-line, sill limit {sill:F1} degrees");
-            Assert.Less(below, sill, "the tongue is visible through the slit");
+            TestContext.WriteLine($"Tongue {below:F1} degrees below the eye-line");
+            Assert.Less(below, 12, "the tongue is visible through the slit");
+            var observatory = World.Structures.First(s => s.Model == "High_Observatory");
+            Assert.IsTrue(StructureSpecs.TryGet(observatory.Model, out var spec));
+            Assert.Less(StructureSiting.Distance(spec, observatory.Position, observatory.Rotation, relief.Position), -spec.HalfX * .8f, "the relief lies in the middle of the floor");
+            // The dome is buried like every ruin; the place to stand today is on the earth beside it.
+            var front = Site("observatory.front");
+            Assert.AreEqual(Field.SurfaceRadius(front.Position), front.Position.magnitude, .05f, "on the ground");
         }
 
         [Test]

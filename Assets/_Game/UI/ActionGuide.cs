@@ -43,6 +43,11 @@ namespace PlanetHarvest.UI
         public bool AimsRock, AimsPlant, AimsHeart, TargetLocked;
         public string TargetName;
         public bool PackFull;
+        /// <summary>Excavation site under the crosshair (its earth or masonry); null = none.</summary>
+        public string SiteName;
+        /// <summary>Dug share of the site in whole percent, −1 while its cells are still being counted.</summary>
+        public int SitePercent;
+        public bool SiteDone;
 
         /// <summary>What is unlocked or built, so the list never offers a key that does nothing.</summary>
         public bool Scanner, Sonar, Collector, Beams, Robots, GiantRobots, Removable, Skills, Dynamite, Dash, Thrust;
@@ -193,8 +198,8 @@ namespace PlanetHarvest.UI
                     if (!c.OnPlanet) return;
                     if (c.AimsPlant)
                     {
-                        var harvest = new GuideAction(Fire, GuideKey.None, Icon.ActMine, "guide.harvest", GuideTier.Hand);
-                        into.Add(c.PackFull ? harvest.Blocked("guide.reason.packFull") : harvest);
+                        // Every tool clears while the button is held; a full backpack only loses the yield, it never stops.
+                        into.Add(new GuideAction(Fire, GuideKey.None, Icon.ActMine, "guide.clear", GuideTier.Hand, null, true));
                         return;
                     }
                     var mine = c.AimsRock && c.TargetName != null
@@ -221,6 +226,13 @@ namespace PlanetHarvest.UI
                     return;
             }
         }
+
+        /// <summary>
+        /// The excavation site gets the look card: nothing else in front of the player claims it, and a finished one no
+        /// longer stands in front of the rock behind it.
+        /// </summary>
+        public static bool ShowsSite(in GuideContext c) => c.OnPlanet && c.SiteName != null && c.Spot == GuideSpot.None &&
+            !c.AimsPlant && !c.AimsHeart && !(c.SiteDone && c.AimsRock);
 
         /// <summary>The key of an action as it is bound for the device used last.</summary>
         public static string KeyOf(in GuideAction action) =>

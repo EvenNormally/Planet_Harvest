@@ -1,0 +1,12 @@
+{
+  "model": "High_RingWall",
+  "half": [6.57, 1.32],
+  "height": 6.04,
+  "foundation": 3.0,
+  "bury": 3.0,
+  "site": false,
+  "interior": [],
+  "tris": [4750, 1084, 378],
+  "extra_tris": {"reveal": 0, "lines": 276},
+  "colliders": 5
+}

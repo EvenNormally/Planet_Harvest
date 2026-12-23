@@ -21,6 +21,7 @@ namespace PlanetHarvest.Art
     /// <item>Ink mask and ink: the same for the pass "PHInkMask", which only <c>Planet Harvest/Field Finish Worn</c> has
     /// (buildings, elevator, machines, vehicles, robots, tools); the line pass (1) also reads the camera normals for creases.</item>
     /// </list>
+    /// Preview cameras of the interface are left out (<see cref="IsPreview"/>).
     /// Nothing is enqueued while both kinds are switched off in the look (<see cref="ShaderLook.ContoursActive"/>,
     /// <see cref="ShaderLook.InkActive"/>).
     /// Entered in the renderer assets by Editor/ShaderLookSetup.
@@ -45,7 +46,7 @@ namespace PlanetHarvest.Art
         {
             bool contours = ShaderLook.ContoursActive, ink = ShaderLook.InkActive;
             if (!contours && !ink) return;
-            if (renderingData.cameraData.cameraType != CameraType.Game) return;
+            if (renderingData.cameraData.cameraType != CameraType.Game || IsPreview(renderingData.cameraData.camera)) return;
             if (!material)
             {
                 var shader = Resources.Load<Shader>("TerrainContour");
@@ -60,6 +61,15 @@ namespace PlanetHarvest.Art
             if (contours) Enqueued++;
             if (ink) InkEnqueued++;
         }
+
+        /// <summary>
+        /// True for the small stages filmed into a texture of the interface (backpack figure, character screen, world map):
+        /// they show neither diggable terrain nor equipment, so the lines would only cost two extra scene passes. They are
+        /// recognised by a target texture together with switched-off shadows; pictures of the game itself taken into a
+        /// texture (tests, screenshot and icon tools) keep their shadows and therefore their lines.
+        /// </summary>
+        public static bool IsPreview(Camera camera) =>
+            camera && camera.targetTexture && camera.TryGetComponent(out UniversalAdditionalCameraData data) && !data.renderShadows;
 
         protected override void Dispose(bool disposing)
         {

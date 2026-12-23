@@ -1,10 +1,13 @@
 """Builds the playable miners (Blender 5.x, headless):
 
     Blender --background --factory-startup --python Tools/Blender/charaktere/build_characters.py -- Orange [Blue ...]
-            [--no-export] [--render DIR] [--no-anims] [--lineup DIR]
+            [--no-export] [--render DIR] [--no-anims] [--lineup DIR] [--compare DIR] [--bend DIR] [--poses DIR]
+            [--clipcheck]
 
 Per character: Assets/_Game/Art/Models/Characters/CH_Player_<Name>.fbx (rig "Rig", meshes Body_LOD0..2, clips),
 Tools/Blender/charaktere/blend/CH_Player_<Name>.blend and manifest/CH_Player_<Name>.json (triangles, face rect, clips).
+--clipcheck tests every clip (parts through each other, soles below the ground, sliding feet); a failure ends with exit code 1.
+--bend renders joint tests (deep knee bend, elbows, raised arms, long step, toe roll) without needing the clips.
 --lineup renders all given characters side by side (front, side, back, helmets, pack) into DIR.
 """
 import importlib
@@ -31,7 +34,8 @@ render_dir = option("--render")
 pose_dir = option("--poses")
 lineup_dir = option("--lineup")
 compare_dir = option("--compare")
-taken = {render_dir, lineup_dir, pose_dir, compare_dir, option("--pose-list")}
+bend_dir = option("--bend")
+taken = {render_dir, lineup_dir, pose_dir, compare_dir, bend_dir, option("--pose-list")}
 names = [a for a in argv if not a.startswith("--") and a not in taken] or list(S.SPECS)
 with_anims = "--no-anims" not in argv
 
@@ -51,10 +55,15 @@ def build_character(name, offset=Vector((0, 0, 0)), anims=True, lods=(0, 1, 2)):
         Jl = J
         S.build(m, P, Jl) if not offset.length else build_offset(m, P, J, offset)
         obj = m.build(f"Body_LOD{lod}" if not offset.length else f"{name}_LOD{lod}", rig, mats)
-        # targets: LOD0 at most 11 800 (budget 5-12k), LOD1 about 4 000, LOD2 about 1 400 triangles
-        target = (11800, 4000, 1400)[lod]
-        if target:
-            C.decimate(obj, min(1.0, target / max(1, C.triangles_of(obj))))
+        # budget 12 000 / 4 000 / 1 400 triangles; the levels are modelled to fit, collapsing is only the safety net
+        target = (11950, 3980, 1390)[lod]
+        built = C.triangles_of(obj)
+        if built > target:
+            C.decimate(obj, target / built)
+            print(f"[charaktere] {name} LOD{lod}: {built} built, collapsed to {C.triangles_of(obj)}")
+        if "--parts" in argv:
+            print(f"[charaktere] {name} LOD{lod} by bone and colour: {m.tally()}")
+        C.shade_mesh(obj)
         meshes.append(obj)
         tris.append(C.triangles_of(obj))
     C.bake_ao(meshes[:1])
@@ -75,6 +84,7 @@ def build_offset(m, P, J, offset):
     m.verts = [v + offset for v in m.verts]
 
 
+failures = 0
 for name in names:
     C.reset()
     rig, meshes, tris, rect, clips = build_character(name, anims=with_anims)
@@ -84,29 +94,44 @@ for name in names:
         for o in meshes[1:]:
             o.hide_render = True
         rig.hide_render = True
-        C.setup_render((1200, 1400))
+        C.setup_render((700, 820))
         c = Vector((0, 1.0, 0))
         for tag, pos in (("vorne", (0, 1.1, 4.3)), ("seite", (-4.3, 1.1, 0)), ("hinten", (0, 1.2, -4.3)),
                          ("schraeg", (2.6, 1.7, 3.4))):
             C.render(os.path.join(render_dir, f"{name}_{tag}.png"), pos, c, lens=50)
-        C.setup_render((1200, 900))
+        C.setup_render((800, 600))
         C.render(os.path.join(render_dir, f"{name}_helm.png"), (0.6, 1.8, 1.7), (0, 1.72, 0), lens=60)
         C.render(os.path.join(render_dir, f"{name}_rucksack.png"), (-1.1, 1.55, -1.9), (0, 1.22, -0.3), lens=55)
         C.render(os.path.join(render_dir, f"{name}_arm.png"), (-1.3, 1.3, -0.9), (-0.3, 1.12, -0.05), lens=60)
         C.render(os.path.join(render_dir, f"{name}_beine.png"), (0.9, 0.7, 1.6), (0, 0.4, 0.05), lens=55)
         for i, o in enumerate(meshes):
             o.hide_render = i != 1
-        C.setup_render((600, 700))
+        C.setup_render((420, 490))
         C.render(os.path.join(render_dir, f"{name}_lod1.png"), (0, 1.15, 6.2), c, lens=50)
         for i, o in enumerate(meshes):
             o.hide_render = i != 2
         C.render(os.path.join(render_dir, f"{name}_lod2.png"), (0, 1.15, 6.2), c, lens=50)
         for i, o in enumerate(meshes):
             o.hide_render = i != 0
+    if bend_dir:
+        os.makedirs(bend_dir, exist_ok=True)
+        for o in meshes[1:]:
+            o.hide_render = True
+        rig.hide_render = True
+        C.setup_render((560, 700))
+        for tag, pose in S.BEND_POSES.items():
+            C.apply_pose(rig, pose)
+            bpy.context.view_layer.update()
+            for view, pos in (("a", (2.4, 1.3, 3.4)), ("b", (-3.4, 1.2, -2.4))):
+                C.render(os.path.join(bend_dir, f"{name}_{tag}_{view}.png"), pos, (0, 0.95, 0), lens=55)
+        C.clear_pose(rig)
+        for o in meshes:
+            o.hide_render = False
     if "--clipcheck" in argv and with_anims:
         import char_anims as A
         import clipcheck
-        fns = {c[0]: c[3] for c in A.clips(S.SPECS[name])}
+        made = A.clips(S.SPECS[name])
+        fns = {c[0]: c[3] for c in made}
         fns["Rest"] = lambda t: {}
         hits = clipcheck.check(rig, meshes[0], fns, C.apply_pose, samples=16)
         C.clear_pose(rig)
@@ -118,6 +143,13 @@ for name in names:
                 worst[key] = (n, t)
         for (clip, a, b), (n, t) in sorted(worst.items()):
             print(f"[clipcheck] {name} {clip:12s} {a:22s} x {b[:30]:30s} max {n:4d} at t={t}")
+        feet = clipcheck.ground(rig, meshes[0], made, C.apply_pose, A.GROUND, C.FPS)
+        C.clear_pose(rig)
+        for r in feet:
+            print(f"[clipcheck] {name} {r['clip']:12s} sole {r['lowest'] * 100:6.2f} cm at frame {r['frame']:6.2f}, slip "
+                  f"{r['slip'] * 100:5.2f} cm, float {r['float'] * 100:5.2f} cm  {'ok' if r['ok'] else 'FAILED'}")
+        # the bind pose is listed for the modeller, the game never shows it
+        failures += sum(h[0] != "Rest" for h in hits) + sum(not r["ok"] for r in feet)
     if compare_dir:
         import compare
         for o in meshes[1:]:
@@ -175,10 +207,16 @@ if lineup_dir:
     for x, name in zip(xs, names):
         rig, meshes, tris, rect, clips = build_character(name, Vector((-x, 0, 0)), anims=False, lods=(0,))
         rig.hide_render = True
-    C.setup_render((2400, 1300))
+    C.setup_render((1600, 860))
     c = Vector((0, 1.0, 0))
     C.render(os.path.join(lineup_dir, "alle_vorne.png"), (0, 1.2, 9.5), c, lens=50)
     C.render(os.path.join(lineup_dir, "alle_hinten.png"), (0, 1.3, -9.5), c, lens=50)
     C.render(os.path.join(lineup_dir, "alle_schraeg.png"), (4.5, 2.2, 8.4), c, lens=50)
-    C.setup_render((2400, 900))
+    C.setup_render((1600, 600))
     C.render(os.path.join(lineup_dir, "alle_helme.png"), (0, 1.75, 5.0), (0, 1.68, 0), lens=60)
+
+if "--clipcheck" in argv:
+    print(f"[clipcheck] {'FAILED: ' + str(failures) + ' findings' if failures else 'all clips passed'}")
+    sys.stdout.flush()
+    if failures:
+        sys.exit(1)

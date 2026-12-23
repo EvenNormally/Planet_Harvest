@@ -75,7 +75,7 @@ namespace PlanetHarvest.Tests
                 var soil = dock.Capsule(MaterialId.Soil);
                 Assert.IsNotNull(soil, "The landing stage has a container for soil");
                 Assert.IsTrue(mining.Equipment.ShowingTool);
-                Assert.AreEqual(1, mining.GetComponentsInChildren<Canvas>().Length);
+                Assert.AreEqual(1, mining.GetComponentsInChildren<Canvas>().Count(c => c.isRootCanvas), "one root canvas; moving HUD parts sit on nested ones");
                 Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Soil, 5 * unit));
                 Assert.IsTrue(mining.Inventory.TryAdd(MaterialId.Stone, 2 * unit));
 

@@ -69,7 +69,7 @@ namespace PlanetHarvest.Logistics
     /// Runtime side of the orbital cannon model (Tools/Blender/kanone; the class keeps its name from the space elevator
     /// it replaced, ENTSCHEIDUNGEN.md #363): finds its parts by name, derives every measure from the model instead of
     /// hard-coded numbers, and drives the moving parts from game state: barrel segments grow with completed contracts,
-    /// the carriage with the loader arm rides the rail, chamber lamps count the containers in the barrel, beacons blink,
+    /// the carriage with the loader arm runs round the breech on the ring rail and rides the upright rail, chamber lamps count the containers in the barrel, beacons blink,
     /// the barrel recoils on a shot. The bridge is laid hinge by hinge along the planet curvature.
     /// All positions are local to the elevator root (y = original surface, +z = bridge side).
     /// </summary>
@@ -83,6 +83,12 @@ namespace PlanetHarvest.Logistics
         private readonly List<Transform> segments = new List<Transform>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private Transform cabin, crown, shaftCollider, towerBase;
+        private Vector3 cabinRest;
+        private Quaternion cabinRestTurn = Quaternion.identity;
+        private Collider[] carriageColliders = Array.Empty<Collider>();
+        private bool carriageSolid = true;
+        private readonly Dictionary<Mining.ContainerKind, Transform> capsules = new Dictionary<Mining.ContainerKind, Transform>();
+        private Transform anyCapsule;
         private Vector3 crownRest, shaftRest, shaftScale;
         /// <summary>Parts that stand on the top barrel segment and come down with a shorter barrel (rail head, top gallery).</summary>
         private readonly List<(Transform part, Vector3 rest)> crownParts = new List<(Transform, Vector3)>();
@@ -98,12 +104,26 @@ namespace PlanetHarvest.Logistics
         private Transform fireLever;
         private Quaternion fireLeverRest;
         private Vector3 fireLeverAxis = Vector3.right;
-        private float leverPull;
+        /// <summary>Glow slots of each barrel segment (gallery lamps): they answer to the climbing charge.</summary>
+        private readonly List<List<(Renderer renderer, int slot)>> segmentGlow = new List<List<(Renderer, int)>>();
+        private bool segmentsLit;
+        /// <summary>Values the glow parts show: a property block is only written again when its value changed (NaN = write).</summary>
+        private float shownBeacon = float.NaN, shownReady = float.NaN;
+        private Color shownStatus = Unshown;
+        private readonly float[] shownChamber = { float.NaN, float.NaN, float.NaN, float.NaN };
+        private static readonly Color Unshown = new Color(float.NaN, 0, 0, 0);
+
+        private void ForgetShown()
+        {
+            shownBeacon = shownReady = float.NaN;
+            shownStatus = Unshown;
+            for (int i = 0; i < shownChamber.Length; i++) shownChamber[i] = float.NaN;
+        }
         private readonly List<(MeshFilter filter, Mesh full)> beacons = new List<(MeshFilter, Mesh)>();
         private readonly Dictionary<(Mesh, int), Mesh> clippedBeacons = new Dictionary<(Mesh, int), Mesh>();
         private readonly List<(Renderer renderer, int slot)> beaconGlow = new List<(Renderer, int)>(), statusGlow = new List<(Renderer, int)>();
         private int built = -1;
-        private float pulse, builtDrop, shownKick;
+        private float builtDrop, shownKick;
         private Vector3[] segmentRest;
         private readonly List<RampSet> ramps = new List<RampSet>();
         private readonly List<DeckSlot> slots = new List<DeckSlot>();
@@ -141,16 +161,26 @@ namespace PlanetHarvest.Logistics
         public Transform Model => root;
         /// <summary>Loader arm on the carriage, or null on models without one.</summary>
         public LoaderArm Arm { get; }
-        /// <summary>Loading bay: where the containers of a stage stand (SE_Bay_XX, pivot on the deck, in order).</summary>
+        /// <summary>
+        /// Pedestals of the containers in the ring round the barrel (SE_Bay_XX, pivot = foot of the container): bay i belongs
+        /// to material i of the freight program, like the plots.
+        /// </summary>
         public IReadOnlyList<Transform> Bays => bays;
-        /// <summary>Hidden template of a stage container (SE_Capsule: pivot at its foot, neck at the top), or null.</summary>
-        public Transform Capsule { get; }
-        /// <summary>Glass and filling of the template, relative names below <see cref="Capsule"/>.</summary>
-        public const string CapsuleGlassName = "SE_Capsule_Glass", CapsuleFillName = "SE_Capsule_Fill";
+        /// <summary>Name of the container templates; the kind follows ("SE_Capsule_Barrel"). Older models have one template of this name.</summary>
+        public const string CapsulePrefix = "SE_Capsule";
+        /// <summary>Kinds the model has a template of its own for.</summary>
+        public int CapsuleKinds => capsules.Count;
+        /// <summary>
+        /// Hidden template of a container (pivot at its foot, neck at the top). A kind the model does not know gets the first
+        /// template there is; null on models without any.
+        /// </summary>
+        public Transform CapsuleFor(Mining.ContainerKind kind) => capsules.TryGetValue(kind, out var template) ? template : anyCapsule;
         /// <summary>Firing console on the deck, or null.</summary>
         public Transform FireConsole { get; }
         /// <summary>Hatch that swallows what is sold on the spot (local point), null on models without one.</summary>
         public Vector3? Buyer { get; }
+        /// <summary>Foot of the lowest barrel segment on the breech (local height).</summary>
+        public float BarrelFoot => segmentRest.Length > 0 ? segmentRest[0].y : DeckHeight + 7;
         /// <summary>Centre of the muzzle's mouth of the barrel as built (local).</summary>
         public Vector3 Muzzle => new Vector3(0, CrownTop, 0);
         /// <summary>Inner radius of the muzzle a container must pass (m).</summary>
@@ -192,6 +222,11 @@ namespace PlanetHarvest.Logistics
                 if ((t.name.StartsWith("SE_") || t.name.StartsWith("COL_")) && !t.name.Contains("_LOD"))
                     parts.TryAdd(t.name, t);
             cabin = Part("SE_Cabin");
+            if (cabin)
+            {
+                cabinRest = cabin.localPosition;
+                cabinRestTurn = cabin.localRotation;
+            }
             crown = Part("SE_Tower_Crown");
             shaftCollider = Part("COL_Tower_Shaft");
             towerBase = Part("SE_Tower_Base");
@@ -226,15 +261,33 @@ namespace PlanetHarvest.Logistics
             segments.Sort((a, b) => a.localPosition.y.CompareTo(b.localPosition.y));
             SegmentHeight = segments.Count > 1 ? segments[1].localPosition.y - segments[0].localPosition.y : 4.4f;
             segmentRest = new Vector3[segments.Count];
-            for (int i = 0; i < segments.Count; i++) segmentRest[i] = segments[i].localPosition;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                segmentRest[i] = segments[i].localPosition;
+                var lamps = new List<(Renderer, int)>();
+                CollectGlow(segments[i], lamps);
+                segmentGlow.Add(lamps);
+            }
             if (crown) crownRest = crown.localPosition;
             if (shaftCollider) { shaftRest = shaftCollider.localPosition; shaftScale = shaftCollider.localScale; }
             CollectCannon();
             Arm = LoaderArm.Create(root, Part("SE_Arm_Turret"), Part("SE_Arm_Upper"), Part("SE_Arm_Fore"), Part("SE_Arm_Wrist"), Part("SE_Arm_Tip"));
             if (Arm != null)
                 for (int i = 1; i <= 6; i++) Arm.AddClaw(Part($"SE_Arm_Claw_{i:00}"));
-            Capsule = Part("SE_Capsule");
-            if (Capsule) Capsule.gameObject.SetActive(false);
+            bool ownHulls = false;
+            foreach (string name in parts.Keys) ownHulls |= name.StartsWith("COL_Arm");
+            if (Arm != null && !ownHulls) Arm.AddColliders();
+            if (cabin) carriageColliders = cabin.GetComponentsInChildren<Collider>(true);
+            anyCapsule = Part(CapsulePrefix);
+            foreach (Mining.ContainerKind kind in Enum.GetValues(typeof(Mining.ContainerKind)))
+            {
+                var template = Part(CapsulePrefix + "_" + kind);
+                if (!template) continue;
+                capsules[kind] = template;
+                template.gameObject.SetActive(false);
+                if (!anyCapsule) anyCapsule = template;
+            }
+            if (anyCapsule) anyCapsule.gameObject.SetActive(false);
             FireConsole = Part("SE_FireConsole");
             fireLever = Part("SE_FireLever");
             if (fireLever)
@@ -446,7 +499,8 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Top edge of the built tower crown (local y of the model root). It rises with every tower segment
-        /// (<see cref="SetBuilt"/>) and is the build height limit of the planet (Buildings.HeightLimit).
+        /// (<see cref="SetBuilt"/>) and is the build height limit of the planet (Buildings.HeightLimit), so the recoil of a
+        /// shot does not count.
         /// </summary>
         public float CrownTop
         {
@@ -454,7 +508,7 @@ namespace PlanetHarvest.Logistics
             {
                 if (!crown) return 0;
                 var info = crown.GetComponent<ModelPart>();
-                return crown.localPosition.y + (info ? info.Bounds.max.y * crown.localScale.y : 12 * SpaceElevatorModel.Scale);
+                return crown.localPosition.y + shownKick + (info ? info.Bounds.max.y * crown.localScale.y : 12 * SpaceElevatorModel.Scale);
             }
         }
 
@@ -471,7 +525,7 @@ namespace PlanetHarvest.Logistics
                     var info = t.GetComponent<ModelPart>();
                     recoilRods.Add((t, t.localScale, info && info.Length > 0 ? info.Length : 4));
                 }
-                else if (t.name.StartsWith("SE_Bay_")) bays.Add(t);
+                else if (t.name.StartsWith("SE_Bay_") && int.TryParse(t.name.Substring(7), out _)) bays.Add(t);
                 else if (t.name.StartsWith("SE_Chamber_Light_") && int.TryParse(t.name.Substring(17), out int lamp) && lamp >= 1 &&
                          lamp <= chamberGlow.Length)
                     CollectGlow(t, chamberGlow[lamp - 1]);
@@ -480,42 +534,81 @@ namespace PlanetHarvest.Logistics
             bays.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
         }
 
-        /// <summary>Carriage height above the rail foot (m), limited to the rail of the barrel as built.</summary>
-        public void SetCarriage(float height)
+        /// <summary>
+        /// Carriage height above the rail foot (m), limited to the rail of the barrel as built, and its direction round the
+        /// barrel (degrees, <see cref="LoaderMotion.HomeAzimuth"/> = the upright rail, where the model shows it). It turns
+        /// about the axis of the model, whose up is the platform's, not the world's.
+        /// </summary>
+        public void SetCarriage(float height, float azimuthDegrees)
         {
             if (!cabin) return;
-            var rest = cabin.localPosition;
-            cabin.localPosition = new Vector3(rest.x, DeckHeight + Mathf.Clamp(height, 0, Travel), rest.z);
+            var turn = Quaternion.AngleAxis(azimuthDegrees - LoaderMotion.HomeAzimuth, Vector3.up);
+            cabin.localPosition = turn * new Vector3(cabinRest.x, DeckHeight + Mathf.Clamp(height, 0, Travel), cabinRest.z);
+            cabin.localRotation = turn * cabinRestTurn;
+        }
+
+        /// <summary>
+        /// Carriage and arm collide. Off while they run round the breech: nobody who hovers or stands in their way is swept off
+        /// or pressed against the barrel.
+        /// </summary>
+        public bool CarriageSolid
+        {
+            get => carriageSolid;
+            set
+            {
+                if (carriageSolid == value) return;
+                carriageSolid = value;
+                foreach (var collider in carriageColliders) if (collider) collider.enabled = value;
+            }
         }
 
         /// <summary>
         /// Living parts: beacons blink, screens show the state, chamber lamps count the containers in the barrel, the
-        /// console lamp says "ready to fire", and a shot kicks barrel, breech and recoil rods.
+        /// console lamp says "ready to fire". The firing sequence takes over the warning lights, lets the lamps run up the
+        /// barrel with the charge, pulls the lever, and the shot kicks barrel and recoil rods.
         /// </summary>
         /// <param name="chambered">Containers of the stage in the barrel.</param>
         /// <param name="stage">Containers the stage needs (the lamps beyond it stay dark).</param>
         /// <param name="armed">Everything is loaded: the console lamp pulses.</param>
-        /// <param name="fired">A shot left the barrel in this frame.</param>
-        public void Animate(float deltaTime, Color status, int chambered, int stage, bool armed, bool fired)
+        /// <param name="firing">Moment of the firing sequence (idle: default).</param>
+        public void Animate(Color status, int chambered, int stage, bool armed, in FiringFrame firing)
         {
             float time = Time.time;
-            float blink = Alarm ? (Mathf.Repeat(time, .5f) < .25f ? ModelLibrary.GlowStrength * 1.8f : .2f)
+            bool igniting = firing.Phase == FiringPhase.Lock || firing.Phase == FiringPhase.Charge;
+            float blink = Alarm || igniting ? (Mathf.Repeat(time, .5f) < .25f ? ModelLibrary.GlowStrength * 1.8f : .2f)
                 : Mathf.Repeat(time, 1.6f) < .25f ? ModelLibrary.GlowStrength * 1.4f : .35f;
-            foreach (var (renderer, slot) in beaconGlow)
+            // While the charge climbs, the barrel segments are written every frame and may hold lamps of the other groups.
+            if (igniting || segmentsLit) ForgetShown();
+            if (blink != shownBeacon)
             {
-                renderer.GetPropertyBlock(block, slot);
-                block.SetFloat(GlowId, blink);
-                renderer.SetPropertyBlock(block, slot);
+                shownBeacon = blink;
+                foreach (var (renderer, slot) in beaconGlow)
+                {
+                    renderer.GetPropertyBlock(block, slot);
+                    block.SetFloat(GlowId, blink);
+                    renderer.SetPropertyBlock(block, slot);
+                }
             }
-            foreach (var (renderer, slot) in statusGlow)
+            if (status != shownStatus)
             {
-                renderer.GetPropertyBlock(block, slot);
-                block.SetColor(TintId, status);
-                renderer.SetPropertyBlock(block, slot);
+                shownStatus = status;
+                foreach (var (renderer, slot) in statusGlow)
+                {
+                    renderer.GetPropertyBlock(block, slot);
+                    block.SetColor(TintId, status);
+                    renderer.SetPropertyBlock(block, slot);
+                }
             }
             for (int i = 0; i < chamberGlow.Length; i++)
             {
-                float glow = i >= stage ? .05f : i < chambered ? ModelLibrary.GlowStrength * 1.5f : .3f;
+                // Locked: all of them flash together. Charging: they run round, faster and faster. Fired: the barrel is empty.
+                float glow = firing.Phase == FiringPhase.Lock ? (Mathf.Repeat(firing.Age, .5f) < .25f ? ModelLibrary.GlowStrength * 1.8f : .2f)
+                    : firing.Phase == FiringPhase.Charge ? ((int)(firing.Age * (3 + 6 * firing.Charge)) % chamberGlow.Length == i
+                        ? ModelLibrary.GlowStrength * 2.2f : .3f + firing.Charge)
+                    : firing.Phase == FiringPhase.Flight ? .05f + firing.Flash * ModelLibrary.GlowStrength * 2
+                    : i >= stage ? .05f : i < chambered ? ModelLibrary.GlowStrength * 1.5f : .3f;
+                if (glow == shownChamber[i]) continue;
+                shownChamber[i] = glow;
                 foreach (var (renderer, slot) in chamberGlow[i])
                 {
                     renderer.GetPropertyBlock(block, slot);
@@ -523,19 +616,36 @@ namespace PlanetHarvest.Logistics
                     renderer.SetPropertyBlock(block, slot);
                 }
             }
-            float ready = armed ? ModelLibrary.GlowStrength * (1.2f + .8f * Mathf.Sin(time * 6)) : .15f;
-            foreach (var (renderer, slot) in fireGlow)
+            if (igniting || segmentsLit)
             {
-                renderer.GetPropertyBlock(block, slot);
-                block.SetFloat(GlowId, ready);
-                renderer.SetPropertyBlock(block, slot);
+                segmentsLit = igniting;
+                for (int i = 0; i < segmentGlow.Count; i++)
+                {
+                    float lamp = !igniting ? ModelLibrary.GlowStrength : i < firing.LitSegments ? ModelLibrary.GlowStrength * 2.2f : blink * .5f;
+                    foreach (var (renderer, slot) in segmentGlow[i])
+                    {
+                        renderer.GetPropertyBlock(block, slot);
+                        block.SetFloat(GlowId, lamp);
+                        renderer.SetPropertyBlock(block, slot);
+                    }
+                }
+                // The last pass puts the segments back to rest: whatever they share is written once more next frame.
+                if (!igniting) ForgetShown();
             }
-            if (fired) { pulse = 1; leverPull = 1; }
-            pulse = Mathf.Max(0, pulse - deltaTime * .9f);
-            leverPull = Mathf.Max(0, leverPull - deltaTime * .7f);
-            // Recoil: the barrel slams down into the breech and creeps back; the recoil cylinders are squeezed by the same way.
-            float since = 1 - pulse;
-            float kick = pulse <= 0 ? 0 : RecoilTravel * (since < RecoilSlam ? since / RecoilSlam : Mathf.Pow(1 - (since - RecoilSlam) / (1 - RecoilSlam), 2));
+            float ready = igniting ? blink : armed ? ModelLibrary.GlowStrength * (1.2f + .8f * Mathf.Sin(time * 6)) : .15f;
+            if (ready != shownReady)
+            {
+                shownReady = ready;
+                foreach (var (renderer, slot) in fireGlow)
+                {
+                    renderer.GetPropertyBlock(block, slot);
+                    block.SetFloat(GlowId, ready);
+                    renderer.SetPropertyBlock(block, slot);
+                }
+            }
+            // The barrel settles into the breech, slams down with the shot and creeps back; the recoil cylinders are squeezed
+            // by the same way.
+            float kick = RecoilTravel * firing.Recoil;
             if (!Mathf.Approximately(kick, shownKick))
             {
                 shownKick = kick;
@@ -544,14 +654,17 @@ namespace PlanetHarvest.Logistics
                 if (crown) crown.localPosition = crownRest + Vector3.down * builtDrop + sunk;
                 foreach (var (part, rest) in crownParts) part.localPosition = rest + Vector3.down * builtDrop + sunk;
                 foreach (var (rod, scale, length) in recoilRods)
-                    rod.localScale = new Vector3(scale.x, scale.y * (1 - Mathf.Min(.6f, kick * RodShare / length)), scale.z);
+                    rod.localScale = new Vector3(scale.x, scale.y * (1 - Mathf.Min(.4f, kick * RodShare / length)), scale.z);
             }
             if (fireLever)
-                fireLever.rotation = root.rotation * Quaternion.AngleAxis(Mathf.SmoothStep(0, 1, leverPull) * LeverPull, fireLeverAxis) * fireLeverRest;
+                fireLever.rotation = root.rotation * Quaternion.AngleAxis(firing.Lever * LeverPull, fireLeverAxis) * fireLeverRest;
         }
 
-        /// <summary>Way of the barrel on a shot (m), the share of the pulse it takes to get there, and how far the rods give way with it.</summary>
-        public const float RecoilTravel = .45f, RecoilSlam = .07f, RodShare = 2.2f;
+        /// <summary>
+        /// Way of the barrel on a shot (m), and how far the rods give way with it (the model hides their lower ends down
+        /// to 60 % of their length).
+        /// </summary>
+        public const float RecoilTravel = 1.25f, RodShare = 1.5f;
         /// <summary>Angle the fire lever is pulled towards the player on a shot (degrees).</summary>
         public const float LeverPull = 46;
 

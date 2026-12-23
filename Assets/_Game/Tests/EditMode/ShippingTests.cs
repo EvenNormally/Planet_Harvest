@@ -90,7 +90,8 @@ namespace PlanetHarvest.Tests
             freight.Unload(pack);
             freight.Unload(pack);
             Assert.AreEqual(3, freight.Credits, "3 m³ of surplus soil.");
-            for (int i = 0; i < 60; i++)
+            // Two containers at 19 s each and 21 s of firing sequence and flight fit into 120 steps of 0.7 s.
+            for (int i = 0; i < 120; i++)
             {
                 Assert.AreEqual(total, pack.Amount + TestFreight.Booked(freight), $"Balance step {i}");
                 freight.Advance(.7f);

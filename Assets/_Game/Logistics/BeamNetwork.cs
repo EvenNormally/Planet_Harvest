@@ -387,6 +387,9 @@ namespace PlanetHarvest.Logistics
         private ModelLibrary models;
         private readonly Dictionary<int, TextMeshPro> portLabels = new Dictionary<int, TextMeshPro>();
         private int portLabelLanguage = -1, portMask = -1;
+        /// <summary>Colour and glow every port light shows (by place in the port list): written again only when they change.</summary>
+        private Color[] portLight = new Color[0];
+        private float[] portGlow = new float[0];
         // Seconds each port light still shows flow, by port index; grows with the ports of the lift model.
         private float[] portFlow = Array.Empty<float>();
 
@@ -2677,6 +2680,8 @@ namespace PlanetHarvest.Logistics
             float time = Time.time;
             // Indexed: the list is exposed as an interface, a foreach would box its enumerator every frame.
             var ports = rig.Ports;
+            if (portGlow.Length != ports.Count) { portLight = new Color[ports.Count]; portGlow = new float[ports.Count]; relabel = true; }
+            if (relabel) for (int p = 0; p < portGlow.Length; p++) portGlow[p] = float.NaN;
             for (int p = 0; p < ports.Count; p++)
             {
                 var port = ports[p];
@@ -2713,6 +2718,9 @@ namespace PlanetHarvest.Logistics
                     light = Dim;
                     glow = .15f;
                 }
+                if (glow == portGlow[p] && light == portLight[p]) continue;
+                portGlow[p] = glow;
+                portLight[p] = light;
                 foreach (var renderer in port.Lights)
                 {
                     renderer.GetPropertyBlock(tint);

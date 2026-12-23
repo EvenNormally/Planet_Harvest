@@ -42,7 +42,7 @@ namespace PlanetHarvest.Tests
             yield return Drive("53", 5, "tour");
             yield return Drive("54", 5, "deck", "height");
             yield return Drive("61", 5, "tour", "tour");
-            yield return Drive("64", 75, "sell", "fire");
+            yield return Drive("64", 110, "sell", "fire");
             Assert.IsEmpty(TestWorldDriver.Director.CheckBalance(), "nothing is lost or doubled");
         }
 

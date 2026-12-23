@@ -16,6 +16,17 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(10, LayerMask.NameToLayer(PhysicsLayers.MachineName));
             Assert.AreEqual(9, PhysicsLayers.Player);
             Assert.AreEqual(10, PhysicsLayers.Machine);
+            Assert.AreEqual(11, LayerMask.NameToLayer(PhysicsLayers.StructureName));
+            Assert.AreEqual(11, PhysicsLayers.Structure);
+        }
+
+        [Test]
+        public void ToolsReachTheEarthBehindRuinsButBodiesAndChargesDoNotPass()
+        {
+            Assert.IsFalse(Has(PhysicsLayers.InteractionMask, PhysicsLayers.Structure), "drill and aim, own and guest");
+            Assert.IsTrue(Has(PhysicsLayers.BodyMask, PhysicsLayers.Structure));
+            Assert.IsTrue(Has(PhysicsLayers.ProjectileMask, PhysicsLayers.Structure));
+            Assert.IsFalse(Physics.GetIgnoreLayerCollision(PhysicsLayers.Player, PhysicsLayers.Structure));
         }
 
         [Test]

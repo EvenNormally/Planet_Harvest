@@ -37,6 +37,9 @@ namespace PlanetHarvest.Core
         public float SuckUntil = -1, ChargeBegan = -1, HeatStart;
         public float NextThrow, NextCut;
         public Vector3 Eye, Forward;
+        /// <summary>Host: cuts of this guest into plants (volatile, never saved) and when it last aimed at one.</summary>
+        public readonly PlantCutting PlantCuts = new PlantCutting();
+        private float plantAt = -10;
 
         public Vector3 Position;
         public Quaternion Rotation = Quaternion.identity;
@@ -69,11 +72,25 @@ namespace PlanetHarvest.Core
 
         public bool Connected => Peer >= 0;
 
+        /// <summary>
+        /// Host: cutting time a "plant" intent stands for, measured with the host's clock. Intents come about every tenth of
+        /// a second while the guest holds its tool; a pause counts as a new start, more packets never cut faster.
+        /// </summary>
+        public float PlantSeconds(float now)
+        {
+            float passed = now - plantAt;
+            plantAt = now;
+            return passed > PlantPause ? PlantFirst : Mathf.Max(0, passed);
+        }
+
+        private const float PlantPause = .35f, PlantFirst = .05f;
+
         /// <summary>Running tool holds and recharges end (load, leave, back to solo).</summary>
         public void ResetActions()
         {
             Cooldowns.Reset();
             Cut.Release();
+            PlantCuts.Clear();
             SuckUntil = -1;
             ChargeBegan = -1;
             HeatStart = 0;

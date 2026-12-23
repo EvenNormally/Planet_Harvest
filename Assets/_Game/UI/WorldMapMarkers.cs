@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace PlanetHarvest.UI
 {
-    public enum MapMarkerKind { Building, Robot, Elevator, Vehicle, Mate, Self }
+    public enum MapMarkerKind { Building, Robot, Elevator, Vehicle, Site, Mate, Self }
 
     /// <summary>
     /// Markers on the world map: a small plate with a rim in the state colour for every building, robot, vehicle and the
@@ -30,7 +30,7 @@ namespace PlanetHarvest.UI
         {
             public MapMarkerKind Kind;
             public DeviceTarget Target;
-            /// <summary>Building or robot id, vehicle kind, seat.</summary>
+            /// <summary>Building or robot id, vehicle kind, excavation site, seat.</summary>
             public int Number;
             public Transform Body;
             public Vector3 Local;
@@ -67,7 +67,7 @@ namespace PlanetHarvest.UI
         private readonly List<Plate> plates = new List<Plate>(64);
         private readonly Image[] figures = new Image[CrewRoster.MaxPlayers + 1];
         private readonly Image frame;
-        private int count, shownStatus = int.MinValue, shownLedger = int.MinValue;
+        private int count, shownStatus = int.MinValue, shownLedger = int.MinValue, shownSites = int.MinValue;
         private DeviceTarget marked;
         private Vector3 markedAt;
         private bool hasMark;
@@ -200,8 +200,10 @@ namespace PlanetHarvest.UI
         public void Step()
         {
             int status = mining.LogisticsStatus.Revision, ledger = mining.Buildings ? mining.Buildings.Ledger.Revision : 0;
-            if (status != shownStatus || ledger != shownLedger)
+            int sites = mining.Digs != null ? mining.Digs.Revision : 0;
+            if (status != shownStatus || ledger != shownLedger || sites != shownSites)
             {
+                shownSites = sites;
                 shownStatus = status;
                 shownLedger = ledger;
                 Collect();
@@ -272,6 +274,7 @@ namespace PlanetHarvest.UI
                 }
             }
             CollectVehicles(planet);
+            CollectSites();
             if (mining.Crew != null)
                 for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
                 {
@@ -302,6 +305,23 @@ namespace PlanetHarvest.UI
                 var icon = GameIcons.Vehicle(kind);
                 entry.Icon = icon ? icon : IconKit.Get(Icon.Hauler);
                 entry.Tone = UiKit.Steel;
+            }
+        }
+
+        /// <summary>
+        /// The buried ruins, open or dug free. After the crew's own things, so a plate they share shows those first.
+        /// </summary>
+        private void CollectSites()
+        {
+            var sites = mining.Digs;
+            for (int i = 0; sites != null && i < sites.Count; i++)
+            {
+                int id = sites.IdAt(i);
+                bool done = sites.IsDone(id);
+                var entry = Next(MapMarkerKind.Site, id, default);
+                entry.Local = sites.PlaceOf(id);
+                entry.Icon = IconKit.Get(done ? Icon.StateTick : Icon.ActMine, done ? UiKit.Mint : UiKit.Muted);
+                entry.Tone = done ? UiKit.Mint : UiKit.Muted;
             }
         }
 

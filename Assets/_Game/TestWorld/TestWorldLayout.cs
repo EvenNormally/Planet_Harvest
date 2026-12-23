@@ -113,6 +113,26 @@ namespace PlanetHarvest.TestWorld
         };
 
         /// <summary>
+        /// Port (named by its material) each plot with a delivering chain sends to. The ports of the cannon follow the order
+        /// of the freight program round its deck, so the plot fixes the material: it has to be one whose port lies on the
+        /// plot's side. Chains are laid straight; a port on the far side would lead them under the deck or over a ramp, where no
+        /// mast may stand. Checked against the cannon model by a test.
+        /// </summary>
+        public static readonly IReadOnlyList<(string plot, MaterialId material)> Ports = new[]
+        {
+            ("26", MaterialId.Biomass), ("37", MaterialId.Gold), ("41", MaterialId.Stone), ("42", MaterialId.Soil),
+            ("46", MaterialId.CopperOre), ("48", MaterialId.Quartz), ("4A", MaterialId.Crystal), ("4B", MaterialId.Water),
+            ("81", MaterialId.IronOre), ("81a", MaterialId.CopperOre)
+        };
+
+        /// <summary>Material of the port the chain of a plot delivers to.</summary>
+        public static MaterialId PortMaterial(string plot)
+        {
+            foreach (var port in Ports) if (port.plot == plot) return port.material;
+            throw new KeyNotFoundException("Port of test plot " + plot);
+        }
+
+        /// <summary>
         /// Centres of the building grids (bearing, distance). The game founds a grid of 64 m radius under the first building
         /// outside every other one, and grids never overlap: where three meet, nothing can stand. These eight fit round the
         /// elevator's grid so that every place the stations build on lies well inside one.

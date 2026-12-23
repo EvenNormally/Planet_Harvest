@@ -176,6 +176,9 @@ namespace PlanetHarvest.Construction
             view.Root.gameObject.SetActive(true);
             view.Root.SetPositionAndRotation(planet.TransformPoint(position), planet.rotation * rotation);
             RefreshGrass(view.Root.position);
+            // Plants in the footprint give way without a yield (host; guests get the list).
+            float width = Mathf.Max(module.Entry.Cells.x, module.Entry.Cells.y) * SurfaceGrid.CellSize;
+            if (miner) miner.ClearPlants(view.Root.position, Mathf.Max(1, width * .5f + .5f));
         }
 
         /// <summary>Around a part: the largest one is the 8 × 8 m platform.</summary>

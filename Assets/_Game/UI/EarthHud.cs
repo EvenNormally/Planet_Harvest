@@ -21,6 +21,10 @@ namespace PlanetHarvest.UI
     [RequireComponent(typeof(EarthMining))]
     public sealed class EarthHud : MonoBehaviour
     {
+        /// <summary>Text keys of the plant names by <see cref="Planets.Flora.FloraSpecies"/> (built once: no string work per frame).</summary>
+        private static readonly string[] PlantKeys = System.Array.ConvertAll(
+            System.Enum.GetNames(typeof(Planets.Flora.FloraSpecies)), name => "flora." + name);
+
         private static readonly Color32 Paper = UiKit.Paper;
         private const float CompassHalfWidth = 150, TipWidth = 300, TipTextWidth = TipWidth - 28;
         /// <summary>Bottom edge of the hotbar, and of the backpack bar above it (layout pixels).</summary>
@@ -172,6 +176,7 @@ namespace PlanetHarvest.UI
                 seenMessage = mining.MessageTime;
                 if (!string.IsNullOrEmpty(mining.BuildMessage)) toaster.Show(mining.BuildMessage, false);
             }
+            while (mining && mining.TakeCelebration(out string news)) toaster.Show(news, true);
             WatchProspecting();
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard?.f3Key.wasPressedThisFrame == true) showPerformance = !showPerformance;
@@ -248,8 +253,9 @@ namespace PlanetHarvest.UI
             hintBox.Padding = 12;
             infoBox.gameObject.SetActive(false);
 
-            BuildCrosshair(root);
-            unloadRing = HudKit.Rect(root, "Abladen", new Vector2(.5f, .5f), Vector2.zero, new Vector2(64, 64)).gameObject.AddComponent<Image>();
+            var sight = Layer(root, "Zielanzeige");
+            BuildCrosshair(sight);
+            unloadRing = HudKit.Rect(sight, "Abladen", new Vector2(.5f, .5f), Vector2.zero, new Vector2(64, 64)).gameObject.AddComponent<Image>();
             unloadRing.color = UiKit.Orange;
             unloadRing.raycastTarget = false;
             unloadRing.sprite = UiKit.Ring;
@@ -260,10 +266,10 @@ namespace PlanetHarvest.UI
             unloadRing.gameObject.SetActive(false);
             // Thruster fuel as a thin ring around the crosshair and dash charges as pips below it; both only while
             // they are not full.
-            var thrustHost = HudKit.Rect(root, "Schub", new Vector2(.5f, .5f), Vector2.zero, new Vector2(46, 46));
+            var thrustHost = HudKit.Rect(sight, "Schub", new Vector2(.5f, .5f), Vector2.zero, new Vector2(46, 46));
             thrustRing = UiGauges.Ring(thrustHost, "Schubring", 0, 0, 46, UiKit.Cyan, 2.5f);
             thrustHost.gameObject.SetActive(false);
-            dashRow = HudKit.Rect(root, "Sprintladungen", new Vector2(.5f, .5f), new Vector2(0, -34), new Vector2(40, 6));
+            dashRow = HudKit.Rect(sight, "Sprintladungen", new Vector2(.5f, .5f), new Vector2(0, -34), new Vector2(40, 6));
             dashPips = ScreenKit.Pips(dashRow, 0, 0, MaxDashPips, 10);
             dashRow.gameObject.SetActive(false);
 
@@ -314,7 +320,7 @@ namespace PlanetHarvest.UI
             Logistics = gameObject.AddComponent<LogisticsScreen>();
             Logistics.Initialize(mining, screen);
             SurveyMarker = gameObject.AddComponent<SurveyMarkerView>();
-            SurveyMarker.Initialize(mining, root, compass, CompassHalfWidth);
+            SurveyMarker.Initialize(mining, Layer(root, "Zielmarken"), compass, CompassHalfWidth);
             Settings = gameObject.AddComponent<SettingsPanel>();
             Settings.Initialize(mining, screen, font);
             Shader = gameObject.AddComponent<ShaderPanel>();
@@ -472,12 +478,12 @@ namespace PlanetHarvest.UI
             var fire = mining.Elevator.PlatformAlarm ? FireCheck.Held : cargo.CheckFire();
             var stage = cargo.Contracts.Current;
             int percent = stage != null && stage.RequiredVolume > 0 ? (int)(cargo.StageProgressTotal * 100 / stage.RequiredVolume) : 100;
-            int cabin = unchecked(((((int)cargo.Flying * 2 + (cargo.Returning ? 1 : 0)) * 8 + (int)fire) * 2 + (cargo.ShotFlying ? 1 : 0)) * 128 + percent);
+            int cabin = unchecked(((((int)cargo.Flying * 2 + (cargo.Returning ? 1 : 0)) * 8 + (int)fire) * 4 + (cargo.Igniting ? 2 : cargo.ShotFlying ? 1 : 0)) * 128 + percent);
             if (cabin != cabinSeen || translated)
             {
                 cabinSeen = cabin;
                 bool busy = cargo.Flying != MaterialId.None;
-                string text = cargo.ShotFlying ? Localization.Text("hud.chip.shot")
+                string text = cargo.ShotFlying ? Localization.Text(cargo.Igniting ? "hud.chip.ignition" : "hud.chip.shot")
                     : fire == FireCheck.Ready ? Localization.Text("hud.chip.fireReady")
                     : fire == FireCheck.NoStage ? Localization.Text("hud.chip.cannonIdle")
                     : busy && !cargo.Returning ? Localization.Format("hud.chip.loaderUp", cargo.Flying.Name())
@@ -745,6 +751,7 @@ namespace PlanetHarvest.UI
                 hash = hash * 31 + (mining.AtWorkshop ? 1 : 0) + (mining.AtPad ? 2 : 0) + (mining.NearVehicle != null ? 4 + (int)mining.NearVehicle.Value * 8 : 0) +
                     mining.AtLift * 512 + (mining.AtTerminal ? 2048 : 0) + (mining.AtIntake ? 4096 : 0) + (mining.AimingAtPlant ? 8192 : 0) +
                     (mining.ToolBusy ? 16384 : 0) + (int)mining.Location * 32768;
+                if (mining.AimingAtPlant) hash = hash * 31 + mining.AimedPlant.Id.GetHashCode() * 32 + (int)(mining.PlantProgress * 20);
                 hash = hash * 31 + pack.Revision;
                 hash = hash * 31 + cargo.Revision;
                 hash = hash * 31 + (int)mining.Equipment.Tools.Active;
@@ -752,12 +759,24 @@ namespace PlanetHarvest.UI
                 hash = hash * 31 + mining.Equipment.EntriesRevision;
                 hash = hash * 31 + AimSignature(mining.AtHopper ? -2 - (mining.AimedHopper != null ? mining.AimedHopper.Chain.Revision * 64 + mining.AimedHopper.Port : 0) : -1);
                 hash = hash * 31 + ToolSignature();
+                hash = hash * 31 + SiteSignature();
                 hash = hash * 31 + (int)(pack.Amount / unit);
                 if (mining.Location == Station.CrewLocation.Station && mining.Hub)
                     hash = hash * 31 + Station.SpaceStationHub.ArcadeAt(mining.Hub.ToLocal(mining.transform.position));
                 return hash;
             }
         }
+
+        /// <summary>Excavation site under the crosshair: which one, its whole percent, counted or not, finished or not.</summary>
+        private int SiteSignature()
+        {
+            int site = mining.AimedSite;
+            if (site < 0 || mining.Digs == null) return -1;
+            return site * 1024 + SitePercent(site) + (mining.Digs.IsDone(site) ? 512 : 0);
+        }
+
+        /// <summary>Dug share in whole percent, −1 while the cells of the site are still being counted.</summary>
+        private int SitePercent(int site) => mining.Digs.IsKnown(site) ? Mathf.FloorToInt(mining.Digs.Progress(site) * 100) : -1;
 
         /// <summary>The device under the crosshair, if any (robot, building, chain mast, hopper).</summary>
         private bool AimedDevice(out DeviceTarget target)
@@ -798,6 +817,12 @@ namespace PlanetHarvest.UI
                 Dash = runner && runner.DashLevel > 0,
                 Thrust = runner && runner.ThrustLevel > 0
             };
+            if (mining.AimedSite >= 0 && mining.Digs != null)
+            {
+                context.SiteName = SiteText.Name(mining.Digs, mining.AimedSite);
+                context.SitePercent = SitePercent(mining.AimedSite);
+                context.SiteDone = mining.Digs.IsDone(mining.AimedSite);
+            }
             var entry = equipment.Current;
             switch (entry.Kind)
             {
@@ -887,14 +912,14 @@ namespace PlanetHarvest.UI
         /// seconds, a known one stands in the look line. Both turn pink with what it needs while the tool in hand cannot
         /// cut it.
         /// </summary>
-        private void ShowRock(in GuideContext context, EarthFreight cargo, HarvestInventory pack)
+        private void ShowRock(in GuideContext context, EarthFreight cargo, HarvestInventory pack, bool cardFree = true)
         {
             var material = mining.Target;
             string hardness = Localization.Format("guide.hardness", mining.TargetHardness);
             string needs = !context.TargetLocked ? null : !mining.TargetNeedsKnown ? Localization.Text("hud.toolNeedsNothing")
                 : Localization.Format("hud.toolNeeds", MiningTools.Spec(mining.TargetNeeds).Name, mining.TargetNeedsStage);
             bool owned = pack.AmountOf(material) > 0 || cargo.Delivered(material) > 0;
-            if (firstLook.Card(material, owned, Time.unscaledTime))
+            if (cardFree && firstLook.Card(material, owned, Time.unscaledTime))
             {
                 string layer = Localization.Text("stratum." + (int)mining.TargetStratum);
                 aim.Show(context.TargetName, hardness, needs == null ? layer : layer + "  ·  " + needs,
@@ -902,8 +927,21 @@ namespace PlanetHarvest.UI
                 look.Hide();
                 return;
             }
-            aim.Hide();
+            if (cardFree) aim.Hide();
             look.Show(material, context.TargetName, hardness, needs);
+        }
+
+        /// <summary>"Dig: Lighthouse 43 %" beside the crosshair; the material keeps its look line below.</summary>
+        private void ShowSite(in GuideContext context)
+        {
+            if (context.SiteDone)
+            {
+                aim.Show(context.SiteName, null, Localization.Text("site.done"), UiKit.Mint, false, -1, null, null, true);
+                return;
+            }
+            bool counted = context.SitePercent >= 0;
+            aim.Show(Localization.Format("site.dig", context.SiteName), counted ? Localization.Format("site.percent", context.SitePercent) : null,
+                Localization.Text(counted ? "site.digHint" : "site.counting"), UiKit.Muted, false, counted ? context.SitePercent / 100f : -1, null, null, true);
         }
 
         /// <summary>
@@ -914,6 +952,13 @@ namespace PlanetHarvest.UI
         {
             const long unit = HarvestInventory.CubicMetre;
             bool rock = context.AimsRock && context.OnPlanet;
+            if (ActionGuide.ShowsSite(context))
+            {
+                if (rock) ShowRock(context, cargo, pack, false);
+                else look.Hide();
+                ShowSite(context);
+                return;
+            }
             if (rock && context.Spot == GuideSpot.None && !context.AimsPlant && !context.AimsHeart)
             {
                 ShowRock(context, cargo, pack);
@@ -1003,7 +1048,11 @@ namespace PlanetHarvest.UI
             }
             if (context.AimsPlant)
             {
-                aim.Show(Localization.Text("guide.spot.plant"), null, Localization.Text("guide.spot.plantInfo"), UiKit.Mint, false, -1, null, null, !context.PackFull);
+                bool room = mining.Inventory.FreeFor(MaterialId.Biomass) > 0;
+                int species = mining.AimedPlant.Species;
+                aim.Show(Localization.Text(species >= 0 && species < PlantKeys.Length ? PlantKeys[species] : "guide.spot.plant"), null, room
+                        ? Localization.Format("guide.spot.plantYield", mining.AimedPlant.Yield) : Localization.Text("guide.spot.plantLost"),
+                    room ? (Color32)UiKit.Mint : (Color32)UiKit.Selection, false, mining.PlantProgress, null, null, true);
                 return;
             }
             if (rock && context.AimsHeart)
@@ -1095,9 +1144,27 @@ namespace PlanetHarvest.UI
             }
         }
 
+        /// <summary>
+        /// Full-size layer of the HUD with a canvas of its own, for parts that move or fill frame by frame: a change
+        /// there batches only this layer again. It draws at its place among its siblings (no sorting of its own) and has no
+        /// raycaster, nothing on it can be clicked. The canvas comes after the parent, so it is a nested one from the start.
+        /// </summary>
+        private static RectTransform Layer(RectTransform root, string name)
+        {
+            var layer = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            layer.SetParent(root, false);
+            layer.gameObject.AddComponent<Canvas>();
+            layer.anchorMin = Vector2.zero;
+            layer.anchorMax = Vector2.one;
+            layer.offsetMin = layer.offsetMax = Vector2.zero;
+            return layer;
+        }
+
         private void BuildCompass(RectTransform root)
         {
             compass = HudKit.Rect(root, "Kompass", new Vector2(.5f, 1), new Vector2(0, -12), new Vector2(CompassHalfWidth * 2, 24));
+            // The marks move with every turn of the view: only this strip is batched again, not the whole canvas.
+            compass.gameObject.AddComponent<Canvas>();
             // The line runs below the letters, never through them; the notch in the middle is the view direction.
             var line = UiKit.Box(compass, 0, 23, CompassHalfWidth * 2, 2, new Color32(244, 240, 226, 130));
             line.name = "Linie";

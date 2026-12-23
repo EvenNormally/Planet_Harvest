@@ -193,5 +193,45 @@ namespace PlanetHarvest.Tests
             }
             Assert.Greater(checkedRigs, 0);
         }
+
+        /// <summary>The contract of Tools/Blender/werkzeuge/KIT_READY.md, checked on what Unity really imported.</summary>
+        [TestCase(GameModel.AlienResonanceFork)]
+        [TestCase(GameModel.AlienPlasmaLash)]
+        [TestCase(GameModel.AlienGravityGrapple)]
+        [TestCase(GameModel.AlienPhaseSplitter)]
+        [TestCase(GameModel.AlienNaniteHive)]
+        [TestCase(GameModel.AlienSingularityLauncher)]
+        public void AlienToolHasThreeLevelsFewSlotsAndAllRigParts(GameModel model)
+        {
+            var library = AssetDatabase.LoadAssetAtPath<ModelLibrary>("Assets/_Game/ScriptableObjects/ModelLibrary.asset");
+            var prefab = library.Prefab(model);
+            Assert.NotNull(prefab, model.ToString());
+            var group = prefab.GetComponent<LODGroup>();
+            Assert.NotNull(group, "LODGroup");
+            var lods = group.GetLODs();
+            Assert.AreEqual(3, lods.Length);
+            int[] budget = { 25000, 8000, 2000 };
+            var slots = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < lods.Length; i++)
+            {
+                long triangles = 0;
+                foreach (var renderer in lods[i].renderers)
+                {
+                    var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                    for (int s = 0; s < mesh.subMeshCount; s++) triangles += (long)mesh.GetIndexCount(s) / 3;
+                    foreach (var material in renderer.sharedMaterials) if (material) slots.Add(material.name);
+                }
+                Assert.That(triangles, Is.GreaterThan(0).And.LessThanOrEqualTo(budget[i]), $"triangles of LOD{i}");
+            }
+            Assert.LessOrEqual(slots.Count, 4, "material slots: " + string.Join(", ", slots));
+            var spec = ToolRigs.For(model);
+            Assert.NotNull(spec, "rig");
+            foreach (var channel in spec.Channels)
+            {
+                var part = ModelLibrary.Find(prefab.transform, channel.Part);
+                Assert.NotNull(part, channel.Part);
+                Assert.That((part.localScale - Vector3.one).magnitude, Is.LessThan(1e-3f), $"{channel.Part} rests at scale 1");
+            }
+        }
     }
 }

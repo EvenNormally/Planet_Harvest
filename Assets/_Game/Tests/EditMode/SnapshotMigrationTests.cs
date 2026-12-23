@@ -147,7 +147,7 @@ namespace PlanetHarvest.Tests
             foreach (var material in Act1Materials) before[(int)material] = state.Booked(material);
             state = JsonUtility.FromJson<ExpeditionSnapshot>(JsonUtility.ToJson(state));
             state.Upgrade(program);
-            Assert.AreEqual(31, state.version);
+            Assert.AreEqual(ExpeditionSnapshot.CurrentVersion, state.version, "every step up to the current version");
             foreach (var material in Act1Materials) Assert.AreEqual(before[(int)material], state.Booked(material), $"{material}: no cm³ lost or doubled");
             Assert.IsNull(EarthFreight.Check(program, state.freight));
             return state;

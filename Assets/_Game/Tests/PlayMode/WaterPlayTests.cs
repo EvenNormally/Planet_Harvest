@@ -1,11 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using NUnit.Framework;
 using PlanetHarvest.Buildings;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
+using PlanetHarvest.Planets.Flora;
 using PlanetHarvest.Progression;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -47,9 +48,14 @@ namespace PlanetHarvest.Tests
             long water = miner.Inventory.AmountOf(MaterialId.Water);
             Assert.GreaterOrEqual(water, pumped, miner.BuildMessage);
 
-            var plant = miner.Landscape.PlantKeys.First(key => miner.HarvestPlant(miner.Inventory, key));
-            Assert.AreEqual(Unit, miner.Inventory.AmountOf(MaterialId.Biomass));
-            Assert.IsFalse(miner.HarvestPlant(miner.Inventory, plant), "A plant can only be harvested once.");
+            var grown = new List<PlantInfo>();
+            for (int sector = 0; grown.Count == 0 && sector < miner.Flora.Map.SectorCount; sector++) FloraField.Plants(miner.Flora.Map, sector, grown);
+            var plant = grown[0];
+            Vector3 eye = miner.transform.position;
+            long biomass = PlantCutting.Volume(plant.Yield);
+            Assert.IsTrue(miner.HarvestPlant(miner.Inventory, plant, eye));
+            Assert.AreEqual(biomass, miner.Inventory.AmountOf(MaterialId.Biomass));
+            Assert.IsFalse(miner.HarvestPlant(miner.Inventory, plant, eye), "A plant can only be harvested once.");
 
             string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid() + ".gz");
             try
@@ -65,7 +71,7 @@ namespace PlanetHarvest.Tests
                 freight.Load(miner.Inventory, MaterialId.Biomass);
                 Assert.AreEqual(0, freight.StageCapacity(MaterialId.Water), "The second stage has no container for water.");
                 Assert.AreEqual(delivered + water, freight.Delivered(MaterialId.Water), "So water is sold on the spot.");
-                Assert.AreEqual(1, freight.Delivered(MaterialId.Biomass) / Unit, "And biomass too.");
+                Assert.AreEqual(biomass, freight.Delivered(MaterialId.Biomass), "And biomass too.");
                 miner.Crew.Load(path);
                 Assert.AreEqual("Expedition geladen", miner.Crew.Status);
                 Assert.AreEqual(pack, miner.Inventory.Amount);
@@ -76,8 +82,9 @@ namespace PlanetHarvest.Tests
                 Assert.IsTrue(loaded.SwitchedOff);
                 yield return null;
                 Assert.AreEqual(PumpStatus.Paused, registry.PumpStatusOf(id));
-                CollectionAssert.Contains(miner.Landscape.Harvested.ToArray(), plant);
-                Assert.IsFalse(miner.HarvestPlant(miner.Inventory, plant));
+                Assert.IsTrue(miner.Flora.State.IsRemoved(plant.Id), "the plant stays felled");
+                Assert.AreEqual(biomass, miner.PlantBiomass);
+                Assert.IsFalse(miner.HarvestPlant(miner.Inventory, plant, eye));
             }
             finally
             {

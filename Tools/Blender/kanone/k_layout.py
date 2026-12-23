@@ -1,8 +1,9 @@
 """Planet Harvest · Orbital cannon: measures and plot layout (Unity space, metres).
 
 Deck, ramps, legs, plots, ports and the teleporter keep the values of the space elevator (se5_layout.py of the
-removed elevator kit): the game reads them from the model and places everything around them. New are the barrel, the rail at
-270 deg, the carriage with the loading arm, the loading bay, the fire console and the buyer hatch.
+removed elevator kit): the game reads them from the model and places everything around them. The deck ring holds twelve
+container plots, one per material, and the intake hopper. A ring rail runs around the collar of the breech above the heads
+of the players; the carriage with the loading arm circles on it and changes at 270 deg onto the vertical rail.
 """
 import math
 
@@ -17,12 +18,10 @@ UNDER = 0.4                # lowest point of the platform slab (SlabBottom)
 PR = 17.5                  # platform radius (ph_platform_radius)
 RAIL_R = PR - 0.28
 TOWER_FOOT = 6.25          # ph_tower_foot
-SLOT_W, SLOT_D = 2.0, 1.875
-SLOT_GAP = 1.5
 RING_C = 13.6              # ph_ring_radius
-RING_IN, RING_OUT = RING_C - SLOT_D / 2, RING_C + SLOT_D / 2
+# container plots, 21 deg apart (the hopper stands on 90, the ramps on 0 and 180, the rail switch on 270)
+SLOT_ANGLES = (27.0, 48.0, 69.0, 111.0, 132.0, 153.0, 207.0, 228.0, 249.0, 291.0, 312.0, 333.0)
 RAMP_HALF = 3.2
-RAMP_CLEAR = 1.5
 RAMPS = (0.0, 180.0)
 PORT_R = PR + 1.05
 PORT_Y = DECK + 2.2
@@ -61,27 +60,48 @@ MUZZLE_R = 6.14            # outer radius of the muzzle ring
 LADDER_A = 312.0
 PIPES_A = 226.0
 BUYER_A = 110.0
-BRACE_ANGLES = (45.0, 135.0)
 RECOIL_ANGLES = (37.0, 150.0, 210.0, 323.0)
 
-# ------------------------------------------------------------------ rail, carriage, arm (all in the plane at 270 deg)
+# ------------------------------------------------------------------ rail, carriage, arm (rest: in the plane at 270 deg)
 RAIL_A = 270.0
-RAIL_FACE = 6.4            # running face of the rail heads
+RAIL_FACE = 6.4            # running face of the rail heads and of the guide ring
 RAIL_HALF = 0.78           # the two rails stand at +-RAIL_HALF tangentially
-TRAVEL = 77.0              # ph_travel_max: shoulder 1 m above the muzzle edge
-TURRET_R, TURRET_Y = 8.2, 7.2
-SHOULDER = (8.2, 8.0)                          # (radius, y)
-ELBOW = (SHOULDER[0] + 1.4, SHOULDER[1] + 5.32)
-WRIST = (SHOULDER[0] + 5.6, SHOULDER[1] + 1.77)
-TIP = (WRIST[0], WRIST[1] - 1.3)
+# ring rail: box girder around the collar, crane rail on top, gear rim outside, guide ring on posts above
+GIRDER_IN, GIRDER_OUT = 6.28, 7.34
+GIRDER_Y0, GIRDER_Y1 = 9.05, 9.95              # underside 6 m above the walking plates
+CRANE_R, CRANE_Y = 6.95, 10.15                 # centre and top of the crane rail the carriage stands on
+GEAR_R = 7.62                                  # tips of the gear rim
+GUIDE_Y0, GUIDE_Y1 = 11.88, 12.52              # guide ring, outer face at RAIL_FACE
+GUIDE_GAP = 11.0                               # half opening (deg) of the guide ring at the switch
+# carriage at the bottom of its travel = on the ring
+ROLLER_Y = (10.52, 11.02, 11.97, 12.43)        # roller pairs on the vertical rails
+TURRET_R, TURRET_Y = 8.2, 12.75
+SHOULDER = (8.2, 13.7)                         # (radius, y)
+TRAVEL = 71.1              # ph_travel_max: shoulder 0.8 m above the muzzle edge, top rollers still on the rail
+UPPER_L, FORE_L, HEAD_L = 6.0, 6.0, 1.3
+WRIST = (11.8, 11.2)                           # rest pose: the claws hang above the largest container
+TIP = (WRIST[0], WRIST[1] - HEAD_L)
 
-# ------------------------------------------------------------------ loading bay, capsule, console, buyer
-BAY_R = 5.5                # circle around the turret axis
-BAY_ANGLES = (-54.0, -18.0, 18.0, 54.0)        # yaw of the turret from the rest direction (+ = towards the main ramp)
-BAY_Y = WALK + 0.35
+
+def elbow_of(wrist, shoulder=SHOULDER, up=1):
+    """Elbow (radius, y) of the arm for a wrist in the arm's plane; the elbow points up."""
+    dx, dy = wrist[0] - shoulder[0], wrist[1] - shoulder[1]
+    d = math.hypot(dx, dy)
+    a = (UPPER_L ** 2 - FORE_L ** 2 + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, UPPER_L ** 2 - a * a))
+    return (shoulder[0] + dx * a / d - up * dy * h / d, shoulder[1] + dy * a / d + up * dx * h / d)
+
+
+ELBOW = elbow_of(WRIST)
+
+# ------------------------------------------------------------------ containers, cradles, console, buyer
+BAY_Y = WALK + 0.35                            # top of the cradle = foot of a container
 CAP_H, CAP_R, NECK_R = 3.0, 0.85, 0.35
-CAP_FLOOR, CAP_FILL_H = 0.5, 1.72              # inner floor above the foot, inner height
-CONSOLE_A, CONSOLE_R = 330.0, 10.0
+CAP_SCALE = 1.75                               # largest size in the game (StageCapsule.LargestScale)
+# templates in the order of the freight programme (ElevatorContracts_Akt1), so template k stands on cradle k
+KINDS = ("PressTub", "Barrel", "MagneticBin", "OreHopper", "PrismBox", "GlassSphere", "OrganicTank", "GlowPrism", "GoldVault", "HeavyDuty", "StasisRing",
+         "CoreField")
+CONSOLE_A, CONSOLE_R = 330.0, 9.0
 BUYER_Y = DECK + 2.5
 BUYER_R = 6.75             # outer face of the hatch
 
@@ -89,18 +109,6 @@ BUYER_R = 6.75             # outer face of the hatch
 def plane(r, y):
     """Point in the radial plane of the rail."""
     return polar(r, RAIL_A, y)
-
-
-def bay_point(yaw, y=BAY_Y, r=BAY_R):
-    return polar(TURRET_R, RAIL_A, y) + polar(r, RAIL_A + yaw)
-
-
-def in_bay(p, margin=1.55):
-    """True if a deck point lies where a cradle or the bay floor stands."""
-    c = polar(TURRET_R, RAIL_A)
-    q = Vector((p.x - c.x, 0, p.z - c.z))
-    yaw = math.degrees(math.atan2(q.dot(polar(1, RAIL_A + 90)), q.dot(polar(1, RAIL_A))))
-    return abs(yaw) < 48 and q.length < BAY_R + margin
 
 
 # ------------------------------------------------------------------ teleporter balcony at the intake side (unchanged)
@@ -136,26 +144,21 @@ def tp_half_angle(r):
     return math.degrees(math.atan2(TP_NECK_HALF, r))
 
 
-# ------------------------------------------------------------------ plots (identical to the elevator)
-def slot_angles():
-    pitch = 2 * math.degrees(math.asin((SLOT_W + SLOT_GAP) / 2 / RING_IN))
-    half = math.degrees(math.asin(SLOT_W / 2 / RING_IN))
-    opening = math.degrees(math.atan((RAMP_HALF + RAMP_CLEAR + SLOT_W / 2) / RING_IN))
-    arc0, arc1 = opening, 180 - opening
-    count = int((arc1 - arc0) / pitch + 1e-6) + 1
-    span = (count - 1) * pitch
-    first = 90 - span / 2
-    right = [first + k * pitch for k in range(count)]
-    left = [-a for a in right]
-    return right, left, pitch, half, opening
-
-
+# ------------------------------------------------------------------ plots
 def all_slots():
-    right, left, *_ = slot_angles()
-    angles = sorted(right + left, key=lambda a: (abs(((a - 0) + 180) % 360 - 180), a))
-    intake = min(right, key=lambda a: abs(a - INTAKE_SLOT_ANGLE))
-    slots = [a for a in angles if a != intake]
-    return slots, intake
+    """(container plots in reservation order, angle of the hopper): next to the main ramp first, sides alternating."""
+    slots = sorted(SLOT_ANGLES, key=lambda a: (adiff(a, 0.0), -a))
+    return slots, INTAKE_SLOT_ANGLE
+
+
+def bay_point(k, y=BAY_Y):
+    """Centre of cradle k (0-based, order of all_slots)."""
+    return polar(RING_C, all_slots()[0][k], y)
+
+
+def signed(a):
+    """Angle in -180 .. 180, the form the game keeps for plots and ports."""
+    return (a + 180.0) % 360.0 - 180.0
 
 
 def adiff(a, b):

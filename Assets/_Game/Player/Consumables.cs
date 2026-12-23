@@ -90,6 +90,17 @@ namespace PlanetHarvest.Player
             Revision++;
         }
 
+        /// <summary>A gift (a city dug free): adds up to <paramref name="amount"/> items, never beyond the stack limit. Returns how many fitted.</summary>
+        public int Give(ConsumableKind kind, int amount)
+        {
+            if ((uint)kind >= KindCount || amount <= 0) return 0;
+            int given = Math.Min(amount, MaxStack - stock[(int)kind]);
+            if (given <= 0) return 0;
+            stock[(int)kind] += given;
+            Revision++;
+            return given;
+        }
+
         /// <summary>Buys the next bundle at the bank if the shared wallet covers it.</summary>
         public bool TryBuy(ConsumableKind kind, EarthFreight wallet, bool atShop)
         {

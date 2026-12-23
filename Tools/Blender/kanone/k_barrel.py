@@ -1,4 +1,4 @@
-"""Planet Harvest · Orbital cannon: breech, barrel segments, muzzle, recoil cylinders, braces and buyer hatch
+"""Planet Harvest · Orbital cannon: breech, barrel segments, muzzle, recoil cylinders and buyer hatch
 (Unity space, see k_kit). Heavy riveted industry: staggered plate courses with butt straps, red bolt bands, patches,
 ribs, a caged ladder, pipe runs, maintenance galleries, pressure vessels and steam valves."""
 import math
@@ -358,7 +358,7 @@ def segment_geo(p, i, y0):
     p.skin([(4.6, top - 0.32), (5.08, top - 0.32), (5.14, top - 0.26), (5.14, top)], "gun", wear=0.5)
     fl = [a for a in range(6, 360, 15 if i < 2 else 18) if not near(a, Lo.RAIL_A, 13)]
     # nobody stands next to the upper segments: cheaper and sparser rivet heads up there
-    rn, hex_n = (5, 6) if i < 2 else (4, 5)
+    rn, hex_n = (5, 6) if i < 1 else (4, 4)
     rows, seam = (4, 32) if i < 4 else (3, 24)
     p.rivets([(polar(4.98, a, y0 + 0.32), UP) for a in fl] + [(polar(4.98, a, top - 0.32), -UP) for a in fl], 0.085, 0.09, "steel", hex_n)
     for a in range(12, 361, 24):
@@ -557,70 +557,6 @@ def build_crown(m):
     return p
 
 
-# ------------------------------------------------------------------ braces (static: breech deck to segment 2)
-def brace_legs(a):
-    """[(foot, head)] of the two legs of one A-frame."""
-    side = polar(1, a + 90)
-    return [(polar(10.5, a, W + 0.75) + side * (1.55 * s), polar(5.75, a, HEAD_Y - 0.35) + side * (0.42 * s)) for s in (-1, 1)]
-
-
-HEAD_Y = Lo.BASE_TOP + Lo.SEG_H + BAND_Y[1]
-
-
-def build_braces(m):
-    p = m.part("SE_Braces", "TOWER", (0, D, 0), {"ph_role": "two A-frame braces from the deck to segment 2 (always built)"})
-    for a in Lo.BRACE_ANGLES:
-        out, side = polar(1, a), polar(1, a + 90)
-        legs = brace_legs(a)
-        for s, (f, h) in zip((-1, 1), legs):
-            ax = (h - f).normalized()
-            L = (h - f).length
-
-            def at(t):
-                return f + ax * (L * t)
-            # foot: bolted plate, clevis, pin
-            c = Vector((f.x, 0, f.z))
-            G = Matrix.Translation(c) @ Matrix.Rotation(math.radians(a), 4, 'Y')
-            p.prism(chamfer_rect(1.7, 1.7, 0.3), W, W + 0.16, "graphite", m=G @ SWAP, bev=0.02, wear=0.6)
-            p.rivets([(G @ Vector((sx * 0.64, W + 0.16, sz * 0.64)), UP) for sx in (-1, 1) for sz in (-1, 1)], 0.11, 0.1, "steel", 6)
-            for e in (-1, 1):
-                p.prism([(-0.5, 0.1), (0.5, 0.1), (0.3, 1.0), (-0.3, 1.0)], e * 0.5 - 0.09, e * 0.5 + 0.09, "red",
-                        m=G @ trs((0, W, 0), (0, 90, 0)), bev=0.03, wear=0.6)
-            p.cyl(tuple(f), 0.17, 1.3, "steel", n=10, rot=(0, a, 90))
-            # leg: lower sleeve, screw collar with hand wheel, upper rod, bands
-            p.rod(at(-0.012), at(0.52), 0.42, "blue", n=14, wear=0.35)
-            p.rod(at(0.5), at(0.975), 0.29, "steel_dark", n=12, wear=0.5)
-            for t0, t1, r, col in ((0.015, 0.05, 0.5, "red"), (0.17, 0.19, 0.47, "gun"), (0.34, 0.36, 0.47, "gun"), (0.49, 0.535, 0.54, "red"),
-                                   (0.93, 0.985, 0.4, "red")):
-                p.rod(at(t0), at(t1), r, col, n=14, wear=0.5, d=0 if col == "red" else 1)
-            # screw thread and the wheel that sets the elevation
-            for k in range(8):
-                p.rod(at(0.56 + 0.022 * k), at(0.568 + 0.022 * k), 0.33, "steel", n=10, d=2)
-            wn = (out - ax * out.dot(ax)).normalized()
-            p.rod(at(0.512), at(0.512) + wn * 0.75, 0.09, "steel", n=8, d=1)
-            handwheel(p, at(0.512) + wn * 0.82, wn, 0.42)
-        # cross ties between the legs, a tie to the lower band
-        for t, r in ((0.27, 0.13), (0.44, 0.12), (0.72, 0.1)):
-            q0, q1 = legs[0][0].lerp(legs[0][1], t), legs[1][0].lerp(legs[1][1], t)
-            p.rod(q0, q1, r, "gun", n=8, wear=0.4)
-        q = [legs[k][0].lerp(legs[k][1], t) for k, t in ((0, 0.27), (1, 0.44), (1, 0.27), (0, 0.44))]
-        p.rod(q[0], q[1], 0.07, "red_dark", n=6, d=1)
-        p.rod(q[2], q[3], 0.07, "red_dark", n=6, d=1)
-        yt = Lo.BASE_TOP + BAND_Y[0]
-        t = (yt - legs[0][0].y) / (legs[0][1].y - legs[0][0].y)
-        mid = legs[0][0].lerp(legs[0][1], t).lerp(legs[1][0].lerp(legs[1][1], t), 0.5)
-        p.rod(legs[0][0].lerp(legs[0][1], t), legs[1][0].lerp(legs[1][1], t), 0.13, "gun", n=8)
-        p.beam(polar(5.15, a, yt), mid, 0.3, 0.3, "red", wear=0.5)
-        p.box(polar(5.24, a, yt), (1.0, 0.62, 0.22), "graphite", rot=(0, a, 0), bev=0.03)
-        # head: saddle on the red band
-        p.box(polar(5.3, a, HEAD_Y), (1.9, 0.86, 0.3), "graphite", rot=(0, a, 0), bev=0.04, wear=0.5)
-        p.rivets([(polar(5.45, a, HEAD_Y + dy) + side * dx, out) for dx in (-0.82, 0.82) for dy in (-0.28, 0.28)], 0.1, 0.09, "steel", 6)
-        for e in (-0.72, 0.0, 0.72):
-            p.box(polar(5.62, a, HEAD_Y - 0.3) + side * e, (0.14, 0.8, 0.7), "red", rot=(0, a, 0), bev=0.03, wear=0.5)
-        p.cyl(tuple(polar(5.75, a, HEAD_Y - 0.42)), 0.13, 1.75, "steel", n=10, rot=(0, a, 90))
-    return p
-
-
 # ------------------------------------------------------------------ buyer hatch
 def build_buyer(m):
     a = Lo.BUYER_A
@@ -645,13 +581,13 @@ def build_buyer(m):
     p.lathe([(0, -0.06), (0.84, -0.06), (0.84, 0.04), (0.7, 0.1), (0, 0.14)], "red_dark", m=L, n=20, wear=0.6)
     p.lathe([(0.3, 0.12), (0.38, 0.12), (0.38, 0.2), (0.3, 0.2)], "steel", m=L, n=14, closed=True, d=1)
     p.cyl(tuple(F @ Vector((6.46, 0, -1.12))), 0.08, 0.8, "steel", n=8, d=1)
-    # ascending pipe
+    # ascending pipe; it dives into the collar and leaves the way of the ring rail and the carriage free
     pr = 0.27
-    pts = [F @ Vector((6.0, 0.8, 0)), F @ Vector((6.42, 1.35, 0)), polar(6.45, a, 8.4), polar(6.45, a, 9.9), polar(6.1, a, 10.5), polar(5.72, a, 11.1),
+    pts = [F @ Vector((6.0, 0.8, 0)), F @ Vector((6.42, 1.35, 0)), polar(6.42, a, 7.7), polar(5.72, a, 8.7), polar(5.72, a, 11.1),
            polar(5.72, a, 23.6), polar(5.5, a, 24.2), polar(4.7, a, 24.6)]
     p.sweep(pts, circle(pr, K.seg(12)), "gun_light", up=polar(1, a + 90), wear=0.35)
-    for y in (7.4, 8.4, 9.6):
-        p.lathe([(pr - 0.02, y), (pr + 0.09, y), (pr + 0.09, y + 0.14), (pr - 0.02, y + 0.14)], "red", pos=tuple(polar(6.45, a)), n=12, closed=True, d=1, wear=0.5)
+    for y in (7.2,):
+        p.lathe([(pr - 0.02, y), (pr + 0.09, y), (pr + 0.09, y + 0.14), (pr - 0.02, y + 0.14)], "red", pos=tuple(polar(6.42, a)), n=12, closed=True, d=1, wear=0.5)
     for y in (11.6, 14.0, 16.4, 19.2, 21.8):
         p.lathe([(pr - 0.02, y), (pr + 0.09, y), (pr + 0.09, y + 0.16), (pr - 0.02, y + 0.16)], "red", pos=tuple(polar(5.72, a)), n=12, closed=True, d=1, wear=0.5)
         p.beam(polar(4.75, a, y + 0.08), polar(5.5, a, y + 0.08), 0.3, 0.12, "graphite", bev=0, d=1)
@@ -668,5 +604,4 @@ def build(m):
     build_recoil(m)
     build_tower(m)
     build_crown(m)
-    build_braces(m)
     build_buyer(m)
