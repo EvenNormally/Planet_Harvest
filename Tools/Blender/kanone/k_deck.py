@@ -141,55 +141,39 @@ def build_platform(m):
 
 
 def build_slot_markings(m):
-    """Intake plots SE_Slot_XX (ph_slot = reservation order, ph_slot_angle): a framed floor grate over a dark pit with a
-    round inlet, from where a flush channel runs to the ring main around the breech. The plots under the loading bay keep
-    only their marker (an empty part). Pivots on the deck like before."""
+    """Container plots SE_Slot_XX (ph_slot = reservation order, ph_slot_angle): a framed floor field around the cradle
+    SE_Bay_XX with the feed line from the beam port outside and the flush channel to the ring main inside. The intake
+    plot keeps its dark frame under the hopper. Pivots on the deck."""
     slots, intake = Lo.all_slots()
     for i, a in enumerate(slots + [intake]):
         name = "SE_Slot_%02d" % (i + 1) if i < len(slots) else "SE_Slot_Intake"
-        props = {"ph_slot": i + 1, "ph_slot_angle": round(a, 3),
-                 "ph_role": "material intake on the deck: pivot = plot centre, local +z points away from the barrel"}
+        props = {"ph_slot": i + 1, "ph_slot_angle": round(Lo.signed(a), 3),
+                 "ph_role": "container plot on the deck: pivot = plot centre, local +z points away from the barrel"}
         if i >= len(slots):
             props = {"ph_slot": 0, "ph_slot_angle": round(a, 3), "ph_role": "intake hopper plot"}
         centre = polar(Lo.RING_C, a, D)
-        if Lo.in_bay(centre):
-            m.empty(name, "DETAIL", centre, props)
-            continue
         s = m.part(name, "DETAIL", tuple(centre), props)
         F = Matrix.Translation(Vector((centre.x, W, centre.z))) @ Matrix.Rotation(math.radians(a), 4, 'Y')
-        hw, hd = 1.08, 1.0
-        s.box((0, 0.004, 0), (2 * hw, 0.012, 2 * hd), "soot", m=F, bev=0)
+        hw, hd = (1.08, 1.0) if i >= len(slots) else (1.72, 1.72)
+        if i >= len(slots):
+            s.box((0, 0.004, 0), (2 * hw, 0.012, 2 * hd), "soot", m=F, bev=0)
+        # frame around the plot: chamfered corners, bolts
+        c = 0.0 if i >= len(slots) else 0.62
         for e in (-1, 1):
-            s.box((e * hw, 0.02, 0), (0.16, 0.05, 2 * hd + 0.16), "gun", m=F, bev=0.012, wear=0.8)
-            s.box((0, 0.02, e * hd), (2 * hw - 0.16, 0.05, 0.16), "gun", m=F, bev=0.012, wear=0.8)
+            s.box((e * hw, 0.02, 0), (0.16, 0.05, 2 * (hd - c) + 0.16), "gun", m=F, bev=0.012, wear=0.8)
+            s.box((0, 0.02, e * hd), (2 * (hw - c) - (0.16 if c == 0 else 0), 0.05, 0.16), "gun", m=F, bev=0.012, wear=0.8)
             for f in (-1, 1):
-                s.bolt(F @ Vector((e * hw, 0.045, f * hd)), (0, 1, 0), r=0.045, h=0.02, d=2)
+                if c:
+                    s.box((e * (hw - c / 2), 0.021, f * (hd - c / 2)), (c * 1.414, 0.05, 0.16), "hazard", rot=(0, e * f * 45, 0), m=F, bev=0, wear=0.6)
+                s.bolt(F @ Vector((e * hw, 0.045, f * (hd - c))), (0, 1, 0), r=0.045, h=0.02, d=2)
         if i >= len(slots):
             continue
-        # grate bars, stopped at the inlet collar
-        for k in range(9):
-            x = -0.88 + 0.22 * k
-            gap = math.sqrt(max(0.0, 0.52 ** 2 - x * x))
-            if gap == 0:
-                s.box((x, 0.02, 0), (0.06, 0.03, 2 * hd - 0.16), "steel_dark", m=F, bev=0, d=0, wear=0.8)
-                continue
-            for e in (-1, 1):
-                z0, z1 = gap, hd - 0.08
-                s.box((x, 0.02, e * (z0 + z1) / 2), (0.06, 0.03, z1 - z0), "steel_dark", m=F, bev=0, d=0, wear=0.8)
-        for z in (-0.72, 0.72):
-            s.box((0, 0.012, z), (2 * hw - 0.16, 0.02, 0.05), "graphite", m=F, bev=0, d=1)
-        c0 = F @ Vector((0, 0, 0))
-        s.lathe([(0.4, 0.0), (0.54, 0.0), (0.54, 0.05), (0.5, 0.065), (0.4, 0.05)], "red", pos=tuple(c0), n=20, closed=True, wear=0.7)
-        s.lathe([(0, 0.012), (0.4, 0.012), (0.4, 0.016), (0, 0.016)], "soot", pos=tuple(c0), n=20, closed=True, d=1)
-        for k in range(3):
-            s.box((0, 0.03, 0), (0.8, 0.02, 0.07), "steel", m=F @ Matrix.Rotation(math.radians(60 * k), 4, 'Y') @ Matrix.Translation((0, 0.004 * k, 0)),
-                  bev=0, d=1, wear=0.8)
-        # hazard dashes on the outer edge, one small lamp, flush channel to the ring main
-        for k in range(6):
-            s.box((-0.9 + 0.36 * k, 0.006, hd + 0.2), (0.36, 0.01, 0.12), "hazard" if k % 2 == 0 else "graphite_dark", m=F, bev=0, d=1,
-                  wear=0.7)
-        s.box((0, 0.047, hd), (0.5, 0.012, 0.06), "cyan", m=F, bev=0, d=1)
-        s.box((0, -0.002, -hd - 0.13), (0.4, 0.022, 0.22), "gun", m=F, bev=0, wear=0.8)
+        # feed line from the port over the rim to the cradle, valve block, flush channel to the ring main
+        s.box((0, 0.05, 2.52), (0.5, 0.12, 1.5), "gun", m=F, bev=0, wear=0.8)
+        for k in range(4):
+            s.box((0, 0.118, 2.0 + 0.36 * k), (0.56, 0.03, 0.08), "red_dark", m=F, bev=0, d=1, wear=0.7)
+        s.box((0, 0.16, 3.36), (0.78, 0.34, 0.4), "graphite", m=F, bev=0.03, wear=0.6)
+        s.box((0, 0.2, 3.155), (0.5, 0.1, 0.02), "cyan", m=F, bev=0, d=1)
 
 
 def build_railing(m):
@@ -236,7 +220,7 @@ def build_ports(m):
         outline = [(17.4, 1.7), (Lo.PORT_R + 0.2, 2.45), (Lo.PORT_R + 0.2, 2.95), (17.4, 2.95)]
         hole = [(17.62, 2.06), (Lo.PORT_R - 0.12, 2.5), (Lo.PORT_R - 0.12, 2.75), (17.62, 2.75)]
         base.frame_prism(outline, hole, -0.16, 0.16, "red", m=F, bev=0.02, wear=0.4)
-        base.box((17.42, 2.3, 0), (0.1, 1.1, 0.7), "graphite", m=F, bev=0.02, d=1)
+        base.box((17.44, 2.3, 0), (0.1, 1.1, 0.7), "graphite", m=F, bev=0.02, d=1)
         for dz in (-0.22, 0.22):
             for y in (1.95, 2.65):
                 base.bolt(F @ Vector((17.48, y, dz)), polar(1, a), d=2)
@@ -329,10 +313,10 @@ def build_water_port(m):
     path = [polar(r, a, low), polar(7.0, a, low)] + K.arc_points(7.0, a, Lo.WATER_RISER_ANGLE, low, 10)[1:]
     pipe.sweep(path, circle(0.16, 10), "steel", up=(0, 1, 0), wear=0.2)
     ra = Lo.WATER_RISER_ANGLE
-    rise = [polar(7.0, ra, low), polar(6.62, ra, low + 0.4), polar(6.62, ra, Lo.BASE_TOP - 0.4), polar(5.78, ra, Lo.BASE_TOP + 0.5),
+    rise = [polar(7.0, ra, low), polar(6.62, ra, low + 0.4), polar(6.62, ra, 7.5), polar(5.78, ra, 8.5),
             polar(5.78, ra, Lo.BASE_TOP + 2 * Lo.SEG_H - 0.6)]
     pipe.sweep(rise, circle(0.16, 10), "steel", up=(1, 0, 0), wear=0.2)
-    for y in [Lo.DECK + 0.9 + 1.6 * k for k in range(4)] + [Lo.BASE_TOP + 1.5 + 2.4 * k for k in range(6)]:
+    for y in [Lo.DECK + 0.9 + 1.6 * k for k in range(3)] + [Lo.BASE_TOP + 1.5 + 2.4 * k for k in range(6)]:
         rr = 6.62 if y < Lo.BASE_TOP else 5.78
         pipe.cyl(tuple(polar(rr, ra, y)), 0.2, 0.12, "water", n=10, d=1)
         pipe.box(tuple(polar((rr + (5.6 if y < Lo.BASE_TOP else 4.75)) / 2, ra, y + 0.06)),
@@ -447,10 +431,10 @@ def build_core(m):
 
 
 def build_details(m):
-    """Lane to the breech, warning arc of the loading arm, ring main of the intake grates with feeders to the breech,
+    """Lane to the breech, warning ring of the loading arm, ring main with feeders to the plots and the breech,
     and the beacons on the deck, the lower barrel and the muzzle ring."""
     dt = m.part("SE_Details", "DETAIL", (0, D, 0))
-    z0, z1, w = 7.6, Lo.RING_IN - 0.6, 2.7
+    z0, z1, w = 7.6, 12.06, 2.7
     for s in (-1, 1):
         dt.hazard((s * w, W, z0), (s * w, W, z1), 0.26, 8, y=0.006)
     for k in range(2):
@@ -458,28 +442,35 @@ def build_details(m):
         dt.prism([(-0.7, 0), (0, 0.55), (0.7, 0), (0.45, 0), (0, 0.32), (-0.45, 0)], 0.0, 0.012, "hazard",
                  m=Matrix.Translation(Vector((0, W + 0.004, z))) @ Matrix.Rotation(math.radians(90), 4, 'X') @
                  Matrix.Rotation(math.radians(180), 4, 'Z'), d=1, wear=0.8)
-    # warning arc: the arm swings inside
-    c = polar(Lo.TURRET_R, Lo.RAIL_A, W)
-    for k in range(24):
-        a = Lo.RAIL_A - 48 + 4 * k
-        dt.lathe([(7.28, 0.0), (7.56, 0.0), (7.56, 0.012), (7.28, 0.012)], "hazard" if k % 2 == 0 else "graphite_dark", pos=tuple(c),
-                 n=90, closed=True, a0=a, a1=a + 4, d=1, wear=0.7)
-    # ring main (flush cover plates) and feeders to the breech
+    # warning ring under the path of the loading arm: hazard dashes between the lane markings
+    for k in range(72):
+        a = 5.0 * k
+        if Lo.in_ramp(a + 1.25, 0.0, 11.6) or Lo.adiff(a + 1.25, Lo.INTAKE_SLOT_ANGLE) < 8:
+            continue
+        dt.lathe([(11.5, W + 0.001), (11.72, W + 0.001), (11.72, W + 0.012), (11.5, W + 0.012)], "hazard", n=144, closed=True, a0=a, a1=a + 2.5, d=1, wear=0.7)
+    # switch mark on the deck below the change to the vertical rail
+    F = rframe(Lo.RAIL_A, 0, W)
+    for k in range(3):
+        dt.prism([(8.3 + 0.7 * k, -0.6), (8.6 + 0.7 * k, -0.6), (8.2 + 0.7 * k, 0), (8.6 + 0.7 * k, 0.6), (8.3 + 0.7 * k, 0.6), (7.9 + 0.7 * k, 0)], 0.0, 0.012,
+                 "hazard", m=F @ SWAP_YZ, d=1, wear=0.7)
+    # ring main (flush cover plates) with feeders to the plots and to the breech
     for k in range(24):
         a0 = 15 * k + 0.4
         if Lo.in_ramp(a0 + 7.1, 0.3, 12.0):
             continue
-        dt.lathe([(12.1, W - 0.02), (12.5, W - 0.02), (12.5, W + 0.014), (12.1, W + 0.014)], "gun", n=96, closed=True, a0=a0,
+        dt.lathe([(10.9, W - 0.02), (11.3, W - 0.02), (11.3, W + 0.014), (10.9, W + 0.014)], "gun", n=96, closed=True, a0=a0,
                  a1=a0 + 14.2, wear=0.8)
         for f in (1.2, 13.0):
-            dt.bolt(polar(12.3, a0 + f, W + 0.02), (0, 1, 0), r=0.05, h=0.02, d=2)
+            dt.bolt(polar(11.1, a0 + f, W + 0.02), (0, 1, 0), r=0.05, h=0.02, d=2)
+    for a in Lo.SLOT_ANGLES:
+        dt.box((11.62, 0.0, 0), (0.66, 0.04, 0.62), "gun", m=rframe(a, 0, W), bev=0, wear=0.8)
     for a in (62, 118, 160, 200, 298):
         F = rframe(a, 0, W)
-        dt.box((9.4, -0.003, 0), (5.4, 0.034, 0.62), "gun", m=F, bev=0, wear=0.8)
-        for k in range(12):
+        dt.box((8.8, -0.003, 0), (4.2, 0.034, 0.62), "gun", m=F, bev=0, wear=0.8)
+        for k in range(9):
             dt.box((7.0 + 0.44 * k, 0.018, 0), (0.05, 0.014, 0.5), "steel_dark", m=F, bev=0, d=1, wear=0.9)
     bc = m.part("SE_Beacons", "DETAIL", (0, D, 0), {"ph_anim": "blink emission"})
-    for a in (45, 135, 225, 315):
+    for a in (37.5, 142.5, 217.5, 322.5):             # in the gaps between the plots
         x, _, z = polar(Lo.RAIL_R - 0.42, a, 0)
         bc.cyl((x, W + 0.6, z), 0.11, 1.2, "graphite", n=10, d=0)
         bc.cyl((x, W + 0.04, z), 0.22, 0.08, "graphite", n=10, d=1)

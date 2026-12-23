@@ -109,9 +109,9 @@ def build_arm(m):
     t.box((-1.035, y0 + 0.56, 0), (0.03, 0.2, 0.44), "warn", m=J, bev=0, d=1)
 
     # --- upper arm
-    u = m.part("SE_Arm_Upper", "ARM", tuple(SHOULDER), {"ph_follows": "SE_Arm_Turret", "ph_length": 5.5,
+    u = m.part("SE_Arm_Upper", "ARM", tuple(SHOULDER), {"ph_follows": "SE_Arm_Turret", "ph_length": Lo.UPPER_L,
                "ph_role": "upper arm; pivot = shoulder, turns around the tangential axis"})
-    JU, L, h = link(u, SHOULDER, ELBOW, -OUT, 0.86, 0.6, 0.47, 0.38, 0.42)
+    JU, L, h = link(u, SHOULDER, ELBOW, UP, 0.92, 0.62, 0.47, 0.38, 0.42)
     ram(u, JU, 0.95, L - 1.25, (0.66, 0.56))
     for e in (-1, 1):
         q = [JU @ Vector((0.7, -h(0.7) - 0.09, e * 0.14)), JU @ Vector((1.6, -0.52, e * 0.16)), JU @ Vector((3.4, -0.46, e * 0.16)), JU @ Vector((L - 1.2, -0.34, e * 0.14))]
@@ -119,7 +119,7 @@ def build_arm(m):
     u.box((2.55, -0.45, 0), (0.12, 0.14, 0.5), "gun", m=JU, bev=0, d=1)
 
     # --- forearm
-    f = m.part("SE_Arm_Fore", "ARM", tuple(ELBOW), {"ph_follows": "SE_Arm_Upper", "ph_length": 5.5,
+    f = m.part("SE_Arm_Fore", "ARM", tuple(ELBOW), {"ph_follows": "SE_Arm_Upper", "ph_length": Lo.FORE_L,
                "ph_role": "forearm; pivot = elbow, turns around the tangential axis"})
     JF, L, h = link(f, ELBOW, WRIST, UP, 0.74, 0.46, 0.42, 0.37, 0.34)
     ram(f, JF, 0.95, L - 1.3, (0.58, 0.45), 0.13)
@@ -127,7 +127,7 @@ def build_arm(m):
     f.box((1.25, -h(1.25) - 0.21, 0), (0.5, 0.03, 0.2), "warn", m=JF, bev=0, d=1)
 
     # --- wrist head: hangs down to the grip point
-    w = m.part("SE_Arm_Wrist", "ARM", tuple(WRIST), {"ph_follows": "SE_Arm_Fore", "ph_length": 1.3,
+    w = m.part("SE_Arm_Wrist", "ARM", tuple(WRIST), {"ph_follows": "SE_Arm_Fore", "ph_length": Lo.HEAD_L,
                "ph_role": "wrist and gripper head; keep it vertical by counter-rotation"})
     JW = K.frame(WRIST, OUT, UP)
     joint(w, JW, 0.32, 0.3, bolts=5)

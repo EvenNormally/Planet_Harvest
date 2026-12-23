@@ -1,0 +1,13 @@
+{
+  "model": "Lock_ControlTower",
+  "half": [3.51, 3.52],
+  "height": 16.35,
+  "foundation": 3.0,
+  "bury": 7.0,
+  "site": true,
+  "interior": [[0, 2.3, 0, 4.2, 4.2, 2.3], [0, 2.3, 0, 2.3, 4.2, 4.2]],
+  "tris": [11937, 4202, 1308],
+  "extra_tris": {"reveal": 418, "lines": 456},
+  "colliders": 7,
+  "reveal": {"part": "Lock_ControlTower_Reveal", "kind": "rise", "amount": 2.4, "axis": [0, 1, 0], "pivot": [0.0, 13.0, 0.0]}
+}

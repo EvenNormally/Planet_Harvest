@@ -1,0 +1,13 @@
+{
+  "model": "Lock_Aqueduct",
+  "half": [8.1, 2.05],
+  "height": 13.16,
+  "foundation": 3.0,
+  "bury": 5.4,
+  "site": true,
+  "interior": [],
+  "tris": [10952, 3250, 1042],
+  "extra_tris": {"reveal": 504, "lines": 510},
+  "colliders": 7,
+  "reveal": {"part": "Lock_Aqueduct_Reveal", "kind": "rise", "amount": 1.6, "axis": [0, 1, 0], "pivot": [0.0, 10.05, 0.0]}
+}

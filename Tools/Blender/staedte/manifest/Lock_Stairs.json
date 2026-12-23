@@ -1,0 +1,12 @@
+{
+  "model": "Lock_Stairs",
+  "half": [2.1, 5.03],
+  "height": 6.45,
+  "foundation": 3.0,
+  "bury": 3.0,
+  "site": false,
+  "interior": [],
+  "tris": [6326, 2052, 462],
+  "extra_tris": {"reveal": 0, "lines": 288},
+  "colliders": 7
+}

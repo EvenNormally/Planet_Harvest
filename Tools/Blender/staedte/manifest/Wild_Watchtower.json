@@ -1,0 +1,13 @@
+{
+  "model": "Wild_Watchtower",
+  "half": [3.16, 3.11],
+  "height": 14.12,
+  "foundation": 3.0,
+  "bury": 6.6,
+  "site": true,
+  "interior": [[0, 4.5, 0, 3.2, 8.4, 3.2]],
+  "tris": [11933, 3696, 1024],
+  "extra_tris": {"reveal": 932, "lines": 210},
+  "colliders": 7,
+  "reveal": {"part": "Wild_Watchtower_Reveal", "kind": "turn", "amount": 150, "axis": [0, 1, 0], "pivot": [0.0, 10.35, 1.15]}
+}

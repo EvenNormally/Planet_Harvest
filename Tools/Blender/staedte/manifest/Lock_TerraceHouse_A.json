@@ -1,0 +1,13 @@
+{
+  "model": "Lock_TerraceHouse_A",
+  "half": [4.15, 3.63],
+  "height": 7.4,
+  "foundation": 3.0,
+  "bury": 3.6,
+  "site": true,
+  "interior": [[-0.7, 1.75, 0, 4.4, 3.2, 4.8]],
+  "tris": [9650, 3160, 984],
+  "extra_tris": {"reveal": 464, "lines": 156},
+  "colliders": 8,
+  "reveal": {"part": "Lock_TerraceHouse_A_Reveal", "kind": "turn", "amount": -115, "axis": [0, 1, 0], "pivot": [-3.22, 5.05, 1.37]}
+}

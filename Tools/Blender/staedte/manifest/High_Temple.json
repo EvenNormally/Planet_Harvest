@@ -1,0 +1,13 @@
+{
+  "model": "High_Temple",
+  "half": [7.84, 5.99],
+  "height": 12.58,
+  "foundation": 3.0,
+  "bury": 5.5,
+  "site": true,
+  "interior": [[0, 2.8, -1.5, 9.6, 5.2, 5.6]],
+  "tris": [15129, 3862, 1012],
+  "extra_tris": {"reveal": 1278, "lines": 528},
+  "colliders": 7,
+  "reveal": {"part": "High_Temple_Reveal", "kind": "rise", "amount": 1.7, "axis": [0, 1, 0], "pivot": [0.0, 9.82, -0.7]}
+}

@@ -1,0 +1,13 @@
+{
+  "model": "Harbor_House_B",
+  "half": [5.07, 3.57],
+  "height": 9.85,
+  "foundation": 3.0,
+  "bury": 4.8,
+  "site": true,
+  "interior": [[1.55, 1.75, 0, 4.7, 3.0, 4.6], [-3.0, 1.6, -0.2, 2.4, 2.8, 3.6]],
+  "tris": [12420, 3782, 1430],
+  "extra_tris": {"reveal": 280, "lines": 144},
+  "colliders": 7,
+  "reveal": {"part": "Harbor_House_B_Reveal", "kind": "turn", "amount": 82, "axis": [0, 1, 0], "pivot": [0.62, 0.0, 3.24]}
+}

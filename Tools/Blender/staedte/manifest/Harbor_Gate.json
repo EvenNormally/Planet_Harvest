@@ -1,0 +1,13 @@
+{
+  "model": "Harbor_Gate",
+  "half": [5.86, 2.01],
+  "height": 10.2,
+  "foundation": 3.0,
+  "bury": 4.6,
+  "site": true,
+  "interior": [[0, 2.3, 0, 3.3, 4.2, 3.4]],
+  "tris": [12425, 3744, 1236],
+  "extra_tris": {"reveal": 602, "lines": 408},
+  "colliders": 5,
+  "reveal": {"part": "Harbor_Gate_Reveal", "kind": "rise", "amount": 4.1, "axis": [0, 1, 0], "pivot": [0.0, 0.2, 0.0]}
+}

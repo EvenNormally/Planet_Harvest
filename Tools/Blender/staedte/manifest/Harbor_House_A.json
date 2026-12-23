@@ -1,0 +1,13 @@
+{
+  "model": "Harbor_House_A",
+  "half": [4.04, 3.72],
+  "height": 7.82,
+  "foundation": 3.0,
+  "bury": 4.0,
+  "site": true,
+  "interior": [[0, 2.2, 0, 5.8, 4.1, 4.6]],
+  "tris": [8092, 2188, 716],
+  "extra_tris": {"reveal": 392, "lines": 432},
+  "colliders": 7,
+  "reveal": {"part": "Harbor_House_A_Reveal", "kind": "rise", "amount": 1.5, "axis": [0, 1, 0], "pivot": [-1.9, 6.6, 0.0]}
+}
