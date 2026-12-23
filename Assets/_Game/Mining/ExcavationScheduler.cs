@@ -8,7 +8,9 @@ namespace PlanetHarvest.Mining
     /// <summary>
     /// Runs every large excavation (dynamite, heavy vehicles, giant robots) under one shared per-frame budget, round
     /// robin, so any number of machines can dig at once without frame spikes. Host and solo only: a guest sends intents
-    /// and receives the mined cells as chunk deltas. Meshing of the touched chunks stays under the planet's own budget.
+    /// and receives the mined cells as chunk deltas. Meshing of the touched chunks stays under the planet's own budget;
+    /// each shape job (<see cref="ExcavationJob"/>) is one cut of the planet, so its hole appears in one piece. Paced jobs
+    /// (nanite swarm, robots, drones) take a few cells at a time and show them at once.
     /// </summary>
     [DefaultExecutionOrder(50)]
     public sealed class ExcavationScheduler : MonoBehaviour
@@ -28,6 +30,8 @@ namespace PlanetHarvest.Mining
         private int next;
         private readonly Dictionary<IExcavation, System.Threading.Tasks.Task> prefetch =
             new Dictionary<IExcavation, System.Threading.Tasks.Task>();
+        /// <summary>Open cuts of the queued shape jobs.</summary>
+        private readonly Dictionary<IExcavation, VoxelPlanet.Cut> cuts = new Dictionary<IExcavation, VoxelPlanet.Cut>();
 
         public int Active => jobs.Count;
         /// <summary>Cells removed by scheduled jobs since start (diagnostics, QA).</summary>
@@ -45,6 +49,7 @@ namespace PlanetHarvest.Mining
             // Sample the job's chunks on a worker thread (the field is immutable): the main thread then only removes.
             if (planet != null)
             {
+                if (job is ExcavationJob) cuts[job] = planet.BeginCut();
                 var keys = new List<Vector3Int>();
                 int size = planet.Data.CellsPerChunk;
                 Vector3Int lo = VoxelData.ChunkOf(job.Min, size), hi = VoxelData.ChunkOf(job.Max, size);
@@ -57,19 +62,27 @@ namespace PlanetHarvest.Mining
             return true;
         }
 
+        /// <summary>The job digs no more (ended, cancelled): its cut shows as soon as its chunks are meshed.</summary>
+        private void Close(IExcavation job)
+        {
+            if (cuts.Remove(job, out var cut)) planet.EndCut(cut);
+        }
+
         /// <summary>Fallback when the queue is full: runs one job to its end at once (rare, one frame spike).</summary>
         public void RunNow(IExcavation job)
         {
             if (planet == null || job == null) return;
             job.Tick(float.PositiveInfinity);
+            var cut = planet.BeginCut();
             using (planet.Batch())
                 while (job.Running)
                 {
                     mined.Clear();
                     job.Step(planet.Data, 1 << 20, mined);
-                    foreach (var cell in mined) planet.Changed(cell, true);
+                    foreach (var cell in mined) planet.Changed(cell, true, cut);
                     TotalMined += mined.Count;
                 }
+            planet.EndCut(cut);
             mined.Clear();
         }
 
@@ -94,7 +107,11 @@ namespace PlanetHarvest.Mining
             jobs.Clear();
             prefetch.Clear();
             next = 0;
-            foreach (var job in running) job.Cancel();
+            foreach (var job in running)
+            {
+                Close(job);
+                job.Cancel();
+            }
         }
 
         private void Update()
@@ -131,7 +148,8 @@ namespace PlanetHarvest.Mining
                     mined.Clear();
                     int used = job.Step(planet.Data, Mathf.Min(Slice, units - spent), mined);
                     spent += used;
-                    foreach (var cell in mined) planet.Changed(cell, true);
+                    cuts.TryGetValue(job, out var cut);
+                    foreach (var cell in mined) planet.Changed(cell, true, cut);
                     TotalMined += mined.Count;
                     if (used == 0 && job.Running)
                     {
@@ -141,7 +159,11 @@ namespace PlanetHarvest.Mining
                         continue;
                     }
                     waited = 0;
-                    if (!job.Running) jobs.RemoveAt(next);
+                    if (!job.Running)
+                    {
+                        jobs.RemoveAt(next);
+                        Close(job);
+                    }
                     else next++;
                     if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
                 }
@@ -178,6 +200,7 @@ namespace PlanetHarvest.Mining
             foreach (var job in jobs) job.Cancel();
             jobs.Clear();
             prefetch.Clear();
+            cuts.Clear();
         }
     }
 }

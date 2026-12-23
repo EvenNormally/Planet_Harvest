@@ -7,6 +7,13 @@ namespace PlanetHarvest.Planets.Flora
     {
         /// <summary>Colliders of tall plants end here; nobody bumps into a trunk ten metres up.</summary>
         public const float MaxSolidHeight = 8;
+        /// <summary>
+        /// Allowance of the solid body over the measured trunk (factor and metres). Rough on purpose: one shall bump into a
+        /// tree, not slip along its bark.
+        /// </summary>
+        public const float SolidFactor = 1.25f, SolidExtra = .1f;
+        /// <summary>Solid middle of big undergrowth: share of its crown radius and of its height; the outer leaves stay soft.</summary>
+        public const float BushGirth = .4f, BushHeight = .6f;
 
         public static Quaternion Rotation(in PlantInfo plant) =>
             Quaternion.FromToRotation(Vector3.up, plant.Up) * Quaternion.Euler(0, plant.Yaw, 0);
@@ -44,6 +51,66 @@ namespace PlanetHarvest.Planets.Flora
             }
             a = plant.Position;
             b = plant.Position + plant.Up * plant.Height;
+        }
+
+        /// <summary>Undergrowth big enough to stand in the way; flowers, pods and reeds only bend aside.</summary>
+        public static bool IsBigUndergrowth(FloraSpecies species) =>
+            species == FloraSpecies.Fern_Giant || species == FloraSpecies.Bush_Broadleaf || species == FloraSpecies.Sapling;
+
+        /// <summary>
+        /// Capsules a walker bumps into (0 = soft); apart from the slimmer ones of <see cref="CapsuleCount"/> that tools aim
+        /// at. Says what the species is like; whether this very plant is solid says <see cref="PlantInfo.Solid"/>.
+        /// </summary>
+        public static int SolidCount(in FloraTraits traits, in PlantInfo plant) =>
+            traits.Blocks ? CapsuleCount(traits, plant) : IsBigUndergrowth(traits.Species) ? 1 : 0;
+
+        /// <summary>Radius of the solid middle of a big bush of this size.</summary>
+        public static float BushRadius(in FloraTraits traits, float scale) => traits.CrownRadius * scale * BushGirth;
+
+        /// <summary>Ends (planet local, tip to tip) and radius of one solid capsule; <paramref name="index"/> below <see cref="SolidCount"/>.</summary>
+        public static void Solid(in FloraTraits traits, in PlantInfo plant, int index, out Vector3 a, out Vector3 b, out float radius)
+        {
+            if (!traits.Blocks)
+            {
+                a = plant.Position;
+                b = plant.Position + plant.Up * (plant.Height * BushHeight);
+                radius = BushRadius(traits, plant.Scale);
+                return;
+            }
+            Capsule(traits, plant, index, out a, out b, out radius);
+            radius = radius * SolidFactor + SolidExtra;
+            Vector3 axis = b - a;
+            float length = axis.magnitude;
+            if (length > MaxSolidHeight) b = a + axis * (MaxSolidHeight / length);
+        }
+
+        /// <summary>
+        /// True if a capsule (tip to tip) overlaps a body that is itself a line from <paramref name="low"/> to
+        /// <paramref name="high"/> with a girth. Good to a few centimetres.
+        /// </summary>
+        public static bool Touches(Vector3 a, Vector3 b, float radius, Vector3 low, Vector3 high, float girth)
+        {
+            // The round ends belong to the capsule's length.
+            Vector3 axis = b - a;
+            float length = axis.magnitude, inset = length > 1e-4f ? Mathf.Min(radius, length * .5f) / length : 0;
+            a += axis * inset;
+            b -= axis * inset;
+            Vector3 mine = (low + high) * .5f, other = a;
+            // Going to and fro between two lines ends at their nearest points; for upright ones after a step or two.
+            for (int i = 0; i < 3; i++)
+            {
+                other = Nearest(a, b, mine);
+                mine = Nearest(low, high, other);
+            }
+            float reach = radius + girth;
+            return (mine - other).sqrMagnitude < reach * reach;
+        }
+
+        private static Vector3 Nearest(Vector3 a, Vector3 b, Vector3 point)
+        {
+            Vector3 way = b - a;
+            float square = way.sqrMagnitude;
+            return square < 1e-8f ? a : a + way * Mathf.Clamp01(Vector3.Dot(point - a, way) / square);
         }
 
         /// <summary>

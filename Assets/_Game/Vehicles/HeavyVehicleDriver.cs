@@ -955,7 +955,8 @@ namespace PlanetHarvest.Vehicles
         /// The leviathan swims: no ground following and no gravity. The body turns towards the camera, W/S give thrust
         /// with momentum, A/D glide sideways, Space/C rise and sink radially between <see cref="SwimFloor"/> and
         /// <see cref="SwimCeiling"/> above the surface; the layer pattern holds its depth instead. It moves through rock
-        /// whether it digs or not (it cannot get stuck); while digging the maw bites a sphere at its nose.
+        /// whether it digs or not (it cannot get stuck); while digging the maw bites a sphere at its nose, again when the
+        /// last bite is to be seen: how much it eats follows from the width of the maw and its speed, not from the bites.
         /// </summary>
         private void Swim(int rider)
         {
@@ -1001,18 +1002,37 @@ namespace PlanetHarvest.Vehicles
             rotation = Quaternion.LookRotation(nextHeading, nextUp) * Quaternion.Euler(-slopeTilt, 0, 0);
             bay.SetPose(kind, next, rotation);
             transform.SetPositionAndRotation(next, rotation);
-            if (Digging && Time.time >= nextDig && (job == null || !job.Running)) Bite(next, rotation, stage, rider);
+            if (Digging && Time.time >= nextDig && (job == null || !job.Running) && BiteShown) Bite(next, rotation, stage, rider);
         }
 
-        /// <summary>One bite of the maw: a sphere at the nose, booked into the suction buffer, sent to orbit when it ends.</summary>
+        /// <summary>Cells of the last bite, and until when the next one waits for it to be seen at most (other machines may
+        /// keep the ground there busy).</summary>
+        private Vector3Int biteMin, biteMax;
+        private float biteShownBy;
+        private bool BiteShown => Time.time >= biteShownBy || !planet.CutPendingIn(biteMin, biteMax);
+
+        /// <summary>A bite takes plants along if it comes this close (m) below the untouched surface over its middle (slopes).</summary>
+        private const float PlantMargin = 4;
+
+        /// <summary>
+        /// One bite of the maw: a sphere at the nose, booked into the suction buffer, sent to orbit when it ends. The plants
+        /// in it fall into the mouth first (no yield, like every plant a vehicle runs over).
+        /// </summary>
         private void Bite(Vector3 p, Quaternion rotation, VehicleStage stage, int rider)
         {
             nextDig = Time.time + DigInterval;
             float radius = stage.CutRadius > 0 ? stage.CutRadius : spec.CutRadius;
             Vector3 mouth = p + rotation * Vector3.forward * (spec.Size.z * .5f) + rotation * Vector3.up * (spec.Size.y * .5f);
-            var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(mouth) / cellSize, radius / cellSize);
+            Vector3 local = planet.transform.InverseTransformPoint(mouth);
+            var shape = ExcavationShape.Sphere(local / cellSize, radius / cellSize);
             var gate = new CellGate(planet.Strata, stage.Clearance, protectedCell);
-            Enqueue(new ExcavationJob(shape, cargo, in gate), rider);
+            var bite = new ExcavationJob(shape, cargo, in gate);
+            // Deep below, the forest above stays (same rule as VehicleBay.CrushPlants). Only host and solo bite at all.
+            if (!bite.FullyRefused && local.magnitude + radius + PlantMargin >= planet.Earth.SurfaceRadius(local.normalized))
+                miner.SwallowPlants(mouth, radius, mouth);
+            biteMin = bite.Min;
+            biteMax = bite.Max;
+            Enqueue(bite, rider);
         }
 
         /// <summary>
@@ -1108,6 +1128,7 @@ namespace PlanetHarvest.Vehicles
         {
             ended.Ended -= jobEnded;
             if (ended == job) job = null;
+            biteShownBy = Time.time + VoxelPlanet.CutHoldSeconds;
             LastMined = ended.Mined;
             LastRefused = ended.Refused;
             HardestRefused = ended.Refused > 0 ? ended.HardestRefused : 0;
@@ -1153,6 +1174,8 @@ namespace PlanetHarvest.Vehicles
             eyesHome = eyes.localPosition;
             lookYaw = 0;
             viewHeadingSet = false;
+            cameraDistance = -1;
+            pivotShift = 0;
             miner.Notify(UI.Localization.Format("heavy.boarded", spec.Name));
         }
 
@@ -1176,8 +1199,10 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>
         /// The rider sits on the roof (or the model's seat anchor); the camera orbits behind along the view (round the
-        /// camera anchor if the model has one), pulled in by terrain. Tracks: the view turns with the body. Walker and
-        /// swimmer: the view keeps its own heading in the world and the body turns towards it.
+        /// camera anchor if the model has one), pulled in by terrain at once and let out again at <see cref="CameraEase"/>.
+        /// In a tunnel lower than that point the camera turns round one further down towards the body (<see cref="FreePivot"/>).
+        /// Tracks: the view turns with the body. Walker and swimmer: the view keeps its own heading in the world and the body
+        /// turns towards it.
         /// </summary>
         private void PlaceRider()
         {
@@ -1200,11 +1225,60 @@ namespace PlanetHarvest.Vehicles
             player.transform.SetPositionAndRotation(seat, rotation);
             float distance = spec.Dig == VehicleDig.Strip ? ExcavatorCamera : Mathf.Max(spec.Size.z, spec.Size.y) * 1.1f + 6;
             Vector3 pivotLocal = cameraAnchor ? player.transform.InverseTransformPoint(cameraAnchor.position) : eyesHome + Vector3.up * 1.5f;
-            Vector3 pivot = player.transform.TransformPoint(pivotLocal);
+            Vector3 pivot = FreePivot(player.transform.TransformPoint(pivotLocal));
+            pivotLocal = player.transform.InverseTransformPoint(pivot);
             Vector3 back = player.transform.rotation * (eyes.localRotation * Vector3.back);
             if (Physics.SphereCast(pivot, .4f, back, out var hit, distance, GroundLayer.GroundMask & ~(1 << 2), QueryTriggerInteraction.Ignore))
                 distance = Mathf.Max(1, hit.distance - .2f);
-            eyes.localPosition = pivotLocal + eyes.localRotation * Vector3.back * distance;
+            // Never through a wall, but no jump outwards either when the wall is gone.
+            cameraDistance = cameraDistance < 0 ? distance : Mathf.Min(distance, cameraDistance + CameraEase * Time.deltaTime);
+            eyes.localPosition = pivotLocal + eyes.localRotation * Vector3.back * cameraDistance;
+        }
+
+        /// <summary>Speed (m/s) at which the rider's camera moves out again after terrain pulled it in.</summary>
+        private const float CameraEase = 20;
+        /// <summary>Steps of the search from the camera point towards the body, and the free space it needs (m).</summary>
+        private const int PivotSteps = 8;
+        private const float PivotClearance = .8f;
+        /// <summary>Shown camera distance (negative: none yet) and how far its centre has slid towards the body (0 … 1).</summary>
+        private float cameraDistance = -1, pivotShift;
+
+        /// <summary>
+        /// The point the camera turns round: <paramref name="wanted"/>, or the nearest free point on the way from there to
+        /// the middle of the body, which moves in its own tunnel. Asks the voxels, not the colliders: a cast that starts in
+        /// rock hits nothing. All rock (swimming without digging): the wanted point.
+        /// </summary>
+        private Vector3 FreePivot(Vector3 wanted)
+        {
+            Vector3 body = transform.position + transform.up * (spec.Size.y * .5f);
+            float shift = 0;
+            if (Cramped(wanted))
+            {
+                int step = 1;
+                while (step <= PivotSteps && Cramped(Vector3.Lerp(wanted, body, step / (float)PivotSteps))) step++;
+                if (step > PivotSteps) { pivotShift = 0; return wanted; }
+                float blocked = (step - 1) / (float)PivotSteps;
+                shift = step / (float)PivotSteps;
+                // Finer than the steps: the camera follows the ceiling instead of jumping from step to step.
+                for (int i = 0; i < 4; i++)
+                {
+                    float middle = (blocked + shift) * .5f;
+                    if (Cramped(Vector3.Lerp(wanted, body, middle))) blocked = middle;
+                    else shift = middle;
+                }
+            }
+            // Down at once, up again gently, unless the way up leads through rock.
+            float length = Mathf.Max(1, Vector3.Distance(wanted, body));
+            float eased = Mathf.Max(shift, pivotShift - CameraEase / length * Time.deltaTime);
+            pivotShift = eased > shift && Cramped(Vector3.Lerp(wanted, body, eased)) ? shift : eased;
+            return Vector3.Lerp(wanted, body, pivotShift);
+        }
+
+        /// <summary>Rock at the point or right beside it.</summary>
+        private bool Cramped(Vector3 at)
+        {
+            Vector3 up = transform.up * PivotClearance, right = transform.right * PivotClearance, ahead = transform.forward * PivotClearance;
+            return Solid(at) || Solid(at + up) || Solid(at - up) || Solid(at + right) || Solid(at - right) || Solid(at + ahead) || Solid(at - ahead);
         }
 
         private void SetFocus(bool on)

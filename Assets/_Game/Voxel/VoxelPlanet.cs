@@ -155,10 +155,36 @@ namespace PlanetHarvest.Voxel
         /// <summary>Milliseconds of chunk meshing allowed per frame (at least one chunk is always rebuilt).</summary>
         public const double FrameMeshingBudgetMs = 6;
 
-        internal void Changed(Vector3Int cell, bool removed)
+        /// <summary>
+        /// Marks the chunks round a cell for a rebuild. With <paramref name="cut"/> (<see cref="BeginCut"/>) they keep their
+        /// old picture until the whole cut is meshed; without one each chunk shows its new mesh as soon as it is rebuilt.
+        /// </summary>
+        internal void Changed(Vector3Int cell, bool removed, Cut cut = null)
         {
             Vector3Int min = Data.ChunkKey(cell - Vector3Int.one);
             Vector3Int max = Data.ChunkKey(cell + Vector3Int.one);
+            if (cut != null) cut = cut.Root;
+            // Neighbouring cells of a big cut nearly always touch the same chunks as the cell before.
+            if (!marked || min != markedMin || max != markedMax || cut != markedCut) Mark(min, max, cut);
+            if (removed) CellMined?.Invoke(cell);
+            else CellRestored?.Invoke(cell);
+        }
+
+        // The chunks marked last; void as soon as one of them is rebuilt, unloaded or shown.
+        private bool marked;
+        private Vector3Int markedMin, markedMax;
+        private Cut markedCut;
+
+        private void Mark(Vector3Int min, Vector3Int max, Cut cut)
+        {
+            var asked = cut;
+            // Chunks that share a changed cell must change their picture together: a cell at a chunk that waits already
+            // (whatever dug it) joins that cut, and two cuts that meet become one.
+            if (cutOf.Count > 0)
+                for (int x = min.x; x <= max.x; x++)
+                for (int y = min.y; y <= max.y; y++)
+                for (int z = min.z; z <= max.z; z++)
+                    if (cutOf.TryGetValue(new Vector3Int(x, y, z), out var waiting)) cut = cut == null ? waiting : Merge(cut, waiting);
             for (int x = min.x; x <= max.x; x++)
             for (int y = min.y; y <= max.y; y++)
             for (int z = min.z; z <= max.z; z++)
@@ -166,9 +192,264 @@ namespace PlanetHarvest.Voxel
                 var key = new Vector3Int(x, y, z);
                 dirty.Add(key);
                 if (Streaming) { editedKeys.Add(key); emptyKeys.Remove(key); }
+                if (cut != null) Hold(key, cut);
             }
-            if (removed) CellMined?.Invoke(cell);
-            else CellRestored?.Invoke(cell);
+            marked = true;
+            markedMin = min;
+            markedMax = max;
+            markedCut = asked?.Root;
+        }
+
+        /// <summary>The chunk is up to date: no rebuild is due any more.</summary>
+        private void Clean(Vector3Int key)
+        {
+            dirty.Remove(key);
+            marked = false;
+        }
+
+        // ------------------------------------------------------------------ cuts: large excavations appear in one piece
+
+        /// <summary>
+        /// One large excavation as the picture sees it. Its chunks are meshed under the frame budget like all others, but
+        /// into a second mesh (<see cref="staged"/>); when the digging has ended and all of them are ready, meshes,
+        /// colliders and owner lists change in one frame. Otherwise neighbouring chunks disagree for some frames and the sky
+        /// shines through the missing walls between them.
+        /// </summary>
+        internal sealed class Cut
+        {
+            internal readonly List<Vector3Int> Keys = new List<Vector3Int>(48);
+            /// <summary>Excavations still digging in this cut.</summary>
+            internal int Open = 1;
+            /// <summary>Seconds since the first change that does not show yet.</summary>
+            internal float Held;
+            /// <summary>The wait began anew when the digging ended (once per showing).</summary>
+            internal bool Extended;
+            private Cut into;
+
+            /// <summary>The cut this one was merged into, or itself.</summary>
+            internal Cut Root
+            {
+                get
+                {
+                    var cut = this;
+                    while (cut.into != null) cut = cut.into;
+                    return cut;
+                }
+            }
+
+            internal void MergeInto(Cut other) => into = other;
+        }
+
+        /// <summary>A meshed chunk that does not show yet.</summary>
+        private sealed class StagedChunk
+        {
+            public Mesh Mesh;
+            public List<Vector3Int> Owners;
+            public JobHandle Bake;
+            public bool Baking, Empty;
+
+            /// <summary>The mesh may only be changed, shown or destroyed after its collider bake.</summary>
+            public void Finish()
+            {
+                if (!Baking) return;
+                Bake.Complete();
+                Baking = false;
+            }
+        }
+
+        /// <summary>
+        /// Longest wait (s) of a cut that is still being dug, and again from the end of the digging: then it shows what is
+        /// ready, so machines that dig without a pause never freeze the ground. A slow frame counts at most
+        /// <see cref="LongestHoldStep"/>.
+        /// </summary>
+        public const float CutHoldSeconds = .5f;
+        private const float LongestHoldStep = .1f;
+        /// <summary>Cells of one incoming change (co-op guest) from which its chunks appear together.</summary>
+        public const int GroupedCells = 128;
+        private const int MostStaged = 128;
+
+        private readonly List<Cut> cuts = new List<Cut>(8);
+        private readonly Dictionary<Vector3Int, Cut> cutOf = new Dictionary<Vector3Int, Cut>(128);
+        private readonly Dictionary<Vector3Int, StagedChunk> staged = new Dictionary<Vector3Int, StagedChunk>(128);
+        private readonly Stack<StagedChunk> stagedPool = new Stack<StagedChunk>(MostStaged);
+
+        /// <summary>True while changed chunks of a large excavation wait for the rest of it.</summary>
+        public bool CutsPending => cuts.Count > 0;
+        /// <summary>Chunks that keep their old mesh and collider until their cut is complete (diagnostics, tests).</summary>
+        public int WaitingChunks => cutOf.Count;
+        /// <summary>Diagnostics: cuts shown since start, and those of them that ran out of time before all chunks were ready.</summary>
+        public int CutsShown { get; private set; }
+        public int CutTimeouts { get; private set; }
+        /// <summary>True if this chunk still shows the ground from before a running cut.</summary>
+        public bool WaitsForCut(Vector3Int key) => cutOf.ContainsKey(key);
+
+        /// <summary>True while a chunk touched by the cell box waits for its cut (a machine asks whether its last bite shows).</summary>
+        public bool CutPendingIn(Vector3Int minCell, Vector3Int maxCell)
+        {
+            if (cuts.Count == 0) return false;
+            Vector3Int lo = Data.ChunkKey(minCell - Vector3Int.one), hi = Data.ChunkKey(maxCell + Vector3Int.one);
+            foreach (var cut in cuts)
+                foreach (var key in cut.Keys)
+                    if (key.x >= lo.x && key.y >= lo.y && key.z >= lo.z && key.x <= hi.x && key.y <= hi.y && key.z <= hi.z) return true;
+            return false;
+        }
+
+        /// <summary>Starts a cut: pass it to <see cref="Changed"/> for every cell and close it with <see cref="EndCut"/>.</summary>
+        internal Cut BeginCut() => new Cut();
+
+        /// <summary>The digging of this cut has ended: it shows as soon as its last chunk is meshed.</summary>
+        internal void EndCut(Cut cut)
+        {
+            cut = cut.Root;
+            if (--cut.Open > 0 || cut.Extended) return;
+            cut.Extended = true;
+            cut.Held = 0;
+        }
+
+        private void Hold(Vector3Int key, Cut cut)
+        {
+            // A chunk still waiting for its first mesh (streaming) has no old picture to keep.
+            if (cutOf.ContainsKey(key) || pendingSet.Contains(key) && !chunks.ContainsKey(key)) return;
+            cutOf.Add(key, cut);
+            cut.Keys.Add(key);
+            if (cut.Keys.Count > 1) return;
+            cut.Held = 0;
+            cut.Extended = cut.Open <= 0;
+            cuts.Add(cut);
+        }
+
+        private Cut Merge(Cut a, Cut b)
+        {
+            if (a == b) return a;
+            if (a.Keys.Count < b.Keys.Count) (a, b) = (b, a);
+            foreach (var key in b.Keys)
+            {
+                cutOf[key] = a;
+                a.Keys.Add(key);
+            }
+            a.Open += b.Open;
+            // The longer wait counts, so a chain of merging cuts cannot put the picture off for ever.
+            a.Held = Mathf.Max(a.Held, b.Held);
+            a.Extended |= b.Extended;
+            b.Keys.Clear();
+            cuts.Remove(b);
+            b.MergeInto(a);
+            return a;
+        }
+
+        private void AgeCuts()
+        {
+            float step = Mathf.Min(Time.unscaledDeltaTime, LongestHoldStep);
+            foreach (var cut in cuts) cut.Held += step;
+        }
+
+        /// <summary>Shows every cut that is complete or has waited too long; <paramref name="all"/>: every cut.</summary>
+        private void ShowCuts(bool all)
+        {
+            if (cuts.Count == 0) return;
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (int i = cuts.Count - 1; i >= 0; i--)
+            {
+                var cut = cuts[i];
+                bool complete = cut.Open <= 0;
+                for (int k = 0; k < cut.Keys.Count && complete; k++) complete = !dirty.Contains(cut.Keys[k]);
+                if (!complete && !all)
+                {
+                    if (cut.Held < CutHoldSeconds) continue;
+                    CutTimeouts++;
+                }
+                ReleaseCut(cut);
+            }
+            rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        }
+
+        /// <summary>
+        /// Shows what is meshed of a cut and lets its other chunks go: they show as soon as they are rebuilt. An excavation
+        /// that is still running starts to collect again.
+        /// </summary>
+        private void ReleaseCut(Cut cut)
+        {
+            marked = false;
+            cuts.Remove(cut);
+            foreach (var key in cut.Keys)
+            {
+                cutOf.Remove(key);
+                if (!staged.TryGetValue(key, out var next)) continue;
+                staged.Remove(key);
+                Show(key, next);
+            }
+            cut.Keys.Clear();
+            CutsShown++;
+        }
+
+        /// <summary>An unloaded chunk leaves its cut; its waiting mesh is dropped.</summary>
+        private void LeaveCut(Vector3Int key)
+        {
+            if (!cutOf.TryGetValue(key, out var cut)) return;
+            marked = false;
+            cutOf.Remove(key);
+            cut.Keys.Remove(key);
+            if (cut.Keys.Count == 0) cuts.Remove(cut);
+            if (!staged.TryGetValue(key, out var next)) return;
+            staged.Remove(key);
+            Recycle(next);
+        }
+
+        /// <summary>Keeps the mesh just built (scratch buffers) for the moment its cut shows; the collider is cooked meanwhile.</summary>
+        private void Stage(Vector3Int key)
+        {
+            if (staged.TryGetValue(key, out var next)) next.Finish();
+            else
+            {
+                next = stagedPool.Count > 0 ? stagedPool.Pop()
+                    : new StagedChunk { Mesh = NewChunkMesh(), Owners = new List<Vector3Int>(1024) };
+                staged.Add(key, next);
+            }
+            next.Empty = meshVertices.Count == 0;
+            FillOwners(next.Owners);
+            FillMesh(next.Mesh);
+            if (next.Owners.Count == 0) return;
+            // To the graphics card now, not for all chunks of the cut in the frame that shows them.
+            next.Mesh.UploadMeshData(false);
+            next.Bake = new ColliderBake { Mesh = next.Mesh.GetEntityId(), Options = cooking }.Schedule();
+            next.Baking = true;
+            JobHandle.ScheduleBatchedJobs();
+        }
+
+        /// <summary>Mesh, owner list and collider of a chunk change together; the old mesh serves the next cut.</summary>
+        private void Show(Vector3Int key, StagedChunk next)
+        {
+            next.Finish();
+            if (!chunks.TryGetValue(key, out var filter))
+            {
+                if (next.Empty)
+                {
+                    if (Streaming && !dirty.Contains(key)) emptyKeys.Add(key);
+                    Recycle(next);
+                    return;
+                }
+                filter = AddChunk(key);
+            }
+            var collider = filter.GetComponent<MeshCollider>();
+            if (!triangleCells.TryGetValue(collider, out var oldOwners)) oldOwners = new List<Vector3Int>(1024);
+            Mesh mesh = next.Mesh, oldMesh = filter.sharedMesh;
+            triangleCells[collider] = next.Owners;
+            filter.sharedMesh = mesh;
+            // Already cooked with the same options (Stage).
+            collider.sharedMesh = next.Owners.Count > 0 ? mesh : null;
+            next.Mesh = oldMesh;
+            next.Owners = oldOwners;
+            ChunkMeshed?.Invoke(key, mesh);
+            Recycle(next);
+        }
+
+        private void Recycle(StagedChunk next)
+        {
+            next.Finish();
+            next.Owners.Clear();
+            if (stagedPool.Count >= MostStaged) { Destroy(next.Mesh); return; }
+            next.Mesh.Clear();
+            stagedPool.Push(next);
         }
 
         internal void ApplyCells(Vector3Int[] cells, bool replace)
@@ -183,8 +464,11 @@ namespace PlanetHarvest.Voxel
                     Changed(old, false);
                 }
             }
+            // A guest gets a large excavation of the host as one or a few big changes: each appears in one piece.
+            var cut = !replace && cells.Length >= GroupedCells ? BeginCut() : null;
             foreach (var cell in cells)
-                if (Data.TryRemove(cell, out _)) Changed(cell, true);
+                if (Data.TryRemove(cell, out _)) Changed(cell, true, cut);
+            if (cut != null) EndCut(cut);
             if (replace) Flush(int.MaxValue);
         }
 
@@ -224,15 +508,24 @@ namespace PlanetHarvest.Voxel
             frameMeshingStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             if (Streaming) UpdateStreaming();
             double spent = (System.Diagnostics.Stopwatch.GetTimestamp() - frameMeshingStarted) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            AgeCuts();
             using (FlushMarker.Auto()) Flush(8, System.Math.Max(FrameMeshingBudgetMs * .5, FrameMeshingBudgetMs - spent));
         }
 
         private long frameMeshingStarted;
 
-        /// <summary>Rebuilds every pending chunk now (developer scenarios, acceptance shots); no frame budget.</summary>
+        /// <summary>
+        /// Rebuilds every pending chunk now and shows every waiting cut (developer scenarios, acceptance shots); no frame budget.
+        /// </summary>
         public void FlushAllNow() => Flush(int.MaxValue);
 
         private void Flush(int budget, double milliseconds = double.MaxValue)
+        {
+            RebuildDirty(budget, milliseconds);
+            ShowCuts(budget == int.MaxValue);
+        }
+
+        private void RebuildDirty(int budget, double milliseconds)
         {
             rebuildBatch.Clear();
             if (Streaming && focusLocal.Count > 0)
@@ -242,7 +535,7 @@ namespace PlanetHarvest.Voxel
                 farDirty.Clear();
                 foreach (var key in dirty)
                     if (!InRange(key, MeshRadius + UnloadMargin)) farDirty.Add(key);
-                foreach (var key in farDirty) { dirty.Remove(key); Unload(key); }
+                foreach (var key in farDirty) { Clean(key); Unload(key); }
                 // The nearest dirty chunks first: the ground under players and machines gets its collider first.
                 if (dirty.Count > budget)
                 {
@@ -263,14 +556,15 @@ namespace PlanetHarvest.Voxel
             long limit = milliseconds >= double.MaxValue ? long.MaxValue
                 : started + (long)(milliseconds * System.Diagnostics.Stopwatch.Frequency / 1000);
             // Collider cooking runs on worker threads while the main thread meshes the next chunk (Physics.BakeMesh);
-            // all colliders are assigned before the flush returns, so physics never sees a stale chunk.
+            // the colliders of all chunks that show at once are assigned before the flush returns; those of a cut follow
+            // with its meshes (ShowCuts).
             deferColliders = true;
             try
             {
                 foreach (var key in rebuildBatch)
                 {
                     Rebuild(key);
-                    dirty.Remove(key);
+                    Clean(key);
                     if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
                 }
             }
@@ -374,6 +668,7 @@ namespace PlanetHarvest.Voxel
         private void Rebuild(Vector3Int key)
         {
             MeshRebuilds++;
+            marked = false;
             PrepareBuffers();
             var vertices = meshVertices;
             var normals = meshNormals;
@@ -468,24 +763,11 @@ namespace PlanetHarvest.Voxel
                     AddTriangle(index, index + 2, index + 3, cell, vertices, faceTriangles, faceOwners);
                 }
             }
+            if (cutOf.ContainsKey(key)) { Stage(key); return; }
             if (!chunks.TryGetValue(key, out var filter))
             {
                 if (vertices.Count == 0) { if (Streaming) emptyKeys.Add(key); return; }
-                emptyKeys.Remove(key);
-                filter = TakeSpare();
-                if (!filter)
-                {
-                    // One name for all: the object serves many keys, one after the other.
-                    var chunk = new GameObject("Chunk", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-                    chunk.transform.SetParent(transform, false);
-                    // Placement probes hit only this layer (see Planets/Placement/GroundLayer).
-                    chunk.layer = Planets.Placement.GroundLayer.Layer;
-                    chunk.transform.localScale = Vector3.one * CellSize;
-                    chunk.GetComponent<MeshRenderer>().sharedMaterials = terrainMaterials;
-                    filter = chunk.GetComponent<MeshFilter>();
-                    filter.sharedMesh = new Mesh { name = "Chunk", indexFormat = IndexFormat.UInt32 };
-                }
-                chunks.Add(key, filter);
+                filter = AddChunk(key);
             }
             Mesh mesh = filter.sharedMesh;
             var collider = filter.GetComponent<MeshCollider>();
@@ -493,18 +775,9 @@ namespace PlanetHarvest.Voxel
             // collider and is reused across rebuilds of the same chunk.
             if (!triangleCells.TryGetValue(collider, out var owners))
                 triangleCells[collider] = owners = new List<Vector3Int>(1024);
-            owners.Clear();
-            for (int i = 0; i < cells.Length; i++) owners.AddRange(cells[i]);
+            FillOwners(owners);
             collider.sharedMesh = null;
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
-            if (colors != null) mesh.SetColors(colors);
-            mesh.SetUVs(0, uv);
-            mesh.subMeshCount = terrainMaterials.Length;
-            // Bounds once for the whole mesh below, not once per submesh.
-            for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i, false);
-            mesh.RecalculateBounds();
+            FillMesh(mesh);
             ChunkMeshed?.Invoke(key, mesh);
             if (owners.Count == 0) return;
             if (deferColliders)
@@ -514,6 +787,56 @@ namespace PlanetHarvest.Voxel
                 JobHandle.ScheduleBatchedJobs();
             }
             else collider.sharedMesh = mesh;
+        }
+
+        /// <summary>Cooking options of the chunk colliders: a bake counts only for the same options.</summary>
+        private MeshColliderCookingOptions cooking = MeshColliderCookingOptions.CookForFasterSimulation |
+            MeshColliderCookingOptions.EnableMeshCleaning | MeshColliderCookingOptions.WeldColocatedVertices |
+            MeshColliderCookingOptions.UseFastMidphase;
+
+        private static Mesh NewChunkMesh() => new Mesh { name = "Chunk", indexFormat = IndexFormat.UInt32 };
+
+        /// <summary>Object of a chunk that had none so far: a spare one or a new one, with an empty mesh of its own.</summary>
+        private MeshFilter AddChunk(Vector3Int key)
+        {
+            emptyKeys.Remove(key);
+            var filter = TakeSpare();
+            if (!filter)
+            {
+                // One name for all: the object serves many keys, one after the other.
+                var chunk = new GameObject("Chunk", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                chunk.transform.SetParent(transform, false);
+                // Placement probes hit only this layer (see Planets/Placement/GroundLayer).
+                chunk.layer = Planets.Placement.GroundLayer.Layer;
+                chunk.transform.localScale = Vector3.one * CellSize;
+                chunk.GetComponent<MeshRenderer>().sharedMaterials = terrainMaterials;
+                cooking = chunk.GetComponent<MeshCollider>().cookingOptions;
+                filter = chunk.GetComponent<MeshFilter>();
+                filter.sharedMesh = NewChunkMesh();
+            }
+            chunks.Add(key, filter);
+            return filter;
+        }
+
+        /// <summary>Owner cell of every triangle of the chunk just built, in the order of the submeshes.</summary>
+        private void FillOwners(List<Vector3Int> owners)
+        {
+            owners.Clear();
+            for (int i = 0; i < meshCells.Length; i++) owners.AddRange(meshCells[i]);
+        }
+
+        /// <summary>Writes the chunk just built (scratch buffers) into a mesh.</summary>
+        private void FillMesh(Mesh mesh)
+        {
+            mesh.Clear();
+            mesh.SetVertices(meshVertices);
+            mesh.SetNormals(meshNormals);
+            if (Earth != null) mesh.SetColors(meshColors);
+            mesh.SetUVs(0, meshUv);
+            mesh.subMeshCount = terrainMaterials.Length;
+            // Bounds once for the whole mesh below, not once per submesh.
+            for (int i = 0; i < meshIndices.Length; i++) mesh.SetTriangles(meshIndices[i], i, false);
+            mesh.RecalculateBounds();
         }
 
         private Vector3 SurfaceVertex(Vector3Int corner) => SurfaceVertex((Vector3)corner);
@@ -592,6 +915,10 @@ namespace PlanetHarvest.Voxel
             scratchKeys.Clear();
             CollectKeys(local, radius, scratchKeys);
             Data.Prefetch(scratchKeys);
+            // Someone is about to stand here: no chunk may show the ground from before a cut any longer.
+            if (cutOf.Count > 0)
+                foreach (var key in scratchKeys)
+                    if (cutOf.TryGetValue(key, out var cut)) ReleaseCut(cut);
             // Colliders cook on worker threads while the next chunk is meshed; all are assigned before this returns.
             bool outer = deferColliders;
             deferColliders = true;
@@ -602,7 +929,7 @@ namespace PlanetHarvest.Voxel
                     if (chunks.ContainsKey(key) && !dirty.Contains(key)) continue;
                     if (emptyKeys.Contains(key) && !dirty.Contains(key)) continue;
                     Rebuild(key);
-                    dirty.Remove(key);
+                    Clean(key);
                     pendingSet.Remove(key);
                 }
             }
@@ -634,6 +961,7 @@ namespace PlanetHarvest.Voxel
             for (float t = 0; t <= distance + size; t += size * .5f)
             {
                 scratchKeys.Clear();
+                bool solid = false;
                 var key = VoxelData.ChunkOf(Vector3Int.FloorToInt(a + d * Mathf.Min(t, distance)), size);
                 for (int x = -1; x <= 1; x++)
                 for (int y = -1; y <= 1; y++)
@@ -642,14 +970,20 @@ namespace PlanetHarvest.Voxel
                     var k = key + new Vector3Int(x, y, z);
                     if (held.Count > 0 && held.ContainsKey(k)) held[k] = Time.unscaledTime + HoldSeconds;
                     if (!Data.MayHoldSurface(k) || chunks.ContainsKey(k) || emptyKeys.Contains(k)) continue;
+                    if (cutOf.TryGetValue(k, out var cut))
+                    {
+                        // Freshly dug ground that waits for the rest of its cut: the probe needs it now.
+                        ReleaseCut(cut);
+                        if (chunks.ContainsKey(k)) { built = solid = true; continue; }
+                        if (emptyKeys.Contains(k)) continue;
+                    }
                     scratchKeys.Add(k);
                 }
-                if (scratchKeys.Count == 0) continue;
+                if (scratchKeys.Count == 0 && !solid) continue;
                 built = true;
                 Data.Prefetch(scratchKeys);
                 ensureBatch.Clear();
                 ensureBatch.AddRange(scratchKeys);
-                bool solid = false;
                 // Colliders cook on worker threads while the next chunk is meshed; all are assigned before the cast below.
                 deferColliders = true;
                 try
@@ -657,7 +991,7 @@ namespace PlanetHarvest.Voxel
                     foreach (var k in ensureBatch)
                     {
                         Rebuild(k);
-                        dirty.Remove(k);
+                        Clean(k);
                         if (!InRange(k, MeshRadius + UnloadMargin)) held[k] = Time.unscaledTime + HoldSeconds;
                         solid |= chunks.ContainsKey(k);
                     }
@@ -847,7 +1181,8 @@ namespace PlanetHarvest.Voxel
                 CollectKeys(focusGroup, MeshRadius, scratchKeys);
                 foreach (var key in scratchKeys)
                 {
-                    if (chunks.ContainsKey(key) || emptyKeys.Contains(key) || !pendingSet.Add(key)) continue;
+                    // A chunk of a waiting cut appears with it.
+                    if (chunks.ContainsKey(key) || emptyKeys.Contains(key) || cutOf.ContainsKey(key) || !pendingSet.Add(key)) continue;
                     pending.Add((Distance(key), key));
                 }
             }
@@ -903,7 +1238,7 @@ namespace PlanetHarvest.Voxel
                     var (_, key) = pending[pending.Count - 1];
                     pending.RemoveAt(pending.Count - 1);
                     pendingSet.Remove(key);
-                    if (chunks.ContainsKey(key) || emptyKeys.Contains(key)) continue;
+                    if (chunks.ContainsKey(key) || emptyKeys.Contains(key) || cutOf.ContainsKey(key)) continue;
                     Rebuild(key);
                     if (System.Diagnostics.Stopwatch.GetTimestamp() > limit) break;
                 }
@@ -941,6 +1276,7 @@ namespace PlanetHarvest.Voxel
         private void Unload(Vector3Int key)
         {
             held.Remove(key);
+            LeaveCut(key);
             if (!chunks.TryGetValue(key, out var filter)) return;
             chunks.Remove(key);
             ChunkUnloaded?.Invoke(key);
@@ -1031,6 +1367,12 @@ namespace PlanetHarvest.Voxel
                 if (filter != null && filter.sharedMesh != null) Destroy(filter.sharedMesh);
             foreach (var filter in spare)
                 if (filter != null && filter.sharedMesh != null) Destroy(filter.sharedMesh);
+            foreach (var next in staged.Values)
+            {
+                next.Finish();
+                Destroy(next.Mesh);
+            }
+            foreach (var next in stagedPool) Destroy(next.Mesh);
         }
     }
 }

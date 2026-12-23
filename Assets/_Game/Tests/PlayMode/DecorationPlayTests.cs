@@ -21,8 +21,9 @@ namespace PlanetHarvest.Tests
             Assert.NotNull(decoration);
             Assert.Greater(decoration.Count, 150, "Blender props are scattered over the surface");
             var planet = Object.FindFirstObjectByType<VoxelPlanet>();
-            foreach (var renderer in decoration.GetComponentsInChildren<MeshRenderer>())
-                Assert.IsNull(renderer.GetComponent<Collider>(), "Decoration must not block mining or movement");
+            foreach (var body in decoration.GetComponentsInChildren<Collider>(true))
+                if (body.name != "Begehbar")    // landmarks of the base
+                    Assert.AreEqual(Planets.Placement.PhysicsLayers.IgnoreRaycast, body.gameObject.layer, $"{body.transform.parent.name} must not block mining");
 
             var cell = decoration.Cells.First(c => planet.Data.IsSolid(c));
             int standing = decoration.VisibleOn(cell);
@@ -30,6 +31,44 @@ namespace PlanetHarvest.Tests
             var pack = new HarvestInventory(10 * HarvestInventory.CubicMetre);
             Assert.IsTrue(planet.TryMine(pack, cell, out _));
             Assert.AreEqual(0, decoration.VisibleOn(cell), "Props vanish with the cell they stand on");
+        }
+
+        /// <summary>The unfinished pieces of the first model set are gone; big rocks stop a walker with one coarse body.</summary>
+        [UnityTest]
+        public IEnumerator NoUnfinishedSceneryIsPlacedAndBouldersAreSolid()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var decoration = game.Miner.Landscape.Decoration;
+            foreach (var model in new[]
+                     {
+                         Art.PropModel.CaveEntrance, Art.PropModel.FloatingIsland, Art.PropModel.RockArch, Art.PropModel.CliffChunk,
+                         Art.PropModel.RockLayered, Art.PropModel.RockPillar, Art.PropModel.PondRim, Art.PropModel.GeyserVent,
+                         Art.PropModel.CrystalGeode
+                     })
+                Assert.AreEqual(0, decoration.CountOf(model), model.ToString());
+            // Every prop belongs to a sector; the floating islands hung beside them.
+            foreach (Transform child in decoration.transform) StringAssert.StartsWith("Sektor", child.name);
+            Assert.Greater(decoration.CountOf(Art.PropModel.Boulder), 0, "boulders are still there");
+
+            // Boulders on the old trail are soft on purpose, so a few places may be needed.
+            CapsuleCollider body = null;
+            for (int tries = 0; tries < 6; tries++)
+            {
+                foreach (var candidate in decoration.GetComponentsInChildren<CapsuleCollider>())
+                    if (candidate.transform.parent.name == nameof(Art.PropModel.Boulder)) body = candidate;
+                if (body || !decoration.TryFindPlanned(Art.PropModel.Boulder, out var place)) break;
+                Vector3 up = (place - game.Miner.Planet.transform.position).normalized;
+                Vector3 view = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
+                game.Miner.Place(Station.CrewLocation.Planet, place + up * 6, Quaternion.LookRotation(view, up));
+                yield return null;
+                decoration.RefreshNow();
+            }
+            Assert.IsNotNull(body, "a boulder with a body");
+            Assert.AreEqual(Planets.Placement.PhysicsLayers.IgnoreRaycast, body.gameObject.layer, "tools look through it");
+            var rock = body.transform.parent.GetComponent<MeshRenderer>().bounds;
+            Assert.Less(Vector3.Distance(body.bounds.center, rock.center), 1, "the body sits in the rock");
+            Assert.Greater(body.bounds.extents.magnitude, .5f, "and is about as big");
         }
 
         /// <summary>

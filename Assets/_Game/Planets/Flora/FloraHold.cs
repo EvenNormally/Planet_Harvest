@@ -9,7 +9,7 @@ namespace PlanetHarvest.Planets.Flora
     /// </summary>
     public static class FloraHold
     {
-        /// <summary>Way of the eye in metres. Less than the metre between the end of the fade and the drawing limit.</summary>
+        /// <summary>Way of the eye in metres. Less than what the end of a plant's fade lies before its own limit.</summary>
         public const float EyeSlack = .25f;
         /// <summary>Turn of the view in degrees.</summary>
         public const float TurnSlack = 1.5f;

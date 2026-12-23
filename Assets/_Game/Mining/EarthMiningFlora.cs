@@ -176,12 +176,14 @@ namespace PlanetHarvest.Mining
         internal void PlantsFell(int[] felled)
         {
             if (!Flora || felled == null) return;
+            // A machine swallows hundreds of plants with one bite: like on the host, only a few of them are shown falling.
+            int shown = 0;
             for (int i = 0; i + 1 < felled.Length; i += 2)
             {
                 if (felled[i] < 0 || felled[i + 1] < 0 || felled[i + 1] >= FloraField.SlotsPerSector) continue;
                 var id = new PlantId(felled[i], felled[i + 1]);
                 bool known = Flora.TryGet(id, out var plant);
-                if (!Flora.State.Remove(id) || !known) continue;
+                if (!Flora.State.Remove(id) || !known || shown++ >= FloraFalls.Places) continue;
                 Vector3 foot = planet.transform.TransformPoint(plant.Position);
                 Flora.Fell(id, AwayFrom(foot, Crew ? Crew.NearestCrew(foot) : transform.position));
             }
@@ -190,6 +192,14 @@ namespace PlanetHarvest.Mining
         /// <summary>Removes the plants round a new building, mast or vehicle without a yield (host and solo; guests get the list).</summary>
         internal int ClearPlants(Vector3 world, float radius, bool onlyUndergrowth = false) =>
             Flora && (Crew == null || !Crew.IsGuest) ? Flora.Clear(world, radius, onlyUndergrowth) : 0;
+
+        /// <summary>
+        /// Takes every plant whose foot lies in a ball (the bite of a digging machine) without a yield; a few near the
+        /// camera are seen falling towards the point <paramref name="worldTowards"/> (host and solo; guests get the list).
+        /// Returns the number.
+        /// </summary>
+        internal int SwallowPlants(Vector3 worldCentre, float radius, Vector3 worldTowards) =>
+            Flora && (Crew == null || !Crew.IsGuest) ? Flora.Swallow(worldCentre, radius, worldTowards) : 0;
 
         /// <summary>Fall direction: along the ground, away from whoever cuts.</summary>
         private Vector3 AwayFrom(Vector3 foot, Vector3 eye)

@@ -14,15 +14,28 @@ namespace PlanetHarvest.Planets.Flora
     /// </summary>
     public sealed class FloraWorld : MonoBehaviour
     {
-        /// <summary>Metres round a body within which trunks and thickets are solid.</summary>
-        public const float SolidRadius = 12;
-        private const int FirstColliders = 128, MostColliders = 320;
+        /// <summary>
+        /// Metres round a body within which trunks and thickets are solid, and big undergrowth (only for walkers, who are
+        /// slow; there is a lot of it).
+        /// </summary>
+        public const float SolidRadius = 12, UnderSolidRadius = 8;
+        private const int FirstColliders = 192, MostColliders = 640;
+        /// <summary>Half the straight part and girth of a body when a new capsule asks whether somebody stands in it (m).</summary>
+        private const float BodyHalf = .8f, WalkerGirth = .35f, MachineGirth = 1.2f;
         private const float CollisionInterval = .1f, KeepSeconds = 8;
         /// <summary>Way of a body (m) after which its trunks are looked up again, and seconds after which it is done anyway
         /// (well below <see cref="KeepSeconds"/>, so the sectors round a resting body stay in memory).</summary>
         private const float CollisionStep = .5f, RestInterval = 2;
-        /// <summary>Plants farther from the camera than this fall unseen (metres).</summary>
-        private const float ShowFalls = 90;
+        /// <summary>
+        /// Plants farther from the camera than this fall unseen (metres): felled by hand, and swallowed or left without
+        /// ground by a machine, whose rider looks on from much farther away (the Leviathan's eye is about 110 m from its maw).
+        /// </summary>
+        private const float ShowFalls = 90, ShowMachineFalls = 190;
+        /// <summary>
+        /// Plants that burst into leaves in one frame because their ground was dug away, and beside the falling ones of one
+        /// <see cref="Swallow"/>; the others go unseen in the cloud.
+        /// </summary>
+        private const int GroundBursts = 6, SwallowBursts = 10;
 
         private VoxelPlanet planet;
         private Camera view;
@@ -32,8 +45,10 @@ namespace PlanetHarvest.Planets.Flora
         private float nextCollision, nextTidy, nextRest;
         /// <summary>A plant or the ground below one changed since the capsules were last placed.</summary>
         private bool disturbed = true;
-        /// <summary>The bodies and their places when the capsules were last placed.</summary>
-        private readonly List<(Transform body, Vector3 at)> placed = new List<(Transform, Vector3)>(16);
+        /// <summary>The bodies, their places and whether undergrowth was solid for them when the capsules were last placed.</summary>
+        private readonly List<(Transform body, Vector3 at, bool under)> placed = new List<(Transform, Vector3, bool)>(16);
+        /// <summary>Plants that lost their ground since the last frame (<see cref="FloraSector.Refresh"/>); fixed size.</summary>
+        private readonly List<PlantInfo> lost = new List<PlantInfo>(64);
         private FloraFalls falls;
 
         public FloraState State { get; } = new FloraState();
@@ -44,6 +59,8 @@ namespace PlanetHarvest.Planets.Flora
         /// <summary>Sectors in memory and solid capsules in use (diagnostics).</summary>
         public int LoadedSectors => loaded.Count;
         public int SolidCapsules => solid.Count;
+        /// <summary>Capsules held back at the last placing because somebody stands in them.</summary>
+        public int WaitingCapsules { get; private set; }
         internal Dictionary<int, FloraSector>.ValueCollection Sectors => loaded.Values;
 
         /// <param name="reserved">Planet-local ground point → stays free of plants. Must be the same for host and guests.</param>
@@ -94,7 +111,7 @@ namespace PlanetHarvest.Planets.Flora
         {
             if (!loaded.TryGetValue(id, out var sector))
             {
-                sector = spare.Count > 0 ? spare.Pop() : new FloraSector();
+                sector = spare.Count > 0 ? spare.Pop() : new FloraSector(lost);
                 sector.Load(Map, id, planet, State);
                 loaded.Add(id, sector);
             }
@@ -134,7 +151,8 @@ namespace PlanetHarvest.Planets.Flora
         private void OnRestored()
         {
             Disturb();
-            foreach (var sector in loaded.Values) sector.Recheck = true;
+            // A loaded save replaces the ground as well: what is missing now did not fall before anybody's eyes.
+            foreach (var sector in loaded.Values) sector.Recheck = sector.Quiet = true;
         }
 
         /// <summary>
@@ -284,9 +302,68 @@ namespace PlanetHarvest.Planets.Flora
         /// </summary>
         public void Fell(PlantId id, Vector3 worldAwayDirection)
         {
-            if (!TryGetGrown(id, out var plant, out _)) return;
-            if (!view || (view.transform.position - transform.TransformPoint(plant.Position)).sqrMagnitude > ShowFalls * ShowFalls) return;
+            if (!TryGetGrown(id, out var plant, out _) || !InSight(plant, ShowFalls)) return;
             falls.Fell(plant, FloraSector.IsTree(plant.Species), worldAwayDirection);
+        }
+
+        /// <summary>
+        /// Removes every plant, trees too, whose foot lies in the ball round a point (the bite of a digging machine; what
+        /// grows on another storey of the ground stays) without yield. Trees near the camera fall towards
+        /// <paramref name="worldTowards"/>, some of the rest burst into leaves. Changes <see cref="State"/>, so only solo and
+        /// host call it. Returns the number.
+        /// </summary>
+        public int Swallow(Vector3 worldCentre, float radius, Vector3 worldTowards)
+        {
+            if (Map == null || radius <= 0) return 0;
+            Vector3 centre = transform.InverseTransformPoint(worldCentre);
+            if (!NearGround(centre, radius + 10)) return 0;
+            around.Clear();
+            Map.SectorsAround(centre, radius + 1, around);
+            clearing.Clear();
+            for (int s = 0; s < around.Count; s++)
+            {
+                var sector = Load(around[s]);
+                for (int i = 0; i < sector.Plants.Count; i++)
+                    if (sector.Standing[i] && (sector.Plants[i].Position - centre).sqrMagnitude <= radius * radius) clearing.Add(sector.Plants[i].Id);
+            }
+            int removed = 0, falling = 0, bursts = 0;
+            // The trees first: they get the places for falling plants, bushes only what is left.
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < clearing.Count; i++)
+                {
+                    var id = clearing[i];
+                    bool tree = id.Index < FloraField.TreeSlots * FloraField.TreeSlots;
+                    if (tree != (pass == 0) || !State.Remove(id)) continue;
+                    removed++;
+                    if ((falling >= FloraFalls.Places && bursts >= SwallowBursts) || !TryGetGrown(id, out var plant, out _) || !InSight(plant, ShowMachineFalls)) continue;
+                    if (falling < FloraFalls.Places && (tree || falls.Free > 0))
+                    {
+                        falling++;
+                        falls.Fell(plant, FloraSector.IsTree(plant.Species), worldTowards - transform.TransformPoint(plant.Position));
+                    }
+                    else if (bursts < SwallowBursts)
+                    {
+                        bursts++;
+                        falls.Burst(plant);
+                    }
+                }
+            return removed;
+        }
+
+        private bool InSight(in PlantInfo plant, float limit) =>
+            view && (view.transform.position - transform.TransformPoint(plant.Position)).sqrMagnitude <= limit * limit;
+
+        /// <summary>Plants whose ground was dug away burst into leaves, a few per frame; the trees of a sector come first in the list.</summary>
+        private void ShowLost()
+        {
+            int shown = 0;
+            for (int i = 0; i < lost.Count && shown < GroundBursts; i++)
+            {
+                if (!InSight(lost[i], ShowMachineFalls)) continue;
+                falls.Burst(lost[i]);
+                shown++;
+            }
+            lost.Clear();
         }
 
         private bool NearGround(Vector3 local, float slack)
@@ -332,6 +409,7 @@ namespace PlanetHarvest.Planets.Flora
         private void Update()
         {
             if (Map == null) return;
+            if (lost.Count > 0) ShowLost();
             if (Time.unscaledTime >= nextTidy) Tidy();
             if (Time.time < nextCollision) return;
             if (!disturbed && Time.time < nextRest && BodiesRest())
@@ -342,17 +420,23 @@ namespace PlanetHarvest.Planets.Flora
             RefreshColliders();
         }
 
+        /// <summary>
+        /// Undergrowth stands in the way of walkers only: a ridden vehicle flattens it (<c>VehicleBay.CrushPlants</c>), a
+        /// moment after it got there.
+        /// </summary>
+        private static bool Walks(RadialPlayer player) => !player.Seated && Mathf.Approximately(player.SpeedFactor, 1);
+
         /// <summary>The same bodies as at the last placing, none of them more than <see cref="CollisionStep"/> away.</summary>
         private bool BodiesRest()
         {
             int n = 0;
-            foreach (var player in RadialPlayer.Active) if (player && !Rests(player.transform, n++)) return false;
-            foreach (var body in bodies) if (body && !Rests(body, n++)) return false;
+            foreach (var player in RadialPlayer.Active) if (player && !Rests(player.transform, Walks(player), n++)) return false;
+            foreach (var body in bodies) if (body && !Rests(body, false, n++)) return false;
             return n == placed.Count;
         }
 
-        private bool Rests(Transform body, int index) => index < placed.Count && ReferenceEquals(placed[index].body, body) &&
-            (placed[index].at - body.position).sqrMagnitude < CollisionStep * CollisionStep;
+        private bool Rests(Transform body, bool under, int index) => index < placed.Count && ReferenceEquals(placed[index].body, body) &&
+            placed[index].under == under && (placed[index].at - body.position).sqrMagnitude < CollisionStep * CollisionStep;
 
         /// <summary>Moves the capsule pool to the plants round the local bodies now (after a teleport; tests).</summary>
         public void RefreshColliders()
@@ -361,9 +445,16 @@ namespace PlanetHarvest.Planets.Flora
             nextRest = Time.time + RestInterval;
             disturbed = false;
             placed.Clear();
+            WaitingCapsules = 0;
             stamp++;
-            foreach (var player in RadialPlayer.Active) if (player) Solidify(player.transform);
-            foreach (var body in bodies) if (body) Solidify(body);
+            int walkers = 0;
+            foreach (var player in RadialPlayer.Active)
+            {
+                if (!player) continue;
+                Solidify(player.transform, Walks(player));
+                walkers++;
+            }
+            foreach (var body in bodies) if (body) Solidify(body, false);
             for (int i = 0; i < pool.Count; i++)
             {
                 if (stamps[i] == stamp || !pool[i].enabled) continue;
@@ -372,18 +463,18 @@ namespace PlanetHarvest.Planets.Flora
                 free.Push(i);
             }
             // New ones last, so that the capsules just freed are available.
-            for (int i = 0; i < missing.Count; i++) Place(missing[i].plant, missing[i].capsule);
+            for (int i = 0; i < missing.Count; i++) Place(missing[i].plant, missing[i].capsule, walkers);
             missing.Clear();
         }
 
-        private readonly List<(PlantInfo plant, int capsule)> missing = new List<(PlantInfo, int)>(64);
+        private readonly List<(PlantInfo plant, int capsule)> missing = new List<(PlantInfo, int)>(256);
 
         private static long Key(PlantId id, int capsule) => ((long)id.Sector << 24) | ((long)id.Index << 8) | (uint)capsule;
 
-        private void Solidify(Transform body)
+        private void Solidify(Transform body, bool under)
         {
             Vector3 world = body.position;
-            placed.Add((body, world));
+            placed.Add((body, world, under));
             Vector3 local = transform.InverseTransformPoint(world);
             if (!NearGround(local, 30)) return;
             around.Clear();
@@ -395,8 +486,10 @@ namespace PlanetHarvest.Planets.Flora
                 {
                     if (!sector.Standing[i]) continue;
                     var plant = sector.Plants[i];
-                    if (!plant.Blocks || (plant.Position - local).sqrMagnitude > SolidRadius * SolidRadius) continue;
-                    int count = FloraShape.CapsuleCount(Map.Row(plant.Species), plant);
+                    if (!plant.Solid || !(plant.Blocks || under)) continue;
+                    float reach = plant.Blocks ? SolidRadius : UnderSolidRadius;
+                    if ((plant.Position - local).sqrMagnitude > reach * reach) continue;
+                    int count = FloraShape.SolidCount(Map.Row(plant.Species), plant);
                     for (int c = 0; c < count; c++)
                     {
                         if (solid.TryGetValue(Key(plant.Id, c), out int at)) stamps[at] = stamp;
@@ -406,20 +499,39 @@ namespace PlanetHarvest.Planets.Flora
             }
         }
 
-        private void Place(in PlantInfo plant, int index)
+        /// <summary>
+        /// A new capsule never closes round somebody (load, respawn, joining, teleport into a thicket): it is asked for again
+        /// at every later placing, after <see cref="RestInterval"/> at the latest, until the body has left.
+        /// </summary>
+        private bool Occupied(Vector3 a, Vector3 b, float radius, int walkers)
+        {
+            for (int i = 0; i < placed.Count; i++)
+            {
+                Vector3 middle = transform.InverseTransformPoint(placed[i].at), half = middle.normalized * BodyHalf;
+                if (FloraShape.Touches(a, b, radius, middle - half, middle + half, i < walkers ? WalkerGirth : MachineGirth)) return true;
+            }
+            return false;
+        }
+
+        /// <param name="walkers">So many of the bodies in <see cref="placed"/> are players; they come first.</param>
+        private void Place(in PlantInfo plant, int index, int walkers)
         {
             long key = Key(plant.Id, index);
             if (solid.ContainsKey(key)) return;     // two bodies side by side ask for the same trunk
+            FloraShape.Solid(Map.Row(plant.Species), plant, index, out var a, out var b, out float radius);
+            if (Occupied(a, b, radius, walkers))
+            {
+                WaitingCapsules++;
+                return;
+            }
             if (free.Count == 0)
             {
                 if (pool.Count >= MostColliders) return;
                 AddCollider();
             }
             int at = free.Pop();
-            FloraShape.Capsule(Map.Row(plant.Species), plant, index, out var a, out var b, out float radius);
             Vector3 axis = b - a;
             float length = axis.magnitude;
-            if (length > FloraShape.MaxSolidHeight) { axis *= FloraShape.MaxSolidHeight / length; length = FloraShape.MaxSolidHeight; }
             var capsule = pool[at];
             capsule.transform.localPosition = a + axis * .5f;
             capsule.transform.localRotation = length > .01f ? Quaternion.FromToRotation(Vector3.up, axis) : Quaternion.identity;
