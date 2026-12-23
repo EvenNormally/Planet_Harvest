@@ -6,12 +6,12 @@ detail on a shared humanoid skeleton:
   * every coordinate in the build scripts is UNITY space (metres, x right, y up, z forward = the way the miner looks);
     B() of the tool kit mirrors it into Blender and Unity's importer (bakeAxisConversion) mirrors it back;
   * feet on y = 0, the game puts the model 1.1 m below the player's capsule centre;
-  * every piece is weighted rigidly to one bone (or blended between two along y); pieces overlap at the joints so a
-    bent joint never opens a gap;
+  * suit shells are rigid to one bone; under each joint runs a dark sleeve blended between both bones with a ball
+    inside, so a bent joint never opens a gap;
   * colours are vertex colours ("Col", sRGB, alpha = baked AO) with the Field Finish class in the UV set "Surface";
   * material slots (= draws): PH_finish (the whole suit), PH_glow_lamp (lamps), PH_visor (black visor with the pixel
     face, UV0 = visor coordinates), PH_pack (ore lumps and fill gauge, UV0 = lump / segment code), PH_glass (pack windows);
-  * faceted look: flat shading everywhere but on the visor and the glass.
+  * look: broad flat facets with narrow soft edges (Mesher, shade_mesh); visor and glass are smooth.
 
 Bone contract (Assets/_Game/Characters/CharacterRig.cs looks these names up):
   Root > Hips > Spine > Chest > Neck > Head > HelmetSocket
@@ -51,16 +51,16 @@ def hexc(h):
 
 # Shared crew colours (sampled from the reference sheet). Suit colours come from the character specs.
 SHARED = {
-    "cream": (hexc("#D9C3A0"), PAINTED),
-    "cream_dark": (hexc("#B9A07C"), PAINTED),
-    "strap": (hexc("#4B4039"), PAINTED),
-    "strap_dark": (hexc("#3A312C"), PAINTED),
-    "glove": (hexc("#4A4440"), PAINTED),
+    "cream": (hexc("#DDBF94"), PAINTED),
+    "cream_dark": (hexc("#B2946B"), PAINTED),
+    "strap": (hexc("#4F453F"), PAINTED),
+    "strap_dark": (hexc("#453B36"), PAINTED),
+    "glove": (hexc("#5A504A"), PAINTED),
     "glove_dark": (hexc("#38332F"), PAINTED),
-    "boot": (hexc("#463C36"), PAINTED),
-    "sole": (hexc("#CDB48D"), PAINTED),
+    "boot": (hexc("#5C514B"), PAINTED),
+    "sole": (hexc("#DDBE94"), PAINTED),
     "frame": (hexc("#2E2A28"), PAINTED),
-    "pack": (hexc("#4D4540"), PAINTED),
+    "pack": (hexc("#544A45"), PAINTED),
     "visor_rim": (hexc("#1E1C1B"), PAINTED),
     "visor": (hexc("#0B0C0E"), GLASS),
     "lamp": (hexc("#FFF1B8"), CRYSTAL),
@@ -71,7 +71,6 @@ SHARED = {
 
 # slot name -> Blender material
 SLOTS = ("PH_finish", "PH_glow_lamp", "PH_visor", "PH_pack", "PH_glass")
-FLAT_SLOTS = {"PH_finish", "PH_glow_lamp", "PH_pack"}
 
 
 # ------------------------------------------------------------------ small math helpers (Unity space)
@@ -107,6 +106,8 @@ def trs(pos=(0, 0, 0), rot=(0, 0, 0), size=(1, 1, 1)):
 
 def superellipse(w, d, e, n, offset=0.5):
     """Closed section in the x-z plane: width w (x), depth d (z), exponent e (2 ellipse, 4+ rounded box)."""
+    if n == 4:
+        e = 8.0  # a four-sided stand-in keeps the full width
     pts = []
     for k in range(n):
         t = 2 * math.pi * (k + offset) / n
@@ -115,230 +116,356 @@ def superellipse(w, d, e, n, offset=0.5):
     return pts
 
 
-# ------------------------------------------------------------------ geometry builders -> (verts, faces[, uvs])
-def loft(sections, n, cap0="flat", cap1="flat"):
-    """Rings of superellipse sections along local +Y.
-    sections: (y, w, d, e[, cx, cz]); cap: "flat", None, or a number = a pole at that local y."""
-    verts, faces, rings = [], [], []
-    for s in sections:
-        y, w, d, e = s[:4]
-        cx = s[4] if len(s) > 4 else 0.0
-        cz = s[5] if len(s) > 5 else 0.0
-        ring = []
-        for x, z in superellipse(w, d, e, n):
-            verts.append((cx + x, y, cz + z))
-            ring.append(len(verts) - 1)
-        rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
-        faces += [(a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]) for k in range(n)]
-    for cap, ring, sign, s in ((cap0, rings[0], -1, sections[0]), (cap1, rings[-1], 1, sections[-1])):
-        if cap == "flat":
-            faces.append(tuple(ring) if sign < 0 else tuple(reversed(ring)))
-        elif cap is not None:
-            # pole at local y = cap (domes, rounded ends)
-            cx = s[4] if len(s) > 4 else 0.0
-            cz = s[5] if len(s) > 5 else 0.0
-            verts.append((cx, float(cap), cz))
-            p = len(verts) - 1
-            if sign < 0:
-                faces += [(ring[(k + 1) % n], ring[k], p) for k in range(n)]
-            else:
-                faces += [(ring[k], ring[(k + 1) % n], p) for k in range(n)]
+# ------------------------------------------------------------------ geometry builders -> (verts, faces)
+def skin(rows, wrap_row=False, wrap_col=True, cap0=False, cap1=False):
+    """Quads between rows of points (all rows the same length). wrap_col closes each row to a ring, wrap_row joins the
+    last row to the first; cap0 / cap1 close the first / last ring with one n-gon."""
+    n = len(rows[0])
+    verts = [tuple(p) for r in rows for p in r]
+    faces = []
+    count = len(rows)
+    for r in range(count if wrap_row else count - 1):
+        a, b = r * n, ((r + 1) % count) * n
+        for k in range(n if wrap_col else n - 1):
+            k2 = (k + 1) % n
+            faces.append((a + k, b + k, b + k2, a + k2))
+    if cap0:
+        faces.append(tuple(range(n)))
+    if cap1:
+        faces.append(tuple(reversed(range((count - 1) * n, count * n))))
     return verts, faces
 
 
-def dome(rx, ry, rz, n, rings, lat0=-90.0, lat1=90.0, cap0="flat"):
+def loft(sections, n, cap0="flat", cap1="flat"):
+    """Rings of superellipse sections along local +Y.
+    sections: (y, w, d, e[, cx, cz]); cap: "flat", None, or a number = a pole at that local y."""
+    rows = []
+    for s in sections:
+        cx = s[4] if len(s) > 4 else 0.0
+        cz = s[5] if len(s) > 5 else 0.0
+        rows.append([(cx + x, s[0], cz + z) for x, z in superellipse(s[1], s[2], s[3], n)])
+    verts, faces = skin(rows, cap0=cap0 == "flat", cap1=cap1 == "flat")
+    for cap, first, s in ((cap0, 0, sections[0]), (cap1, (len(rows) - 1) * n, sections[-1])):
+        if cap is None or cap == "flat":
+            continue
+        verts.append((s[4] if len(s) > 4 else 0.0, float(cap), s[5] if len(s) > 5 else 0.0))
+        p = len(verts) - 1
+        for k in range(n):
+            a, b = first + k, first + (k + 1) % n
+            faces.append((b, a, p) if first == 0 else (a, b, p))
+    return verts, faces
+
+
+def dome(rx, ry, rz, n, rings, lat0=-90.0, lat1=90.0):
     """Ellipsoid (or a latitude band of it) centred on the origin, axis +Y. Full ends close with poles."""
     sections = []
     for i in range(rings + 1):
         lat = math.radians(lerp(lat0, lat1, i / rings))
         c = math.cos(lat)
-        if c < 1e-3:
-            continue
-        sections.append((ry * math.sin(lat), 2 * rx * c, 2 * rz * c, 2.0))
-    c0 = -ry if lat0 <= -89.9 else cap0
-    c1 = ry if lat1 >= 89.9 else "flat"
-    return loft(sections, n, c0, c1)
+        if c > 1e-3:
+            sections.append((ry * math.sin(lat), 2 * rx * c, 2 * rz * c, 2.0))
+    return loft(sections, n, -ry if lat0 <= -89.9 else "flat", ry if lat1 >= 89.9 else "flat")
 
 
-def rbox(w, h, d, n=12, e=5.0, rows=None, taper=1.0, radius=0.3):
-    """Rounded box along +Y (centred): superellipse sections (exponent e rounds the vertical edges), the top and
-    bottom edges rounded with `radius` (share of the smallest size) over `rows` steps; `taper` scales the top."""
-    rows = max(1, rows or 2)
-    rr = min(w, h, d) * radius
-    sections = []
-    for end_sign in (-1, 1):
-        steps = range(rows + 1) if end_sign < 0 else range(rows, -1, -1)
-        for i in steps:
-            th = math.pi / 2 * i / rows
-            y = end_sign * (h / 2 - rr * (1 - math.cos(th)))
-            inset = rr * (1 - math.sin(th))
-            sc = lerp(1.0, taper, (y + h / 2) / h)
-            sections.append((y, max(0.002, (w - 2 * inset) * sc), max(0.002, (d - 2 * inset) * sc), e))
-    # drop duplicate middle rings
-    clean = [sections[0]]
-    for s in sections[1:]:
-        if abs(s[0] - clean[-1][0]) > 1e-6:
-            clean.append(s)
-    return loft(clean, n, "flat", "flat")
+def cut_corners(w, h, c):
+    """Rectangle with cut corners (octagon) around the origin."""
+    c = min(c, w * 0.49, h * 0.49)
+    x, y = w / 2, h / 2
+    return [(x, -y + c), (x, y - c), (x - c, y), (-x + c, y), (-x, y - c), (-x, -y + c), (-x + c, -y), (x - c, -y)]
 
 
-def sweep(points, section, caps=True):
-    return K.geo_sweep(points, section, caps)
+def slab(outline, thick, chamfer):
+    """Plate in the local x-y plane standing on z = 0, front face at z = thick with a chamfered rim (convex outline)."""
+    hw = max(abs(p[0]) for p in outline)
+    hh = max(abs(p[1]) for p in outline)
+    if chamfer <= 0:
+        return skin([[(x, y, z) for x, y in outline] for z in (0.0, thick)], cap0=True, cap1=True)
+    kx, ky = 1 - chamfer / hw, 1 - chamfer / hh
+    rows = [[(x, y, 0.0) for x, y in outline], [(x, y, thick - chamfer) for x, y in outline],
+            [(x * kx, y * ky, thick) for x, y in outline]]
+    return skin(rows, cap0=True, cap1=True)
 
 
-def rect_section(w, t):
-    return [(-t / 2, -w / 2), (t / 2, -w / 2), (t / 2, w / 2), (-t / 2, w / 2)]
+def cbox(w, h, d, c, top=None, bottom=None, corner=None, top_scale=(1, 1), corners=True):
+    """Box centred on the origin with every edge chamfered: c (sides), top / bottom chamfer heights, `corner` = cut of
+    the four upright edges, `top_scale` tapers the upper face in x and z."""
+    top = c if top is None else top
+    bottom = c if bottom is None else bottom
+    corner = c if corner is None else corner
+    if corners:
+        o = cut_corners(w, d, corner)
+    else:
+        o = [(w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2), (-w / 2, -d / 2)]
+
+    def ring(y, inset, sx=1.0, sz=1.0):
+        kx, kz = 1 - 2 * inset / w, 1 - 2 * inset / d
+        return [(x * kx * sx, y, z * kz * sz) for x, z in o]
+
+    rows = []
+    if bottom > 0:
+        rows.append(ring(-h / 2, bottom))
+    rows.append(ring(-h / 2 + bottom, 0))
+    rows.append(ring(h / 2 - top, 0, *(top_scale if top <= 0 else (1, 1))))
+    if top > 0:
+        rows.append(ring(h / 2, top, *top_scale))
+    return skin(rows, cap0=True, cap1=True)
+
+
+def ribbon(points, normals, width, thick, sink=0.012, chamfer=0.35):
+    """Flat band along `points`, its face turned to `normals`: `thick` proud of the path, `sink` below it, long edges
+    chamfered (share of the thickness; 0 = plain box section)."""
+    pts = [Vector(p) for p in points]
+    rows = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        n = Vector(normals[i])
+        n = (n - t * n.dot(t)).normalized()
+        side = t.cross(n)
+        w = (width[i] if isinstance(width, (list, tuple)) else width) / 2
+        c = thick * chamfer
+        sec = [(-w, -sink), (-w, thick - c), (-w + c * 1.3, thick), (w - c * 1.3, thick), (w, thick - c), (w, -sink)] if c else \
+              [(-w, -sink), (-w, thick), (w, thick), (w, -sink)]
+        rows.append([p + side * x + n * y for x, y in sec])
+    return skin(rows, cap0=True, cap1=True)
+
+
+def tube_path(points, sizes, n, across=(0, 0, 1), e=2.6, tip=None):
+    """Loft along a polyline: sizes (w along `across`, d) per point; `tip` = rounded end that far beyond the last point."""
+    pts = [Vector(p) for p in points]
+    rows = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        x = Vector(across)
+        x = (x - t * x.dot(t)).normalized()
+        z = t.cross(x)
+        rows.append([p + x * a + z * b for a, b in superellipse(sizes[i][0], sizes[i][1], e, n)])
+    if tip:
+        t = (pts[-1] - pts[-2]).normalized()
+        centre = pts[-1]
+        rows.append([centre + (q - centre) * 0.62 + t * tip for q in rows[-1]])
+    return skin(rows, cap0=True, cap1=True)
 
 
 def transform(geo, m):
-    verts, faces = geo[0], geo[1]
-    return [tuple(m @ Vector(v)) for v in verts], faces
+    return [tuple(m @ Vector(v)) for v in geo[0]], geo[1]
+
+
+def cut(geo, cutter):
+    """geo minus cutter (exact boolean through two throw-away objects)."""
+    objs = []
+    for name, g in (("cut_a", geo), ("cut_b", cutter)):
+        me = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        vs = [bm.verts.new(v) for v in g[0]]
+        for f in g[1]:
+            bm.faces.new([vs[i] for i in f])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        objs.append(o)
+    mod = objs[0].modifiers.new("Cut", 'BOOLEAN')
+    mod.operation = 'DIFFERENCE'
+    mod.solver = 'EXACT'
+    mod.object = objs[1]
+    ev = objs[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    out = [tuple(v.co) for v in me.vertices], [tuple(p.vertices) for p in me.polygons]
+    ev.to_mesh_clear()
+    for o in objs:
+        me = o.data
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(me)
+    return out
+
+
+def bevelled(geo, width, angle=14.0):
+    """Every edge sharper than `angle` degrees replaced by a narrow strip: the soft facet edges of the reference."""
+    m = Mesher({"x": ((0, 0, 0), 0)}, 0)
+    m.add(geo, "x", "Root", bevel=width, angle=angle)
+    return [tuple(v) for v in m.verts], [f[0] for f in m.faces]
 
 
 # ------------------------------------------------------------------ the mesh accumulator
+FLAT, SOFT, SMOOTH = 0, 1, 2
+
+
 class Mesher:
-    """Collects pieces in Unity space with colour, slot, bone weights, flat/smooth and optional UV0."""
+    """Collects pieces in Unity space with colour, slot, bone weights, shading and optional UV0.
+
+    The look of the reference sheet: broad flat facets with soft edges. A piece gets its facets from few sides and
+    rings, its soft edges from a one-step bevel (`bevel`) or a modelled chamfer, and SOFT shading = normals weighted by
+    face area, so the facets stay flat and only the narrow strips between them bend the light. Lower levels of detail
+    leave the strips out and are shaded flat."""
 
     def __init__(self, palette, lod):
         self.palette = palette
         self.lod = lod
         self.verts = []        # Unity space
         self.weights = []      # per vertex {bone: weight}
-        self.faces = []        # (vertex tuple, colour, slot, smooth)
-        self.uv = {}           # (face index, corner) -> (u, v)
-        self.vuv = {}          # vertex -> (u, v) (simpler: per-vertex UV0)
+        self.faces = []        # (vertex tuple wound outwards in Unity space, colour, slot, shading)
+        self.vuv = {}          # vertex -> (u, v)
 
     def seg(self, n, low=6):
-        """Round segment count for this level of detail."""
-        f = (1.0, 0.6, 0.38)[self.lod]
-        return max(low, int(round(n * f / 2)) * 2)
+        """Side count for this level of detail (even)."""
+        return max(min(low, (6, 6, 4)[self.lod]), int(round(n * (1.0, 0.75, 0.5)[self.lod] / 2)) * 2)
 
-    def add(self, geo, color, bone, matrix=None, slot="PH_finish", smooth=None, uv=None, blend=None):
-        """smooth: None = smooth by angle (curves soft, edges over SHARP_ANGLE crisp), True = all smooth,
-        False = faceted (ore lumps). geo = (verts, faces); `bone` a bone name, or a function(Unity point) -> {bone: weight}; `uv` optional
-        function(vertex index in geo, Unity point) -> (u, v)."""
-        if color not in self.palette:
-            raise KeyError("unknown colour " + color)
+    def add(self, geo, color, bone, matrix=None, slot="PH_finish", shade=None, uv=None, bevel=0.0, angle=14.0,
+            paint=None, recess=None, facing=None):
+        """geo = (verts, faces); `bone` a bone name or a function(Unity point) -> {bone: weight}; `uv` a function(vertex
+        index in geo, Unity point) -> (u, v). `paint`(face centre, face normal) -> colour or None recolours facets;
+        `recess` = ({colours}, depth) sinks the facets of those colours below their neighbours. `facing` orients an open
+        surface (a direction it looks along); closed pieces find their outside themselves."""
         m = matrix if matrix is not None else Matrix.Identity(4)
-        base = len(self.verts)
+        bm = bmesh.new()
+        tag = bm.verts.layers.int.new("source")
+        col = bm.faces.layers.int.new("colour")
+        names = [color]
+        new = []
         for i, v in enumerate(geo[0]):
-            p = m @ Vector(v)
-            self.verts.append(p)
-            w = bone(p) if callable(bone) else {bone: 1.0}
-            self.weights.append(w)
-            if uv:
-                self.vuv[base + i] = uv(i, p)
+            bv = bm.verts.new(m @ Vector(v))
+            bv[tag] = i
+            new.append(bv)
         for f in geo[1]:
-            self.faces.append((tuple(base + i for i in f), color, slot, smooth))
+            try:
+                bm.faces.new([new[i] for i in f])
+            except ValueError:
+                pass
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.normal_update()
+        if facing is not None and sum(f.normal.dot(Vector(facing)) * f.calc_area() for f in bm.faces) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+            bm.normal_update()
+        if paint:
+            for f in bm.faces:
+                c = paint(f.calc_center_median(), f.normal)
+                if c:
+                    if c not in names:
+                        names.append(c)
+                    f[col] = names.index(c)
+        fine = self.lod == 0
+        if bevel > 0 and fine:
+            # not along colour borders: a strip there would fray the border
+            sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(angle) and
+                     e.link_faces[0][col] == e.link_faces[1][col]]
+            if sharp:
+                bmesh.ops.bevel(bm, geom=sharp, offset=bevel, offset_type='OFFSET', segments=1, profile=0.5,
+                                affect='EDGES', clamp_overlap=True, material=-1)
+                bm.normal_update()
+        if recess and fine:
+            low = [f for f in bm.faces if names[f[col]] in recess[0]]
+            if low and len(low) < len(bm.faces):
+                key = low[0][col]
+                before = set(bm.faces)
+                bmesh.ops.inset_region(bm, faces=low, use_boundary=True, use_even_offset=True, thickness=recess[1] * 0.8,
+                                       depth=-recess[1])
+                for f in bm.faces:
+                    if f not in before:
+                        f[col] = key
+                bm.normal_update()
+        big = [f for f in bm.faces if len(f.verts) > 4]
+        if big:
+            bmesh.ops.triangulate(bm, faces=big, quad_method='BEAUTY', ngon_method='BEAUTY')
+        if shade is None:
+            shade = SOFT if fine else FLAT
+        base = len(self.verts)
+        bm.verts.index_update()
+        for v in bm.verts:
+            p = v.co.copy()
+            self.verts.append(p)
+            self.weights.append(bone(p) if callable(bone) else {bone: 1.0})
+            if uv:
+                self.vuv[base + v.index] = uv(v[tag], p)
+        for f in bm.faces:
+            c = names[f[col]]
+            if c not in self.palette:
+                raise KeyError("unknown colour " + c)
+            self.faces.append((tuple(base + v.index for v in f.verts), c, slot, shade))
+        bm.free()
         return base
 
     # --- convenience shapes
-    def loft(self, sections, n, color, bone, matrix=None, cap0="flat", cap1="flat", **kw):
-        return self.add(loft(sections, self.seg(n), cap0, cap1), color, bone, matrix, **kw)
+    def loft(self, sections, n, color, bone, matrix=None, cap0="flat", cap1="flat", low=6, **kw):
+        return self.add(loft(sections, self.seg(n, low), cap0, cap1), color, bone, matrix, **kw)
 
-    def rbox(self, size, color, bone, matrix=None, n=12, e=5.0, rows=2, taper=1.0, radius=0.3, **kw):
-        w, h, d = size
-        rows = rows if self.lod == 0 else 1
-        return self.add(rbox(w, h, d, self.seg(n, 8), e, rows, taper, radius), color, bone, matrix, **kw)
-
-    def dome(self, radii, color, bone, matrix=None, n=16, rings=6, lat0=-90.0, lat1=90.0, **kw):
-        rings = max(3, int(round(rings * (1.0, 0.7, 0.5)[self.lod])))
-        return self.add(dome(radii[0], radii[1], radii[2], self.seg(n), rings, lat0, lat1), color, bone, matrix, **kw)
-
-    def tube(self, a, b, r0, r1, color, bone, n=12, forward=(0, 0, 1), e=2.0, rows=1, cap0="flat", cap1="flat", **kw):
+    def limb(self, a, b, profile, color, bone, n=8, e=2.4, forward=(0, 0, 1), cap0="flat", cap1="flat", **kw):
+        """Faceted limb from a to b; profile = [(t 0..1, half width x, half depth z[, offset x, offset z])]."""
         a, b = Vector(a), Vector(b)
         length = (b - a).length
-        sections = [(length * i / rows, 2 * lerp(r0, r1, i / rows), 2 * lerp(r0, r1, i / rows), e) for i in range(rows + 1)]
+        sections = [(length * p[0], 2 * p[1], 2 * p[2], e, *(p[3:] or (0.0, 0.0))) for p in profile]
         return self.loft(sections, n, color, bone, frame_y(a, b - a, forward), cap0, cap1, **kw)
 
-    def limb(self, a, b, profile, color, bone, n=10, e=2.3, forward=(0, 0, 1), cap0="flat", cap1="flat", **kw):
-        """One clean faceted limb from a to b; profile = [(t 0..1, radius x, radius z)]."""
-        a, b = Vector(a), Vector(b)
-        length = (b - a).length
-        sections = [(length * t, 2 * rx, 2 * rz, e) for t, rx, rz in profile]
-        return self.loft(sections, n, color, bone, frame_y(a, b - a, forward), cap0, cap1, **kw)
+    def dome(self, radii, color, bone, matrix=None, n=8, rings=5, lat0=-90.0, lat1=90.0, **kw):
+        rings = max(3, int(round(rings * (1.0, 0.8, 0.6)[self.lod])))
+        return self.add(dome(*radii, self.seg(n), rings, lat0, lat1), color, bone, matrix, **kw)
 
-    def strip(self, points, width, thick, color, bone, **kw):
-        return self.add(sweep(points, rect_section(width, thick)), color, bone, **kw)
+    def cbox(self, size, color, bone, matrix=None, c=0.01, **kw):
+        shape = {k: kw.pop(k) for k in ("top", "bottom", "corner", "top_scale", "corners") if k in kw}
+        if self.lod == 2:
+            shape["corners"] = False
+        if self.lod >= 1:
+            # keep big slopes, drop the small chamfers
+            for k in ("top", "bottom"):
+                if shape.get(k, c) < 0.02:
+                    shape[k] = 0
+        return self.add(cbox(*size, c, **shape), color, bone, matrix, **kw)
+
+    def slab(self, outline, thick, color, bone, matrix, c=0.008, **kw):
+        return self.add(slab(outline, thick, c if self.lod == 0 else 0), color, bone, matrix, **kw)
+
+    def disc(self, rings, n, color, bone, origin, axis, **kw):
+        """Turned part along `axis`: rings = [(distance, radius)]."""
+        return self.loft([(d, 2 * r, 2 * r, 2.0) for d, r in rings], n, color, bone, frame_y(origin, axis), **kw)
+
+    def ribbon(self, points, normals, width, thick, color, bone, sink=0.012, **kw):
+        if self.lod == 2 and len(points) > 4 and not isinstance(width, (list, tuple)):
+            keep = [0] + list(range(2, len(points) - 1, 2)) + [len(points) - 1]
+            points, normals = [points[i] for i in keep], [normals[i] for i in keep]
+        return self.add(ribbon(points, normals, width, thick, sink, 0.35 if self.lod == 0 else 0), color, bone, **kw)
 
     def triangles(self):
         return sum(len(f[0]) - 2 for f in self.faces)
 
+    def tally(self):
+        """Triangles per piece owner (first bone, colour), largest first."""
+        out = {}
+        for f in self.faces:
+            key = f"{max(self.weights[f[0][0]].items(), key=lambda w: w[1])[0]}/{f[1]}"
+            out[key] = out.get(key, 0) + len(f[0]) - 2
+        return sorted(out.items(), key=lambda kv: -kv[1])
+
     # --- output
     def build(self, name, rig, materials):
-        return self._build_mesh(name, rig, materials)
-
-    def _build_mesh(self, name, rig, materials):
-        bm = bmesh.new()
-        colour_layer = bm.faces.layers.int.new("colour")
-        colours = sorted({c for _, c, _, _ in self.faces})
-        cindex = {c: i for i, c in enumerate(colours)}
-        bverts = [bm.verts.new(B(p)) for p in self.verts]
-        bm.verts.ensure_lookup_table()
+        colours = sorted({f[1] for f in self.faces})
         slot_index = {s: i for i, s in enumerate(SLOTS)}
-        made = []
-        face_mode = {}
-        for vs, color, slot, smooth_face in self.faces:
-            try:
-                f = bm.faces.new([bverts[i] for i in vs])
-            except ValueError:
-                continue
-            f.material_index = slot_index[slot]
-            face_mode[f] = smooth_face
-            f[colour_layer] = cindex[color]
-            made.append(f)
-        bmesh.ops.recalc_face_normals(bm, faces=made)
-        # rounded look: smooth shading, crisp only where two faces meet at a real edge (and around faceted pieces)
-        for f in made:
-            f.smooth = face_mode[f] is not False
-        for e in bm.edges:
-            if len(e.link_faces) != 2:
-                continue
-            a, b = e.link_faces
-            if not a.smooth or not b.smooth:
-                e.smooth = False
-            elif face_mode.get(a) is True and face_mode.get(b) is True:
-                e.smooth = True
-            else:
-                e.smooth = e.calc_face_angle(0.0) < SHARP_ANGLE
-        big = [f for f in bm.faces if len(f.verts) > 4]
-        if big:
-            bmesh.ops.triangulate(bm, faces=big, quad_method='BEAUTY', ngon_method='BEAUTY')
-        uv0 = bm.loops.layers.uv.new("UVMap")
-        for f in bm.faces:
-            for loop in f.loops:
-                loop[uv0].uv = self.vuv.get(loop.vert.index, (0.0, 0.0))
         mesh = bpy.data.meshes.new(name)
-        bm.to_mesh(mesh)
-        face_colour = [0] * len(mesh.polygons)
-        bm.faces.ensure_lookup_table()
-        for i, f in enumerate(bm.faces):
-            face_colour[i] = f[colour_layer]
-        bm.free()
+        # B() swaps two axes (a reflection): reversed corners keep the outside outside
+        polys = [tuple(reversed(f[0])) for f in self.faces]
+        mesh.from_pydata([B(p) for p in self.verts], [], polys)
+        mesh.polygons.foreach_set("material_index", [slot_index[f[2]] for f in self.faces])
+        mesh.polygons.foreach_set("use_smooth", [True] * len(polys))
+        shade = mesh.attributes.new("shade", 'INT', 'FACE')
+        shade.data.foreach_set("value", [f[3] for f in self.faces])
+        uv0, cols, surf = [], [], []
+        for vs, f in zip(polys, self.faces):
+            rgb, cls = self.palette[f[1]]
+            for i in vs:
+                uv0.extend(self.vuv.get(i, (0.0, 0.0)))
+                cols.extend((rgb[0], rgb[1], rgb[2], 1.0))
+                surf.extend((cls + 1.0, 0.0))
+        mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", uv0)
+        mesh.uv_layers.new(name="Surface").data.foreach_set("uv", surf)
+        mesh.uv_layers.active = mesh.uv_layers[0]
+        mesh.uv_layers[0].active_render = True
         for s in SLOTS:
             mesh.materials.append(materials[s])
-        # vertex colours (sRGB) per corner
         attr = mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER')
-        cols = []
-        classes = []
-        for i, poly in enumerate(mesh.polygons):
-            rgb, cls = self.palette[colours[face_colour[i]]]
-            cols.extend((rgb[0], rgb[1], rgb[2], 1.0) * poly.loop_total)
-            classes.extend([cls] * poly.loop_total)
         attr.data.foreach_set("color_srgb", cols)
         mesh.color_attributes.active_color = attr
         mesh.color_attributes.render_color_index = 0
-        surface = mesh.uv_layers.new(name="Surface")
-        flat = []
-        for c in classes:
-            flat.extend((c + 1.0, 0.0))
-        surface.data.foreach_set("uv", flat)
-        mesh.uv_layers.active = mesh.uv_layers[0]
-        mesh.uv_layers[0].active_render = True
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
-        # vertex groups (vertex order is kept by bmesh for created verts)
         groups = {}
         for vi, w in enumerate(self.weights):
             for bone, weight in w.items():
@@ -355,7 +482,61 @@ class Mesher:
         return obj
 
 
-SHARP_ANGLE = math.radians(46.0)
+def shade_mesh(obj):
+    """Writes the corner normals from the "shade" face attribute (call last, after any decimation): FLAT = the face,
+    SMOOTH = area-weighted over all neighbours, SOFT = facets flat, but a face much smaller than its neighbours (a bevel
+    strip, a chamfer) takes their normals at the shared corners and so becomes the soft edge between them."""
+    me = obj.data
+    attr = me.attributes.get("shade")
+    modes = [0] * len(me.polygons)
+    if attr:
+        attr.data.foreach_get("value", modes)
+    around = [[] for _ in me.vertices]
+    for p in me.polygons:
+        for v in p.vertices:
+            around[v].append(p.index)
+    # facets = connected coplanar faces (triangulated caps, boolean leftovers)
+    owner = list(range(len(me.polygons)))
+
+    def find(i):
+        while owner[i] != i:
+            owner[i] = owner[owner[i]]
+            i = owner[i]
+        return i
+
+    by_edge = {}
+    for p in me.polygons:
+        for key in p.edge_keys:
+            by_edge.setdefault(key, []).append(p.index)
+    for pair in by_edge.values():
+        if len(pair) == 2 and me.polygons[pair[0]].normal.dot(me.polygons[pair[1]].normal) > 0.9995:
+            owner[find(pair[0])] = find(pair[1])
+    facet = [find(i) for i in range(len(owner))]
+    sums, areas = {}, {}
+    for p in me.polygons:
+        g = facet[p.index]
+        sums[g] = sums.get(g, Vector((0, 0, 0))) + p.normal * p.area
+        areas[g] = areas.get(g, 0.0) + p.area
+    normal = [sums[g].normalized() if sums[g].length > 1e-12 else me.polygons[i].normal.copy() for i, g in enumerate(facet)]
+    area = [areas[g] for g in facet]
+    limit = math.cos(math.radians(75))
+    out = [None] * len(me.loops)
+    for p in me.polygons:
+        mode, i = modes[p.index], p.index
+        for li, v in zip(p.loop_indices, p.vertices):
+            n = normal[i]
+            if mode != FLAT:
+                total = Vector((0, 0, 0))
+                for q in around[v]:
+                    if mode == SMOOTH or (area[q] > 2.5 * area[i] and normal[q].dot(n) > limit):
+                        total += normal[q] * area[q]
+                if total.length > 1e-12:
+                    n = total.normalized()
+            out[li] = tuple(n)
+    me.normals_split_custom_set(out)
+    if attr:
+        me.attributes.remove(me.attributes["shade"])
+    return obj
 
 
 def decimate(obj, ratio):
@@ -427,6 +608,9 @@ def bake_ao(objs, reach=0.10, strength=0.7, samples=48, passes=3):
 
 
 # ------------------------------------------------------------------ materials (Blender preview; Unity replaces them)
+PREVIEW_LUMPS = 3
+
+
 def make_materials(face_image=None, face_rect=(0, 0, 1, 1)):
     mats = {}
     for s in SLOTS:
@@ -445,14 +629,29 @@ def make_materials(face_image=None, face_rect=(0, 0, 1, 1)):
             nt.links.new(attr.outputs["Color"], ao.inputs[6])
             nt.links.new(attr.outputs["Alpha"], ao.inputs[7])
             nt.links.new(ao.outputs[2], bsdf.inputs["Base Color"])
-            bsdf.inputs["Roughness"].default_value = 0.62
+            bsdf.inputs["Roughness"].default_value = 0.75
+            bsdf.inputs["Specular IOR Level"].default_value = 0.2
             if s == "PH_glow_lamp":
                 nt.links.new(attr.outputs["Color"], bsdf.inputs["Emission Color"])
-                bsdf.inputs["Emission Strength"].default_value = 3.0
+                bsdf.inputs["Emission Strength"].default_value = 0.8
             if s == "PH_pack":
                 # preview: lumps and the lit gauge both glow a little (Unity's pack shader drives them by fill)
                 nt.links.new(attr.outputs["Color"], bsdf.inputs["Emission Color"])
-                bsdf.inputs["Emission Strength"].default_value = 0.15
+                bsdf.inputs["Emission Strength"].default_value = 0.45
+                # like a quarter-full pack: lumps past the third stay hidden (Unity's pack shader does this by fill)
+                uv = nt.nodes.new("ShaderNodeUVMap")
+                uv.uv_map = "UVMap"
+                sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(uv.outputs["UV"], sep.inputs[0])
+                few = nt.nodes.new("ShaderNodeMath")
+                few.operation = 'LESS_THAN'
+                few.inputs[1].default_value = PREVIEW_LUMPS / 12
+                nt.links.new(sep.outputs[0], few.inputs[0])
+                shown = nt.nodes.new("ShaderNodeMath")
+                shown.operation = 'MAXIMUM'
+                nt.links.new(few.outputs[0], shown.inputs[0])
+                nt.links.new(sep.outputs[1], shown.inputs[1])
+                nt.links.new(shown.outputs[0], bsdf.inputs["Alpha"])
         elif s == "PH_visor":
             bsdf.inputs["Base Color"].default_value = (0.006, 0.007, 0.009, 1)
             bsdf.inputs["Roughness"].default_value = 0.12
@@ -589,10 +788,11 @@ def clear_pose(rig):
 
 
 def bake_clips(rig, clips):
-    """clips: [(name, frames, loop, function(t in 0..1) -> pose dict)]. One action per clip, kept on NLA tracks."""
+    """clips: [(name, frames, loop, function(t in 0..1) -> pose dict, meta)]. One action per clip, every bone keyed on every
+    frame, kept on NLA tracks. meta["speed"] = ground speed (m/s); speed and stride go to the manifest (KIT_READY.md)."""
     rig.animation_data_create()
     made = []
-    for name, frames, loop, fn in clips:
+    for name, frames, loop, fn, meta in clips:
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         rig.animation_data.action = action
@@ -603,7 +803,9 @@ def bake_clips(rig, clips):
             for pb in rig.pose.bones:
                 pb.keyframe_insert("rotation_euler", frame=f)
             rig.pose.bones["Root"].keyframe_insert("location", frame=f)
-        made.append({"name": name, "frames": frames, "loop": loop})
+        speed = float(meta.get("speed", 0.0))
+        made.append({"name": name, "frames": frames, "loop": loop, "speed": round(speed, 3),
+                     "stride": round(speed * frames / FPS, 4)})
         track = rig.animation_data.nla_tracks.new()
         track.name = name
         strip = track.strips.new(name, 0, action)
@@ -672,7 +874,10 @@ def face_image(name, rows, colours):
 def setup_render(size=(1600, 900), backdrop=(0.93, 0.93, 0.92)):
     scene = bpy.context.scene
     r = scene.render
-    r.engine = 'BLENDER_EEVEE'
+    r.engine = 'CYCLES'  # EEVEE needs a window on macOS
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.cycles.max_bounces = 4
     r.resolution_x, r.resolution_y = size
     r.resolution_percentage = 100
     r.image_settings.file_format = 'PNG'
@@ -683,7 +888,7 @@ def setup_render(size=(1600, 900), backdrop=(0.93, 0.93, 0.92)):
     world.use_nodes = True
     nt = world.node_tree
     bg = nt.nodes.get("Background")
-    bg.inputs[0].default_value = (0.62, 0.64, 0.68, 1)
+    bg.inputs[0].default_value = (0.66, 0.65, 0.64, 1)
     bg.inputs[1].default_value = 0.55
     # the camera sees the backdrop, the model is lit by a dimmer sky: shading reads like the reference sheet
     if not nt.nodes.get("Backdrop"):
@@ -698,7 +903,7 @@ def setup_render(size=(1600, 900), backdrop=(0.93, 0.93, 0.92)):
         nt.links.new(mix.outputs[0], out.inputs["Surface"])
     nt.nodes["Backdrop"].inputs[0].default_value = (*backdrop, 1)
     nt.nodes["Backdrop"].inputs[1].default_value = 1.0
-    for name, energy, rot in (("Key", 4.2, (42, 0, 32)), ("Fill", 0.9, (65, 0, -70)), ("Rim", 2.0, (115, 0, 190))):
+    for name, energy, rot in (("Key", 2.6, (42, 0, 32)), ("Fill", 0.8, (65, 0, -70)), ("Back", 1.3, (50, 0, 170)), ("Rim", 0.8, (115, 0, 190))):
         if bpy.data.objects.get(name):
             continue
         data = bpy.data.lights.new(name, 'SUN')
@@ -707,10 +912,6 @@ def setup_render(size=(1600, 900), backdrop=(0.93, 0.93, 0.92)):
         o = bpy.data.objects.new(name, data)
         scene.collection.objects.link(o)
         o.rotation_euler = tuple(math.radians(a) for a in rot)
-    try:
-        scene.eevee.use_shadows = True
-    except AttributeError:
-        pass
 
 
 def render(path, cam_pos, target, lens=50.0, ortho=None, mirror=False):

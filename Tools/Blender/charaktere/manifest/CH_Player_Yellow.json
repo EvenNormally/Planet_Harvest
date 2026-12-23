@@ -3,112 +3,157 @@
  "fbx": "Assets/_Game/Art/Models/Characters/CH_Player_Yellow.fbx",
  "blend": "blend/CH_Player_Yellow.blend",
  "triangles": {
-  "LOD0": 11800,
-  "LOD1": 3999,
-  "LOD2": 1400
+  "LOD0": 11882,
+  "LOD1": 3980,
+  "LOD2": 1390
  },
  "faceRect": [
-  0.0745,
-  0.12,
-  0.9255,
-  0.92
+  0.102,
+  0.075,
+  0.898,
+  0.935
  ],
  "fps": 24,
  "clips": [
   {
    "name": "Idle",
    "frames": 240,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
+  },
+  {
+   "name": "Stroll",
+   "frames": 22,
+   "loop": true,
+   "speed": 1.5,
+   "stride": 1.375
   },
   {
    "name": "Walk",
-   "frames": 23,
-   "loop": true
+   "frames": 14,
+   "loop": true,
+   "speed": 4.0,
+   "stride": 2.3333
   },
   {
    "name": "Run",
-   "frames": 18,
-   "loop": true
+   "frames": 12,
+   "loop": true,
+   "speed": 7.0,
+   "stride": 3.5
   },
   {
    "name": "WalkBack",
-   "frames": 25,
-   "loop": true
+   "frames": 14,
+   "loop": true,
+   "speed": 3.0,
+   "stride": 1.75
   },
   {
    "name": "StrafeLeft",
-   "frames": 20,
-   "loop": true
+   "frames": 10,
+   "loop": true,
+   "speed": 3.5,
+   "stride": 1.4583
   },
   {
    "name": "StrafeRight",
-   "frames": 20,
-   "loop": true
+   "frames": 10,
+   "loop": true,
+   "speed": 3.5,
+   "stride": 1.4583
   },
   {
    "name": "JumpUp",
    "frames": 10,
-   "loop": false
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Fall",
    "frames": 24,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Land",
    "frames": 12,
-   "loop": false
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Cheer",
    "frames": 24,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Hold",
    "frames": 48,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Drill",
    "frames": 12,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Switch",
    "frames": 16,
-   "loop": false
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Interact",
    "frames": 16,
-   "loop": false
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Deliver",
    "frames": 24,
-   "loop": false
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Swim",
    "frames": 30,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "SwimTread",
    "frames": 40,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Ride",
    "frames": 48,
-   "loop": true
+   "loop": true,
+   "speed": 0.0,
+   "stride": 0.0
   },
   {
    "name": "Wave",
    "frames": 40,
-   "loop": false
+   "loop": false,
+   "speed": 0.0,
+   "stride": 0.0
   }
  ]
 }

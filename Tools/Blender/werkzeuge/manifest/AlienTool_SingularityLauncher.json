@@ -1,6 +1,6 @@
 {
  "name": "AlienTool_SingularityLauncher",
- "description": "Singularitaets-Werfer (T11) v3: Pistole mit Armillar-Kaefig aus drei Ringen um eine schwarze Singularitaet, Pivot = Griffmitte, +Z. Ring_Aussen rollt um Z, Ring_Mitte (X) und Ring_Innen (Y) taumeln und richten sich beim Wurf in eine Ebene aus, Kugel verschwindet beim Wurf und waechst ueber die Abklingzeit nach.",
+ "description": "Singularitaets-Werfer v4: schwebende Obsidianschuppen um einen weissen Lichtkern, drei Stosszaehne halten den Ringkaefig um die schwarze Kugel, zweiter Griff im Kiel, Pivot = Griffmitte, +Z.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_SingularityLauncher.fbx",
  "blend": "../blend/AlienTool_SingularityLauncher.blend",
  "parts": [
@@ -17,30 +17,87 @@
  "clips": [
   {
    "name": "Idle",
-   "first": 1,
-   "last": 289,
+   "first": 0,
+   "last": 288,
    "loop": true
   },
   {
    "name": "Einsatz",
-   "first": 289,
-   "last": 313,
+   "first": 288,
+   "last": 312,
    "loop": false
   },
   {
    "name": "Laden",
-   "first": 313,
+   "first": 312,
    "last": 481,
    "loop": false
   }
  ],
  "fps": 24,
  "size": [
-  0.295,
-  0.463,
-  0.776
+  0.305,
+  0.451,
+  0.754
  ],
- "triangles": 45160,
+ "triangles": 24844,
+ "triangles_lod": [
+  24844,
+  7752,
+  1894
+ ],
+ "slots": [
+  "PH_finish",
+  "PH_glow_white"
+ ],
+ "pivots": {
+  "Gehaeuse": [
+   0,
+   0,
+   0
+  ],
+  "Ladeleuchten": [
+   0.0,
+   0.183,
+   -0.08
+  ],
+  "Ladering": [
+   0.0,
+   0.165,
+   0.347
+  ],
+  "Ladering_Licht": [
+   0.0,
+   0.165,
+   0.347
+  ],
+  "Ring_Aussen": [
+   0.0,
+   0.165,
+   0.52
+  ],
+  "Ring_Mitte": [
+   0.0,
+   0.165,
+   0.52
+  ],
+  "Ring_Innen": [
+   0.0,
+   0.165,
+   0.52
+  ],
+  "Kugel": [
+   0.0,
+   0.165,
+   0.52
+  ],
+  "Kugel_Halo": [
+   0.0,
+   0.165,
+   0.52
+  ]
+ },
+ "sha256": "775e46d305124bcbcea1a2bdbd2b9544612c710cb6276559f4eeab8b7556e599",
  "game_model": "AlienSingularityLauncher",
  "view_tags": [
   "1_vorne-schraeg",
@@ -50,12 +107,12 @@
  "view_yaw": [
   130.0,
   90.0,
-  0.0
+  25.0
  ],
  "view_pitch": [
   18.0,
   2.0,
-  20.0
+  25.0
  ],
  "profile": {
   "spin_up": 0.4,
@@ -189,5 +246,7 @@
    "hz_idle": 1.6,
    "hz_work": 0.35
   }
- ]
+ ],
+ "module": "t11_singularitaets_werfer",
+ "contract": "ok"
 }

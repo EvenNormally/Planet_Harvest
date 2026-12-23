@@ -10,11 +10,17 @@ v2 pipeline (BlenderExports/README.md, ph_lib.py), so the FBX files replace the 
     shared vertex-colour Field Finish, glow slots (PH_glow_*) with its emissive variant;
   * second UV set "Surface": u = Field Finish material class + 1, v = convex edge mask; alpha of "Col" = baked AO;
   * moving parts are separate objects (direct children of the root) with their pivot on the rotation axis;
-  * one baked take with timeline markers; the clip ranges go to manifest.json and from there into the Unity importer.
+  * one baked take with timeline markers; the clip ranges go to manifest.json and from there into the Unity importer;
+  * tools with levels of detail (Tool.build_levels, the alien tools): shape(t) runs once per level, the simpler meshes hang
+    as "<Part>__L1" / "<Part>__L2" below the moving part, so the game's rig moves every level. Slots are merged on export
+    (PH_finish, PH_glow_<accent>, PH_glass); check() holds the contract. Short guide: KIT_READY.md.
 """
+import hashlib
 import json
 import math
 import os
+import sys
+from types import SimpleNamespace
 
 import bmesh
 import bpy
@@ -26,6 +32,7 @@ SMOOTH_ANGLE = 40.0
 
 # Field Finish classes (FieldFinish.shader, uv1.x = class + 1)
 MATTE, LAYERED, PAINTED, JOINT, METAL, GLASS, CRYSTAL = range(7)
+ALIEN = 10      # alien shell: uv1.x = 11, "class 11" of the Art Bible
 
 # name: (sRGB colour, class)
 PALETTE = {
@@ -45,7 +52,28 @@ PALETTE = {
     "screen": ((0.05, 0.10, 0.13), JOINT),
     "frame_dark": ((0.16, 0.17, 0.20), JOINT),
     "glow_cyan": ((0.10, 0.86, 1.00), CRYSTAL),
+    # alien tech (Art Bible): pearl shells, dark grips and chambers, bone struts, one accent per device = AlienToolFx.Accent
+    "pearl": ((0.86, 0.84, 0.95), ALIEN),
+    "pearl_shade": ((0.70, 0.67, 0.84), ALIEN),
+    "pearl_teal": ((0.74, 0.92, 0.90), ALIEN),
+    "pearl_rose": ((0.94, 0.80, 0.90), ALIEN),
+    "shell_violet": ((0.52, 0.42, 0.78), ALIEN),
+    "shell_deep": ((0.24, 0.20, 0.42), ALIEN),
+    "shell_night": ((0.10, 0.09, 0.16), JOINT),
+    "alien_dark": ((0.11, 0.10, 0.18), JOINT),
+    "bone": ((0.93, 0.88, 0.78), PAINTED),
+    "glow_turquoise": ((0.30, 0.98, 0.94), CRYSTAL),
+    "glow_magenta": ((1.00, 0.30, 0.82), CRYSTAL),
+    "glow_violet": ((0.70, 0.50, 1.00), CRYSTAL),
+    "glow_mint": ((0.45, 1.00, 0.74), CRYSTAL),
+    "glow_lime": ((0.80, 1.00, 0.30), CRYSTAL),
+    "glow_white": ((0.98, 0.97, 1.00), CRYSTAL),
 }
+
+# Levels of detail: share of round segments, most bevel segments, smallest shape kept (share of Tool.size), triangles
+LEVELS = ((1.0, 2, 0.0), (0.5, 1, 0.015), (0.3, 0, 0.05))
+BUDGET = (25000, 8000, 2000)
+SUFFIX = ("", "__L1", "__L2")
 
 
 def srgb_to_linear(c):
@@ -203,6 +231,80 @@ def circle(r, n=16):
     return [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n)) for k in range(n)]
 
 
+def geo_torus(R, r, n=48, k=8, squash=1.0):
+    """Ring round local Z; squash scales the section along Z."""
+    return geo_lathe_z([(R + r * math.cos(2 * math.pi * i / k), r * squash * math.sin(2 * math.pi * i / k)) for i in range(k)],
+                       n, closed=True)
+
+
+def geo_ellipsoid(rx, ry, rz, n=24, rings=12):
+    v, f = geo_lathe_z([(math.sin(math.pi * i / rings) if 0 < i < rings else 0.0, -math.cos(math.pi * i / rings))
+                        for i in range(rings + 1)], n)
+    return [(x * rx, y * ry, z * rz) for x, y, z in v], f
+
+
+def geo_gem(radius, front, back, n=6, girdle=0.0):
+    """Faceted crystal along local Z: point at +front and -back, widest at z = 0 (girdle = height of its band)."""
+    belt = [(radius, 0.0)] if girdle <= 0 else [(radius, -girdle / 2), (radius, girdle / 2)]
+    return geo_lathe_z([(0, -back)] + belt + [(0, front)], n)
+
+
+def geo_loft(rings, caps=True, closed=False):
+    """Skin over rings of equally many points (model space); closed = the last ring joins the first."""
+    n = len(rings[0])
+    verts = [tuple(p) for ring in rings for p in ring]
+    faces = []
+    count = len(rings)
+    for i in range(count if closed else count - 1):
+        a, b = i * n, (i + 1) % count * n
+        faces += [(a + k, a + (k + 1) % n, b + (k + 1) % n, b + k) for k in range(n)]
+    if caps and not closed:
+        faces += [tuple(reversed(range(n))), tuple(range((count - 1) * n, count * n))]
+    return verts, faces
+
+
+def geo_plate(fn, nu, nv, thick):
+    """Curved shell: fn(u, v) -> (point, outward normal), u and v from 0 to 1. A closed body whose thickness runs out in a
+    rounded rim (thick may be a number or a function of u, v), so a floating segment reads as grown, not as cut sheet."""
+    front, back = [], []
+    w = nu + 1
+    for j in range(nv + 1):
+        for i in range(w):
+            u, v = i / nu, j / nv
+            p, n = fn(u, v)
+            p, n = Vector(p), Vector(n).normalized()
+            t = (thick(u, v) if callable(thick) else thick) / 2
+            if i in (0, nu) or j in (0, nv):
+                t *= 0.35
+            front.append(tuple(p + n * t))
+            back.append(tuple(p - n * t))
+    o = len(front)
+    faces = []
+    for j in range(nv):
+        for i in range(nu):
+            q = (j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i)
+            faces += [q, tuple(o + k for k in reversed(q))]
+    loop = list(range(w)) + [r * w + nu for r in range(1, nv + 1)] + [nv * w + i for i in reversed(range(nu))] + \
+        [r * w for r in reversed(range(1, nv))]
+    m = len(loop)
+    faces += [(loop[(i + 1) % m], loop[i], o + loop[i], o + loop[(i + 1) % m]) for i in range(m)]
+    return front + back, faces
+
+
+def catmull(points, steps=6):
+    """Smooth line through points of any dimension (tuples or Vectors), `steps` pieces per span."""
+    pts = [tuple(p) for p in points]
+    ext = [tuple(2 * a - b for a, b in zip(pts[0], pts[1]))] + pts + [tuple(2 * a - b for a, b in zip(pts[-1], pts[-2]))]
+    out = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1:i + 3]
+        for k in range(steps):
+            t = k / steps
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
+                             for a, b, c, d in zip(p0, p1, p2, p3)))
+    return out + [pts[-1]]
+
+
 def rounded_path(corners, radius, steps=5):
     """Polyline through `corners` (3D, Unity space) with every inner corner rounded by `radius`."""
     pts = [Vector(c) for c in corners]
@@ -217,6 +319,87 @@ def rounded_path(corners, radius, steps=5):
             out.append((1 - t) ** 2 * s + 2 * (1 - t) * t * p + t * t * e)
     out.append(pts[-1])
     return [tuple(v) for v in out]
+
+
+def mirrored(geo):
+    """The shape on the other side (x -> -x); Part.add turns the faces the right way round."""
+    verts, faces = geo
+    return [(-v[0], v[1], v[2]) for v in verts], faces
+
+
+class Tube:
+    """Organic body: soft elliptical sections along a smooth line. ctrl rows (x, y, z, half width, half height); u runs from 0
+    to 1 by arc length; angles in degrees: 0 = to the right (+x when the line runs along +z), 90 = up, 180 = left."""
+
+    def __init__(self, ctrl, up=(0, 1, 0), power=2.0, steps=16):
+        self.up, self.power = Vector(up), power
+        self.rows = [tuple(r[:3]) + (max(r[3], 2e-4), max(r[4], 2e-4)) for r in catmull(ctrl, steps)]
+        self.s = [0.0]
+        for a, b in zip(self.rows, self.rows[1:]):
+            self.s.append(self.s[-1] + (Vector(b[:3]) - Vector(a[:3])).length)
+        self.length = self.s[-1]
+
+    def row(self, u):
+        d = min(max(u, 0.0), 1.0) * self.length
+        i = next((k for k in range(len(self.s) - 1) if self.s[k + 1] >= d), len(self.s) - 2)
+        t = (d - self.s[i]) / max(1e-9, self.s[i + 1] - self.s[i])
+        return tuple(a + (b - a) * t for a, b in zip(self.rows[i], self.rows[i + 1]))
+
+    def frame(self, u):
+        """(centre, forward, right, up, half width, half height)"""
+        r, e = self.row(u), 0.02
+        t = (Vector(self.row(u + e)[:3]) - Vector(self.row(u - e)[:3])).normalized()
+        side = self.up.cross(t).normalized()
+        return Vector(r[:3]), t, side, t.cross(side), r[3], r[4]
+
+    def at(self, u, deg, lift=0.0):
+        c, _, side, top, w, h = self.frame(u)
+        a = math.radians(deg)
+        x, y = math.cos(a), math.sin(a)
+        k = (abs(x) ** self.power + abs(y) ** self.power) ** (-1.0 / self.power)
+        p = c + side * (w * k * x) + top * (h * k * y)
+        return p + self.normal(u, deg) * lift if lift else p
+
+    def normal(self, u, deg):
+        _, t, side, top, w, h = self.frame(u)
+        a = math.radians(deg)
+        n = side * (math.cos(a) / max(w, 1e-4)) + top * (math.sin(a) / max(h, 1e-4))
+        return n.normalized()
+
+    def matrix(self, u, deg=None, lift=0.0):
+        """Local +Z along the line, or out of the surface when an angle is given (lenses, gems, rings on the body)."""
+        c, t = self.frame(u)[:2]
+        return axis_frame(c, t) if deg is None else axis_frame(self.at(u, deg, lift), self.normal(u, deg))
+
+    def skin(self, nu, na, u0=0.0, u1=1.0, grow=0.0):
+        """Closed body between two places; grow = metres outwards."""
+        return geo_loft([[self.at(u0 + (u1 - u0) * i / nu, 360.0 * k / na, grow) for k in range(na)] for i in range(nu + 1)])
+
+    def plate(self, u0, u1, a0, a1, nu, na, thick=0.004, lift=0.003, leaf=None, bend=None):
+        """Shell floating over the body from u0 to u1 between two angles. lift = number or function of (s, t), leaf(s) = share of
+        the angle that is covered at s = 0..1 (pointed or rounded ends), bend(s) = turn of the whole strip in degrees."""
+        mid, half = (a0 + a1) / 2, (a1 - a0) / 2
+
+        def fn(s, t):
+            w = max(0.03, leaf(s)) if leaf else 1.0
+            deg = mid + (bend(s) if bend else 0.0) + (2 * t - 1) * half * w
+            u = u0 + (u1 - u0) * s
+            return self.at(u, deg, lift(s, t) if callable(lift) else lift), self.normal(u, deg)
+        return geo_plate(fn, nu, na, thick)
+
+    def vein(self, rows, width, n=6, steps=5, lift=0.0, squash=0.6):
+        """Rounded cord lying on the surface: rows (u, angle); width = number or function of s, both ends run out thin."""
+        path = catmull(rows, steps)
+        rings = []
+        for i, (u, deg) in enumerate(path):
+            s = i / (len(path) - 1)
+            w = (width(s) if callable(width) else width) / 2 * max(0.12, min(1.0, 5 * s, 5 * (1 - s)))
+            p, up = self.at(u, deg, lift), self.normal(u, deg)
+            a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+            t = (self.at(*b) - self.at(*a)).normalized()
+            side = up.cross(t).normalized()
+            rings.append([p + side * (w * math.cos(2 * math.pi * k / n)) + up * (w * squash * math.sin(2 * math.pi * k / n)) for k in range(n)])
+        return geo_loft(rings)
 
 
 # ------------------------------------------------------------------ parts (one exported object each)
@@ -285,6 +468,17 @@ class Part:
         return self.add(geo_frustum(bottom, top, height, shift), matrix, color, bevel, angle=30)
 
     # -- object
+    def paint(self, mesh):
+        """Vertex colours from the palette, one colour per face."""
+        attr = mesh.color_attributes.get("Col") or mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER')
+        cols = []
+        for poly in mesh.polygons:
+            rgb = PALETTE[self.colors[poly.material_index]][0]
+            cols.extend((rgb[0], rgb[1], rgb[2], 1.0) * poly.loop_total)
+        attr.data.foreach_set("color_srgb", cols)
+        mesh.color_attributes.active_color = attr
+        mesh.color_attributes.render_color_index = 0
+
     def finish(self):
         bm = self.bm
         # Concave n-gons (profiles, plates) are triangulated here with Blender's polyfill; importers may not.
@@ -307,14 +501,7 @@ class Part:
         mesh.set_sharp_from_angle(angle=math.radians(SMOOTH_ANGLE))
         for color in self.colors:
             mesh.materials.append(self.tool.material(color))
-        attr = mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER')
-        cols = []
-        for poly in mesh.polygons:
-            rgb = PALETTE[self.colors[poly.material_index]][0]
-            cols.extend((rgb[0], rgb[1], rgb[2], 1.0) * poly.loop_total)
-        attr.data.foreach_set("color_srgb", cols)
-        mesh.color_attributes.active_color = attr
-        mesh.color_attributes.render_color_index = 0
+        self.paint(mesh)
         obj = bpy.data.objects.new(self.name, mesh)
         self.tool.collection.objects.link(obj)
         # a child part (chain links, finger joints, nested rings) hangs below its parent part, which was finished first
@@ -325,8 +512,35 @@ class Part:
         return obj
 
 
+class LodPart(Part):
+    """Part of a tool built with Tool.build_levels: thins itself out on the lower levels. The segment counts given to cyl, ring
+    and lathe are those of level 0; shapes below the level's smallest size are dropped unless add(..., keep=True) or
+    part.keep = True. For own geometry ask tool.n(...) and tool.pick(...)."""
+    keep = False
+
+    def add(self, geo, matrix, color, bevel=0.0, angle=45.0, segments=2, keep=False):
+        _, most, smallest = LEVELS[self.tool.lod]
+        if smallest > 0 and not (keep or self.keep):
+            m = matrix if matrix is not None else Matrix.Identity(4)
+            pts = [m @ Vector(v) for v in geo[0]]
+            if max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)) < smallest * self.tool.size:
+                return self
+        return super().add(geo, matrix, color, bevel if most else 0.0, angle, max(1, min(segments, most)))
+
+    def cyl(self, matrix, radius, z0, z1, color, n=24, r1=None, bevel=0.003):
+        return super().cyl(matrix, radius, z0, z1, color, self.tool.n(n), r1, bevel)
+
+    def ring(self, matrix, r_in, r_out, z0, z1, color, n=24, bevel=0.002):
+        return super().ring(matrix, r_in, r_out, z0, z1, color, self.tool.n(n), bevel)
+
+    def lathe(self, matrix, profile, color, n=24, closed=False, bevel=0.0):
+        return super().lathe(matrix, profile, color, self.tool.n(n), closed, bevel)
+
+
 # ------------------------------------------------------------------ the tool
 class Tool:
+    leveled = False         # True once build_levels ran: three levels of detail, merged slots, contract check
+
     def __init__(self, name, category, description):
         self.name, self.category, self.description = name, category, description
         reset_scene()
@@ -341,6 +555,107 @@ class Tool:
         self._materials = {}
         self.markers = []      # (name, frame, loop)
         self.frames = 0
+        self.lod = 0
+        self.size = 0.5        # metres, scales what the lower levels drop
+        self.levels = []
+
+    # -- levels of detail
+    def n(self, segments, least=5):
+        """Segments of a round shape on the current level."""
+        return segments if self.lod == 0 else max(least, int(round(segments * LEVELS[self.lod][0])))
+
+    def pick(self, first, second, third):
+        """One value per level."""
+        return (first, second, third)[self.lod]
+
+    def build_levels(self, shape, budget=BUDGET, reach=0.07, squeeze=True):
+        """Runs shape(self) once per level (self.lod = 0, 1, 2) and hangs the simpler meshes below the parts of level 0.
+        Call it instead of build(); animate afterwards. squeeze: a lower level above its budget is decimated."""
+        self.leveled = True
+        self.shares = [1.0, 1.0, 1.0]
+        for lod in range(3):
+            self.lod, self.parts = lod, []
+            shape(self)
+            for p in self.parts:
+                p.finish()
+            bpy.context.view_layer.update()
+            count = self.triangles()
+            if squeeze and lod and count > budget[lod]:
+                self.shares[lod] = budget[lod] * 0.96 / count
+                self._decimate(self.shares[lod])
+            bake_surface(SimpleNamespace(parts=[p for p in self.parts if len(p.obj.data.polygons)]), reach)
+            self.levels.append(self.parts)
+        main = {p.name: p.obj for p in self.levels[0]}
+        lower = [(lod, p.name, p.obj) for lod in (1, 2) for p in self.levels[lod]]
+        for _, _, obj in lower:
+            obj.parent = None
+        for lod, name, obj in lower:
+            if name not in main or not len(obj.data.polygons):
+                bpy.data.objects.remove(obj)
+                continue
+            obj.parent = main[name]
+            obj.matrix_parent_inverse = Matrix.Identity(4)
+            obj.location = (0, 0, 0)
+            obj.rotation_quaternion = Quaternion()
+            obj.name = obj.data.name = name + SUFFIX[lod]
+        self.lod, self.parts = 0, self.levels[0]
+        for name, obj in main.items():      # a lower level may have claimed the plain name first
+            obj.name = obj.data.name = name
+        bpy.context.view_layer.update()
+        self.show_level(0)
+        return self
+
+    def _decimate(self, ratio):
+        """Collapses edges of every part of the current level down to `ratio`, then paints the faces again."""
+        for p in self.parts:
+            if len(p.obj.data.polygons) < 24:
+                continue
+            mod = p.obj.modifiers.new("Squeeze", 'DECIMATE')
+            mod.ratio = ratio
+            bpy.context.view_layer.update()
+            mesh = bpy.data.meshes.new_from_object(p.obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            p.obj.modifiers.clear()
+            p.obj.data = mesh
+            mesh.set_sharp_from_angle(angle=math.radians(SMOOTH_ANGLE))
+            p.paint(mesh)
+
+    def level_objects(self, level):
+        """Meshes of one level."""
+        return [o for o in self.root.children_recursive if o.type == 'MESH' and level_of(o.name) == level]
+
+    def show_level(self, level):
+        for o in self.root.children_recursive:
+            if o.type == 'MESH':
+                o.hide_render = self.leveled and level_of(o.name) != level
+
+    def level_triangles(self):
+        return [sum(sum(len(q.vertices) - 2 for q in o.data.polygons) for o in self.level_objects(i)) for i in range(3)]
+
+    def slots(self):
+        """Material slots of the exported file."""
+        return sorted({slot_of(m.name[3:]) if self.leveled else m.name for o in self.root.children_recursive if o.type == 'MESH'
+                       for m in o.data.materials})
+
+    def _merge_slots(self):
+        """One material per slot: the colours live in the vertices, every further slot is one more draw call."""
+        made = {}
+        for o in self.root.children_recursive:
+            if o.type != 'MESH' or not o.data.materials:
+                continue
+            me = o.data
+            wanted = [slot_of(m.name[3:]) for m in me.materials]
+            names = sorted(set(wanted), key=wanted.index)
+            index = [0] * len(me.polygons)
+            me.polygons.foreach_get("material_index", index)
+            me.materials.clear()
+            for name in names:
+                if name not in made:
+                    old = bpy.data.materials.get(name)
+                    if old:
+                        old.name = name + "_farbe"
+                    made[name] = bpy.data.materials.new(name)
+                me.materials.append(made[name])
+            me.polygons.foreach_set("material_index", [names.index(wanted[i]) for i in index])
 
     def material(self, color):
         if color in self._materials:
@@ -359,12 +674,16 @@ class Tool:
             if color.startswith("glow_"):
                 bsdf.inputs["Emission Color"].default_value = (*lin, 1.0)
                 bsdf.inputs["Emission Strength"].default_value = 1.6
+            if self.leveled:
+                preview_nodes(mat.node_tree, bsdf, lin, cls, color.startswith("glow_"))
         self._materials[color] = mat
         return mat
 
     def part(self, name, pivot=(0, 0, 0), parent=None):
         """A separately moving object. `parent` (another Part, created earlier) makes it follow that part's motion."""
-        p = Part(self, name, pivot, parent)
+        if isinstance(parent, str):
+            parent = next(q for q in self.parts if q.name == parent)
+        p = (LodPart if self.leveled else Part)(self, name, pivot, parent)
         self.parts.append(p)
         return p
 
@@ -434,10 +753,17 @@ class Tool:
         return out
 
     # -- output
-    def export(self, fbx_path, blend_path, manifest_path=None, extra=None):
+    def export(self, fbx_path, blend_path, manifest_path=None, extra=None, asset=None):
+        """asset = path of the FBX in the project ("Assets/..."), needed when fbx_path lies outside of it."""
         os.makedirs(os.path.dirname(fbx_path), exist_ok=True)
         os.makedirs(os.path.dirname(blend_path), exist_ok=True)
         self.scene.frame_set(0)
+        slots = self.slots()
+        if self.leveled:
+            self.show_level(0)
+            bpy.context.preferences.filepaths.save_version = 0      # the .blend keeps the full palette
+            bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
+            self._merge_slots()
         objs = [self.root] + list(self.root.children_recursive)
         for o in bpy.context.view_layer.objects:
             o.select_set(o in objs)
@@ -453,8 +779,9 @@ class Tool:
             bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False,
             bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=0.0,
             path_mode='STRIP', embed_textures=False, use_custom_props=False)
-        bpy.context.preferences.filepaths.save_version = 0
-        bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
+        if not self.leveled:
+            bpy.context.preferences.filepaths.save_version = 0
+            bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
         if manifest_path:
             # one JSON per tool (manifest/<Name>.json, parallel builds never collide), read by Editor/ToolModelImport
             fbx = fbx_path.replace("\\", "/")
@@ -462,7 +789,7 @@ class Tool:
             entry = {
                 "name": self.name,
                 "description": self.description,
-                "fbx": fbx[fbx.find("Assets/"):],
+                "fbx": asset or fbx[fbx.find("Assets/"):],
                 "blend": os.path.relpath(blend_path, os.path.dirname(manifest_path)).replace("\\", "/"),
                 "parts": [p.name for p in self.parts],
                 "clips": self.clips(),
@@ -470,6 +797,12 @@ class Tool:
                 "size": [round(hi[i] - lo[i], 3) for i in range(3)],
                 "triangles": self.triangles(),
             }
+            if self.leveled:
+                entry["triangles_lod"] = self.level_triangles()
+                entry["slots"] = slots
+                entry["pivots"] = {p.name: [round(c, 5) for c in p.pivot] for p in self.parts}
+                with open(fbx_path, "rb") as fh:
+                    entry["sha256"] = hashlib.sha256(fh.read()).hexdigest()
             if extra:
                 entry.update(extra)
             os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
@@ -492,6 +825,142 @@ class Tool:
 
     def triangles(self):
         return sum(sum(len(poly.vertices) - 2 for poly in p.obj.data.polygons) for p in self.parts)
+
+
+def level_of(name):
+    return 1 if name.endswith(SUFFIX[1]) else 2 if name.endswith(SUFFIX[2]) else 0
+
+
+def slot_of(color):
+    """Slot a palette colour ends up in: glow_<accent>[_<shade>] -> PH_glow_<accent>, glass* -> PH_glass, else PH_finish."""
+    if color.startswith("glow_"):
+        return "PH_glow_" + color.split("_")[1]
+    return "PH_glass" if color.startswith("glass") else "PH_finish"
+
+
+def preview_nodes(tree, bsdf, lin, cls, lit):
+    """Preview close to the game: baked occlusion on the colour, a hue that wanders with the view angle on alien shells."""
+    nodes, links = tree.nodes, tree.links
+    if lit:
+        return
+    attr = nodes.new("ShaderNodeVertexColor")
+    attr.layer_name = "Col"
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = 'RGBA'
+    mix.inputs[6].default_value = (lin[0] * 0.30, lin[1] * 0.28, lin[2] * 0.36, 1)
+    mix.inputs[7].default_value = (*lin, 1)
+    links.new(attr.outputs["Alpha"], mix.inputs[0])
+    out = mix.outputs[2]
+    if cls == ALIEN:
+        facing = nodes.new("ShaderNodeLayerWeight")
+        facing.inputs["Blend"].default_value = 0.5
+        ramp = nodes.new("ShaderNodeValToRGB")
+        stops = ramp.color_ramp
+        stops.elements[0].color, stops.elements[1].color = (1, 1, 1, 1), (0.62, 0.62, 1.0, 1)
+        for at, rgb in ((0.30, (0.92, 1.0, 1.0)), (0.55, (1.0, 0.80, 0.94)), (0.78, (0.70, 0.98, 0.94))):
+            stops.elements.new(at).color = (*rgb, 1)
+        film = nodes.new("ShaderNodeMix")
+        film.data_type, film.blend_type = 'RGBA', 'MULTIPLY'
+        film.inputs[0].default_value = 0.9
+        links.new(facing.outputs["Facing"], ramp.inputs[0])
+        links.new(out, film.inputs[6])
+        links.new(ramp.outputs[0], film.inputs[7])
+        out = film.outputs[2]
+        bsdf.inputs["Roughness"].default_value = 0.28
+    elif cls == CRYSTAL:
+        bsdf.inputs["Roughness"].default_value = 0.18
+    links.new(out, bsdf.inputs["Base Color"])
+
+
+# ------------------------------------------------------------------ contract
+def check(tool, mod):
+    """Contract violations of a tool with levels of detail (empty = fine). A module names OLD_SIZE (x, y, z in metres),
+    SLOTS_MAX, BUDGET and optionally PIVOTS {part: (x, y, z)}, GRIP (least, most half thickness at the origin; None = no
+    grip there) and PARTS (names beyond those of RIG)."""
+    bad = []
+    if not tool.leveled:
+        return ["no levels of detail: build with Tool.build_levels(shape)"]
+    names = [p.name for p in tool.parts]
+    for name in sorted({n for n in names if names.count(n) > 1}):
+        bad.append(f"part name {name} is used twice")
+    wanted = ["Gehaeuse"] + [c["part"] for c in getattr(mod, "RIG", ())] + list(getattr(mod, "PARTS", ()))
+    for name in sorted(set(wanted)):
+        if name not in names:
+            bad.append(f"part {name} missing")
+        elif not len(tool.obj(name).data.polygons):
+            bad.append(f"part {name} is empty")
+    if not getattr(mod, "RIG", None):
+        bad.append("RIG is empty")
+
+    # frame 0 of the take is the pose Unity imports as the rest pose; the rig starts from it (#130: scale 1)
+    tool.scene.frame_set(0)
+    bpy.context.view_layer.update()
+    for p in tool.parts:
+        o = p.obj
+        if max(abs(c - 1) for c in o.scale) > 1e-3:
+            bad.append(f"{p.name}: scale {[round(c, 3) for c in o.scale]} at rest, must be 1 (hide it through RIG, idle 0)")
+        if abs(o.rotation_quaternion.normalized().w) < math.cos(math.radians(0.5)):
+            bad.append(f"{p.name}: turned at frame 0, rest rotation must be identity")
+        if (o.location - (B(p.pivot) - (B(p.parent.pivot) if p.parent else Vector()))).length > 1e-3:
+            bad.append(f"{p.name}: shifted at frame 0")
+    if tool.root.location.length > 1e-6 or max(abs(c - 1) for c in tool.root.scale) > 1e-6:
+        bad.append("the root must sit at the origin with scale 1")
+    for name, want in getattr(mod, "PIVOTS", {}).items():
+        have = next((p.pivot for p in tool.parts if p.name == name), None)
+        if have and max(abs(a - b) for a, b in zip(have, want)) > 1e-3:
+            bad.append(f"{name}: pivot {[round(c, 4) for c in have]}, contract {[round(c, 4) for c in want]}")
+
+    grip = getattr(mod, "GRIP", (0.012, 0.045))
+    if grip and "Gehaeuse" in names:
+        o = tool.obj("Gehaeuse")
+        tree = BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [tuple(q.vertices) for q in o.data.polygons])
+        for side in (-1, 1):
+            at, far = 0.0, None
+            for _ in range(16):
+                hit = tree.ray_cast(B((side * at, 0, 0)), B((side, 0, 0)), 0.08 - at)
+                if hit[0] is None:
+                    break
+                at = at + hit[3] + 1e-4
+                far = at
+            if far is None or not grip[0] <= far <= grip[1]:
+                bad.append(f"grip: {'no surface' if far is None else f'{far * 1000:.0f} mm'} beside the origin ({'left' if side < 0 else 'right'}), "
+                           f"wanted {grip[0] * 1000:.0f}-{grip[1] * 1000:.0f} mm; the origin is the middle of the grip")
+
+    lo, hi = tool.bounds()
+    old = getattr(mod, "OLD_SIZE", None)
+    if not old:
+        bad.append("OLD_SIZE missing")
+    else:
+        for i, axis in enumerate("xyz"):
+            size = hi[i] - lo[i]
+            if abs(size - old[i]) > old[i] * 0.101:
+                bad.append(f"size {axis} {size:.3f} m, the old model has {old[i]} m (+-10 %)")
+
+    slots = tool.slots()
+    if len(slots) > getattr(mod, "SLOTS_MAX", 4):
+        bad.append(f"{len(slots)} material slots {slots}, at most {mod.SLOTS_MAX}")
+    glows = [s for s in slots if s.startswith("PH_glow")]
+    if len(glows) != 1:
+        bad.append(f"exactly one accent colour per device, found {glows or 'none'}")
+    for i, (count, most) in enumerate(zip(tool.level_triangles(), getattr(mod, "BUDGET", BUDGET))):
+        if count > most:
+            bad.append(f"LOD{i}: {count} triangles, at most {most}")
+        if not count:
+            bad.append(f"LOD{i} is empty")
+    if not any(o.name == "Gehaeuse" + SUFFIX[2] for o in tool.level_objects(2)):
+        bad.append("Gehaeuse has no LOD2")
+
+    clips = tool.clips()
+    if tool.frames <= 0 or not clips:
+        bad.append("no take: Editor/ToolModelImport skips tools without section(...) and end(...)")
+    for c in clips:
+        if c["last"] <= c["first"]:
+            bad.append(f"clip {c['name']} has no length")
+    if clips and clips[0]["first"] != 0:
+        bad.append("the first clip must start at frame 0")
+    if not any(p.obj.animation_data and p.obj.animation_data.action for p in tool.parts):
+        bad.append("no part is keyed: the FBX would carry no animation")
+    return bad
 
 
 def reset_scene():
@@ -584,7 +1053,10 @@ def bake_surface(tool, reach=0.07, strength=0.8):
         me.uv_layers.active = me.uv_layers[0]
 
 
-# ------------------------------------------------------------------ review renders (EEVEE, same cameras as Unity)
+# ------------------------------------------------------------------ review renders (same cameras as Unity)
+# EEVEE needs a GPU context, which a headless Blender on macOS does not get; there the previews come from Cycles on the CPU.
+# PH_RENDER_ENGINE = BLENDER_EEVEE | CYCLES overrides the choice, PH_RENDER_SAMPLES the samples.
+ENGINE = os.environ.get("PH_RENDER_ENGINE") or ("CYCLES" if sys.platform == "darwin" else "BLENDER_EEVEE")
 VIEWS = (("1_vorne-schraeg", 145.0, 33.0), ("2_seite", 90.0, 2.0), ("3_hinten-oben", 35.0, 42.0))
 
 
@@ -593,14 +1065,21 @@ def unity_forward(yaw, pitch):
     return Vector((math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)))
 
 
-def render_views(tool, folder, size=(1024, 768), fov=25.0, fill=0.86, frame=0, views=None):
+def render_views(tool, folder, size=(1024, 768), fov=25.0, fill=0.86, frame=0, views=None, level=0, hide=(), suffix="", focus=None):
     """Renders the three review views like the Unity contact sheet (camera Euler(pitch, yaw, 0), FOV 25°).
-    `views` = ((tag, yaw, pitch), ...) matching the reference images; default VIEWS (the 05 Doppelrotor set)."""
+    `views` = ((tag, yaw, pitch), ...) matching the reference images; default VIEWS (the 05 Doppelrotor set).
+    `focus` = point to look at instead of the middle (with a small `fill` a close-up), `level` = level of detail to show, `hide` = names of parts to leave out (effects the rig hides while idle)."""
     os.makedirs(folder, exist_ok=True)
     scene = tool.scene
     scene.frame_set(frame)
+    tool.show_level(level)
+    for o in tool.root.children_recursive:
+        if o.type == 'MESH' and o.name.split("__L")[0] in hide:
+            o.hide_render = True
     lo, hi = tool.bounds()
     center = Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2))
+    if focus:
+        center = Vector(focus)
     radius = (Vector(hi) - Vector(lo)).length / 2
     cam_data = bpy.data.cameras.new("ReviewCam")
     cam_data.sensor_fit = 'VERTICAL'
@@ -610,7 +1089,14 @@ def render_views(tool, folder, size=(1024, 768), fov=25.0, fill=0.86, frame=0, v
     scene.camera = cam
     setup_lighting(scene)
     r = scene.render
-    r.engine = 'BLENDER_EEVEE'
+    r.engine = ENGINE
+    if ENGINE == 'CYCLES':
+        scene.cycles.device = 'CPU'
+        scene.cycles.samples = int(os.environ.get("PH_RENDER_SAMPLES", "24"))
+        scene.cycles.use_denoising = True
+        scene.cycles.max_bounces = 3
+    if tool.leveled:
+        scene.view_settings.view_transform = 'Standard'
     r.resolution_x, r.resolution_y = size
     r.image_settings.file_format = 'PNG'
     dist = radius / math.tan(math.radians(fov) / 2) * fill
@@ -620,12 +1106,34 @@ def render_views(tool, folder, size=(1024, 768), fov=25.0, fill=0.86, frame=0, v
         pos = center - fwd * dist
         cam.location = B(pos)
         cam.rotation_euler = (B(center) - B(pos)).to_track_quat('-Z', 'Y').to_euler()
-        path = os.path.join(folder, f"{tool.name}_{tag}.png")
+        path = os.path.join(folder, f"{tool.name}_{tag}{suffix}.png")
         r.filepath = path
         bpy.ops.render.render(write_still=True)
         out.append(path)
     bpy.data.objects.remove(cam)
+    tool.show_level(0)
     return out
+
+
+def join_images(paths, target):
+    """Pictures of equal height side by side in one PNG; the single files are removed."""
+    import numpy as np
+    tiles = []
+    for path in paths:
+        img = bpy.data.images.load(path)
+        px = np.empty(img.size[0] * img.size[1] * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        tiles.append(px.reshape(img.size[1], img.size[0], 4))
+        bpy.data.images.remove(img)
+    sheet = np.concatenate(tiles, axis=1)
+    out = bpy.data.images.new("Bogen", sheet.shape[1], sheet.shape[0])
+    out.pixels.foreach_set(sheet.ravel())
+    out.filepath_raw, out.file_format = target, 'PNG'
+    out.save()
+    bpy.data.images.remove(out)
+    for path in paths:
+        os.remove(path)
+    return target
 
 
 def setup_lighting(scene):

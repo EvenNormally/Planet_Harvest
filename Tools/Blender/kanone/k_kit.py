@@ -919,11 +919,12 @@ def collapse_for_export(objs):
                 new_names.append(n)
         remap = [new_names.index(export_slot(m.name if m else "")) for m in src.materials]
         me = src.copy()
+        # Read the indices first: clearing the material list resets every face to slot 0.
+        idx = [0] * len(src.polygons)
+        src.polygons.foreach_get("material_index", idx)
         me.materials.clear()
         for n in new_names:
             me.materials.append(slot_mats[n])
-        idx = [0] * len(me.polygons)
-        me.polygons.foreach_get("material_index", idx)
         me.polygons.foreach_set("material_index", [remap[i] for i in idx])
         restore.append((o, src))
         o.data = me

@@ -1,6 +1,6 @@
 {
  "name": "AlienVehicle_Leviathan",
- "description": "Leviathan: gepanzerter Felsschwimmer mit rundem Schlund (sechs Kieferblaetter, drei Zahnringe Ring/Ring2/Ring3, Schlundkern), Augen mit Lidern, Kiemenplatten, Brust- und Rueckenflossen, Barteln, Ranken, sechs schwimmenden Segmenten und Schwanzflosse. Pivot wie das alte Modell (Koerperachse y 9).",
+ "description": "Leviathan: schwebender Planetenfresser aus Perlmuttschalen, sechs freie Segmente mit Leuchtlinsen dazwischen, Schlund mit sechs Klauen (Kiefer0-5), drei Ringen (Ring/Ring2/Ring3) und Schlundkern, Augen mit Lidern, Kiemen, Sichelflossen, Hoerner, Barteln, Ranken, Schwanzsichel. Pivot wie das alte Modell (Koerperachse y 9).",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienVehicle_Leviathan.fbx",
  "module": "f07_leviathan",
  "parts": {
@@ -30,7 +30,7 @@
     "min": -25,
     "max": 25,
     "unit": "deg",
-    "hint": "steering orb with grips, + steers to the right; swells with the dig",
+    "hint": "steering lens with grips, + steers to the right",
     "drive": [
      {
       "move": "Turn",
@@ -59,7 +59,7 @@
     "min": -240,
     "max": 240,
     "unit": "deg/s",
-    "hint": "tooth ring 1 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+    "hint": "ring 1 in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
     "drive": [
      {
       "move": "Spin",
@@ -93,7 +93,7 @@
     "min": -240,
     "max": 240,
     "unit": "deg/s",
-    "hint": "tooth ring 2 in the throat, turns about z (counter-clockwise seen from the front), fast while the maw digs",
+    "hint": "ring 2 in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
     "drive": [
      {
       "move": "Spin",
@@ -127,7 +127,7 @@
     "min": -240,
     "max": 240,
     "unit": "deg/s",
-    "hint": "tooth ring 3 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+    "hint": "ring 3 in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
     "drive": [
      {
       "move": "Spin",
@@ -207,7 +207,7 @@
     "min": -10,
     "max": 45,
     "unit": "deg",
-    "hint": "jaw petal 0 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "hint": "claw blade 0 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
     "drive": [
      {
       "move": "Turn",
@@ -256,7 +256,7 @@
     "min": -10,
     "max": 45,
     "unit": "deg",
-    "hint": "jaw petal 1 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "hint": "claw blade 1 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
     "drive": [
      {
       "move": "Turn",
@@ -305,7 +305,7 @@
     "min": -10,
     "max": 45,
     "unit": "deg",
-    "hint": "jaw petal 2 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "hint": "claw blade 2 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
     "drive": [
      {
       "move": "Turn",
@@ -354,7 +354,7 @@
     "min": -10,
     "max": 45,
     "unit": "deg",
-    "hint": "jaw petal 3 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "hint": "claw blade 3 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
     "drive": [
      {
       "move": "Turn",
@@ -403,7 +403,7 @@
     "min": -10,
     "max": 45,
     "unit": "deg",
-    "hint": "jaw petal 4 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "hint": "claw blade 4 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
     "drive": [
      {
       "move": "Turn",
@@ -452,7 +452,7 @@
     "min": -10,
     "max": 45,
     "unit": "deg",
-    "hint": "jaw petal 5 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+    "hint": "claw blade 5 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
     "drive": [
      {
       "move": "Turn",
@@ -498,7 +498,7 @@
      0.9847
     ],
     "rest": 0,
-    "min": -5,
+    "min": 0,
     "max": 60,
     "unit": "deg",
     "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
@@ -536,7 +536,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 0 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "hint": "gill shell 0 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -584,7 +584,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 1 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "hint": "gill shell 1 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -632,7 +632,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 2 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "hint": "gill shell 2 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -680,7 +680,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 3 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+    "hint": "gill shell 3 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -728,7 +728,7 @@
     "min": -25,
     "max": 25,
     "unit": "deg",
-    "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+    "hint": "inner half of the wing on its floating shoulder, + lifts the outer edge; rows while swimming, lifts the inner wing of a curve",
     "drive": [
      {
       "move": "Sway",
@@ -776,7 +776,7 @@
     "min": -25,
     "max": 25,
     "unit": "deg",
-    "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+    "hint": "outer half of the wing, bends about the gap between the halves (+ lifts it); follows the stroke a little later",
     "drive": [
      {
       "move": "Sway",
@@ -814,7 +814,7 @@
     "min": -20,
     "max": 20,
     "unit": "deg",
-    "hint": "barbel segment 0 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+    "hint": "barbel link 0 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
     "drive": [
      {
       "move": "Sway",
@@ -850,7 +850,7 @@
     "min": -20,
     "max": 20,
     "unit": "deg",
-    "hint": "barbel segment 1 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+    "hint": "barbel link 1 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
     "drive": [
      {
       "move": "Sway",
@@ -886,7 +886,7 @@
     "min": -20,
     "max": 20,
     "unit": "deg",
-    "hint": "barbel segment 2 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+    "hint": "barbel link 2 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
     "drive": [
      {
       "move": "Sway",
@@ -919,10 +919,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 0 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 0 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -933,13 +933,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -961,10 +961,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 1 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 1 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -975,13 +975,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -1003,10 +1003,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 2 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 2 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1017,13 +1017,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -1045,10 +1045,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 3 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 3 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1059,13 +1059,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -1087,7 +1087,7 @@
      -0.9847
     ],
     "rest": 0,
-    "min": -5,
+    "min": 0,
     "max": 60,
     "unit": "deg",
     "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
@@ -1125,7 +1125,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 0 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "hint": "gill shell 0 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1173,7 +1173,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 1 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "hint": "gill shell 1 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1221,7 +1221,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 2 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "hint": "gill shell 2 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1269,7 +1269,7 @@
     "min": 0,
     "max": 35,
     "unit": "deg",
-    "hint": "gill plate 3 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+    "hint": "gill shell 3 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1317,7 +1317,7 @@
     "min": -25,
     "max": 25,
     "unit": "deg",
-    "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+    "hint": "inner half of the wing on its floating shoulder, + lifts the outer edge; rows while swimming, lifts the inner wing of a curve",
     "drive": [
      {
       "move": "Sway",
@@ -1365,7 +1365,7 @@
     "min": -25,
     "max": 25,
     "unit": "deg",
-    "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+    "hint": "outer half of the wing, bends about the gap between the halves (+ lifts it); follows the stroke a little later",
     "drive": [
      {
       "move": "Sway",
@@ -1403,7 +1403,7 @@
     "min": -20,
     "max": 20,
     "unit": "deg",
-    "hint": "barbel segment 0 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+    "hint": "barbel link 0 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
     "drive": [
      {
       "move": "Sway",
@@ -1439,7 +1439,7 @@
     "min": -20,
     "max": 20,
     "unit": "deg",
-    "hint": "barbel segment 1 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+    "hint": "barbel link 1 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
     "drive": [
      {
       "move": "Sway",
@@ -1475,7 +1475,7 @@
     "min": -20,
     "max": 20,
     "unit": "deg",
-    "hint": "barbel segment 2 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+    "hint": "barbel link 2 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
     "drive": [
      {
       "move": "Sway",
@@ -1508,10 +1508,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 0 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 0 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1522,13 +1522,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -1550,10 +1550,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 1 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 1 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1564,13 +1564,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -1592,10 +1592,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 2 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 2 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1606,13 +1606,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -1634,10 +1634,10 @@
      0.0
     ],
     "rest": 0,
-    "min": -25,
-    "max": 25,
+    "min": -15,
+    "max": 15,
     "unit": "deg",
-    "hint": "chin tendril segment 3 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+    "hint": "chin tendril link 3 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
     "drive": [
      {
       "move": "Sway",
@@ -1648,13 +1648,13 @@
      },
      {
       "move": "Turn",
-      "amount": -14,
+      "amount": 4.0,
       "signal": "Speed",
       "ease": 3
      },
      {
       "move": "Turn",
-      "amount": 8,
+      "amount": -6.0,
       "signal": "Dig",
       "ease": 2
      }
@@ -2005,7 +2005,7 @@
   },
   "Rueckenflosse0": {
    "pivot": [
-    0.0,
+    0,
     18.1327,
     0.05
    ],
@@ -2021,7 +2021,7 @@
     "min": -10,
     "max": 10,
     "unit": "deg",
-    "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+    "hint": "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
     "drive": [
      {
       "move": "Sway",
@@ -2048,7 +2048,7 @@
   },
   "Rueckenflosse1": {
    "pivot": [
-    0.0,
+    0,
     16.872,
     -7.95
    ],
@@ -2064,7 +2064,7 @@
     "min": -10,
     "max": 10,
     "unit": "deg",
-    "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+    "hint": "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
     "drive": [
      {
       "move": "Sway",
@@ -2091,7 +2091,7 @@
   },
   "Rueckenflosse2": {
    "pivot": [
-    0.0,
+    0,
     15.6055,
     -14.95
    ],
@@ -2107,7 +2107,7 @@
     "min": -10,
     "max": 10,
     "unit": "deg",
-    "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+    "hint": "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
     "drive": [
      {
       "move": "Sway",
@@ -2150,7 +2150,7 @@
     "min": -18,
     "max": 18,
     "unit": "deg",
-    "hint": "tail fluke (pivot = its root in Segment5), beats up and down, + tips its trailing edge up",
+    "hint": "crescent tail (pivot = its hub in Segment5), beats up and down",
     "drive": [
      {
       "move": "Sway",
@@ -2211,7 +2211,7 @@
     "min": -120,
     "max": 120,
     "unit": "deg/s",
-    "hint": "crystal halo round the lip (stage 2), turns against the throat rings",
+    "hint": "crystal halo round the maw (stage 2), touches nothing, turns against the throat rings",
     "drive": [
      {
       "move": "Spin",
@@ -2255,7 +2255,7 @@
     "min": 0,
     "max": 900,
     "unit": "deg/s",
-    "hint": "vortex impeller in the jet organ (stage 3)",
+    "hint": "vortex of light in the ring thruster (stage 3)",
     "drive": [
      {
       "move": "Spin",
@@ -2297,7 +2297,7 @@
     "min": 0,
     "max": 900,
     "unit": "deg/s",
-    "hint": "vortex impeller in the jet organ (stage 3)",
+    "hint": "vortex of light in the ring thruster (stage 3)",
     "drive": [
      {
       "move": "Spin",
@@ -2380,24 +2380,24 @@
   }
  },
  "size": [
-  31.092,
-  25.554,
-  67.665
+  34.2,
+  26.089,
+  69.099
  ],
  "lo": [
-  -15.546,
-  -3.651,
-  -36.877
+  -17.1,
+  -3.728,
+  -38.149
  ],
  "hi": [
-  15.546,
-  21.903,
-  30.788
+  17.1,
+  22.361,
+  30.95
  ],
  "triangles": [
-  93808,
-  35475,
-  9208
+  92792,
+  30060,
+  7248
  ],
  "moving": [
   {
@@ -2754,7 +2754,7 @@
    "min": -18,
    "max": 18,
    "unit": "deg",
-   "hint": "tail fluke (pivot = its root in Segment5), beats up and down, + tips its trailing edge up",
+   "hint": "crescent tail (pivot = its hub in Segment5), beats up and down",
    "drive": [
     {
      "move": "Sway",
@@ -2795,7 +2795,7 @@
    "min": -240,
    "max": 240,
    "unit": "deg/s",
-   "hint": "tooth ring 1 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+   "hint": "ring 1 in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
    "drive": [
     {
      "move": "Spin",
@@ -2828,7 +2828,7 @@
    "min": -240,
    "max": 240,
    "unit": "deg/s",
-   "hint": "tooth ring 2 in the throat, turns about z (counter-clockwise seen from the front), fast while the maw digs",
+   "hint": "ring 2 in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
    "drive": [
     {
      "move": "Spin",
@@ -2861,7 +2861,7 @@
    "min": -240,
    "max": 240,
    "unit": "deg/s",
-   "hint": "tooth ring 3 in the throat, turns about z (clockwise seen from the front), fast while the maw digs",
+   "hint": "ring 3 in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
    "drive": [
     {
      "move": "Spin",
@@ -2939,7 +2939,7 @@
    "min": -10,
    "max": 45,
    "unit": "deg",
-   "hint": "jaw petal 0 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "hint": "claw blade 0 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
    "drive": [
     {
      "move": "Turn",
@@ -2987,7 +2987,7 @@
    "min": -10,
    "max": 45,
    "unit": "deg",
-   "hint": "jaw petal 1 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "hint": "claw blade 1 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
    "drive": [
     {
      "move": "Turn",
@@ -3035,7 +3035,7 @@
    "min": -10,
    "max": 45,
    "unit": "deg",
-   "hint": "jaw petal 2 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "hint": "claw blade 2 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
    "drive": [
     {
      "move": "Turn",
@@ -3083,7 +3083,7 @@
    "min": -10,
    "max": 45,
    "unit": "deg",
-   "hint": "jaw petal 3 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "hint": "claw blade 3 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
    "drive": [
     {
      "move": "Turn",
@@ -3131,7 +3131,7 @@
    "min": -10,
    "max": 45,
    "unit": "deg",
-   "hint": "jaw petal 4 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "hint": "claw blade 4 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
    "drive": [
     {
      "move": "Turn",
@@ -3179,7 +3179,7 @@
    "min": -10,
    "max": 45,
    "unit": "deg",
-   "hint": "jaw petal 5 (0 = top, clockwise seen from the front) on the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+   "hint": "claw blade 5 (0 = top, clockwise seen from the front) in front of the lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
    "drive": [
     {
      "move": "Turn",
@@ -3224,7 +3224,7 @@
     0.9847
    ],
    "rest": 0,
-   "min": -5,
+   "min": 0,
    "max": 60,
    "unit": "deg",
    "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
@@ -3261,7 +3261,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 0 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "hint": "gill shell 0 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3308,7 +3308,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 1 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "hint": "gill shell 1 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3355,7 +3355,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 2 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "hint": "gill shell 2 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3402,7 +3402,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 3 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
+   "hint": "gill shell 3 on the left flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_L*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3449,7 +3449,7 @@
    "min": -25,
    "max": 25,
    "unit": "deg",
-   "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+   "hint": "inner half of the wing on its floating shoulder, + lifts the outer edge; rows while swimming, lifts the inner wing of a curve",
    "drive": [
     {
      "move": "Sway",
@@ -3496,7 +3496,7 @@
    "min": -25,
    "max": 25,
    "unit": "deg",
-   "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+   "hint": "outer half of the wing, bends about the gap between the halves (+ lifts it); follows the stroke a little later",
    "drive": [
     {
      "move": "Sway",
@@ -3533,7 +3533,7 @@
    "min": -20,
    "max": 20,
    "unit": "deg",
-   "hint": "barbel segment 0 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+   "hint": "barbel link 0 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
    "drive": [
     {
      "move": "Sway",
@@ -3568,7 +3568,7 @@
    "min": -20,
    "max": 20,
    "unit": "deg",
-   "hint": "barbel segment 1 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+   "hint": "barbel link 1 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
    "drive": [
     {
      "move": "Sway",
@@ -3603,7 +3603,7 @@
    "min": -20,
    "max": 20,
    "unit": "deg",
-   "hint": "barbel segment 2 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
+   "hint": "barbel link 2 beside the maw (chain Bartel_L0 > 1 > 2); set 'Bartel_L*' waves with a delay, trails back at speed",
    "drive": [
     {
      "move": "Sway",
@@ -3635,10 +3635,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 0 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 0 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3649,13 +3649,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -3676,10 +3676,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 1 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 1 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3690,13 +3690,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -3717,10 +3717,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 2 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 2 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3731,13 +3731,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -3758,10 +3758,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 3 (chain Ranke_L0 > 1 > 2 > 3), + swings it forward; set 'Ranke_L*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 3 (chain Ranke_L0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_L*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3772,13 +3772,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -3799,7 +3799,7 @@
     -0.9847
    ],
    "rest": 0,
-   "min": -5,
+   "min": 0,
    "max": 60,
    "unit": "deg",
    "hint": "eyelid, + closes it over the eye: closed while parked, half closed while digging",
@@ -3836,7 +3836,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 0 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "hint": "gill shell 0 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3883,7 +3883,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 1 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "hint": "gill shell 1 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3930,7 +3930,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 2 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "hint": "gill shell 2 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -3977,7 +3977,7 @@
    "min": 0,
    "max": 35,
    "unit": "deg",
-   "hint": "gill plate 3 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
+   "hint": "gill shell 3 on the right flank (hinge = its front edge), + opens the rear edge outwards; set 'Kieme_R*' breathes in a row, wide open while digging",
    "drive": [
     {
      "move": "Sway",
@@ -4024,7 +4024,7 @@
    "min": -25,
    "max": 25,
    "unit": "deg",
-   "hint": "pectoral fin on its root, + lifts the outer edge; rows while swimming, lifts the inner fin of a curve",
+   "hint": "inner half of the wing on its floating shoulder, + lifts the outer edge; rows while swimming, lifts the inner wing of a curve",
    "drive": [
     {
      "move": "Sway",
@@ -4071,7 +4071,7 @@
    "min": -25,
    "max": 25,
    "unit": "deg",
-   "hint": "outer half of the pectoral fin, bends about the chord line (+ lifts it); follows the stroke a little later",
+   "hint": "outer half of the wing, bends about the gap between the halves (+ lifts it); follows the stroke a little later",
    "drive": [
     {
      "move": "Sway",
@@ -4108,7 +4108,7 @@
    "min": -20,
    "max": 20,
    "unit": "deg",
-   "hint": "barbel segment 0 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+   "hint": "barbel link 0 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
    "drive": [
     {
      "move": "Sway",
@@ -4143,7 +4143,7 @@
    "min": -20,
    "max": 20,
    "unit": "deg",
-   "hint": "barbel segment 1 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+   "hint": "barbel link 1 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
    "drive": [
     {
      "move": "Sway",
@@ -4178,7 +4178,7 @@
    "min": -20,
    "max": 20,
    "unit": "deg",
-   "hint": "barbel segment 2 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
+   "hint": "barbel link 2 beside the maw (chain Bartel_R0 > 1 > 2); set 'Bartel_R*' waves with a delay, trails back at speed",
    "drive": [
     {
      "move": "Sway",
@@ -4210,10 +4210,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 0 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 0 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -4224,13 +4224,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -4251,10 +4251,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 1 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 1 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -4265,13 +4265,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -4292,10 +4292,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 2 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 2 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -4306,13 +4306,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -4333,10 +4333,10 @@
     0.0
    ],
    "rest": 0,
-   "min": -25,
-   "max": 25,
+   "min": -15,
+   "max": 15,
    "unit": "deg",
-   "hint": "chin tendril segment 3 (chain Ranke_R0 > 1 > 2 > 3), + swings it forward; set 'Ranke_R*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
+   "hint": "chin tendril link 3 (chain Ranke_R0 > 1 > 2 > 3), + swings it back and up; set 'Ranke_R*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
    "drive": [
     {
      "move": "Sway",
@@ -4347,13 +4347,13 @@
     },
     {
      "move": "Turn",
-     "amount": -14,
+     "amount": 4.0,
      "signal": "Speed",
      "ease": 3
     },
     {
      "move": "Turn",
-     "amount": 8,
+     "amount": -6.0,
      "signal": "Dig",
      "ease": 2
     }
@@ -4363,7 +4363,7 @@
    "name": "Rueckenflosse0",
    "parent": "Segment0",
    "pivot": [
-    0.0,
+    0,
     18.1327,
     0.05
    ],
@@ -4377,7 +4377,7 @@
    "min": -10,
    "max": 10,
    "unit": "deg",
-   "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+   "hint": "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
    "drive": [
     {
      "move": "Sway",
@@ -4405,7 +4405,7 @@
    "name": "Rueckenflosse1",
    "parent": "Segment1",
    "pivot": [
-    0.0,
+    0,
     16.872,
     -7.95
    ],
@@ -4419,7 +4419,7 @@
    "min": -10,
    "max": 10,
    "unit": "deg",
-   "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+   "hint": "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
    "drive": [
     {
      "move": "Sway",
@@ -4447,7 +4447,7 @@
    "name": "Rueckenflosse2",
    "parent": "Segment2",
    "pivot": [
-    0.0,
+    0,
     15.6055,
     -14.95
    ],
@@ -4461,7 +4461,7 @@
    "min": -10,
    "max": 10,
    "unit": "deg",
-   "hint": "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+   "hint": "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
    "drive": [
     {
      "move": "Sway",
@@ -4503,7 +4503,7 @@
    "min": -25,
    "max": 25,
    "unit": "deg",
-   "hint": "steering orb with grips, + steers to the right; swells with the dig",
+   "hint": "steering lens with grips, + steers to the right",
    "drive": [
     {
      "move": "Turn",
@@ -4531,7 +4531,7 @@
    "min": -120,
    "max": 120,
    "unit": "deg/s",
-   "hint": "crystal halo round the lip (stage 2), turns against the throat rings",
+   "hint": "crystal halo round the maw (stage 2), touches nothing, turns against the throat rings",
    "drive": [
     {
      "move": "Spin",
@@ -4564,7 +4564,7 @@
    "min": 0,
    "max": 900,
    "unit": "deg/s",
-   "hint": "vortex impeller in the jet organ (stage 3)",
+   "hint": "vortex of light in the ring thruster (stage 3)",
    "drive": [
     {
      "move": "Spin",
@@ -4604,7 +4604,7 @@
    "min": 0,
    "max": 900,
    "unit": "deg/s",
-   "hint": "vortex impeller in the jet organ (stage 3)",
+   "hint": "vortex of light in the ring thruster (stage 3)",
    "drive": [
     {
      "move": "Spin",
@@ -4647,7 +4647,7 @@
    20.950000762939453,
    11.300000190734863
   ],
-  "fit": "SpawnFitted into 26 x 18 x 60 m (uniform scale, height-limited: about 0.69)",
+  "fit": "SpawnFitted into 26 x 18 x 60 m (uniform scale, height-limited: about 0.70)",
   "segments": 6,
   "wave": "Segment* Sway 3.0 deg, rate 0.32 Hz, delay 0.14",
   "bodyAxisY": 9.0,

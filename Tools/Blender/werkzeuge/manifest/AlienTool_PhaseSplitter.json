@@ -1,6 +1,6 @@
 {
  "name": "AlienTool_PhaseSplitter",
- "description": "Phasen-Zerleger (Alien T9) v3: Trommelring mit freier Mittelachse, drei Kristalllamellen, Pivot = Griffmitte, +Z. Lamellen pulsieren versetzt, Schnittfeld je Einsatz.",
+ "description": "Phasen-Zerleger (Alien) v4: in schwebende Scheiben geschnittener Perlmuttkoerper, Bugkristall auf der freien Achse, drei Lamellen mit schwebenden Kristallblaettern. Pivot = Griffmitte, +Z. Lamellen pulsieren versetzt, Schnittfeld je Einsatz.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_PhaseSplitter.fbx",
  "blend": "../blend/AlienTool_PhaseSplitter.blend",
  "parts": [
@@ -16,6 +16,12 @@
  ],
  "clips": [
   {
+   "name": "Ruhe",
+   "first": 0,
+   "last": 1,
+   "loop": false
+  },
+  {
    "name": "Idle",
    "first": 1,
    "last": 49,
@@ -30,11 +36,68 @@
  ],
  "fps": 24,
  "size": [
-  0.196,
-  0.273,
-  0.533
+  0.19,
+  0.284,
+  0.552
  ],
- "triangles": 55746,
+ "triangles": 16060,
+ "triangles_lod": [
+  16060,
+  6812,
+  1824
+ ],
+ "slots": [
+  "PH_finish",
+  "PH_glow_mint"
+ ],
+ "pivots": {
+  "Gehaeuse": [
+   0,
+   0,
+   0
+  ],
+  "Kern": [
+   0.0,
+   0.076,
+   0.2
+  ],
+  "Lamelle_1": [
+   0.0,
+   0.148,
+   0.262
+  ],
+  "Kristall_1": [
+   0.0,
+   0.148,
+   0.262
+  ],
+  "Lamelle_2": [
+   -0.05091,
+   0.02509,
+   0.262
+  ],
+  "Kristall_2": [
+   -0.05091,
+   0.02509,
+   0.262
+  ],
+  "Lamelle_3": [
+   0.05091,
+   0.02509,
+   0.262
+  ],
+  "Kristall_3": [
+   0.05091,
+   0.02509,
+   0.262
+  ],
+  "Schnittfeld": [
+   0.0,
+   0.076,
+   0.262
+  ]
+ },
+ "sha256": "1845ef4abe0892a2ad3fdea9d1e7a0519185827d3f0294abaa985c83a266bbfc",
  "game_model": "AlienPhaseSplitter",
  "view_tags": [
   "1_vorne-schraeg",
@@ -44,12 +107,12 @@
  "view_yaw": [
   136.0,
   90.0,
-  22.0
+  28.0
  ],
  "view_pitch": [
   14.0,
   2.0,
-  30.0
+  28.0
  ],
  "profile": {
   "spin_up": 0.25,
@@ -183,5 +246,7 @@
    "hz_idle": 4.0,
    "hz_work": 4.0
   }
- ]
+ ],
+ "module": "t09_phasen_zerleger",
+ "contract": "ok"
 }

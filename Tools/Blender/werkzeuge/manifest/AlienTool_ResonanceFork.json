@@ -1,6 +1,6 @@
 {
  "name": "AlienTool_ResonanceFork",
- "description": "Resonanzgabel v3: zwei Zinken mit Resonanzfeld, Perlmutt-Koerper, Hakengriff; Pivot = Griff, +Z. Zinke_L/R schwingen gegenphasig um Y, Resonanzfeld pulsiert, Feldring dreht um Y, Wellenimpuls oeffnet sich entlang +Z, Endring leuchtet.",
+ "description": "Resonanzgabel v4: Leier aus Perlmuttschalen, schwebende Zinkensegmente, Resonanzfeld; Pivot = Griff, +Z. Zinke_L/R schwingen gegenphasig um Y, Resonanzfeld pulsiert, Feldring dreht um Y, Wellenimpuls oeffnet sich entlang +Z, Endring leuchtet.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_ResonanceFork.fbx",
  "blend": "../blend/AlienTool_ResonanceFork.blend",
  "parts": [
@@ -28,11 +28,58 @@
  ],
  "fps": 24,
  "size": [
-  0.18,
-  0.198,
-  0.649
+  0.178,
+  0.188,
+  0.646
  ],
- "triangles": 57158,
+ "triangles": 24832,
+ "triangles_lod": [
+  24832,
+  7790,
+  1916
+ ],
+ "slots": [
+  "PH_finish",
+  "PH_glow_turquoise"
+ ],
+ "pivots": {
+  "Gehaeuse": [
+   0,
+   0,
+   0
+  ],
+  "Endring": [
+   0.0,
+   -0.085,
+   -0.09
+  ],
+  "Zinke_L": [
+   -0.058,
+   0.0,
+   0.262
+  ],
+  "Zinke_R": [
+   0.058,
+   0.0,
+   0.262
+  ],
+  "Resonanzfeld": [
+   0.0,
+   0.0,
+   0.36
+  ],
+  "Feldring": [
+   0.0,
+   0.0,
+   0.36
+  ],
+  "Wellenimpuls": [
+   0.0,
+   0.0,
+   0.36
+  ]
+ },
+ "sha256": "24d30fc46333bc8a7f26e0f6a796b2c5d0fab58c71e95214ede187a994d4439b",
  "game_model": "AlienResonanceFork",
  "view_tags": [
   "1_vorne-schraeg",
@@ -172,5 +219,7 @@
    "hz_idle": 0.5,
    "hz_work": 0.5
   }
- ]
+ ],
+ "module": "t06_resonanzgabel",
+ "contract": "ok"
 }

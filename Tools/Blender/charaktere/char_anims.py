@@ -2,25 +2,35 @@
 
 Pose values are degrees in the bone's local frame (char_kit.build_rig): +X pitches a bone forward (legs and arms
 swing forward, spine and head lean forward; a knee bends with -X, an elbow with +X, a foot lifts its toe with +X);
-Z rolls sideways (arms and legs: -Z moves the right limb out, +Z the left one); Y twists (+Y turns to the left).
-"Root@" is a Unity-space offset of the whole figure (bob, crouch).
+Z rolls sideways (arms and legs: -Z moves the right limb out, +Z the left one; spine: +Z leans to the right); Y twists
+(+Y turns to the left). "Root@" is a Unity-space offset of the whole figure (bob, crouch).
 
-Clip contract (Assets/_Game/Characters/CharacterAnimatorBuilder.cs, Editor): base layer Idle, Walk, Run, WalkBack,
-StrafeLeft, StrafeRight, JumpUp, Fall, Land, Cheer, Swim, SwimTread, Ride; upper-body layer Hold, Drill, Switch,
-Interact, Deliver, Wave.
+Legs are never posed by hand where the figure stands or walks: char_gait.py places the feet on the ground and solves the
+joints. Every ground gait starts with the touchdown of the left foot, so the clips blend in phase.
+
+Clip contract (Assets/_Game/Editor/CharacterAssetBuilder.cs): base layer Idle, Stroll, Walk, Run, WalkBack, StrafeLeft,
+StrafeRight, JumpUp, Fall, Land, Cheer, Swim, SwimTread, Ride; upper-body layer (chest, neck, head, arms) Hold, Drill,
+Switch, Interact, Deliver, Wave. Speeds and strides: KIT_READY.md, section Manifest.
 """
 import math
 
+import char_gait as G
+
 TAU = 2 * math.pi
+FPS = 24
 
-
-# Movement character per build: bounce (vertical bob), swing (arm/leg amplitude), lean (forward lean), stomp (heavy
-# landing dip), pace (frames per walk cycle). Steady Orange, light Blue, heavy Yellow, nimble Green.
+# Movement character per build: bounce (vertical bob), swing (arm amplitude), lean (forward lean, degrees), sway (pelvis
+# towards the standing foot, metres), twist (pelvis and chest), out (arms further from the body), lag (pack), frames per
+# cycle and frames a foot stands. Steady Orange, light Blue, heavy Yellow, nimble Green.
 STYLES = {
-    "steady": dict(bounce=1.0, swing=1.0, lean=0.0, stomp=0.0, pace=20, out=0.0),
-    "light": dict(bounce=1.3, swing=1.1, lean=-1.0, stomp=0.0, pace=19, out=0.0),
-    "heavy": dict(bounce=0.7, swing=0.85, lean=2.0, stomp=1.0, pace=23, out=5.0),
-    "nimble": dict(bounce=1.1, swing=1.05, lean=4.0, stomp=0.0, pace=18, out=-1.0),
+    "steady": dict(bounce=1.0, swing=1.0, lean=0.0, sway=0.020, twist=1.0, out=0.0, lag=1.0,
+                   stroll=(20, 12), walk=(14, 4), run=(12, 2), back=(14, 5), strafe=(10, 3)),
+    "light": dict(bounce=1.15, swing=1.1, lean=-1.0, sway=0.016, twist=1.1, out=0.0, lag=0.8,
+                  stroll=(20, 12), walk=(14, 4), run=(12, 2), back=(14, 5), strafe=(10, 3)),
+    "heavy": dict(bounce=0.8, swing=0.8, lean=2.0, sway=0.034, twist=0.8, out=5.0, lag=1.4,
+                  stroll=(22, 13), walk=(14, 4), run=(12, 2), back=(14, 5), strafe=(10, 3)),
+    "nimble": dict(bounce=1.05, swing=1.05, lean=2.5, sway=0.014, twist=1.15, out=-1.0, lag=0.7,
+                   stroll=(18, 11), walk=(12, 4), run=(10, 2), back=(12, 4), strafe=(10, 3)),
 }
 
 
@@ -64,18 +74,29 @@ def mix(a, b, t):
 
 
 def base(P):
-    """Relaxed stance on top of the modelling pose: arms a little in and forward, slight knee bend."""
-    out = P.get("ARM_OUT", 0.0)
+    """Relaxed upper body on top of the modelling pose: arms a little in and forward. Legs: see stand()."""
+    out = P.get("ARM_OUT", 0.0) + 5
     p = Pose()
     for side, s in (("L", -1), ("R", 1)):
         p.add("UpperArm_" + side, 4, 0, side_out(s, out + 2))
         p.add("LowerArm_" + side, 10)
         p.add("Hand_" + side, 0, s * 8, 0)
-        p.add("UpperLeg_" + side, 3)
-        p.add("LowerLeg_" + side, -5)
-        p.add("Foot_" + side, 2)
     p.add("Spine", 1)
     return p
+
+
+#: standing feet: a touch wider than the hips, toes slightly out
+STANCE = {"L": dict(x=-0.012, yaw=5.0), "R": dict(x=0.012, yaw=-5.0)}
+
+
+def stand(B, p, feet=None):
+    """Plants both feet of the pose p; feet: side -> changes to the relaxed stance (metres, degrees)."""
+    p.root(-0.012)
+    placed = {side: dict(STANCE[side]) for side in STANCE}
+    for side, f in (feet or {}).items():
+        for k, v in f.items():
+            placed[side][k] = placed[side].get(k, 0.0) + v
+    return B.plant(p, placed)
 
 
 def hold_upper(P, p=None):
@@ -97,72 +118,97 @@ def HOLD_POSE(P):
 
 
 # ------------------------------------------------------------------ locomotion
-def walk(P, t, amp=1.0, back=False):
-    ph = TAU * (1 - t if back else t)
+def carriage(P, gait_phase, lean, yaw, roll, chest, arm, elbow, pump, lag, out=0.0, hips_pitch=0.0, turn=0.0):
+    """Upper body of a gait: t -> pose. gait_phase = middle of the left stance (cycle time). Pelvis turns with the swinging
+    leg, the spine takes that back, chest and arms swing against the legs, the head stays level and looks ahead."""
     st = style(P)
-    p = base(P)
-    p.add("Spine", st["lean"] * 0.5)
-    for side, s, off in (("R", 1, 0.0), ("L", -1, math.pi)):
-        q = ph + off
-        swing = math.sin(q)
-        p.add("UpperLeg_" + side, 26 * amp * swing)
-        p.add("LowerLeg_" + side, -(4 + 44 * amp * max(0.0, math.cos(q)) ** 1.4))
-        p.add("Foot_" + side, 9 * amp * swing)
-        p.add("UpperArm_" + side, -20 * amp * st["swing"] * swing, 0, side_out(s, st["out"]))
-        p.add("LowerArm_" + side, 8 + 10 * amp * max(0.0, -swing))
-    p.add("Hips", 0, 6 * amp * math.sin(ph), (2.5 + 2.0 * st["stomp"]) * amp * math.cos(ph))
-    p.add("Chest", 0, -8 * amp * math.sin(ph), -1.5 * amp * math.cos(ph))
-    p.add("Spine", -3 if back else 4 * amp)
-    p.add("Head", -2 * amp, 3 * amp * math.sin(ph))
-    p.add("BackpackSocket", 2.5 * amp * math.cos(2 * ph))
-    # bob: highest over the planted foot; the heavy build sinks a little more into each step
-    p.root(st["bounce"] * 0.032 * amp * abs(math.cos(ph)) - 0.022 * amp - st["stomp"] * 0.012 * amp * abs(math.sin(ph)) ** 6)
-    return p
+
+    def pose(t):
+        ph = TAU * (t - gait_phase)
+        stand_l, left_fwd = math.cos(ph), -math.sin(ph)
+        late = -math.sin(ph - 0.35)
+        p = base(P)
+        a, c, r = yaw * st["twist"], chest * st["twist"], roll
+        p.add("Hips", hips_pitch, -a * left_fwd + turn, r * stand_l)
+        p.add("Spine", lean + st["lean"] - hips_pitch, (a + c * 0.5) * left_fwd - turn, -r * 1.1 * stand_l)
+        p.add("Chest", lean * 0.15 + 1.2 * math.cos(2 * ph - 0.8), c * 0.5 * late)
+        p.add("Head", -(lean + st["lean"]) * 0.8 - 1.2 * math.cos(2 * ph - 1.2), -c * 0.9 * left_fwd, r * 0.1 * stand_l)
+        for side, s in (("L", -1), ("R", 1)):
+            fwd = late * s  # the right arm comes forward with the left leg
+            p.add("UpperArm_" + side, arm[0] * st["swing"] * fwd + arm[1] + lean * 0.8, 0, side_out(s, out + st["out"]))
+            p.add("LowerArm_" + side, elbow + pump * -math.sin(ph - 0.8) * s)
+            p.add("Shoulder_" + side, 0, 0, side_out(s, 1.5 * math.cos(2 * ph - 1.0)))
+        k = lag * st["lag"]
+        p.add("BackpackSocket", k * math.cos(2 * ph - 1.3), 0, k * 0.5 * math.cos(ph - 0.9))
+        p.root(0, 0, -st["sway"] * stand_l)
+        return p
+
+    return pose
 
 
-def run(P, t):
-    ph = TAU * t
+def stroll(P, B):
     st = style(P)
-    p = base(P)
-    p.add("Spine", st["lean"])
-    for side, s, off in (("R", 1, 0.0), ("L", -1, math.pi)):
-        q = ph + off
-        swing = math.sin(q)
-        p.add("UpperLeg_" + side, 40 * swing + 8)
-        p.add("LowerLeg_" + side, -(14 + 78 * max(0.0, math.cos(q)) ** 1.2))
-        p.add("Foot_" + side, 14 * swing)
-        p.add("UpperArm_" + side, -38 * swing + 6, 0, side_out(s, 4))
-        p.add("LowerArm_" + side, 62 + 14 * swing)
-    p.add("Hips", 0, 9 * math.sin(ph), 3 * math.cos(ph))
-    p.add("Spine", 9)
-    p.add("Chest", 4, -12 * math.sin(ph))
-    p.add("Head", -8)
-    p.add("BackpackSocket", -3 + 5 * math.cos(2 * ph))
-    p.root(st["bounce"] * 0.07 * abs(math.cos(ph)) - 0.05)
-    return p
+    frames, stance = st["stroll"]
+    g = G.Gait(B, 1.5, frames, stance, FPS, toe=38, bob=0.017 * st["bounce"], retract=(0.25, 0.12),
+               pitch_stance=((0, 17), (0.16, 0), (0.55, 0), (0.8, -16), (1, -42)),
+               pitch_swing=((0.2, -46), (0.6, -4), (0.85, 16)), lift=((0.35, 0.045), (0.7, 0.03)))
+    up = carriage(P, g.sf / 2, 5, 7, 2.5, 6, (19, 2), 10, 6, 1.6)
+    return g.fit(up)
 
 
-def strafe(P, t, direction):
-    """direction +1 = to the right (+x), -1 = to the left."""
-    ph = TAU * t
-    p = base(P)
-    lead = "R" if direction > 0 else "L"
-    trail = "L" if direction > 0 else "R"
-    sl, st = (1, -1) if direction > 0 else (-1, 1)
-    a = math.sin(ph)
-    p.add("UpperLeg_" + lead, 6 * max(0, a), 0, side_out(sl, 14 * max(0.0, a)))
-    p.add("LowerLeg_" + lead, -30 * max(0.0, a))
-    p.add("UpperLeg_" + trail, 6 * max(0, -a), 0, side_out(st, 5 * max(0.0, -a)))
-    p.add("LowerLeg_" + trail, -30 * max(0.0, -a))
-    p.add("Hips", 0, 0, -direction * 4 * a)
-    p.add("Spine", 3, 0, direction * 3)
-    p.add("Chest", 0, 0, direction * 2 * a)
-    for side, s in (("L", -1), ("R", 1)):
-        p.add("UpperArm_" + side, 6, 0, side_out(s, 6 + 6 * s * direction * a))
-        p.add("LowerArm_" + side, 18)
-    p.add("BackpackSocket", 0, 0, -direction * 3 * a)
-    p.root(0.03 * abs(math.cos(ph)) - 0.02)
-    return p
+def walk(P, B):
+    """Brisk trot with a short flight."""
+    st = style(P)
+    frames, stance = st["walk"]
+    g = G.Gait(B, 4.0, frames, stance, FPS, toe=42, bob=-0.022 * st["bounce"], retract=(0.30, 0.34), centre=-0.075,
+               pitch_stance=((0, 11), (0.22, 0), (0.45, 0), (0.75, -22), (1, -52)),
+               pitch_swing=((0.22, -72), (0.62, -14), (0.88, 11)), lift=((0.35, 0.17), (0.72, 0.12), (0.9, 0.045)))
+    up = carriage(P, g.sf / 2, 9, 9, 3, 9, (34, -2), 52, 12, 2.6, out=2, hips_pitch=3)
+    return g.fit(up)
+
+
+def run(P, B):
+    st = style(P)
+    frames, stance = st["run"]
+    g = G.Gait(B, 7.0, frames, stance, FPS, toe=42, bob=-0.030 * st["bounce"], retract=(0.24, 0.32), centre=-0.10,
+               pitch_stance=((0, 4), (0.5, -6), (1, -46)), hover=0.006,
+               pitch_swing=((0.22, -96), (0.62, -22), (0.9, 5)), lift=((0.36, 0.30), (0.70, 0.22), (0.9, 0.08)))
+    up = carriage(P, g.sf / 2, 15, 12, 3, 12, (42, -14), 78, -8, 3.4, out=6, hips_pitch=6)
+    return g.fit(up)
+
+
+def walk_back(P, B):
+    """Backwards jog: the ball of the foot lands first, short steps, upright."""
+    st = style(P)
+    frames, stance = st["back"]
+    g = G.Gait(B, 3.0, frames, stance, FPS, heading=(0, -1), toe=40, bob=-0.012 * st["bounce"], retract=(0.25, 0.2),
+               pitch_stance=((0, -26), (0.35, 0), (0.7, 0), (1, 9)),
+               pitch_swing=((0.3, -10), (0.7, -30)), lift=((0.35, 0.09), (0.7, 0.08)))
+    up = carriage(P, g.sf / 2, 4, -6, 2.5, -6, (-16, 4), 34, 6, 2.0, out=3)
+    return g.fit(up)
+
+
+def strafe(P, B, direction):
+    """Side shuffle, direction +1 = to the right: the trailing foot pushes off far out, the leading foot reaches. Pelvis and
+    feet open towards the travel, the chest keeps looking ahead."""
+    st = style(P)
+    frames, stance = st["strafe"]
+    turn = -direction * 24.0
+    lead, trail = ("R", "L") if direction > 0 else ("L", "R")
+    g = G.Gait(B, 3.5, frames, stance, FPS, heading=(direction, 0), toe=36, hover=0.006, bob=-0.016 * st["bounce"], retract=(0.3, 0.2),
+               pitch_stance=((0, -6), (0.25, 0), (0.6, 0), (1, -24)), pitch_swing=((0.3, -24), (0.7, -8)),
+               lift=((0.4, 0.09), (0.7, 0.07)), yaw=turn, swing_out=0.0,
+               ease={lead: 2.5, trail: -0.5},
+               shift={lead: (direction * 0.135, 0.03), trail: (-direction * 0.135, -0.03)})
+    up = carriage(P, g.sf / 2, 6, 0, 0, 0, (10, 6), 30, 5, 1.6, out=7, turn=turn)
+
+    def upper(t):
+        p = up(t)
+        p.add("Spine", 0, 0, direction * 4)
+        p.add("Head", 0, 0, -direction * 3)
+        return p
+
+    return g.fit(upper)
 
 
 def bump(t, a, b):
@@ -172,169 +218,219 @@ def bump(t, a, b):
     return math.sin(math.pi * (t - a) / (b - a)) ** 2
 
 
-def idle(P, t):
-    """Ten seconds: five breaths, a look round (left, then right), a weight shift to the right foot and back, a short
-    shoulder roll with a glance at the pack gauge. Every event fades to zero at both ends, so the loop is seamless."""
+def idle(P, B, t):
+    """Ten seconds, both feet stay where they are: five breaths, a look round (left, then right), the weight goes to the
+    right foot and later to the left one, a short shoulder roll with a glance at the pack gauge. Every event fades to zero
+    at both ends, so the loop is seamless."""
     st = style(P)
     ph = TAU * t * 5
     p = base(P)
-    breath = math.sin(ph)
+    breath, late = math.sin(ph), math.sin(ph - 0.6)
     p.add("Chest", 1.8 * breath)
     p.add("Spine", 0.6 * breath + st["lean"] * 0.4)
-    p.add("Head", -1.2 * breath)
+    p.add("Head", -1.6 * late)
     for side, s in (("L", -1), ("R", 1)):
-        p.add("UpperArm_" + side, 1.5 * breath, 0, side_out(s, 1.5 * breath))
-        p.add("LowerArm_" + side, 2 * breath)
-    p.add("BackpackSocket", 0.8 * breath)
-    p.root(0.008 * breath)
-    # look round
-    left, right = bump(t, 0.12, 0.30), bump(t, 0.28, 0.46)
-    p.add("Head", -4 * (left + right), 38 * left - 38 * right, 4 * left - 4 * right)
-    p.add("Chest", 0, 10 * left - 10 * right)
-    # weight onto the right foot: hips slide and tilt, the free knee bends
-    shift = bump(t, 0.50, 0.78)
-    p.add("Hips", 0, -4 * shift, -4.5 * shift)
-    p.add("Spine", 0, 0, 3 * shift)
-    p.add("UpperLeg_L", 6 * shift, 0, 4.5 * shift)
-    p.add("LowerLeg_L", -14 * shift)
-    p.add("Foot_L", 6 * shift)
-    p.add("UpperLeg_R", 0, 0, 4.5 * shift)
-    p.root(-0.012 * shift, 0, 0.03 * shift)
+        p.add("Shoulder_" + side, 0, 0, side_out(s, 1.2 * breath))
+        p.add("UpperArm_" + side, 1.5 * late, 0, side_out(s, 5 + 1.5 * breath))
+        p.add("LowerArm_" + side, 4 + 2 * late)
+    p.add("BackpackSocket", 0.8 * late)
+    p.root(0.004 * breath)
+    # look round, the chest follows the head a little later
+    left, right = bump(t, 0.10, 0.28), bump(t, 0.27, 0.46)
+    p.add("Head", -4 * (left + right), 36 * left - 36 * right, 4 * left - 4 * right)
+    p.add("Chest", 0, 10 * bump(t, 0.12, 0.30) - 10 * bump(t, 0.29, 0.48))
+    # the weight goes onto one foot: pelvis slides over it and tilts, the free knee gives way, its heel comes up
+    on_right, on_left = bump(t, 0.40, 0.74), bump(t, 0.70, 0.96)
+    shift = on_right - on_left
+    w = st["sway"] / 0.02
+    p.add("Hips", 0, -4 * shift, -4.0 * shift)
+    p.add("Spine", 0, 3 * shift, 4.6 * shift)
+    p.add("Head", 0, 1.5 * shift, -1.6 * shift)
+    p.root(-0.010 * (on_right + on_left), 0, 0.042 * min(1.25, w) * shift)
     # shoulder roll, then a glance down at the pack gauge on the strap
-    roll = bump(t, 0.80, 0.97)
+    roll = bump(t, 0.76, 0.93)
     for side, s in (("L", -1), ("R", 1)):
-        p.add("Shoulder_" + side, -6 * roll * math.sin(TAU * (t - 0.80) / 0.17))
-        p.add("Shoulder_" + side, 0, 0, side_out(s, -5 * roll))
-    p.add("Head", 14 * bump(t, 0.84, 0.99), -8 * bump(t, 0.84, 0.99))
+        p.add("Shoulder_" + side, -6 * roll * math.sin(TAU * (t - 0.76) / 0.17), 0, side_out(s, -5 * roll))
+    look = bump(t, 0.80, 0.97)
+    p.add("Head", 14 * look, -8 * look)
     p.add("BackpackSocket", 2.5 * roll)
-    return p
+    return stand(B, p, {"L": dict(pitch=-13 * on_right), "R": dict(pitch=-13 * on_left)})
 
 
-def jump_up(P, t):
+def jump_up(P, B, t):
+    """Take-off: from the crouch over the balls of the feet into the stretch, then one knee comes up."""
     crouch = Pose(base(P))
     for side, s in (("L", -1), ("R", 1)):
-        crouch.add("UpperLeg_" + side, 32, 0, side_out(s, 5))
-        crouch.add("LowerLeg_" + side, -58)
-        crouch.add("Foot_" + side, 22)
-        crouch.add("UpperArm_" + side, -32, 0, side_out(s, 6))
-        crouch.add("LowerArm_" + side, 25)
-    crouch.add("Spine", 18).add("Chest", 6).add("Head", -14)
-    crouch.root(-0.14)
-    up = Pose(base(P))
+        crouch.add("UpperArm_" + side, -34, 0, side_out(s, 8))
+        crouch.add("LowerArm_" + side, 28)
+    crouch.add("Hips", 12).add("Spine", 12).add("Chest", 6).add("Head", -22)
+    crouch.root(-0.15)
+    stand(B, crouch)
+    push = Pose(base(P))
     for side, s in (("L", -1), ("R", 1)):
-        up.add("UpperLeg_" + side, 12 if side == "R" else -4)
-        up.add("LowerLeg_" + side, -22 if side == "R" else -8)
-        up.add("Foot_" + side, -18)
-        up.add("UpperArm_" + side, 48, 0, side_out(s, 48))
-        up.add("LowerArm_" + side, 30)
-    up.add("Spine", -4).add("Head", 6)
-    up.add("BackpackSocket", -6)
-    return mix(crouch, up, smooth(t * 1.4))
+        push.add("UpperArm_" + side, 40, 0, side_out(s, 34))
+        push.add("LowerArm_" + side, 44)
+    push.add("Spine", 2).add("Chest", -2).add("Head", 4)
+    push.add("BackpackSocket", 7)
+    push.root(0.085)
+    stand(B, push, {"L": dict(pitch=-52, yaw=-5), "R": dict(pitch=-52, yaw=5)})
+    air = Pose(base(P))
+    for side, s in (("L", -1), ("R", 1)):
+        air.add("UpperArm_" + side, 52, 0, side_out(s, 46))
+        air.add("LowerArm_" + side, 32)
+    air.add("Spine", 3).add("Head", 4)
+    air.add("BackpackSocket", -5)
+    stand(B, air, {"L": dict(lift=0.10, x=-0.012, y=-0.08, pitch=-44, bend=14), "R": dict(lift=0.22, x=0.012, y=0.10, pitch=-20, bend=4)})
+    if t < 0.4:
+        # the feet stay planted while the body rises: solve the legs on the way instead of blending them
+        k = smooth(t / 0.4)
+        p = mix(crouch, push, k)
+        p.root(0.012)
+        heel = -52 * smooth((k - 0.2) / 0.8)
+        return stand(B, p, {"L": dict(pitch=heel, yaw=-5 * k), "R": dict(pitch=heel, yaw=5 * k)})
+    return mix(push, air, smooth((t - 0.4) / 0.6))
 
 
-def fall(P, t):
+def fall(P, B, t):
+    """Falling: legs reach for the ground and pedal slowly, arms balance."""
     ph = TAU * t
     p = base(P)
-    p.add("UpperLeg_R", 26 + 6 * math.sin(ph)).add("LowerLeg_R", -50 - 6 * math.sin(ph))
-    p.add("UpperLeg_L", 8 - 6 * math.sin(ph)).add("LowerLeg_L", -28 + 6 * math.sin(ph))
     for side, s in (("L", -1), ("R", 1)):
-        p.add("UpperArm_" + side, 25 + 8 * math.sin(ph + s), 0, side_out(s, 52 + 8 * math.sin(ph * 2 + s)))
-        p.add("LowerArm_" + side, 35)
-        p.add("Foot_" + side, -14)
-    p.add("Spine", -4).add("Head", 10)
-    p.add("BackpackSocket", 4 * math.sin(ph * 2))
+        p.add("UpperArm_" + side, 25 + 9 * math.sin(ph + s), 0, side_out(s, 52 + 8 * math.sin(ph * 2 + s)))
+        p.add("LowerArm_" + side, 35 + 6 * math.sin(ph + 1.5 * s))
+        p.add("Shoulder_" + side, 0, 0, side_out(s, 4))
+    p.add("Hips", 4, 3 * math.sin(ph)).add("Spine", 2, -3 * math.sin(ph)).add("Head", 8)
+    p.add("BackpackSocket", -5 + 4 * math.sin(ph * 2))
+    a = math.sin(ph)
+    return stand(B, p, {"L": dict(lift=0.10 - 0.03 * a, y=-0.09 - 0.05 * a, pitch=-34, bend=12),
+                        "R": dict(lift=0.17 + 0.03 * a, y=0.13 + 0.05 * a, pitch=-14, bend=4)})
+
+
+def land(P, B, t):
+    """Touchdown with both feet on the ground: the knees take the fall, the pack follows, the arms come down last."""
+    st = style(P)
+    dip = G.Curve(((0, 0.075), (0.25, 0.215 + 0.02 * (st["bounce"] < 1)), (0.62, 0.05), (0.85, 0.0), (1, 0.0)))(t)
+    k = dip / 0.215
+    arms = 1 - smooth((t - 0.2) / 0.7)
+    p = idle_upper(P)
+    p.add("Hips", 14 * k).add("Spine", 12 * k).add("Chest", 5 * k).add("Head", -24 * k)
+    for side, s in (("L", -1), ("R", 1)):
+        p.add("UpperArm_" + side, 26 * arms + 8 * k, 0, side_out(s, 30 * arms))
+        p.add("LowerArm_" + side, 30 * arms)
+    p.add("BackpackSocket", 9 * bump(t, 0.05, 0.6) - 5 * bump(t, 0.45, 0.95))
+    p.root(-dip)
+    return stand(B, p)
+
+
+def idle_upper(P):
+    """Upper body of the first idle frame (landing ends here)."""
+    p = base(P)
+    p.add("Spine", style(P)["lean"] * 0.4)
+    p.add("Head", 1.6 * math.sin(0.6))
+    for side, s in (("L", -1), ("R", 1)):
+        p.add("UpperArm_" + side, -1.5 * math.sin(0.6), 0, side_out(s, 5))
+        p.add("LowerArm_" + side, 4 - 2 * math.sin(0.6))
+    p.add("BackpackSocket", -0.8 * math.sin(0.6))
     return p
 
 
-def land(P, t):
-    squash = Pose(base(P))
-    for side, s in (("L", -1), ("R", 1)):
-        squash.add("UpperLeg_" + side, 44, 0, side_out(s, 6))
-        squash.add("LowerLeg_" + side, -72)
-        squash.add("Foot_" + side, 28)
-        squash.add("UpperArm_" + side, 28, 0, side_out(s, 22))
-        squash.add("LowerArm_" + side, 30)
-    squash.add("Spine", 22).add("Chest", 6).add("Head", -18)
-    squash.add("BackpackSocket", 8)
-    squash.root(-0.2)
-    k = smooth((t - 0.15) / 0.85)
-    return mix(squash, idle(P, 0), k)
-
-
-def cheer(P, t):
-    ph = TAU * t
+def cheer(P, B, t):
+    """Two hops per cycle, fists up: knees bend, push off, both feet leave the ground and land again."""
+    st = style(P)
+    u = (t * 2) % 1.0
+    ground = 0.46
     p = base(P)
-    pump = 0.5 + 0.5 * math.sin(ph * 2)
+    if u < ground:
+        v = u / ground
+        dip = math.sin(math.pi * v)
+        y, lift, pitch = -0.075 * dip, 0.0, -30 * smooth((v - 0.72) / 0.28)
+        y += 0.035 * smooth((v - 0.72) / 0.28)
+    else:
+        v = (u - ground) / (1 - ground)
+        dip = 0.0
+        hop = 4 * v * (1 - v) * 0.085 * st["bounce"]
+        pitch = -30 * (1 - smooth((v - 0.45) / 0.55))
+        y, lift = hop + 0.035 * (1 - smooth(v / 0.9)), hop
+    pump = 0.5 - 0.5 * math.cos(TAU * (u - ground * 0.5))
     for side, s in (("L", -1), ("R", 1)):
-        p.add("UpperArm_" + side, 30, 0, side_out(s, 120 - 10 * pump))
-        p.add("LowerArm_" + side, 4 + 14 * pump)
-        p.add("LowerLeg_" + side, -12 * pump)
-        p.add("UpperLeg_" + side, 6 * pump)
-    p.add("Head", -12).add("Chest", -4)
-    p.add("BackpackSocket", -4 * pump)
-    p.root(0.09 * max(0.0, math.sin(ph * 2)))
-    return p
+        p.add("UpperArm_" + side, 30, 0, side_out(s, 122 - 14 * (1 - pump)))
+        p.add("LowerArm_" + side, 4 + 20 * (1 - pump))
+    sway = math.sin(TAU * t)
+    p.add("Hips", 5 * dip, 5 * sway).add("Spine", 4 * dip - 2, -5 * sway).add("Chest", -4, 0, 3 * sway)
+    p.add("Head", -12 + 4 * dip, 0, 3 * sway)
+    p.add("BackpackSocket", 6 * dip - 4 * (1 - dip) * (u >= ground))
+    p.root(y)
+    return stand(B, p, {side: dict(lift=lift, pitch=pitch) for side in ("L", "R")})
 
 
-# ------------------------------------------------------------------ upper body (masked layer)
-def hold(P, t):
+# ------------------------------------------------------------------ upper body (masked layer, legs just stand)
+def hold(P, B, t):
     ph = TAU * t
     p = hold_upper(P, base(P))
     p.add("Chest", 1.2 * math.sin(ph))
+    p.add("Head", -0.9 * math.sin(ph - 0.5))
     p.add("UpperArm_R", 1.5 * math.sin(ph))
     p.add("UpperArm_L", 1.5 * math.sin(ph + 0.4))
-    return p
+    return stand(B, p)
 
 
-def drill(P, t):
+def drill(P, B, t):
+    """Both hands press the running tool forward; braced legs, the shaking runs from the hands into the pack."""
     ph = TAU * t
     p = hold_upper(P, base(P))
     shake = math.sin(ph * 3)
-    p.add("Spine", 6 + 1.0 * shake).add("Chest", 4 + 1.5 * math.sin(ph * 3 + 1))
-    p.add("UpperArm_R", 4 + 2.5 * shake).add("LowerArm_R", -4 + 3 * math.sin(ph * 3 + 0.5))
-    p.add("UpperArm_L", 4 + 2 * shake).add("LowerArm_L", -2 + 2 * math.sin(ph * 3 + 1.2))
-    p.add("Head", -3 + 1.5 * shake)
-    p.add("BackpackSocket", 1.5 * shake)
-    return p
+    p.add("Hips", 4).add("Spine", 5 + 1.0 * shake).add("Chest", 4 + 1.5 * math.sin(ph * 3 + 1))
+    p.add("UpperArm_R", 4 + 2.5 * shake, 0, side_out(1, 6)).add("LowerArm_R", -4 + 3 * math.sin(ph * 3 + 0.5))
+    p.add("UpperArm_L", 4 + 2 * shake, 0, side_out(-1, 9)).add("LowerArm_L", -2 + 2 * math.sin(ph * 3 + 1.2))
+    p.add("Head", -6 + 1.5 * shake)
+    p.add("BackpackSocket", 1.5 * math.sin(ph * 3 - 0.8))
+    p.root(-0.03 + 0.002 * shake, 0.015)
+    return stand(B, p, {"L": dict(y=0.09), "R": dict(y=-0.09)})
 
 
-def switch(P, t):
+def switch(P, B, t):
     held = hold_upper(P, base(P))
     down = Pose(base(P))
     down.add("UpperArm_R", -8, 0, side_out(1, 4)).add("LowerArm_R", 30).add("Hand_R", 0, 30)
     down.add("UpperArm_L", 20).add("LowerArm_L", 40)
-    down.add("Head", 18).add("Chest", 6)
-    k = smooth(t / 0.4) if t < 0.5 else 1 - smooth((t - 0.6) / 0.4)
-    return mix(held, down, k)
+    down.add("Head", 18, -6).add("Chest", 6, -5)
+    k = smooth(t / 0.4) if t < 0.5 else 1 - smooth((t - 0.56) / 0.4)
+    return stand(B, mix(held, down, k))
 
 
-def interact(P, t):
+def interact(P, B, t):
     held = hold_upper(P, base(P))
     reach = Pose(base(P))
-    reach.add("UpperArm_R", 74, 0, side_out(1, 10 + 3.5 * P.get("ARM_OUT", 0.0))).add("LowerArm_R", 12).add("Hand_R", -10)
+    # raised forward, the arm spreads about its own Y axis: broad builds reach past the shoulder strap
+    out = P.get("ARM_OUT", 0.0)
+    reach.add("UpperArm_R", 74, 2.2 * out, side_out(1, 10 + 3.5 * out)).add("LowerArm_R", 12).add("Hand_R", -10)
     reach.add("UpperArm_L", 10).add("LowerArm_L", 20)
-    reach.add("Chest", 6).add("Spine", 4).add("Head", 6)
-    k = smooth(t / 0.35) if t < 0.55 else 1 - smooth((t - 0.6) / 0.4)
-    return mix(held, reach, k)
+    reach.add("Chest", 6, 5).add("Spine", 4).add("Head", 6, -3)
+    k = smooth(t / 0.35) if t < 0.55 else 1 - smooth((t - 0.58) / 0.42)
+    return stand(B, mix(held, reach, k))
 
 
-def deliver(P, t):
+def deliver(P, B, t):
     """Unloading: lean in, reach back to the pack, sweep both arms forward (the ore goes up the beam)."""
     rest = hold_upper(P, base(P))
     back = Pose(base(P))
     for side, s in (("L", -1), ("R", 1)):
         back.add("UpperArm_" + side, -42, 0, side_out(s, 18)).add("LowerArm_" + side, 50)
-    back.add("Chest", -6).add("Spine", 8).add("Head", -6)
+    back.add("Hips", 6).add("Chest", -6).add("Spine", 4).add("Head", -6)
+    back.root(-0.05)
     throw = Pose(base(P))
     for side, s in (("L", -1), ("R", 1)):
         throw.add("UpperArm_" + side, 70, 0, side_out(s, 34)).add("LowerArm_" + side, 10).add("Hand_" + side, -20)
     throw.add("Chest", 10).add("Spine", 8).add("Head", -4)
     throw.add("BackpackSocket", 6)
+    throw.root(-0.01, 0.02)
     if t < 0.3:
-        return mix(rest, back, smooth(t / 0.3))
-    if t < 0.6:
-        return mix(back, throw, smooth((t - 0.3) / 0.3))
-    return mix(throw, rest, smooth((t - 0.6) / 0.4))
+        p = mix(rest, back, smooth(t / 0.3))
+    elif t < 0.6:
+        p = mix(back, throw, smooth((t - 0.3) / 0.3))
+    else:
+        p = mix(throw, rest, smooth((t - 0.6) / 0.4))
+    return stand(B, p)
 
 
 # ------------------------------------------------------------------ water and vehicles
@@ -350,7 +446,7 @@ def swim(P, t):
     for side, s in (("L", -1), ("R", 1)):
         # with the arm pitched forward, its own Y axis spreads it sideways (Z would only roll it)
         # raised past the horizontal, abduction about the front axis turns round: -side_out spreads the reach
-        reach.add("UpperArm_" + side, 145, -side_out(s, 42), -side_out(s, 26)).add("LowerArm_" + side, 8)
+        reach.add("UpperArm_" + side, 138, -side_out(s, 47), -side_out(s, 26)).add("LowerArm_" + side, 8)
         sweep.add("UpperArm_" + side, 70, -side_out(s, 62), side_out(s, 20)).add("LowerArm_" + side, 24)
         tuck.add("UpperArm_" + side, 52, -side_out(s, 40), side_out(s, 14)).add("LowerArm_" + side, 64)
     if t < 0.35:
@@ -361,11 +457,14 @@ def swim(P, t):
         arms = mix(sweep, tuck, smooth((t - 0.7) / 0.3))
     for k, v in arms.items():
         p.add(k, *v)
-    for side, off in (("R", 0.0), ("L", math.pi)):
-        kick = math.sin(ph * 2 + off)
-        p.add("UpperLeg_" + side, -6 + 16 * kick, 0, side_out(1 if side == "R" else -1, 4))
-        p.add("LowerLeg_" + side, -(18 + 16 * max(0.0, -kick)))
-        p.add("Foot_" + side, -30)
+    # frog kick: the heels come up while the arms recover, the kick drives the reach, then a long glide
+    draw = G.Curve(((0, 0.85), (0.08, 1.0), (0.30, 0.0), (0.62, 0.0), (0.85, 0.55)), True)(t)
+    wide = bump(t, 0.02, 0.34)
+    for side, s in (("R", 1), ("L", -1)):
+        p.add("UpperLeg_" + side, -4 + 46 * draw, 0, side_out(s, 5 + 14 * draw + 10 * wide))
+        p.add("LowerLeg_" + side, -(10 + 84 * draw))
+        p.add("Foot_" + side, -34 + 40 * draw)
+        p.add("Toe_" + side, -14 * (1 - draw))
     p.add("BackpackSocket", 3 * math.sin(ph))
     p.root(-0.22 + 0.03 * math.sin(ph))
     return p
@@ -380,7 +479,7 @@ def tread(P, t):
         q = ph + off
         p.add("UpperLeg_" + side, 22 + 18 * math.sin(q), 0, side_out(s, 6))
         p.add("LowerLeg_" + side, -(40 + 26 * max(0.0, math.cos(q))))
-        p.add("Foot_" + side, -12)
+        p.add("Foot_" + side, -20 + 14 * math.cos(q))
         p.add("UpperArm_" + side, 24, 0, side_out(s, 52 + 6 * math.sin(ph * 2 + s)))
         p.add("LowerArm_" + side, 46)
         p.add("Hand_" + side, 0, s * 25 * math.sin(ph * 2), 0)
@@ -408,40 +507,56 @@ def ride(P, t):
     return p
 
 
-def wave(P, t):
-    """Greeting: the right arm comes up and waves three times, the head tilts, the left hand rests."""
+def wave(P, B, t):
+    """Greeting: the right arm comes up and waves three times, the head tilts, the weight goes to the left foot."""
     rest = base(P)
     up = Pose(base(P))
     up.add("UpperArm_R", 30, 0, side_out(1, 116)).add("LowerArm_R", 12)
-    up.add("Head", -4, 6, -8).add("Chest", 0, 4, -3).add("Spine", 0, 0, -2)
+    up.add("Head", -4, 6, -8).add("Chest", 0, 4, -3).add("Spine", 0, 0, -2).add("Hips", 0, 0, 2)
+    up.root(0, 0, -0.02)
     k = smooth(t / 0.18) if t < 0.5 else 1 - smooth((t - 0.8) / 0.2)
     p = mix(rest, up, k)
     if 0.12 < t < 0.85:
         w = math.sin(TAU * 3 * (t - 0.12) / 0.73)
         p.add("UpperArm_R", 0, 0, side_out(1, 9 * w * k)).add("LowerArm_R", 10 * w * k).add("Hand_R", 0, 0, 14 * w * k)
-    return p
+    return stand(B, p)
 
 
-def clips(P):
-    """(name, frames, loop, function(t))."""
+#: clips whose feet stay on (or return to) the ground: the clip check wants no sole below it
+GROUND = ("Idle", "Stroll", "Walk", "Run", "WalkBack", "StrafeLeft", "StrafeRight", "JumpUp", "Land", "Cheer", "Hold",
+          "Drill", "Switch", "Interact", "Deliver", "Wave")
+
+
+def clips(P, body=None):
+    """[(name, frames, loop, function(t) -> pose, meta)] for the figure in the scene (or `body`). meta: "speed" in m/s
+    (0 without travel); gaits add "heading" and "stance" (char_gait.Gait.meta)."""
+    B = body or G.Body.current()
+
+    def gait(name, g):
+        return (name, g.frames, True, g.pose, g.meta())
+
+    def still(name, frames, loop, fn, *extra):
+        return (name, frames, loop, lambda t: fn(P, *extra, t), {"speed": 0.0})
+
     return [
-        ("Idle", 240, True, lambda t: idle(P, t)),
-        ("Walk", style(P)["pace"], True, lambda t: walk(P, t)),
-        ("Run", round(style(P)["pace"] * 0.8), True, lambda t: run(P, t)),
-        ("WalkBack", style(P)["pace"] + 2, True, lambda t: walk(P, t, 0.8, back=True)),
-        ("StrafeLeft", 20, True, lambda t: strafe(P, t, -1)),
-        ("StrafeRight", 20, True, lambda t: strafe(P, t, 1)),
-        ("JumpUp", 10, False, lambda t: jump_up(P, t)),
-        ("Fall", 24, True, lambda t: fall(P, t)),
-        ("Land", 12, False, lambda t: land(P, t)),
-        ("Cheer", 24, True, lambda t: cheer(P, t)),
-        ("Hold", 48, True, lambda t: hold(P, t)),
-        ("Drill", 12, True, lambda t: drill(P, t)),
-        ("Switch", 16, False, lambda t: switch(P, t)),
-        ("Interact", 16, False, lambda t: interact(P, t)),
-        ("Deliver", 24, False, lambda t: deliver(P, t)),
-        ("Swim", 30, True, lambda t: swim(P, t)),
-        ("SwimTread", 40, True, lambda t: tread(P, t)),
-        ("Ride", 48, True, lambda t: ride(P, t)),
-        ("Wave", 40, False, lambda t: wave(P, t)),
+        still("Idle", 240, True, idle, B),
+        gait("Stroll", stroll(P, B)),
+        gait("Walk", walk(P, B)),
+        gait("Run", run(P, B)),
+        gait("WalkBack", walk_back(P, B)),
+        gait("StrafeLeft", strafe(P, B, -1)),
+        gait("StrafeRight", strafe(P, B, 1)),
+        still("JumpUp", 10, False, jump_up, B),
+        still("Fall", 24, True, fall, B),
+        still("Land", 12, False, land, B),
+        still("Cheer", 24, True, cheer, B),
+        still("Hold", 48, True, hold, B),
+        still("Drill", 12, True, drill, B),
+        still("Switch", 16, False, switch, B),
+        still("Interact", 16, False, interact, B),
+        still("Deliver", 24, False, deliver, B),
+        still("Swim", 30, True, swim),
+        still("SwimTread", 40, True, tread),
+        still("Ride", 48, True, ride),
+        still("Wave", 40, False, wave, B),
     ]

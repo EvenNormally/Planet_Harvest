@@ -1,6 +1,6 @@
 {
  "name": "HoverBike",
- "description": "Schwebe-Bike: zwei Mantelschrauben in Federgabel und Schwinge, Schubduese mit sechs Klappen, Satteltaschen, Turbo. Pivot = Boden.",
+ "description": "Schwebe-Bike: zwei dicke Schwebekissen in Gabel und Schwinge, Zweizylinder, Schubduese mit sechs Klappen, Satteltaschen, Turbo. Pivot = Boden.",
  "fbx": "Assets/_Game/Art/Models/Vehicles/HoverBike.fbx",
  "module": "f01_hoverbike",
  "parts": {
@@ -336,9 +336,9 @@
   },
   "Feder_L": {
    "pivot": [
-    -0.232,
+    -0.262,
     0.848,
-    -0.425
+    -0.405
    ],
    "parent": "Rumpf",
    "motion": {
@@ -358,9 +358,9 @@
   },
   "Feder_R": {
    "pivot": [
-    0.232,
+    0.262,
     0.848,
-    -0.425
+    -0.405
    ],
    "parent": "Rumpf",
    "motion": {
@@ -1490,24 +1490,24 @@
   }
  },
  "size": [
-  1.024,
-  1.134,
-  2.482
+  1.091,
+  1.127,
+  2.486
  ],
  "lo": [
-  -0.512,
-  0.386,
-  -1.281
+  -0.545,
+  0.382,
+  -1.258
  ],
  "hi": [
-  0.512,
-  1.52,
-  1.202
+  0.545,
+  1.51,
+  1.229
  ],
  "triangles": [
-  51605,
-  17572,
-  4232
+  28928,
+  11761,
+  3694
  ],
  "moving": [
   {
@@ -1854,9 +1854,9 @@
    "name": "Feder_L",
    "parent": "Rumpf",
    "pivot": [
-    -0.232,
+    -0.262,
     0.848,
-    -0.425
+    -0.405
    ],
    "kind": "scale",
    "axis": [
@@ -1875,9 +1875,9 @@
    "name": "Feder_R",
    "parent": "Rumpf",
    "pivot": [
-    0.232,
+    0.262,
     0.848,
-    -0.425
+    -0.405
    ],
    "kind": "scale",
    "axis": [

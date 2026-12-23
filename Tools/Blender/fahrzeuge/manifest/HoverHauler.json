@@ -1,6 +1,6 @@
 {
  "name": "HoverHauler",
- "description": "Schwerer Schwebe-Transporter: vier kippbare Mantelschrauben an Auslegern, offenes Cockpit mit Steuerhorn, Laderaum mit Fluegeldeckeln und Heckklappe, zwei Schubduesen, Landestuetzen. Ausbau: Seitenbunker, Transferstrahl, Booster, Fangschale. Pivot = Boden.",
+ "description": "Schwerer Schwebe-Transporter: vier dicke Schwebekissen, Fahrerkanzel mit Dach und Steuerhorn, offener Bunker mit Gitterdeckeln und Heckklappe, zwei Schubduesen, Landestuetzen. Ausbau: Seitenbunker, Transferstrahl, Booster, Fangschale. Pivot = Boden.",
  "fbx": "Assets/_Game/Art/Models/Vehicles/HoverHauler.fbx",
  "module": "f02_hoverhauler",
  "parts": {
@@ -2029,24 +2029,24 @@
   }
  },
  "size": [
-  3.314,
-  2.45,
-  6.403
+  3.524,
+  2.503,
+  6.437
  ],
  "lo": [
-  -1.657,
-  0.33,
-  -3.154
+  -1.762,
+  0.277,
+  -3.186
  ],
  "hi": [
-  1.657,
+  1.762,
   2.78,
-  3.249
+  3.251
  ],
  "triangles": [
-  71463,
-  27614,
-  5993
+  46954,
+  21001,
+  5688
  ],
  "moving": [
   {

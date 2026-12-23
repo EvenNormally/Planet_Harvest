@@ -1,6 +1,6 @@
 {
  "name": "AlienTool_GravityGrapple",
- "description": "Gravitationsgreifer (Alien) v3: Emitterring mit Feldtrichter, vier Doppelstreben, Kapsel mit Kristallaugen, D-Griff. Pivot = Griffmitte, +Z = Feldachse. Feld dreht und zieht sich zusammen, Welle laeuft zum Griff, Kristalle leuchten nach.",
+ "description": "Gravitationsgreifer (Alien) v4: offene Klaue aus vier Krallen mit je drei schwebenden Perlmuttsegmenten und Kristallgelenken, vier schwebende Sicheln mit Ringkristallen, Schwerefeld als Wirbel mit Kern. Pivot = Griffmitte, +Z = Feldachse.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_GravityGrapple.fbx",
  "blend": "../blend/AlienTool_GravityGrapple.blend",
  "parts": [
@@ -30,10 +30,62 @@
  "fps": 24,
  "size": [
   0.364,
-  0.377,
-  0.508
+  0.367,
+  0.549
  ],
- "triangles": 57316,
+ "triangles": 24422,
+ "triangles_lod": [
+  24422,
+  7810,
+  1914
+ ],
+ "slots": [
+  "PH_finish",
+  "PH_glow_violet"
+ ],
+ "pivots": {
+  "Gehaeuse": [
+   0,
+   0,
+   0
+  ],
+  "Ringkristalle": [
+   0.0,
+   0.078,
+   0.451
+  ],
+  "Feld": [
+   0.0,
+   0.078,
+   0.451
+  ],
+  "Welle": [
+   0.0,
+   0.078,
+   0.469
+  ],
+  "Strebenkristall_1": [
+   0.0,
+   0.078,
+   0.37
+  ],
+  "Strebenkristall_2": [
+   0.0,
+   0.078,
+   0.3
+  ],
+  "Strebenkristall_3": [
+   0.0,
+   0.078,
+   0.2
+  ],
+  "Kern": [
+   0.0,
+   0.078,
+   0.1
+  ]
+ },
+ "sha256": "e7964fac251d9550995266bcb08e1272fa9b6c6d459a843b0d2dff6cb24332f2",
  "game_model": "AlienGravityGrapple",
  "view_tags": [
   "1_vorne-schraeg",
@@ -41,14 +93,14 @@
   "3_hinten-oben"
  ],
  "view_yaw": [
-  127.0,
+  142.0,
   90.0,
-  0.0
+  24.0
  ],
  "view_pitch": [
-  12.0,
+  16.0,
   2.0,
-  28.0
+  26.0
  ],
  "profile": {
   "shot_rise": 0.3,
@@ -183,5 +235,7 @@
    "idle": 0.7,
    "work": 2.4
   }
- ]
+ ],
+ "module": "t08_gravitationsgreifer",
+ "contract": "ok"
 }

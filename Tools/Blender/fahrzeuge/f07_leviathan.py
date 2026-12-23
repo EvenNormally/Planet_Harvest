@@ -1,423 +1,438 @@
-"""f07 leviathan (AlienVehicle_Leviathan): an armoured rock-swimming giant of alien make in the colours of the new vehicles.
+"""f07 leviathan (AlienVehicle_Leviathan): a floating planet eater of alien make, grown rather than built.
 
-Deep blue dorsal armour with bone ridges, petrol flanks, pearl belly, aubergine membranes between the segments, orange
-bioluminescent stripes and photophores (the leviathan's accent colour, Docs/Art/ART_BIBLE.md). The head carries a round maw:
-a bone lip with six jaw petals ("Kiefer0".."Kiefer5"), three counter-rotating tooth rings in the throat ("Ring", "Ring2",
-"Ring3", the names the old model and VehicleBay's spinners use) and a glowing core ("Schlundkern"). Behind it two eyes with
-lids, four gill plates per flank, two two-part pectoral fins, two barbels and two chin tendrils, the rider's saddle on a mound.
-Six body segments ("Segment0".."Segment5", each the child of the one before) swim in a travelling wave, three of them carry
-dorsal fins, the last one the horizontal tail fluke. Stage parts: Schlundkrone (1), Grossschlund with the halo Ring4 (2),
-Schubflossen with Strudel_L / Strudel_R (3).
+Mother-of-pearl shells instead of a hull (Docs/Art/ART_BIBLE.md, "Alien-Tech"): every segment of the body is a dark drum
+wrapped in six growing shells that lift off towards the rear and shade the segment behind them. The segments do not touch:
+between two of them hangs an orange lens, seen through the gap under the flared shells. The head is the maw: a rolled
+pearl lip, six claw blades ("Kiefer0".."Kiefer5") that float in front of it, a throat with twisted ribs, three
+counter-rotating rings ("Ring", "Ring2", "Ring3") and the glowing core ("Schlundkern"). Two long horns sweep back from the
+brows, two scythe wings of two floating halves each ("Flosse_*", "Flosse_*1"), sickle fins on the back, rows of swept
+blades along the flanks, feelers below and a crescent tail with streamers. One accent colour: orange, only on glow slots.
+Stage parts: Schlundkrone (1, six tusks), Grossschlund with the floating halo Ring4 (2, a mane of blades), Schubflossen with
+Strudel_L / Strudel_R (3, two ring thrusters).
 
-Unity space, metres, z = swimming direction. The old model's origin is kept: the body axis runs at y 9, the lowest points
-(tendril tips) are about 4 m below the origin, as before. The game fits heavy vehicles into their spec box (VehicleBay.BuildHeavy:
-SpawnFitted to 26 x 18 x 60 m, uniform scale, foot of the bounds on the vehicle origin); the model keeps the size and the
-proportions of the old leviathan (31.57 x 26.8 x 63.0 m), so it is shown at about 0.69 of this size. The rider sits on top of
-the bounds (HeavyVehicleDriver.PlaceRider): the saddle on the head mound is the highest part.
+Unity space, metres, z = swimming direction (forward). The body axis runs at y 9. All pivots, axes and rest poses of the
+moving parts are those of the game's movement table (Vehicles/VehicleMotions.cs). The game fits heavy vehicles into their spec
+box (VehicleBay.BuildHeavy: SpawnFitted to 26 x 18 x 60 m, uniform scale over ALL renderers, stage parts included), so the
+height of the model (about 26.1 m) sets its size in the game: about 0.70 of this one.
 """
 import math
 
 from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
 
 import fahrzeug_kit as V
-from fahrzeug_kit import (K, X, Y, Z, Hull, Pen, add_faces, axis_frame, ball, bone_frame, circle, limb,  # noqa: F401
-                          patch, sector, shell, smooth, trs, turned)
+from fahrzeug_kit import K, X, Y, Z, Hull, Pen, add_faces, axis_frame, shell, smooth
 
 NAME = "AlienVehicle_Leviathan"
 CATEGORY = "AlienTech"
-DESCRIPTION = ("Leviathan: gepanzerter Felsschwimmer mit rundem Schlund (sechs Kieferblaetter, drei Zahnringe Ring/Ring2/Ring3, "
-               "Schlundkern), Augen mit Lidern, Kiemenplatten, Brust- und Rueckenflossen, Barteln, Ranken, sechs schwimmenden "
-               "Segmenten und Schwanzflosse. Pivot wie das alte Modell (Koerperachse y 9).")
+DESCRIPTION = ("Leviathan: schwebender Planetenfresser aus Perlmuttschalen, sechs freie Segmente mit Leuchtlinsen dazwischen, Schlund "
+               "mit sechs Klauen (Kiefer0-5), drei Ringen (Ring/Ring2/Ring3) und Schlundkern, Augen mit Lidern, Kiemen, Sichelflossen, "
+               "Hoerner, Barteln, Ranken, Schwanzsichel. Pivot wie das alte Modell (Koerperachse y 9).")
 SIZE = 65.0
-# The old model (Tools/Blender/alien/models_alien_tech.py) measured 31.568 x 26.8 x 63.0 m.
-OLD_SIZE = (31.57, 26.8, 63.0)
+OLD_SIZE = (31.57, 26.8, 63.0)                           # of the first model, the contract allows 10 % either way
 AO_REACH = 2.2
 PARTS = ("Ring", "Ring2", "Ring3", "Schlundkern", "Segment0", "Segment1", "Segment2", "Segment3", "Segment4", "Segment5",
          "Schwanzflosse", "Kiefer0", "Kiefer3", "Flosse_L", "Flosse_R", "Steuerkugel", "Schlundkrone", "Grossschlund", "Ring4",
          "Schubflossen", "Strudel_L", "Strudel_R")
 ANCHORS = ("Sitzpunkt", "Augpunkt", "Hand_L", "Hand_R", "Schlundpunkt", "Kamerapunkt")
 
+SHELL = 10                                               # Field Finish "alien shell" (uv1.x = 11)
+NIGHT, DEEP, VIOLET, LILAC, ROSE, PEARL, BONE = "lev_night", "lev_deep", "lev_violet", "lev_lilac", "lev_rose", "lev_pearl", "lev_bone"
+GLOW, HOT = "glow_orange", "glow_orange_hot"             # one accent: the second one is only the hot heart of a lens
 K.PALETTE.update({
-    "pearl": (V.hexc("#E7E3F0"), K.PAINTED),
-    "pearl_shade": (V.hexc("#C6BFD8"), K.PAINTED),
-    "bone": (V.hexc("#EBDDC2"), K.PAINTED),
-    "membrane": (V.hexc("#7B62B3"), K.PAINTED),
-    "abyss": (V.hexc("#22385A"), K.PAINTED),
-    "abyss_light": (V.hexc("#30557A"), K.PAINTED),
-    "glow_orange": (V.hexc("#FF8A2A"), K.CRYSTAL),
-    "glow_gold": (V.hexc("#FFD27A"), K.CRYSTAL),
-    "ember": (V.hexc("#E8823A"), K.CRYSTAL),
+    NIGHT: (V.hexc("#1E1A36"), K.JOINT),
+    DEEP: (V.hexc("#342E68"), SHELL),
+    VIOLET: (V.hexc("#6A5CB0"), SHELL),
+    LILAC: (V.hexc("#A2B0E6"), SHELL),
+    ROSE: (V.hexc("#F0C2D2"), SHELL),
+    PEARL: (V.hexc("#E3E2F0"), SHELL),
+    BONE: (V.hexc("#EDE0C7"), K.PAINTED),
+    GLOW: (V.hexc("#FF7F1E"), K.CRYSTAL),
+    HOT: (V.hexc("#FFB65C"), K.CRYSTAL),
 })
 
+# growth lines of the shells: a ramp of close tones from the deep front edge to the rose rim
+STOPS = ((0.0, DEEP), (0.26, VIOLET), (0.52, LILAC), (0.80, PEARL), (1.0, ROSE))
+RAMP = 18
 
-# ------------------------------------------------------------------ the kit's contract check for a heavy vehicle
-# fahrzeug_kit.check() expects every "Ring*" to turn about y (hover vehicles, VehicleBay.Show). Heavy vehicles turn them about
-# their local z (VehicleBay.AnimateHeavy), and the maw's rings face forward, so exactly this finding is dropped for this module.
-def _install_check():
-    base = V.check
 
-    def check(r, mod):
-        bad = base(r, mod)
+def _ramp():
+    for i in range(RAMP + 1):
+        t = i / RAMP
+        k = next(k for k in range(len(STOPS) - 1) if t <= STOPS[k + 1][0] + 1e-9)
+        (t0, a), (t1, b) = STOPS[k], STOPS[k + 1]
+        w = (t - t0) / (t1 - t0)
+        K.PALETTE[f"lev_r{i:02d}"] = (tuple(p + (q - p) * w for p, q in zip(K.PALETTE[a][0], K.PALETTE[b][0])), SHELL)
+
+
+_ramp()
+
+
+def ramp(t):
+    return f"lev_r{int(round(clamp(t) * RAMP)):02d}"
+
+
+def grown(start, end, vein=None):
+    """Colour of a shell (u across, v from the front to the rear edge): the ramp between two shares of its length, with a glowing vein along the keel between two others."""
+    def tone(u, v):
+        return GLOW if vein and abs(u - 0.5) < 0.02 and vein[0] < v < vein[1] else ramp((v - start) / (end - start))
+    return tone
+
+
+# ------------------------------------------------------------------ the kit, for this module only
+def _install():
+    """* fahrzeug_kit.check() expects every "Ring*" to turn about y (hover vehicles, VehicleBay.Show). Heavy vehicles turn
+         them about their movement table's axis, and the maw's rings face forward: exactly this finding is dropped here.
+       * Preview only: shells get a thin film like the game's shader class, the floor lies below the floating body."""
+    check, studio, material = V.check, V.studio, V.Vehicle.material
+
+    def own_check(r, mod):
+        bad = check(r, mod)
         if getattr(mod, "NAME", None) != NAME:
             return bad
         return [b for b in bad if not (b.startswith("Ring") and b.endswith("turns this name about y"))]
-    V.check = check
+
+    def own_studio(scene, ground=True):
+        studio(scene, ground)
+        floor = V.bpy.data.objects.get("Boden")
+        if floor and "Schlundkern" in V.bpy.data.objects:
+            floor.location.z = -16.0
+
+    def own_material(self, color):
+        fresh = color not in self._materials
+        mat = material(self, color)
+        if fresh and self.name == NAME and K.PALETTE[color][1] == SHELL:
+            bsdf = mat.node_tree.nodes.get("Principled BSDF")
+            for key, value in (("Roughness", 0.30), ("Thin Film Thickness", 420.0), ("Thin Film IOR", 1.9), ("Specular IOR Level", 0.7)):
+                if key in bsdf.inputs:
+                    bsdf.inputs[key].default_value = value
+        return mat
+    V.check, V.studio, V.Vehicle.material = own_check, own_studio, own_material
 
 
-_install_check()
+_install()
 
 
 def mir(v, s):
     return Vector((v[0] * s, v[1], v[2]))
 
 
+def clamp(t, a=0.0, b=1.0):
+    return min(max(t, a), b)
+
+
+def ease(t):
+    t = clamp(t)
+    return t * t * (3 - 2 * t)
+
+
 # ------------------------------------------------------------------ dimensions
 AXIS_Y = 9.0
-LIP_Z = 25.4                                             # where the outer hull meets the lip
-THROAT_IN = 5.5                                          # throat radius at the lip
-THROAT_END = 16.5                                        # bottom of the throat
-HINGE_R, HINGE_Z = 6.30, 26.15                           # jaw petal hinges on the lip
-RINGS = (("Ring", 23.6, 4.45, 0.38), ("Ring2", 21.2, 3.65, 0.32), ("Ring3", 19.0, 2.85, 0.27))
-KERN_Z = 17.4
 JOINTS = (4.0, -4.5, -12.0, -18.5, -24.0, -28.5)         # front ends of Segment0..5 (their pivots on the axis)
 TAIL_END = -31.8
 FLUKE_Z = -31.0
+THROAT_IN, THROAT_Z, THROAT_END = 5.5, 24.6, 16.5
+HINGE_R, HINGE_Z = 6.30, 26.15                           # pivots of the claw blades in front of the lip
+RINGS = (("Ring", 23.6), ("Ring2", 21.2), ("Ring3", 19.0))
+KERN_Z = 17.4
 SEAT_POINT = Vector((0, 20.95, 11.30))
 ORB = Vector((0, 21.10, 12.45))
 GRIP = Vector((0.32, 21.32, 12.20))
 MOUND = Vector((0, 18.50, 11.50))
+BARBEL = [Vector((6.6, 6.2, 25.0)), Vector((8.6, 5.0, 23.9)), Vector((10.6, 3.9, 22.0))]
+TENDRIL = [Vector((2.6, 1.2, 20.5)), Vector((3.0, -0.4, 19.6)), Vector((3.3, -1.9, 18.2)), Vector((3.4, -2.9, 16.6))]
+DORSAL = ((0, (0, 18.1327, 0.05)), (1, (0, 16.872, -7.95)), (2, (0, 15.6055, -14.95)))
+FIN_ROOT, FIN_BEND = Vector((9.2, 6.1, 13.0)), Vector((12.475, 4.57, 14.1879))
+JET = Vector((7.6, 6.6, -22.65))
+VORTEX = Vector((7.6, 6.6, -25.27))
 
 BODY = Hull([                                            # z, top, waist, bottom, half width, exponents
     (26.0, 16.0, 9.0, 2.0, 7.0, 2.1, 2.1), (24.0, 17.2, 9.0, 1.0, 7.7, 2.1, 2.1), (20.0, 18.3, 8.9, 0.3, 9.0, 2.1, 2.1),
     (14.0, 18.8, 8.8, 0.0, 9.8, 2.1, 2.1), (8.0, 18.6, 8.8, 0.2, 9.9, 2.1, 2.1), (2.0, 18.0, 8.9, 0.6, 9.4, 2.1, 2.1),
     (-4.5, 17.0, 9.0, 1.2, 8.8, 2.1, 2.1), (-12.0, 15.8, 9.0, 2.2, 7.9, 2.1, 2.1), (-18.5, 14.4, 9.0, 3.4, 6.8, 2.1, 2.1),
-    (-24.0, 13.0, 9.0, 4.7, 5.5, 2.1, 2.1), (-28.5, 11.8, 9.0, 6.0, 4.0, 2.1, 2.1), (TAIL_END, 10.9, 9.0, 7.1, 2.6, 2.1, 2.1)])
+    (-24.0, 13.0, 9.0, 4.7, 5.5, 2.1, 2.1), (-28.5, 11.8, 9.0, 6.0, 4.0, 2.1, 2.1), (TAIL_END, 10.9, 9.0, 7.1, 2.6, 2.1, 2.1),
+    (-35.0, 10.3, 9.0, 7.7, 1.9, 2.1, 2.1)])
 
 
-def seat_skins(part, verts, faces):
-    """The skins of BODY seat their hidden rims in this drawn surface (Hull._seated), as they do in a Hull.core."""
-    part.tool.__dict__.setdefault("hull_cores", {}).setdefault((id(BODY), part.tool.lod), []).append(
-        BVHTree.FromPolygons([Vector(v) for v in verts], faces, all_triangles=False, epsilon=0.0))
+def rad(z, a, off=0.0):
+    """Point `off` metres above the body surface, straight out from the axis (no shift along z)."""
+    return BODY.raw(z, a) + Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)) * off
 
 
-def body_tube(part, stations, color, na=44, cap_rear=False):
-    """Body tube through stations (z, offset) from rear to front. The rear end stays open where the next segment's collar
-    slides in, so no cap face cuts through the collar when the body bends: a rear wall of LIP and an inner skin close the
-    shell itself. With `cap_rear` the rear is a plain disc and the front rim ends inside the collar."""
+def girth(z):
+    """Size of the body there, 1 at the head."""
+    return BODY.raw(z, 0).x / 9.0
+
+
+def polar(r, a, z):
+    return Vector((r * math.cos(math.radians(a)), AXIS_Y + r * math.sin(math.radians(a)), z))
+
+
+# ------------------------------------------------------------------ shapes
+def samples(n, lod, w, marks=(), rise=0.0):
+    """Parameters from 0 to 1 with extra rows at the rounded rims; `marks` (centre, half width) become a strip of their own."""
+    m = max(2, int(round(n * (1.0, 0.5, 0.3)[lod])))
+    if lod == 2:
+        out = [i / m for i in range(m + 1)]
+        return out if not rise else [0.0, rise] + out[2:]                 # the shoulder of a shell stays where it is
+    out = [0.0] + ([w * 0.28] if lod == 0 else []) + [w + (1 - 2 * w) * i / m for i in range(m + 1)] + ([1 - w * 0.28] if lod == 0 else []) + [1.0]
+    for c, h in marks:
+        out = [x for x in out if x in (0.0, 1.0) or abs(x - c) > h * 2.2] + [c - h, c + h]
+    return sorted(out)
+
+
+def sheet(part, fn, nu, nv, thick, color, back=NIGHT, centre=None, out=None, w=(0.12, 0.10), mu=(), mv=(), share=0.5, rise=0.0, lv=2):
+    """Pebble-edged shell over the surface fn(u, v): both skins meet in one rounded rim (no side faces). `thick` and the two
+    colours may be functions of (u, v); the front skin looks away from `centre` (or along `out`)."""
     lod = part.tool.lod
-    na = max(8, int(na * (1.0, 0.5, 0.3)[lod]))
-    verts, faces = [], []
+    if lod > lv:
+        return
+    us, vs = samples(nu, lod, w[0], mu if lod < 2 else ()), samples(nv, lod, w[1], mv if lod < 2 else (), rise)
+    e = 1e-3
 
-    def ring(z, off):
-        for k in range(na):
-            p = BODY.at(z, 360.0 * k / na, off)
-            verts.append((p.x, p.y, z))
-
-    def join(a, b):
-        faces.extend((a * na + k, a * na + (k + 1) % na, b * na + (k + 1) % na, b * na + k) for k in range(na))
-    for z, off in stations:
-        ring(z, off if lod < 2 or off < COLLAR else off - 0.20)      # the coarsest skins sag that much
-    for i in range(len(stations) - 1):
-        join(i, i + 1)
-    seat_skins(part, verts, list(faces))
-    if cap_rear:
-        faces.append(tuple(range(na))[::-1])
-    else:
-        n, (z, off) = len(stations), stations[0]
-        if stations[-1][1] < COLLAR:                    # stay clear of the next collar before going down to the own one
-            ring(z + 2.0, off - LIP)
-        ring(z, off - LIP)
-        count = len(verts) // na
-        for i in range(n, count):
-            join(i - 1, i)
-        join(count - 1, 0)
-    V.add_open(part, verts, faces, color, 0, BODY.normal((stations[0][0] + stations[1][0]) / 2, 360.0 * 0.5 / na))
-
-
-def stations(z0, z1, n, off=-0.03, shoulder=False):
-    """Even stations from z0 to z1; with `shoulder` the front end rounds in and ends below the collar's surface."""
-    if shoulder:
-        z1 -= SHOULDER
-    out = [(z0 + (z1 - z0) * i / n, off) for i in range(n + 1)]
-    if shoulder:
-        out += [(z1 + 0.12, off - 0.05), (z1 + 0.22, off - 0.20), (z1 + 0.28, COLLAR - 0.15)]
-    return out
-
-
-LIP = 0.14                # wall thickness of the body tube at its open rear end
-SHOULDER = 1.7            # the segment's shell starts this far behind its joint
-COLLAR = -0.55            # the collar (offset to the hull) that slides inside the part before
-SKIRT = 0.64              # offset of the flared rim over each joint
+    def q(x, width):
+        x = min(x, 1 - x)
+        return 1.0 if x >= width else math.sqrt(max(0.0, 1 - (1 - x / width) ** 2))
+    rows, sign = [], 0.0
+    for v in vs:
+        row = []
+        for u in us:
+            a, b = clamp(u, 0.02, 0.98), clamp(v, 0.02, 0.98)
+            n = (Vector(fn(a + e, b)) - Vector(fn(a - e, b))).cross(Vector(fn(a, b + e)) - Vector(fn(a, b - e))).normalized()
+            p = Vector(fn(u, v))
+            sign += n.dot(Vector(out) if out is not None else p - Vector(centre))
+            t = (thick(u, v) if callable(thick) else thick) * q(u, w[0]) * q(v, w[1])
+            row.append((p, n, t))
+        rows.append(row)
+    sign = 1.0 if sign >= 0 else -1.0
+    nu, nv = len(us), len(vs)
+    verts, front, behind = [], {}, {}
+    for j in range(nv):
+        for i in range(nu):
+            p, n, t = rows[j][i]
+            front[i, j] = len(verts)
+            verts.append(p + n * (sign * t * share))
+            if 0 < i < nu - 1 and 0 < j < nv - 1:
+                behind[i, j] = len(verts)
+                verts.append(p - n * (sign * t * (1 - share)))
+            else:
+                behind[i, j] = front[i, j]
+    faces, colors = [], []
+    for j in range(nv - 1):
+        for i in range(nu - 1):
+            uc, vc = (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2
+            for grid, c in ((front, color), (behind, back)):
+                faces.append((grid[i, j], grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]))
+                colors.append(c(uc, vc) if callable(c) else c)
+    add_faces(part, verts, faces, colors)
 
 
-def throat(z):
-    t = min(max((z - THROAT_END) / (LIP_Z - THROAT_END), 0.0), 1.0)
-    return 1.9 + (THROAT_IN - 1.9) * t ** 0.65
+def bands(*steps):
+    """Growth bands of a shell: (share of the length, colour) from the front to the rear edge."""
+    return lambda u, v: next((c for t, c in steps if v <= t), steps[-1][1])
 
 
-def top(z):
-    return BODY.at(z, 90).y
+def tube(part, points, color, n=12, steps=4, flat=1.0, up=Y, lv=2):
+    """Body along smooth points (x, y, z, radius) closed by a pole at both ends; `color` may be a function of the share of its
+    length, `flat` squashes the section along `up`."""
+    lod = part.tool.lod
+    if lod > lv:
+        return
+    n = max(4, int(round(n * (1.0, 0.6, 0.42)[lod])))
+    path = smooth([tuple(p) for p in points], (steps, max(1, steps // 2), 1)[lod])
+    verts, faces, colors, m = [], [], [], len(path)
+    for i, p in enumerate(path):
+        t = (Vector(path[min(m - 1, i + 1)][:3]) - Vector(path[max(0, i - 1)][:3])).normalized()
+        side = t.cross(Vector(up)).normalized()
+        top = side.cross(t)
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            verts.append(Vector(p[:3]) + (side * math.cos(a) + top * math.sin(a) * flat) * max(p[3], 0.01))
+    for end, (i, j) in ((0, (0, 1)), (m - 1, (m - 1, m - 2))):
+        a, b = Vector(path[i][:3]), Vector(path[j][:3])
+        verts.append(a + (a - b).normalized() * path[i][3] * 0.6)
+    for i in range(m - 1):
+        c = color((i + 0.5) / (m - 1)) if callable(color) else color
+        for k in range(n):
+            faces.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
+            colors.append(c)
+    for row, pole, c in ((0, m * n, colors[0]), ((m - 1) * n, m * n + 1, colors[-1])):
+        faces += [(row + k, row + (k + 1) % n, pole) for k in range(n)]
+        colors += [c] * n
+    add_faces(part, verts, faces, colors)
 
 
-# ------------------------------------------------------------------ helpers
-def crystal(part, base, axis, r, h, color, sides=6, lv=1, tip=None, twist=0.0):
-    """Hexagonal crystal standing on `base` along `axis`."""
+def spun(part, rows, n, lod_n=(1.0, 0.6, 0.4), section=None):
+    """Closed body of the shape of the trunk: rows (z, offset to the surface, share of the radius, colour to the next row),
+    poles at both ends (share 0)."""
+    n = max(8, int(round(n * lod_n[part.tool.lod])))
+    verts, faces, colors, index = [], [], [], []
+    for z, off, f, _ in rows:
+        if f <= 0:
+            index.append([len(verts)] * n)
+            verts.append(Vector((0, AXIS_Y, z)))
+            continue
+        index.append(list(range(len(verts), len(verts) + n)))
+        for k in range(n):
+            p = (section or rad)(z, 360.0 * k / n, off)
+            verts.append(Vector((p.x * f, AXIS_Y + (p.y - AXIS_Y) * f, z)))
+    for i in range(len(rows) - 1):
+        a, b = index[i], index[i + 1]
+        for k in range(n):
+            j = (k + 1) % n
+            f = [a[k], a[j], b[j], b[k]]
+            f = [q for x, q in enumerate(f) if q not in f[:x]]
+            faces.append(tuple(f))
+            colors.append(rows[i][3])
+    add_faces(part, verts, faces, colors)
+
+
+def turned_rows(part, centre, axis, rows, n, lv=2):
+    """Turned body, rows (radius, height, colour to the next row), closed by a pole at both ends."""
     if part.tool.lod > lv:
         return
-    m = axis_frame(base, axis)
-    sides = sides if part.tool.lod == 0 else min(sides, 5)
-    rows = [(r * 0.62, -h * 0.05), (r, h * 0.16), (r * 0.9, h * 0.70)]
-    verts = [(0, 0, -h * 0.12)]
-    for rr, z in rows:
-        verts += [(rr * math.cos(2 * math.pi * (k + 0.5) / sides + twist), rr * math.sin(2 * math.pi * (k + 0.5) / sides + twist), z) for k in range(sides)]
+    n = max(6, int(round(n * (1.0, 0.6, 0.4)[part.tool.lod])))
+    m, verts, faces, colors, index = axis_frame(centre, axis), [], [], [], []
+    for q, z, _ in rows:
+        index.append([len(verts)] * n if q <= 0 else list(range(len(verts), len(verts) + n)))
+        verts += [m @ Vector((0, 0, z))] if q <= 0 else [m @ Vector((q * math.cos(2 * math.pi * k / n), q * math.sin(2 * math.pi * k / n), z)) for k in range(n)]
+    for i in range(len(rows) - 1):
+        for k in range(n):
+            f = [index[i][k], index[i][(k + 1) % n], index[i + 1][(k + 1) % n], index[i + 1][k]]
+            faces.append(tuple(q for x, q in enumerate(f) if q not in f[:x]))
+            colors.append(rows[i][2])
+    add_faces(part, verts, faces, colors)
+
+
+def crystal(part, base, axis, r, h, color=GLOW, tip=HOT, sides=6, lv=1, foot=0.12):
+    """Six-sided crystal standing on `base` along `axis`."""
+    lod = part.tool.lod
+    if lod > lv:
+        return
+    m, sides = axis_frame(base, axis), sides if lod == 0 else 4
+    verts = [(0, 0, -h * foot)]
+    for rr, z in ((r * 0.62, -h * 0.04), (r, h * 0.22), (r * 0.72, h * 0.66)):
+        verts += [(rr * math.cos(2 * math.pi * k / sides), rr * math.sin(2 * math.pi * k / sides), z) for k in range(sides)]
     verts.append((0, 0, h))
     faces, colors = [], []
     for k in range(sides):
         j = (k + 1) % sides
-        faces.append((0, 1 + j, 1 + k))
-        colors.append(color)
-        for row in range(2):
-            a, b = 1 + row * sides, 1 + (row + 1) * sides
-            faces.append((a + k, a + j, b + j, b + k))
-            colors.append(color)
-        top_ = 1 + 3 * sides
-        faces.append((1 + 2 * sides + k, 1 + 2 * sides + j, top_))
-        colors.append(tip or color)
-    add_faces(part, [tuple(m @ Vector(v)) for v in verts], faces, colors)
+        faces += [(0, 1 + j, 1 + k), (1 + k, 1 + j, 1 + sides + j, 1 + sides + k),
+                  (1 + sides + k, 1 + sides + j, 1 + 2 * sides + j, 1 + 2 * sides + k), (1 + 2 * sides + k, 1 + 2 * sides + j, 1 + 3 * sides)]
+        colors += [color, color, color, tip]
+    add_faces(part, [m @ Vector(v) for v in verts], faces, colors)
 
 
-def horn(part, base, axis, r, h, color, n=10, lv=1, bend=None, foot=0.0):
-    """Round tapering spike (bone tooth, dorsal spike); `bend` curves the tip towards that direction, `foot` runs the same
-    cone on below its base, down to what it stands on."""
+def lens(part, centre, axis, r, n=20, ring=PEARL, lv=1, deep=0.5):
+    """Glowing lens in a rolled ring."""
     if part.tool.lod > lv:
         return
-    base, axis = Vector(base), Vector(axis).normalized()
-    pts = []
-    for k in range(6):
-        t = k / 5
-        p = base + axis * h * t
-        if bend is not None:
-            p = p + Vector(bend) * h * 0.25 * t * t
-        pts.append(p)
-    pts[0] = base - axis * foot
-    n = n if part.tool.lod == 0 else 6
-    verts, faces = [], []
-    for k, p in enumerate(pts):
-        rr = r * (1 - k / 5) ** 0.9 if k else r * (1 + (1 - 0.8 ** 0.9) * foot / (h / 5))
-        nxt = pts[min(5, k + 1)] - pts[max(0, k - 1)]
-        m = axis_frame(p, nxt)
-        if k == 5:
-            verts.append(tuple(p))
-        else:
-            verts += [tuple(m @ Vector((rr * math.cos(2 * math.pi * j / n), rr * math.sin(2 * math.pi * j / n), 0))) for j in range(n)]
-    for k in range(4):
-        faces += [(k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j) for j in range(n)]
-    faces += [(4 * n + j, 4 * n + (j + 1) % n, 5 * n) for j in range(n)]
-    faces.append(tuple(range(n))[::-1])
-    add_faces(part, verts, faces, [color] * len(faces))
+    shell(part, centre, axis, [(r * 0.80, -r * deep, NIGHT), (r * 1.18, -r * deep, ring), (r * 1.32, r * 0.10, ring), (r * 1.16, r * 0.30, ring),
+                               (r * 0.92, r * 0.22, NIGHT)], n, lv=lv)
+    Pen(part).lathe(centre, axis, [(0, -r * deep * 0.8), (r * 0.88, -r * deep * 0.8), (r * 0.90, r * 0.02), (r * 0.62, r * 0.26), (0, r * 0.38)], GLOW, n, lv=lv)
 
 
-def blob(part, centre, axis, profile, color, n=24, scale=(1, 1), lv=2):
-    """Turned body (radius, height) along `axis`, squashed across by `scale`."""
-    if part.tool.lod > lv:
+def plate(part, z0, z1, a0, a1, lift, tone, nu=9, nv=10, taper=0.18, tongue=0.9, keel=0.0, crown=0.25, thick=0.42, back=NIGHT, mirror=True,
+          skew=0.0, rise=0.2, peak=0.0, mu=(), mv=(), lv=2):
+    """One shell of the trunk from its front edge z0 (sunk into the drum) to its flared rear edge z1. lift = offsets to the
+    surface (front edge, shoulder, rear edge); the rear edge is a tongue, narrower than the front by `taper`."""
+    fn = plate_fn(z0, z1, a0, a1, lift, taper, tongue, keel, crown, skew, rise, peak)
+    zm = (z0 + z1) / 2
+    for s in ((1, -1) if mirror else (1,)):
+        sheet(part, (lambda u, v: mir(fn(u, v), s)), nu, nv, thick, tone, back, centre=(0, AXIS_Y, zm), mu=mu, mv=mv, rise=rise, lv=lv)
+    return fn
+
+
+def plate_fn(z0, z1, a0, a1, lift, taper=0.18, tongue=0.9, keel=0.0, crown=0.25, skew=0.0, rise=0.2, peak=0.0):
+    am, half = (a0 + a1) / 2, (a1 - a0) / 2
+
+    def fn(u, v):
+        s = 2 * u - 1
+        a = am + s * half * (1 - taper * v * v) + skew * v * v
+        z = z0 + (z1 - z0) * v - tongue * (1 - abs(s) ** 1.5) * v ** 1.6
+        off = lift[0] + (lift[1] - lift[0]) * ease(v / rise) + (lift[2] - lift[1]) * max(0.0, (v - rise) / (1 - rise)) ** 1.5
+        up = ease(v / rise)
+        off += peak * max(0.0, 1 - abs(s) * 1.35) ** 1.3 * v ** 3
+        return rad(z, a, off + up * (crown * (1 - s * s) + keel * max(0.0, 1 - abs(s) * 1.6) ** 1.4))
+    return fn
+
+
+# ------------------------------------------------------------------ head
+BACK_TONE, FLANK_TONE, BELLY_TONE = grown(0.16, 0.98), grown(0.12, 0.98), grown(-0.30, 1.0)
+
+
+def throat(z):
+    t = clamp((z - THROAT_END) / (THROAT_Z - THROAT_END))
+    return 1.9 + (THROAT_IN - 1.9) * t ** 0.65
+
+
+def lip_section(z, a, off):
+    """The front of the head runs from the trunk's section into a circle round the axis."""
+    p, c = rad(z, a, off), polar(6.6, a, z)
+    return p.lerp(c, ease((z - 24.0) / 1.9))
+
+
+def maw(r, b):
+    """Closed head: dark drum with its rear lens, rolled pearl lip, throat down to the glowing bottom."""
+    lod, g = r.lod, girth(4.0)
+    rows = [(4.30, 0, 0, HOT), (4.40, -1.3, 0.28, GLOW), (4.70, -1.3, 0.60, NIGHT), (5.0, -1.3, 0.86, NIGHT), (5.5, -1.2, 1.0, NIGHT)]
+    rows += [(z, -1.05, 1.0, NIGHT) for z in ((8.5, 12.5, 16.5, 20.5), (10.5, 16.5), (14.0,))[lod]]
+    rows += [(23.4, -1.0, 1.0, NIGHT), (23.9, -0.45, 1.0, VIOLET)]
+    # the rolled lip: offsets to the trunk behind, shares of a circle of 6.6 m in front
+    rows += [(24.5, -0.10, 1.0, LILAC), (25.1, 0.0, 1.03, PEARL), (25.62, 0.0, 1.015, PEARL)][0 if lod < 2 else 1:]
+    rows += [(25.85, 0.0, 0.96, PEARL)] if lod < 2 else []
+    rows += [(25.65, None, 5.98, ROSE), (25.20, None, 5.68, GLOW), (24.75, None, THROAT_IN, NIGHT)]
+    for z in ((23.9, 23.3, 22.6, 22.0, 21.5, 20.6, 20.1, 19.6, 18.7, 18.2, 17.3), (23.4, 22.0, 20.4, 19.6, 17.8), (21.5, 18.5))[lod]:
+        glow = any(0 < z - c < 0.55 for c in (22.0 - 0.45, 19.6 - 0.05, 18.2 - 0.45)) and lod == 0
+        rows.append((z, None, throat(z), GLOW if glow else NIGHT if z > 18.4 else DEEP))
+    rows += [(THROAT_END, None, 1.9, GLOW), (THROAT_END - 0.3, None, 0, GLOW)]
+
+    def section(z, a, off):
+        return polar(1.0, a, z) if off is None else lip_section(z, a, off)
+    spun(b, rows, 44, (1.0, 0.6, 0.45), section)
+    if lod > 1:
         return
-    m = axis_frame(centre, axis) @ Matrix.Diagonal((scale[0], scale[1], 1, 1))
-    part.add(turned(profile, part._n(n)), m, color, keep=True)
+    # ribs that wind down the throat
+    count = 12 if lod == 0 else 8
+    for k in range(count):
+        pts = []
+        for i in range(6):
+            z = 24.95 + (17.6 - 24.95) * i / 5
+            p = polar(throat(z) - 0.03, 360 * k / count + 80 * (i / 5) ** 1.2, z)
+            pts.append((*p, 0.30 - 0.10 * i / 5))
+        tube(b, pts, lambda t: ramp(0.75 - 0.7 * t), 6, 3, lv=1)
 
 
-def numeric(fn):
-    """Patch function from a point function: adds the normal by finite differences."""
-    def f(u, v):
-        e = 1e-3
-        p = Vector(fn(u, v))
-        du = Vector(fn(min(1, u + e), v)) - Vector(fn(max(0, u - e), v))
-        dv = Vector(fn(u, min(1, v + e))) - Vector(fn(u, max(0, v - e)))
-        n = du.cross(dv)
-        return p, n if n.length > 1e-9 else Vector((0, 1, 0))
-    return f
+HEAD = (                                                 # front edge, rear edge, angles, lifts, keyword arguments
+    # rear row first: it lies below the front one
+    (17.0, 2.0, 59, 90, (-1.4, 0.05, 1.15), dict(half=True, keel=0.0, taper=0.12, tongue=2.2, peak=1.0, nu=11, nv=11, tone=BACK_TONE)),
+    (17.4, 2.0, 27, 57, (-1.4, 0.00, 1.40), dict(taper=0.16, tongue=1.7, keel=0.35, nv=11)),
+    (9.3, 1.7, -58, -5, (-1.4, -0.10, 1.35), dict(taper=0.20, tongue=1.5, keel=0.3)),
+    (11.5, 1.8, -122, -60, (-1.4, -0.35, 0.80), dict(mirror=False, taper=0.14, tongue=1.6, tone=BELLY_TONE)),
+    (16.9, 12.2, -1, 26, (-1.3, 0.05, 0.75), dict(taper=0.04, tongue=0.35, nu=6, nv=6)),
+    (24.9, 21.8, 15, 46, (-1.1, -0.15, 0.25), dict(taper=0.0, tongue=-0.7, nu=6, nv=5, thick=0.32, tone=grown(0.1, 1.5))),
+    # front row: the helmet round the maw
+    (24.7, 17.0, 63, 90, (-1.2, 0.30, 0.95), dict(half=True, keel=0.60, taper=0.25, tongue=2.2, nu=10, peak=0.35, tone=grown(0.16, 0.98, (0.35, 0.9)), mu=((0.5, 0.017),))),
+    (24.7, 14.8, 47.5, 61, (-1.2, 0.30, 1.15), dict(taper=0.10, tongue=1.6, nu=5, keel=0.45, tone=BACK_TONE)),
+    (24.5, 16.4, -20, 14, (-1.2, 0.25, 1.25), dict(taper=0.25, tongue=1.7, keel=0.35)),
+    (24.5, 10.2, -65, -22, (-1.2, 0.15, 1.10), dict(taper=0.30, tongue=2.4, keel=0.35, nv=11)),
+    (24.5, 9.6, -115, -67, (-1.2, -0.15, 0.40), dict(mirror=False, taper=0.15, tongue=2.0, tone=BELLY_TONE)),
+)
 
 
-def line(part, pts, r, color="glow_orange", lv=1, steps=3, sides=6):
-    """Round line along points (smoothed): veins, rims, rays."""
-    if part.tool.lod > lv:
-        return
-    path = smooth([tuple(p) for p in pts], steps if part.tool.lod == 0 else 1)
-    part.add(K.geo_sweep(path, circle(r, sides if part.tool.lod == 0 else 4)), None, color, keep=True)
-
-
-def rim(part, fn, nu, r, color, v=1.0, lift=0.0, u0=0.0, u1=1.0, sides=6, lv=1):
-    """Round bead along the line v of a patch fn(u, v). It has the patch's own pieces (`nu`, the same steps per level) and
-    normals, with a corner of its section on the normal: so it never weaves in and out of the plate it edges."""
-    lod = part.tool.lod
-    if lod > lv:
-        return
-    n, sides = max(1, int(round(nu * (1, 0.5, 0.25)[lod]))), sides if lod == 0 else 4
-    f = numeric(fn)
-    rows = [f(u0 + (u1 - u0) * i / n, v) for i in range(n + 1)]
-    rows = [(Vector(p) + q.normalized() * lift, q.normalized()) for p, q in rows]
-    ends = [(rows[k][0] - rows[j][0]).normalized() * max(0.03, r * 0.4) for k, j in ((0, 1), (n, n - 1))]
-    rows = [(rows[0][0] + ends[0], rows[0][1])] + rows[1:-1] + [(rows[n][0] + ends[1], rows[n][1])]      # caps stand proud
-    verts, faces = [], []
-    for i, (p, q) in enumerate(rows):
-        t = sum(((rows[k + 1][0] - rows[k][0]).normalized() for k in (i - 1, i) if 0 <= k < n), Vector()).normalized()
-        q = (q - t * q.dot(t)).normalized()
-        b = t.cross(q)
-        verts += [tuple(p + (q * math.cos(2 * math.pi * k / sides) + b * math.sin(2 * math.pi * k / sides)) * r) for k in range(sides)]
-    for i in range(n):
-        faces += [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k) for k in range(sides)]
-    faces += [tuple(range(sides))[::-1], tuple(range(n * sides, (n + 1) * sides))]
-    part.add((verts, faces), None, color, keep=True)
-
-
-def chain_segment(part, a, b, ra, rb, color, band="bone", glow=None, n=16, lv=2):
-    """One segment of a barbel or tendril: knuckle ball, tapered skin, a band, optional glowing band."""
-    a, b = Vector(a), Vector(b)
-    L = (b - a).length
-    p = Pen(part)
-    ball(part, a, ra * 1.08, "aubergine_dark", n, lv=1)
-    if part.tool.lod == 2:                              # no knuckles there: a closed spindle, its points inside the neighbours
-        p.lathe(a, b - a, [(0, -ra * 0.5), (ra, L * 0.06), (rb, L * 0.95), (0, L + rb * 0.4)], color, n, lv=lv)
-        return
-    p.lathe(a, b - a, [(ra * 0.9, 0.0), (ra, L * 0.2), ((ra + rb) / 2 * 1.02, L * 0.6), (rb * 0.92, L - rb * 0.5), (rb * 0.5, L)], color, n, lv=lv)
-    mid = (ra + rb) / 2
-    p.band(a, b - a, min(ra, mid * 1.02) * 0.93, ra * 1.12, L * 0.25, L * 0.25 + L * 0.06, band, n, lv=1)
-    if glow:                                            # its foot reaches the skin at the thinner end of the band
-        p.band(a, b - a, (mid * 1.02 + (rb - mid * 1.02) * 0.2) * 0.93, mid * 1.10, L * 0.62, L * 0.62 + L * 0.05, glow, n, lv=0)
-
-
-# ------------------------------------------------------------------ head: maw cup, lip, throat
-def maw_cup(r, b):
-    """Closed head front: outer hull from z 8 to the lip, a round bone lip, the throat back to its glowing bottom."""
-    lod = r.lod
-    na = (72, 44, 28)[lod]
-    rows = []                                                       # (points, colour of the band to the next row)
-    zs = [8.0 + (LIP_Z - 8.0) * i / (14, 8, 5)[lod] for i in range((14, 8, 5)[lod] + 1)]
-    for z in zs:
-        rows.append(([BODY.at(z, 360 * k / na, -0.02) for k in range(na)], "aubergine_dark"))
-    rows[-1] = (rows[-1][0], "bone")
-    outer = rows[-1][0]
-    inner = [Vector((THROAT_IN * math.cos(2 * math.pi * k / na), AXIS_Y + THROAT_IN * math.sin(2 * math.pi * k / na), LIP_Z)) for k in range(na)]
-    steps = (6, 4, 2)[lod]
-    for i in range(1, steps):
-        t = i / steps
-        bulge = 1.05 * math.sin(math.pi * t) ** 0.8
-        rows.append(([o.lerp(q, t) + Vector((0, 0, bulge)) for o, q in zip(outer, inner)], "bone" if t < 0.75 else "pearl"))
-    zt = [LIP_Z - (LIP_Z - THROAT_END) * i / (12, 7, 4)[lod] for i in range((12, 7, 4)[lod] + 1)]
-    for i, z in enumerate(zt):
-        rr = throat(z)
-        glow = i % 3 == 2 and lod < 2
-        rows.append(([Vector((rr * math.cos(2 * math.pi * k / na), AXIS_Y + rr * math.sin(2 * math.pi * k / na), z)) for k in range(na)],
-                     "glow_orange" if glow else "membrane" if i < 2 else "aubergine_dark"))
-    verts, faces, colors = [], [], []
-    for pts, _ in rows:
-        verts += [tuple(p) for p in pts]
-    for i in range(len(rows) - 1):
-        for k in range(na):
-            j = (k + 1) % na
-            faces.append((i * na + k, i * na + j, (i + 1) * na + j, (i + 1) * na + k))
-            colors.append(rows[i][1])
-    seat_skins(b, verts, faces[:(len(zs) - 1) * na])
-    last = (len(rows) - 1) * na
-    verts.append((0, AXIS_Y, THROAT_END - 0.4))
-    for k in range(na):
-        faces.append((last + k, last + (k + 1) % na, len(verts) - 1))
-        colors.append("glow_orange")
-    faces.append(tuple(range(na))[::-1])
-    colors.append("aubergine_dark")
-    add_faces(b, verts, faces, colors)
-    # radial ribs in the throat between the rings
-    if lod < 2:
-        for k in range(16 if lod == 0 else 8):
-            a = 2 * math.pi * (k + 0.5) / (16 if lod == 0 else 8)
-            pts = []
-            for z in (LIP_Z - 0.3, 22.4, 20.1, THROAT_END + 0.8):
-                rr = throat(z) - 0.12
-                pts.append(Vector((rr * math.cos(a), AXIS_Y + rr * math.sin(a), z)))
-            line(b, pts, 0.16, "bone", lv=1, sides=6)
-    # petal hinge knuckles on the lip
-    for k in range(6):
-        p0 = math.radians(90 - 60 * k)
-        n = Vector((math.cos(p0), math.sin(p0), 0))
-        t = Vector((0, 0, 1)).cross(n)
-        h = Vector((0, AXIS_Y, HINGE_Z + 0.12)) + n * HINGE_R        # stands clear out of the round lip
-        Pen(b).tube(h - t * 1.0, h + t * 1.0, 0.34, "aubergine_dark", 18, lv=1)
-        for e in (-1, 1):
-            Pen(b).tube(h + t * e * 1.0 - n * 0.08, h + t * e * 1.45 - n * 0.17, 0.42, "bone", 18, lv=1)      # along the round lip
-
-
-def head_armour(r, b):
-    S = BODY.skin
-    # crown shield and cheek plates
-    S(b, 13.0, 24.0, 34, 146, "abyss", 0.40, 0.10, corner=1.0, bevel=0.10, mirror=False, res=0.9)
-    S(b, 4.6, 12.6, 40, 140, "abyss", 0.40, 0.10, corner=1.0, bevel=0.10, mirror=False, res=0.9)
-    S(b, 4.45, 23.86, 86, 94, "bone", 0.62, 0.10, corner=0.3, bevel=0.06, mirror=False, res=0.9)
-    S(b, 13.0, 24.0, 13, 17, "bone", 0.46, 0.10, corner=0.6, bevel=0.06, res=0.9)
-    for z0, z1 in ((13.0, 16.5), (16.9, 20.4), (20.8, 24.0)):
-        S(b, z0, z1, -26, 11, "petrol_dark", 0.38, 0.10, corner=1.0, bevel=0.10, slant=(0.9, 0.9), res=0.9)
-    for z0, z1 in ((4.6, 8.4), (8.8, 12.6)):
-        S(b, z0, z1, 28, 36, "petrol_dark", 0.38, 0.10, corner=0.8, bevel=0.08, res=0.9)
-    S(b, 4.6, 24.0, -150, -30, "pearl", 0.36, 0.10, corner=1.2, bevel=0.10, mirror=False, res=1.0)
-    S(b, 4.6, 24.0, -30, -26, "pearl_shade", 0.34, 0.10, corner=0.4, bevel=0.06, res=1.0)
-    # gill slits under the plates (glowing), the lateral line, chevron stripes on the crown
-    for j in range(4):
-        z = 11.0 - 1.65 * j
-        S(b, z - 1.15, z - 0.75, 0, 22, "glow_orange", 0.18, 0.10, corner=0.18, bevel=0.0, res=0.8, lv=1)
-    S(b, 4.8, 12.5, 37, 39, "glow_orange", 0.43, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
-    for z in (15.0, 17.4, 19.8, 22.2):
-        S(b, z, z + 0.42, 46, 80, "glow_orange", 0.44 if r.lod == 0 else 0.50, 0.10, corner=0.18, bevel=0.0, slant=(1.4, 1.4), res=0.9, lv=1)
-    # photophores along the lower flank
-    for k in range(9 if r.lod == 0 else 5 if r.lod == 1 else 0):
-        z = 23.0 - k * (17.5 / (8 if r.lod == 0 else 4))
-        a = 24.0 if 16.0 < z < 17.0 or 9.5 < z < 10.5 else 22.0                       # clear of the ends of the fin root
-        for s in (-1, 1):
-            f = Pen(b, BODY.frame(z, -a if s > 0 else 180 + a, 0.30))
-            f.lathe((0, 0, 0), Z, [(0.34, -0.55), (0.34, 0.08), (0.24, 0.16), (0, 0.18)], "glow_orange", 14, lv=1)
-            f.ring((0, 0, 0), Z, 0.32, 0.46, -0.05, 0.10, "bone", 16, lv=0)
-    # brow ridges over the eyes, bone spikes on the crown ridge
-    for s in (-1, 1):
-        pts = [BODY.at(z, (a if s > 0 else 180 - a), 0.55) for z, a in ((17.2, 37), (18.4, 44), (19.7, 46.5), (21.0, 44), (22.2, 37))]
-        line(b, pts, 0.32, "bone", lv=2, sides=8)
-    for z in (6.0, 8.0, 15.0, 17.5, 20.0, 22.3):
-        if 8.5 < z < 14.5:
-            continue
-        horn(b, BODY.at(z, 90, 0.58), (0, 1, -0.45), 0.42, 1.5 - 0.15 * abs(z - 18) / 4, "bone", 10, lv=1)
-
-
-def eyes(r, b):
-    for s in (-1, 1):
-        f = Pen(b, eye_frame(s))
-        f.tube((0, 0, -0.80), (0, 0, 0.30), 1.55, "aubergine_dark", 32, open=1, lv=2)
-        f.ring((0, 0, 0.0), Z, 1.30, 1.75, 0.20, 0.55, "bone", 36, 0.06, lv=1)
-        f.lathe((0, 0, 0.20), Z, [(1.32, 0.0), (1.26, 0.45), (0.95, 0.88), (0.5, 1.08), (0, 1.14)], "glow_gold", 32, lv=2)
-        f.ring((0, 0, 0.62), Z, 1.05, 1.18, 0.0, 0.10, "glow_orange", 32, lv=1)
-        f.box((0, 0, 1.10), (0.22, 1.50, 0.12), "graphite_dark", bevel=0.04, lv=1)
-        f.lathe((0.42, 0.38, 1.0), Z, [(0.20, 0.0), (0, 0.32)], "glow_gold", 12, lv=0)
-
-
-MIRROR_X = Matrix.Diagonal((-1, 1, 1, 1))
+def helmet(r, b):
+    for z0, z1, a0, a1, lift, more in HEAD:
+        more = dict(more)
+        if r.lod == 2 and "mu" in more:                  # the fine vein would fill the whole plate there
+            more["tone"] = grown(0.16, 0.98)
+        if more.pop("half", False):                      # one shell over the back, given by its right half
+            a0, a1, more["mirror"] = a0, 180 - a0, False
+        plate(b, z0, z1, a0, a1, lift, more.pop("tone", FLANK_TONE), **more)
 
 
 def eye_frame(s):
     """Frame of the right eye (u forward, v up round the section, w out); the left one is its mirror image."""
     m = BODY.frame(19.6, 30, 0.10)
-    return m if s > 0 else MIRROR_X @ m
-
-
-def lid(r, g, s):
-    """Eyelid: a shell over the upper half of the eye, rests open (folded up)."""
-    m = eye_frame(s)
-    rr = 1.95
-
-    def fn(u, v):
-        # shell of a sphere round the lid pivot: u across, v from the upper edge (under the brow) down to the lid edge
-        a = math.radians(-62 + 124 * u)
-        e = math.radians(98 - 50 * v if r.lod < 2 else 108 - 60 * v)       # the coarse shell still reaches the brow plate
-        p = Vector((rr * math.cos(e) * math.sin(a) * 1.05, 0.25 + rr * math.sin(e), 0.30 + rr * math.cos(e) * math.cos(a)))
-        return m @ p
-    patch(g, numeric(fn), 12, 6, 0.16, "abyss_light")
-    if r.lod < 2:
-        rim(g, fn, 12, 0.10, "bone")
+    return m if s > 0 else Matrix.Diagonal((-1, 1, 1, 1)) @ m
 
 
 def lid_axis(s):
@@ -430,477 +445,494 @@ def lid_pivot(s):
     return eye_frame(s) @ Vector((0, 0.25, 0.30))
 
 
+def eyes(r, b):
+    for s in (-1, 1):
+        m = eye_frame(s)
+        c, w = m @ Vector((0, 0.1, 0)), m.to_3x3() @ Vector((0, 0, 1))
+        shell(b, c, w, [(1.55, -1.5, NIGHT), (2.05, -1.5, DEEP), (2.28, 0.05, LILAC), (2.16, 0.42, PEARL), (1.84, 0.50, ROSE), (1.60, 0.20, NIGHT)], 30)
+        Pen(b).lathe(c, w, [(0, -0.6), (1.62, -0.6), (1.62, 0.10), (1.40, 0.62), (0.90, 0.98), (0, 1.12)], GLOW, 26)
+        if r.lod < 2:                                    # slit pupil
+            tube(b, [(*(m @ Vector((x, 0.1 + y, z))), q) for x, y, z, q in ((0, -1.25, 0.74, 0.05), (0, -0.6, 1.06, 0.24), (0, 0, 1.14, 0.32), (0, 0.6, 1.06, 0.24), (0, 1.25, 0.74, 0.05))],
+                 NIGHT, 8, 2, flat=0.6, up=w, lv=1)
+
+
+def lid(r, g, s):
+    """Eyelid: a pointed shell over the upper half of the eye, rests open (folded up)."""
+    m, rr = eye_frame(s), 2.55
+
+    def fn(u, v):
+        a = math.radians(-78 + 156 * u)
+        e = math.radians(84 - (63 + 16 * math.sin(a)) * v)          # lower in front: a scowl
+        return m @ Vector((rr * math.cos(e) * math.sin(a), 0.25 + rr * math.sin(e), 0.30 + rr * math.cos(e) * math.cos(a)))
+    sheet(g, fn, 8, 5, 0.26, grown(-0.2, 1.1), centre=m @ Vector((0, 0.25, 0.3)))
+
+
+def horns(r, b):
+    """Two long horns from the brows back over the first segment."""
+    for s in (-1, 1):
+        pts = [(5.5, 14.6, 19.6, 0.70), (6.3, 17.7, 18.2, 1.05), (7.8, 19.7, 13.2, 0.96), (9.0, 20.6, 7.4, 0.76), (9.4, 21.2, 1.2, 0.50), (8.9, 21.4, -4.4, 0.24), (8.0, 21.6, -7.6, 0.05)]
+        tone = lambda t: GLOW if t > 0.93 else ramp(0.12 + 0.88 * t)  # noqa: E731
+        tube(b, [(x * s, y + (0.75 if r.lod == 2 and 15 > z > 10 else 0), z, q) for x, y, z, q in pts], tone, 14, 5, flat=1.25)
+
+
 def saddle(r, b):
-    """Mound on the head with a bone railing, the saddle on top."""
-    blob(b, MOUND, Y, [(0, -0.6), (3.40, -0.6), (3.30, 0.3), (2.90, 1.10), (2.10, 1.70), (1.20, 1.95), (0, 2.00)], "pearl", 40, lv=2)
+    """A shell seat on the crown, at human size on a pearl mound."""
     p = Pen(b)
-    p.lathe(MOUND, Y, [(3.10, 0.12), (3.36, 0.21), (3.36, 0.46), (3.05, 0.62)], "glow_orange", 40, lv=1)
-    # raised ring with an inner wall down into the mound, which falls away below it
-    p.lathe(MOUND, Y, [(2.20, 1.50), (2.55, 1.553), (2.55, 1.747), (2.28, 1.75), (2.28, 1.38)], "abyss", 36, lv=1)
-    for k in range(8):
-        a = math.radians(22.5 + 45 * k)
-        c, sn = math.sin(a), math.cos(a)
-        q = MOUND + Vector((c * 2.85, 1.15, sn * 2.85))
-        horn(b, q, Vector((c * 0.5, 1, sn * 0.5)), 0.16, 0.65, "bone", 8, lv=1)
-    # seat pedestal and the seat (human size)
+    rows = [(0, -0.4, NIGHT), (2.9, -0.4, NIGHT), (3.22, 0.56, GLOW), (3.27, 1.06, ramp(0.5)), (3.12, 1.24, ramp(0.7)), (2.62, 1.30, ramp(0.9)), (2.56, 1.44, ramp(0.55)),
+            (2.50, 1.50, ramp(0.8)), (2.36, 1.53, ramp(0.95)), (2.30, 1.68, ramp(0.6)), (2.22, 1.76, ramp(0.85)), (1.10, 1.86, ramp(0.8)), (0, 1.90, PEARL)]
+    turned_rows(b, MOUND, Y, rows if r.lod < 2 else [rows[k] for k in (0, 1, 2, 3, 5, 12)], 44)
     c = SEAT_POINT
-    p.lathe(Vector((0, MOUND.y + 1.85, c.z)), Y, [(0.62, 0.0), (0.56, 0.20), (0.40, 0.30), (0.30, 0.40), (0, 0.40)], "abyss", 24, lv=2)
-    p.box(c + Vector((0, -0.12, 0)), (0.52, 0.18, 0.66), "aubergine_dark", bevel=0.06, lv=2)
-    for i in range(4):
-        p.box(c + Vector((0, -0.01, -0.24 + i * 0.16)), (0.46, 0.06, 0.14), "aubergine", bevel=0.025, lv=1)
-    p.bar([c + Vector((-0.22, 0.02, -0.34)), c + Vector((-0.22, 0.45, -0.46)), c + Vector((0, 0.80, -0.52)), c + Vector((0.22, 0.45, -0.46)),
-           c + Vector((0.22, 0.02, -0.34))], 0.05, "bone", 0.10, 8, lv=1)
-    crystal(b, c + Vector((0, 0.80, -0.54)), (0, 1, -0.3), 0.06, 0.16, "glow_orange", 5, 1, "glow_gold")
+
+    def pan(u, v):
+        x = 0.34 * (2 * u - 1)
+        t = v * 1.0
+        y, z = (c.y + 0.03 + 0.05 * (2 * u - 1) ** 2, c.z + 0.34 - 0.70 * t / 0.5) if t < 0.5 else (c.y + 0.03 + 0.86 * (t - 0.5) / 0.5 + 0.05 * (2 * u - 1) ** 2, c.z - 0.36 - 0.24 * (t - 0.5) / 0.5)
+        return Vector((x * (1.0 if t < 0.5 else 1 - 0.35 * (t - 0.5) / 0.5), y, z + 0.10 * (2 * u - 1) ** 2 * (1 if t > 0.5 else 0)))
+    sheet(b, pan, 6, 10, 0.12, VIOLET, VIOLET, out=(0, 1, 0.8), lv=1)
+    p.lathe(Vector((0, MOUND.y + 1.80, c.z)), Y, [(0, 0.0), (0.60, 0.0), (0.44, 0.26), (0.30, 0.44), (0.24, 0.68), (0, 0.68)], DEEP, 20)
+
+    def canopy(u, v):
+        """Shell behind the rider, open to the front."""
+        a = math.radians(-105 + 210 * u)
+        h = 2.05 * v
+        q = 1.55 * (1 - 0.62 * v ** 2.2)
+        return Vector((math.sin(a) * q, MOUND.y + 1.45 + h, c.z - 0.35 - math.cos(a) * q * 0.95 + 0.55 * v * v))
+    sheet(b, canopy, 9, 6, 0.16, grown(-0.1, 1.0), DEEP, centre=c + Vector((0, 0.3, 0.2)))
     for e in (-1, 1):
-        p.box(c + Vector((e * 0.40, -0.40, 0.40)), (0.18, 0.06, 0.32), "graphite", bevel=0.02, lv=1)
+        p.lathe(c + Vector((e * 0.40, -0.56, 0.42)), Y, [(0, 0), (0.17, 0), (0.15, 0.08), (0, 0.10)], DEEP, 12, lv=0)
 
 
 def orb(r, g):
-    """Steering orb on a bone stalk in front of the saddle, with two horn grips."""
-    p = Pen(g)
-    base = Vector((0, MOUND.y + 1.82, ORB.z))
-    p.tube(base, ORB - Vector((0, 0.12, 0)), 0.07, "bone", 14, lv=2)
-    p.lathe(ORB, Y, [(0, -0.20), (0.16, -0.16), (0.20, 0.0), (0.16, 0.14), (0, 0.18)], "glow_orange", 20, lv=2)
-    p.ring(ORB, Y, 0.20, 0.25, -0.03, 0.03, "bone", 22, lv=1)
+    """Steering lens on a bone stalk in front of the seat, with two grips."""
+    p, base = Pen(g), Vector((0, MOUND.y + 1.82, ORB.z - 0.05))
+    tube(g, [(*base, 0.11), (*(base + Vector((0, 0.35, 0.10))), 0.06), (*(ORB - Vector((0, 0.10, 0))), 0.08)], BONE, 10, 3, up=X)
+    p.lathe(ORB, Y, [(0, -0.20), (0.16, -0.15), (0.21, 0.0), (0.16, 0.13), (0, 0.18)], GLOW, 18)
+    p.ring(ORB, Y, 0.20, 0.27, -0.035, 0.035, PEARL, 22, lv=1)
     for s in (-1, 1):
         g0 = mir(GRIP, s)
-        p.bar([ORB + Vector((s * 0.18, -0.06, 0)), ORB + Vector((s * 0.30, 0.02, -0.10)), g0], 0.035, "bone", 0.05, 6, lv=1)
-        p.lathe(g0, (s, 0, 0), [(0, -0.05), (0.028, -0.05), (0.034, -0.03), (0.034, 0.08), (0.02, 0.10), (0, 0.10)], "rubber", 12, lv=1)
+        tube(g, [(*(ORB + Vector((s * 0.19, -0.02, 0))), 0.035), (*(ORB + Vector((s * 0.29, 0.06, -0.06))), 0.035), (*g0, 0.035), (*(g0 + Vector((s * 0.02, 0.10, -0.02))), 0.03)], PEARL, 8, 3, lv=1)
 
 
-# ------------------------------------------------------------------ maw parts
-def tooth_ring(r, g, z, rc, tube, k):
-    c = Vector((0, AXIS_Y, z))
-    col = ("abyss", "bone", "abyss")[k]
-    shell(g, c, Z, [(rc - tube * 0.85, -tube * 0.55, "aubergine_dark"), (rc - tube * 0.25, -tube, col), (rc + tube * 0.7, -tube * 0.75, col),
-                    (rc + tube, 0.0, col), (rc + tube * 0.7, tube * 0.75, "pearl_shade"), (rc - tube * 0.25, tube, "pearl_shade"),
-                    (rc - tube * 0.85, tube * 0.55, "aubergine_dark")], 64)
-    count = (14, 12, 10)[k]
-    for j in range(count):
-        a = 2 * math.pi * (j + 0.5 * (k % 2)) / count
-        d = Vector((math.cos(a), math.sin(a), 0))
-        crystal(g, c + d * (rc - tube * 0.6), -d + Vector((0, 0, 0.35 if k != 1 else -0.35)), 0.20 - 0.03 * k, 1.05 - 0.2 * k,
-                "glow_orange" if j % 2 else "ember", 6, 1, "glow_gold", twist=a)
-        if j % 2 == 0:
-            sector(g, c, Z, [(rc + tube * 0.98, -tube * 0.35), (rc + tube * 1.06, -tube * 0.3), (rc + tube * 1.06, tube * 0.3), (rc + tube * 0.98, tube * 0.35)],
-                   math.degrees(a) - 6, math.degrees(a) + 6, "glow_orange", 2, lv=1)
+# ------------------------------------------------------------------ maw
+def fang(part, base, axis, bend, h, r, color=PEARL, lv=1, n=7):
+    """Curved tooth: `bend` pulls its tip aside."""
+    a, q = Vector(axis).normalized(), Vector(bend)
+    pts = [Vector(base) + a * h * t + q * h * t * t for t in (-0.12, 0.25, 0.6, 1.0)]
+    tube(part, [(*p, w) for p, w in zip(pts, (r * 0.8, r, r * 0.62, 0.02))], lambda t: GLOW if t > 0.72 else color, n, 2, flat=0.65, up=Z, lv=lv)
+
+
+def ring_blades(r, g):
+    c = Vector((0, AXIS_Y, 23.6))
+    shell(g, c, Z, [(4.02, -0.10, VIOLET), (4.20, -0.42, LILAC), (4.46, -0.20, PEARL), (4.50, 0.12, PEARL), (4.24, 0.40, ROSE), (4.04, 0.22, VIOLET)], 48)
+    count = (12, 12, 6)[r.lod]
+    for k in range(count):
+        a = 360 * k / count
+        n, t = polar(1, a, 0) - Vector((0, AXIS_Y, 0)), polar(1, a + 90, 0) - Vector((0, AXIS_Y, 0))
+        fang(g, c + n * 4.12, -n + Vector((0, 0, 0.45)), t * 0.35, 1.45, 0.26, lv=2)
+
+
+def ring_lenses(r, g):
+    c = Vector((0, AXIS_Y, 21.2))
+    shell(g, c, Z, [(3.16, 0.0, NIGHT), (3.34, -0.38, DEEP), (3.70, -0.34, VIOLET), (3.86, 0.0, LILAC), (3.70, 0.36, LILAC), (3.34, 0.40, VIOLET)], 44)
+    for k in range(9):
+        a = 40 * k
+        n = polar(1, a, 0) - Vector((0, AXIS_Y, 0))
+        Pen(g).lathe(c + n * 3.52 + Vector((0, 0, 0.30)), Z, [(0, -0.1), (0.27, -0.1), (0.24, 0.16), (0, 0.28)], GLOW, 12, lv=1)
+        crystal(g, c + n * 3.22, -n + Vector((0, 0, 0.2)), 0.17, 0.8, PEARL, GLOW, 6, 1)
+
+
+def ring_iris(r, g):
+    c = Vector((0, AXIS_Y, 19.0))
+    shell(g, c, Z, [(2.62, -0.16, VIOLET), (2.78, -0.30, LILAC), (3.06, 0.0, PEARL), (2.78, 0.30, ROSE), (2.62, 0.16, VIOLET)], 40)
+    for k in range(8 if r.lod < 2 else 4):
+        a = (45 if r.lod < 2 else 90) * k
+
+        def blade(u, v, a=a):
+            q = 2.72 - 1.35 * v
+            return polar(q, a + 62 * v ** 1.2 + (u - 0.5) * (40 - 26 * v), 19.0 + 0.45 * v + 0.10 * (2 * u - 1))
+        sheet(g, blade, 3, 4, 0.16, bands((0.55, LILAC), (0.8, PEARL), (1.0, GLOW)), VIOLET, out=(0, 0, 1))
 
 
 def kern(r, g):
     c = Vector((0, AXIS_Y, KERN_Z))
-    Pen(g).lathe(c, Z, [(0, -0.80), (0.9, -0.66), (1.35, -0.2), (1.30, 0.35), (0.9, 0.85), (0, 1.05)], "glow_orange", 28, lv=2)
-    Pen(g).lathe(c + Vector((0, 0, 0.8)), Z, [(0.45, 0.0), (0.25, 0.25), (0, 0.32)], "glow_gold", 18, lv=1)
-    for k in range(7):
-        a = 2 * math.pi * k / 7
-        d = Vector((math.cos(a), math.sin(a), 0.9)).normalized()
-        crystal(g, c + d * 0.9, d, 0.16, 0.85, "ember", 5, 1, "glow_gold", twist=a)
+    Pen(g).lathe(c, Z, [(0, -0.80), (0.9, -0.66), (1.32, -0.15), (1.26, 0.35), (0.86, 0.80)] + [(0, 1.02)], GLOW, 26)
+    Pen(g).lathe(c + Vector((0, 0, 0.62)), Z, [(0, 0.0), (0.70, 0.0), (0.58, 0.32), (0.30, 0.52), (0, 0.58)], HOT, 20, lv=1)
+    for k in range(5):
+        d = Vector((math.cos(2 * math.pi * k / 5), math.sin(2 * math.pi * k / 5), 0.75)).normalized()
+        crystal(g, c + d * 1.08, d, 0.16, 0.62, GLOW, HOT, 5, 1)
 
 
-def petal_frame(k):
-    p0 = math.radians(90 - 60 * k)
-    n = Vector((math.cos(p0), math.sin(p0), 0))
-    t = Vector((0, 0, 1)).cross(n)
-    return n, t, Vector((0, AXIS_Y, HINGE_Z)) + n * HINGE_R
+def claw_frame(k):
+    a = math.radians(90 - 60 * k)
+    n = Vector((math.cos(a), math.sin(a), 0))
+    return n, Vector((0, 0, 1)).cross(n), Vector((0, AXIS_Y, HINGE_Z)) + n * HINGE_R
 
 
-def petal(r, g, k):
-    """Jaw petal hinged on the lip, half closed at rest: armoured outside, teeth along its edge, glowing vein."""
-    p0 = 90 - 60 * k
+def claw(r, g, k):
+    """Claw blade floating in front of the lip, half closed at rest: keeled shell, orange vein, fangs along its edges."""
+    a0 = 90 - 60 * k
 
     def fn(u, v):
-        span = 23.0 - 9.0 * v
-        a = math.radians(p0 + (u - 0.5) * 2 * span)
-        rad = HINGE_R + 0.10 - 2.3 * v ** 1.1
-        cup = 0.55 * (1 - (2 * u - 1) ** 2) * math.sin(math.pi * min(1.0, v * 1.1))
-        z = HINGE_Z + 0.25 + 3.9 * v
-        return Vector((rad * math.cos(a), AXIS_Y + rad * math.sin(a), z)) + Vector((math.cos(a), math.sin(a), 0)) * cup
-    patch(g, numeric(fn), 12, 8, 0.36, "abyss")
-    n, t, h = petal_frame(k)
-    # armour scutes on the outside, bone rim with teeth along the tip edge
-    for i, (u0, u1) in enumerate(((0.12, 0.46), (0.54, 0.88))):
-        if r.lod > 1:
-            break
-
-        def sc(u, v, u0=u0, u1=u1):
-            uu = u0 + (u1 - u0) * u
-            vv = 0.08 + 0.62 * v
-            return fn(uu, vv) + Vector((math.cos(math.radians(p0 + (uu - 0.5) * 2 * (23.0 - 9.0 * vv))), math.sin(math.radians(p0 + (uu - 0.5) * 2 * (23.0 - 9.0 * vv))), 0)) * 0.22
-        patch(g, numeric(sc), 5, 5, 0.16, "abyss_light", lv=1)
-    rim(g, fn, 12, 0.22, "bone", sides=8, lv=2)
-    for j in range(5):
-        q = Vector(fn(0.1 + 0.2 * j, 0.98))
-        inward = Vector((0, AXIS_Y, q.z)) - Vector((q.x, q.y, q.z))
-        inward.z = 0
-        axis = inward.normalized() * 0.7 + Vector((0, 0, 0.7))
-        flat = axis_frame(q, axis).to_3x3().inverted() @ numeric(fn)(0.1 + 0.2 * j, 0.98)[1]       # an edge of the tooth, not a face, looks along the plate's normal
-        crystal(g, q, axis, 0.17, 0.80 if j % 2 == 0 else 0.6, "bone", 6, 1, twist=math.atan2(flat.y, flat.x) - math.pi / 6)
-    line(g, [Vector(fn(0.5, v)) + (Vector(fn(0.5, v)) - Vector((0, AXIS_Y, Vector(fn(0.5, v)).z))).normalized() * (0.20 if r.lod == 0 else 0.24) for v in (0.08, 0.35, 0.65, 0.92)],
-         0.14, "glow_orange", lv=1)
+        s = 2 * u - 1
+        half = 25.0 * (1 - v ** 1.7) ** 0.75 + 0.6
+        q = HINGE_R + 0.45 + 0.55 * math.sin(math.pi * min(1, v * 0.9)) - 3.1 * v ** 1.9 + 0.34 * max(0.0, 1 - abs(s) * 1.5)
+        return polar(q, a0 + s * half, HINGE_Z + 0.35 + 4.45 * v ** 0.92 - 0.35 * s * s * (1 - v))
+    sheet(g, fn, 6, 8, lambda u, v: 0.46 - 0.2 * v, lambda u, v: GLOW if abs(u - 0.5) < 0.035 and 0.16 < v < 0.93 else ramp(0.25 + 1.1 * v),
+          lambda u, v: DEEP if v < 0.75 else VIOLET, centre=(0, AXIS_Y, 27), mu=((0.5, 0.030),), w=(0.10, 0.07))
+    for e in (0, 1):
+        for v in (0.20, 0.38, 0.55, 0.70):
+            u = 0.10 + 0.80 * e
+            p, across = fn(u, v), (fn(u + 1e-3, v) - fn(u - 1e-3, v)).normalized()
+            n = across.cross(fn(u, v + 1e-3) - fn(u, v - 1e-3)).normalized()
+            n = n if n.dot(Vector((0, AXIS_Y, p.z)) - p) > 0 else -n                     # into the maw
+            fang(g, p + n * 0.05, n + across * 0.45 * (2 * e - 1), across * 0.2 * (2 * e - 1), 1.05 - 0.55 * v, 0.17, BONE, 0, 6)
 
 
-def petal_axis(k):
-    n, t, h = petal_frame(k)
-    return tuple(t.normalized())
-
-
-# ------------------------------------------------------------------ gills, fins, barbels, tendrils
+# ------------------------------------------------------------------ gills, wings, barbels, tendrils
 GILL_A = (-3.0, 25.0)
 
 
-def gill_geo(s, j):
+def gill_geo(s, j, shape=True):
+    """Gill shell: hinge = its front edge (u along it, upwards), v towards the rear edge."""
     zf = 11.4 - 1.65 * j
 
     def fn(u, v):
-        a = GILL_A[0] + (GILL_A[1] - GILL_A[0]) * u
-        z = zf - 2.5 * v
+        k = 1 - 0.30 * v * v if shape else 1.0
+        a = 11.0 + (GILL_A[1] - GILL_A[0]) * (u - 0.5) * k
         off = 0.30 + 0.45 * v + 0.06 * math.sin(math.pi * u)
-        if j == 3:                                      # the last plate rides over the skirt of the first joint
-            w = min(max((v - 0.36) / 0.30, 0.0), 1.0)
-            off += 0.34 * w * w * (3 - 2 * w)
-        return BODY.at(z, a if s > 0 else 180 - a, off)
+        if shape:
+            off += 0.45 * v * v
+        return BODY.at(zf - 2.35 * v - (0.55 * (1 - (2 * u - 1) ** 2) * v if shape else 0), a if s > 0 else 180 - a, off)
     return fn
 
 
 def gill(r, g, s, j):
-    fn = gill_geo(s, j)
-    patch(g, numeric(fn), 8, 8, 0.20, "petrol_dark")
-    if r.lod < 2:
-        rim(g, fn, 8, 0.12, "bone")
-        rim(g, fn, 8, 0.08, "glow_orange", v=0.62, lift=-0.11 * s, u0=0.1, u1=0.92)
-        rim(g, fn, 8, 0.14, "bone", v=0.0)
+    sheet(g, gill_geo(s, j), 8, 6, 0.26, grown(0.0, 1.0), lambda u, v: GLOW if v > 0.35 and r.lod < 2 else NIGHT, centre=(0, AXIS_Y, 9), w=(0.10, 0.14))
 
 
 def gill_axis(s, j):
-    fn = gill_geo(s, j)
+    fn = gill_geo(s, j, False)
     d = (Vector(fn(1.0, 0.0)) - Vector(fn(0.0, 0.0))).normalized()   # along the hinge, upwards
     return tuple(-d if s > 0 else d)                                # + opens the rear edge outwards on both sides
 
 
 def gill_pivot(s, j):
-    fn = gill_geo(s, j)
-    return Vector(fn(0.5, 0.0))
+    return Vector(gill_geo(s, j, False)(0.5, 0.0))
 
 
-FIN_SPLIT = 0.55
+WING = V.monotone([                                      # span x: height, leading edge, trailing edge, thickness
+    (10.5, 5.72, 15.4, 10.9, 1.30), (12.475, 4.57, 16.9, 6.0, 0.86), (14.4, 4.85, 14.4, 1.4, 0.60), (16.0, 6.1, 9.2, -2.6, 0.40), (17.1, 8.0, 0.6, -6.2, 0.18)])
 
 
-def fin_point(s, u, v, side=0):
-    """Pectoral fin surface: u span (0 root, 1 tip), v chord (0 leading, 1 trailing edge), side +-1 = upper / lower skin."""
-    le = Vector((8.9 + 6.5 * u, 6.0 - 2.6 * u, 17.4 - 6.2 * u ** 1.1))
-    te = Vector((8.9 + 6.5 * u, 6.0 - 2.6 * u, 8.6 - 0.8 * u - 1.0 * math.sin(math.pi * u)))
-    if u > 0.85:                                     # round the tip
-        w = (u - 0.85) / 0.15
-        mid = (le + te) / 2
-        le = le.lerp(mid, 0.55 * w * w)
-        te = te.lerp(mid, 0.55 * w * w)
-    p = le.lerp(te, v)
-    th = (0.42 - 0.30 * u) * (math.sin(math.pi * min(1.0, v * 1.05)) ** 0.6 if v > 0 else 0.0)
-    p.y += 0.35 * math.sin(math.pi * v) * (1 - u) + side * th / 2
-    return Vector((p.x * s, p.y, p.z))
-
-
-def fin(r, g, s, outer):
-    u0, u1 = (FIN_SPLIT, 1.0) if outer else (0.0, FIN_SPLIT + 0.01)
+def wing(r, g, s, outer):
+    """Scythe wing in two floating halves; the outer one bends about the gap between them."""
+    x0, x1 = (12.62, 17.1) if outer else (10.5, 12.33)
 
     def fn(u, v):
-        if outer:                                       # the root end lies inside the inner half, clear of its edges
-            v = 0.5 + (v - 0.5) * (1 - 0.03 * max(0.0, 1 - 8 * u))
-        return fin_point(s, u0 + (u1 - u0) * u, v)
-    patch(g, numeric(fn), 8 if outer else 9, 12, 0.34 if not outer else 0.24, "petrol_dark" if not outer else "membrane")
-    # bone rays fanning from the root, glowing trailing edge, pearl leading edge
-    for v in (0.12, 0.38, 0.64, 0.88):
-        line(g, [fin_point(s, u0 + (u1 - u0) * t, v, 1) + Vector((0, 0.06, 0)) for t in (0.0, 0.35, 0.7, 1.0)], 0.15 if not outer else 0.11, "bone", lv=1)
-    line(g, [fin_point(s, u0 + (u1 - u0) * t, 0.0) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 0.22 if not outer else 0.16, "pearl", lv=2, sides=8)
-    rim(g, fn, 8 if outer else 9, 0.095 if outer else 0.13, "glow_orange")
-    if outer:
-        line(g, [fin_point(s, 1.0 - 0.03, v) for v in (0.1, 0.5, 0.9)], 0.13, "glow_orange", lv=1)
-    else:
-        p = Pen(g)
-        root = Vector((s * 9.2, 6.1, 13.0))
-        p.lathe(root - Vector((s * 0.9, 0, 0)), (s, 0, 0), [(1.45, 0.0), (1.50, 0.40), (1.30, 0.85), (0.95, 1.15), (0, 1.15)], "aubergine", 24, lv=2)
-        p.band(root - Vector((s * 0.9, 0, 0)), (s, 0, 0), 1.40, 1.54, 0.50, 0.65, "bone", 24, lv=1)
+        x = x0 + (x1 - x0) * u
+        y, le, te, _ = WING(x)
+        bow = 0.25 * math.sin(math.pi * v) * (1 - (x - 10.5) / 8)
+        return Vector((x * s, y + bow, le + (te - le) * v + (0.5 * (2 * v - 1) * (1 - (2 * u - 1) ** 2) * -1 if outer else 0)))
+
+    def tone(u, v):
+        if any(abs(v - c) < 0.013 for c in (0.34, 0.58, 0.80)) and (u > 0.12 if outer else 0.12 < u < 0.95):
+            return GLOW
+        return ramp(0.95 - 0.95 * v)
+    sheet(g, fn, 9 if outer else 5, 9, lambda u, v: WING(x0 + (x1 - x0) * u)[3] * (0.55 + 0.45 * math.sin(math.pi * v ** 0.6)), tone, lambda u, v: ROSE if v < 0.34 else LILAC if v < 0.8 else VIOLET,
+          out=(0, 1, 0), mv=((0.34, 0.012), (0.58, 0.012), (0.80, 0.012)), w=(0.06 if outer else 0.14, 0.06))
+    if not outer:                                        # shoulder: a ball that floats in the socket of the trunk
+        c = mir(FIN_ROOT, s)
+        Pen(g).lathe(c, (s, -0.25, 0), [(0, -1.1), (0.9, -0.95), (1.42, -0.3), (1.42, 0.35), (1.0, 1.05), (0, 1.4)], VIOLET, 24)
 
 
-def fin_pivot(s, outer):
-    return fin_point(s, FIN_SPLIT, 0.0) if outer else Vector((s * 9.2, 6.1, 13.0))
+def socket(r, b, s):
+    c = mir(FIN_ROOT, s)
+    shell(b, c, (s, -0.25, 0), [(1.75, -1.6, NIGHT), (2.45, -1.6, DEEP), (2.55, -0.15, LILAC), (2.32, 0.25, PEARL), (1.98, 0.20, ROSE), (1.78, -0.25, GLOW)], 30)
 
 
-def fin_axis(s, outer):
-    if outer:
-        d = (fin_point(s, FIN_SPLIT, 1.0) - fin_point(s, FIN_SPLIT, 0.0)).normalized()     # leading -> trailing edge
-    else:
-        d = Vector((0, 0, -1))
-    return tuple(-d if s > 0 else d)                       # + lifts the outer edge on both sides
+def link(part, a, b, ra, rb, tone, n=11):
+    """One floating link of a chain: a drop of shell with a glowing seam at its end."""
+    a, b = Vector(a), Vector(b)
+    L = b - a
+    u = X if abs(L.normalized().dot(Vector(Y))) > 0.8 else Y
+    pts = [(*(a + L * t), q) for t, q in ((0.03, ra * 0.62), (0.16, ra), (0.45, (ra + rb) * 0.52), (0.72, rb * 0.98), (0.84, rb * 0.80), (0.94, rb * 0.5))]
+    tube(part, pts, lambda t: tone if t < 0.68 else GLOW if t < 0.80 else NIGHT, n, 2, up=u)
 
 
-BARBEL = [Vector((6.6, 6.2, 25.0)), Vector((8.6, 5.0, 23.9)), Vector((10.6, 3.9, 22.0)), Vector((12.0, 3.2, 19.4))]
-TENDRIL = [Vector((2.6, 1.2, 20.5)), Vector((3.0, -0.4, 19.6)), Vector((3.3, -1.9, 18.2)), Vector((3.4, -2.9, 16.6)), Vector((3.2, -3.4, 14.9))]
+def streamer(part, pts, n=8, lv=2, steps=3):
+    """Long feeler that thins out and ends in a glowing bud."""
+    m = len(pts) - 1
+    tube(part, pts, lambda t: GLOW if t > 0.9 else ramp(0.25 + 0.7 * t), n, steps, lv=lv)
+    if part.tool.lod < 2:
+        x, y, z, q = pts[m]
+        d = (Vector(pts[m][:3]) - Vector(pts[m - 1][:3])).normalized()
+        Pen(part).lathe(Vector((x, y, z)) - d * 0.15, d, [(0, -0.1), (q * 2.6, 0.18), (q * 2.2, 0.42), (0, 0.72)], GLOW, 10, lv=1)
 
 
 def barbel(r, g, s, i):
     pts = [mir(p, s) for p in BARBEL]
-    a = pts[i]
-    b = pts[i + 1] if i + 1 < len(pts) else pts[i] + (pts[i] - pts[i - 1]).normalized() * 2.2 + Vector((s * 0.4, -0.3, -0.6))
-    ra, rb = (0.48, 0.38, 0.29)[i], (0.38, 0.29, 0.14)[i]
-    chain_segment(g, a, b, ra, rb, "abyss_light" if i < 2 else "membrane", glow="glow_orange")
-    if i == 2:
-        ball(g, b, 0.30, "glow_orange", 16, lv=2)
-        crystal(g, b, b - a, 0.14, 0.55, "glow_gold", 5, 0)
+    if i < 2:
+        link(g, pts[i], pts[i + 1], (0.62, 0.50)[i], (0.50, 0.40)[i], (LILAC, PEARL)[i])
+        return
+    p = pts[2]
+    streamer(g, [(p.x, p.y, p.z, 0.36), (p.x + s * 1.7, p.y - 0.6, p.z - 1.4, 0.36), (p.x + s * 3.3, p.y - 0.9, p.z - 2.8, 0.22), (p.x + s * 4.3, p.y - 0.8, p.z - 4.3, 0.10)])
 
 
 def tendril(r, g, s, i):
     pts = [mir(p, s) for p in TENDRIL]
-    a, b = pts[i], pts[i + 1]
-    ra, rb = (0.44, 0.36, 0.28, 0.21)[i], (0.36, 0.28, 0.21, 0.10)[i]
-    chain_segment(g, a, b, ra, rb, "membrane" if i % 2 == 0 else "aubergine", glow="glow_orange")
-    if i == 3:
-        ball(g, b, 0.26, "glow_orange", 16, lv=2)
-    for e in (-1, 1):                       # suckers on the inner side
-        q = a.lerp(b, 0.5) + Vector((-s * (ra + rb) / 2 * 0.9, 0, e * 0.12))
-        Pen(g).lathe(q, (-s, 0, 0), [(0.11, -(ra + rb) * 0.3), (0.12, 0.05), (0.07, 0.08), (0, 0.08)], "pearl", 10, lv=0)
+    if i < 3:
+        link(g, pts[i], pts[i + 1], (0.50, 0.44, 0.38)[i], (0.44, 0.38, 0.32)[i], (LILAC, PEARL, LILAC)[i], 10)
+        return
+    p = pts[3]
+    streamer(g, [(p.x, p.y, p.z, 0.30), (p.x + s * 0.3, p.y - 0.34, p.z - 1.5, 0.27), (p.x + s * 0.6, p.y - 0.60, p.z - 3.6, 0.18), (p.x + s * 0.8, p.y - 0.62, p.z - 5.6, 0.08)])
 
 
-# ------------------------------------------------------------------ segments, dorsal fins, fluke
-def body_segment(r, g, k):
-    zf = JOINTS[k]
-    zr = JOINTS[k + 1] if k + 1 < len(JOINTS) else TAIL_END
-    last = k + 1 == len(JOINTS)
-    nz = max(3, int((zf - zr) * (1.2, 0.6, 0.3)[r.lod]))
-    body_tube(g, stations(zr, zf, nz, shoulder=True), "aubergine_dark", cap_rear=last)
-    BODY.core(g, zf - SHOULDER - 0.4, zf + (1.6 if k < 4 else 0.9), COLLAR, "membrane", 4, 44)       # collar inside the part before (shorter in the thin tail)
-    for z in (zf - 0.55, zf - 1.05):                                             # ribs on the collar
-        BODY.core(g, z - 0.12, z + 0.12, COLLAR + 0.07, "aubergine", 1, 44) if r.lod < 2 else None
-    S = BODY.skin
-    a0 = zr + (0.25 if last else 0.9)
-    a1 = zf - SHOULDER - 0.2
-    S(g, a0, a1, 32, 148, "abyss", 0.40, 0.10, corner=0.9, bevel=0.10, mirror=False, res=0.9)
-    S(g, a0 + (0.14 if last else -0.30), a1 - 0.14, 86, 94, "bone", 0.60, 0.10, corner=0.3, bevel=0.06, mirror=False, res=0.9)
-    n = max(1, int(round((a1 - a0) / 3.4)))
-    w = (a1 - a0 + 0.4) / n
-    for i in range(n):
-        z0, z1 = a0 + i * w, a0 + (i + 1) * w - 0.4
-        S(g, z0, z1, 4, 28, "petrol_dark", 0.36, 0.10, corner=0.9, bevel=0.08, slant=(0.9, 0.9 if i < n - 1 else 0.45 if r.lod < 2 else 0.15), res=0.9)      # the front one ends on its own shoulder
-    S(g, a0, a1, -32, -3, "pearl_shade", 0.34, 0.10, corner=0.8, bevel=0.08, res=1.0)
-    S(g, a0, a1, -148, -32, "pearl", 0.34, 0.10, corner=1.0, bevel=0.08, mirror=False, res=1.1)
-    S(g, a0 + 0.2, a1 - 0.2, 29.2, 30.8, "glow_orange", 0.42, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
-    S(g, -30.5 if last else a0 + 0.2, a1 - 0.2, -1.8, -0.6, "glow_orange", 0.37, 0.10, corner=0.2, bevel=0.0, res=0.9, lv=1)
-    # chevron stripes on the back
-    L = a1 - a0
-    for i in range(max(1, int(L / 2.6))):
-        z = a1 - 1.2 - i * 2.6
-        if z - 0.4 < a0 + 0.4:
-            break
-        S(g, z - 0.35, z, 44, 80, "glow_orange", 0.44 if r.lod == 0 else 0.50, 0.10, corner=0.15, bevel=0.0, slant=(1.1, 1.1), res=0.9, lv=1)
-    # photophores
-    for i in range(int(L / 1.8) if r.lod == 0 else int(L / 3.6) if r.lod == 1 else 0):
-        z = a1 - 0.8 - i * (1.8 if r.lod == 0 else 3.6)
-        for s in (-1, 1):
-            f = Pen(g, BODY.frame(z, -16 if s > 0 else 196, 0.34))
-            f.lathe((0, 0, 0), Z, [(0.26, -0.12), (0.26, 0.06), (0.18, 0.12), (0, 0.14)], "glow_orange", 12, lv=1)
-            f.ring((0, 0, 0), Z, 0.25, 0.36, -0.04, 0.08, "bone", 14, lv=0)
-    # skirt: flared rim over the joint behind this segment
-    if not last:
-        def fn(u, v):
-            a = -130 + 260 * u
-            z = zr + 0.75 - 1.5 * v
-            off = SKIRT + 0.18 * v ** 1.5
-            return BODY.at(z, a + 90, off)
-        patch(g, numeric(fn), 36 if r.lod < 2 else 48, 3, 0.18, "abyss")
-        rim(g, fn, 36, 0.13, "glow_orange")
-        rim(g, fn, 36, 0.12, "bone", v=0.0)
-    # dorsal spikes where no dorsal fin stands
-    if k >= 3:
-        mid = (zf + zr) / 2                 # the front spikes of 3 and 4 stand on the shoulder and the end of the bone ridge
-        for z, foot in (({3: -20.60, 4: -25.90}.get(k, mid + 1.3), 0.7 if k < 5 else 0.0), (mid - 1.2, 0.0)):
-            horn(g, BODY.at(z, 90, 0.58), (0, 1, -0.5), 0.36, 1.25 - 0.12 * (k - 3), "bone", 10, lv=1, foot=foot)
+# ------------------------------------------------------------------ trunk
+def ends(k):
+    return JOINTS[k], JOINTS[k + 1] if k + 1 < len(JOINTS) else TAIL_END
 
 
-def segment_mid(k):
-    zf = JOINTS[k]
-    zr = JOINTS[k + 1] if k + 1 < len(JOINTS) else TAIL_END
-    return (zf + zr) / 2
+def back_fn(k):
+    """Shell over the back of segment k: arguments of plate_fn."""
+    zf, zr = ends(k)
+    f, q = girth(zf), girth(zr)
+    return dict(z0=zf - 1.5 * f, z1=zr + 0.4 if k == 5 else zr - 1.0 * q, a0=51, a1=129, lift=(-1.5 * f, 0.0, 1.30 * q), taper=0.30, tongue=2.5 * f, keel=0.75 * f, crown=0.25 * f, peak=0.9 * q)
 
 
-DORSAL = ((0, 3.7), (1, 3.9), (2, 3.4))
+def back_top(k, z):
+    """Height of that shell above the axis plane at z."""
+    fn = plate_fn(**back_fn(k))
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if fn(0.5, m).z > z else (lo, m)
+    return fn(0.5, lo).y
 
 
-def dorsal_fin(r, g, k, height):
-    zm = segment_mid(k) + 0.3
-    y0 = top(zm) + 0.40
-    half = (JOINTS[k] - (JOINTS[k + 1])) * 0.33
-    poly = []
-    for i in range(13):
-        t = i / 12
-        z = zm + half - 2 * half * t
-        hgt = height * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.7 * (1 - 0.25 * t)
-        y = y0 + hgt
-        poly.append((z - 0.9 * hgt / height, y))
-    poly[12] = tuple(b + (b - a) * 0.45 for a, b in zip(poly[10], poly[11]))      # the rear edge runs on down into the foot
-    del poly[11]
-    poly = [(zm + half - 0.05, y0 - 1.15)] + poly + [(poly[-1][0] - 0.05, y0 - 1.15)]
-    side = Pen(g, bone_frame((0, 0, 0), Z, Y, X))
-    side.plate(poly, -0.16, 0.16, "membrane", 0.05, 1, lv=2)
-    # bone rays and the glowing edge
-    for t in (0.18, 0.40, 0.62, 0.82):
-        z = zm + half - 2 * half * t
-        hgt = height * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.7 * (1 - 0.25 * t)
-        line(g, [(0, y0 - 0.5, z), (0, y0 + hgt * 0.5, z - 0.45 * hgt / height), (0, y0 + hgt * 0.96, z - 0.86 * hgt / height)], 0.15, "bone", lv=1)
-    edge = [(0, y, z) for z, y in poly[1:-1]]
-    line(g, edge, 0.11 if r.lod == 0 else 0.135, "glow_orange", lv=1, steps=2)
-    # the foot follows the slope of the back, its top stands clear above the bone ridge
-    slope = (top(zm + half) - top(zm - half)) / (2 * half)
-    foot = Pen(g, bone_frame((0, y0 + 0.08 - 0.11 * slope, zm - 0.11), (0, slope, 1), (0, 1, -slope), X))
-    foot.box((0, -0.20, 0), (2 * half + 0.18, 0.80, 0.55), "abyss_light", bevel=0.10, lv=2)
+UPPER, LOWER = (4, 49), (-49, -3)                        # angles of the flank shells
 
 
-def dorsal_pivot(k):
-    zm = segment_mid(k) + 0.3
-    return Vector((0, top(zm) + 0.40, zm))
+def trunk(r, g, k):
+    """One segment: dark drum with a lens at its rear end and six shells round it. It hangs free behind the part before."""
+    zf, zr = ends(k)
+    f, q, lod = girth(zf), girth(zr), r.lod
+    L = zf - zr
+    end = zr + (1.5 if k == 5 else 0.0)
+    rows = [(zf - 0.55 * f, 0, 0, NIGHT), (zf - 0.75 * f, -1.3 * f, 0.5, NIGHT), (zf - 1.0 * f, -1.3 * f, 0.84, NIGHT), (zf - 1.30 * f, -1.25 * f, 0.97, GLOW),
+            (zf - 1.62 * f, -1.15 * f, 1.0, NIGHT), (zf - L * 0.55, -1.1 * (f + q) / 2, 1.0, NIGHT), (end + 0.95 * q, -1.15 * q, 1.0, GLOW), (end + 0.80 * q, -1.17 * q, 0.93, NIGHT), (end + 0.70 * q, -1.2 * q, 0.85, NIGHT),
+            (end + 0.50 * q, -1.2 * q, 0.62, GLOW), (end + 0.34 * q, -1.2 * q, 0.3, HOT), (end + 0.30 * q, 0, 0, HOT)]
+    if lod == 2:
+        rows = [rows[i] for i in (0, 2, 4, 6, 9, 11)]
+        rows[1] = (*rows[1][:2], 0.72 if k == 5 else 0.84, NIGHT)
+    spun(g, rows, 34, (1.0, 0.65, 0.42))
+    s = (f + q) / 2
+    tail = -1.0 if k == 5 else 0.0
+    thick = 0.20 + 0.24 * s
+    args = back_fn(k)
+    size = (11, 9) if k < 4 else (9, 7)
+    plate(g, args.pop("z0"), args.pop("z1"), args.pop("a0"), args.pop("a1"), args.pop("lift"), BACK_TONE, *size, thick=thick, mirror=False, **args)
+    size = (7, 8) if k < 4 else (6, 6)
+    z0 = zf - 1.5 * f
+    plate(g, z0, zr - 0.8 * q - tail, *UPPER, (-1.5 * f, -0.10, 1.20 * q), FLANK_TONE, *size, taper=0.24, tongue=1.9 * f, crown=0.25 * f, keel=0.40 * f, thick=thick)
+    plate(g, z0, zr - 0.8 * q - tail, *LOWER, (-1.5 * f, -0.15, 1.05 * q), FLANK_TONE, *size, taper=0.24, tongue=1.7 * f, crown=0.25 * f, keel=0.35 * f, thick=thick)
+    plate(g, z0, zr - 0.9 * q - tail, -129, -51, (-1.5 * f, -0.35, 0.65 * q), BELLY_TONE, *size, taper=0.20, tongue=1.1 * f, crown=0.2 * f, thick=thick, mirror=False)
+    # an eye spot on every flank shell
+    fn = plate_fn(z0, zr - 0.8 * q, *UPPER, (-1.5 * f, -0.10, 1.20 * q), 0.24, 1.9 * f, 0.40 * f, 0.25 * f)
+    if k < 5:
+        p, e = fn(0.5, 0.52), 1e-3
+        n = (fn(0.5 + e, 0.52) - fn(0.5 - e, 0.52)).cross(fn(0.5, 0.52 + e) - fn(0.5, 0.52 - e)).normalized()
+        n = n if n.x > 0 else -n
+        for side in (1, -1):
+            lens(g, mir(p + n * thick * 0.35, side), mir(n, side), 0.62 * s, 18)
+    if k:
+        for side in (1, -1):
+            oar(r, g, k, side)
+    if k in (1, 2, 3):                                      # feelers under the belly
+        for side in (1, -1):
+            p, away = rad(zr + 1.6, (-52, -66, -80)[k - 1], 0.0), (1.9, 1.2, 0.7)[k - 1]
+            pts = [(p.x, p.y + 1.1, p.z + 0.7, 0.42 * s), (p.x + 0.3 * away, p.y - 0.9, p.z - 1.4, 0.42 * s), (p.x + 0.8 * away, p.y - 2.2, p.z - 5.0, 0.30 * s), (p.x + away, p.y - 2.5, p.z - 8.6, 0.18 * s), (p.x + away, p.y - 2.1, p.z - 11.5, 0.07)]
+            streamer(g, [(a * side, b, c, d) for a, b, c, d in pts], lv=1)
+    if k >= 3:                                           # thorns stand on the rear half of their own shell and lean back over it
+        sickle(g, k, zf - L * (0.98, 0.98, 0.82)[k - 3], (4.0, 3.1, 1.9)[k - 3], (3.5, 2.7, 1.7)[k - 3], sunk=0.35, lean=1.05)
+
+
+OAR = {1: (4.1, 3.3), 2: (4.0, 3.0), 3: (3.4, 2.5), 4: (2.8, 2.0), 5: (1.9, 1.4)}
+
+
+def oar(r, g, k, s):
+    """Swept blade on the flank."""
+    zf, zr = ends(k)
+    span, chord = OAR[k]
+    zc = zf - (zf - zr) * 0.62
+    x0 = BODY.raw(zc, 1).x - 1.45 * girth(zc)
+    x1 = x0 + 1.45 * girth(zc) + span
+
+    def fn(u, v):
+        c = chord * (1 - u ** 2.2) ** 0.7 + 0.10
+        z = zc + chord * 0.5 - (x1 - x0) * 0.72 * u ** 1.7 - c * v
+        return Vector(((x0 + (x1 - x0) * u) * s, AXIS_Y + 0.25 + 0.9 * u * u + 0.10 * math.sin(math.pi * v), z))
+
+    def tone(u, v):
+        return GLOW if abs(v - 0.5) < 0.05 and 0.35 < u < 0.9 else NIGHT if u < 0.2 else ramp(1.35 * u - 0.2)
+    sheet(g, fn, 8, 4, lambda u, v: (0.62 - 0.42 * u) * (0.5 + 0.5 * girth(zc)), tone, lambda u, v: NIGHT if u < 0.3 else LILAC, out=(0, 1, 0), mv=((0.5, 0.045),), w=(0.06, 0.16))
+
+
+def sickle(g, k, z, height, chord, sunk=0.0, lift=0.0, lean=0.95, lv=2, vein=False):
+    """Sickle fin on the back of segment k with its base centred at z."""
+    y0 = [back_top(k, z + chord * (0.5 - t / 4)) + lift for t in range(5)]
+    base = V.monotone([(t / 4, y) for t, y in enumerate(y0)])
+
+    def fn(u, v):
+        c = chord * (1 - v ** 1.5) ** 0.8 + 0.12
+        zz = z + chord * 0.5 - height * lean * v ** 1.45 - c * u
+        y = base(u)[0] * (1 - v) + (y0[2] + height) * v - sunk * (1 - v) ** 2
+        return Vector((0, y, zz))
+
+    def tone(u, v):
+        if vein and abs(u - 0.30) < 0.04 and 0.12 < v < 0.9:
+            return GLOW
+        return ramp(1.05 * v) if v < 0.94 else GLOW
+    sheet(g, fn, 6 if vein else 4, 9 if vein else 5, lambda u, v: (0.62 if vein else 0.34) * (1 - 0.7 * v), tone, tone, out=X, mu=((0.30, 0.035),) if vein else (), w=(0.12, 0.05), lv=lv)
+
+
+def back_fin(r, g, k):
+    height, chord = ((3.1, 6.6), (4.2, 6.2), (4.7, 5.4))[k]
+    sickle(g, k, DORSAL[k][1][2], height, chord, lift=0.42, lean=1.15, vein=True)
 
 
 def fluke(r, g):
-    """Horizontal tail fluke: two swept lobes, bone rays, glowing trailing edge."""
-    def edge_z(x):
-        ax = abs(x)
-        lead = FLUKE_Z + 0.6 - 3.0 * (ax / 11.6) ** 1.3
-        trail = -35.4 - 1.6 * (ax / 11.6) ** 2 + 1.8 * math.exp(-((ax - 0.0) / 1.8) ** 2)
-        return lead, trail
+    """Crescent tail: two scythes, small keels above and below, streamers from the hub."""
+    c = Vector((0, AXIS_Y, FLUKE_Z))
+    Pen(g).lathe(c + Vector((0, 0, -0.35)), (0, 0, -1), [(0, -0.75), (0.75, -0.55), (1.12, 0.1), (1.10, 1.0), (0.85, 2.4), (0.45, 3.7), (0, 4.2)], VIOLET, 22)
+    edge = V.monotone([(0.5, -31.9, -35.3), (3.5, -32.4, -35.5), (7.0, -33.6, -36.0), (10.5, -35.5, -36.9), (12.7, -37.6, -37.75)])
+    for s in (-1, 1):
+        def fn(u, v, s=s):
+            x = 0.5 + 12.2 * u
+            le, te = edge(x)
+            return Vector((x * s, AXIS_Y + 1.5 * (x / 12.7) ** 1.8 + 0.15 * math.sin(math.pi * v), le + (te - le) * v))
 
-    def fn(u, v):
-        x = -11.6 + 23.2 * u
-        lead, trail = edge_z(x)
-        if abs(x) > 10.4:
-            w = (abs(x) - 10.4) / 1.2
-            m = (lead + trail) / 2
-            lead, trail = lead + (m - lead) * 0.6 * w * w, trail + (m - trail) * 0.6 * w * w
-        z = lead + (trail - lead) * v
-        y = AXIS_Y + 0.25 * math.sin(math.pi * v) + 0.9 * (abs(x) / 11.6) ** 1.6
-        return Vector((x, y, z))
-    patch(g, numeric(fn), 28, 8, 0.45, "abyss")
-    line(g, [fn(u / 24, 1.0) for u in range(25)], 0.18, "glow_orange", lv=1, steps=1)
-    line(g, [fn(u / 24, 0.0) for u in range(25)], 0.20, "pearl", lv=2, steps=1)
-    for u in (0.08, 0.22, 0.36, 0.64, 0.78, 0.92):
-        line(g, [Vector(fn(0.5 + (u - 0.5) * t, t * 0.85)) + Vector((0, 0.2, 0)) for t in (0.05, 0.5, 1.0)], 0.13, "bone", lv=1)
-    Pen(g).lathe(Vector((0, AXIS_Y, FLUKE_Z + 0.9)), (0, 0, -1), [(1.84, 0.62), (1.8, 1.0), (1.2, 2.2), (0.5, 3.0), (0, 3.2)], "aubergine", 24, lv=2)
+        def tone(u, v):
+            return GLOW if abs(v - 0.62) < 0.03 and 0.10 < u < 0.9 else ramp(0.2 + 0.8 * u + 0.1 * (0.5 - v))
+        sheet(g, fn, 11, 6, lambda u, v: (0.95 - 0.7 * u) * (0.5 + 0.5 * math.sin(math.pi * v ** 0.65)), tone, lambda u, v: LILAC, out=(0, 1, 0), mv=((0.62, 0.026),), w=(0.05, 0.10))
+        streamer(g, [(0.5 * s, 9.0, -34.0, 0.22), (1.1 * s, 8.7, -35.4, 0.20), (1.5 * s, 8.3, -36.8, 0.13), (1.7 * s, 8.4, -37.6, 0.06)], lv=1)
+    for e, h in ((1, 3.6), (-1, 3.0)):
+        def keel(u, v, e=e, h=h):
+            ch = 2.6 * (1 - v ** 1.5) ** 0.8 + 0.06
+            return Vector((0, AXIS_Y + e * (0.6 + h * v), -33.2 - 3.0 * v ** 1.4 - ch * u))
+        sheet(g, keel, 4, 6, lambda u, v: 0.5 - 0.35 * v, bands((0.3, VIOLET), (0.6, LILAC), (0.93, PEARL), (1, GLOW)), bands((0.3, VIOLET), (0.6, LILAC), (0.93, PEARL), (1, GLOW)), out=X, w=(0.14, 0.06))
 
 
 # ------------------------------------------------------------------ stage parts
-def maw_crown(r, g):
-    """Stage 1 (maw r 20): twelve bone spikes with ember crystals round the lip, behind the petal hinges."""
-    for k in range(12):
-        a = 2 * math.pi * (k + 0.5) / 12
-        n = Vector((math.cos(a), math.sin(a), 0))
-        base = BODY.at(24.6, math.degrees(a), 0.30)
-        horn(g, base, n * 0.55 + Vector((0, 0, 1)), 0.42, 2.4, "bone", 10, lv=2, bend=n, foot=0.6)
-        crystal(g, base + n * 0.35 + Vector((0, 0, 0.8)), n * 0.4 + Vector((0, 0, 1)), 0.16, 0.9, "glow_orange", 5, 1, "glow_gold")
+def tusks(r, g):
+    """Stage 1 (maw r 20): six great tusks round the lip, between the claws, and crystals behind the claws."""
+    for k in range(6):
+        a = 60 * k
+        pts = [(*polar(6.5, a, 24.9), 0.55), (*polar(8.0, a, 25.2), 0.80), (*polar(9.2, a, 27.0), 0.62), (*polar(9.3, a, 29.2), 0.34), (*polar(8.5, a, 30.8), 0.05)]
+        n = polar(1, a + 90, 0) - Vector((0, AXIS_Y, 0))
+        tube(g, pts, lambda t: GLOW if t > 0.88 else ramp(0.1 + t), 11, 4, up=n)
+        if r.lod < 2:
+            for e in (-1, 1):
+                p = polar(7.0, a + 30 + e * 9, 25.0)
+                q = polar(1, a + 30 + e * 9, 0) - Vector((0, AXIS_Y, 0))
+                crystal(g, p, q + Vector((0, 0, 0.35)), 0.24, 1.25, GLOW, HOT, 6, 1)
 
 
-HALO_Z = 25.22           # the ring stands this far forward: behind it the barbels sway (8 degrees) without touching
+MANE = (90, 54, 126, 11, 169, -52, -128)
 
 
-def halo_frame(r, g):
-    """Stage 2 (maw r 24): four bone struts holding the halo ring round the lip."""
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        n = Vector((math.cos(a), math.sin(a), 0))
-        root = BODY.at(21.5, math.degrees(a), 0.30)
-        tip = Vector((0, AXIS_Y, HALO_Z)) + n * 9.15
-        line(g, [root, root.lerp(tip, 0.5) + n * 0.9, tip - n * 0.15], 0.38, "bone", lv=2, sides=8)
-        Pen(g).lathe(tip - n * 0.30, n, [(0, 0.0), (0.55, 0.0), (0.50, 0.30), (0.30, 0.45)], "abyss", 16, lv=1)
-        crystal(g, root.lerp(tip, 0.5) + n * 1.2, n, 0.2, 0.8, "glow_orange", 5, 1, "glow_gold")
+def mane(r, g):
+    """Stage 2 (maw r 24): a mane of blades that spreads the maw."""
+    for a in MANE:
+        def fn(u, v, a=a):
+            w = 8.5 * (1 - v ** 1.8) ** 0.8 + 0.3
+            p = rad(21.4, a, -0.5)
+            q = math.hypot(p.x, p.y - AXIS_Y)
+            s = 2 * u - 1
+            return polar(q + (12.0 - q) * v ** 0.9 + 0.3 * (1 - s * s) * v, a + s * w, 21.6 - 1.1 * v + 3.4 * v ** 2.6 + 0.35 * (1 - s * s))
+        sheet(g, fn, 6, 7, lambda u, v: 0.46 - 0.25 * v, lambda u, v: GLOW if abs(u - 0.5) < 0.05 and 0.25 < v < 0.9 else ramp(0.05 + v), VIOLET,
+              out=(0, 0, 1), mu=((0.5, 0.045),), w=(0.12, 0.06))
 
 
 def halo(r, g):
-    c = Vector((0, AXIS_Y, HALO_Z))
-    shell(g, c, Z, [(9.15, -0.45, "abyss"), (9.6, -0.42, "abyss"), (9.75, 0.0, "pearl_shade"), (9.6, 0.42, "pearl"), (9.15, 0.45, "bone"),
-                    (8.95, 0.0, "aubergine_dark")], 72)
-    for j in range(16):
-        a = 2 * math.pi * j / 16
-        d = Vector((math.cos(a), math.sin(a), 0))
-        crystal(g, c + d * 9.65, d + Vector((0, 0, 0.6)), 0.22, 1.0, "glow_orange" if j % 2 else "ember", 6, 1, "glow_gold", twist=a)
+    """Ring of eight crescents on a thread of light; it touches nothing."""
+    c = Vector((0, AXIS_Y, 25.9))
+    shell(g, c, Z, [(10.86, 0.0, GLOW), (11.0, -0.14, GLOW), (11.14, 0.0, GLOW), (11.0, 0.14, GLOW)], 72)
+    for k in range(8):
+        def fn(u, v, k=k):
+            t = 2 * u - 1
+            w = 1.35 * (1 - abs(t) ** 2.4) + 0.50
+            return polar(11.0 + w * (v - 0.5) + 0.12 * (1 - t * t), 45 * k + 18.5 * t, 25.9)
+        sheet(g, fn, 6, 3, 0.75, lambda u, v: ramp(0.1 + 0.85 * u), VIOLET, out=(0, 0, 1), w=(0.05, 0.25))
+        n = polar(1, 45 * k + 22.5, 0) - Vector((0, AXIS_Y, 0))
+        crystal(g, c + n * 10.95, n + Vector((0, 0, 0.30)), 0.34, 1.75, GLOW, HOT, 6, 1)
 
 
-def jets(r, g, k):
-    """Stage 3 (15 / 10 m/s): two jet organs on the flanks of a body segment."""
-    zm = segment_mid(k) - 1.4
+def thrusters(r, g):
+    """Stage 3 (15 / 10 m/s): two ring thrusters on bone arms beside the third segment."""
     for s in (-1, 1):
-        c = Vector((s * 7.6, 6.6, zm))
-        blob(g, c, Z, [(0, -2.6), (0.6, -2.5), (1.05, -2.0), (1.25, -1.0), (1.25, 0.6), (1.0, 1.6), (0.55, 2.1), (0, 2.2)], "pearl", 28)
-        for z in (-1.4, -0.2, 1.0):
-            blob(g, c + Vector((0, 0, z)), Z, [(0.98, -0.14), (1.32, -0.06), (1.32, 0.06), (0.98, 0.14)], "abyss", 28, lv=1)
-        Pen(g).ring(c + Vector((0, 0, -2.45)), Z, 0.70, 1.00, -0.15, 0.20, "bone", 28, lv=1)
-        Pen(g).lathe(c + Vector((0, 0, -2.3)), Z, [(0, -0.4), (0.72, -0.4), (0.72, -0.1), (0, -0.1)], "glow_orange", 24, lv=2)
-        root = BODY.at(zm, 0 if s > 0 else 180, 0.2)
-        for dz in (-1.2, 1.0):
-            line(g, [Vector((root.x, root.y + 0.6, zm + dz)), Vector((c.x - s * 0.3, c.y + 0.45, zm + dz))], 0.30, "bone", lv=2)          # the upper pair carries the organ on every level
-            line(g, [Vector((root.x, root.y - 1.2, zm + dz)), Vector((c.x - s * 0.35, c.y - 0.4, zm + dz))], 0.28, "bone", lv=1)
+        c, v = mir(JET, s), mir(VORTEX, s)
+        shell(g, v, Z, [(1.10, -0.55, GLOW), (1.18, 0.55, NIGHT), (1.45, 0.75, LILAC), (1.72, 0.20, PEARL), (1.62, -0.65, PEARL), (1.30, -0.90, ROSE)], 30)
+        Pen(g).lathe(c, (s * 0.10, -0.06, 1), [(0, -1.1), (0.55, -0.9), (0.86, 0.1), (0.90, 1.0), (0.62, 1.9), (0.28, 2.5), (0, 2.8)], VIOLET, 20)
+        for a in (60, 180, 300):
+            n = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
+            tube(g, [(*(c + n * 0.6 + Vector((0, 0, 0.9))), 0.26), (*(c + n * 1.35 + Vector((0, 0, -0.5))), 0.30), (*(v + n * 1.42 + Vector((0, 0, 0.1))), 0.24)], PEARL, 8, 3, up=n)
+        root = rad(-21.7, -20 if s > 0 else 200, -0.9)
+        tube(g, [(*root, 0.42), (*(root.lerp(c, 0.5) + Vector((s * 0.2, 0.75, 0.2))), 0.40), (*(c + Vector((-s * 0.3, 0.3, 1.4))), 0.34)], BONE, 9, 4, up=Z)
 
 
-def impeller(r, g, s, k):
-    c = Vector((s * 7.6, 6.6, segment_mid(k) - 1.4 - 2.62))
-    p = Pen(g)
-    p.lathe(c, Z, [(0, -0.12), (0.20, -0.12), (0.24, 0.05), (0, 0.12)], "bone", 16, lv=1)
-    for j in range(5):
-        a = 2 * math.pi * j / 5
-        d = Vector((math.cos(a), math.sin(a), 0))
-        line(g, [c + d * 0.15, c + d * 0.40 + Vector((0, 0, -0.08)) + d.cross(Vector((0, 0, s))) * 0.15, c + d * 0.62 + d.cross(Vector((0, 0, s))) * 0.30],
-             0.07, "glow_gold", lv=1, steps=2)
+def vortex(r, g, s):
+    c = mir(VORTEX, s)
+    Pen(g).lathe(c, Z, [(0, -0.30), (0.26, -0.18), (0.28, 0.10), (0, 0.28)], HOT, 12, lv=2)
+    for j in range(5 if r.lod < 2 else 3):
+        a0 = (72 if r.lod < 2 else 120) * j
+
+        def fn(u, v):
+            a = math.radians(a0 + s * 50 * v)
+            q = 0.18 + 0.80 * v
+            return c + Vector((math.cos(a), math.sin(a), 0)) * q + Vector((-math.sin(a), math.cos(a), 0)) * (u - 0.5) * 0.42 * s + Vector((0, 0, (u - 0.5) * 0.45))
+        sheet(g, fn, 2, 3, 0.09, GLOW, GLOW, out=(0, 0, 1))
 
 
 # ------------------------------------------------------------------ assembly
 def build(r):
     b = r.part("Rumpf", pivot=(0, AXIS_Y, 0))
-    body_tube(b, stations(JOINTS[0], 7.94, (4, 2, 1)[r.lod]) + [(8.05, -0.08)], "aubergine_dark")
-    maw_cup(r, b), head_armour(r, b), eyes(r, b), saddle(r, b)
-    # skirt over the first joint
-    zr = JOINTS[0]
-
-    def skirt(u, v):
-        return BODY.at(zr + 0.75 - 1.5 * v, -130 + 260 * u + 90, SKIRT + 0.18 * v ** 1.5)
-    patch(b, numeric(skirt), 36 if r.lod < 2 else 48, 3, 0.18, "abyss")
-    rim(b, skirt, 36, 0.13, "glow_orange")
-    rim(b, skirt, 36, 0.12, "bone", v=0.0)
-
+    maw(r, b), helmet(r, b), eyes(r, b), horns(r, b), saddle(r, b)
     orb(r, r.part("Steuerkugel", ORB, b))
-    for name, z, rc, tube in RINGS:
-        tooth_ring(r, r.part(name, (0, AXIS_Y, z), b), z, rc, tube, RINGS.index((name, z, rc, tube)))
+    for (name, z), draw in zip(RINGS, (ring_blades, ring_lenses, ring_iris)):
+        draw(r, r.part(name, (0, AXIS_Y, z), b))
     kern(r, r.part("Schlundkern", (0, AXIS_Y, KERN_Z), b))
     for k in range(6):
-        n, t, h = petal_frame(k)
-        petal(r, r.part(f"Kiefer{k}", h, b), k)
+        claw(r, r.part(f"Kiefer{k}", claw_frame(k)[2], b), k)
     for s, t in ((-1, "L"), (1, "R")):
+        socket(r, b, s)
         lid(r, r.part("Lid_" + t, lid_pivot(s), b), s)
         for j in range(4):
             gill(r, r.part(f"Kieme_{t}{j}", gill_pivot(s, j), b), s, j)
-        f0 = r.part("Flosse_" + t, fin_pivot(s, False), b)
-        fin(r, f0, s, False)
-        fin(r, r.part(f"Flosse_{t}1", fin_pivot(s, True), f0), s, True)
-        parent = b
-        for i in range(3):
-            parent = r.part(f"Bartel_{t}{i}", mir(BARBEL[i], s), parent)
-            barbel(r, parent, s, i)
-        parent = b
-        for i in range(4):
-            parent = r.part(f"Ranke_{t}{i}", mir(TENDRIL[i], s), parent)
-            tendril(r, parent, s, i)
-    parent = b
-    segs = []
+        inner = r.part("Flosse_" + t, mir(FIN_ROOT, s), b)
+        wing(r, inner, s, False)
+        wing(r, r.part(f"Flosse_{t}1", mir(FIN_BEND, s), inner), s, True)
+        for name, points, draw in (("Bartel", BARBEL, barbel), ("Ranke", TENDRIL, tendril)):
+            parent = b
+            for i, p in enumerate(points):
+                parent = r.part(f"{name}_{t}{i}", mir(p, s), parent)
+                draw(r, parent, s, i)
+    parent, segments = b, []
     for k in range(6):
         parent = r.part(f"Segment{k}", (0, AXIS_Y, JOINTS[k]), parent)
-        segs.append(parent)
-        body_segment(r, parent, k)
-    for k, height in DORSAL:
-        dorsal_fin(r, r.part(f"Rueckenflosse{k}", dorsal_pivot(k), segs[k]), k, height)
-    fluke(r, r.part("Schwanzflosse", (0, AXIS_Y, FLUKE_Z), segs[5]))
+        segments.append(parent)
+        trunk(r, parent, k)
+    for k, pivot in DORSAL:
+        back_fin(r, r.part(f"Rueckenflosse{k}", pivot, segments[k]), k)
+    fluke(r, r.part("Schwanzflosse", (0, AXIS_Y, FLUKE_Z), segments[5]))
 
-    maw_crown(r, r.part("Schlundkrone", (0, AXIS_Y, 24.6), b, stage=1))
-    hf = r.part("Grossschlund", (0, AXIS_Y, 25.0), b, stage=2)
-    halo_frame(r, hf)
-    halo(r, r.part("Ring4", (0, AXIS_Y, 25.0), hf))
-    jet = r.part("Schubflossen", (0, 6.6, segment_mid(3) - 1.4), segs[3], stage=3)
-    jets(r, jet, 3)
+    tusks(r, r.part("Schlundkrone", (0, AXIS_Y, 24.6), b, stage=1))
+    collar = r.part("Grossschlund", (0, AXIS_Y, 25.0), b, stage=2)
+    mane(r, collar)
+    halo(r, r.part("Ring4", (0, AXIS_Y, 25.0), collar))
+    jet = r.part("Schubflossen", (0, JET.y, JET.z), segments[3], stage=3)
+    thrusters(r, jet)
     for s, t in ((-1, "L"), (1, "R")):
-        impeller(r, r.part("Strudel_" + t, Vector((s * 7.6, 6.6, segment_mid(3) - 1.4 - 2.62)), jet), s, 3)
+        vortex(r, r.part("Strudel_" + t, mir(VORTEX, s), jet), s)
 
     motions(r)
     r.anchor("Sitzpunkt", SEAT_POINT, b)
@@ -915,11 +947,12 @@ def build(r):
 # Signals of the game's vehicle rig (Vehicles/VehicleRig.cs)
 ALWAYS, RIDDEN, PARKED, SPEED, STEER, THROTTLE, BRAKE, BOOST, DIG = "Always", "Ridden", "Parked", "Speed", "Steer", "Throttle", "Brake", "Boost", "Dig"
 WAVE, WAVE_RATE, WAVE_DELAY = 3.0, 0.32, 0.14       # body wave: degrees per joint, cycles per second, phase step per segment
+STREAM, REACH = 4.0, -6.0                           # tendril links: degrees at full speed (+ = back and up, behind the vehicle) and while digging
 
 
 def motions(r):
-    """Axis, range and hint per moving part, plus the suggested rows (move, amount, signal[, ease, rate, delay, mirror, axis])
-    for Vehicles/VehicleMotions.cs (heavy table: Leans=false)."""
+    """Axis, range and hint per moving part, plus the rows (move, amount, signal[, ease, rate, delay, mirror, axis]) of
+    Vehicles/VehicleMotions.cs. Turns are Unity's: + about x lifts what trails behind (-z) and swings what hangs backwards."""
     def m(name, kind, axis, lo, hi, hint, drive=()):
         r.motion(name, kind, axis, lo, hi, hint, [d[:3] for d in drive])
         for row, d in zip(r.motions[name]["drive"], drive):
@@ -933,46 +966,45 @@ def motions(r):
           "pitch wave (second row, own axis x) lets it rise and dive",
           [("Sway", WAVE, ALWAYS, None, 0.18, WAVE_DELAY), ("Sway", WAVE, SPEED, 4, WAVE_RATE, WAVE_DELAY), ("Turn", -2.5, STEER, 3),
            ("Sway", 1.2, SPEED, 4, WAVE_RATE, WAVE_DELAY + 0.05, None, X)])
-    m("Schwanzflosse", "turn", X, -18, 18, "tail fluke (pivot = its root in Segment5), beats up and down, + tips its trailing edge up",
+    m("Schwanzflosse", "turn", X, -18, 18, "crescent tail (pivot = its hub in Segment5), beats up and down",
       [("Sway", 5, ALWAYS, None, 0.18), ("Sway", 14, SPEED, 4, WAVE_RATE), ("Sway", 8, BOOST, None, 0.7)])
-    for i, (name, z, rc, tube) in enumerate(RINGS):
+    for i, (name, z) in enumerate(RINGS):
         sgn = -1 if i == 1 else 1
-        m(name, "spin", Z, -240, 240, f"tooth ring {i + 1} in the throat, turns about z ({'counter-' if sgn < 0 else ''}clockwise seen "
-          "from the front), fast while the maw digs", [("Spin", 6 * sgn, ALWAYS), ("Spin", (150, 190, 230)[i] * sgn, DIG, 2)])
+        m(name, "spin", Z, -240, 240, f"ring {i + 1} in the throat, floats and turns about z, neighbours against each other, fast while the maw digs",
+          [("Spin", 6 * sgn, ALWAYS), ("Spin", (150, 190, 230)[i] * sgn, DIG, 2)])
     m("Schlundkern", "scale", Z, 1, 1.4, "glowing core at the bottom of the throat: spins, swells while digging, pulses with the swim",
       [("Spin", 12, ALWAYS), ("Spin", 90, DIG, 2), ("Swell", 0.30, DIG, 2), ("Swell", 0.06, RIDDEN, 2)])
     for k in range(6):
-        m(f"Kiefer{k}", "turn", petal_axis(k), -10, 45, f"jaw petal {k} (0 = top, clockwise seen from the front) on the lip, + opens it "
-          "outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
+        m(f"Kiefer{k}", "turn", tuple(claw_frame(k)[1].normalized()), -10, 45, f"claw blade {k} (0 = top, clockwise seen from the front) in front of the "
+          "lip, + opens it outwards about the lip tangent: wide open while digging, closed for speed, a breathing ripple always",
           [("Turn", 38, DIG, 2), ("Turn", -8, SPEED, 3), ("Sway", 4, ALWAYS, None, 0.25, 0.17), ("Sway", 6, DIG, None, 1.1, 0.17)])
     for s, t in ((-1, "L"), (1, "R")):
-        m("Lid_" + t, "turn", lid_axis(s), -5, 60, "eyelid, + closes it over the eye: closed while parked, half closed while digging",
+        m("Lid_" + t, "turn", lid_axis(s), 0, 60, "eyelid, + closes it over the eye: closed while parked, half closed while digging",
           [("Turn", 55, PARKED, 2), ("Turn", 25, DIG, 3)])
         for j in range(4):
-            m(f"Kieme_{t}{j}", "turn", gill_axis(s, j), 0, 35, f"gill plate {j} on the {'left' if s < 0 else 'right'} flank (hinge = its "
+            m(f"Kieme_{t}{j}", "turn", gill_axis(s, j), 0, 35, f"gill shell {j} on the {'left' if s < 0 else 'right'} flank (hinge = its "
               f"front edge), + opens the rear edge outwards; set 'Kieme_{t}*' breathes in a row, wide open while digging",
               [("Sway", 4, ALWAYS, None, 0.3, 0.25), ("Turn", 4, ALWAYS, 2), ("Turn", 24, DIG, 3), ("Turn", 8, SPEED, 3)])
-        m("Flosse_" + t, "turn", fin_axis(s, False), -25, 25, "pectoral fin on its root, + lifts the outer edge; rows while swimming, "
-          "lifts the inner fin of a curve", [("Sway", 6, ALWAYS, None, 0.2), ("Sway", 16, SPEED, 4, WAVE_RATE), ("Turn", 10 * s, STEER, 3),
-                                             ("Turn", -12, PARKED, 2)])
-        m(f"Flosse_{t}1", "turn", fin_axis(s, True), -25, 25, "outer half of the pectoral fin, bends about the chord line (+ lifts it); "
+        m("Flosse_" + t, "turn", (0, 0, s), -25, 25, "inner half of the wing on its floating shoulder, + lifts the outer edge; rows while "
+          "swimming, lifts the inner wing of a curve", [("Sway", 6, ALWAYS, None, 0.2), ("Sway", 16, SPEED, 4, WAVE_RATE), ("Turn", 10 * s, STEER, 3),
+                                                        ("Turn", -12, PARKED, 2)])
+        m(f"Flosse_{t}1", "turn", (0, 0, s), -25, 25, "outer half of the wing, bends about the gap between the halves (+ lifts it); "
           "follows the stroke a little later", [("Sway", 4, ALWAYS, None, 0.2, 0.15), ("Sway", 12, SPEED, 4, WAVE_RATE, 0.15)])
         for i in range(3):
-            m(f"Bartel_{t}{i}", "turn", Y, -20, 20, f"barbel segment {i} beside the maw (chain Bartel_{t}0 > 1 > 2); set 'Bartel_{t}*' "
+            m(f"Bartel_{t}{i}", "turn", Y, -20, 20, f"barbel link {i} beside the maw (chain Bartel_{t}0 > 1 > 2); set 'Bartel_{t}*' "
               "waves with a delay, trails back at speed", [("Sway", 8 * s, ALWAYS, None, 0.35, 0.22), ("Turn", 10 * s, SPEED, 3)])
         for i in range(4):
-            m(f"Ranke_{t}{i}", "turn", X, -25, 25, f"chin tendril segment {i} (chain Ranke_{t}0 > 1 > 2 > 3), + swings it forward; set "
-              f"'Ranke_{t}*' writhes in a delayed wave, streams back (-) at speed, reaches forward while digging",
-              [("Sway", 7, ALWAYS, None, 0.4, 0.2), ("Turn", -14, SPEED, 3), ("Turn", 8, DIG, 2)])
-    for k, h in DORSAL:
-        m(f"Rueckenflosse{k}", "turn", Z, -10, 10, "dorsal sail fin on its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
+            m(f"Ranke_{t}{i}", "turn", X, -15, 15, f"chin tendril link {i} (chain Ranke_{t}0 > 1 > 2 > 3), + swings it back and up; set "
+              f"'Ranke_{t}*' writhes in a delayed wave, streams out behind (+) at speed, hangs down and reaches forward (-) while digging",
+              [("Sway", 7, ALWAYS, None, 0.4, 0.2), ("Turn", STREAM, SPEED, 3), ("Turn", REACH, DIG, 2)])
+    for k, _ in DORSAL:
+        m(f"Rueckenflosse{k}", "turn", Z, -10, 10, "sickle fin floating over its segment, sways sideways with the swim; set 'Rueckenflosse*' delay 0.14",
           [("Sway", 3, ALWAYS, None, 0.25, 0.14), ("Sway", 5, SPEED, None, WAVE_RATE, 0.14), ("Turn", 6, STEER, 3)])
-    m("Steuerkugel", "turn", Y, -25, 25, "steering orb with grips, + steers to the right; swells with the dig",
-      [("Turn", 25, STEER, 8)])
-    m("Ring4", "spin", Z, -120, 120, "crystal halo round the lip (stage 2), turns against the throat rings",
+    m("Steuerkugel", "turn", Y, -25, 25, "steering lens with grips, + steers to the right", [("Turn", 25, STEER, 8)])
+    m("Ring4", "spin", Z, -120, 120, "crystal halo round the maw (stage 2), touches nothing, turns against the throat rings",
       [("Spin", -8, ALWAYS), ("Spin", -110, DIG, 2)])
     for s, t in ((-1, "L"), (1, "R")):
-        m("Strudel_" + t, "spin", Z, 0, 900, "vortex impeller in the jet organ (stage 3)",
+        m("Strudel_" + t, "spin", Z, 0, 900, "vortex of light in the ring thruster (stage 3)",
           [("Spin", 40 * s, RIDDEN, 2), ("Spin", 700 * s, SPEED, 3), ("Spin", 300 * s, BOOST, 2)])
 
 
@@ -982,47 +1014,44 @@ def swim(phase, amp=1.0):
     for k in range(6):
         out[f"Segment{k}"] = 2 * WAVE * amp * math.sin(2 * math.pi * (phase + WAVE_DELAY * k))
     out["Schwanzflosse"] = 14 * amp * math.sin(2 * math.pi * (phase + 0.9))
-    for k, h in DORSAL:
+    for k, _ in DORSAL:
         out[f"Rueckenflosse{k}"] = 5 * amp * math.sin(2 * math.pi * (phase + 0.14 * k))
     for s, t in ((-1, "L"), (1, "R")):
         out["Flosse_" + t] = 16 * amp * math.sin(2 * math.pi * phase)
         out[f"Flosse_{t}1"] = 12 * amp * math.sin(2 * math.pi * (phase - 0.15))
         for i in range(4):
-            out[f"Ranke_{t}{i}"] = -14 + 7 * math.sin(2 * math.pi * (phase + 0.2 * i))
+            out[f"Ranke_{t}{i}"] = STREAM + 7 * math.sin(2 * math.pi * (phase + 0.2 * i))
         for i in range(3):
-            out[f"Bartel_{t}{i}"] = 10 * s + 8 * s * math.sin(2 * math.pi * (phase + 0.22 * i))
+            out[f"Bartel_{t}{i}"] = 10 + 8 * math.sin(2 * math.pi * (phase + 0.22 * i))
+            if s < 0:
+                out[f"Bartel_{t}{i}"] *= -1
     return out
 
 
 OPEN = {**{f"Kiefer{k}": 40 for k in range(6)}, **{f"Kieme_{t}{j}": 28 for t in "LR" for j in range(4)}, "Lid_L": 25, "Lid_R": 25,
-        **{f"Ranke_{t}{i}": 8 for t in "LR" for i in range(4)}}
+        **{f"Ranke_{t}{i}": REACH for t in "LR" for i in range(4)}}
 POSES = {
     "schwimmen": dict(turns=swim(0.25)),
     "schwimmen2": dict(turns=swim(0.75)),
-    "kurve": dict(turns={**{f"Segment{k}": -4 for k in range(6)}, "Flosse_R": 14, "Flosse_L": -14, "Steuerkugel": -25}),
+    "kurve": dict(turns={**{f"Segment{k}": -5 for k in range(6)}, "Flosse_R": 14, "Flosse_L": -14, "Steuerkugel": -25}),
     "fressen": dict(turns={**swim(0.1, 0.6), **OPEN}, scales={"Schlundkern": (1.3, 1.3, 1.3)}),
     "zu": dict(turns={**{f"Kiefer{k}": -10 for k in range(6)}, "Lid_L": 55, "Lid_R": 55, **{f"Flosse_{t}": -12 for t in "LR"}}),
 }
 CLEAR = [(pose, part, others) for pose in ("schwimmen", "schwimmen2", "kurve") for part, others in (
-    ("Segment0", ("Rumpf",)), ("Segment1", ("Segment0",)), ("Segment2", ("Segment1",)), ("Segment3", ("Segment2",)), ("Segment4", ("Segment3",)),
-    ("Segment5", ("Segment4",)), ("Schwanzflosse", ("Segment4", "Segment5")), ("Flosse_R", ("Rumpf", "Kieme_R2", "Kieme_R3")),
-    ("Flosse_R1", ("Rumpf", "Segment0")), ("Rueckenflosse0", ("Rumpf", "Segment1")), ("Rueckenflosse1", ("Segment0", "Segment2")),
-    ("Schubflossen", ("Segment2", "Segment4")))] + \
+    ("Segment0", ("Rumpf", "Flosse_R", "Flosse_R1", "Flosse_L1")), ("Segment1", ("Segment0", "Flosse_R1", "Flosse_L1")), ("Segment2", ("Segment1",)), ("Segment3", ("Segment2",)),
+    ("Segment4", ("Segment3", "Schubflossen")), ("Segment5", ("Segment4",)), ("Schwanzflosse", ("Segment4", "Segment5")), ("Flosse_R", ("Rumpf", "Kieme_R2", "Kieme_R3")),
+    ("Flosse_R1", ("Rumpf", "Segment0", "Flosse_R")), ("Rueckenflosse0", ("Rumpf", "Segment0", "Segment1", "Rueckenflosse1")), ("Rueckenflosse1", ("Segment0", "Segment1", "Segment2")),
+    ("Rueckenflosse2", ("Segment1", "Segment2", "Segment3")), ("Schubflossen", ("Segment2", "Segment4")), ("Ranke_R3", ("Rumpf", "Flosse_R")), ("Ranke_L3", ("Rumpf", "Flosse_L")),
+    ("Bartel_R2", ("Rumpf", "Flosse_R", "Ring4")), ("Bartel_L2", ("Rumpf", "Flosse_L", "Ring4")))] + \
     [("fressen", p, o) for p, o in (("Kiefer0", ("Rumpf", "Kiefer1", "Kiefer5", "Schlundkrone", "Ring4")), ("Kiefer3", ("Rumpf", "Kiefer2", "Kiefer4", "Schlundkrone", "Ring4")),
-                                    ("Kiefer1", ("Rumpf", "Bartel_R0", "Grossschlund")), ("Kieme_R0", ("Rumpf", "Flosse_R", "Kieme_R1")), ("Kieme_L3", ("Rumpf", "Segment0")),
-                                    ("Ranke_R0", ("Rumpf", "Ranke_L0")), ("Lid_R", ("Rumpf",)))] + \
-    [("zu", p, o) for p, o in (("Kiefer0", ("Kiefer1", "Kiefer5", "Ring")), ("Kiefer2", ("Kiefer1", "Kiefer3", "Ring")), ("Lid_L", ("Rumpf",)),
+                                    ("Kiefer1", ("Rumpf", "Bartel_R0", "Grossschlund", "Schlundkrone")), ("Kieme_R0", ("Rumpf", "Flosse_R", "Kieme_R1")), ("Kieme_L3", ("Rumpf", "Segment0")),
+                                    ("Ranke_R0", ("Rumpf", "Ranke_L0")), ("Lid_R", ("Rumpf", "Grossschlund")), ("Schlundkern", ("Rumpf", "Ring3")))] + \
+    [("zu", p, o) for p, o in (("Kiefer0", ("Kiefer1", "Kiefer3", "Kiefer5", "Ring")), ("Kiefer2", ("Kiefer1", "Kiefer3", "Ring")), ("Lid_L", ("Rumpf",)),
                                ("Flosse_L", ("Rumpf", "Kieme_L2")))]
 
-# Contacts that are right by design (fahrzeug_audit.py takes one part at a time to the ends of its range)
+# Contacts and gaps that are right by design (fahrzeug_audit.py takes one part at a time to the ends of its range)
 AUDIT_ALLOW = (
-    ("motion", "Kieme_*", "Kieme_*", None, 0, "gill plates overlap like shingles and the game opens them as one set; opened alone a plate meets its neighbour"),
-    ("motion", "Bartel_?0", "Rumpf", None, 0, "root knuckle of the barbel sits in the cheek: trailing back it lies down against the cheek"),
-    ("motion", "Bartel_?0", "Ring4", None, 0, "forward sway is driven to 8 degrees only and is clear there; the halo is met beyond that, at the unused end of the range"),
-    ("motion", "Ranke_?0", "Rumpf", None, 0, "driven to 15 degrees at most, there the second knuckle just touches the belly plate; 25 is the unused end of the range"),
-    ("motion", "Lid_?", "Rumpf", None, 0, "the folded lid keeps its upper edge in the pocket under the brow plate"),
-    ("float", "Ring*", "*", (0, 9.0, 21.0), 4.0, "tooth rings turn freely in the throat; the ribs they run on are not drawn on level 2"),
-    ("float", "Schlundkern", "*", (0, 9.0, 17.4), 1.0, "the glowing core hovers in the throat by design: it spins and swells"),
+    ("motion", "Kieme_*", "Kieme_*", None, 0, "gill shells overlap like shingles and the game opens them as one set; opened alone a shell meets its neighbour"),
 )
 
 # seated figure of 1.8 m (right side, mirrored for the left)
@@ -1030,23 +1059,26 @@ RIDER = {"hip": (0, 21.08, 11.25), "chest": (0, 21.40, 11.38), "head": (0, 21.70
          "ankle": (0.40, 20.50, 11.62), "toe": (0.42, 20.44, 11.76), "shoulder": (0.19, 21.48, 11.42), "elbow": (0.30, 21.27, 11.68), "hand": (0.32, 21.32, 12.14)}
 MID = (0, 9.0, -4.0)
 SHOTS = (
-    ("vorne", dict(target=MID, yaw=218, pitch=20, distance=105.0, stage=0)),
-    ("seite", dict(target=MID, yaw=-90, pitch=4, distance=100.0, stage=0)),
+    ("vorne", dict(target=MID, yaw=218, pitch=16, distance=105.0, stage=0)),
+    ("seite", dict(target=MID, yaw=-90, pitch=4, distance=112.0, stage=0)),
     ("hinten", dict(target=MID, yaw=38, pitch=22, distance=105.0, stage=0)),
-    ("oben", dict(target=(0, 9.0, -3.0), yaw=-90, pitch=84, distance=140.0, stage=0)),
-    ("schlund", dict(target=(0, 9.0, 24.0), yaw=196, pitch=8, distance=34.0, stage=0)),
+    ("oben", dict(target=(0, 9.0, -3.0), yaw=-90, pitch=84, distance=128.0, stage=0)),
+    ("schlund", dict(target=(0, 9.0, 24.0), yaw=200, pitch=6, distance=44.0, stage=0)),
     ("ich", dict(eye=(0, 21.9, 11.45), target=(0, 17.5, 30.0), fov=70, stage=0)),
-    ("ausbau", dict(target=MID, yaw=142, pitch=22, distance=105.0, stage=3)),
-    ("ausbau_hinten", dict(target=MID, yaw=-36, pitch=26, distance=105.0, stage=3)),
-    ("schwimmen", dict(target=(0, 9.0, -3.0), yaw=-90, pitch=84, distance=140.0, stage=0, pose="schwimmen")),
-    ("fressen", dict(target=(0, 9.0, 10.0), yaw=212, pitch=14, distance=80.0, stage=3, pose="fressen")),
-    ("zu", dict(target=MID, yaw=40, pitch=16, distance=100.0, stage=0, pose="zu")),
-    ("fahrer", dict(target=(0, 20.5, 11.5), yaw=-120, pitch=14, distance=9.0, stage=0, dummy=True)),
-    ("kopf", dict(target=(0, 12.0, 14.0), yaw=235, pitch=18, distance=48.0, stage=0)),
-    ("lod1", dict(target=MID, yaw=218, pitch=20, distance=105.0, stage=3, level=1)),
-    ("lod2", dict(target=MID, yaw=218, pitch=20, distance=105.0, stage=3, level=2)),
+    ("ausbau", dict(target=MID, yaw=142, pitch=16, distance=105.0, stage=3)),
+    ("ausbau_hinten", dict(target=MID, yaw=-36, pitch=20, distance=105.0, stage=3)),
+    ("schwimmen", dict(target=(0, 9.0, -3.0), yaw=-65, pitch=40, distance=118.0, stage=0, pose="schwimmen")),
+    ("fressen", dict(target=(0, 9.0, 10.0), yaw=212, pitch=10, distance=80.0, stage=3, pose="fressen")),
+    ("zu", dict(target=(0, 9.0, 16.0), yaw=214, pitch=10, distance=64.0, stage=0, pose="zu")),
+    ("fahrer", dict(target=(0, 20.5, 11.5), yaw=-120, pitch=14, distance=12.0, stage=0, dummy=True)),
+    ("kopf", dict(target=(0, 11.0, 12.0), yaw=240, pitch=14, distance=60.0, stage=0)),
+    ("flanke", dict(target=(6, 9.0, 4.0), yaw=-80, pitch=6, distance=42.0, stage=0)),
+    ("fern", dict(target=MID, yaw=222, pitch=5, distance=300.0, stage=3)),
+    ("lod0", dict(target=MID, yaw=218, pitch=16, distance=105.0, stage=3, level=0)),
+    ("lod1", dict(target=MID, yaw=218, pitch=16, distance=105.0, stage=3, level=1)),
+    ("lod2", dict(target=MID, yaw=218, pitch=16, distance=105.0, stage=3, level=2)),
 )
-RIG = {"seat": list(SEAT_POINT), "fit": "SpawnFitted into 26 x 18 x 60 m (uniform scale, height-limited: about 0.69)", "segments": 6,
+RIG = {"seat": list(SEAT_POINT), "fit": "SpawnFitted into 26 x 18 x 60 m (uniform scale, height-limited: about 0.70)", "segments": 6,
        "wave": f"Segment* Sway {WAVE} deg, rate {WAVE_RATE} Hz, delay {WAVE_DELAY}", "bodyAxisY": AXIS_Y,
        "stages": {"1": "Schlundkrone (Schlund r 20 m)", "2": "Grossschlund + Ring4 (Schlund r 24 m)", "3": "Schubflossen + Strudel_L/R (15/10 m/s)"},
        "signals": "Always, Ridden, Parked, Speed, Steer, Throttle, Brake, Boost, Dig (VehicleRig); heavy tables use Leans=false"}
