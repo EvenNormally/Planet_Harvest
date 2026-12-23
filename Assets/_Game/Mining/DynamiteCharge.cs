@@ -236,7 +236,10 @@ namespace PlanetHarvest.Mining
             var planet = miner.Planet;
             var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(world), radius);
             var job = new ExcavationJob(shape, pack, BlastGate(planet.Strata, miner.IsFoundation),
-                new HarvestInventory(OverflowCapacity(radius)));
+                new HarvestInventory(OverflowCapacity(radius)))
+            {
+                Break = new BreakSource(BreakStyle.Blast, shape.From, radius: radius)
+            };
             var notify = pack == miner.Inventory ? miner : null;
             // Too hard all around (Plan 3.4: dynamite breaks H2): the stick only flashes.
             if (job.FullyRefused)
@@ -272,6 +275,7 @@ namespace PlanetHarvest.Mining
         private static void RunNow(VoxelPlanet planet, ExcavationJob job)
         {
             using (planet.Batch())
+            using (planet.Breaking(job.Break))
             {
                 while (job.Running)
                 {

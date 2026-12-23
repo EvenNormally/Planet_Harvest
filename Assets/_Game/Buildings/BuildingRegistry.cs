@@ -463,6 +463,9 @@ namespace PlanetHarvest.Buildings
             var levels = Levels;
             int frame = Time.frameCount;
             float hubEffort = -1;
+            // The assembly pictures start their beams at the hook and arms of the workshop model.
+            var assembly = miner.Vehicles ? miner.Vehicles.Assembly : null;
+            if (assembly != null) assembly.WorkshopModel ??= WorkshopModelOf;
             for (int i = 0; i < views.Count; i++)
             {
                 var view = views[i];
@@ -568,8 +571,9 @@ namespace PlanetHarvest.Buildings
         }
 
         /// <summary>
-        /// State a table-driven rig shows. Workshop: it works while one of its orders is being built; its door opens for
-        /// players in front of or behind it, its gate for players near it and while a vehicle waits in the bay.
+        /// State a table-driven rig shows. Workshop: its machines follow the order being built (<see cref="AssemblyView.Drive"/>)
+        /// and rest while it only waits; its door opens for players in front of or behind it, its gate for players near it,
+        /// while a vehicle waits in the bay and while drones fetch parts in front of it.
         /// </summary>
         private BuildingRigInput MovingInput(View view, Building building, ref float hubEffort)
         {
@@ -632,15 +636,13 @@ namespace PlanetHarvest.Buildings
                 return input;
             }
             var bay = miner.Vehicles;
+            // Crane, arms, lift and turntable follow the vehicle being built (a function of the order's progress).
+            bay.Assembly?.Drive(building.Id, ref input);
             for (int i = 0; i < VehicleBay.Count; i++)
             {
                 var kind = (VehicleKind)i;
-                if (bay.OrderWorkshop(kind) == building.Id && bay.OrderPlace(kind, out _, out _))
-                {
-                    input.Working = true;
-                    input.Progress = Mathf.Max(input.Progress, bay.OrderProgress(kind));
-                }
-                else if (bay.ParkedPosition(kind, out Vector3 parked) && WorkshopLayout.InBay(view.Model.InverseTransformPoint(parked)))
+                bool ordered = bay.OrderWorkshop(kind) == building.Id && bay.OrderPlace(kind, out _, out _);
+                if (!ordered && bay.ParkedPosition(kind, out Vector3 parked) && WorkshopLayout.InBay(view.Model.InverseTransformPoint(parked)))
                     input.AtGate = true;
             }
             for (int seat = 0; seat < Core.CrewRoster.MaxPlayers; seat++)
@@ -661,6 +663,9 @@ namespace PlanetHarvest.Buildings
             for (int n = 0; n < pumps.Count; n++) effort = Mathf.Max(effort, pumps[n].Effort);
             return effort;
         }
+
+        /// <summary>Model of building <paramref name="id"/> (for a workshop its frame is the hall frame), or null.</summary>
+        private Transform WorkshopModelOf(int id) => ViewOf(id)?.Model;
 
         /// <summary>Table-driven rig of building <paramref name="id"/>, or null (tests).</summary>
         public BuildingRig MovingRigOf(int id) => ViewOf(id)?.Moving;

@@ -34,6 +34,8 @@ namespace PlanetHarvest.Logistics
         public Transform Look;
         public Transform Ring, Core;
         public PartMotion Motion;
+        /// <summary>Joints that turn the head along the leaving beam; null without a model.</summary>
+        public BeamHeadAim Head;
         public Renderer Status;
         public Renderer[] StatusLods = Array.Empty<Renderer>();
         public Color StatusShown;
@@ -62,6 +64,12 @@ namespace PlanetHarvest.Logistics
         private const int MeasuredPerFrame = 96, SpawnedPerFrame = 8;
         private const float FeedWidth = .42f, BeamWidth = .78f, WaterWidth = .95f;
         private const float FlowSpeed = 4.5f, OrbitRange = 90, CargoRange = 420;
+        /// <summary>
+        /// Plate of a junction mast. It lies in the gap below the fork, which TractorMast and HoverNode share: the bearing disc
+        /// of "Schwenkgabel" starts at 2.60 m (pivot 2.66 − 0.06). Below it end the flywheel "Ring" of the mast (2.55 m), and the
+        /// engine block (2.53 m) and the swaying lift pods (2.44 m) of the hover node.
+        /// </summary>
+        public const float JunctionPlateTop = 2.595f, JunctionPlateThickness = .04f;
 
         private Transform viewer;
         private Vector3 eye, lastEye;
@@ -166,7 +174,7 @@ namespace PlanetHarvest.Logistics
             line.LabelPort = -2;
             line.ShownRevision = -1;
             farChanged = true;
-            for (int i = 0; i < line.Views.Count; i++) if (line.Views[i] != null) Measure(line.Views[i], line);
+            for (int i = 0; i < line.Views.Count; i++) if (line.Views[i] != null) Measure(line.Views[i], line, i);
             RefreshSpans(line);
             BuildFeeds(line);
         }
@@ -205,6 +213,7 @@ namespace PlanetHarvest.Logistics
             view.Local = local;
             view.Root.SetPositionAndRotation(foot, Planets.Placement.PlacementService.Frame(foot, planet.transform.position, planet.transform.forward, yaw));
             view.At = view.Root.localToWorldMatrix;
+            view.Head?.Posed();
             if (!view.Shown) farChanged = true;
         }
 
@@ -225,6 +234,7 @@ namespace PlanetHarvest.Logistics
                 var table = BeamDeviceMotions.Of(view.Kind);
                 var motion = table != null ? new PartMotion(model, table) : null;
                 if (motion != null && motion.Parts > 0) view.Motion = motion;
+                view.Head = BeamHeadAim.Of(model);
             }
             else if (view.First)
             {
@@ -241,12 +251,13 @@ namespace PlanetHarvest.Logistics
             }
             if (view.Junction)
             {
-                // Switch head until the Blender model of phase 10: a wide plate under the orb and one arm per connection side.
-                FieldProps.Part(look, "Weichenkopf", PrimitiveType.Cylinder, Vector3.up * (OrbHeight - .55f), new Vector3(1.5f, .06f, 1.5f),
-                    view.Water ? WaterBlue : Mint, finish);
+                // Switch head until the Blender model of phase 10: a wide plate under the fork and one arm per connection side,
+                // outside the reach of the turning head (0.45 m around the axis).
+                FieldProps.Part(look, "Weichenkopf", PrimitiveType.Cylinder, Vector3.up * (JunctionPlateTop - JunctionPlateThickness * .5f),
+                    new Vector3(1.5f, JunctionPlateThickness * .5f, 1.5f), view.Water ? WaterBlue : Mint, finish);
                 for (int arm = 0; arm < 4; arm++)
-                    FieldProps.Part(look, "Weichenarm", PrimitiveType.Cube, Vector3.up * (OrbHeight - .3f) + Quaternion.Euler(0, arm * 90 + 45, 0) * Vector3.forward * .68f,
-                        new Vector3(.12f, .5f, .12f), MastColor, finish);
+                    FieldProps.Part(look, "Weichenarm", PrimitiveType.Cube, Vector3.up * (JunctionPlateTop + .275f) + Quaternion.Euler(0, arm * 90 + 45, 0) * Vector3.forward * .68f,
+                        new Vector3(.12f, .56f, .12f), MastColor, finish);
             }
             if (!view.First) return;
             if (model)
@@ -270,7 +281,7 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>Measures a node against the viewer: near ones show their model, the others join the batches.</summary>
-        private void Measure(BeamNodeView view, BeamLine line)
+        private void Measure(BeamNodeView view, BeamLine line, int node)
         {
             view.Away = hasView ? Vector3.Distance(eye, view.At.GetColumn(3)) : 0;
             bool shown = view.Shown, near = view.Away < (shown ? KeepRange : NearRange);
@@ -281,7 +292,12 @@ namespace PlanetHarvest.Logistics
                 if (spawnBudget <= 0) return;
                 spawnBudget--;
                 SpawnLook(view);
-                if (line != null) { line.LabelPort = -2; line.ShownRevision = -1; }
+                if (line != null)
+                {
+                    line.LabelPort = -2;
+                    line.ShownRevision = -1;
+                    AimHead(line, node);
+                }
             }
             else view.Look.gameObject.SetActive(near);
             farChanged = true;
@@ -300,12 +316,18 @@ namespace PlanetHarvest.Logistics
                 if (measureLine >= lines.Count) { measureLine = 0; measureNode = 0; }
                 var line = lines[measureLine];
                 for (; measureNode < line.Views.Count && left > 0; measureNode++, left--)
-                    if (line.Views[measureNode] != null) Measure(line.Views[measureNode], line);
+                    if (line.Views[measureNode] != null) Measure(line.Views[measureNode], line, measureNode);
                 if (measureNode < line.Views.Count) break;
                 measureLine++;
                 measureNode = 0;
             }
-            for (int j = 0; j < junctions.Count; j++) if (junctions[j].View != null) Measure(junctions[j].View, null);
+            for (int j = 0; j < junctions.Count; j++)
+            {
+                if (junctions[j].View == null) continue;
+                Measure(junctions[j].View, null, 0);
+                AimHead(junctions[j]);
+            }
+            TurnHeads();
             spawnBudget = SpawnedPerFrame;
             if (farChanged)
             {
@@ -328,6 +350,57 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < line.Nodes.Count && i < line.Views.Count; i++)
                 if (line.Views[i] != null) Pose(line.Views[i], line.Nodes[i], line.Yaws[i]);
             RefreshSpans(line);
+        }
+
+        // ------------------------------------------------------------------ heads
+        /// <summary>Heads that are turning right now; every other head costs nothing per frame.</summary>
+        private readonly List<BeamHeadAim> turningHeads = new List<BeamHeadAim>(64);
+
+        /// <summary>Heads turning at the moment (tests, measurements).</summary>
+        public int TurningHeads => turningHeads.Count;
+
+        /// <summary>
+        /// Turns the head of a node towards the next node of its chain, the last one towards the target; called when a node, a
+        /// link or the target moved. Follows from the links alone, so host, guest and a loaded save show the same.
+        /// </summary>
+        private void AimHead(BeamLine line, int node)
+        {
+            var view = node < line.Views.Count ? line.Views[node] : null;
+            if (view?.Head == null) return;
+            // Without a target the target point is the node's own core: no direction, the head rests.
+            AimHead(view, node < line.MastCount ? Orb(line, node + 1) - Orb(line, node)
+                : line.HasMast ? TargetPoint(line) - Orb(line, node) : Vector3.zero);
+        }
+
+        /// <summary>A junction mast faces the first chain of its rule that leaves it with a beam.</summary>
+        private void AimHead(JunctionMast junction)
+        {
+            if (junction.View.Head == null) return;
+            var along = Vector3.zero;
+            for (int k = 0; k < junction.Leaving.Count; k++)
+            {
+                if (junction.Leaving[k].MastCount == 0) continue;
+                along = Orb(junction.Leaving[k], 1) - junction.Logic.InletPosition;
+                break;
+            }
+            AimHead(junction.View, along);
+        }
+
+        private void AimHead(BeamNodeView view, Vector3 along)
+        {
+            // Nobody sees a distant or hidden head turn.
+            if (view.Head.Point(along, !view.Shown || view.Away > LivingRange)) turningHeads.Add(view.Head);
+        }
+
+        private void TurnHeads()
+        {
+            for (int h = turningHeads.Count - 1; h >= 0; h--)
+            {
+                if (turningHeads[h].Step(Time.deltaTime)) continue;
+                int last = turningHeads.Count - 1;
+                turningHeads[h] = turningHeads[last];
+                turningHeads.RemoveAt(last);
+            }
         }
 
         // ------------------------------------------------------------------ beams
@@ -353,6 +426,7 @@ namespace PlanetHarvest.Logistics
             line.Reach = Vector3.Distance(low, high) * .5f + 2;
             line.Spans[line.MastCount].Length = 0;
             line.ShownRevision = -1;
+            for (int i = 0; i < line.Nodes.Count; i++) AimHead(line, i);
         }
 
         private void SetSpan(BeamLine line, int index, Vector3 from, Vector3 to)
@@ -460,11 +534,18 @@ namespace PlanetHarvest.Logistics
             else if (connected && Single(line)) StreamSingle(line, now);
             if (line.Spans.Length <= line.MastCount) RefreshSpans(line);
             // The target may move (the platform sinks).
-            if (connected && line.Into == null)
+            if (line.HasMast && line.Into == null)
             {
                 Vector3 target = TargetPoint(line);
                 ref var link = ref line.Spans[line.MastCount];
-                if (link.Length == 0 || (link.To - target).sqrMagnitude > 1e-6f) SetSpan(line, line.MastCount, Orb(line, line.MastCount), target);
+                if (connected && (link.Length == 0 || (link.To - target).sqrMagnitude > 1e-6f))
+                    SetSpan(line, line.MastCount, Orb(line, line.MastCount), target);
+                // The last head keeps facing a target that is out of reach or offline, and rests once there is none.
+                if ((line.HeadTarget - target).sqrMagnitude > 1e-6f)
+                {
+                    line.HeadTarget = target;
+                    AimHead(line, line.MastCount);
+                }
             }
             bool streams = now < line.StreamUntil;
             if (line.ShownRevision != chain.Revision || line.ShownConnected != connected || line.ShownStream != streams) RefreshLook(line, connected, streams);
@@ -746,7 +827,7 @@ namespace PlanetHarvest.Logistics
                 Pose(view, junction.Local, junction.Yaw);
                 Vector3 foot = view.At.GetColumn(3);
                 junction.Logic.InletPosition = foot + Up(foot) * OrbHeight;
-                if (!built) Measure(view, null);
+                if (!built) Measure(view, null, 0);
             }
         }
 

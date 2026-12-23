@@ -80,6 +80,17 @@ namespace PlanetHarvest.Mining
             return (offset - Across * up).sqrMagnitude <= radius * radius;
         }
 
+        /// <summary>Volume of the shape in cells (also what is air in it).</summary>
+        public float Volume
+        {
+            get
+            {
+                float length = (To - From).magnitude, a = Radius, b = RadiusTo;
+                if (Square) return length * (2 * a) * (2 * a);
+                return Mathf.PI / 3 * length * (a * a + a * b + b * b) + Mathf.PI * 2 / 3 * (a * a * a + b * b * b);
+            }
+        }
+
         /// <summary>Farthest reach across the axis (a square reaches into its corners).</summary>
         private float Widest => Mathf.Max(Radius, RadiusTo) * (Square ? 1.4143f : 1);
         public Vector3Int Min => Vector3Int.FloorToInt(Vector3.Min(From, To) - Vector3.one * Widest);
@@ -110,7 +121,7 @@ namespace PlanetHarvest.Mining
     /// the job stops as <see cref="ExcavationState.Full"/>. Cells the gate refuses (heart, protected, too hard) stay
     /// untouched; a cell refused for hardness costs only its visit and is counted in <see cref="Refused"/>.
     /// </summary>
-    public sealed class ExcavationJob : IExcavation
+    public sealed class ExcavationJob : IExcavation, IBreaksGround
     {
         /// <summary>Work units: visiting a cell costs one, removing one costs <see cref="MineCost"/>.</summary>
         public const int MineCost = 6;
@@ -131,6 +142,17 @@ namespace PlanetHarvest.Mining
         public bool FullyRefused { get; }
         /// <summary>Called once when the job leaves the running state (finished, full or cancelled).</summary>
         public event Action<ExcavationJob> Ended;
+
+        /// <summary>
+        /// How the ground comes apart (effect only, no influence on the cells). Without a number of cells the volume of the
+        /// shape counts; vehicles that cut mostly air name their own.
+        /// </summary>
+        public BreakSource Break
+        {
+            get => breaking;
+            set => breaking = value.Cells > 0 ? value : value.For(Mathf.Max(1, Mathf.CeilToInt(Shape.Volume)));
+        }
+        private BreakSource breaking;
 
         private readonly CellGate gate;
         /// <summary>False when the layer range of the whole box passes the gate: the per-cell layer lookup is skipped.</summary>
@@ -153,6 +175,7 @@ namespace PlanetHarvest.Mining
             Shape = shape;
             Target = target ?? throw new ArgumentNullException(nameof(target));
             Overflow = overflow;
+            Break = default;
             this.gate = gate;
             this.materialScale = materialScale;
             min = shape.Min;

@@ -96,7 +96,7 @@ namespace PlanetHarvest.Mining
                 {
                     nextPlantFx = now + PlantEffectSeconds;
                     Vector3 point = PlantPoint(plant, view.transform.position, view.transform.forward, toolReach);
-                    Equipment.Strike();
+                    ShowUse();
                     feedback.Contact(MaterialId.Biomass);
                     debris.Burst(point, -view.transform.forward, RadialGravity.Up(point, planet.transform.position), MaterialId.Biomass);
                 }

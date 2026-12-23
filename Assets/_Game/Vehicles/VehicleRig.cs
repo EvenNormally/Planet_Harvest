@@ -12,9 +12,17 @@ namespace PlanetHarvest.Vehicles
     /// </summary>
     public sealed class VehicleRig
     {
-        /// <summary>Signals of the movement tables (index into the signal array).</summary>
+        /// <summary>
+        /// Signals of the movement tables (index into the signal array). <see cref="WayL"/> and <see cref="WayR"/> are no
+        /// shares: the signed way of the left and right track since the body was built, in metres of the model (0 for a type
+        /// without <see cref="VehicleMotions.Table.TrackGauge"/>), for Scroll, ScrollTurn and Roll.
+        /// <see cref="DigTime"/> is no share either: the seconds the type has dug, eased at start and stop (belts, with Scroll).
+        /// <see cref="Discharge"/> jumps to 1 when a charged pulse goes off and is gone in a moment, <see cref="Cooldown"/> is the
+        /// share left of the pause after it (1 … 0), <see cref="Full"/> tells that the hold takes nothing more.
+        /// </summary>
         public const int Always = 0, Ridden = 1, Parked = 2, Speed = 3, Steer = 4, Throttle = 5, Brake = 6, Boost = 7, Dig = 8,
-            Walk = 9, Shuffle = 10, Pivot = 11, Gait = 12, Strafe = 13, Charge = 14, Load = 15, Unload = 16, Count = 17;
+            Walk = 9, Shuffle = 10, Pivot = 11, Gait = 12, Strafe = 13, Charge = 14, Load = 15, Unload = 16, Climb = 17,
+            WayL = 18, WayR = 19, DigTime = 20, Discharge = 21, Cooldown = 22, Full = 23, Count = 24;
 
         /// <summary>Full steering (degrees per second), full throttle (m/s²), jump that counts as a teleport (metres).</summary>
         public const float FullTurn = 110, FullThrottle = 14, Jump = 6;
@@ -33,11 +41,16 @@ namespace PlanetHarvest.Vehicles
         private readonly Transform body, model;
         private readonly Quaternion upright;
         private readonly bool leans;
+        /// <summary>Half the distance between the two tracks (model metres), 0 without tracks.</summary>
+        private readonly float halfGauge;
         private readonly Transform[] upgrades;
         private readonly int[] stages;
         private readonly float[] signals = new float[Count];
         private Vector3 lastPosition, lastForward;
         private float speed, turn, push, lift, ahead, aside, arc;
+        private double wayL, wayR, digTime;
+        /// <summary>Digging as shown, eased like the drums and wheels of the table (<see cref="MoveSpec.Ease"/> 4).</summary>
+        private float digShown;
         private int shownStage = -1;
         private bool seen;
 
@@ -55,6 +68,7 @@ namespace PlanetHarvest.Vehicles
             this.model = model;
             upright = model.localRotation;
             leans = table.Leans;
+            halfGauge = table.TrackGauge * .5f;
             motion = new PartMotion(model, table.Moves);
             legs = WalkerLegs.Create(model, table.Stroke, table.StepHeight, PivotArm);
             upgrades = new Transform[table.Upgrades.Length];
@@ -79,21 +93,25 @@ namespace PlanetHarvest.Vehicles
         /// <summary>
         /// Reads the body's movement since the last step. <paramref name="cruise"/> = speed without sprint (m/s),
         /// <paramref name="up"/> = away from the planet. <paramref name="charge"/> = share of a charging pulse,
-        /// <paramref name="load"/> = share of the hold in use (0 … 1).
+        /// <paramref name="load"/> = share of the hold in use (0 … 1), <paramref name="climb"/> = sinks or rises (-1 … 1, the
+        /// swimming leviathan; 0 for everything that stays on or over the ground). <paramref name="discharge"/>,
+        /// <paramref name="cooldown"/> = the moment a pulse goes off and the pause after it (0 … 1, crystal crawler),
+        /// <paramref name="full"/> = the hold is full.
         /// </summary>
         public void Step(float seconds, Vector3 up, bool ridden, float cruise, int stage, bool digging = false,
-            float charge = 0, float load = 0, bool unloading = false)
+            float charge = 0, float load = 0, bool unloading = false, float climb = 0, float discharge = 0, float cooldown = 0, bool full = false)
         {
             if (!(seconds > 0)) return;
             ShowStage(stage);
             Vector3 position = body.position, forward = body.forward;
             Vector3 moved = position - lastPosition;
-            float now = 0, yaw = 0, walked = 0, sidled = 0;
+            float now = 0, yaw = 0, walked = 0, sidled = 0, along = 0;
             if (seen && moved.sqrMagnitude < Jump * Jump)
             {
                 Vector3 way = Vector3.ProjectOnPlane(moved, up), heading = Vector3.ProjectOnPlane(forward, up).normalized;
                 now = way.magnitude / seconds;
                 walked = Vector3.Dot(way, heading);
+                along = Vector3.Dot(moved, forward);
                 sidled = Vector3.Dot(way, Vector3.Cross(up, heading));
                 yaw = Vector3.SignedAngle(Vector3.ProjectOnPlane(lastForward, up), Vector3.ProjectOnPlane(forward, up), up) / seconds;
             }
@@ -121,6 +139,9 @@ namespace PlanetHarvest.Vehicles
             signals[Boost] = Mathf.Clamp01((speed / cruise - 1.15f) / .5f);
             lift = Mathf.MoveTowards(lift, 1 - signals[Parked], seconds * 1.5f);
             signals[Dig] = digging ? 1 : 0;
+            digShown = Mathf.Lerp(digShown, signals[Dig], 1 - Mathf.Exp(-4 * seconds));
+            digTime += digShown * seconds;
+            signals[DigTime] = (float)digTime;
             float feet = Mathf.Abs(ahead) + Mathf.Abs(aside) + Mathf.Abs(arc);
             float share = 1 / Mathf.Max(FullGait, feet);
             signals[Walk] = ahead * share;
@@ -131,11 +152,47 @@ namespace PlanetHarvest.Vehicles
             signals[Charge] = Mathf.Clamp01(charge);
             signals[Load] = Mathf.Clamp01(load);
             signals[Unload] = unloading ? 1 : 0;
+            signals[Climb] = Mathf.Clamp(climb, -1, 1);
+            signals[Discharge] = Mathf.Clamp01(discharge);
+            signals[Cooldown] = Mathf.Clamp01(cooldown);
+            signals[Full] = full ? 1 : 0;
             float scale = model.lossyScale.x, gone = scale > 1e-4f ? feet * seconds / scale : 0;
+            if (halfGauge > 0 && scale > 1e-4f)
+            {
+                // Measured along the tracks, also on a slope. A turn to the right (yaw > 0) sends the left track ahead.
+                float swing = yaw * seconds * Mathf.Deg2Rad * halfGauge;
+                wayL += along / scale + swing;
+                wayR += along / scale - swing;
+                signals[WayL] = (float)wayL;
+                signals[WayR] = (float)wayR;
+            }
             motion.Step(seconds, signals, gone);
             legs?.Step(gone, signals[Walk], signals[Shuffle], signals[Pivot], signals[Gait]);
             // Hover machines lean into the curve, dip under braking and rise under throttle; tracked ones stay level.
             if (leans) model.localRotation = Quaternion.Euler(-Pitch * push, 0, -Lean * turn * signals[Speed]) * upright;
+        }
+
+        /// <summary>
+        /// The parked vehicle at once, exactly as its assembly leaves it: every part in its parked place, what spins at the
+        /// angle the test run of an order of <paramref name="seconds"/> ends with (<see cref="AssemblyTest.Signals"/>). The
+        /// idle swaying fades in afterwards. The next step reads no speed from the way the body was moved before.
+        /// </summary>
+        public void Settle(VehicleDig dig, float seconds, int stage, float load = 0)
+        {
+            ShowStage(stage);
+            seen = false;
+            speed = turn = push = lift = ahead = aside = arc = digShown = 0;
+            wayL = wayR = digTime = 0;
+            Array.Clear(signals, 0, signals.Length);
+            signals[Always] = signals[Parked] = 1;
+            signals[Load] = Mathf.Clamp01(load);
+            var run = new float[2 * Count];
+            AssemblyTest.Signals(1, seconds, run, AssemblyTest.PeakOf(dig));
+            var turned = new float[Count];
+            Array.Copy(run, Count, turned, 0, Count);
+            motion.Settle(signals, turned);
+            legs?.Step(0, 0, 0, 0, 0);
+            if (leans) model.localRotation = upright;
         }
 
         private void ShowStage(int stage)

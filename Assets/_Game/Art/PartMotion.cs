@@ -20,7 +20,16 @@ namespace PlanetHarvest.Art
         /// <summary>Grows by amount × signal (0.2 = a fifth larger), evenly.</summary>
         Swell,
         /// <summary>Grows and shrinks around its size by ± amount as strongly as the signal (heartbeat).</summary>
-        Pulse
+        Pulse,
+        /// <summary>
+        /// Straight run of an endless chain. The signal is a signed way (metres, not a share): the part slides by amount per
+        /// link and starts again after each link (<see cref="MoveSpec.Pitch"/>), so its links seem to run on. Not eased.
+        /// </summary>
+        Scroll,
+        /// <summary>Bent run of the same chain: turns by amount (degrees) per link and starts again after each link. Not eased.</summary>
+        ScrollTurn,
+        /// <summary>A wheel on that way: turns by amount (degrees) per metre, backwards when the way shrinks. Not eased.</summary>
+        Roll
     }
 
     /// <summary>What a repeating movement counts its cycles by (<see cref="MoveSpec.Pace"/>).</summary>
@@ -58,12 +67,17 @@ namespace PlanetHarvest.Art
         public readonly float Phase;
         /// <summary>Repeating movements: what <see cref="Rate"/> counts by, cycles per second or per metre.</summary>
         public readonly Pace Pace;
+        /// <summary>
+        /// Scrolling chains: metres of way per link. 0 = the amount of a <see cref="Art.Move.Scroll"/> (it slides as far as the
+        /// way goes); a <see cref="Art.Move.ScrollTurn"/> has to name it, the same value as the straight runs it joins.
+        /// </summary>
+        public readonly float Pitch;
 
         public MoveSpec(string part, Move move, Vector3 axis, float amount, int signal, float ease = 4, float rate = .5f,
-            float delay = 0, bool mirror = false, float phase = 0, Pace pace = Pace.Time)
+            float delay = 0, bool mirror = false, float phase = 0, Pace pace = Pace.Time, float pitch = 0)
         {
             Part = part; Move = move; Axis = axis; Amount = amount; Signal = signal; Ease = ease; Rate = rate; Delay = delay;
-            Mirror = mirror; Phase = phase; Pace = pace;
+            Mirror = mirror; Phase = phase; Pace = pace; Pitch = pitch;
         }
     }
 
@@ -79,6 +93,8 @@ namespace PlanetHarvest.Art
             public Transform T;
             public Vector3 Place, Scale;
             public Quaternion Turn;
+            /// <summary>A movement changes its size: the scale is written every step, also when it is back at rest.</summary>
+            public bool Sized;
         }
 
         private struct Track
@@ -87,7 +103,7 @@ namespace PlanetHarvest.Art
             public Move Move;
             public Pace Pace;
             public Vector3 Axis;
-            public float Amount, Ease, Rate, Start, Span, Phase;
+            public float Amount, Ease, Rate, Start, Span, Phase, Pitch;
             public float Shown, Angle;
         }
 
@@ -97,6 +113,10 @@ namespace PlanetHarvest.Art
         private readonly Quaternion[] turn;
         private readonly float[] swell;
         private float time, way;
+        /// <summary>Share of the swaying, bobbing and pulsing shown (1 unless the rig was just settled).</summary>
+        private float calm = 1;
+        /// <summary>Seconds in which they fade in after <see cref="Settle"/>.</summary>
+        public const float WakeSeconds = 3;
 
         /// <summary>Metres after which the counted way starts again (keeps its precision); seamless for rates in steps of 0.001.</summary>
         public const float WayLoop = 1000;
@@ -117,7 +137,7 @@ namespace PlanetHarvest.Art
                 var spec = specs[s];
                 if (!spec.Part.EndsWith("*", StringComparison.Ordinal))
                 {
-                    // A single numbered part (Tentakel_L2) keeps the wave phase of its place in the row.
+                    // A single numbered part (Feder2) keeps the wave phase of its place in the row.
                     if (byName.TryGetValue(spec.Part, out var one)) found.Add(Make(spec, one, 0, 1, Suffix(spec.Part)));
                     continue;
                 }
@@ -150,6 +170,7 @@ namespace PlanetHarvest.Art
                 joint = joints.Count;
                 joints.Add(new Joint { T = part, Place = part.localPosition, Turn = part.localRotation, Scale = part.localScale });
             }
+            if (spec.Move == Move.Swell || spec.Move == Move.Pulse) joints[joint].Sized = true;
             float delay = Mathf.Clamp01(spec.Delay);
             // Staggered rows: part i runs through its way while the signal goes from i × delay' to i × delay' + span.
             float whole = 1 + delay * (count - 1);
@@ -158,7 +179,8 @@ namespace PlanetHarvest.Art
                 Joint = joint, Signal = spec.Signal, Move = spec.Move, Pace = spec.Pace, Axis = spec.Axis.normalized,
                 Amount = spec.Mirror && index % 2 == 1 ? -spec.Amount : spec.Amount,
                 Ease = Mathf.Max(.1f, spec.Ease), Rate = spec.Rate,
-                Start = delay * index / whole, Span = 1 / whole, Phase = spec.Phase + spec.Delay * (phaseIndex >= 0 ? phaseIndex : index)
+                Start = delay * index / whole, Span = 1 / whole, Phase = spec.Phase + spec.Delay * (phaseIndex >= 0 ? phaseIndex : index),
+                Pitch = spec.Pitch > 0 ? spec.Pitch : spec.Move == Move.Scroll ? Mathf.Abs(spec.Amount) : 0
             };
         }
 
@@ -171,38 +193,87 @@ namespace PlanetHarvest.Art
             if (!(seconds > 0) || tracks.Length == 0) return;
             time += seconds;
             way = Mathf.Repeat(way + walked, WayLoop);
+            if (calm < 1) calm = Mathf.Min(1, calm + seconds / WakeSeconds);
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                ref var t = ref tracks[i];
+                t.Shown = Mathf.Lerp(t.Shown, Target(t, signals), 1 - Mathf.Exp(-t.Ease * seconds));
+                if (t.Move == Move.Spin) t.Angle = Mathf.Repeat(t.Angle + t.Amount * t.Shown * seconds, 360);
+            }
+            Pose(signals);
+        }
+
+        /// <summary>
+        /// Puts every part at once where its signal wants it, without the way there. A spinning part stands where
+        /// <paramref name="turned"/> brings it: the seconds each signal has run at full strength, by the index of the signal
+        /// (null = none). Swaying, bobbing and pulsing rest and fade in over the next <see cref="WakeSeconds"/>.
+        /// </summary>
+        public void Settle(float[] signals, float[] turned = null)
+        {
+            calm = 0;
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                ref var t = ref tracks[i];
+                t.Shown = Target(t, signals);
+                if (t.Move == Move.Spin)
+                    t.Angle = turned != null && (uint)t.Signal < (uint)turned.Length ? Mathf.Repeat(t.Amount * turned[t.Signal], 360) : 0;
+            }
+            Pose(signals);
+        }
+
+        private static float Read(in Track t, float[] signals)
+        {
+            float signal = (uint)t.Signal < (uint)signals.Length ? signals[t.Signal] : 0;
+            return float.IsNaN(signal) ? 0 : signal;
+        }
+
+        /// <summary>What a movement follows: its signal, for a part of a staggered row its own share of it.</summary>
+        private static float Target(in Track t, float[] signals)
+        {
+            float signal = Read(t, signals);
+            bool ranged = t.Move == Move.Turn || t.Move == Move.Slide;
+            return ranged && t.Span < 1 ? Mathf.Clamp01((signal - t.Start) / t.Span) : signal;
+        }
+
+        /// <summary>Adds up the movements of every part and sets it.</summary>
+        private void Pose(float[] signals)
+        {
+            float awake = calm * calm * (3 - 2 * calm);
             for (int j = 0; j < place.Length; j++) { place[j] = Vector3.zero; turn[j] = Quaternion.identity; swell[j] = 1; }
             for (int i = 0; i < tracks.Length; i++)
             {
                 ref var t = ref tracks[i];
-                float signal = (uint)t.Signal < (uint)signals.Length ? signals[t.Signal] : 0;
-                if (float.IsNaN(signal)) signal = 0;
-                bool ranged = t.Move == Move.Turn || t.Move == Move.Slide;
-                if (ranged && t.Span < 1) signal = Mathf.Clamp01((signal - t.Start) / t.Span);
-                t.Shown = Mathf.Lerp(t.Shown, signal, 1 - Mathf.Exp(-t.Ease * seconds));
                 switch (t.Move)
                 {
                     case Move.Spin:
-                        t.Angle = Mathf.Repeat(t.Angle + t.Amount * t.Shown * seconds, 360);
                         turn[t.Joint] = Quaternion.AngleAxis(t.Angle, t.Axis) * turn[t.Joint];
                         break;
                     case Move.Turn:
                         turn[t.Joint] = Quaternion.AngleAxis(t.Amount * t.Shown, t.Axis) * turn[t.Joint];
                         break;
                     case Move.Sway:
-                        turn[t.Joint] = Quaternion.AngleAxis(t.Amount * t.Shown * Wave(t), t.Axis) * turn[t.Joint];
+                        turn[t.Joint] = Quaternion.AngleAxis(t.Amount * t.Shown * awake * Wave(t), t.Axis) * turn[t.Joint];
                         break;
                     case Move.Slide:
                         place[t.Joint] += t.Axis * (t.Amount * t.Shown);
                         break;
                     case Move.Bob:
-                        place[t.Joint] += t.Axis * (t.Amount * t.Shown * Wave(t));
+                        place[t.Joint] += t.Axis * (t.Amount * t.Shown * awake * Wave(t));
                         break;
                     case Move.Swell:
                         swell[t.Joint] += t.Amount * t.Shown;
                         break;
                     case Move.Pulse:
-                        swell[t.Joint] += t.Amount * t.Shown * Wave(t);
+                        swell[t.Joint] += t.Amount * t.Shown * awake * Wave(t);
+                        break;
+                    case Move.Scroll:
+                        place[t.Joint] += t.Axis * (t.Amount * Link(Read(t, signals), t.Pitch));
+                        break;
+                    case Move.ScrollTurn:
+                        turn[t.Joint] = Quaternion.AngleAxis(t.Amount * Link(Read(t, signals), t.Pitch), t.Axis) * turn[t.Joint];
+                        break;
+                    case Move.Roll:
+                        turn[t.Joint] = Quaternion.AngleAxis(Mathf.Repeat(t.Amount * Read(t, signals), 360), t.Axis) * turn[t.Joint];
                         break;
                 }
             }
@@ -212,8 +283,16 @@ namespace PlanetHarvest.Art
                 if (!joint.T) continue;
                 joint.T.localPosition = joint.Place + place[j];
                 joint.T.localRotation = turn[j] * joint.Turn;
-                if (swell[j] != 1) joint.T.localScale = joint.Scale * Mathf.Max(0, swell[j]);
+                if (joint.Sized) joint.T.localScale = joint.Scale * Mathf.Max(0, swell[j]);
             }
+        }
+
+        /// <summary>Share of a link (-0.5 … 0.5) a chain has moved past its rest after a signed way; 0 without a pitch.</summary>
+        private static float Link(float way, float pitch)
+        {
+            if (!(pitch > 0)) return 0;
+            float links = way / pitch + .5f;
+            return links - Mathf.Floor(links) - .5f;
         }
 
         private float Wave(in Track t) => Mathf.Sin(((t.Pace == Pace.Way ? way : time) * t.Rate + t.Phase) * 2 * Mathf.PI);

@@ -306,6 +306,40 @@ Shader "Planet Harvest/Earth Terrain"
                 return lerp(lit, lerp(tint, 1, valid ? 0.3 : 0.08), (half)(own.y * (0.86 + 0.14 * sin(_Time.y * 4))));
             }
 
+            // Ground that is about to break (Mining/GroundBreakMarks.cs): place (planet-local, m) and radius; strength and
+            // colour (0 plain cracks, 1 plasma, 2 crystal crawler, 3 violet). Count 0 = nothing is computed.
+            #define PH_BREAK_MARKS 8
+            float4 _PHBreakMarks[PH_BREAK_MARKS];
+            float4 _PHBreakInfo[PH_BREAK_MARKS];
+            float _PHBreakCount;
+
+            // Cracks that open with the strength, dark in cold rock and lit from inside in hot rock, on a soft glow.
+            half3 BreakMarks(half3 lit, float3 p)
+            {
+                float3 glow = 0;
+                float open = 0;
+                int entries = min((int)_PHBreakCount, PH_BREAK_MARKS);
+                UNITY_LOOP
+                for (int k = 0; k < entries; k++)
+                {
+                    float at = distance(p, _PHBreakMarks[k].xyz) / max(_PHBreakMarks[k].w, 0.01);
+                    float share = (1 - smoothstep(0.45, 1.0, at)) * _PHBreakInfo[k].x;
+                    float kind = _PHBreakInfo[k].y;
+                    // Crystal crawler: its pink accent, the same light as its lumps (GroundBreak.CrawlerAccent).
+                    float3 tint = kind < 0.5 ? float3(0, 0, 0) : kind < 1.5 ? float3(2.4, 0.85, 0.2)
+                        : kind < 2.5 ? float3(2.2, 0.172, 1.271) : float3(1.2, 0.6, 2.1);
+                    glow += tint * share;
+                    open = max(open, share);
+                }
+                UNITY_BRANCH
+                if (open <= 0.001) return lit;
+                // The seams of two noises: a net of cracks, wider the further it has opened.
+                float seam = min(abs(Noise(p * 1.7 + 8.1) - 0.5), abs(Noise(p * 3.1 + 2.4) - 0.5) * 1.6);
+                half crack = (half)((1 - smoothstep(0.02, 0.03 + 0.07 * open, seam)) * saturate(open * 2));
+                lit *= 1 - 0.65h * crack;
+                return lit + (half3)glow * (crack * 0.9h + 0.10h);
+            }
+
             // Water lines of the bodies (Planets/EarthLandscape.cs): x = original line, y = shown line (0 = empty).
             float4 _PHShoreLines[4];
 
@@ -515,6 +549,8 @@ Shader "Planet Harvest/Earth Terrain"
                 // Robot zones, the same way: a uniform branch, nothing is computed while no zone is shown.
                 UNITY_BRANCH
                 if (_PHZoneGrid.z > 0) lit = ZoneOverlay(lit, p, ddx(p), ddy(p), TransformWorldToObjectDir(normalWS));
+                UNITY_BRANCH
+                if (_PHBreakCount > 0) lit = BreakMarks(lit, p);
                 lit = MixFog(lit, i.fog);
                 // Chosen at the end, not by an early return: the code above needs screen derivatives, which must not depend
                 // on a branch that differs within a pixel quad. Back faces are hardly ever visible, so it costs nothing.

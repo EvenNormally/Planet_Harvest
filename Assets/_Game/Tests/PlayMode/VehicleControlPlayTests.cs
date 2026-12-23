@@ -45,6 +45,11 @@ namespace PlanetHarvest.Tests
             var miner = game.Miner;
             var body = miner.Vehicles.Body(kind);
             var cargo = miner.Vehicles.Cargo(kind);
+            // The rider kneels in the cab, the camera keeps its place over the roof.
+            var seat = Art.ModelLibrary.Find(body, "Sitzpunkt");
+            Assert.NotNull(seat, "seat in the cab");
+            Assert.Less(Vector3.Distance(miner.transform.position, seat.position + body.up * .9f), .3f, "sits in the cab");
+            Assert.Greater(Vector3.Dot(miner.GetComponentInChildren<Camera>().transform.position - body.position, body.up), VehicleBay.Spec(kind).Size.y, "camera over the roof");
             var before = new HashSet<Vector3Int>(miner.Planet.Data.Removed);
             yield return game.HoldFor(1.5f, Key.F);
             miner.Excavations.CompleteAll();
@@ -83,6 +88,11 @@ namespace PlanetHarvest.Tests
             var body = miner.Vehicles.Body(kind);
             var cargo = miner.Vehicles.Cargo(kind);
             var driver = miner.Vehicles.Driver(kind);
+            // The rider kneels on the neck in front of the bud.
+            var seat = Art.ModelLibrary.Find(body, "Sitzpunkt");
+            Assert.NotNull(seat, "saddle");
+            Assert.Greater(Vector3.Dot(seat.position - body.position, body.forward), 1.2f, "the saddle is on the neck");
+            Assert.Less(Vector3.Distance(miner.transform.position, seat.position + body.up * .9f), .4f, "kneels in the saddle");
             // A swath first: its floor stays set, and charging must not cut another swath with it.
             yield return game.HoldFor(1, Key.F);
             miner.Excavations.CompleteAll();
@@ -101,8 +111,11 @@ namespace PlanetHarvest.Tests
             miner.Excavations.CompleteAll();
             Assert.AreEqual(0, NewCells(game, before).Count, "nothing dissolves before the release");
             Assert.IsFalse(driver.TooHard, "charging starts no refused cut either");
+            Assert.AreEqual(0, driver.ShownCooldown, "no pause before the pulse");
             game.Release();
             yield return new WaitForSeconds(.5f);
+            Assert.Greater(driver.ShownCooldown, 0, "the core refills after the pulse");
+            Assert.Less(driver.ShownCooldown, 1);
             miner.Excavations.CompleteAll();
             yield return null;
             var cut = NewCells(game, before);

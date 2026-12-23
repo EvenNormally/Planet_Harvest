@@ -77,6 +77,9 @@ namespace PlanetHarvest.Characters
         private float[] toolHidden;
         private float toolClock, nextStrike;
         private UpperAction upper;
+        // state of the held tool as its owner reports it
+        private int toolLevel;
+        private bool toolAims, toolOut;
 
         // observed motion (frame of the poses: planet or station-local)
         private Vector3 lastPosition, velocity;
@@ -265,7 +268,7 @@ namespace PlanetHarvest.Characters
                 if (instance && rig != null)
                 {
                     // as in the first person (FieldEquipment): the idle pose hides the effect parts of the model
-                    toolRigs[tool] = new ToolRig(rig) { Recharge = MiningTools.Spec((MiningTool)tool).RepeatSeconds };
+                    toolRigs[tool] = FieldEquipment.CreateRig((MiningTool)tool, rig, toolLevel);
                     toolBindings[tool] = new ToolRigBinding(rig, instance);
                 }
             }
@@ -281,20 +284,35 @@ namespace PlanetHarvest.Characters
 
         /// <summary>
         /// Moves the parts of the held tool. Poses only say "working", so uses are struck at the tool's own pace for as
-        /// long as the miner works.
+        /// long as the miner works. Preparation and a swarm or charge that is out come with the poses
+        /// (<see cref="SetToolState"/>).
         /// </summary>
         private void MoveTool(float dt)
         {
             toolClock += dt;
             var rig = HeldRig;
             if (rig == null || dt <= 0) return;
+            rig.Aim(toolAims);
+            rig.Busy = toolOut;
             if (upper == UpperAction.Drill && toolClock >= nextStrike)
             {
+                rig.Recharge = HandToolCatalog.Stage((MiningTool)heldTool, toolLevel).RepeatSeconds;
                 rig.Strike();
                 nextStrike = toolClock + Mathf.Max(.05f, rig.Recharge);
             }
             rig.Step(dt);
             if (Seen()) toolBindings[heldTool].Apply(rig);
+        }
+
+        /// <summary>
+        /// What the held tool does beyond cutting: its bought stage (recharge time), held ready (charging, planned tunnel),
+        /// its swarm or thrown charge still out. Figures nobody tells anything (title, lobby) keep a resting tool.
+        /// </summary>
+        public void SetToolState(int level, bool aims, bool isOut)
+        {
+            toolLevel = level;
+            toolAims = aims;
+            toolOut = isOut;
         }
 
         private bool Seen()

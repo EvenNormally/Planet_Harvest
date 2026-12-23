@@ -130,6 +130,15 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, ExpeditionCrew.ActAirborne & gestures);
             Assert.AreEqual(ExpeditionCrew.ActAirborne, ExpeditionCrew.ActMask & ExpeditionCrew.ActAirborne);
             Assert.AreEqual(gestures, ExpeditionCrew.ActMask & gestures);
+            // Every flag has its own bit and passes the mask.
+            int all = gestures;
+            foreach (int bit in new[] { ExpeditionCrew.ActHolding, ExpeditionCrew.ActWorking, ExpeditionCrew.ActSwimming, ExpeditionCrew.ActRiding,
+                         ExpeditionCrew.ActAirborne, ExpeditionCrew.ActAiming, ExpeditionCrew.ActToolOut })
+            {
+                Assert.AreEqual(0, all & bit, bit.ToString());
+                all |= bit;
+            }
+            Assert.AreEqual(ExpeditionCrew.ActMask, all);
         }
     }
 }

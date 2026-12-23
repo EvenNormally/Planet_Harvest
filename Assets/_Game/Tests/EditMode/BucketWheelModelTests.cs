@@ -31,7 +31,13 @@ namespace PlanetHarvest.Tests
             instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             try
             {
-                foreach (var node in new[] { "Unterwagen", "Oberbau", "Ausleger", "Schaufelrad", "BW_Cam", "BW_Seat" })
+                // Poses set by BucketWheelRig (slew, luff with its two cylinders, pinions, wheel) and the four steered crawler units.
+                foreach (var node in new[]
+                {
+                    "Unterwagen", "Oberbau", "Ausleger", "Schaufelrad", "BW_Cam", "BW_Seat",
+                    "Hubzylinder_L", "Hubstange_L", "Hubzylinder_R", "Hubstange_R", "Schwenkritzel0", "Schwenkritzel1",
+                    "Raupe_L", "Raupe_R", "Raupe_HL", "Raupe_HR"
+                })
                     Assert.IsNotNull(FindDeep(instance.transform, node), $"node '{node}' fehlt");
 
                 // Hull about 12 × 15 × 30 m (±15 %), compared axis-independently (sorted extents).
@@ -48,6 +54,20 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(10f, diameter, 10f * .15f, $"wheel {wheel.x:F1} × {wheel.y:F1} × {wheel.z:F1} m");
             }
             finally { PrefabUtility.UnloadPrefabContents(instance); }
+        }
+
+        /// <summary>Barrel and rod keep pointing at each other at every luff and rest where the model has them (bearings from the manifest).</summary>
+        [Test]
+        public void TheLuffingCylindersStayInLine()
+        {
+            Vector3 barrel = new Vector3(-.95f, 13.4f, -.2f), rod = new Vector3(-.95f, 8.9732f, 6.7775f), hinge = new Vector3(0, 6.2f, 3);
+            foreach (float luff in new[] { 0f, 10f, Vehicles.BucketWheelRig.TravelLuff, -Vehicles.BucketWheelRig.MaxLuff })
+            {
+                Vehicles.BucketWheelRig.Reach(barrel, rod, hinge, Quaternion.AngleAxis(-luff, Vector3.right), out Vector3 now, out Quaternion turn);
+                Assert.AreEqual((rod - hinge).magnitude, (now - hinge).magnitude, 1e-3f, "the rod's bearing stays on the boom");
+                Assert.Less(Vector3.Angle(turn * (rod - barrel), now - barrel), .1f, "in line at " + luff);
+                if (luff == 0) Assert.Less(Vector3.Distance(rod, now) + Quaternion.Angle(Quaternion.identity, turn), .1f, "rests");
+            }
         }
     }
 }

@@ -185,6 +185,39 @@ namespace PlanetHarvest.Vehicles
     }
 
     /// <summary>
+    /// What a hover vehicle shows of its hold (presentation, no Unity objects): it grows = material comes in, it shrinks = an
+    /// intake empties it. Host and guests read the same replicated hold, so no extra network data. <c>default</c> has seen
+    /// nothing yet: the first look only notes the amount.
+    /// </summary>
+    public struct HoldWatch
+    {
+        /// <summary>How long one intake shows (s), one swallowed pack, and one unloading step (bridges the steps of a cargo dock).</summary>
+        public const float GatherSeconds = 1, GulpSeconds = .4f, EmptySeconds = 1.2f;
+        private long amount;
+        private bool known;
+        private float gatherUntil, gulpUntil, nextGulp, emptyUntil;
+
+        /// <summary>Notes the hold's amount now. Growth in quick steps (a dock loads the hold) counts as one gulp.</summary>
+        public void See(long held, float now)
+        {
+            if (known && held > amount)
+            {
+                gatherUntil = now + GatherSeconds;
+                if (now >= nextGulp) gulpUntil = now + GulpSeconds;
+                nextGulp = now + GulpSeconds;
+            }
+            else if (known && held < amount) emptyUntil = now + EmptySeconds;
+            amount = held;
+            known = true;
+        }
+
+        public bool Gathering(float now) => now < gatherUntil;
+        /// <summary>1 while a pack goes down, otherwise 0.</summary>
+        public float Gulp(float now) => now < gulpUntil ? 1 : 0;
+        public bool Emptying(float now) => now < emptyUntil;
+    }
+
+    /// <summary>
     /// The crew's vehicles: bought at the station bank with shared credits, parked beside the base pad, ridden with E.
     /// Hover vehicles use the player's own radial-gravity physics with a speed boost; the model hovers under the rider.
     /// Heavy mining vehicles (<see cref="VehicleSpec.Heavy"/>) are driven by <see cref="HeavyVehicleDriver"/>: the rider
@@ -244,6 +277,8 @@ namespace PlanetHarvest.Vehicles
         private readonly float[] stride = new float[Catalog.Length];
         /// <summary>Cargo holds (heavy vehicles, hauler, collector, bike from stage 2); null without a hold.</summary>
         private readonly HarvestInventory[] holds = new HarvestInventory[Catalog.Length];
+        /// <summary>Hover vehicles: what their bodies show of the hold.</summary>
+        private readonly HoldWatch[] watches = new HoldWatch[Catalog.Length];
         private readonly HeavyVehicleDriver[] drivers = new HeavyVehicleDriver[Catalog.Length];
         private readonly float[] fitProbes = new float[StripBench.ProbeCount];
         private readonly float[] fitScratch = new float[StripBench.ProbeCount];
@@ -1230,6 +1265,7 @@ namespace PlanetHarvest.Vehicles
         {
             for (int i = 0; i < state.Length; i++)
             {
+                bool appears = state[i].owned && (!bodies[i] || !bodies[i].gameObject.activeSelf);
                 if (state[i].owned && !bodies[i])
                 {
                     var spec = Catalog[i];
@@ -1255,6 +1291,12 @@ namespace PlanetHarvest.Vehicles
                     bodies[i] = root;
                     if (spec.Heavy) root.SetPositionAndRotation(state[i].position, state[i].rotation);
                 }
+                // A parked vehicle starts in the pose its assembly ended with, instead of easing into it.
+                if (appears && rigs[i] != null && state[i].rider < 0)
+                    rigs[i].Settle(Catalog[i].Dig, Assembly != null ? Assembly.LastTotal((VehicleKind)i) : VehicleOrders.AssemblyDuration((VehicleKind)i),
+                        state[i].level, Catalog[i].Heavy ? 0 : HoldShare(i));
+                // A vehicle that is gone took its cargo along: that is no unloading.
+                if (!state[i].owned) watches[i] = default;
                 if (bodies[i]) bodies[i].gameObject.SetActive(state[i].owned);
             }
         }
@@ -1343,8 +1385,8 @@ namespace PlanetHarvest.Vehicles
             drivers[index] = driver;
             if (model) rigs[index] = VehicleRig.Create((VehicleKind)index, root, model);
             // A walker or the leviathan with a saddle: the rider sits in it. The camera orbits its anchor, which leaves the
-            // body: the view must not bob with every step.
-            if (model && (spec.Dig == VehicleDig.Field || spec.Dig == VehicleDig.Maw) && ModelLibrary.Find(model, "Sitzpunkt") is { } saddle)
+            // body: the view must not bob with every step. The borer has a cab and no camera anchor: its camera keeps to the roof.
+            if (model && (spec.Dig == VehicleDig.Field || spec.Dig == VehicleDig.Maw || spec.Dig == VehicleDig.Tunnel) && ModelLibrary.Find(model, "Sitzpunkt") is { } saddle)
             {
                 var view = ModelLibrary.Find(model, "Kamerapunkt");
                 if (view) view.SetParent(root, true);
@@ -1385,26 +1427,46 @@ namespace PlanetHarvest.Vehicles
                     body.SetPositionAndRotation(rider.position - rider.up * (1.05f - hover), rider.rotation);
                 }
                 else body.SetPositionAndRotation(s.position + s.rotation * Vector3.up * ((.12f + hover) * (rigs[i] != null ? rigs[i].Lift : 1)), s.rotation);
+                float now = Time.time;
+                watches[i].See(holds[i] != null ? holds[i].Amount : 0, now);
+                // Taking material in shows on the mouth of the collector and on the dish of the parked hauler (passive intake);
+                // what the others take in shows as load.
+                bool collector = Catalog[i].Collector;
+                bool taking = watches[i].Gathering(now) &&
+                    (collector || (s.rider < 0 && VehicleUpgrades.Stage((VehicleKind)i, s.level).PassiveIntake));
                 if (rigs[i] != null)
-                    rigs[i].Step(Time.deltaTime, body.up, s.rider >= 0, (float)Progression.Balancing.ProgressionBalance.WalkSpeed * SpeedFactor((VehicleKind)i), s.level);
+                    rigs[i].Step(Time.deltaTime, body.up, s.rider >= 0, (float)Progression.Balancing.ProgressionBalance.WalkSpeed * SpeedFactor((VehicleKind)i), s.level,
+                        taking, collector ? watches[i].Gulp(now) : 0, HoldShare(i), watches[i].Emptying(now));
                 else if (spinners[i] != null)
                     foreach (var part in spinners[i]) part.localRotation = Quaternion.Euler(0, Time.time * (s.rider >= 0 ? 360 : 60), 0);
             }
+        }
+
+        /// <summary>Share of a hold in use (0 … 1), 0 without a hold.</summary>
+        private float HoldShare(int index)
+        {
+            var hold = holds[index];
+            return hold != null && hold.Capacity > 0 ? Mathf.Clamp01((float)((double)hold.Amount / hold.Capacity)) : 0;
         }
 
         /// <summary>Heavy bodies: rings turn while digging, legs swing while the body moves.</summary>
         private void AnimateHeavy(int i, Transform body)
         {
             float dt = Time.deltaTime;
-            bool digging = drivers[i] && drivers[i].Digging;
+            // Also on a guest, which reads the work of borer and leviathan from the replicated state.
+            bool digging = drivers[i] && drivers[i].ShownDigging;
             if (rigs[i] != null)
             {
                 var stage = Stage((VehicleKind)i);
                 var driver = drivers[i];
-                bool field = driver && driver.Spec.Dig == VehicleDig.Field;
+                bool field = driver && driver.Spec.Dig == VehicleDig.Field, maw = driver && driver.Spec.Dig == VehicleDig.Maw;
+                // Shows its hold: the crawler's load, ore heap, level pointer and bunker doors of the borer and the bucket wheel.
+                bool hold = field || (driver && (driver.Spec.Dig == VehicleDig.Tunnel || driver.Spec.Dig == VehicleDig.Strip));
+                // The leviathan has no hold: its petals wind up from bite to bite, the gullet fills with them and the layers go to orbit.
                 rigs[i].Step(dt, body.up, state[i].rider >= 0, stage.DriveSpeed > 0 ? stage.DriveSpeed : 6, state[i].level,
-                    field ? driver.ShownDigging && !driver.Charging : digging, field ? driver.ChargeShare : 0,
-                    field ? driver.LoadShare : 0, field && driver.ShownUnloading);
+                    field ? driver.ShownDigging && !driver.Charging : digging, maw ? driver.BiteProgress : field ? driver.ChargeShare : 0,
+                    maw ? driver.GulletShare : hold ? driver.LoadShare : 0, maw ? driver.ShownSwallowing : hold && driver.ShownUnloading,
+                    maw ? driver.ShownClimb : 0, field ? driver.ShownDischarge : 0, field ? driver.ShownCooldown : 0, hold && driver.Full);
                 return;
             }
             if (spinners[i] != null && digging)
@@ -1487,6 +1549,7 @@ namespace PlanetHarvest.Vehicles
                     state[i].orderRotation = s.orderRotation;
                 }
                 if (full && drivers[i]) drivers[i].ResetAfterLoad();
+                if (full) watches[i] = default;
                 long capacity = Catalog[i].CargoCapacityAt(state[i].level);
                 if (holds[i] == null && capacity > 0 && !Catalog[i].Heavy) holds[i] = new HarvestInventory(capacity);
                 var hold = holds[i];
@@ -1631,6 +1694,7 @@ namespace PlanetHarvest.Vehicles
 
         private void OnDestroy()
         {
+            Assembly?.Dispose();
             if (finish) Destroy(finish);
         }
     }

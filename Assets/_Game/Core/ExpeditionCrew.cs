@@ -61,7 +61,7 @@ namespace PlanetHarvest.Core
         public int beamStamp;
         public bool beamLayout;
         public string beamContent;
-        /// <summary>"pose": what the sender's hands show (<see cref="ExpeditionCrew.ActHolding"/> | <see cref="ExpeditionCrew.ActWorking"/>).</summary>
+        /// <summary>"pose": what the sender's hands show (<see cref="ExpeditionCrew.ActHolding"/> | <see cref="ExpeditionCrew.ActWorking"/> …).</summary>
         public int act;
         /// <summary>
         /// Host → guest ("update", once a second): states, rates and totals of the logistics overview
@@ -73,6 +73,11 @@ namespace PlanetHarvest.Core
         /// (<see cref="Planets.Flora.PlantId"/>); empty without one. The whole set travels only with "world".
         /// </summary>
         public int[] felled;
+        /// <summary>
+        /// Host → guest ("update"): how the ground mined in this update came apart (<see cref="BreakNote"/>), at most
+        /// <see cref="GroundBreakQueue.MostNotes"/>. Effect only; cells without a note crumble.
+        /// </summary>
+        public BreakNote[] breaks;
         /// <summary>
         /// Host → guest ("update"): bits of the parts of <see cref="state"/> that were left out because they did not change
         /// since the last update (<see cref="CrewSections"/>); the guest keeps its copy. 0 = everything is carried ("world").
@@ -364,6 +369,9 @@ namespace PlanetHarvest.Core
                 if (args[i] == "-harvestJoin" && i + 1 < args.Length) Join(args[++i], port);
             }
         }
+
+        /// <summary>Guest: how long a note about mined ground counts (a few updates, so the digging of a machine shows without gaps).</summary>
+        private const float BreakNoteSeconds = .35f;
 
         private void TrackEdit(Vector3Int cell)
         {
@@ -901,6 +909,7 @@ namespace PlanetHarvest.Core
             // Hotbar pins (version 19) are personal: a full state (load, join, back to solo) sets every player's pins; an
             // update leaves them alone (a guest applies its own changes at once, the host only keeps a copy for its save).
             if (full) miner.Equipment.Pins.Restore(local.hotbarPins);
+            if (guest) OwnToolOut = (local.act & ActToolOut) != 0;
             if (guest) ApplyCrewView(state, full);
             else if (full) ApplyCrew(state);
             if (guest) { miner.Hub.Replica = true; miner.Hub.FollowPhase(state.stationPhase); if (full) miner.Hub.Snap(); }
@@ -1747,6 +1756,7 @@ namespace PlanetHarvest.Core
                     link.DropPeer(waiting.Peer);
                 }
             }
+            miner.Planet.Breaks.Noting = ReadyGuests > 0;
             if (ReadyGuests == 0) return;
             for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
                 if (members[seat].Ready) StepMemberCut(members[seat]);
@@ -1764,6 +1774,7 @@ namespace PlanetHarvest.Core
                 update.logisticsStats = miner.HostLogistics;
             }
             if (pendingPlants.Count > 0) update.felled = pendingPlants.ToArray();
+            update.breaks = miner.Planet.Breaks.TakeNotes();
             // Freight, vehicles, robots, water and backpacks only when they changed.
             update.same = sentSections.Strip(state);
             SendToLinked(update);
@@ -1957,6 +1968,10 @@ namespace PlanetHarvest.Core
             // Sections the host left out are unchanged: the state is complete again before it is checked and applied.
             if (full) heldSections.Clear();
             heldSections.Fill(packet.state, full ? 0 : packet.same);
+            // Before the cells they belong to (effect only; the queue checks the values).
+            if (!full && packet.breaks != null)
+                for (int i = 0; i < packet.breaks.Length && i < GroundBreakQueue.MostNotes; i++)
+                    miner.Planet.Breaks.Expect(packet.breaks[i], Time.time + BreakNoteSeconds);
             Apply(packet.state, full, true);
             if (!full) miner.PlantsFell(packet.felled);
             // Logistics statistic of the host (#301), once a second; the guest's replica measures nothing itself.
@@ -1990,7 +2005,8 @@ namespace PlanetHarvest.Core
             m.Rotation = p.rotation;
             m.Profile = p.profile;
             m.Location = (Station.CrewLocation)p.location;
-            m.Act = p.act & ActMask;
+            // Whether a swarm or charge is out is the host's knowledge, never the guest's word.
+            m.Act = p.act & ActMask & ~ActToolOut | (miner.ToolOut(m.Seat, m.Pack, m.Tools.Active) ? ActToolOut : 0);
             ShowMember(m);
             if (p.kind == "pose") return;
             bool atBank = m.Location == Station.CrewLocation.Station && Station.SpaceStationHub.NearBank(p.position);
@@ -2721,10 +2737,14 @@ namespace PlanetHarvest.Core
         /// Bits 4-5 carry the last one-shot gesture (<see cref="Characters.Gesture"/> Interact, Deliver, Wave as 1-3), bits 6-8
         /// a counter that changes with every new gesture, so a gesture plays once on every other client even though
         /// poses repeat ten times a second. Bit 9 says the feet have no ground (jump, fall, thrust); without it the figure
-        /// stands or walks.
+        /// stands or walks. Bit 10: the tool is held ready (charging, planned tunnel); bit 11, set by the host: the swarm or
+        /// the thrown charge of the held tool is still out.
         /// </summary>
         public const int ActHolding = 1, ActWorking = 2, ActSwimming = 4, ActRiding = 8,
-            ActGestureShift = 4, ActCounterShift = 6, ActAirborne = 512, ActMask = 0x3FF;
+            ActGestureShift = 4, ActCounterShift = 6, ActAirborne = 512, ActAiming = 1024, ActToolOut = 2048, ActMask = 0xFFF;
+
+        /// <summary>Guest: the host says that the own tool's swarm or thrown charge is still out (display only).</summary>
+        internal bool OwnToolOut { get; private set; }
 
         private int gestureCode, gestureCounter;
 
@@ -2748,7 +2768,9 @@ namespace PlanetHarvest.Core
             // A switched-off controller (cutscene) keeps its last value, so it counts as standing.
             else if (mover && mover.isActiveAndEnabled && !mover.IsGrounded) act |= ActAirborne;
             var equipment = miner.Equipment;
-            if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0) act |= ActHolding | (equipment.Working ? ActWorking : 0);
+            if (equipment && equipment.HoldsTool && (act & ActSwimming) == 0)
+                act |= ActHolding | (equipment.Working ? ActWorking : 0) | (equipment.Preparing ? ActAiming : 0) |
+                    (equipment.ToolOut ? ActToolOut : 0);
             return act;
         }
 
@@ -2821,6 +2843,7 @@ namespace PlanetHarvest.Core
             rig.SetGrounded((act & ActAirborne) == 0);
             rig.Observe(member.Avatar.position, member.Avatar.rotation, Time.time);
             bool holding = (act & ActHolding) != 0;
+            rig.SetToolState(member.Tools.Level(member.Tools.Active), (act & ActAiming) != 0, (act & ActToolOut) != 0);
             figure.HoldTool(holding ? (int)member.Tools.Active : -1);
             rig.SetUpper(!holding ? Characters.UpperAction.None
                 : (act & ActWorking) != 0 ? Characters.UpperAction.Drill : Characters.UpperAction.Hold);
@@ -2839,6 +2862,10 @@ namespace PlanetHarvest.Core
             if (!member.Avatar) return;
             if (member.Location == Station.CrewLocation.Station)
                 member.Avatar.SetPositionAndRotation(miner.Hub.ToWorld(member.Position), miner.Hub.ToWorld(member.Rotation));
+            // In a closed cab the figure kneels with the machine, not with the view of its player.
+            else if ((member.Act & ActRiding) != 0 && miner.Vehicles && miner.Vehicles.RiddenBy(member.Seat) is { } ridden &&
+                     miner.Vehicles.Driver(ridden) is { } machine && machine && machine.CabPose(out var place, out var facing))
+                member.Avatar.SetPositionAndRotation(place, facing);
             else member.Avatar.SetPositionAndRotation(member.Position, member.Rotation);
         }
 

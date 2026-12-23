@@ -107,10 +107,36 @@ namespace PlanetHarvest.Vehicles
         private float modeLeft;
         /// <summary>Crystal crawler pulse: charge time, charging now, earliest next charge; a guest rider counts its own hold time for the HUD.</summary>
         private float charge, nextPulse, guestCharge;
-        /// <summary>Guest: until when the body shows digging and unloading, and the hold it saw last.</summary>
-        private float guestDigUntil, guestUnloadUntil;
+        /// <summary>
+        /// Pulse, presentation on host and guest: when the last one went off (guest: its own release or the first note of the
+        /// crater) and when a guest last saw a note of the field near the body.
+        /// </summary>
+        private float lastPulse = -1000, guestField = -1000;
+        /// <summary>
+        /// Length of the flash of a pulse (s), pause between two notes of the field that belong to different cuts (s), and the
+        /// share of the cooldown after which a guest takes a note for the next pulse (its clock jitters with the network).
+        /// </summary>
+        private const float DischargeSeconds = .35f, FieldGap = .5f, PulseApart = .8f;
+        /// <summary>
+        /// Host and guest: a shrinking hold shows as unloading, whatever empties it (a hopper, the elevator intake, a hauler's
+        /// transfer beam). Presentation only.
+        /// </summary>
+        private HoldWatch holdWatch;
+        /// <summary>Guest: until when the body shows digging, and the hold it saw last.</summary>
+        private float guestDigUntil;
         private long guestHold;
         private const float GuestShowSeconds = 1.2f;
+        /// <summary>
+        /// Leviathan, presentation: when the last bite went down, the eased time between two bites, how full the gullet looks,
+        /// and (guest) the focus of the last bite the host noted.
+        /// </summary>
+        private float lastBite = -1000, biteEvery = UsualBite, gullet;
+        private Vector3 guestBite;
+        /// <summary>
+        /// Time between two bites before one was measured and the longest one (more is a pause), share of the gullet a bite
+        /// fills, share it loses per second, and how long a swallowed layer takes through the trunk to the chalice (s).
+        /// </summary>
+        private const float UsualBite = .6f, LongestBite = 1.5f, BiteFill = .3f, GulletDrain = .25f, PassSeconds = 1.5f;
         private bool charging;
         /// <summary>Leviathan: speed along its heading (momentum).</summary>
         private float swimSpeed;
@@ -200,14 +226,30 @@ namespace PlanetHarvest.Vehicles
         /// <summary>Crystal crawler pulse: charging now (host, or the guest rider's own hold) and the charge share (0 … 1).</summary>
         public bool Charging => charging || guestCharge > 0;
         /// <summary>
-        /// What the body shows of the work (presentation). The host knows it; a guest reads digging and unloading from the
-        /// replicated hold (it grows or shrinks) and, as the rider, from its own key.
+        /// What the body shows of the work (presentation). The host knows when it digs; a guest reads it from the replicated
+        /// hold (it grows) and, as the rider, from its own key. Both read unloading from the hold (it shrinks).
         /// </summary>
         public bool ShownDigging => Digging || guestCharge > 0 || Time.time < guestDigUntil;
-        public bool ShownUnloading => Unloading || Time.time < guestUnloadUntil;
+        public bool ShownUnloading => Unloading || holdWatch.Emptying(Time.time);
         /// <summary>Share of the hold in use (0 … 1).</summary>
         public float LoadShare => cargo != null && cargo.Capacity > 0 ? Mathf.Clamp01((float)((double)cargo.Amount / cargo.Capacity)) : 0;
         public float ChargeShare => Mathf.Clamp01((charging ? charge : guestCharge) / HeavyControl.PulseChargeSeconds);
+        /// <summary>Crystal crawler, what its body shows: the flash of a pulse that just went off (1 … 0) and the share left of the pause after it.</summary>
+        public float ShownDischarge => Mathf.Clamp01(1 - (Time.time - lastPulse) / DischargeSeconds);
+        public float ShownCooldown => Mathf.Clamp01(1 - (Time.time - lastPulse) / HeavyControl.PulseCooldown);
+        /// <summary>
+        /// Leviathan, what its body shows (host and guest): the way to the next bite (0 right after one, 1 when the next is
+        /// due), how full the gullet is of the last bites, and a swallowed layer still on its way to orbit.
+        /// </summary>
+        public float BiteProgress => ShownDigging ? Mathf.Clamp01((Time.time - lastBite) / biteEvery) : 0;
+        public float GulletShare => gullet;
+        public bool ShownSwallowing => Time.time < lastBite + PassSeconds;
+        /// <summary>
+        /// Leviathan: sinks or rises (-1 … 1), eased. Read from the nose, which <see cref="Swim"/> pitches by the eased lift
+        /// input: the pose is replicated, so a guest sees it for every rider.
+        /// </summary>
+        public float ShownClimb => spec.OrbitSuction && planet != null && bay != null && bay.Rider(kind) >= 0
+            ? Mathf.Clamp(ShownPitch / SwimPitch, -1, 1) : 0;
         /// <summary>Crystal crawler pulse: crater radius if released now (m).</summary>
         public float PulseRadius => HeavyControl.PulseRadius(charging ? charge : guestCharge, Stage);
         /// <summary>Last finished job: removed cells, cells left standing as too hard, and the hardest refused class.</summary>
@@ -286,6 +328,22 @@ namespace PlanetHarvest.Vehicles
             cameraAnchor = view;
         }
 
+        /// <summary>Middle of the rider's capsule over the seat or the roof (m).</summary>
+        private const float SeatRise = .9f;
+
+        /// <summary>
+        /// Closed cab (borer): where a crew member's figure kneels. It tilts with the body and faces ahead whatever its player
+        /// looks at, or it would turn and stand through the walls. False: the figure keeps its player's own pose.
+        /// </summary>
+        public bool CabPose(out Vector3 position, out Quaternion rotation)
+        {
+            position = transform.position;
+            rotation = transform.rotation;
+            if (spec.Dig != VehicleDig.Tunnel || !seatAnchor) return false;
+            position = seatAnchor.position + transform.up * SeatRise;
+            return true;
+        }
+
         /// <summary>Host: input of a guest rider (<see cref="HeavyControl.Flags"/>); it expires when the guest stops sending.</summary>
         internal void Remote(Vector2 axes, float pitchOrFloor, int flags)
         {
@@ -360,6 +418,8 @@ namespace PlanetHarvest.Vehicles
         {
             CancelJob();
             Unloading = false;
+            // The hold is filled anew after this: a smaller one is no unloading.
+            holdWatch = default;
             floorSet = false;
             fallSpeed = 0;
             Digging = false;
@@ -367,7 +427,11 @@ namespace PlanetHarvest.Vehicles
             charging = false;
             charge = 0;
             guestCharge = 0;
+            lastPulse = guestField = -1000;
             swimSpeed = 0;
+            lastBite = -1000;
+            biteEvery = UsualBite;
+            gullet = 0;
             ResetStrip();
             bench.Assign(bay != null ? bay.WorkLevel(kind) : 0);
             sweep.Reset();
@@ -407,13 +471,51 @@ namespace PlanetHarvest.Vehicles
                 nextRumble = Time.time + RumbleInterval;
                 ViewShake.Start(miner.View, transform.position, RumbleReach, RumblePeak, RumbleInterval * 1.6f);
             }
+            // The gullet empties between the bites.
+            if (gullet > 0) gullet = gullet < .001f ? 0 : gullet * Mathf.Exp(-GulletDrain * Time.deltaTime);
+            holdWatch.See(cargo.Amount, Time.time);
             if (guestMachine)
             {
-                // A guest rider sees its own pulse charge (the host decides when it fires).
-                guestCharge = local && spec.Dig == VehicleDig.Field && Pattern == DigPattern.Pulse && dig
-                    ? Mathf.Min(guestCharge + Time.deltaTime, HeavyControl.PulseChargeSeconds) : 0;
-                if (cargo.Amount > guestHold || local && dig && !Full && Pattern != DigPattern.Pulse) guestDigUntil = Time.time + GuestShowSeconds;
-                else if (cargo.Amount < guestHold) guestUnloadUntil = Time.time + GuestShowSeconds;
+                // A guest rider sees its own pulse charge (the host decides when it fires). It starts by the host's rule: not in
+                // the pause after a pulse, not with a full hold.
+                bool pulsing = local && spec.Dig == VehicleDig.Field && Pattern == DigPattern.Pulse;
+                if (!pulsing) guestCharge = 0;
+                else if (dig)
+                {
+                    if (guestCharge > 0 || !Full && Time.time >= lastPulse + HeavyControl.PulseCooldown)
+                        guestCharge = Mathf.Min(guestCharge + Time.deltaTime, HeavyControl.PulseChargeSeconds);
+                }
+                else if (guestCharge > 0)
+                {
+                    guestCharge = 0;
+                    lastPulse = Time.time;
+                }
+                // The crater of its own pulse is no digging: the mouth snaps shut as on the host.
+                if (!pulsing && cargo.Amount > guestHold || local && dig && !Full && Pattern != DigPattern.Pulse) guestDigUntil = Time.time + GuestShowSeconds;
+                // The leviathan's catch goes straight to orbit, its hold never grows here: the notes about the ground that
+                // breaks round it tell (they also catch a borer or a wheel whose hold is full of something else).
+                var work = spec.Dig switch
+                {
+                    VehicleDig.Tunnel => BreakStyle.Auger, VehicleDig.Strip => BreakStyle.Wheel, VehicleDig.Maw => BreakStyle.Maw, _ => BreakStyle.Crystal
+                };
+                Vector3 place = planet.transform.InverseTransformPoint(transform.position) / cellSize;
+                float range = (spec.Size.z + VehicleUpgrades.ExcavatorBoom) / cellSize;
+                if (!pulsing && planet.Breaks.Working(work, place, range, Time.time)) guestDigUntil = Time.time + GuestShowSeconds;
+                // A pulse of somebody else: the first note of a new cut right in front of the crawler. The rider's own one is
+                // already shown since the release of the key.
+                if (spec.Dig == VehicleDig.Field && planet.Breaks.Working(BreakStyle.Crystal, place, spec.Size.z / cellSize, Time.time))
+                {
+                    if (!local && rider >= 0 && Pattern == DigPattern.Pulse && Time.time > guestField + FieldGap &&
+                        Time.time > lastPulse + HeavyControl.PulseCooldown * PulseApart) lastPulse = Time.time;
+                    guestField = Time.time;
+                }
+                // Every bite has its own focus; the cells of a long one may come in several updates.
+                if (spec.OrbitSuction && planet.Breaks.Newest(BreakStyle.Maw, place, range, Time.time, out var bite) &&
+                    ((bite - guestBite).sqrMagnitude > 1 || Time.time > lastBite + LongestBite))
+                {
+                    guestBite = bite;
+                    Bitten();
+                }
                 guestHold = cargo.Amount;
                 if (local) SendDrive();
                 Follow();
@@ -879,8 +981,22 @@ namespace PlanetHarvest.Vehicles
             HubWorld = planet.transform.TransformPoint(sweep.LastHub);
             HasHub = true;
             var gate = new CellGate(planet.Strata, stage.Clearance, stripProtect);
-            Enqueue(new ExcavationJob(shape, cargo, in gate), rider);
+            // Lumps ride round with the wheel; the axis is up × heading, the way the model turns. A job shaves off a thin crescent.
+            Vector3 hub = sweep.LastHub / cellSize, hubUp = RadialGravity.Up(hub, Vector3.zero);
+            Vector3 boom = hub - local / cellSize, wheel = Vector3.Cross(hubUp, boom);
+            if (wheel.sqrMagnitude < 1e-4f) wheel = Vector3.Cross(hubUp, localHeading);
+            Enqueue(new ExcavationJob(shape, cargo, in gate)
+            {
+                Break = new BreakSource(BreakStyle.Wheel, hub, wheel.normalized, stage.CutRadius / cellSize, StripCells)
+            }, rider);
         }
+
+        /// <summary>
+        /// Cells one job usually takes, for the number of its lumps (effect only): the shaving of the bucket wheel; share of
+        /// the maw's sphere that is still rock while it swims on.
+        /// </summary>
+        private const int StripCells = 80;
+        private const float BiteShare = .4f;
 
         /// <summary>Excavator gate predicate (one delegate for all jobs): protected, or the centre lies below the job's level.</summary>
         private bool StripProtected(Vector3Int cell) =>
@@ -924,6 +1040,7 @@ namespace PlanetHarvest.Vehicles
             if (!(charge > 0)) return;
             float radius = HeavyControl.PulseRadius(charge, stage);
             charge = 0;
+            lastPulse = Time.time;
             nextPulse = Time.time + HeavyControl.PulseCooldown;
             Vector3 ahead = p + heading * (spec.Footprint.y * .5f + radius * HeavyControl.PulseReach);
             Vector3 ground = ahead;
@@ -932,7 +1049,12 @@ namespace PlanetHarvest.Vehicles
             Vector3 middle = ground + up * (radius * HeavyControl.PulseLift);
             var shape = ExcavationShape.Sphere(planet.transform.InverseTransformPoint(middle) / cellSize, radius / cellSize);
             var gate = new CellGate(planet.Strata, stage.Clearance, protectedCell);
-            Enqueue(new ExcavationJob(shape, cargo, in gate), rider);
+            Enqueue(new ExcavationJob(shape, cargo, in gate)
+            {
+                // The front of light runs from the crawler through the crater.
+                Break = new BreakSource(BreakStyle.Crystal, shape.From - planet.transform.InverseTransformDirection(heading) * shape.Radius,
+                    planet.transform.InverseTransformDirection(heading).normalized, shape.Radius * 2)
+            }, rider);
         }
 
         // ------------------------------------------------------------------ leviathan
@@ -1026,7 +1148,11 @@ namespace PlanetHarvest.Vehicles
             Vector3 local = planet.transform.InverseTransformPoint(mouth);
             var shape = ExcavationShape.Sphere(local / cellSize, radius / cellSize);
             var gate = new CellGate(planet.Strata, stage.Clearance, protectedCell);
-            var bite = new ExcavationJob(shape, cargo, in gate);
+            var bite = new ExcavationJob(shape, cargo, in gate)
+            {
+                Break = new BreakSource(BreakStyle.Maw, shape.From, planet.transform.InverseTransformDirection(rotation * Vector3.forward).normalized,
+                    shape.Radius, Mathf.CeilToInt(shape.Volume * BiteShare))
+            };
             // Deep below, the forest above stays (same rule as VehicleBay.CrushPlants). Only host and solo bite at all.
             if (!bite.FullyRefused && local.magnitude + radius + PlantMargin >= planet.Earth.SurfaceRadius(local.normalized))
                 miner.SwallowPlants(mouth, radius, mouth);
@@ -1043,6 +1169,16 @@ namespace PlanetHarvest.Vehicles
         {
             if (!spec.OrbitSuction || cargo.Amount == 0 || miner == null || !miner.Elevator) return;
             SwallowedTotal += ExcavationScheduler.DeliverAll(cargo, miner.Elevator.Freight);
+            Bitten();
+        }
+
+        /// <summary>A bite went down (host: its mass is delivered; guest: the first note of it came in). Presentation only.</summary>
+        private void Bitten()
+        {
+            float since = Time.time - lastBite;
+            if (since < LongestBite) biteEvery = Mathf.Lerp(biteEvery, Mathf.Max(DigInterval, since), .5f);
+            lastBite = Time.time;
+            gullet += (1 - gullet) * BiteFill;
         }
 
         // ------------------------------------------------------------------ digging (borer, crawler swath)
@@ -1092,7 +1228,14 @@ namespace PlanetHarvest.Vehicles
             var shape = new ExcavationShape(planet.transform.InverseTransformPoint(from) / cellSize,
                 planet.transform.InverseTransformPoint(to) / cellSize, radius / cellSize);
             var gate = new CellGate(planet.Strata, stage.Clearance, protect);
-            Enqueue(new ExcavationJob(shape, cargo, in gate), rider);
+            // Most of the shape is the tunnel behind the machine: only a slab about one metre thick is new each time.
+            float radiusCells = RampMode && stage.RampProfile ? RampHeight * .5f / cellSize : shape.Radius;
+            var look = spec.Dig == VehicleDig.Tunnel
+                ? new BreakSource(BreakStyle.Auger, shape.To, (shape.To - shape.From).normalized, radiusCells,
+                    Mathf.CeilToInt(Mathf.PI * radiusCells * radiusCells))
+                : new BreakSource(BreakStyle.Crystal, shape.From, (shape.To - shape.From).normalized, (shape.To - shape.From).magnitude,
+                    Mathf.CeilToInt((shape.To - shape.From).magnitude * radiusCells * 2));
+            Enqueue(new ExcavationJob(shape, cargo, in gate) { Break = look }, rider);
         }
 
         /// <summary>
@@ -1221,10 +1364,13 @@ namespace PlanetHarvest.Vehicles
                 lookYaw = Vector3.SignedAngle(heading, viewHeading, up);
             }
             var rotation = Quaternion.AngleAxis(lookYaw, up) * Quaternion.LookRotation(heading, up);
-            Vector3 seat = seatAnchor ? seatAnchor.position + up * .9f : transform.position + transform.up * (bodyHeight + .9f);
+            Vector3 roof = transform.position + transform.up * (bodyHeight + SeatRise);
+            Vector3 seat = seatAnchor ? seatAnchor.position + up * SeatRise : roof;
             player.transform.SetPositionAndRotation(seat, rotation);
             float distance = spec.Dig == VehicleDig.Strip ? ExcavatorCamera : Mathf.Max(spec.Size.z, spec.Size.y) * 1.1f + 6;
-            Vector3 pivotLocal = cameraAnchor ? player.transform.InverseTransformPoint(cameraAnchor.position) : eyesHome + Vector3.up * 1.5f;
+            Vector3 pivotLocal = player.transform.InverseTransformPoint(cameraAnchor ? cameraAnchor.position : roof);
+            // Without an anchor of its own the camera stays over the roof, also when the rider sits in a cab below it.
+            if (!cameraAnchor) pivotLocal += eyesHome + Vector3.up * 1.5f;
             Vector3 pivot = FreePivot(player.transform.TransformPoint(pivotLocal));
             pivotLocal = player.transform.InverseTransformPoint(pivot);
             Vector3 back = player.transform.rotation * (eyes.localRotation * Vector3.back);
