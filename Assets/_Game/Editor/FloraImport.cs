@@ -14,7 +14,7 @@ namespace PlanetHarvest.Editor
     /// <summary>
     /// Import of the plant species (Tools/Blender/pflanzen exports <c>&lt;Species&gt;.fbx</c> to Art/Models/Flora and writes a
     /// manifest with its measures): sets the import options, collects the meshes <c>&lt;Species&gt;_V1__L0</c> …
-    /// <c>_V6__L1</c>, <c>_A__L2</c>, <c>_B__L2</c> by name and fills ScriptableObjects/FloraCatalog.asset, which it hands
+    /// <c>_V6__L2</c> by name (six variants at every level) and fills ScriptableObjects/FloraCatalog.asset, which it hands
     /// to the ModelLibrary. Works with any number of species; missing ones simply do not grow. Yield and toughness tuned in
     /// the catalog survive a new import, measures always come from the kit.
     /// </summary>
@@ -153,16 +153,27 @@ namespace PlanetHarvest.Editor
             if (turned) notes.Add(name + ": Knoten im FBX sind verschoben, gedreht oder skaliert; die Pflanze steht falsch (Export prüfen)");
             var near = new List<Mesh>();
             var middle = new List<Mesh>();
+            // The far shapes keep their place by variant: a missing one stays empty and FloraCatalog.Entry.MeshOf falls back to
+            // the middle mesh of the same variant, instead of every later variant getting the shape of another one.
             var far = new List<Mesh>();
+            int farFound = 0;
             for (int v = 1; v <= FloraField.Variants; v++)
             {
                 if (found.TryGetValue($"{name}_V{v}__L0", out var full)) near.Add(full);
                 if (found.TryGetValue($"{name}_V{v}__L1", out var half)) middle.Add(half);
+                found.TryGetValue($"{name}_V{v}__L2", out var low);
+                far.Add(low);
+                if (low) farFound++;
             }
-            foreach (string shape in new[] { "A", "B" })
-                if (found.TryGetValue($"{name}_{shape}__L2", out var mesh)) far.Add(mesh);
-            if (near.Count != FloraField.Variants || middle.Count != FloraField.Variants || far.Count != 2)
-                notes.Add($"{name}: {near.Count}/{middle.Count}/{far.Count} Meshes statt 6/6/2");
+            // Files from before the kit built all far shapes: A stands for the odd variants, B for the even ones.
+            if (farFound == 0)
+            {
+                far.Clear();
+                foreach (string shape in new[] { "A", "B" })
+                    if (found.TryGetValue($"{name}_{shape}__L2", out var mesh)) { far.Add(mesh); farFound++; }
+            }
+            if (near.Count != FloraField.Variants || middle.Count != FloraField.Variants || farFound != FloraField.Variants)
+                notes.Add($"{name}: {near.Count}/{middle.Count}/{farFound} Meshes statt 6/6/6");
             entry.Near = near.ToArray();
             entry.Middle = middle.ToArray();
             entry.Far = far.ToArray();

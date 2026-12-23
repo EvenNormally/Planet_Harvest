@@ -9,12 +9,24 @@ import p_kit as K
 
 
 def expected(species):
-    return (["%s_V%d__L%d" % (species, v, lod) for lod in (0, 1) for v in range(1, K.VARIANTS + 1)]
-            + ["%s_%s__L2" % (species, s) for s in "AB"])
+    return ["%s_V%d__L%d" % (species, v, lod) for lod in range(3) for v in range(1, K.VARIANTS + 1)]
 
 
 def points(ob):
     return [K.U(v.co) for v in ob.data.vertices]
+
+
+def look(ob):
+    """(mean surface colour, reach from the stem) of a mesh, to compare the levels of one variant."""
+    me = ob.data
+    col = me.color_attributes["Col"].data
+    total, area = [0.0] * 3, 0.0
+    for p in me.polygons:
+        area += p.area
+        for i in p.loop_indices:
+            for c in range(3):
+                total[c] += col[i].color_srgb[c] * p.area / p.loop_total
+    return [c / area for c in total], _radius(points(ob), 0.0, 99, 1.0)
 
 
 def check(species, spec, objs):
@@ -64,6 +76,16 @@ def check(species, spec, objs):
         turned = sum(1 for p in me.polygons if p.area < 1e-9)
         if turned > 6:
             warn.append("%s: %d degenerate faces" % (o.name, turned))
+    by = {o.name: o for o in objs}
+    for v in range(1, K.VARIANTS + 1):                           # a plant must not change its look with the distance
+        pair = [by.get("%s_V%d__L%d" % (species, v, lod)) for lod in (0, 2)]
+        if not all(pair):
+            continue
+        (near, wide), (far, wide2) = map(look, pair)
+        if math.dist(near, far) > 0.18:
+            warn.append("V%d: L2 has another colour than L0 (%.2f apart)" % (v, math.dist(near, far)))
+        if not 0.6 <= wide2 / wide <= 1.35:                    # thin arched tips may be lost
+            warn.append("V%d: L2 is %.2f times as wide as L0" % (v, wide2 / wide))
     if len({round(t, 1) for t in tops[:K.VARIANTS]}) < 4:
         warn.append("variants have nearly the same height")
     return bad, warn
@@ -83,7 +105,6 @@ def manifest(species, spec, objs, plants):
         "trunk_radius": spec["trunk_radius"], "crown_radius": round(sum(crowns) / len(crowns), 2), "blocks": spec["blocks"],
         "tris": {"L%d" % k: [K.tris(o) for o in objs if o.name.endswith("__L%d" % k)] for k in range(3)},
         "variant_height": tops, "variant_crown_radius": crowns,
-        "l2": {"A": [1, 3, 5], "B": [2, 4, 6]},
     }
     cols = [[[round(c, 2) for c in k] for k in p.colliders] for p in plants if p.lod == 0]
     if any(cols):

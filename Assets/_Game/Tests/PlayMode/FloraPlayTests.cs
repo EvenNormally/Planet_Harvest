@@ -315,7 +315,7 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(1);
             yield return Measure("Forest drawn, standing", results, null);
             long standingBytes = lastBytes;
-            results.Append($" [{renderer.DrawnPlants} plants, {renderer.DrawnShadows} shadows, {renderer.DrawCalls} calls, renderer {renderer.LastFrameMs:0.00} ms]");
+            results.Append($" [{renderer.DrawnPlants} plants (+{renderer.BlendedPlants} at two levels), {renderer.DrawnShadows} shadows (+{renderer.BlendedShadows}), {renderer.DrawCalls} calls, renderer {renderer.LastFrameMs:0.00} ms]");
             yield return Measure("Forest drawn, turning", results, turn);
             long turningBytes = lastBytes;
             results.Append($" [{renderer.DrawnPlants} plants, {renderer.DrawCalls} calls, renderer {renderer.LastFrameMs:0.00} ms]");
@@ -363,7 +363,8 @@ namespace PlanetHarvest.Tests
             Assert.Greater(renderer.DrawnPlants, 150, "plants drawn round a tree in the forest");
             Assert.Greater(miner.Flora.SolidCapsules, 0, "trunks near the player are solid");
             Assert.LessOrEqual(renderer.DrawCalls, 400, "instanced: few draw calls for the whole forest");
-            Debug.Log($"[Flora] forest view: {renderer.DrawnPlants} plants, {renderer.DrawnShadows} shadows, {renderer.DrawCalls} calls, " +
+            Debug.Log($"[Flora] forest view: {renderer.DrawnPlants} plants (+{renderer.BlendedPlants} at two levels), " +
+                      $"{renderer.DrawnShadows} shadows (+{renderer.BlendedShadows}), {renderer.DrawCalls} calls, " +
                       $"{renderer.LastFrameMs:0.00} ms, {miner.Flora.LoadedSectors} sectors, {miner.Flora.SolidCapsules} capsules");
             yield return GameDriver.Evidence("wald_boden");
             var player = miner.transform;
@@ -381,7 +382,8 @@ namespace PlanetHarvest.Tests
             miner.Place(Station.CrewLocation.Planet, feet + normal * 1.2f, Quaternion.LookRotation(Quaternion.AngleAxis(70, normal) * toTree, normal));
             game.Look(0);
             yield return new WaitForSeconds(3f);
-            Debug.Log($"[Flora] primeval forest: {renderer.DrawnPlants} plants, {renderer.DrawnShadows} shadows, {renderer.DrawCalls} calls, " +
+            Debug.Log($"[Flora] primeval forest: {renderer.DrawnPlants} plants (+{renderer.BlendedPlants} at two levels), " +
+                      $"{renderer.DrawnShadows} shadows (+{renderer.BlendedShadows}), {renderer.DrawCalls} calls, " +
                       $"{renderer.LastFrameMs:0.00} ms, {miner.Flora.LoadedSectors} sectors, {miner.Flora.SolidCapsules} capsules");
             Assert.Greater(renderer.DrawnPlants, 1500, "the primeval forest is dense");
             yield return GameDriver.Evidence("urwald_boden");
@@ -389,6 +391,74 @@ namespace PlanetHarvest.Tests
             yield return new WaitForSeconds(.6f);
             yield return GameDriver.Evidence("urwald_boden_2");
             yield return game.EvidenceFrom("urwald_oben", player.position + player.up * 45 - player.forward * 35, player.position + player.forward * 20);
+        }
+
+        /// <summary>
+        /// The camera goes away from one tree and one bush: at every step the plant is in the arrays, always with the mesh of
+        /// its own variant, and one of the levels that hold it draws it whole.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator APlantStaysTheSamePlantAtEveryDistance()
+        {
+            using var game = new GameDriver();
+            yield return game.Load();
+            var miner = game.Miner;
+            // The later variants are the ones that would change their shape if levels shared fewer meshes.
+            Assert.IsTrue(LateVariant(miner, true, out var tree), "a free tree of a late variant");
+            Assert.IsTrue(LateVariant(miner, false, out var bush), "free undergrowth of a late variant");
+            // Only the camera moves; the scene goes with the test, so nothing has to be put back.
+            game.Player.enabled = false;
+            miner.GetComponent<Rigidbody>().isKinematic = true;
+            // Up to where the first plants thin out at the smallest limits (96 m and 27 m).
+            yield return GoAway(miner, tree, true, 94, .7f);
+            yield return GoAway(miner, bush, false, 26, .2f);
+        }
+
+        private static bool LateVariant(EarthMining miner, bool tree, out Stand found)
+        {
+            int tries = 0;
+            foreach (var stand in Stands(miner, tree))
+            {
+                found = stand;
+                if (stand.Plant.Variant >= 3) return true;
+                if (++tries > 200) break;
+            }
+            found = default;
+            return false;
+        }
+
+        private static IEnumerator GoAway(EarthMining miner, Stand stand, bool tree, float farthest, float step)
+        {
+            var renderer = miner.Flora.Renderer;
+            var view = miner.GetComponentInChildren<Camera>().transform;
+            Vector3 foot = miner.Planet.transform.TransformPoint(stand.Plant.Position);
+            Vector3 back = (stand.Up * .2f - Vector3.ProjectOnPlane(stand.Forward, stand.Up).normalized).normalized;
+            var look = Quaternion.LookRotation(-back, stand.Up);
+            view.SetPositionAndRotation(foot + back * 5, look);
+            yield return new WaitForSecondsRealtime(1);
+            int all = 0, blended = 0;
+            for (float away = 5; away <= farthest; away += step)
+            {
+                view.SetPositionAndRotation(foot + back * away, look);
+                yield return null;
+                float distance = (view.position - foot).magnitude;
+                int levels = renderer.LevelsOf(stand.Plant, out bool ownShape);
+                int whole = 0;
+                string where = $"species {stand.Plant.Species}, variant {stand.Plant.Variant}, {distance:0.0} m, levels {levels}";
+                Assert.AreNotEqual(0, levels, "drawn: " + where);
+                Assert.IsTrue(ownShape, "with its own mesh: " + where);
+                for (int level = 0; level < FloraSight.SeenLevels; level++)
+                    if ((levels & 1 << level) != 0 && FloraSight.LodSize(FloraSight.Lod(tree, level), distance) == 1) whole++;
+                Assert.AreEqual(1, whole, "one whole copy: " + where);
+                all |= levels;
+                if ((levels & levels - 1) != 0) blended++;
+            }
+            Assert.AreEqual(7, all, "all three levels were passed");
+            // Trees change their level at once (no band), so only undergrowth is ever drawn at two levels for long.
+            if (!tree) Assert.Greater(blended, 4, "through both bands");
+            Assert.Greater(renderer.DrawnPlants, 0);
+            Debug.Log($"[Flora] level walk (tree {tree}): {blended} steps in a band, now {renderer.DrawnPlants} plants, " +
+                      $"{renderer.BlendedPlants} at two levels, {renderer.DrawCalls} calls");
         }
 
         /// <summary>The enabled capsule of the pool that stands for a plant with one solid body, or null.</summary>

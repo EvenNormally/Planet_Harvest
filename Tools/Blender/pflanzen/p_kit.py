@@ -379,6 +379,35 @@ def chip(base, along, up, length, width, fold=0.25):
     return Geo(v, [(0, 4, 1), (1, 4, 3), (3, 4, 2), (2, 4, 0), (0, 1, 2), (1, 3, 2)], [0, 0.4, 0.4, 1, 0.5], [0.4, 0.3, 0.3, 0.6, 1])
 
 
+def flake(base, along, up, length, width, fold=0.25):
+    """Leaf for the far LOD (4 triangles): a closed diamond, folded along its middle. t and k like a chip."""
+    along, up = Vector(along).normalized(), Vector(up)
+    up = (up - along * up.dot(along)).normalized()
+    side = along.cross(up)
+    base = Vector(base)
+    c = base + along * length * 0.42 - up * width * fold
+    v = [base, c - side * width * 0.5, c + side * width * 0.5, base + along * length]
+    return Geo(v, [(0, 3, 1), (0, 2, 3), (0, 1, 2), (1, 3, 2)], [0, 0.4, 0.4, 1], [0.7, 0.35, 0.35, 0.7])
+
+
+def thin(points, count):
+    """Indices of the `count` points that keep the shape of a path best (ends included): the far LOD spends its few
+    segments where a variant bends most."""
+    keep = [0, len(points) - 1]
+    while len(keep) < min(count, len(points)):
+        worst, at = -1.0, None
+        for a, b in zip(keep, keep[1:]):
+            d = points[b] - points[a]
+            for i in range(a + 1, b):
+                q = points[i] - points[a]
+                s = clamp01(q.dot(d) / max(1e-9, d.dot(d)))
+                off = (q - d * s).length
+                if off > worst:
+                    worst, at = off, i
+        keep = sorted(keep + [at])
+    return keep
+
+
 def rosette(base, axis, count, length, width, rng, pitch=35, seg=3, shape="broad", lift=0.12, droop=0.35, fold=0.16,
             scatter=0.18, spin=0.0, thick=0.03):
     """Ring of leaves around an axis; returns a list of Geos (one per leaf, so each gets its own colour shift)."""
@@ -541,9 +570,10 @@ CAPS = {
 }
 
 
-def cap(m, r, kind="dome", n=20, gills=0, stem=0.2, wobble=0.05, lobes=0, seed=0.0, rows=None):
+def cap(m, r, kind="dome", n=20, gills=0, stem=0.2, wobble=0.05, lobes=0, seed=0.0, rows=None, far=False):
     """Mushroom cap (origin = where the stem meets the gills, local +y up). Returns (upper, gills): t = 0 rim .. 1 middle
-    on the upper side; on the gill side k alternates 0 / 1 over the lamellae. gills = number of lamella folds (0 = n)."""
+    on the upper side; on the gill side k alternates 0 / 1 over the lamellae. gills = number of lamella folds (0 = n);
+    far = plain underside of n triangles instead of lamellae."""
     prof = CAPS[kind]
     if rows == 3:                                          # far LOD: widest ring, shoulder, middle
         prof = [prof[1], prof[3], prof[-1]]
@@ -553,6 +583,9 @@ def cap(m, r, kind="dome", n=20, gills=0, stem=0.2, wobble=0.05, lobes=0, seed=0
     top = lathe([(a * r, b * r) for a, b in prof], n, None, wobble, lobes, seed)
     for i, v in enumerate(top.v):
         top.t[i] = clamp01(1 - math.hypot(v.x, v.z) / r)
+    if far:
+        under = Geo([Vector(v) for v in top.v[:n]] + [Vector((0, 0, 0))], [(n, (j + 1) % n, j) for j in range(n)], [0.0] * n + [1.0], [0.5] * (n + 1))
+        return top.move(m), under.move(m)
     g = Geo()
     count = 2 * (gills or n // 2)
     rim_r, rim_y = prof[0]
@@ -798,7 +831,7 @@ def modify(g, *stack, extra=None):
 
 # ------------------------------------------------------------------ plant
 class Plant:
-    """One mesh of a species. lod 0..2, variant 1..6 (LOD2: "A" is built like variant 1, "B" like variant 2)."""
+    """One mesh of a species. lod 0..2, variant 1..6; every variant has a mesh of its own at every level."""
 
     def __init__(self, species, variant, lod, height, small=False):
         self.species, self.variant, self.lod, self.small = species, variant, lod, small
@@ -901,8 +934,7 @@ class Plant:
         return ob
 
     def name(self):
-        return "%s_%s__L2" % (self.species, "AB"[self.variant - 1]) if self.lod == 2 else \
-            "%s_V%d__L%d" % (self.species, self.variant, self.lod)
+        return "%s_V%d__L%d" % (self.species, self.variant, self.lod)
 
 
 # ------------------------------------------------------------------ ambient occlusion

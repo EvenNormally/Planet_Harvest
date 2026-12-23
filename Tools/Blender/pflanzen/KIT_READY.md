@@ -12,7 +12,7 @@ $B ... build_plants.py -- Fern_Giant Bush_Broadleaf --render --compare     # exp
 $B ... build_plants.py -- all            $B ... build_plants.py -- --forest [--quick]
 ```
 
-- `--render` schreibt `out/<Art>.png` (oben L0 V1..V6, unten L1 V1..V6 und L2 A, B; Figur 1,8 m) und `out/<Art>_nah.png`
+- `--render` schreibt `out/<Art>.png` (drei Zeilen L0, L1, L2 mit je V1..V6, jede Variante in ihrer Spalte; Figur 1,8 m) und `out/<Art>_nah.png`
   (V1, V3, V4 aus Augenhöhe; **der wichtigste Blick, der Spieler sieht Kronen von unten**).
 - `--backfaces` malt sichtbare Rückseiten magenta (das Spiel zeichnet sie nicht). `--compare` legt die Referenzbilder dazu.
 - `--forest` mischt alle Arten, deren `.blend` in `out/` liegt, dicht auf einem Hügel (`out/Waldstueck.png`).
@@ -40,8 +40,10 @@ SPECIES = {"Fern_Giant": dict(build=fern_giant, category="bush", size="small", h
 - `size="small"` schaltet auf 600/220/80 Dreiecke. `heights` = Zielhöhe je Variante; `finish()` skaliert die Pflanze
   genau darauf und setzt den tiefsten Punkt auf -0,5 m. Liegende Arten (`Log_Fallen`): `height` ist die Höhe über dem Boden,
   nicht die Länge; oder `p.fit = False` und Maße selbst treffen.
-- L2 gibt es zweimal: `A` wird wie Variante 1 gebaut (steht für 1, 3, 5), `B` wie Variante 2 (für 2, 4, 6). Varianten also so
-  ordnen, dass ungerade und gerade je eine Familie bilden.
+- Jede der sechs Varianten gibt es in allen drei Stufen: `<Art>_V1__L0` … `<Art>_V6__L2`, zusammen 18 Meshes. Die Fernstufe
+  muss Farben, Umriss, Proportionen und Höhe ihrer eigenen Variante behalten, sonst springt die Pflanze beim Gehen sichtbar um
+  (bis Dezember 2026 gab es nur zwei Fernformen `A`/`B` für alle sechs). In der Übersicht je Spalte von oben nach unten vergleichen;
+  `p_export.check` meldet als Hinweis, wenn L2 in Farbe oder Breite deutlich von L0 abweicht.
 - `p.collider(x, z, radius, höhe)` schreibt senkrechte Kapseln je Variante ins Manifest (nur für blockende Arten nötig).
 
 ## Helfer (alle liefern `Geo` mit `v`, `f`, `t`, `k`)
@@ -53,10 +55,12 @@ SPECIES = {"Fern_Giant": dict(build=fern_giant, category="bush", size="small", h
 | `skin(nodes, edges, smooth, target)` | verschweißtes Astwerk über Skin-Modifier, Knoten 0 = Wurzel |
 | `leaf(base, along, up, length, width, seg, shape, lift, droop, fold, thick)` | dickes geschlossenes Blatt; `seg*6-3` Dreiecke (`fold<0`: V-Falte, `seg*8-4`); `seg=1` ist ein `chip`; Formen `broad lance round drop blade` |
 | `chip(base, along, up, length, width, fold)` | billigstes Blatt, 6 Dreiecke |
+| `flake(base, along, up, length, width, fold)` | Blatt der Fernstufe, 4 Dreiecke, geschlossen |
+| `thin(points, count)` | Indizes der Pfadpunkte, die die Form am besten halten: verteilt die wenigen Segmente der Fernstufe |
 | `rosette(base, axis, count, length, width, rng, pitch, ...)` | Blattkranz, Liste von Geos |
 | `pad(centre, rx, rz, height, rng, n, lobes, axis, spin, jag, rings, ..., peak)` | flacher Kronenteller mit gezacktem Rand |
 | `blob(centre, radii, rng, detail, rough, flat)` | Klumpen (20/80/320 Dreiecke) |
-| `lathe(profile, n, m, wobble, lobes)`, `cap(m, r, kind, n, gills, stem, ...)`, `cap_point`, `dot`, `bracket` | Drehkörper, Pilzhut (`dome flat bell bowl ball`) mit Lamellen, Punkte, Konsolenpilz |
+| `lathe(profile, n, m, wobble, lobes)`, `cap(m, r, kind, n, gills, stem, ...)`, `cap_point`, `dot`, `bracket` | Drehkörper, Pilzhut (`dome flat bell bowl ball`) mit Lamellen (`far=True`: glatte Unterseite aus n Dreiecken), Punkte, Konsolenpilz |
 | `along_curve(geo, points, count)` | Array- + Curve-Modifier: Teil (entlang +z) längs eines Pfads wiederholen |
 | `hang(start, length, rng)`, `spline(points, steps)`, `place(origin, axis, spin, scale)`, `frame_out(origin, out, pitch, roll)` (Lage für `bracket`), `direction(yaw, pitch)` | Pfade und Lagen |
 | `modify(geo, stack...)`, `p.deform(stack...)` | Modifier: `("displace", stärke, größe, seed)`, `("bump", ...)`, `("bend", grad, richtung)`, `("twist", grad)`, `("taper", faktor)`, `("decimate", anteil)` |
@@ -76,5 +80,7 @@ Ansatzes: hängende Teile und Kronenteller schwingen mit ihrem Ast, statt abzure
   `p.rng("name%d" % i)` und alle Maße ziehen, bevor nach `p.lod` verzweigt wird; `tag` für `jitter` angeben.
 - **Budget überschritten**: das Kit dezimiert automatisch und meldet es. Bis etwa 10 % unsichtbar, darüber Segmente senken.
 - **Teile reißen auseinander**: Verformungen der ganzen Pflanze nur über `p.deform`, nicht je Teil. `displace` wirkt stetig im Raum.
-- L2 aus wenigen großen Körpern bauen (Rohr mit 4 bis 5 Seiten, `pad(..., rings=3, n=6)`, `blob(detail=0)`), keine Kreuzbilder.
+- L2 aus wenigen großen Körpern bauen (Rohr mit 3 bis 5 Seiten, `pad(..., rings=3, n=6)`, `blob(detail=0)`, `flake`), keine Kreuzbilder.
+- **L2 lässt Teile weg**: die übrigen behalten Nummer, Winkel und Zufallszahlen (`for i in (j * anzahl // gezeigt for j in range(gezeigt))`),
+  nicht neu verteilen. Ansätze auf den groben Pfad der Fernstufe legen, nicht auf den feinen, sonst schweben Äste und Blätter.
 - Eigene Farben: `K.PALETTE.setdefault("name", K.hexc("#..."))` im Artenmodul, das Kit nicht ändern.

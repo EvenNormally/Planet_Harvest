@@ -8,7 +8,7 @@ namespace PlanetHarvest.Planets.Flora
     /// drawing limits follow that distance, so things come up over the horizon instead of appearing inside the picture.
     /// Limits move in steps, so the sorted arrays of <see cref="FloraRenderer"/> stay as they are while the eye bobs.
     /// Within the limit every plant has one of its own (<see cref="Share"/>), so the vegetation thins out instead of ending
-    /// in a ring.
+    /// in a ring. One level of detail hands over to the next by size, in a band before every change (<see cref="Lod"/>).
     /// </summary>
     public static class FloraSight
     {
@@ -27,6 +27,35 @@ namespace PlanetHarvest.Planets.Flora
         /// out what is beyond its own limit, so this has to stay well above <see cref="FloraHold.EyeSlack"/>.
         /// </summary>
         public const float EndMargin = 1;
+        /// <summary>
+        /// Metres at which trees and undergrowth have changed from the near to the middle and from the middle to the far mesh.
+        /// The last change ends before the first plants are left out, so only far meshes are ever left out. (At the smallest
+        /// limit undergrowth already starts to shrink towards its own end inside the last band; both copies then shrink
+        /// alike.)
+        /// </summary>
+        public const float TreeNear = 35, TreeMiddle = 80, UnderNear = 12, UnderMiddle = 25;
+        /// <summary>
+        /// Metres before those limits over which one level hands over to the next. Undergrowth grows from its foot, so the
+        /// smaller copy is hidden inside the whole one. Trees change at once (0): a smaller copy would stand as a second small
+        /// tree under the crown, and their three levels share shape and colour per variant, so the change is hard to see.
+        /// A change at once is decided where the arrays are sorted, never in the shader: the camera may still move after the
+        /// sorting (shake), and a plant must then show at the level it was sorted into instead of at none.
+        /// </summary>
+        public const float TreeNearBand = 0, TreeMiddleBand = 0, UnderNearBand = 3, UnderMiddleBand = 5;
+        /// <summary>
+        /// Trees cast shadows this far, close ones from their middle mesh, the rest from the far mesh; and the bands before
+        /// both limits. The two shadow meshes change at once like the trees themselves; at the far limit the shadow shrinks
+        /// into the foot of the tree, so it need not reach the shadow distance.
+        /// </summary>
+        public const float ShadowNear = 16, ShadowFar = 42, ShadowNearBand = 0, ShadowFarBand = 6;
+        /// <summary>
+        /// Smallest and largest size of a copy while another level is whole. The largest stays a little below 1, so the faces of
+        /// the two meshes never coincide (no z-fighting) and the outline does not change: 3 cm at the top of a tall tree, less
+        /// than a pixel at its distance. A smallest size above 0 lets the copy start inside the crown instead of at the foot.
+        /// </summary>
+        public const float LodLeast = 0, LodMost = .998f;
+        /// <summary>Levels that are seen (0 near, 1 middle, 2 far), and all with the two shadow levels (3 close, 4 wide).</summary>
+        public const int SeenLevels = 3, DetailLevels = 5;
 
         /// <summary>Distance to the horizon of a sphere for a point this high above it (0 at or below the surface).</summary>
         public static float Horizon(float radius, float height) =>
@@ -73,6 +102,81 @@ namespace PlanetHarvest.Planets.Flora
         /// </summary>
         public static Vector4 Fade(float limit, float band) =>
             new Vector4(limit - EndMargin - band, limit - EndMargin, 1 - ThinFrom, 0);
+
+        /// <summary>
+        /// Shader value _Lod of a level: x = start and y = end of the way on which it grows, z = start and w = end of the way on
+        /// which it shrinks (metres). An end of 0 means that there is no such way, all zero that the plant is always whole.
+        /// A band has two halves: in the first the coming level grows inside the whole going one, in the second the going one
+        /// shrinks inside the whole coming one.
+        /// </summary>
+        public static Vector4 Lod(bool tree, int level)
+        {
+            float near = tree ? TreeNear : UnderNear, nearBand = tree ? TreeNearBand : UnderNearBand;
+            float middle = tree ? TreeMiddle : UnderMiddle, middleBand = tree ? TreeMiddleBand : UnderMiddleBand;
+            const float closeHalf = ShadowNear - ShadowNearBand / 2;
+            // Both neighbours get the very same number for the middle of their band, so one of them is always whole.
+            float nearHalf = near - nearBand / 2, middleHalf = middle - middleBand / 2;
+            switch (level)
+            {
+                case 0: return Ways(0, 0, 0, nearBand, nearHalf, near);
+                case 1: return Ways(nearBand, near - nearBand, nearHalf, middleBand, middleHalf, middle);
+                case 2: return Ways(middleBand, middle - middleBand, middleHalf, 0, 0, 0);
+                case 3: return Ways(0, 0, 0, ShadowNearBand, closeHalf, ShadowNear);
+                case 4: return Ways(ShadowNearBand, ShadowNear - ShadowNearBand, closeHalf, ShadowFarBand, ShadowFar - ShadowFarBand, ShadowFar);
+                default: return Vector4.zero;
+            }
+        }
+
+        // A band of no width leaves its way out of the shader value: that change is made where the arrays are sorted.
+        private static Vector4 Ways(float growBand, float growStart, float growEnd, float shrinkBand, float shrinkStart, float shrinkEnd) =>
+            new Vector4(growBand > 0 ? growStart : 0, growBand > 0 ? growEnd : 0, shrinkBand > 0 ? shrinkStart : 0, shrinkBand > 0 ? shrinkEnd : 0);
+
+        /// <summary>
+        /// Size (0..1) at which a level draws a plant at a distance. The same as FloraLodSize in Flora.hlsl, change both
+        /// together.
+        /// </summary>
+        public static float LodSize(in Vector4 lod, float distance)
+        {
+            float size = 1;
+            if (lod.y > 0 && distance < lod.y) size = Hidden(Way(lod.x, lod.y, distance));
+            if (lod.w > 0 && distance >= lod.z) size *= Hidden(1 - Way(lod.z, lod.w, distance));
+            return size;
+        }
+
+        private static float Way(float start, float end, float distance)
+        {
+            // A band of no width is a change at once, exactly at its end.
+            if (end <= start) return distance >= end ? 1 : 0;
+            float way = Mathf.Clamp01((distance - start) / (end - start));
+            return way * way * (3 - 2 * way);
+        }
+
+        private static float Hidden(float way) => way > 0 ? Mathf.Lerp(LodLeast, LodMost, way) : 0;
+
+        /// <summary>
+        /// Distances from which (inclusive) and up to which (exclusive) a plant belongs into the arrays of a level. With a band:
+        /// where the shader draws any of it, widened by <paramref name="slack"/> and a centimetre because the arrays may have
+        /// been sorted for an eye that far away. Without one the two levels meet exactly at the limit, so a plant is always in
+        /// exactly one of them, wherever the camera goes afterwards.
+        /// </summary>
+        public static Vector2 LodReach(bool tree, int level, float slack)
+        {
+            float near = tree ? TreeNear : UnderNear, nearBand = tree ? TreeNearBand : UnderNearBand;
+            float middle = tree ? TreeMiddle : UnderMiddle, middleBand = tree ? TreeMiddleBand : UnderMiddleBand;
+            switch (level)
+            {
+                case 0: return new Vector2(-1, End(near, nearBand, slack));
+                case 1: return new Vector2(Start(near, nearBand, slack), End(middle, middleBand, slack));
+                case 2: return new Vector2(Start(middle, middleBand, slack), float.PositiveInfinity);
+                case 3: return new Vector2(-1, End(ShadowNear, ShadowNearBand, slack));
+                case 4: return new Vector2(Start(ShadowNear, ShadowNearBand, slack), End(ShadowFar, ShadowFarBand, slack));
+                default: return new Vector2(-1, float.PositiveInfinity);
+            }
+        }
+
+        private static float Start(float limit, float band, float slack) => band > 0 ? limit - band - slack - .01f : limit;
+
+        private static float End(float limit, float band, float slack) => band > 0 ? limit + slack + .01f : limit;
     }
 
     /// <summary>

@@ -11,14 +11,14 @@ namespace PlanetHarvest.Planets.Flora
     [CreateAssetMenu(menuName = "Planet Harvest/Flora-Katalog")]
     public sealed class FloraCatalog : ScriptableObject
     {
-        /// <summary>Meshes of one species: six variants near and middle, two shapes for the distance.</summary>
+        /// <summary>Meshes of one species: six variants at every level, so a plant keeps its shape and colour.</summary>
         [Serializable]
         public sealed class Entry
         {
             public FloraTraits Traits;
             [Tooltip("<Art>_V1__L0 … V6")] public Mesh[] Near = new Mesh[0];
             [Tooltip("<Art>_V1__L1 … V6")] public Mesh[] Middle = new Mesh[0];
-            [Tooltip("<Art>_A__L2, <Art>_B__L2")] public Mesh[] Far = new Mesh[0];
+            [Tooltip("<Art>_V1__L2 … V6")] public Mesh[] Far = new Mesh[0];
             [Tooltip("Farbe der Blattwolke beim Fällen.")] public Color Leaf = new Color(.45f, .72f, .30f);
 
             /// <summary>Mesh of a variant and level (0 near, 1 middle, 2 far); falls back to the nearest one that exists.</summary>

@@ -70,12 +70,110 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(0, FloraSight.EyeHeight(320, 330, 340), "underground");
         }
 
-        /// <summary>The thinning starts beyond the middle level of detail, so it only ever meets the far meshes.</summary>
+        /// <summary>
+        /// The thinning starts beyond the middle level of detail and the slack of the sorting, so it only ever meets far meshes.
+        /// </summary>
         [Test]
         public void ThinningStartsBeyondTheMiddleLevel()
         {
-            Assert.Greater(FloraSight.TreeLeast * FloraSight.ThinFrom, FloraRenderer.TreeMiddle);
-            Assert.Greater(FloraSight.UnderLeast * FloraSight.ThinFrom, FloraRenderer.UnderMiddle);
+            Assert.Greater(FloraSight.TreeLeast * FloraSight.ThinFrom, FloraRenderer.TreeMiddle + FloraHold.EyeSlack);
+            Assert.Greater(FloraSight.UnderLeast * FloraSight.ThinFrom, FloraRenderer.UnderMiddle + FloraHold.EyeSlack);
+        }
+
+        /// <summary>
+        /// Nothing is ever missing or smaller: wherever the eye went since the sorting, one of the arrays that hold the plant draws
+        /// it whole, and no level that would show anything was left out.
+        /// </summary>
+        [Test]
+        public void OneLevelIsAlwaysWholeAlsoWhenTheEyeMoved()
+        {
+            foreach (bool tree in new[] { true, false }) CheckHandOver(tree, 0, FloraSight.SeenLevels, 120);
+            // Shadows end without a next level: whole up to the band before their end.
+            CheckHandOver(true, FloraSight.SeenLevels, 2, FloraSight.ShadowFar - FloraSight.ShadowFarBand - FloraHold.EyeSlack);
+        }
+
+        private static void CheckHandOver(bool tree, int first, int count, float farthest)
+        {
+            var distances = new System.Collections.Generic.List<float>();
+            for (float distance = 0; distance < farthest; distance += .037f) distances.Add(distance);
+            for (int level = first; level < first + count; level++)
+            {
+                Vector4 lod = FloraSight.Lod(tree, level);
+                Vector2 limits = FloraSight.LodReach(tree, level, FloraHold.EyeSlack);
+                foreach (float edge in new[] { lod.x, lod.y, lod.z, lod.w, limits.x, float.IsInfinity(limits.y) ? 0 : limits.y })
+                    foreach (float moved in new[] { -FloraHold.EyeSlack, 0, FloraHold.EyeSlack })
+                        if (edge + moved >= 0 && edge + moved < farthest) distances.Add(edge + moved);
+            }
+            foreach (float distance in distances)
+            foreach (float moved in new[] { -FloraHold.EyeSlack, 0, FloraHold.EyeSlack })
+            {
+                int whole = 0, held = 0;
+                for (int level = first; level < first + count; level++)
+                {
+                    Vector4 lod = FloraSight.Lod(tree, level);
+                    Vector2 reach = FloraSight.LodReach(tree, level, FloraHold.EyeSlack);
+                    float size = FloraSight.LodSize(lod, distance + moved);
+                    Assert.That(size, Is.InRange(0f, 1f));
+                    if (distance >= reach.x && distance < reach.y)
+                    {
+                        held++;
+                        if (size == 1) whole++;
+                    }
+                    // A change at once (no band) is made by the arrays alone: the shader would draw that level anywhere.
+                    else if (distance < reach.x ? lod.y > 0 : lod.w > 0)
+                        Assert.AreEqual(0, size, 1e-4f, $"level {level} is missing at {distance} m, eye {moved} m");
+                }
+                Assert.AreEqual(1, whole, $"tree {tree}, levels from {first}, {distance} m, eye {moved} m: one whole copy");
+                Assert.LessOrEqual(held, 2, $"{distance} m: never in three arrays");
+            }
+        }
+
+        [Test]
+        public void ALevelGrowsAndShrinksSteadilyAndIsGoneOutsideItsRange()
+        {
+            foreach (bool tree in new[] { true, false })
+            for (int level = 0; level < (tree ? FloraSight.DetailLevels : FloraSight.SeenLevels); level++)
+            {
+                Vector4 lod = FloraSight.Lod(tree, level);
+                string which = $"tree {tree}, level {level}";
+                float before = lod.y > 0 ? 0 : 1;
+                for (float distance = 0; distance <= 120; distance += .02f)
+                {
+                    float size = FloraSight.LodSize(lod, distance);
+                    bool growing = lod.w <= 0 || distance < lod.z;
+                    if (growing) Assert.GreaterOrEqual(size, before, $"{which} grows at {distance} m");
+                    else Assert.LessOrEqual(size, before, $"{which} shrinks at {distance} m");
+                    // A band of no width (trees) is a change at once; only real bands must be free of jumps.
+                    bool atOnce = growing ? lod.y > 0 && lod.y <= lod.x : lod.w <= lod.z;
+                    if (!atOnce) Assert.Less(Mathf.Abs(size - before), FloraSight.LodLeast + .05f, $"{which}: no jump at {distance} m");
+                    before = size;
+                }
+                if (lod.y > 0)
+                {
+                    Assert.LessOrEqual(lod.x, lod.y, which);
+                    Assert.AreEqual(0, FloraSight.LodSize(lod, 0), which);
+                    if (lod.x < lod.y) Assert.AreEqual(0, FloraSight.LodSize(lod, lod.x), which);
+                    Assert.AreEqual(1, FloraSight.LodSize(lod, lod.y), which);
+                }
+                else Assert.AreEqual(1, FloraSight.LodSize(lod, 0), which);
+                if (lod.w > 0)
+                {
+                    Assert.Less(lod.y, lod.z, which + ": whole in between");
+                    Assert.LessOrEqual(lod.z, lod.w, which);
+                    Assert.AreEqual(0, FloraSight.LodSize(lod, lod.w), 1e-6f, which);
+                    Assert.AreEqual(0, FloraSight.LodSize(lod, 200), 1e-6f, which);
+                }
+                else Assert.AreEqual(1, FloraSight.LodSize(lod, 300), which);
+            }
+        }
+
+        /// <summary>Falling plants use the same shader with _Lod = 0 and must be whole at any distance.</summary>
+        [Test]
+        public void WithoutBandsAPlantIsWhole()
+        {
+            foreach (bool tree in new[] { true, false })
+                Assert.AreEqual(Vector4.zero, FloraRenderer.Properties(tree).GetVector("_Lod"));
+            foreach (float distance in new[] { 0f, 10, 35, 80, 300 }) Assert.AreEqual(1, FloraSight.LodSize(Vector4.zero, distance));
         }
 
         [Test]
