@@ -1,6 +1,6 @@
 {
  "name": "Building_Depot",
- "description": "Roboterdepot 6 x 6 m: drei offene Wartungsbuchten mit Drehteller, Ladearm mit Ladekopf, Diagnosebalken, Kabeltrommel, Ladeschrank und Warnleuchte; Dach mit zwei Luefter, Solarpaneelen, Radar und Leiter; Pult mit Roboterhologramm. Bewegte Teile siehe moving.",
+ "description": "Roboterdepot 6 x 6 m: Stahlhalle mit drei Wartungsbuchten; Gittertore, Drehteller, Deckenarme mit Ladestecker, Werkzeugrevolver und Pruefkopf, Scanbalken, Kabeltrommeln, angedockte Servicedrohnen; Dach mit Lueftern, Rauchklappen, Solarpaneelen und Antenne; Pult mit Roboterhologramm. Bewegte Teile siehe moving.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Depot.fbx",
  "module": "g04_depot",
  "parts": {
@@ -20,11 +20,243 @@
    ],
    "parent": null
   },
+  "Kabeltrommel0": {
+   "pivot": [
+    -1.085,
+    1.42,
+    -1.81
+   ],
+   "parent": "Halle"
+  },
+  "Kabeltrommel1": {
+   "pivot": [
+    0.815,
+    1.42,
+    -1.81
+   ],
+   "parent": "Halle"
+  },
+  "Kabeltrommel2": {
+   "pivot": [
+    2.715,
+    1.42,
+    -1.81
+   ],
+   "parent": "Halle"
+  },
+  "Dockklammer0": {
+   "pivot": [
+    -2.28,
+    1.6,
+    -2.6
+   ],
+   "parent": "Halle"
+  },
+  "Dockklammer1": {
+   "pivot": [
+    -1.52,
+    1.6,
+    -2.6
+   ],
+   "parent": "Halle"
+  },
+  "Dockroboter0": {
+   "pivot": [
+    -1.9,
+    1.6,
+    -2.585
+   ],
+   "parent": "Halle"
+  },
+  "Dockauge0": {
+   "pivot": [
+    -1.9,
+    1.6,
+    -2.5
+   ],
+   "parent": "Dockroboter0"
+  },
+  "Dockklammer2": {
+   "pivot": [
+    -0.38,
+    1.6,
+    -2.6
+   ],
+   "parent": "Halle"
+  },
+  "Dockklammer3": {
+   "pivot": [
+    0.38,
+    1.6,
+    -2.6
+   ],
+   "parent": "Halle"
+  },
+  "Dockroboter1": {
+   "pivot": [
+    0.0,
+    1.6,
+    -2.585
+   ],
+   "parent": "Halle"
+  },
+  "Dockauge1": {
+   "pivot": [
+    0.0,
+    1.6,
+    -2.5
+   ],
+   "parent": "Dockroboter1"
+  },
+  "Dockklammer4": {
+   "pivot": [
+    1.52,
+    1.6,
+    -2.6
+   ],
+   "parent": "Halle"
+  },
+  "Dockklammer5": {
+   "pivot": [
+    2.28,
+    1.6,
+    -2.6
+   ],
+   "parent": "Halle"
+  },
+  "Dockroboter2": {
+   "pivot": [
+    1.9,
+    1.6,
+    -2.585
+   ],
+   "parent": "Halle"
+  },
+  "Dockauge2": {
+   "pivot": [
+    1.9,
+    1.6,
+    -2.5
+   ],
+   "parent": "Dockroboter2"
+  },
+  "Warnleuchte0": {
+   "pivot": [
+    -1.9,
+    4.18,
+    1.74
+   ],
+   "parent": "Halle"
+  },
+  "Warnleuchte1": {
+   "pivot": [
+    0.0,
+    4.18,
+    1.74
+   ],
+   "parent": "Halle"
+  },
+  "Warnleuchte2": {
+   "pivot": [
+    1.9,
+    4.18,
+    1.74
+   ],
+   "parent": "Halle"
+  },
+  "Statuslampe": {
+   "pivot": [
+    -2.6,
+    4.55,
+    1.7
+   ],
+   "parent": "Halle"
+  },
+  "Luefter0": {
+   "pivot": [
+    -1.75,
+    4.224,
+    -1.85
+   ],
+   "parent": "Halle"
+  },
+  "Luefter1": {
+   "pivot": [
+    0.05,
+    4.224,
+    -1.85
+   ],
+   "parent": "Halle"
+  },
+  "Dachklappe0": {
+   "pivot": [
+    1.5,
+    4.276,
+    -2.305
+   ],
+   "parent": "Halle"
+  },
+  "Dachklappe1": {
+   "pivot": [
+    1.5,
+    4.276,
+    -1.395
+   ],
+   "parent": "Halle"
+  },
+  "Solarpaneel0": {
+   "pivot": [
+    -0.45,
+    4.46,
+    0.35
+   ],
+   "parent": "Halle"
+  },
+  "Solarpaneel1": {
+   "pivot": [
+    1.15,
+    4.46,
+    0.35
+   ],
+   "parent": "Halle"
+  },
+  "Antenne": {
+   "pivot": [
+    2.45,
+    4.36,
+    -2.3
+   ],
+   "parent": "Halle"
+  },
   "Drehteller0": {
    "pivot": [
     -1.9,
     0.05,
     -0.5
+   ],
+   "parent": "Halle"
+  },
+  "Drehteller1": {
+   "pivot": [
+    0.0,
+    0.05,
+    -0.5
+   ],
+   "parent": "Halle"
+  },
+  "Drehteller2": {
+   "pivot": [
+    1.9,
+    0.05,
+    -0.5
+   ],
+   "parent": "Halle"
+  },
+  "Scanbalken0": {
+   "pivot": [
+    -1.9,
+    3.45,
+    -0.6
    ],
    "parent": "Halle"
   },
@@ -44,35 +276,11 @@
    ],
    "parent": "Ladearm0"
   },
-  "Scanbalken0": {
-   "pivot": [
-    -1.9,
-    3.45,
-    -0.6
-   ],
-   "parent": "Halle"
-  },
-  "Kabeltrommel0": {
-   "pivot": [
-    -1.085,
-    1.35,
-    -1.85
-   ],
-   "parent": "Halle"
-  },
-  "Warnleuchte0": {
-   "pivot": [
-    -1.9,
-    4.32,
-    1.94
-   ],
-   "parent": "Halle"
-  },
-  "Drehteller1": {
+  "Scanbalken1": {
    "pivot": [
     0.0,
-    0.05,
-    -0.5
+    3.45,
+    -0.6
    ],
    "parent": "Halle"
   },
@@ -92,35 +300,11 @@
    ],
    "parent": "Ladearm1"
   },
-  "Scanbalken1": {
-   "pivot": [
-    0.0,
-    3.45,
-    -0.6
-   ],
-   "parent": "Halle"
-  },
-  "Kabeltrommel1": {
-   "pivot": [
-    0.815,
-    1.35,
-    -1.85
-   ],
-   "parent": "Halle"
-  },
-  "Warnleuchte1": {
-   "pivot": [
-    0.0,
-    4.32,
-    1.94
-   ],
-   "parent": "Halle"
-  },
-  "Drehteller2": {
+  "Scanbalken2": {
    "pivot": [
     1.9,
-    0.05,
-    -0.5
+    3.45,
+    -0.6
    ],
    "parent": "Halle"
   },
@@ -140,77 +324,77 @@
    ],
    "parent": "Ladearm2"
   },
-  "Scanbalken2": {
+  "Rolltor0_0": {
+   "pivot": [
+    -1.9,
+    1.75,
+    1.372
+   ],
+   "parent": "Halle"
+  },
+  "Rolltor0_1": {
+   "pivot": [
+    -1.9,
+    1.23,
+    1.417
+   ],
+   "parent": "Rolltor0_0"
+  },
+  "Rolltor0_2": {
+   "pivot": [
+    -1.9,
+    0.71,
+    1.462
+   ],
+   "parent": "Rolltor0_1"
+  },
+  "Rolltor1_0": {
+   "pivot": [
+    0.0,
+    1.75,
+    1.372
+   ],
+   "parent": "Halle"
+  },
+  "Rolltor1_1": {
+   "pivot": [
+    0.0,
+    1.23,
+    1.417
+   ],
+   "parent": "Rolltor1_0"
+  },
+  "Rolltor1_2": {
+   "pivot": [
+    0.0,
+    0.71,
+    1.462
+   ],
+   "parent": "Rolltor1_1"
+  },
+  "Rolltor2_0": {
    "pivot": [
     1.9,
-    3.45,
-    -0.6
+    1.75,
+    1.372
    ],
    "parent": "Halle"
   },
-  "Kabeltrommel2": {
-   "pivot": [
-    2.695,
-    1.35,
-    -1.85
-   ],
-   "parent": "Halle"
-  },
-  "Warnleuchte2": {
+  "Rolltor2_1": {
    "pivot": [
     1.9,
-    4.32,
-    1.94
+    1.23,
+    1.417
    ],
-   "parent": "Halle"
+   "parent": "Rolltor2_0"
   },
-  "Luefter0": {
+  "Rolltor2_2": {
    "pivot": [
-    -1.6,
-    4.22,
-    -1.7
+    1.9,
+    0.71,
+    1.462
    ],
-   "parent": "Halle"
-  },
-  "Luefter1": {
-   "pivot": [
-    0.3,
-    4.22,
-    -1.7
-   ],
-   "parent": "Halle"
-  },
-  "Solarpaneel0": {
-   "pivot": [
-    -0.2,
-    4.46,
-    0.6
-   ],
-   "parent": "Halle"
-  },
-  "Solarpaneel1": {
-   "pivot": [
-    1.3,
-    4.46,
-    0.6
-   ],
-   "parent": "Halle"
-  },
-  "Antenne": {
-   "pivot": [
-    2.2,
-    4.55,
-    -2.2
-   ],
-   "parent": "Halle"
-  },
-  "Statuslampe": {
-   "pivot": [
-    -2.6,
-    4.55,
-    1.7
-   ],
-   "parent": "Halle"
+   "parent": "Rolltor2_1"
   },
   "Pult": {
    "pivot": [
@@ -222,41 +406,49 @@
   },
   "Stufe1": {
    "pivot": [
-    2.09,
-    0.75,
-    2.75
+    2.135,
+    0.72,
+    2.68
    ],
    "parent": "Pult"
   },
   "Stufe2": {
    "pivot": [
     2.35,
-    0.75,
-    2.75
+    0.72,
+    2.68
    ],
    "parent": "Pult"
   },
   "Stufe3": {
    "pivot": [
-    2.61,
-    0.75,
-    2.75
+    2.565,
+    0.72,
+    2.68
+   ],
+   "parent": "Pult"
+  },
+  "Pultklappe": {
+   "pivot": [
+    2.35,
+    1.178,
+    2.585
    ],
    "parent": "Pult"
   },
   "Hologrammring": {
    "pivot": [
     2.35,
-    1.5,
-    2.32
+    1.36,
+    2.375
    ],
    "parent": "Pult"
   },
   "Roboterhologramm": {
    "pivot": [
     2.35,
-    1.48,
-    2.32
+    1.4,
+    2.375
    ],
    "parent": "Pult"
   }
@@ -272,24 +464,24 @@
   }
  },
  "size": [
-  6.107,
-  4.765,
-  6.056
+  6.063,
+  4.852,
+  6.042
  ],
  "lo": [
-  -3.062,
+  -3.043,
   0.0,
-  -3.07
+  -3.036
  ],
  "hi": [
-  3.045,
-  4.765,
-  2.986
+  3.02,
+  4.852,
+  3.006
  ],
  "triangles": [
-  40325,
-  5334,
-  1140
+  47450,
+  15040,
+  2268
  ],
  "footprint": [
   6.0,
@@ -297,6 +489,596 @@
  ],
  "height": 4.8,
  "moving": [
+  {
+   "name": "Kabeltrommel0",
+   "parent": "Halle",
+   "pivot": [
+    -1.085,
+    1.42,
+    -1.81
+   ],
+   "move": "Spin",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cable reel winds the charging cable",
+   "ease": 1
+  },
+  {
+   "name": "Kabeltrommel1",
+   "parent": "Halle",
+   "pivot": [
+    0.815,
+    1.42,
+    -1.81
+   ],
+   "move": "Spin",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cable reel winds the charging cable",
+   "ease": 1
+  },
+  {
+   "name": "Kabeltrommel2",
+   "parent": "Halle",
+   "pivot": [
+    2.715,
+    1.42,
+    -1.81
+   ],
+   "move": "Spin",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "cable reel winds the charging cable",
+   "ease": 1
+  },
+  {
+   "name": "Dockklammer0",
+   "parent": "Halle",
+   "pivot": [
+    -2.28,
+    1.6,
+    -2.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "clamp of the drone dock opens while the depot works",
+   "ease": 3
+  },
+  {
+   "name": "Dockklammer1",
+   "parent": "Halle",
+   "pivot": [
+    -1.52,
+    1.6,
+    -2.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -42,
+    0.0
+   ],
+   "animation": "clamp of the drone dock opens while the depot works",
+   "ease": 3
+  },
+  {
+   "name": "Dockroboter0",
+   "parent": "Halle",
+   "pivot": [
+    -1.9,
+    1.6,
+    -2.585
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.065,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.065
+   ],
+   "animation": "service drone hovers in its dock while the depot works"
+  },
+  {
+   "name": "Dockauge0",
+   "parent": "Dockroboter0",
+   "pivot": [
+    -1.9,
+    1.6,
+    -2.5
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -28,
+    28
+   ],
+   "animation": "eye of the service drone looks around"
+  },
+  {
+   "name": "Dockklammer2",
+   "parent": "Halle",
+   "pivot": [
+    -0.38,
+    1.6,
+    -2.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "clamp of the drone dock opens while the depot works",
+   "ease": 3
+  },
+  {
+   "name": "Dockklammer3",
+   "parent": "Halle",
+   "pivot": [
+    0.38,
+    1.6,
+    -2.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -42,
+    0.0
+   ],
+   "animation": "clamp of the drone dock opens while the depot works",
+   "ease": 3
+  },
+  {
+   "name": "Dockroboter1",
+   "parent": "Halle",
+   "pivot": [
+    0.0,
+    1.6,
+    -2.585
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.065,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.065
+   ],
+   "animation": "service drone hovers in its dock while the depot works"
+  },
+  {
+   "name": "Dockauge1",
+   "parent": "Dockroboter1",
+   "pivot": [
+    0.0,
+    1.6,
+    -2.5
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -28,
+    28
+   ],
+   "animation": "eye of the service drone looks around"
+  },
+  {
+   "name": "Dockklammer4",
+   "parent": "Halle",
+   "pivot": [
+    1.52,
+    1.6,
+    -2.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": 42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    42
+   ],
+   "animation": "clamp of the drone dock opens while the depot works",
+   "ease": 3
+  },
+  {
+   "name": "Dockklammer5",
+   "parent": "Halle",
+   "pivot": [
+    2.28,
+    1.6,
+    -2.6
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -42,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -42,
+    0.0
+   ],
+   "animation": "clamp of the drone dock opens while the depot works",
+   "ease": 3
+  },
+  {
+   "name": "Dockroboter2",
+   "parent": "Halle",
+   "pivot": [
+    1.9,
+    1.6,
+    -2.585
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.065,
+   "unit": "m",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -0.065,
+    0.065
+   ],
+   "animation": "service drone hovers in its dock while the depot works"
+  },
+  {
+   "name": "Dockauge2",
+   "parent": "Dockroboter2",
+   "pivot": [
+    1.9,
+    1.6,
+    -2.5
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 28,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -28,
+    28
+   ],
+   "animation": "eye of the service drone looks around"
+  },
+  {
+   "name": "Warnleuchte0",
+   "parent": "Halle",
+   "pivot": [
+    -1.9,
+    4.18,
+    1.74
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon reflector turns while the building works",
+   "ease": 2
+  },
+  {
+   "name": "Warnleuchte1",
+   "parent": "Halle",
+   "pivot": [
+    0.0,
+    4.18,
+    1.74
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon reflector turns while the building works",
+   "ease": 2
+  },
+  {
+   "name": "Warnleuchte2",
+   "parent": "Halle",
+   "pivot": [
+    1.9,
+    4.18,
+    1.74
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 220,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "beacon reflector turns while the building works",
+   "ease": 2
+  },
+  {
+   "name": "Luefter0",
+   "parent": "Halle",
+   "pivot": [
+    -1.75,
+    4.224,
+    -1.85
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 200,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "exhaust fan of the hall",
+   "ease": 1
+  },
+  {
+   "name": "Luefter1",
+   "parent": "Halle",
+   "pivot": [
+    0.05,
+    4.224,
+    -1.85
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "exhaust fan of the hall",
+   "ease": 1
+  },
+  {
+   "name": "Dachklappe0",
+   "parent": "Halle",
+   "pivot": [
+    1.5,
+    4.276,
+    -2.305
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -62,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    -62,
+    0.0
+   ],
+   "animation": "flap of the smoke vent opens while the depot works",
+   "ease": 2
+  },
+  {
+   "name": "Dachklappe1",
+   "parent": "Halle",
+   "pivot": [
+    1.5,
+    4.276,
+    -1.395
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 62,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    62
+   ],
+   "animation": "flap of the smoke vent opens while the depot works",
+   "ease": 2
+  },
+  {
+   "name": "Solarpaneel0",
+   "parent": "Halle",
+   "pivot": [
+    -0.45,
+    4.46,
+    0.35
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 12,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -12,
+    12
+   ],
+   "animation": "solar panel follows the light"
+  },
+  {
+   "name": "Solarpaneel1",
+   "parent": "Halle",
+   "pivot": [
+    1.15,
+    4.46,
+    0.35
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": 12,
+   "unit": "deg",
+   "signal": "swing",
+   "rest": 0.0,
+   "range": [
+    -12,
+    12
+   ],
+   "animation": "solar panel follows the light"
+  },
+  {
+   "name": "Antenne",
+   "parent": "Halle",
+   "pivot": [
+    2.45,
+    4.36,
+    -2.3
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 50,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "dish that keeps contact with the robots",
+   "ease": 1
+  },
   {
    "name": "Drehteller0",
    "parent": "Halle",
@@ -316,55 +1098,52 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "turntable turns the robot for the service"
+   "animation": "turntable in the floor of the bay",
+   "ease": 1
   },
   {
-   "name": "Ladearm0",
+   "name": "Drehteller1",
    "parent": "Halle",
    "pivot": [
-    -1.9,
-    3.2,
-    -2.3
+    0.0,
+    0.05,
+    -0.5
    ],
-   "move": "Turn",
+   "move": "Spin",
    "axis": [
-    1,
     0,
+    1,
     0
    ],
-   "amount": 22,
-   "unit": "deg",
+   "amount": -20,
+   "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
-   "range": [
-    0.0,
-    22
-   ],
-   "animation": "charging arm swings down onto the robot"
+   "range": null,
+   "animation": "turntable in the floor of the bay",
+   "ease": 1
   },
   {
-   "name": "Ladekopf0",
-   "parent": "Ladearm0",
+   "name": "Drehteller2",
+   "parent": "Halle",
    "pivot": [
-    -1.9,
-    3.2,
-    -0.9
+    1.9,
+    0.05,
+    -0.5
    ],
-   "move": "Turn",
+   "move": "Spin",
    "axis": [
-    1,
     0,
+    1,
     0
    ],
-   "amount": -22,
-   "unit": "deg",
+   "amount": 20,
+   "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
-   "range": [
-    -22,
-    0.0
-   ],
-   "animation": "charging head stays upright while the arm swings"
+   "range": null,
+   "animation": "turntable in the floor of the bay",
+   "ease": 1
   },
   {
    "name": "Scanbalken0",
@@ -388,76 +1167,13 @@
     -0.9,
     0.9
    ],
-   "animation": "diagnosis bar scans the robot from front to back"
+   "animation": "scan gantry runs along the ceiling rails"
   },
   {
-   "name": "Kabeltrommel0",
-   "parent": "Halle",
-   "pivot": [
-    -1.085,
-    1.35,
-    -1.85
-   ],
-   "move": "Spin",
-   "axis": [
-    -1,
-    0,
-    0
-   ],
-   "amount": 90,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "cable reel pays out the charging cable"
-  },
-  {
-   "name": "Warnleuchte0",
+   "name": "Ladearm0",
    "parent": "Halle",
    "pivot": [
     -1.9,
-    4.32,
-    1.94
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 220,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "beacon reflector turns"
-  },
-  {
-   "name": "Drehteller1",
-   "parent": "Halle",
-   "pivot": [
-    0.0,
-    0.05,
-    -0.5
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": -20,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "turntable turns the robot for the service"
-  },
-  {
-   "name": "Ladearm1",
-   "parent": "Halle",
-   "pivot": [
-    0.0,
     3.2,
     -2.3
    ],
@@ -475,13 +1191,14 @@
     0.0,
     22
    ],
-   "animation": "charging arm swings down onto the robot"
+   "animation": "ceiling arm lowers its tool into the bay",
+   "ease": 2
   },
   {
-   "name": "Ladekopf1",
-   "parent": "Ladearm1",
+   "name": "Ladekopf0",
+   "parent": "Ladearm0",
    "pivot": [
-    0.0,
+    -1.9,
     3.2,
     -0.9
    ],
@@ -499,7 +1216,8 @@
     -22,
     0.0
    ],
-   "animation": "charging head stays upright while the arm swings"
+   "animation": "charging plug stays level while the arm comes down",
+   "ease": 2
   },
   {
    "name": "Scanbalken1",
@@ -523,76 +1241,13 @@
     -0.9,
     0.9
    ],
-   "animation": "diagnosis bar scans the robot from front to back"
+   "animation": "scan gantry runs along the ceiling rails"
   },
   {
-   "name": "Kabeltrommel1",
-   "parent": "Halle",
-   "pivot": [
-    0.815,
-    1.35,
-    -1.85
-   ],
-   "move": "Spin",
-   "axis": [
-    -1,
-    0,
-    0
-   ],
-   "amount": 90,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "cable reel pays out the charging cable"
-  },
-  {
-   "name": "Warnleuchte1",
+   "name": "Ladearm1",
    "parent": "Halle",
    "pivot": [
     0.0,
-    4.32,
-    1.94
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 220,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "beacon reflector turns"
-  },
-  {
-   "name": "Drehteller2",
-   "parent": "Halle",
-   "pivot": [
-    1.9,
-    0.05,
-    -0.5
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 20,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "turntable turns the robot for the service"
-  },
-  {
-   "name": "Ladearm2",
-   "parent": "Halle",
-   "pivot": [
-    1.9,
     3.2,
     -2.3
    ],
@@ -610,13 +1265,14 @@
     0.0,
     22
    ],
-   "animation": "charging arm swings down onto the robot"
+   "animation": "ceiling arm lowers its tool into the bay",
+   "ease": 2
   },
   {
-   "name": "Ladekopf2",
-   "parent": "Ladearm2",
+   "name": "Ladekopf1",
+   "parent": "Ladearm1",
    "pivot": [
-    1.9,
+    0.0,
     3.2,
     -0.9
    ],
@@ -634,7 +1290,8 @@
     -22,
     0.0
    ],
-   "animation": "charging head stays upright while the arm swings"
+   "animation": "tool revolver stays level while the arm comes down",
+   "ease": 2
   },
   {
    "name": "Scanbalken2",
@@ -658,99 +1315,40 @@
     -0.9,
     0.9
    ],
-   "animation": "diagnosis bar scans the robot from front to back"
+   "animation": "scan gantry runs along the ceiling rails"
   },
   {
-   "name": "Kabeltrommel2",
-   "parent": "Halle",
-   "pivot": [
-    2.695,
-    1.35,
-    -1.85
-   ],
-   "move": "Spin",
-   "axis": [
-    -1,
-    0,
-    0
-   ],
-   "amount": 90,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "cable reel pays out the charging cable"
-  },
-  {
-   "name": "Warnleuchte2",
+   "name": "Ladearm2",
    "parent": "Halle",
    "pivot": [
     1.9,
-    4.32,
-    1.94
+    3.2,
+    -2.3
    ],
-   "move": "Spin",
+   "move": "Turn",
    "axis": [
-    0,
     1,
+    0,
     0
    ],
-   "amount": 220,
-   "unit": "deg/s",
+   "amount": 22,
+   "unit": "deg",
    "signal": "working",
    "rest": 0.0,
-   "range": null,
-   "animation": "beacon reflector turns"
-  },
-  {
-   "name": "Luefter0",
-   "parent": "Halle",
-   "pivot": [
-    -1.6,
-    4.22,
-    -1.7
-   ],
-   "move": "Spin",
-   "axis": [
+   "range": [
     0.0,
-    1.0,
-    0.0
+    22
    ],
-   "amount": 200,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "roof fan"
+   "animation": "ceiling arm lowers its tool into the bay",
+   "ease": 2
   },
   {
-   "name": "Luefter1",
-   "parent": "Halle",
+   "name": "Ladekopf2",
+   "parent": "Ladearm2",
    "pivot": [
-    0.3,
-    4.22,
-    -1.7
-   ],
-   "move": "Spin",
-   "axis": [
-    0.0,
-    1.0,
-    0.0
-   ],
-   "amount": 240,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "roof fan"
-  },
-  {
-   "name": "Solarpaneel0",
-   "parent": "Halle",
-   "pivot": [
-    -0.2,
-    4.46,
-    0.6
+    1.9,
+    3.2,
+    -0.9
    ],
    "move": "Turn",
    "axis": [
@@ -758,23 +1356,249 @@
     0,
     0
    ],
-   "amount": 12,
+   "amount": -22,
    "unit": "deg",
-   "signal": "swing",
+   "signal": "working",
    "rest": 0.0,
    "range": [
-    -12,
-    12
+    -22,
+    0.0
    ],
-   "animation": "solar panel follows the sun"
+   "animation": "inspection head stays level while the arm comes down",
+   "ease": 2
   },
   {
-   "name": "Solarpaneel1",
+   "name": "Rolltor0_0",
    "parent": "Halle",
    "pivot": [
-    1.3,
-    4.46,
-    0.6
+    -1.9,
+    1.75,
+    1.372
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 2.2,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    2.2
+   ],
+   "animation": "upper leaf of the grille gate rises into the front beam for a player nearby",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor0_1",
+   "parent": "Rolltor0_0",
+   "pivot": [
+    -1.9,
+    1.23,
+    1.417
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "leaf 2 of the grille gate, runs 0.52 m further than the leaf above",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor0_2",
+   "parent": "Rolltor0_1",
+   "pivot": [
+    -1.9,
+    0.71,
+    1.462
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "leaf 3 of the grille gate, runs 0.52 m further than the leaf above",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor1_0",
+   "parent": "Halle",
+   "pivot": [
+    0.0,
+    1.75,
+    1.372
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 2.2,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    2.2
+   ],
+   "animation": "upper leaf of the grille gate rises into the front beam for a player nearby",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor1_1",
+   "parent": "Rolltor1_0",
+   "pivot": [
+    0.0,
+    1.23,
+    1.417
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "leaf 2 of the grille gate, runs 0.52 m further than the leaf above",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor1_2",
+   "parent": "Rolltor1_1",
+   "pivot": [
+    0.0,
+    0.71,
+    1.462
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "leaf 3 of the grille gate, runs 0.52 m further than the leaf above",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor2_0",
+   "parent": "Halle",
+   "pivot": [
+    1.9,
+    1.75,
+    1.372
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 2.2,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    2.2
+   ],
+   "animation": "upper leaf of the grille gate rises into the front beam for a player nearby",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor2_1",
+   "parent": "Rolltor2_0",
+   "pivot": [
+    1.9,
+    1.23,
+    1.417
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "leaf 2 of the grille gate, runs 0.52 m further than the leaf above",
+   "ease": 3
+  },
+  {
+   "name": "Rolltor2_2",
+   "parent": "Rolltor2_1",
+   "pivot": [
+    1.9,
+    0.71,
+    1.462
+   ],
+   "move": "Slide",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.52,
+   "unit": "m",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    0.52
+   ],
+   "animation": "leaf 3 of the grille gate, runs 0.52 m further than the leaf above",
+   "ease": 3
+  },
+  {
+   "name": "Pultklappe",
+   "parent": "Pult",
+   "pivot": [
+    2.35,
+    1.178,
+    2.585
    ],
    "move": "Turn",
    "axis": [
@@ -782,44 +1606,24 @@
     0,
     0
    ],
-   "amount": 12,
+   "amount": -100,
    "unit": "deg",
-   "signal": "swing",
+   "signal": "door",
    "rest": 0.0,
    "range": [
-    -12,
-    12
+    -100,
+    0.0
    ],
-   "animation": "solar panel follows the sun"
-  },
-  {
-   "name": "Antenne",
-   "parent": "Halle",
-   "pivot": [
-    2.2,
-    4.55,
-    -2.2
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 50,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "radar of the depot turns"
+   "animation": "cover of the console swings up for a player nearby and shows the read-out",
+   "ease": 4
   },
   {
    "name": "Hologrammring",
    "parent": "Pult",
    "pivot": [
     2.35,
-    1.5,
-    2.32
+    1.36,
+    2.375
    ],
    "move": "Spin",
    "axis": [
@@ -832,15 +1636,16 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "light ring turns around the robot hologram"
+   "animation": "projector ring floats above its base",
+   "ease": 1
   },
   {
    "name": "Roboterhologramm",
    "parent": "Pult",
    "pivot": [
     2.35,
-    1.48,
-    2.32
+    1.4,
+    2.375
    ],
    "move": "Spin",
    "axis": [
@@ -853,7 +1658,8 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "hologram of the robot in service turns"
+   "animation": "hologram of a mining robot",
+   "ease": 1
   }
  ],
  "colliders": {
@@ -953,5 +1759,8 @@
     4.0
    ]
   }
- }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "68064b4243e35ed1462d55c7e4a4c688eafffcf31105cbb74f575a0e5afc337a"
 }

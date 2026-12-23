@@ -59,8 +59,9 @@ def ties(p, ys, slim=False):
         p.box(((r0 + r1) / 2, y, 0), (r1 - r0, 0.16, 2 * HZ - 0.1), "gun", m=F, bev=0, d=1)
 
 
-def bracket(p, y, r0, big=True):
-    """Cantilever from a bolt band to the rails: saddle, two webs with a cut-out, red clamps around the rail feet."""
+def bracket(p, y, r0, big=True, sides=(-1, 1)):
+    """Cantilever from a bolt band to the rails: saddle, two webs with a cut-out, red clamps around the rail feet.
+    sides = flanks of each foot with a clamp, -1 towards the other rail."""
     p.box((r0 + 0.04, y, 0), (0.14, 0.66, 2.0), "graphite", m=F, bev=0, wear=0.5)
     p.rivets([(P(r0 + 0.11, y + dy, z), polar(1, Lo.RAIL_A)) for z in (-0.88, 0.88) for dy in (-0.22, 0.22)], 0.08, 0.07, "steel", 6)
     for e in (-1, 1):
@@ -71,8 +72,8 @@ def bracket(p, y, r0, big=True):
                           z - 0.05, z + 0.05, "red", m=F, wear=0.5)
         c = e * HZ
         p.box((5.82, y, c), (0.12, 0.5, 0.66), "red", m=F, bev=0, wear=0.5)
-        for s in (-1, 1):
-            p.box((6.0, y, c + s * 0.27), (0.4, 0.5, 0.1), "red", m=F, bev=0, wear=0.6)
+        for s in (e * side for side in sides):
+            p.box((6.0, y, c + s * 0.27), (0.4, 0.48, 0.1), "red", m=F, bev=0, wear=0.6)
             p.rivets([(P(6.0, y, c + s * 0.32), F.to_3x3() @ Vector((0, 0, s)))], 0.07, 0.05, "steel", 6)
 
 
@@ -90,7 +91,11 @@ def build_ring_rail(m):
     y0, y1, gi, go = Lo.GIRDER_Y0, Lo.GIRDER_Y1, Lo.GIRDER_IN, Lo.GIRDER_OUT
     p = m.part("SE_Ring_Rail", "RAIL", (0, Lo.CRANE_Y, 0), {"ph_follows": "SE_Tower_Base", "ph_ring_radius": Lo.CRANE_R, "ph_slot_angle": Lo.RAIL_A,
                "ph_role": "ring rail of the carriage around the breech; ph_ring_radius = crane rail, ph_slot_angle = switch to the vertical rail"})
-    smooth_ring(p, [(gi, y0), (go - 0.12, y0), (go, y0 + 0.12), (go, y1 - 0.1), (go - 0.1, y1), (gi, y1)], "gun", wear=0.45)
+    # at the switch its inner edge steps back: there the foot of the vertical rail sinks past it on a shot
+    pit = Lo.RAIL_PIT
+    smooth_ring(p, [(gi, y0), (go - 0.12, y0), (go, y0 + 0.12), (go, y1 - 0.1), (go - 0.1, y1), (gi, y1)], "gun", Lo.RAIL_A + pit, Lo.RAIL_A - pit + 360, wear=0.45)
+    smooth_ring(p, [(6.47, y0 + 0.005), (go - 0.127, y0 + 0.005), (go - 0.005, y0 + 0.127), (go - 0.005, y1 - 0.107), (go - 0.107, y1 - 0.005), (6.47, y1 - 0.005)], "gun",
+                Lo.RAIL_A - pit - 0.15, Lo.RAIL_A + pit + 0.15, wear=0.45)
     # blue web plates on the inside of the flanges are never seen; the outer face carries a red band and the gear rim
     smooth_ring(p, [(go - 0.05, y0 + 0.02), (go + 0.18, y0 + 0.02), (go + 0.18, y0 + 0.24), (go - 0.05, y0 + 0.24)], "red", wear=0.5)
     smooth_ring(p, [(go - 0.05, 9.36), (7.49, 9.36), (7.49, 9.8), (go - 0.05, 9.8)], "steel_dark", wear=0.6)
@@ -104,7 +109,8 @@ def build_ring_rail(m):
     # underside: cross ribs, plate joints, work lights over the deck
     for k in range(24):
         a = 15 * k
-        p.box((6.8, y0 - 0.03, 0), (0.96, 0.08, 0.12), "graphite", m=rframe(a, 0, 0), bev=0, d=1, wear=0.5)
+        if a != Lo.RAIL_A:
+            p.box((6.8, y0 - 0.03, 0), (0.96, 0.08, 0.12), "graphite", m=rframe(a, 0, 0), bev=0, d=1, wear=0.5)
         if k % 2 == 0:
             p.lathe([(6.62, y0 - 0.05), (6.98, y0 - 0.05), (6.98, y0 + 0.01), (6.62, y0 + 0.01)], "graphite_dark", n=96, closed=True, a0=a + 4.2, a1=a + 10.8, d=1)
             p.lathe([(6.7, y0 - 0.075), (6.9, y0 - 0.075), (6.9, y0 - 0.04), (6.7, y0 - 0.04)], "warn", n=96, closed=True, a0=a + 5, a1=a + 10, d=0)
@@ -112,22 +118,24 @@ def build_ring_rail(m):
     # consoles on the breech: twin webs with a cut-out, saddle and bolts
     for a in CONSOLES:
         G = rframe(a, 0, 0)
+        # inner edge raked where ladder and pipes of the barrel come down behind it on a shot
+        rake = 0.2 if min(Lo.adiff(a, Lo.LADDER_A), Lo.adiff(a, Lo.PIPES_A)) < 8 else 0.0
         for e in (-1, 1):
-            p.frame_prism([(5.5, 6.35), (5.72, 6.35), (7.3, 8.6), (7.3, y0 + 0.01), (5.5, y0 + 0.01)],
-                          [(5.72, 7.0), (5.78, 7.0), (6.95, 8.62), (6.95, 8.8), (5.72, 8.8)], e * 0.2 - 0.05, e * 0.2 + 0.05, "red", m=G, wear=0.55)
+            p.frame_prism([(5.5, 6.35), (5.72, 6.35), (7.3, 8.6), (7.3, y0 + 0.02), (5.5 + rake, y0 + 0.02)],
+                          [(5.72, 7.0), (5.78, 7.0), (6.95, 8.62), (6.95, 8.8), (5.72 + 0.7 * rake, 8.8)], e * 0.2 - 0.05, e * 0.2 + 0.05, "red", m=G, wear=0.55)
         q0, q1 = G @ Vector((5.74, 6.32, 0)), G @ Vector((7.34, 8.6, 0))
-        p.beam(q0, q1, 0.62, 0.08, "red_dark", up=polar(1, a) - UP, wear=0.5)
+        p.beam(q0, q1, 0.6, 0.08, "red_dark", up=polar(1, a) - UP, wear=0.5)
         p.box((7.32, 8.8, 0), (0.08, 0.5, 0.62), "red_dark", m=G, bev=0, wear=0.5)
         p.box((5.72, 6.42, 0), (0.22, 0.44, 0.8), "graphite", m=G, bev=0.02, wear=0.5)
         p.rivets([(G @ Vector((5.83, 6.42, z)), polar(1, a)) for z in (-0.31, 0.31)] +
-                 [(q0.lerp(q1, f) + (polar(0.045, a) - UP * 0.045), polar(1, a) - UP * 0.7) for f in (0.2, 0.5, 0.8)], 0.08, 0.07, "steel", 6)
+                 [(q0.lerp(q1, f) + (polar(0.031, a) - UP * 0.022), polar(1, a) - UP * 0.7) for f in (0.2, 0.5, 0.8)], 0.08, 0.07, "steel", 6)
     # guide ring on raking posts: takes the tilt of the carriage; open at the switch
     f = Lo.RAIL_FACE
     a0, a1 = Lo.RAIL_A + Lo.GUIDE_GAP, Lo.RAIL_A - Lo.GUIDE_GAP + 360
     g0, g1 = Lo.GUIDE_Y0, Lo.GUIDE_Y1
     smooth_ring(p, [(f - 0.1, g0), (f, g0), (f, g1), (f - 0.1, g1)], "steel", a0, a1, wear=0.7)
     for y in (g1 - 0.06,):
-        smooth_ring(p, [(f - 0.115, y), (f - 0.02, y), (f - 0.02, y + 0.12), (f - 0.115, y + 0.12)], "red", a0, a1, wear=0.5, d=1)
+        smooth_ring(p, [(f - 0.115, y), (f - 0.02, y), (f - 0.02, y + 0.12), (f - 0.115, y + 0.12)], "red", a0 + 0.1, a1 - 0.1, wear=0.5, d=1)
     for a in POSTS:
         G = rframe(a, 0, 0)
         p.box((f - 0.17, (y1 + g1) / 2 - 0.02, 0), (0.14, g1 - y1, 0.3), "red", m=G, bev=0, wear=0.5)
@@ -138,8 +146,8 @@ def build_ring_rail(m):
         if (b - a) % 360 != 24:
             continue
         # sagging tie rods between the posts, a half ring at mid height
-        p.sweep([polar(f - 0.14, a + 24 * t / 4, 11.0 + 0.7 * abs(t / 2 - 1)) for t in range(5)], circle(0.04, 5), "gun", d=1, wear=0.5)
-        p.sweep([polar(f - 0.14, a + 24 * t / 4, 11.0 - 0.7 * abs(t / 2 - 1)) for t in range(5)], circle(0.04, 5), "gun", d=1, wear=0.5)
+        p.sweep([polar(f - 0.14, a + 0.5 + 23 * t / 4, 11.0 + 0.7 * abs(t / 2 - 1)) for t in range(5)], circle(0.04, 5), "gun", d=1, wear=0.5)
+        p.sweep([polar(f - 0.225, a + 0.5 + 23 * t / 4, 11.0 - 0.7 * abs(t / 2 - 1)) for t in range(5)], circle(0.04, 5), "gun", d=1, wear=0.5)
 
 
 def build_rail(m):
@@ -165,7 +173,8 @@ def build_rail(m):
         p.rod(P(6.9, 8.06, e * 0.62), P(6.9, 8.5, e * 0.62), 0.17, "gun_light", n=12, wear=0.5)
         p.rod(P(6.9, 7.98, e * 0.62), P(6.9, 8.08, e * 0.62), 0.21, "red", n=12, d=1)
     p.box((6.64, y1 + 0.03, 0), (0.24, 0.08, 1.9), "red_dark", m=F, bev=0, wear=0.6)
-    p.prism([(5.5, 7.3), (6.2, 8.45), (7.36, 8.45), (7.36, 9.04), (5.5, 9.04)], -1.05, 1.05, "graphite", m=F, bev=0.03, wear=0.5)
+    # lock housing, open at the top towards the breech: the pit the rail foot sinks into on a shot
+    p.prism([(5.5, 7.3), (6.2, 8.45), (7.36, 8.45), (7.36, 9.04), (6.46, 9.04), (6.46, 8.66), (5.5, 8.66)], -1.05, 1.05, "graphite", m=F, bev=0.03, wear=0.5)
     p.box((7.37, 8.74, 0), (0.05, 0.4, 1.8), "gun", m=F, bev=0, d=1)
     for k in range(6):
         p.box((7.4, 8.74, -0.75 + 0.3 * k), (0.03, 0.26, 0.16), "hazard" if k % 2 == 0 else "graphite_dark", m=F, bev=0, d=1)
@@ -185,7 +194,7 @@ def build_rail(m):
         rack(p, y0, y0 + Lo.SEG_H)
         ties(p, [y0 + t for t in (0.7, 1.7, 3.9, 6.4, 7.4)])
         for y in (2.78, 5.26):
-            bracket(p, y0 + y, Lo.BAND_R)
+            bracket(p, y0 + y, Lo.BAND_R, sides=(-1,) if i == 0 and y < 3 else (-1, 1))      # the lowest one passes the portal of the switch on a shot
         # fish plates on the joint
         for e in (-1, 1):
             p.box((6.08, y0 + 0.3, e * HZ), (0.24, 0.56, 0.2), "graphite", m=F, bev=0.01, d=1)
@@ -197,7 +206,7 @@ def build_rail(m):
     ties(p, [c0 + t for t in (0.7, 2.9, 5.0, 6.1)])
     ties(p, [c0 + t for t in (7.0, 7.8)], slim=True)
     bracket(p, c0 + 1.6, 5.42, big=False)
-    p.box((5.6, c0 + 1.6, 0), (0.5, 0.5, 1.0), "red", m=F, bev=0.03, wear=0.5)
+    p.box((5.6, c0 + 1.6, 0), (0.5, 0.48, 1.0), "red", m=F, bev=0.03, wear=0.5)
     bracket(p, c0 + 3.8, Lo.BAND_R)
     for e in (-1, 1):
         p.box((6.12, c0 + 9.16, e * HZ), (0.2, 0.9, 0.6), "graphite", m=F, bev=0.02, wear=0.6)
@@ -247,7 +256,7 @@ def build_carriage(m):
         ar = Lo.CRANE_R
         s0, s1 = sorted((Lo.RAIL_A + e * 4.2, Lo.RAIL_A + e * 17.6))
         for r0, r1 in ((ar - 0.16, ar - 0.115), (ar + 0.115, ar + 0.18)):
-            c.lathe([(r0, 10.27), (r1, 10.27), (r1, 10.7), (r0, 10.7)], "red", n=96, closed=True, a0=s0, a1=s1, wear=0.6)
+            c.lathe([(r0, 10.27), (r1, 10.27), (r1, 10.7), (r0, 10.7)], "red", n=96, closed=True, a0=s0 + 0.1, a1=s1 - 0.1, wear=0.6)
         c.lathe([(ar - 0.17, 10.62), (ar + 0.19, 10.62), (ar + 0.19, 10.78), (ar - 0.17, 10.78)], "red_dark", n=96, closed=True, a0=s0, a1=s1, wear=0.5)
         for off in (7.0, 14.6):
             W0 = rframe(Lo.RAIL_A + e * off, 0, Lo.CRANE_Y + 0.215)
@@ -258,7 +267,8 @@ def build_carriage(m):
         c.box((ar, 10.22, 0), (0.24, 0.11, 0.05), "rubber", m=S, bev=0, d=1)
         c.cyl(tuple(S @ Vector((ar + 0.02, 10.74, 0))), 0.08, 0.16, "warn", n=10)
         # beam from the housing to the end of the bogie
-        c.beam(P(7.5, 10.95, e * 0.9), S @ Vector((ar + 0.02, 10.88, -e * 0.24)), 0.3, 0.26, "gun", wear=0.5)
+        s = P(7.5, 10.95, -e * 0.9)
+        c.beam(s, s.lerp(S @ Vector((ar + 0.02, 10.88, -e * 0.24)), 0.9789), 0.3, 0.26, "gun", wear=0.5)
     for y in (10.86, 12.3):
         c.box((7.0, y, 0), (0.32, 0.34, 1.1), "gun", m=F, bev=0.03, wear=0.5)
     # drive for the climb: gear case beside the pinion, motors outboard
@@ -279,7 +289,8 @@ def build_carriage(m):
             c.lathe([(0.3, 10.4 + 0.18 * k), (0.345, 10.4 + 0.18 * k), (0.345, 10.45 + 0.18 * k), (0.3, 10.45 + 0.18 * k)], "graphite", pos=tuple(q), n=16, closed=True, d=1)
         c.cyl(tuple(q + UP * 11.33), 0.13, 0.1, "red", n=10, d=1)
         for yy in (10.04, 10.98):
-            c.beam(P(8.12, yy, e * 0.9), Vector((q.x, yy, q.z)), 0.34, 0.14, "red", wear=0.6)
+            s = P(8.12, yy, -e * 0.9)
+            c.beam(s, s.lerp(Vector((q.x, yy, q.z)), 0.86), 0.34, 0.14, "red", wear=0.6)
     # main housing: hangs in front of the gear rim; armour, frame strips, louvres, gauge, warning stripes
     out = [(7.76, 8.98), (8.62, 8.74), (9.02, 9.12), (9.02, 11.9), (8.74, 12.3), (7.12, 12.3), (7.12, 10.82), (7.76, 10.6)]
     c.prism(out, -1.0, 1.0, "red", m=F, bev=0.05, wear=0.55)
@@ -306,7 +317,7 @@ def build_carriage(m):
     c.box((8.1, 12.4, 0), (2.0, 0.22, 2.2), "gun", m=F, bev=0.03, wear=0.6)
     t = P(Lo.TURRET_R, 0)
     c.lathe([(0, 12.49), (1.08, 12.49), (1.08, 12.62), (0.98, 12.67), (0.98, top - 0.02), (0, top - 0.02)], "graphite", pos=tuple(t), n=28, wear=0.5)
-    c.rivets([(t + polar(1.03, a, 12.64), UP) for a in range(0, 360, 30)], 0.05, 0.05, "steel", 6)
+    c.rivets([(t + polar(1.03, a, 12.645), polar(0.447, a, 0.894)) for a in range(0, 360, 30)], 0.05, 0.05, "steel", 6)
     for e in (-1, 1):
         pts = [P(7.02, 12.0, e * 1.14), P(7.1, 12.6, e * 1.36), P(7.5, 12.8, e * 1.2), P(7.6, 12.5, e * 0.98)]
         c.sweep(K.bezier(*pts, 6), circle(0.05, 6), "rubber", d=1)

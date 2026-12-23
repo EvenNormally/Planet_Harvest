@@ -20,8 +20,8 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(44f, AssemblyPhases.Duration(6000), 1e-4f, "bucket wheel");
             Assert.AreEqual(90f, AssemblyPhases.Duration(60000), 1e-4f, "leviathan: capped");
             Assert.AreEqual(20f, AssemblyPhases.Duration(-5), 1e-4f);
-            Assert.AreEqual(4.15f, AssemblyPhases.SmallDuration(150), 1e-4f, "hover bike");
-            Assert.AreEqual(8f, AssemblyPhases.SmallDuration(9000), 1e-4f);
+            Assert.AreEqual(8.15f, AssemblyPhases.SmallDuration(150), 1e-4f, "hover bike");
+            Assert.AreEqual(12f, AssemblyPhases.SmallDuration(9000), 1e-4f, "capped");
         }
 
         [Test]

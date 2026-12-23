@@ -1,6 +1,6 @@
 {
  "name": "Building_DroneSender",
- "description": "Drohnensender 6 x 6 m: Halle mit Landeplatz auf dem Dach (Start), vier Andockfuehrungen (Landeklammer0..3), Ladearm, Hubstrahllinse, Lauflichtring, Landelichter, Leuchtfeuer, Radar, Windsack, Antenne, Einlasslinse auf -x (Port_In), Pult mit Hologramm. Bewegte Teile siehe moving, Code-Teile siehe logistics_rig.",
+ "description": "Drohnensender 6 x 6 m: Verladeturm mit rundem Landeplatz (Start), Hakenschacht mit Hubstrahllinse, vier Andockarmen (Landeklammer0..3), Strahlprojektor (Ladearm), Gueteraufzug (Ladehelix), Zielweiser, Warnleuchte, Landelichtern, Radar, Windsack, Antenne, Einlasslinse auf -x (Port_In), Pult mit Hologramm. Bewegte Teile siehe moving, Code-Teile siehe logistics_rig.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_DroneSender.fbx",
  "module": "g14_drohnensender",
  "parts": {
@@ -22,9 +22,41 @@
   },
   "Hubstrahllinse": {
    "pivot": [
-    0.0,
-    3.53,
-    0.0
+    0,
+    3.02,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht0": {
+   "pivot": [
+    1.9459,
+    3.506,
+    0.8663
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht1": {
+   "pivot": [
+    -0.8663,
+    3.506,
+    1.9459
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht2": {
+   "pivot": [
+    -1.9459,
+    3.506,
+    -0.8663
+   ],
+   "parent": "Rumpf"
+  },
+  "Landelicht3": {
+   "pivot": [
+    0.8663,
+    3.506,
+    -1.9459
    ],
    "parent": "Rumpf"
   },
@@ -60,38 +92,6 @@
    ],
    "parent": "Rumpf"
   },
-  "Landelicht0": {
-   "pivot": [
-    1.4496,
-    3.506,
-    1.4496
-   ],
-   "parent": "Rumpf"
-  },
-  "Landelicht1": {
-   "pivot": [
-    -1.4496,
-    3.506,
-    1.4496
-   ],
-   "parent": "Rumpf"
-  },
-  "Landelicht2": {
-   "pivot": [
-    -1.4496,
-    3.506,
-    -1.4496
-   ],
-   "parent": "Rumpf"
-  },
-  "Landelicht3": {
-   "pivot": [
-    1.4496,
-    3.506,
-    -1.4496
-   ],
-   "parent": "Rumpf"
-  },
   "Ladearm": {
    "pivot": [
     2.2,
@@ -103,7 +103,7 @@
   "Warnleuchte": {
    "pivot": [
     -2.2,
-    4.04,
+    3.93,
     -2.2
    ],
    "parent": "Rumpf"
@@ -111,7 +111,7 @@
   "Radar": {
    "pivot": [
     -2.2,
-    3.88,
+    3.93,
     2.2
    ],
    "parent": "Rumpf"
@@ -119,7 +119,7 @@
   "Windsack": {
    "pivot": [
     2.2,
-    4.0,
+    4.09,
     -2.2
    ],
    "parent": "Rumpf"
@@ -127,7 +127,7 @@
   "Antenne": {
    "pivot": [
     -1.1,
-    3.563,
+    3.578,
     -1.85
    ],
    "parent": "Rumpf"
@@ -135,18 +135,10 @@
   "Antennenschuessel": {
    "pivot": [
     -1.1,
-    3.83,
+    3.818,
     -1.85
    ],
    "parent": "Antenne"
-  },
-  "Einlasslinse": {
-   "pivot": [
-    -2.74,
-    2.2,
-    0.0
-   ],
-   "parent": "Rumpf"
   },
   "Luefter0": {
    "pivot": [
@@ -161,14 +153,6 @@
     2.54,
     1.7,
     -1.4
-   ],
-   "parent": "Rumpf"
-  },
-  "Hologramm": {
-   "pivot": [
-    -1.51,
-    1.23,
-    2.6
    ],
    "parent": "Rumpf"
   },
@@ -196,6 +180,22 @@
    ],
    "parent": "Rumpf"
   },
+  "Statuslampe": {
+   "pivot": [
+    2.75,
+    2.0,
+    2.75
+   ],
+   "parent": "Rumpf"
+  },
+  "Hologramm": {
+   "pivot": [
+    -1.4205,
+    1.21,
+    2.595
+   ],
+   "parent": "Rumpf"
+  },
   "Stufe1": {
    "pivot": [
     -0.4,
@@ -220,16 +220,40 @@
    ],
    "parent": "Rumpf"
   },
-  "Statuslampe": {
+  "Ladehelix": {
    "pivot": [
-    2.75,
-    2.0,
-    2.75
+    1.02,
+    0.85,
+    1.86
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlasslinse": {
+   "pivot": [
+    -2.74,
+    2.2,
+    0
+   ],
+   "parent": "Rumpf"
+  },
+  "Zielweiser": {
+   "pivot": [
+    1.22,
+    3.83,
+    1.87
    ],
    "parent": "Rumpf"
   }
  },
  "anchors": {
+  "Bedienpult": {
+   "point": [
+    -1.2,
+    1.05,
+    2.82
+   ],
+   "parent": "Rumpf"
+  },
   "Start": {
    "point": [
     0,
@@ -245,35 +269,27 @@
     0
    ],
    "parent": "Rumpf"
-  },
-  "Bedienpult": {
-   "point": [
-    -1.2,
-    1.05,
-    2.82
-   ],
-   "parent": "Rumpf"
   }
  },
  "size": [
   5.9,
-  4.271,
-  5.92
+  4.245,
+  5.9
  ],
  "lo": [
   -2.95,
-  0.0,
+  -0.012,
   -2.95
  ],
  "hi": [
   2.95,
-  4.271,
-  2.97
+  4.233,
+  2.95
  ],
  "triangles": [
-  27050,
-  7264,
-  1518
+  30460,
+  10342,
+  2252
  ],
  "footprint": [
   6.0,
@@ -300,36 +316,36 @@
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "running lights in the pad ring circle to guide the drones in"
+   "animation": "ring of light round the hook well turns: this pad is in service"
   },
   {
    "name": "Hubstrahllinse",
    "parent": "Rumpf",
    "pivot": [
-    0.0,
-    3.53,
-    0.0
+    0,
+    3.02,
+    0
    ],
    "move": "Spin",
    "axis": [
-    0.0,
-    1.0,
-    0.0
+    0,
+    1,
+    0
    ],
    "amount": 60,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "lift beam lens in the pad turns while the station works"
+   "animation": "lift beam lens in the hook well turns while goods move"
   },
   {
    "name": "Landelicht0",
    "parent": "Rumpf",
    "pivot": [
-    1.4496,
+    1.9459,
     3.506,
-    1.4496
+    0.8663
    ],
    "move": "Slide",
    "axis": [
@@ -345,15 +361,15 @@
     0.0,
     0.12
    ],
-   "animation": "landing light 0 rises from its collar when the station gets power"
+   "animation": "landing light rises from its collar when the station gets power"
   },
   {
    "name": "Landelicht1",
    "parent": "Rumpf",
    "pivot": [
-    -1.4496,
+    -0.8663,
     3.506,
-    1.4496
+    1.9459
    ],
    "move": "Slide",
    "axis": [
@@ -369,15 +385,15 @@
     0.0,
     0.12
    ],
-   "animation": "landing light 1 rises from its collar when the station gets power"
+   "animation": "landing light rises from its collar when the station gets power"
   },
   {
    "name": "Landelicht2",
    "parent": "Rumpf",
    "pivot": [
-    -1.4496,
+    -1.9459,
     3.506,
-    -1.4496
+    -0.8663
    ],
    "move": "Slide",
    "axis": [
@@ -393,15 +409,15 @@
     0.0,
     0.12
    ],
-   "animation": "landing light 2 rises from its collar when the station gets power"
+   "animation": "landing light rises from its collar when the station gets power"
   },
   {
    "name": "Landelicht3",
    "parent": "Rumpf",
    "pivot": [
-    1.4496,
+    0.8663,
     3.506,
-    -1.4496
+    -1.9459
    ],
    "move": "Slide",
    "axis": [
@@ -417,14 +433,14 @@
     0.0,
     0.12
    ],
-   "animation": "landing light 3 rises from its collar when the station gets power"
+   "animation": "landing light rises from its collar when the station gets power"
   },
   {
    "name": "Radar",
    "parent": "Rumpf",
    "pivot": [
     -2.2,
-    3.88,
+    3.93,
     2.2
    ],
    "move": "Spin",
@@ -438,14 +454,14 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "radar bar sweeps round while the station has power"
+   "animation": "radar bar sweeps round while the building has power"
   },
   {
    "name": "Windsack",
    "parent": "Rumpf",
    "pivot": [
     2.2,
-    4.0,
+    4.09,
     -2.2
    ],
    "move": "Turn",
@@ -469,7 +485,7 @@
    "parent": "Rumpf",
    "pivot": [
     -1.1,
-    3.563,
+    3.578,
     -1.85
    ],
    "move": "Turn",
@@ -486,14 +502,14 @@
     -60,
     60
    ],
-   "animation": "dish looks to and fro while the building works"
+   "animation": "dish follows the drones to and fro while the station works"
   },
   {
    "name": "Antennenschuessel",
    "parent": "Antenne",
    "pivot": [
     -1.1,
-    3.83,
+    3.818,
     -1.85
    ],
    "move": "Turn",
@@ -511,27 +527,6 @@
     12
    ],
    "animation": "dish nods with its swing"
-  },
-  {
-   "name": "Einlasslinse",
-   "parent": "Rumpf",
-   "pivot": [
-    -2.74,
-    2.2,
-    0.0
-   ],
-   "move": "Spin",
-   "axis": [
-    -1.0,
-    0.0,
-    0.0
-   ],
-   "amount": 90,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "inlet lens turns while chains deliver"
   },
   {
    "name": "Luefter0",
@@ -552,7 +547,7 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "wall fan 0 of the hall"
+   "animation": "wall fan of the station"
   },
   {
    "name": "Luefter1",
@@ -573,28 +568,7 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "wall fan 1 of the hall"
-  },
-  {
-   "name": "Hologramm",
-   "parent": "Rumpf",
-   "pivot": [
-    -1.51,
-    1.23,
-    2.6
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 30,
-   "unit": "deg/s",
-   "signal": "power",
-   "rest": 0.0,
-   "range": null,
-   "animation": "a courier drone circles the station as a hologram over the desk"
+   "animation": "wall fan of the station"
   },
   {
    "name": "Messzeiger0",
@@ -618,7 +592,95 @@
     -150,
     0.0
    ],
-   "animation": "pressure dial: the pad's lift beam builds up when the station gets power"
+   "animation": "pressure of the lift beam builds up when the station gets power"
+  },
+  {
+   "name": "Hologramm",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.4205,
+    1.21,
+    2.595
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 30,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "a courier drone of light turns over the desk"
+  },
+  {
+   "name": "Ladehelix",
+   "parent": "Rumpf",
+   "pivot": [
+    1.02,
+    0.85,
+    1.86
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": -70,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "goods float up the lift to the pad while content moves"
+  },
+  {
+   "name": "Einlasslinse",
+   "parent": "Rumpf",
+   "pivot": [
+    -2.74,
+    2.2,
+    0
+   ],
+   "move": "Spin",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "amount": 90,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "inlet lens turns while chains deliver"
+  },
+  {
+   "name": "Zielweiser",
+   "parent": "Rumpf",
+   "pivot": [
+    1.22,
+    3.83,
+    1.87
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 180,
+   "unit": "deg",
+   "signal": "turn",
+   "rest": 0.0,
+   "range": [
+    -180,
+    180
+   ],
+   "animation": "needle turns to the receiver the couriers fly to",
+   "ease": 2
   }
  ],
  "colliders": {
@@ -730,18 +792,6 @@
     3.7
    ]
   },
-  "COL_Box_Einlass": {
-   "centre": [
-    -2.64,
-    2.2,
-    0.0
-   ],
-   "size": [
-    0.5,
-    1.0,
-    1.0
-   ]
-  },
   "COL_Box_Ladearm": {
    "centre": [
     1.9,
@@ -801,6 +851,42 @@
     0.6,
     0.5
    ]
+  },
+  "COL_Box_Einlass": {
+   "centre": [
+    -2.64,
+    2.2,
+    0.0
+   ],
+   "size": [
+    0.5,
+    1.0,
+    1.0
+   ]
+  },
+  "COL_Box_Steigrohre": {
+   "centre": [
+    0.0,
+    1.6,
+    -2.57
+   ],
+   "size": [
+    1.9,
+    2.8,
+    0.3
+   ]
+  },
+  "COL_Box_Zielweiser": {
+   "centre": [
+    1.22,
+    3.66,
+    1.87
+   ],
+   "size": [
+    0.4,
+    0.36,
+    0.4
+   ]
   }
  },
  "rig": {
@@ -818,5 +904,8 @@
   "Warnleuchte",
   "Fuellstand",
   "Zeiger0"
- ]
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "37a0f033dd34d2db95b3a3527053a107d4d2f40d3372aa931a03f156b16ceb2a"
 }

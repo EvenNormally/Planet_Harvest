@@ -359,7 +359,7 @@ namespace PlanetHarvest.Tests
             Assert.IsTrue(VehicleOrders.BuiltInBay(VehicleKind.DriftCollector));
             foreach (var heavy in new[] { VehicleKind.GiantDrill, VehicleKind.BucketWheel, VehicleKind.CrystalCrawler, VehicleKind.Leviathan })
                 Assert.IsFalse(VehicleOrders.BuiltInBay(heavy), heavy + " is assembled by drones in front of the hall");
-            Assert.AreEqual(4.15f, VehicleOrders.AssemblyDuration(VehicleKind.HoverBike), 1e-4f);
+            Assert.AreEqual(8.15f, VehicleOrders.AssemblyDuration(VehicleKind.HoverBike), 1e-4f);
             Assert.AreEqual(23.6f, VehicleOrders.AssemblyDuration(VehicleKind.GiantDrill), 1e-4f);
             Assert.AreEqual(29.6f, VehicleOrders.AssemblyDuration(VehicleKind.CrystalCrawler), 1e-4f);
             Assert.AreEqual(44f, VehicleOrders.AssemblyDuration(VehicleKind.BucketWheel), 1e-4f);

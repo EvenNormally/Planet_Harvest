@@ -279,6 +279,270 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(4800f, rate, 4800f * .05f, $"Bottleneck {bottleneck} at node {node}");
         }
 
+        // ------------------------------------------------------------------ heads
+
+        /// <summary>
+        /// Beam devices whose beams leave them in clearly different directions and heights, brought in like a save so that the
+        /// tiers can be mixed (also used by the review pictures). Places are metres in the device frame of the centre (x right,
+        /// z = the front of a device with yaw 0).
+        /// <list type="bullet">
+        /// <item>Trunk: hopper, high hover node, mast on the ground, target <see cref="High"/> (or <see cref="Low"/>).</item>
+        /// <item>Free: hover hopper, high hover node without a target.</item>
+        /// <item>Feeder: hopper into the junction mast; first outlet to a high hover node, second one to a mast, both without a target.</item>
+        /// </list>
+        /// </summary>
+        internal sealed class HeadScene
+        {
+            public const int Trunk = 0, Free = 1, Feeder = 2, FirstOutlet = 3, SecondOutlet = 4;
+            private const int Endpoint = 910000;
+
+            /// <summary>A target that takes everything.</summary>
+            private sealed class Inlet : IBeamEndpoint, IBeamSink
+            {
+                private readonly HarvestInventory taken = new HarvestInventory(long.MaxValue / 4);
+                public int EndpointId { get; }
+                public Vector3 InletPosition { get; }
+                public IBeamSink Sink => this;
+                public bool Available => true;
+                public bool Sorts => false;
+                public int MaxInputs => 1;
+
+                public Inlet(int id, Vector3 at)
+                {
+                    EndpointId = id;
+                    InletPosition = at;
+                }
+
+                public bool Takes(MaterialId material) => material != MaterialId.Water;
+                public long Room(MaterialId material) => long.MaxValue;
+                public long Accept(HarvestInventory lane, MaterialId material, long offer) => lane.TransferTo(taken, material, offer);
+            }
+
+            public readonly EarthMining Miner;
+            public readonly BeamNetwork Beams;
+            private readonly Vector3 centre;
+            private readonly Quaternion frame;
+            private readonly Inlet high, low;
+
+            /// <summary>Inlets of the two targets of the trunk: above and below its last head, on different sides of it.</summary>
+            public Vector3 High => high.InletPosition;
+            public Vector3 Low => low.InletPosition;
+            public int HighId => high.EndpointId;
+            public int LowId => low.EndpointId;
+
+            /// <summary>World point at a place, <paramref name="up"/> metres above the ground of the centre.</summary>
+            public Vector3 At(float x, float up, float z) => centre + frame * new Vector3(x, up, z);
+
+            public HeadScene(EarthMining miner, Vector3 around)
+            {
+                Miner = miner;
+                Beams = miner.Beams;
+                miner.Planet.EnsureLoadedAround(around, 40);
+                frame = Quaternion.identity;
+                centre = around;
+                centre = Down(around);
+                frame = Planets.Placement.PlacementService.Frame(centre, miner.Planet.transform.position, miner.Planet.transform.forward, 0);
+
+                Vector3 hopper = Down(At(0, 0, 0)), mast = Down(At(3, 0, -11));
+                Vector3 node = Above(9, -3, 2.5f, Mathf.Max(Level(hopper), Level(mast)) + 5);
+                Vector3 hoverHopper = Down(At(-5, 0, 4)) + Up(miner, centre) * .5f;
+                Vector3 loose = Above(-12, -2, 2.5f, Level(hoverHopper) + 5.5f);
+                Vector3 feeder = Down(At(4, 0, 9)), junction = Down(At(12, 0, 6));
+                Vector3 first = Above(19, -1, 2.5f, Level(junction) + 5), second = Down(At(20, 0, 12));
+
+                high = new Inlet(Endpoint, mast + frame * new Vector3(-9, 7, -3));
+                low = new Inlet(Endpoint + 1, mast + frame * new Vector3(8, -1, -6));
+                Beams.RegisterEndpoint(high);
+                Beams.RegisterEndpoint(low);
+                const int joint = 1;
+                var lines = new[]
+                {
+                    // Some devices are turned themselves: the head has to look along the beam in the world, not in its own frame.
+                    Line(1, new[] { hopper, node, mast }, new[] { 0f, 70, -35 }, new[] { BeamTiers.MkIII, BeamTiers.MkIV, BeamTiers.MkIII }, Endpoint),
+                    Line(2, new[] { hoverHopper, loose }, new float[2], new[] { BeamTiers.MkIV, BeamTiers.MkIV }, 0),
+                    Line(3, new[] { feeder, junction }, new float[2], new[] { BeamTiers.MkIII, BeamTiers.MkIII }, BeamJunction.EndpointBase + joint),
+                    Line(4, new[] { junction, first }, new float[2], new[] { BeamTiers.MkIII, BeamTiers.MkIV }, 0, joint),
+                    Line(5, new[] { junction, second }, new float[2], new[] { BeamTiers.MkIII, BeamTiers.MkIII }, 0, joint)
+                };
+                var state = new BeamNetworkSnapshot
+                {
+                    lines = lines, active = -1, license = BeamTiers.MkIV, nextLine = lines.Length + 1, nextJunction = joint + 1,
+                    junctions = new[]
+                    {
+                        new BeamJunctionSnapshot
+                        {
+                            id = joint, node = miner.Placement.ToLocal(junction), tier = BeamTiers.MkIII,
+                            loop = new long[HarvestInventory.MaterialSlots], outlets = new[] { 4, 5 }
+                        }
+                    }
+                };
+                BeamNetwork.Validate(state, Beams.Settings, miner.Planet.Data.Radius * miner.Planet.CellSize, Beams.PortCount);
+                Beams.Restore(state);
+            }
+
+            private BeamLineSnapshot Line(int id, Vector3[] feet, float[] yaws, int[] tiers, int endpoint, int from = 0)
+            {
+                var settings = Beams.Settings;
+                var chain = new BeamChain(settings.HopperCubicMetres, settings.SlotsPerSegment, settings.StepSeconds);
+                Assert.IsTrue(chain.TrySetTier(0, tiers[0]));
+                var nodes = new Vector3[feet.Length];
+                for (int i = 0; i < feet.Length; i++)
+                {
+                    nodes[i] = Miner.Placement.ToLocal(feet[i]);
+                    if (i > 0) chain.AddSegment(tiers[i]);
+                }
+                return new BeamLineSnapshot
+                {
+                    id = id, nodes = nodes, yaws = yaws, foundations = new float[feet.Length], linked = true, endpoint = endpoint, from = from,
+                    chain = chain.Capture()
+                };
+            }
+
+            private float Level(Vector3 world) => Vector3.Dot(world - centre, Up(Miner, centre));
+
+            /// <summary>Ground below a point, without a hit the generated surface.</summary>
+            public Vector3 Down(Vector3 world)
+            {
+                Vector3 up = Up(Miner, world);
+                if (Miner.Placement.Ground.Cast(world + up * 40, -up, 80, out float distance, out _)) return world + up * (40 - distance);
+                Vector3 n = Miner.Placement.ToLocal(world).normalized;
+                return Miner.Placement.ToWorld(n * Miner.Planet.Earth.SurfaceRadius(n));
+            }
+
+            /// <summary>Anchor of a hover node: this far above its own ground and at least at this level.</summary>
+            private Vector3 Above(float x, float z, float ground, float level)
+            {
+                Vector3 foot = Down(At(x, 0, z));
+                return foot + Up(Miner, foot) * Mathf.Max(ground, level - Level(foot));
+            }
+
+            /// <summary>Object of a node, by the names the network gives its objects.</summary>
+            public Transform Device(int line, int node)
+            {
+                var chain = Beams.transform.Find($"Kette {line + 1}");
+                Assert.IsNotNull(chain, $"chain {line + 1}");
+                var root = chain.Find(node == 0 ? "Sammeltrichter" : $"Traktormast {node}");
+                Assert.IsNotNull(root, $"node {node} of chain {line + 1}");
+                return root;
+            }
+
+            public Transform Junction
+            {
+                get
+                {
+                    var root = Beams.transform.Find($"Knotenmast {Beams.Junctions[0].Id}");
+                    Assert.IsNotNull(root, "junction mast");
+                    return root;
+                }
+            }
+
+            /// <summary>Waits until the masts have settled on the ground and every head has arrived.</summary>
+            public IEnumerator Settle(float atLeast)
+            {
+                yield return new WaitForSeconds(atLeast);
+                for (float end = Time.time + 8; Beams.TurningHeads > 0 && Time.time < end;) yield return null;
+                Assert.AreEqual(0, Beams.TurningHeads, "every head arrives");
+            }
+        }
+
+        /// <summary>
+        /// Checks on the spawned model that a head looks from its beam core at <paramref name="target"/>: the front focus ring
+        /// has to lie in that direction. Its pivot is on the optical axis; the middle of its visible geometry sits 2.8–4.2 cm
+        /// above it, because the ring has a lug on top (7.6° from the axis at the forks, 9.6° at the hoppers), hence the
+        /// wider limit there. Any mixed-up axis or sign is off by far more: the target has to stand away from the default direction.
+        /// </summary>
+        private static void AssertLooksAt(Transform device, string joint, string ring, Vector3 core, Vector3 target, string what)
+        {
+            Vector3 along = target - core, up = device.up;
+            float climb = 90 - Vector3.Angle(up, along);
+            Assert.Greater(Vector3.Angle(Vector3.ProjectOnPlane(along, up), device.forward), 40, what + ": the target is not in front of the resting head");
+            Assert.That(Mathf.Abs(climb), Is.InRange(10f, 58f), what + ": the target is higher or lower, within the tilt of the model");
+            Assert.IsNotNull(Art.ModelLibrary.Find(device, joint), what + ": " + joint);
+            var head = Art.ModelLibrary.Find(device, BeamHeadAim.Emitter);
+            var front = Art.ModelLibrary.Find(device, ring);
+            Assert.IsNotNull(head, what + ": head");
+            Assert.IsNotNull(front, what + ": " + ring);
+            Assert.Less(Vector3.Distance(head.position, core), .03f, what + ": the head turns around the point where the beam starts");
+            Assert.Greater(Vector3.Distance(head.position, front.position), .1f, what + ": the ring sits in front of the core");
+            Assert.Less(Vector3.Angle(along, front.position - head.position), 5, what + ": the ring lies on the beam");
+            Vector3 middle = front.GetComponent<Renderer>().bounds.center;
+            Assert.Less(Vector3.Angle(along, middle - head.position), 12, what + ": the visible ring lies on the beam");
+            Assert.Greater(Vector3.Dot(middle - front.position, up), 0, what + ": the lug of the ring stays on top, the head is not upside down");
+        }
+
+        private static void AssertRests(Transform device, string joint, string ring, string what)
+        {
+            var table = Art.ModelLibrary.Find(device, joint);
+            var head = Art.ModelLibrary.Find(device, BeamHeadAim.Emitter);
+            var front = Art.ModelLibrary.Find(device, ring);
+            Assert.IsNotNull(table, what);
+            Assert.IsNotNull(head, what);
+            Assert.IsNotNull(front, what);
+            Assert.Less(Quaternion.Angle(Quaternion.identity, table.localRotation), .5f, what + ": yaw at rest");
+            Assert.Less(Quaternion.Angle(Quaternion.identity, head.localRotation), .5f, what + ": tilt at rest");
+            Assert.Less(Vector3.Angle(device.forward, front.position - head.position), 1, what + ": looks along the front of the device");
+        }
+
+        /// <summary>
+        /// In the running game the heads of all four beam devices look along the beam that leaves them, a junction mast along
+        /// its first outlet; without a target a head rests, and a new target turns it there.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheHeadsOfAllBeamDevicesLookAlongTheirBeams()
+        {
+            yield return SceneManager.LoadSceneAsync(EarthTraversalTests.ScenePath);
+            yield return new WaitForSeconds(.5f);
+            var miner = Object.FindFirstObjectByType<EarthMining>();
+            var dock = miner.Elevator.transform;
+            var scene = new HeadScene(miner, dock.position + dock.TransformDirection(new Vector3(52, 0, -20)));
+            var beams = scene.Beams;
+            // The player stands among the devices: near enough for their models and for heads that turn instead of jumping.
+            Vector3 stand = scene.Down(scene.At(-4, 0, -7));
+            stand += Up(miner, stand) * 1.2f;
+            miner.Place(Station.CrewLocation.Planet, stand, Quaternion.LookRotation(Vector3.ProjectOnPlane(dock.forward, Up(miner, stand)), Up(miner, stand)));
+            yield return scene.Settle(2);
+
+            const string mastRing = "Fokusring2", hopperRing = "Fokusring0";
+            var trunk = beams.Lines[HeadScene.Trunk];
+            var free = beams.Lines[HeadScene.Free];
+            Assert.IsTrue(beams.IsConnected(trunk), "the trunk reaches its target");
+            var hopper = scene.Device(HeadScene.Trunk, 0);
+            var node = scene.Device(HeadScene.Trunk, 1);
+            var mast = scene.Device(HeadScene.Trunk, 2);
+            var hoverHopper = scene.Device(HeadScene.Free, 0);
+            Assert.IsNotNull(Art.ModelLibrary.Find(hopper, "Trichter"), "BeamHopper");
+            Assert.IsNotNull(Art.ModelLibrary.Find(node, "Schale_LOD0"), "HoverNode");
+            Assert.IsNotNull(Art.ModelLibrary.Find(mast, "Signalfluegel"), "TractorMast");
+            Assert.IsNotNull(Art.ModelLibrary.Find(hoverHopper, "Schale_LOD0"), "HoverHopper");
+
+            AssertLooksAt(hopper, BeamHeadAim.Hoop, hopperRing, beams.Orb(trunk, 0), beams.Orb(trunk, 1), "BeamHopper");
+            AssertLooksAt(node, BeamHeadAim.Fork, mastRing, beams.Orb(trunk, 1), beams.Orb(trunk, 2), "HoverNode");
+            AssertLooksAt(mast, BeamHeadAim.Fork, mastRing, beams.Orb(trunk, 2), scene.High, "TractorMast");
+            AssertLooksAt(hoverHopper, BeamHeadAim.Hoop, hopperRing, beams.Orb(free, 0), beams.Orb(free, 1), "HoverHopper");
+            AssertLooksAt(scene.Junction, BeamHeadAim.Fork, mastRing, beams.Orb(beams.Lines[HeadScene.FirstOutlet], 0),
+                beams.Orb(beams.Lines[HeadScene.FirstOutlet], 1), "junction mast");
+
+            AssertRests(scene.Device(HeadScene.Free, 1), BeamHeadAim.Fork, mastRing, "HoverNode without a target");
+            AssertRests(scene.Device(HeadScene.SecondOutlet, 1), BeamHeadAim.Fork, mastRing, "TractorMast without a target");
+
+            // Another target: the head turns there over some frames.
+            var ring = Art.ModelLibrary.Find(mast, mastRing);
+            Vector3 before = ring.position;
+            Assert.IsTrue(beams.TrySetTarget(trunk, 0, scene.LowId, out var reason, out _), reason);
+            for (int f = 0; f < 5 && beams.TurningHeads == 0; f++) yield return null;
+            Assert.AreEqual(1, beams.TurningHeads, "only the head with the new target turns");
+            Assert.AreSame(mast, scene.Device(HeadScene.Trunk, 2), "the mast keeps its object");
+            yield return scene.Settle(0);
+            Assert.Greater(Vector3.Distance(before, ring.position), .2f, "the head moved");
+            AssertLooksAt(mast, BeamHeadAim.Fork, mastRing, beams.Orb(trunk, 2), scene.Low, "TractorMast with a new target");
+            AssertLooksAt(node, BeamHeadAim.Fork, mastRing, beams.Orb(trunk, 1), beams.Orb(trunk, 2), "HoverNode before it");
+
+            Assert.IsTrue(beams.TryClearTarget(trunk));
+            for (int f = 0; f < 5 && beams.TurningHeads == 0; f++) yield return null;
+            yield return scene.Settle(0);
+            AssertRests(mast, BeamHeadAim.Fork, mastRing, "TractorMast that lost its target");
+        }
+
         /// <summary>
         /// QA-012: 64 hover nodes (8 chains × 8 nodes, Mk IV) in the scene: the beam network's own frame time and its
         /// allocations, measured over 240 frames after a warm-up. Writes the numbers to the log for the report.

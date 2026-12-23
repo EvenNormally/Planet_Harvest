@@ -6,8 +6,8 @@
   "bury": 3.0,
   "site": true,
   "interior": [[-0.6, 2.1, 0, 9.0, 1.7, 2.0]],
-  "tris": [8698, 2452, 694],
-  "extra_tris": {"reveal": 572, "lines": 370},
+  "tris": [9808, 3170, 880],
+  "extra_tris": {"reveal": 596, "lines": 370},
   "colliders": 7,
   "reveal": {"part": "Harbor_ShipHull_Reveal", "kind": "rise", "amount": 3.2, "axis": [0, 1, 0], "pivot": [-0.6, 1.2, 0.0]}
 }

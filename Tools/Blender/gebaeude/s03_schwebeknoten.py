@@ -1,153 +1,163 @@
-"""s03 Schwebeknoten (HoverNode): the Mk IV mast that floats in place, emitter at 3.2 m above its anchor.
+"""s03 Schwebeknoten (HoverNode): the beam mast that floats in place, beam core 3.2 m above its anchor.
 
-Drop-in for Assets/_Game/Art/Models/Logistics/HoverNode.fbx. Origin = the node's anchor point (where a normal mast would
-stand; a hovering node may hang in the air), +z = front (the node's yaw). Nothing is drawn below 0.95 m.
-The game looks up (Logistics/BeamNetwork.cs, Tests/PlayMode/HoverNodePlayTests.cs):
-    Strahlkern     beam emitter, pivot exactly at (0, 3.2, 0) = BeamNetwork.OrbHeight; scaled by the game
-    Ring           turned about its local y by the game
-    Schale_LOD0    the shell (the play test checks that it exists); it is the body here, its simpler levels are the
-                   kit's Schale_LOD0__L1 / __L2 (the old Schale_LOD1 / _LOD2 objects are gone)
-    Feld           the tractor field from the shell down towards the anchor (kept name)
+Drop-in for Assets/_Game/Art/Models/Logistics/HoverNode.fbx. Origin = the node's anchor point (where a mast would stand; the
+node may hang over water or in the air), +z = front (the node's yaw). Nothing is drawn below 0.95 m.
 
-Look: Mk IV, sleeker than the masts but of the same family: pearl shell split by a window band in which the crystal floats,
-violet bands, four stabiliser fins, a crown of three lens petals on the dome, a field ring under the nozzle and a ladder of
-halo rings down to the anchor. No hazard stripes.
+CONCEPT  The mast's head without the mast: fork and emitter ring sit on an octagonal engine block that four ducted lift pods
+carry. Below the block two rings run against each other, a big one and a small one, then the field nozzle, from which the
+field vortex reaches down towards the anchor. Silhouette from 20 m: the ring in its fork as on the mast, four round pods in
+a cross, a cone pointing to the ground, air below. Materials: worn steel ducts, cast iron block, orange bands on the pods so
+that the cross is seen from every side, cyan = working light, the white band lamp shares its place with the mast.
+
+WHAT MOVES                      signal      why
+    Triebwerk0..3 Sway radial   always      lift pods trim about their arms, a quarter cycle apart: it visibly balances
+    Hubrotor0..3  Spin y        always      rotors, neighbours against each other
+    Gegenring     Spin y        always      stabiliser ring, -90 deg/s against the Ring the game turns (+90)
+    Feld          Spin y        always      field vortex: helical strands seem to stream down
+    Klappe0..3    Turn          power       cooling flaps of the engine block open when the chain is linked
+    Gondel        Slide y       working     the field nozzle sinks and bares the glowing coil while cargo runs
+    Fokusring0..2 Bob z         working     focus rings pump along the beam, a wave from the core outwards
+    Fangklaue0..2 Turn          working     claws on the receiving side open
+    Ring          code          -           stabiliser ring, 90 deg/s about y (BeamNetwork)
+    Strahlkern    code          -           scaled 0.88 .. 1.67
+    Schwenkgabel  code (new)    -           yaws towards the next node, 0 = +z
+    Strahlkopf    code (new)    -           pitches towards the next node, -60 .. 60 degrees
+
+The game looks up Strahlkern (pivot exactly (0, 3.2, 0) = BeamNetwork.OrbHeight), Ring, Schale_LOD0 (HoverNodePlayTests; the
+body of the model, its levels are Schale_LOD0__L1 / __L2).
 """
-import math
-
 from mathutils import Vector
 
+import s01_formen as F
 import s_hilfe as S
-from s_hilfe import Pen, X, Y, Z, around, at, move  # noqa: F401
+from s01_formen import Stift, X, Y, Z, at, cut_rect, move, schlicht
 
 NAME = "HoverNode"
-DESCRIPTION = ("Schwebeknoten Mk IV: Anker am Ursprung, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Perlmuttschale mit Fensterband, "
-               "vier Stabilisatorflossen, Linsenkrone mit drei Blenden, Feldring, Haloleiter bis 1 m ueber dem Anker.")
+DESCRIPTION = ("Schwebeknoten: Anker am Ursprung, Strahlkern bei 3,2 m (BeamNetwork.OrbHeight). Achteckiger Triebwerksblock mit vier "
+               "Mantelhubrotoren, Schwenkgabel und Strahlkopf wie der Traktormast, zwei gegenlaeufige Ringe, Feldduese mit Spule, Feldwirbel bis 1 m ueber dem Anker.")
 DEVICE = True
 CATEGORY = "Logistics"
 SIZE = 3.1
 FOOTPRINT = (1.2, 1.2)
 HEIGHT = 4.0
 LEVELS = 0
-PARTS = ("Schale_LOD0", "Strahlkern", "Ring", "Feld")
+PARTS = ("Schale_LOD0", "Strahlkern", "Ring", "Feld", "Schwenkgabel", "Strahlkopf", "Statusleuchte")
 ANCHORS = ()
 CORE = (0.0, 3.2, 0.0)
-PIVOTS = {"Strahlkern": CORE, "Schale_LOD0": CORE, "Feld": (0.0, 0.0, 0.0)}
+PIVOTS = {"Strahlkern": CORE, "Strahlkopf": CORE, "Schale_LOD0": CORE, "Feld": (0.0, 0.0, 0.0), "Schwenkgabel": (0.0, 2.66, 0.0)}
 BOUNDS = ((-0.86, 0.95, -0.86), (0.86, 4.02, 0.86))
-BUDGET = (8000, 15000)
+BUDGET = (8000, 12810)              # s_hilfe: least and most of level 0 (125 % of the old 10248)
+LEVEL_BUDGET = (12810, 4483, 1024)
 AO_REACH = 0.18
-CLEAR = (("emitter crystal", (-0.1, 3.06, -0.1), (0.1, 3.34, 0.1), ("Strahlkern",)),
+CLEAR = (("emitter crystal", (-0.15, 3.05, -0.15), (0.15, 3.35, 0.15), ("Strahlkern",)),
          ("below the field", (-0.9, -0.5, -0.9), (0.9, 0.95, 0.9), ()))
-CODE_NAMES = {"Strahlkern": "BeamNetwork.BuildProps (Cores: scale; Orb = anchor + 3.2 m)", "Ring": "BeamNetwork.BuildProps (Rings: Rotate y)",
-              "Schale_LOD0": "HoverNodePlayTests (model shown)", "Feld": "old field name"}
-REPLACES = "HoverNode.fbx of logistics/models_hover_node.py: Schale_LOD0..2, Ring, Strahlkern, Feld under the root HoverNode"
+CODE_NAMES = {"Strahlkern": "BeamNetworkViews.SpawnLook/Animate (Core: scale; Orb = anchor + 3.2 m)", "Ring": "BeamNetworkViews (Ring: Rotate y 90 deg/s)",
+              "Schale_LOD0": "HoverNodePlayTests (model shown)", "Feld": "kept name of the field",
+              "Schwenkgabel": "new: yaw towards the next node (local y, 0 = +z)", "Strahlkopf": "new: pitch towards the next node (local x, positive = down)",
+              "Statusleuchte": "new use: tint by the state of the chain (hoppers only today)"}
+REPLACES = "HoverNode.fbx of ENTSCHEIDUNGEN #249"
 
-WIN = (3.07, 3.345)                # window band: the crystal floats in it, the beam leaves through it
-CROWN = 3.86
+AUDIT_MOVES = (
+    ("Ring", "spin", Y, 0, 360),
+    ("Strahlkern", "scale", (1, 1, 1), 0.88, F.FLASH),
+    ("Schwenkgabel", "spin", Y, 0, 360),
+    ("Strahlkopf", "turn", X, -60.0, 60.0),
+)
+KLAUEN = [f"Fangklaue{i}" for i in range(3)]
+AUDIT_GROUPS = (
+    {"name": "Zielen und foerdern", "poses": tuple(
+        dict(name=f"kippen {k} gieren {g}", turns={"Strahlkopf": (X, k), "Schwenkgabel": (Y, g), "Ring": (Y, g), "Gegenring": -g, **{n: 34 * o for n in KLAUEN},
+                                                    **{f"Klappe{i}": 38 for i in range(4)}, **{f"Triebwerk{i}": 5 * s for i in range(4)}},
+             slides={"Fokusring0": (0, 0, 0.01 * s), "Fokusring1": (0, 0, -0.01 * s), "Fokusring2": (0, 0, 0.01 * s), "Gondel": (0, -0.1 * o, 0)},
+             scales={"Strahlkern": (F.FLASH,) * 3})
+        for k, g, o, s in ((60, 40, 1.0, 1), (-60, 200, 1.0, -1), (60, 135, 0.5, -1), (25, 95, 0.25, 1)))},
+)
 
 VIEWS = (
-    ("vorne", (3.4, 3.7, 4.6), (0, 2.6, 0), 42, (1.25, 0, 0.7, 210)),
-    ("seite", (6.2, 2.5, 0.0), (0, 2.3, 0), 40, (0.0, 0, 1.3, 90)),
-    ("nah", (1.3, 3.6, 1.6), (0, 3.28, 0), 44, None),
-    ("unten", (1.7, 1.7, 1.9), (0, 2.75, 0), 50, None),
+    ("vorne", (3.0, 3.3, 4.1), (0, 2.25, 0), 42, (-1.5, 0, 0.3, 160)),
+    ("hinten", (-2.7, 2.9, -3.9), (0, 2.25, 0), 42, None),
+    ("nah", (1.15, 3.35, 1.55), (0, 2.75, 0), 46, None),
+    ("unten", (1.5, 1.15, 1.8), (0, 2.1, 0), 46, None),
+    ("oben", (0.9, 4.4, 1.6), (0, 2.6, 0), 42, None),
 )
 WORK_VIEWS = (
-    ("nah", (1.3, 3.6, 1.6), (0, 3.28, 0), 44, None),
-    ("vorne", (3.4, 3.7, 4.6), (0, 2.6, 0), 42, (1.25, 0, 0.7, 210)),
+    ("vorne", (3.0, 3.3, 4.1), (0, 2.25, 0), 42, (-1.5, 0, 0.3, 160)),
+    ("unten", (1.5, 1.15, 1.8), (0, 2.1, 0), 46, None),
 )
-WORK = {"power": 1, "working": 1, "fill": 0.6, "swing": 0.6}
+WORK = {"power": 1, "working": 1}
 WORK_SECONDS = 0.3
 
-
-def shell(r):
-    p = r.part("Schale_LOD0", pivot=CORE)
-    b = Pen(p)
-    # lower bowl
-    b.lathe((0, 0, 0), Y, [(0.07, 2.47), (0.15, 2.505), (0.27, 2.6), (0.42, 2.735), (0.55, 2.87), (0.622, 2.97), (0.646, 3.025),
-                           (0.64, 3.055), (0.6, 3.07), (0.3, 3.075), (0.22, 3.072), (0.19, 3.035), (0, 3.035)], "pearl", 48, lv=2)
-    b.ring((0, 0, 0), Y, 0.618, 0.652, 2.94, 2.99, "violet", 48, lv=1)
-    b.ring((0, 0, 0), Y, 0.634, 0.652, 3.03, 3.044, "glow_violet", 48, lv=0)
-    b.ring((0, 0, 0), Y, 0.36, 0.38, 2.668, 2.69, "pearl_shade", 40, lv=0)
-    # nozzle under the bowl
-    b.lathe((0, 0, 0), Y, [(0, 2.37), (0.065, 2.372), (0.1, 2.4), (0.125, 2.45), (0.12, 2.5)], "graphite", 24, lv=1)
-    b.ring((0, 0, 0), Y, 0.04, 0.07, 2.36, 2.375, "glow_cyan", 20, lv=1)
-    # window posts with light strips, pedestal of the crystal
-    for i, a, rad, tan in around(3, 30):
-        yaw = (0, -math.degrees(a), 0)
-        b.box(at(rad, 0.585, (WIN[0] + WIN[1]) / 2), (0.06, WIN[1] - WIN[0] + 0.02, 0.06), "violet_dark", rot=yaw, bevel=0.012, lv=1)
-        b.box(at(rad, 0.617, (WIN[0] + WIN[1]) / 2), (0.01, WIN[1] - WIN[0] - 0.06, 0.022), "glow_violet", rot=yaw, bevel=0, lv=0)
-    b.lathe((0, 0, 0), Y, [(0.21, 3.076), (0.19, 3.04), (0.12, 3.036), (0.1, 3.03), (0, 3.03)], "graphite", 28, lv=1)
-    b.ring((0, 0, 0), Y, 0.175, 0.19, 3.045, 3.06, "glow_violet", 24, lv=0)
-    b.lathe((0, 0, 0), Y, [(0, 3.375), (0.12, 3.375), (0.19, 3.37), (0.21, 3.342)], "graphite", 28, lv=1)
-    # upper dome
-    b.lathe((0, 0, 0), Y, [(0, 3.38), (0.19, 3.38), (0.22, 3.345), (0.58, 3.345), (0.636, 3.36), (0.648, 3.395), (0.61, 3.49), (0.52, 3.6), (0.39, 3.7), (0.25, 3.775),
-                           (0.16, 3.805), (0.15, 3.82), (0, 3.82)], "pearl", 48, lv=2)
-    b.ring((0, 0, 0), Y, 0.63, 0.654, 3.345, 3.39, "violet", 48, lv=1)
-    for i, a, rad, tan in around(4, 0):
-        slope, normal = Vector(rad) * -0.633 + Vector((0, 0.774, 0)), Vector(rad) * 0.774 + Vector((0, 0.633, 0))
-        e = b.sub(S.bone_frame(at(rad, 0.565, 3.555), tan, tuple(slope), tuple(normal)))
-        e.plate(S.cut_rect(-0.07, 0.07, -0.03, 0.03, 0.02), -0.01, 0.018, "violet_dark", 0.004, lv=0)
-        e.plate(S.cut_rect(-0.05, 0.05, -0.012, 0.012, 0.008), 0.018, 0.024, "glow_mint", 0, lv=0)
-    # crown socket with its lens
-    b.lathe((0, 0, 0), Y, [(0.17, 3.8), (0.185, 3.83), (0.175, 3.86), (0.14, 3.87), (0.08, 3.87), (0, 3.87)], "violet_dark", 28, lv=1)
-    b.ring((0, 0, 0), Y, 0.175, 0.19, 3.815, 3.835, "safety", 28, lv=0)
-    b.lathe((0, 0, 0), Y, [(0, 3.86), (0.1, 3.86), (0.075, 3.9), (0, 3.915)], "glow_violet", 16, lv=1)
-    return p
+POD_R, POD_Y = 0.610, 2.330
 
 
-def crown(r, p):
-    for i, a, rad, tan in around(3, 90):
-        hinge = at(rad, 0.15, 3.865)
-        blade = move(r, f"Blende{i}", hinge, p, "Turn", tan, 55, "working", "crown petal opens outwards while cargo runs through the beam")
-        Pen(blade).leaf(hinge, rad, 0.17, 0.23, -28, "pearl", tip="violet", glow=None, thick=0.016, bow=0.02, curl=0.02, lv=1)
+def block(r, p):
+    b = Stift(p)
+    # engine block with the seat of the fork, column of the rings below
+    b.eck((0, 0, 0), Y, [(0, 2.125), (0.215, 2.125), (0.300, 2.200), (0.300, 2.460), (0.235, 2.525), (0.115, 2.525), (0.095, 2.545), (0.095, 2.618), (0, 2.618)], "hull_dark", lv=2)
+    b.eck((0, 0, 0), Y, schlicht(0.105, 0.150, 2.515, 2.550), "safety", lv=0, closed=True)
+    b.eck((0, 0, 0), Y, schlicht(0.285, 0.312, 2.430, 2.452), "graphite", lv=0, closed=True)
+    b.tube((0, 2.135, 0), (0, 1.700, 0), 0.066, "graphite", 14, chamfer=0, lv=2)
+    lamp = r.part("Statusleuchte", pivot=(0, 2.215, 0), parent=p)
+    Stift(lamp).eck((0, 0, 0), Y, schlicht(0.270, 0.316, 2.196, 2.234), "lamp", lv=2, closed=True)
+    for i, a, rad, tan in S.around(4, 45):
+        # arm with cuff, supply line on top of it
+        f = b.frame(at(rad, 0, POD_Y), rad, Y, tan)
+        f.tube((0.265, 0, 0), (0.368, 0, 0), 0.034, "chrome", 8, chamfer=0, lv=1)
+        f.tube((0.270, 0, 0), (0.300, 0, 0), 0.062, "graphite", 10, chamfer=0, lv=0)
+        b.hose([tuple(f.at(q)) for q in ((0.238, 0.088, 0.030), (0.335, 0.122, 0.030), (0.352, 0.026, 0.006))], 0.010, "hose", 0.03, 4, lv=0)
+    for i, a, rad, tan in S.around(4, 0):
+        # cooling bays on the four main faces; the flap hangs on the upper edge and lifts outwards
+        face = 0.300 * F.C8
+        f = b.frame(at(rad, face, 0), tan, Y, rad)
+        f.plate(cut_rect(-0.092, 0.092, 2.252, 2.422, 0.014), -0.010, 0.005, "graphite_dark", 0, lv=0)
+        for k in range(2):
+            f.span((-0.072, 0.072), (2.282 + k * 0.058, 2.306 + k * 0.058), (0.002, 0.009), "glow_cyan", 0, lv=0)
+        hinge = f.at((0, 2.408, 0.018))
+        axis = tuple(round(c, 5) + 0.0 for c in Vector(rad).cross(Vector(Y)) * -1)
+        flap = move(r, f"Klappe{i}", tuple(hinge), p, "Turn", tuple(-c + 0.0 for c in axis), 38, "power", "cooling flap of the engine block opens when the chain is linked", ease=2.5)
+        q = Stift(flap).frame(at(rad, face, 0), tan, Y, rad)
+        q.plate(cut_rect(-0.080, 0.080, 2.262, 2.402, 0.012), 0.013, 0.023, "hull_shade", 0.003, lv=1)
+        q.tube((-0.074, 2.408, 0.018), (0.074, 2.408, 0.018), 0.0085, "safety", 8, chamfer=0, lv=0)
+        q.span((-0.050, 0.050), (2.284, 2.296), (0.021, 0.027), "graphite", 0, lv=0)
+        q.span((-0.050, 0.050), (2.308, 2.320), (0.021, 0.027), "graphite", 0, lv=0)
+    # sensor eye in front below the fork
+    f = b.frame((0, 2.492, 0.235), X, Y, Z)
+    f.box((0, 0, 0.010), (0.090, 0.050, 0.070), "graphite", bevel=0.006, lv=1)
+    f.tube((0, 0, 0.040), (0, 0, 0.062), 0.019, "iron", 12, chamfer=0, lv=0)
+    f.lathe((0, 0, 0.060), Z, [(0, 0), (0.013, 0), (0.008, 0.006), (0, 0.007)], "glow_cyan", 10, lv=0)
 
 
-def fins(r, p):
-    for i, a, rad, tan in around(4, 0):
-        root = at(rad, 0.46, 2.79)
-        fin = move(r, f"Flosse{i}", root, p, "Sway", tan, 7, "always", "stabiliser fin trims to and fro; neighbours a quarter cycle apart",
-                   rate=0.25, delay=0.25)
-        q = Pen(fin)
-        q.fin(root, rad, [(-0.12, -0.16), (-0.03, 0.08), (0.08, 0.1), (0.32, -0.1), (0.38, -0.24), (0.32, -0.28), (0.1, -0.22)], 0.034, "violet",
-              edge="glow_mint", lv=1)
-        q.fin(root, rad, [(0.05, -0.04), (0.2, -0.1), (0.24, -0.18), (0.08, -0.12)], 0.05, "pearl_shade", lv=0)
-        q.drum(root, tan, 0.035, 0.07, "graphite", 12, 0, lv=1)
-
-
-def field(r, p):
-    ring = move(r, "Feldring", (0, 2.44, 0), p, "Spin", Y, -120, "power", "field ring under the nozzle turns while the chain is linked")
-    q = Pen(ring)
-    q.ring((0, 2.42, 0), Y, 0.13, 0.215, 0.0, 0.04, "graphite_dark", 32, lv=1)
-    for i, a, rad, tan in around(6, 0):
-        q.box(at(rad, 0.172, 2.463), (0.05, 0.008, 0.03), "glow_mint", rot=(0, -math.degrees(a), 0), bevel=0, lv=0)
-    f = move(r, "Feld", (0, 0, 0), p, "Spin", Y, 40, "always", "tractor field: halo rings down to the anchor turn slowly")
-    q = Pen(f)
-    q.tube((0, 1.0, 0), (0, 2.38, 0), 0.012, "glow_cyan", 8, r1=0.022, lv=2)
-    for k, (y, rr) in enumerate(((2.2, 0.16), (1.86, 0.14), (1.52, 0.12), (1.18, 0.1))):
-        q.torus((0, y, 0), Y, rr, 0.011, "glow_cyan", 24, 4, lv=1 if k < 3 else 0)
-        for i, a, rad, tan in around(3, 40 * k):
-            q.bead(at(rad, rr, y), 0.022, "glow_white", lv=0)
-
-
-def emitter(r, p):
-    ring = move(r, "Ring", CORE, p, "Spin", Y, 90, "always", "halo ring floats around the window band; BeamNetwork turns it today (Rings)")
-    q = Pen(ring)
-    q.lathe((0, 0, 0), Y, [(0.74, 3.18), (0.79, 3.182), (0.802, 3.195), (0.802, 3.205), (0.79, 3.218), (0.74, 3.22), (0.728, 3.2)], "pearl", 48, lv=2)
-    q.ring((0, 0, 0), Y, 0.724, 0.736, 3.188, 3.212, "glow_violet", 48, lv=1)
-    for i, a, rad, tan in around(3, 30):
-        q.lathe(at(rad, 0.77, 3.2), Y, [(0, -0.05), (0.03, -0.045), (0.045, 0), (0.03, 0.045), (0, 0.05)], "violet", 12, lv=1)
-        q.ring(at(rad, 0.77, 3.2), Y, 0.04, 0.05, -0.008, 0.008, "glow_mint", 12, lv=0)
-    core = move(r, "Strahlkern", CORE, p, "Swell", (1, 1, 1), 0.55, "working",
-                "the game scales the crystal: breathing 12 % always, flash up to +55 % when a packet passes (BeamNetwork.Flash)")
-    c = Pen(core)
-    c.gem(CORE, 0.135, "glow_violet", 10, 1.05, lv=2)
-    c.ring(CORE, Y, 0.11, 0.14, -0.012, 0.012, "glow_white", 20, lv=1)
+def ringe(r, p):
+    ring = r.part("Ring", pivot=(0, 2.030, 0), parent=p)
+    F.speichenring(Stift(ring), 2.030, 0.300, 0.365, 0.030, 0.112, 4, 45)
+    gegen = move(r, "Gegenring", (0, 1.935, 0), p, "Spin", Y, -90, "always", "stabiliser ring runs against the Ring above it")
+    F.speichenring(Stift(gegen), 1.935, 0.205, 0.262, 0.026, 0.106, 3)
+    # coil on the column and the nozzle that covers it
+    b = Stift(p)
+    for k in range(3):
+        b.torus((0, 1.850 - k * 0.046, 0), Y, 0.066, 0.019, "glow_cyan", 12, 5, lv=0)
+    g = move(r, "Gondel", (0, 1.760, 0), p, "Slide", Y, -0.100, "working", "field nozzle sinks and bares the glowing coil while cargo runs", ease=3)
+    q = Stift(g)
+    q.lathe((0, 0, 0), Y, [(0, 1.655), (0.062, 1.655), (0.070, 1.620), (0.100, 1.620), (0.158, 1.700), (0.158, 1.868), (0.150, 1.876), (0.112, 1.876), (0.112, 1.690), (0, 1.690)]
+            if q.lod < 2 else [(0, 1.620), (0.100, 1.620), (0.158, 1.700), (0.158, 1.876), (0, 1.876)], "hull_dark", 18, lv=2)
+    q.reif((0, 0, 0), Y, schlicht(0.150, 0.166, 1.805, 1.835), "safety", 18, lv=1)
+    q.lathe((0, 0, 0), Y, [(0, 1.646), (0.050, 1.646), (0.050, 1.660), (0, 1.660)], "glow_cyan", 16, lv=0)
+    q.tube((0, 1.680, 0), (0, 1.850, 0), 0.026, "chrome", 10, chamfer=0, lv=0)
+    for i, a, rad, tan in S.around(6, 30):
+        f = q.frame((0, 0, 0), rad, Y, tan)
+        f.box((0.158, 1.752, 0), (0.016, 0.070, 0.022), "graphite", bevel=0, lv=0)
 
 
 def build(r):
     S.setup(r, __import__(__name__))
-    p = shell(r)
-    crown(r, p)
-    fins(r, p)
-    field(r, p)
-    emitter(r, p)
+    p = r.part("Schale_LOD0", pivot=CORE)
+    block(r, p)
+    for i, a, rad, tan in S.around(4, 45):
+        F.hubtriebwerk(r, p, i, rad, tan, POD_R, POD_Y, 0.186, 0.232, 0.340)
+    ringe(r, p)
+    F.feldwirbel(r, p, 0.985, 1.470, 0.170, 420)
+    fork = F.schwenkgabel(r, p, CORE, 2.66, 0.415, kabel=False)
+    head = F.strahlkopf(r, fork, CORE, ring=(0.230, 0.300, 0.058),
+                        linsen=((0.192, 0.158, 0.212, 0.032), (0.256, 0.146, 0.200, 0.032), (0.318, 0.134, 0.188, 0.030)),
+                        maul=(0.350, 0.374, 0.180, 0.264), stangen=(0.249, 0.011), klauen=(0.268, -0.074, 0.235, 27, 34), zapfen=(0.290, 0.328, 0.040), fein=0.75)
+    F.strahlkern(r, head, CORE, 0.112)

@@ -9,7 +9,7 @@ namespace PlanetHarvest.Buildings
     /// <summary>
     /// Scene view of the courier drones (#240): one pooled drone per courier under way, placed from the replicated
     /// <see cref="Courier"/> state each frame (radial climb, great circle, descent; nose along the flight, belly to the
-    /// planet). Spinning rotors, a swaying cargo pod while loaded, a blinking beacon. No allocation per frame after the pool
+    /// planet). Spinning rotors, a cargo pod in the claw while loaded, a blinking beacon. No allocation per frame after the pool
     /// has grown.
     /// </summary>
     internal sealed class CourierViews
@@ -95,12 +95,12 @@ namespace PlanetHarvest.Buildings
                 item.Root.SetPositionAndRotation(world, Quaternion.LookRotation(heading.normalized, worldUp));
                 item.Last = world;
                 item.Placed = true;
-                // Rotors faster in flight, the pod swings with the flight and hides when empty.
+                // Rotors faster in flight, the pod hides when empty.
                 bool flying = !docked;
                 bool loaded = cargo.Amount > 0;
                 if (item.Rig != null)
-                    // On the pad it stands on its legs and works the winch while loading and unloading.
-                    item.Rig.Step(seconds, world, worldUp, !docked, loaded, docked, docked);
+                    // On the pad it stands on its legs and works the winch while loading and unloading; it never welds.
+                    item.Rig.Step(seconds, world, worldUp, !docked, loaded, docked, docked, false);
                 else
                 {
                     var spin = Quaternion.Euler(0, (flying ? 1800 : 900) * seconds, 0);
@@ -109,7 +109,8 @@ namespace PlanetHarvest.Buildings
                 if (item.Pod.gameObject.activeSelf != loaded) item.Pod.gameObject.SetActive(loaded);
                 if (loaded)
                 {
-                    item.Pod.localRotation = Quaternion.Euler(flying ? 6 * Mathf.Sin(Time.time * 2.3f + i) : 0, 0, 0);
+                    // The claw holds the pod with little play: only below the plain drone without a claw it swings.
+                    item.Pod.localRotation = Quaternion.Euler(flying && item.Rig == null ? 6 * Mathf.Sin(Time.time * 2.3f + i) : 0, 0, 0);
                     item.PodRenderer.GetPropertyBlock(block);
                     block.SetColor(ColorId, (Color)UI.IconKit.MaterialColor(Dominant(cargo)));
                     item.PodRenderer.SetPropertyBlock(block);

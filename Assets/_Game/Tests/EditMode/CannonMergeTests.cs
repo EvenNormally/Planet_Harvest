@@ -152,5 +152,64 @@ namespace PlanetHarvest.Tests
             for (int i = 1; i <= 8; i++) Assert.AreEqual(parts[$"SE_Tower_Segment_{i:00}"], parts[$"SE_Rail_{i:00}"].parent);
             for (int i = 1; i <= 12; i++) Assert.AreEqual(parts[$"SE_Port_{i:00}"], parts[$"SE_Port_{i:00}_Sign"].parent);
         }
+
+        /// <summary>
+        /// The shot sinks the barrel with everything mounted on it (rail, lamps) and nothing else: the pipes beside it, ring rail
+        /// and switch stand on the breech. Tools/Blender/kanone/k_audit.py checks the meshes against each other in this pose.
+        /// </summary>
+        [Test]
+        public void TheRecoilTakesTheBarrelWithRailAndLampsAndLeavesTheRestStanding()
+        {
+            var instance = Object.Instantiate(Prefab());
+            try
+            {
+                var root = instance.transform;
+                var rig = new SpaceElevatorRig(root);
+                rig.SetBuilt(SpaceElevatorRig.SegmentCount);
+                rig.Animate(Color.white, 0, 0, false, default);
+                var rest = new Dictionary<Transform, Vector3>();
+                foreach (var t in instance.GetComponentsInChildren<Transform>(true)) rest[t] = root.InverseTransformPoint(t.position);
+                var lamps = new List<(MeshFilter filter, Vector3[] rest)>();
+                foreach (var filter in instance.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (!filter.name.StartsWith("SE_Beacons")) continue;
+                    Assert.IsFalse(AssetDatabase.Contains(filter.sharedMesh), filter.name + ": the imported mesh is never written");
+                    lamps.Add((filter, filter.sharedMesh.vertices));
+                }
+                Assert.AreEqual(3, lamps.Count, "Beacons in every level of detail");
+                float crownTop = rig.CrownTop;
+
+                rig.Animate(Color.white, 0, 0, false, FiringSequence.At(FiringSequence.BlastAt + FiringSequence.SlamSeconds, SpaceElevatorRig.SegmentCount));
+                int sunk = 0;
+                foreach (var pair in rest)
+                {
+                    bool barrel = false;
+                    for (var t = pair.Key; t && !barrel; t = t.parent)
+                        barrel = t.name.StartsWith("SE_Tower_Segment_") || t.name.StartsWith("SE_Tower_Crown");
+                    if (barrel) sunk++;
+                    Vector3 wanted = pair.Value + (barrel ? Vector3.down * SpaceElevatorRig.RecoilTravel : Vector3.zero);
+                    Assert.Less(Vector3.Distance(wanted, root.InverseTransformPoint(pair.Key.position)), .02f, pair.Key.name);
+                }
+                Assert.GreaterOrEqual(sunk, 2 * (SpaceElevatorRig.SegmentCount + 1), "Segments, muzzle and their rails");
+                Assert.AreEqual(crownTop, rig.CrownTop, .02f, "The build height limit does not follow the recoil");
+                foreach (var (filter, before) in lamps)
+                {
+                    var now = filter.sharedMesh.vertices;
+                    int moved = 0;
+                    for (int i = 0; i < now.Length; i++)
+                    {
+                        bool onBarrel = root.InverseTransformPoint(filter.transform.TransformPoint(before[i])).y > rig.BarrelFoot;
+                        if (onBarrel) moved++;
+                        Assert.AreEqual(onBarrel ? SpaceElevatorRig.RecoilTravel : 0, before[i].y - now[i].y, .02f, filter.name);
+                    }
+                    Assert.That(moved, Is.InRange(1, now.Length - 1), filter.name + ": lamps on the barrel and beacons on the deck");
+                }
+
+                rig.Animate(Color.white, 0, 0, false, default);
+                foreach (var pair in rest) Assert.Less(Vector3.Distance(pair.Value, root.InverseTransformPoint(pair.Key.position)), 1e-3f, pair.Key.name + " is back");
+                foreach (var (filter, before) in lamps) Assert.AreEqual(before[0].y, filter.sharedMesh.vertices[0].y, 1e-3f, filter.name + " is back");
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
     }
 }

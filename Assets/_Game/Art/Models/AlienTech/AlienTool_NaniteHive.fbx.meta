@@ -65,7 +65,7 @@ ModelImporter:
       takeName: Scene
       internalID: -1609281748187839663
       firstFrame: 192
-      lastFrame: 228
+      lastFrame: 232
       wrapMode: 8
       orientationOffsetY: 0
       level: 0
@@ -93,8 +93,8 @@ ModelImporter:
       name: Laden
       takeName: Scene
       internalID: 723096430288179899
-      firstFrame: 228
-      lastFrame: 324
+      firstFrame: 232
+      lastFrame: 452
       wrapMode: 8
       orientationOffsetY: 0
       level: 0

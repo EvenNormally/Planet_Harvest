@@ -13,12 +13,15 @@ v2 pipeline (BlenderExports/README.md, ph_lib.py), so the FBX files replace the 
   * one baked take with timeline markers; the clip ranges go to manifest.json and from there into the Unity importer;
   * tools with levels of detail (Tool.build_levels, the alien tools): shape(t) runs once per level, the simpler meshes hang
     as "<Part>__L1" / "<Part>__L2" below the moving part, so the game's rig moves every level. Slots are merged on export
-    (PH_finish, PH_glow_<accent>, PH_glass); check() holds the contract. Short guide: KIT_READY.md.
+    (PH_finish, PH_glow_<accent>, PH_glass); check() holds the contract. Short guide: KIT_READY.md. Every shape of these
+    tools is welded, freed of faces without area and turned the right way round before it joins its part
+    (Tools/Blender/common/mesh_clean.py) and remembers where it was drawn; werkzeug_audit.py reads that.
 """
 import hashlib
 import json
 import math
 import os
+import re
 import sys
 from types import SimpleNamespace
 
@@ -26,6 +29,9 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common")))
+import mesh_clean  # noqa: E402
 
 FPS = 24
 SMOOTH_ANGLE = 40.0
@@ -318,7 +324,8 @@ def rounded_path(corners, radius, steps=5):
             t = k / steps
             out.append((1 - t) ** 2 * s + 2 * (1 - t) * t * p + t * t * e)
     out.append(pts[-1])
-    return [tuple(v) for v in out]
+    # radius 0 puts every point of a corner in one place: a sweep along that path would get rings without length
+    return [tuple(v) for i, v in enumerate(out) if i == 0 or (v - out[i - 1]).length > 1e-7]
 
 
 def mirrored(geo):
@@ -512,6 +519,9 @@ class Part:
         return obj
 
 
+SRC = mesh_clean.Sources(re.compile(r"^t\d\d_\w+\.py$"))
+
+
 class LodPart(Part):
     """Part of a tool built with Tool.build_levels: thins itself out on the lower levels. The segment counts given to cyl, ring
     and lathe are those of level 0; shapes below the level's smallest size are dropped unless add(..., keep=True) or
@@ -525,7 +535,9 @@ class LodPart(Part):
             pts = [m @ Vector(v) for v in geo[0]]
             if max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)) < smallest * self.tool.size:
                 return self
-        return super().add(geo, matrix, color, bevel if most else 0.0, angle, max(1, min(segments, most)))
+        with mesh_clean.Scratch(self, SRC, keep_order=True):
+            super().add(geo, matrix, color, bevel if most else 0.0, angle, max(1, min(segments, most)))
+        return self
 
     def cyl(self, matrix, radius, z0, z1, color, n=24, r1=None, bevel=0.003):
         return super().cyl(matrix, radius, z0, z1, color, self.tool.n(n), r1, bevel)

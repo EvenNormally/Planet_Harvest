@@ -6,8 +6,8 @@
   "bury": 8.2,
   "site": true,
   "interior": [[0, 1.95, 0, 2.9, 3.5, 2.9]],
-  "tris": [11711, 3952, 1402],
-  "extra_tris": {"reveal": 386, "lines": 288},
+  "tris": [12042, 4670, 1338],
+  "extra_tris": {"reveal": 402, "lines": 288},
   "colliders": 8,
   "reveal": {"part": "Wild_SignalTower_Reveal", "kind": "rise", "amount": 1.75, "axis": [0, 1, 0], "pivot": [0.0, 15.35, 0.0]}
 }

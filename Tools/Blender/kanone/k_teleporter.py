@@ -101,15 +101,15 @@ def build_balcony(m):
         i0, i1 = 5.45, -2.9           # from r = 15.25 (inside the girder ring) to near the balcony tip
         F = K.basis(P(0, s, 0) - Vector((0, W, 0)), -inward, (0, 1, 0), side)   # x outward, y up, z side
         x0, x1 = -i0, -i1
-        outline = [(x0, 0.75), (x1, SLAB_BOT - 0.35), (x1, SLAB_BOT), (x0, SLAB_BOT)]
+        outline = [(x0, 0.75), (x1, SLAB_BOT - 0.35), (x1, SLAB_BOT + 0.02), (x0, SLAB_BOT + 0.02)]
         hole = [(x0 + 2.3, 1.55), (x1 - 0.5, SLAB_BOT - 0.22), (x1 - 0.5, SLAB_BOT - 0.12), (x0 + 2.3, SLAB_BOT - 0.12)]
         b.frame_prism(outline, hole, -0.14, 0.14, "graphite", m=F, bev=0.015)
         b.beam(F @ Vector((x0, 0.7, 0)), F @ Vector((x1, SLAB_BOT - 0.4, 0)), 0.42, 0.1, "gun", up=(0, 1, 0), bev=0.02)
-        b.beam(F @ Vector((x0 + 0.1, SLAB_BOT - 0.05, 0)), F @ Vector((x1 + 0.03, SLAB_BOT - 0.05, 0)), 0.42, 0.1, "graphite_dark",
+        b.beam(F @ Vector((x0 + 0.1, SLAB_BOT - 0.045, 0)), F @ Vector((x1 + 0.03, SLAB_BOT - 0.045, 0)), 0.42, 0.1, "graphite_dark",
                up=(0, 1, 0), bev=0.0, d=1)
         for xs in (x0 + 1.9, (x0 + x1) / 2 + 0.6, x1 - 0.25):
             yb = 0.75 + (SLAB_BOT - 0.35 - 0.75) * (xs - x0) / (x1 - x0)
-            b.box(tuple(F @ Vector((xs, (yb + SLAB_BOT) / 2, 0))), (0.1, SLAB_BOT - yb, 0.4), "red", m=None,
+            b.box(tuple(F @ Vector((xs, (yb + SLAB_BOT + 0.012) / 2, 0))), (0.1, SLAB_BOT + 0.012 - yb, 0.4), "red", m=None,
                   rot=(0, Lo.TP_ANGLE - 90, 0), bev=0.01, d=1)
     for i in (2.2, 0.0, -2.2):
         b.beam(P(i, -1.5, SLAB_BOT - W - 0.15), P(i, 1.5, SLAB_BOT - W - 0.15), 0.26, 0.3, "graphite", up=(0, 1, 0), bev=0.02, d=1)
@@ -138,7 +138,7 @@ def build_balcony(m):
     for k, p in enumerate(path):
         if k in (0, len(path) - 1) or (k % 4 and k not in (1, len(path) - 2)):
             continue
-        b.rod(p + Vector((0, W, 0)), p + Vector((0, W + 1.08, 0)), 0.045, "blue", n=8)
+        b.rod(p + Vector((0, W + 0.01, 0)), p + Vector((0, W + 1.08, 0)), 0.045, "blue", n=8)
         b.box(tuple(p + Vector((0, W + 0.02, 0))), (0.22, 0.04, 0.22), "graphite", bev=0.01, d=1)
     # supply conduit: terminal -> junction box -> framed pipe along the neck -> flush floor channel to the tower foot
     jb = P(3.2, 1.78, 0.0)
@@ -149,19 +149,20 @@ def build_balcony(m):
     start = jb + inward * 0.4
     ch = [start, start.lerp(tgt, 0.5), tgt]
     b.sweep(ch, [(-0.21, -0.12), (0.21, -0.12), (0.21, 0.008), (-0.21, 0.008)], "steel_dark", up=(0, 1, 0), wear=0.6)
-    b.sweep(ch, [(-0.06, 0.006), (0.06, 0.006), (0.06, 0.012), (-0.06, 0.012)], "cyan", up=(0, 1, 0), d=1)
+    ch = [start.lerp(tgt, t) for t in (0.002, 0.5, 0.998)]
+    b.sweep(ch, [(-0.06, 0.006), (0.06, 0.006), (0.06, 0.0115), (-0.06, 0.0115)], "cyan", up=(0, 1, 0), d=1)
     n = int((tgt - start).length / 1.2)
     for k in range(1, n):
         q = start.lerp(tgt, k / n)
         d = (tgt - start).normalized()
-        b.beam(q - d * 0.02 + Vector((0, 0.011, 0)), q + d * 0.02 + Vector((0, 0.011, 0)), 0.46, 0.006, "graphite", up=(0, 1, 0),
+        b.beam(q - d * 0.02 + Vector((0, 0.015, 0)), q + d * 0.02 + Vector((0, 0.015, 0)), 0.46, 0.006, "graphite", up=(0, 1, 0),
                bev=0, d=2)
     # socket on the tower foot (orange frame, graphite plug housing)
     sk = polar(6.45, Lo.CONDUIT_ANGLE, W)
     b.box(tuple(sk + Vector((0, 0.38, 0))), (0.45, 0.76, 0.78), "red", rot=(0, Lo.CONDUIT_ANGLE, 0), bev=0.04, wear=0.4)
-    b.box(tuple(sk + Vector((0, 0.42, 0)) + polar(0.24, Lo.CONDUIT_ANGLE)), (0.1, 0.46, 0.5), "graphite",
+    b.box(tuple(sk + Vector((0, 0.42, 0)) + polar(0.39, Lo.CONDUIT_ANGLE)), (0.34, 0.46, 0.1), "graphite",
           rot=(0, Lo.CONDUIT_ANGLE, 0), bev=0.02, d=1)
-    b.box(tuple(sk + Vector((0, 0.62, 0)) + polar(0.3, Lo.CONDUIT_ANGLE)), (0.02, 0.06, 0.3), "cyan",
+    b.box(tuple(sk + Vector((0, 0.62, 0)) + polar(0.445, Lo.CONDUIT_ANGLE)), (0.24, 0.06, 0.02), "cyan",
           rot=(0, Lo.CONDUIT_ANGLE, 0), bev=0, d=1)
     # framed pipe from the junction box to the terminal, on the slab surface along the balcony edge
     tp = P(TERMINAL[0] + 0.2, TERMINAL[1], 0.0)
@@ -259,8 +260,9 @@ def build_arch(t, a):
         E = K.basis(face, tt, y, x * sg)          # outline in (tangent, depth), extruded along the face normal
         dd = D0 * 0.6 * scales[k][1]
         win = chamfer_rect(0.3, dd - 0.12, 0.04)
-        t.frame_prism(chamfer_rect(0.46, dd, 0.07), win, -0.01, 0.04, "graphite_dark", m=E, d=1)
-        t.prism(win, -0.01, 0.01, "cyan", m=E, d=1)
+        up = 0.018 if k == split else 0.0           # over the band of the joint
+        t.frame_prism(chamfer_rect(0.46, dd, 0.07), win, -0.01, 0.04 + up, "graphite_dark", m=E, d=1)
+        t.prism(win, -0.01, 0.026 + up, "cyan", m=E, d=1)     # the inner face is hollow: a lower light would sink into it
     # cast foot block on a bolted flange, orange gussets on the outer face
     F = pad_matrix(a["i"], a["side"] * a["foot_s"], 0.0)
     swap = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
@@ -324,17 +326,17 @@ def build_teleporter(m):
     c = C()
     PM = pad_matrix(0.0, 0.0, 0.01)
     # flush stand plate: anti-slip disc, steel rim with a fine groove, cyan target ring, centre mark
-    t.lathe([(0, -0.08), (Lo.TP_PAD_R, -0.08), (Lo.TP_PAD_R, -0.004), (0, -0.004)], "deck_dark", pos=(0, 0, 0), m=PM, n=40,
+    t.lathe([(0, -0.08), (Lo.TP_PAD_R, -0.08), (Lo.TP_PAD_R, -0.0075), (0, -0.0075)], "deck_dark", pos=(0, 0, 0), m=PM, n=40,
             closed=True, wear=0.5)
     t.lathe([(Lo.TP_PAD_R, -0.1), (Lo.TP_RIM_R, -0.1), (Lo.TP_RIM_R, -0.002), (Lo.TP_RIM_R - 0.04, 0.0),
              (Lo.TP_PAD_R + 0.04, 0.0), (Lo.TP_PAD_R, -0.002)], "steel_dark", m=PM, n=48, closed=True, wear=0.8)
-    t.lathe([(Lo.TP_PAD_R - 0.02, -0.02), (Lo.TP_PAD_R + 0.07, -0.02), (Lo.TP_PAD_R + 0.07, -0.001),
-             (Lo.TP_PAD_R - 0.02, -0.001)], "cyan", m=PM, n=48, closed=True, d=0)
-    t.lathe([(1.05, -0.01), (1.12, -0.01), (1.12, -0.002), (1.05, -0.002)], "cyan_soft", m=PM, n=40, closed=True, d=1)
-    t.lathe([(0, -0.01), (0.22, -0.01), (0.22, -0.002), (0, -0.002)], "cyan_soft", m=PM, n=16, d=1)
+    t.lathe([(Lo.TP_PAD_R - 0.02, -0.02), (Lo.TP_PAD_R + 0.07, -0.02), (Lo.TP_PAD_R + 0.07, 0.0035),
+             (Lo.TP_PAD_R - 0.02, 0.0035)], "cyan", m=PM, n=48, closed=True, d=0)
+    t.lathe([(1.05, -0.01), (1.12, -0.01), (1.12, -0.003), (1.05, -0.003)], "cyan_soft", m=PM, n=40, closed=True, d=1)
+    t.lathe([(0, -0.01), (0.22, -0.01), (0.22, -0.003), (0, -0.003)], "cyan_soft", m=PM, n=16, d=1)
     for k in range(8):
         a = 22.5 + 45 * k
-        t.box(tuple(PM @ polar(Lo.TP_RIM_R - 0.18, a, -0.003)), (0.05, 0.01, 0.2), "graphite_dark", rot=(0, a, 0), bev=0, d=2)
+        t.box(tuple(PM @ polar(Lo.TP_RIM_R - 0.18, a, -0.001)), (0.05, 0.01, 0.2), "graphite_dark", rot=(0, a, 0), bev=0, d=2)
     # three floor arrows on the access path, pointing to the pad (= outward)
     for k in range(3):
         i = 2.45 + 0.55 * k

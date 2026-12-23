@@ -71,6 +71,79 @@ namespace PlanetHarvest.Buildings
         /// <summary>Console socket (hall frame).</summary>
         public static readonly Vector3 ConsoleSocket = new Vector3(4.5f, 0, .5f);
 
+        // ------------------------------------------------------------------ rig contract of the workshop model
+        //
+        // What the code expects of Building_Workshop (hall frame: +x right, +y up, +z front, metres; gate in the -x wall).
+        // Every moving part is its own object that rests WITHOUT rotation, its pivot at the joint. The signals come from
+        // BuildingRig, they are 0 at rest and a pure function of the order's progress (Assembly = built inside the bay).
+        // A part or anchor the model does not have is skipped, nothing breaks.
+        //
+        //  part              parent          move, axis, way                      signal            rest (pivot)
+        //  Kranbruecke       fixed           Slide x  0 .. -5.9 m (CraneTravelX)  CraneX  0..1      x 0.55 (CraneRestX), z -1, y ~4.0
+        //  Krankatze         Kranbruecke     Slide z  -1.2 .. +1.2 m              CraneZ -1..1      z -1 (CraneRestZ) = middle of its way
+        //  Kranhub           Krankatze       Slide y  0 .. -1.0 m (HoistStage)    Hoist   0..1      first telescope stage, drawn up
+        //  Kranhaken         Kranhub         Slide y  0 .. -1.0 m (HoistStage)    Hoist   0..1      second stage with the hook
+        //    anchor Kranlast (child of Kranhaken): point the load hangs from, rest (0.55, 3.66, -1); 1.66 m high when lowered
+        //  Abtastring        fixed           Slide y  0 .. -3.3 m (ScanTravel)    Scan    0..1      y 3.70 (ScanRestY)
+        //    horizontal light frame around the bay on four slim corner rails just outside the bay volume: inner edge at least
+        //    x -6.55..1.15 and z -3.85..1.85, at most 0.12 m high; parked above the gate opening and below the crane bridge
+        //  Teilelift         fixed           Slide y  0 .. +1.2 m (LiftTravel)    Lift    0..1      (2.2, floor, -0.4) (LiftSocket)
+        //    print frame around the parts field: inner opening at least 1.5 m (x) by 2.6 m (z) (LiftField), rest: flush with
+        //    the floor (top at most 0.03 m above it), its guide rods hang down through the floor; nothing solid inside the
+        //    opening up to 3.4 m: parts rise there out of a flat glowing field in the floor (no pit needed)
+        //  Drehteller        floor           Turn y   -90 .. +90 deg              Turn   -1..1      (-2.7, floor, -1) = Bucht, flush disc
+        //  Schweissarm0/1    fixed           turned about y by code (WeldingArm)  Arm0/Arm1 0..1    arm 0 on the +z side, arm 1 on the -z side
+        //  Oberarm0/1        Schweissarm     turned about z by code               (weight of the    shoulder pivot
+        //  Unterarm0/1       Oberarm         turned about z by code                reach)           elbow pivot
+        //  Werkzeugkopf0/1   Unterarm        turned about z by code                                 wrist pivot
+        //    anchor Schweissspitze0/1 (child of Werkzeugkopf): the tip that welds and pulls parts with a tractor beam.
+        //    The code solves the arm from the pivots it finds, so lengths are free: shoulder, elbow, wrist and tip of an arm
+        //    share one z; upper arm and forearm 1.5 to 1.7 m each, head 0.4 to 0.5 m; the elbow has to bend about 150 deg.
+        //    Bases stay outside the bay volume near (-5.35, 0.54, 2.72) and (0.35, 0.54, -4.58), folded at rest.
+        //  Tor0..4, Tuer_L/R, Warnleuchte*, Hologramm, Hologrammring, Drehring, fans, flaps, radar: as in BuildingMotions.
+        //  Statuslampe and the anchors Bucht, Ausgabe, Bedienpult stay as they are.
+
+        /// <summary>Crane: x of the hook at rest and its way along x; middle z of the trolley and its way to either side (metres).</summary>
+        public const float CraneRestX = .55f, CraneTravelX = -5.9f, CraneRestZ = -1, CraneTravelZ = 1.2f;
+        /// <summary>Way of each of the two hoist stages and height of the hook's load point when drawn up (metres).</summary>
+        public const float HoistStage = 1, HookRestY = 3.66f;
+        /// <summary>Scan frame: height at rest and its way down (metres).</summary>
+        public const float ScanRestY = 3.7f, ScanTravel = 3.3f;
+        /// <summary>Print frame of the parts lift: way up (metres).</summary>
+        public const float LiftTravel = 1.2f;
+        /// <summary>Middle of the parts field on the floor (hall frame) and its clear opening (x, z).</summary>
+        public static readonly Vector3 LiftSocket = new Vector3(2.2f, 0, -.4f);
+        public static readonly Vector2 LiftField = new Vector2(1.5f, 2.6f);
+        /// <summary>Largest angle of the turntable to either side (degrees at signal 1).</summary>
+        public const float TurntableRange = 90;
+        /// <summary>Welding arms of the model (Schweissarm0, Schweissarm1).</summary>
+        public const int Arms = 2;
+        /// <summary>Shoulder of a welding arm (hall frame), only for the side it reaches from; the joints come from the model.</summary>
+        public static Vector3 ArmShoulder(int arm) => arm == 0 ? new Vector3(-5.35f, 1, 2.72f) : new Vector3(.35f, 1, -4.58f);
+        /// <summary>Joints and tips of the crane and the arms the code reads by name (arms with their number behind it).</summary>
+        public const string HookAnchorName = "Kranlast", ArmBaseName = "Schweissarm", ArmUpperName = "Oberarm",
+            ArmForeName = "Unterarm", ArmHeadName = "Werkzeugkopf", ArmTipName = "Schweissspitze";
+
+        /// <summary>Crane signal along the bay (0 … 1) for a hook at hall x.</summary>
+        public static float CraneX(float x) => Mathf.Clamp01((x - CraneRestX) / CraneTravelX);
+        /// <summary>Trolley signal (-1 … 1) for a hook at hall z.</summary>
+        public static float CraneZ(float z) => Mathf.Clamp((z - CraneRestZ) / CraneTravelZ, -1, 1);
+        /// <summary>Hoist signal (0 … 1) for a load point at hall height y.</summary>
+        public static float Hoist(float y) => Mathf.Clamp01((HookRestY - y) / (2 * HoistStage));
+        /// <summary>Scan frame signal (0 … 1) for a height.</summary>
+        public static float Scan(float y) => Mathf.Clamp01((ScanRestY - y) / ScanTravel);
+        /// <summary>
+        /// Hall-frame point of a point in the frame of a vehicle in the bay (it faces −x, so its right is the hall's +z);
+        /// <see cref="ToVehicle"/> is the way back.
+        /// </summary>
+        public static Vector3 FromVehicle(Vector3 vehicle) => BaySocket + new Vector3(-vehicle.z, vehicle.y, vehicle.x);
+        /// <summary>Point in the frame of a vehicle in the bay of a hall-frame point.</summary>
+        public static Vector3 ToVehicle(Vector3 hall)
+        {
+            Vector3 offset = hall - BaySocket;
+            return new Vector3(offset.z, offset.y, -offset.x);
+        }
+
         /// <summary>Gap between the apron and the near edge of an assembly zone, lateral and outward steps (metres).</summary>
         public const float AssemblyGap = 1, AssemblyStep = 4;
         /// <summary>Distance rows of assembly candidates (0, 4, 8 m further out).</summary>

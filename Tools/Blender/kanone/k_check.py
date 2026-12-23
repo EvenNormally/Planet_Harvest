@@ -1,4 +1,5 @@
-"""Planet Harvest · Orbital cannon: checks on the built .blend (no output files).
+"""Planet Harvest · Orbital cannon: checks on the built .blend (no output files). Exit code 1 on any finding; k_build.py runs
+them (and k_contract, k_audit) on the fresh scene before it hands the FBX files to Unity.
 
     blender -b Tools/Blender/kanone/out/OrbitalCannon_v1.blend --python Tools/Blender/kanone/k_check.py
 
@@ -275,8 +276,16 @@ def contents():
     return bad
 
 
-print("[check] inverted shells %d" % inverted())
-print("[check] z-fighting pairs %d" % z_fighting())
-print("[check] interface errors %d" % interface())
-print("[check] contents errors %d" % contents())
-print("[check] contacts of carriage and arm %d" % clearance())
+def main():
+    """Runs every check and returns the number of findings."""
+    total = 0
+    for text, test in (("inverted shells", inverted), ("z-fighting pairs", z_fighting), ("interface errors", interface), ("contents errors", contents),
+                       ("contacts of carriage and arm", clearance)):
+        n = test()
+        print("[check] %s %d" % (text, n), flush=True)
+        total += n
+    return total
+
+
+if __name__ == "__main__":
+    sys.exit(1 if main() else 0)

@@ -1,36 +1,40 @@
-"""f06 crystal crab: dimensions, joints, colours and the shape library shared by f06_kristallkrabbe, f06_beine, f06_scheren, f06_panzer.
+"""f06 walking geode: dimensions, joints, colours and the shape library shared by f06_beine, f06_panzer, f06_scheren.
 
-Unity space, metres, z = walking direction, ground = y 0. Frame of the rest pose: 9.0 x 4.5 x 8.8 m (the game fits the
-model into 9 x 4.5 x 10 m, so it keeps its scale). s = -1 left, +1 right. Pivots in this file are the contract between the
-three shape files, the movements in f06_kristallkrabbe.motions and Vehicles/WalkerLegs.cs: a shape may change, a pivot may not.
+Unity space, metres, z = walking direction, ground = y 0. Everything is arranged round one upright axis through the origin (the
+core): ring hull, bud and the eight hips lie on circles about it, so the legs radiate like spokes. s = -1 left, +1 right.
+Joints in this file are the contract between the shape files, the movements in f06_kristallkrabbe and Vehicles/WalkerLegs.cs.
 
-One language for the whole animal: a dark violet core, on it puffed mother-of-pearl shells with growth ribs (puff), round
-joints that are lenses in a pearl ring (lens), crystals (gem) and light in the open seams (line, Limb.vein). No paint, no
-metal, no bolts, one accent: pink.
+One construction for the whole creature: closed bodies only. A limb is ONE skin (Strand.sheath): a pale shell in overlapping plates
+over a dark core, in the open seam between them runs light. No body lies on another one, so nothing can flicker or seep through.
 """
 import math
 
 from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
 
-from fahrzeug_kit import K, X, Y, Z, Hull, Scratch, add_faces, axis_frame, circle, hexc, monotone, smooth  # noqa: F401
+from fahrzeug_kit import K, X, Y, Z, add_faces, axis_frame, hexc, monotone  # noqa: F401
 
-SHELL = 10                                                # Field Finish class "alien shell" (uv1.x = class + 1 = 11, Art Bible)
+SHELL = 10                                                # Field Finish class "alien shell" (uv1.x = class + 1 = 11)
 K.PALETTE.update({
-    "pearl": (hexc("#EDE6F4"), SHELL),
-    "pearl_rose": (hexc("#EFD0E6"), SHELL),
-    "pearl_shade": (hexc("#BDB0DA"), SHELL),
-    "shell_plum": (hexc("#80529F"), SHELL),
-    "shell_deep": (hexc("#3B2A5E"), SHELL),
-    "shell_night": (hexc("#1D1730"), K.JOINT),
-    "cushion": (hexc("#533A7C"), K.JOINT),
-    "bubble": (hexc("#F6C3E8"), K.CRYSTAL),
+    "opal": (hexc("#F2EBF7"), SHELL),
+    "opal_rose": (hexc("#F0C9E2"), SHELL),
+    "opal_dim": (hexc("#CDBFE6"), SHELL),
+    "lilac": (hexc("#A98BD6"), SHELL),
+    "mauve": (hexc("#8460B8"), SHELL),
+    "plum": (hexc("#5E3C93"), SHELL),
+    "violet": (hexc("#7350A8"), SHELL),                   # half tones of the petals
+    "wisteria": (hexc("#9777C8"), SHELL),
+    "haze": (hexc("#BCA6DF"), SHELL),
+    "milk": (hexc("#E1D6F0"), SHELL),
+    "ink": (hexc("#33235C"), SHELL),
+    "void": (hexc("#1B1433"), K.JOINT),
+    "cushion": (hexc("#4A3170"), K.JOINT),
     "glow_pink": (hexc("#FF4FC8"), K.CRYSTAL),
     "glow_rose": (hexc("#FF9CE2"), K.CRYSTAL),
-    "rose_quartz": (hexc("#E883CF"), K.CRYSTAL),
+    "glow_deep": (hexc("#E02FB0"), K.CRYSTAL),
+    "quartz": (hexc("#F0A6DE"), K.CRYSTAL),
 })
 UP = Vector(Y)
-
+AHEAD = Vector(Z)
 SIDES = ((-1, "L"), (1, "R"))
 
 
@@ -38,21 +42,37 @@ def mir(v, s):
     return Vector((v[0] * s, v[1], v[2]))
 
 
-# ------------------------------------------------------------------ body: broad, flat, heart shaped (widest before the middle)
-BODY = Hull([                                             # z, top, waist, bottom, half width, exponents above / below the waist
-    (2.05, 2.46, 2.12, 1.72, 0.95, 2.1, 2.1), (1.70, 2.76, 2.12, 1.48, 1.72, 2.2, 2.2), (1.05, 3.04, 2.12, 1.28, 2.36, 2.3, 2.3),
-    (0.30, 3.18, 2.12, 1.20, 2.56, 2.3, 2.4), (-0.60, 3.18, 2.12, 1.20, 2.46, 2.3, 2.4), (-1.55, 3.04, 2.10, 1.28, 1.96, 2.3, 2.3),
-    (-2.35, 2.78, 2.08, 1.46, 1.34, 2.2, 2.2), (-2.85, 2.48, 2.05, 1.72, 0.78, 2.1, 2.1)])
-BODY_PIVOT = Vector((0, 2.1, 0))
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+BLOOM = ("plum", "violet", "mauve", "wisteria", "lilac", "haze", "opal_dim", "milk", "opal")
+
+
+def bloom(q):
+    """Colour of a petal or a limb from root (0) to pale (1)."""
+    return BLOOM[min(len(BLOOM) - 1, max(0, int(q * len(BLOOM))))]
+
+
+def spoke(deg, r=1.0, y=0.0):
+    """Point on a level circle about the core axis: 0 = +x (right), 90 = +z (ahead)."""
+    a = math.radians(deg)
+    return Vector((math.cos(a) * r, y, math.sin(a) * r))
+
+
+# ------------------------------------------------------------------ hull
+BODY_PIVOT = Vector((0, 2.0, 0))
+HULL_Y, HULL_R = 2.0, 1.22                                # height and radius of the middle line of the ring hull
 
 # ------------------------------------------------------------------ eight legs: rows from rear (0) to front (3)
-ROWS = ((2.02, 1.72, -1.22, -38.0, 2.30), (2.32, 1.70, -0.46, -14.0, 2.15),  # hip x, y, z, plane angle from the side axis to +z, reach
-        (2.38, 1.70, 0.30, 8.0, 2.10), (2.18, 1.72, 1.02, 30.0, 2.25))
-KNEE = (1.05, 2.80)                                       # (distance from the hip, height) in the leg plane
-ANKLE = (1.85, 0.80)
+HIP_R, HIP_Y = 1.86, 1.95
+ROWS = (-41.0, -14.0, 14.0, 41.0)                         # direction of the leg from the side axis towards +z
+KNEE = (1.15, 3.20)                                       # (distance from the hip, height) in the leg plane
+ANKLE = (2.36, 0.80)
+REACH = 2.79                                              # claw tip
 LEGS = 8
-STROKE, STEP = 0.5, 0.42                                  # half the way of a standing claw, height of a step
-PIVOT_ARM = 4.5                                           # VehicleRig.PivotArm: distance of the claws from the centre when turning
+STROKE, STEP = 0.5, 0.42                                  # half the way of a standing claw, height of a step (VehicleMotions)
+PIVOT_ARM = 4.5                                           # VehicleRig.PivotArm
 
 
 def leg(i):
@@ -65,525 +85,432 @@ def leg(i):
 def leg_frame(i):
     """Hip, level direction d of the leg plane, its normal t (+ turns the leg outwards and up)."""
     s, row = leg(i)
-    x, y, z, angle, _ = ROWS[row]
-    a = math.radians(angle)
-    d = Vector((s * math.cos(a), 0, math.sin(a)))
-    return Vector((s * x, y, z)), d, d.cross(Vector((0, 1, 0))).normalized()
+    d = mir(spoke(ROWS[row]), s)
+    hip = d * HIP_R + Vector((0, HIP_Y, 0))
+    return hip, d, d.cross(UP).normalized()
 
 
 def leg_joints(i):
     """Hip, knee, ankle, claw tip (on the ground)."""
     hip, d, _ = leg_frame(i)
-    reach = ROWS[leg(i)[1]][4]
-    return [hip] + [Vector((hip.x + d.x * h, y, hip.z + d.z * h)) for h, y in (KNEE, ANKLE, (reach, 0.0))]
+    return [hip] + [Vector((hip.x + d.x * h, y, hip.z + d.z * h)) for h, y in (KNEE, ANKLE, (REACH, 0.0))]
 
 
-# ------------------------------------------------------------------ claws (chelae): left = heavy crusher, right = slim cutter
-SHOULDER = Vector((1.55, 1.75, 1.55))
-ELBOW = Vector((2.46, 1.96, 2.28))
-WRIST = Vector((2.28, 1.92, 2.74))
-CLAW_TIP = {-1: Vector((1.36, 1.56, 4.46)), 1: Vector((1.26, 1.60, 4.62))}     # x mirrored by the side
-HINGE_AT = {-1: 0.42, 1: 0.40}                            # share of the way wrist -> tip where the moving finger is hinged
-HINGE_UP = {-1: 0.34, 1: 0.22}
+def leg_angles():
+    """Directions of all eight legs in degrees, sorted."""
+    return sorted(a % 360 for r in ROWS for a in (r, 180 - r))
 
 
-def claw_dir(s):
-    return (mir(CLAW_TIP[s], s) - mir(WRIST, s)).normalized()
+# ------------------------------------------------------------------ bud (calyx) and core
+CORE = Vector((0, 2.62, 0))                               # middle of the gimbal
+GIMBAL = (0.84, 0.735, 0.635)                               # outer radius of the three rings
+PETALS = 8
+PETAL_HINGE = (1.08, 2.46)                                # radius and height of the hinge
+SEAT_TOP = Vector((0, 2.72, 1.80))                        # upper side of the saddle; the rider kneels on it
+SEAT = SEAT_TOP + Vector((0, 0.16, 0))                    # Sitzpunkt (the game puts the figure 0.2 m lower)
+GRIP = SEAT_TOP + Vector((0.34, 0.81, 0.41))
+YOKE = Vector((0, 2.46, 2.40))
 
+# ------------------------------------------------------------------ mouth, arms
+FIELD = Vector((0, 1.82, 2.62))                           # middle of the mouth, looks along +z
+MOUTH_PETALS = 6
+MOUTH_HINGE = (0.45, 0.085)                               # radius and height above FIELD
+WAVE = FIELD + Vector((0, 0, 0.17))                       # the sound waves grow out of this point
+WAVE_REST = 1 / 22                                        # their size at rest
+SHOULDER = Vector((0.93, 1.64, 1.84))
+ELBOW = Vector((1.44, 1.80, 2.64))
+SICKLE_TIP = Vector((1.50, 1.10, 4.40))
 
-def finger_hinge(s):
-    w, t = mir(WRIST, s), mir(CLAW_TIP[s], s)
-    return w + (t - w) * HINGE_AT[s] + Vector((0, HINGE_UP[s], 0))
-
-
-def finger_axis(s):
-    """Hinge of the moving finger (level, across the hand): - opens it upwards."""
-    return Vector((0, 1, 0)).cross(claw_dir(s)).normalized()
-
-
-# ------------------------------------------------------------------ face
-FIELD = Vector((0, 1.80, 2.42))                           # centre of the dissolving field, looks along +z
-RING_R, RING2_R = (0.50, 0.62), (0.35, 0.46)              # inner and outer radius of the two rings
-IRIS_R, IRIS_COUNT = 0.335, 6                             # the blades close the hole of the inner ring; hinges on this radius
-FIELD_REACH = 2.62                                        # nothing of the face (except claws, jaws, palps) lies further in front
-JAW = Vector((0.40, 1.08, 1.98))
-FLAP = Vector((0.17, 1.02, 2.06))
-PALP = (Vector((0.76, 1.22, 1.92)), Vector((0.86, 0.96, 2.36)))
-EYE = Vector((0.82, 2.70, 1.58))                          # root of the eye stalk
-EYEBALL = Vector((0.98, 3.20, 1.80))
-ANTENNA = (Vector((0.40, 2.62, 1.86)), Vector((0.62, 3.22, 2.72)))
-
-
-def iris_hinge(k):
-    a = 2 * math.pi * k / IRIS_COUNT
-    return FIELD + Vector((math.cos(a) * IRIS_R, math.sin(a) * IRIS_R, 0.03))
-
-
-# ------------------------------------------------------------------ back
-PLATES = ((1.08, 0.20), (0.12, -0.76), (-0.84, -1.72))    # z front, z rear of the vent plates, front to rear
-PLATE_A = (33.0, 76.0)                                    # angle of the outer and inner edge on BODY (right side)
-
-
-def plate_pivot(k, s):
-    z = sum(PLATES[k]) / 2
-    return mir(BODY.at(z, PLATE_A[1], 0.02), s)
-
-
-def cluster_base(k, s):
-    """Foot point and direction of the crystal cluster on plate k."""
-    z = sum(PLATES[k]) / 2 - 0.10
-    a = 52.0
-    return mir(BODY.at(z, a, 0.07), s), (mir(BODY.normal(z, a), s) + Vector((0, 0.5, 0))).normalized()
-
-
-CROWN = Vector((0, 2.98, -1.62))                          # foot of the big crystal; its tip is the highest point (4.50)
-CROWN_TIP = 4.50
-TAIL_CRYSTAL = Vector((0, 2.62, -2.58))
-SEAT = Vector((0, 3.52, 0.12))                            # top of the saddle; the rider KNEELS on it (clip "Ride"), shins flat
-SEAT_PAD = (0.36, -0.36, 0.42)                            # flat part of the saddle: half width, z behind, z in front
-YOKE = Vector((0, 3.30, 0.92))
-GRIP = Vector((0.34, 4.33, 0.53))                          # the hands of the kneeling rider
-GILL = ((-1.78, 14.0), (-2.08, 14.0), (-2.36, 14.0))      # z and angle on BODY
-TAIL = (Vector((0, 2.02, -2.80)), Vector((0, 1.92, -3.42)), Vector((0, 1.46, -3.82)), Vector((0, 0.98, -3.62)))
-HEART = Vector((0, 1.22, -0.10))
-POD = Vector((1.06, 1.86, -3.02))                         # stage 1 storage sacs beside the tail
-WREATH = Vector((0, 3.55, -1.62))                         # stage 2 storage ring round the crown
-WREATH_R = 0.78
-FIELD_ARM = BODY.at(1.36, 42.0, 0.04)                    # stage 3 field arms, root and wheel
-FIELD_WHEEL = Vector((1.78, 3.22, 2.72))
-
-
-def gill_pivot(j, s):
-    return mir(BODY.at(*GILL[j], 0.02), s)
+# ------------------------------------------------------------------ abdomen (hold)
+TAIL = Vector((0, 1.95, -1.98))                           # joint between hull and abdomen
+RIBS = (-3.62, -3.21, -2.76, -2.30)                       # z of the rib pairs, rear to front: a staged wave runs towards the core
+RIB_SIZE = (0.74, 0.92, 1.0, 0.96)
+STORE = tuple(-2.27 - 0.288 * j for j in range(6))        # z of the hold crystals, front to rear
+OUTLET = Vector((0, 2.02, -4.00))
+SAC = Vector((1.36, 1.22, -2.95))                         # foot of the storage sacs (stage 1)
+WREATH = Vector((0, 3.46, -4.10))                         # middle of the storage wreath (stage 2)
+WREATH_R = 0.72
+ARM_ROOT = Vector((0.84, 2.26, 2.04))                     # field arms (stage 3)
+ARM_WHEEL = Vector((1.46, 3.22, 3.02))
 
 
 # ------------------------------------------------------------------ shape library
-SHARE_T, SHARE_A = (1.0, 0.52, 0.30), (1.0, 0.55, 0.36)   # stations along / corners round a form on the three levels
+def pick(part, triple):
+    return triple[part.tool.lod] if isinstance(triple, (tuple, list)) else triple
 
 
-def lerp(a, b, t):
-    return a + (b - a) * t
-
-
-def frame(origin, forward, s=1, up=Y):
-    """Limb frame (o, u, d) -> Unity: d along `forward`, o to the outer side of the vehicle (mirrored for s = -1), u up."""
-    d = Vector(forward).normalized()
-    o = Vector(up).cross(d).normalized()
-    m = Matrix((o * s, d.cross(o), d)).transposed().to_4x4()
-    m.translation = Vector(origin)
-    return m
-
-
-def plane_frame(origin, forward, side, up):
-    """Limb frame with the given side axis o; u is the perpendicular of both that looks along `up`."""
-    d, o = Vector(forward).normalized(), Vector(side).normalized()
-    u = o.cross(d).normalized()
-    u = u if u.dot(Vector(up)) > 0 else -u
-    m = Matrix((o, u, d)).transposed().to_4x4()
-    m.translation = Vector(origin)
-    return m
-
-
-def swollen(m, h, scale):
-    """Frame m stretched along its own axes about the local point h, which stays where it is."""
-    return m @ Matrix.Translation(Vector(h)) @ Matrix.Diagonal((*scale, 1)) @ Matrix.Translation(-Vector(h))
-
-
-def opened(m, h, degrees):
-    """Frame m turned about the level axis through the local point h: + lifts what lies in front of it."""
-    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
-    turn_ = Matrix(((1, 0, 0, 0), (0, c, s, 0), (0, -s, c, 0), (0, 0, 0, 1)))
-    return m @ Matrix.Translation(Vector(h)) @ turn_ @ Matrix.Translation(-Vector(h))
-
-
-def ground(part, verts, faces):
-    """Remembers a closed body of a part as it is really drawn; the open edges of the shells on it end inside (seated)."""
-    part.tool.__dict__.setdefault("crab_ground", {}).setdefault((part.name, part.tool.lod), []).append(
-        BVHTree.FromPolygons([Vector(v) for v in verts], [tuple(f) for f in faces], all_triangles=False, epsilon=0.0))
-
-
-def seated(part, top, low):
-    """Where the edge of a shell ends: on the way from `top` down through `low`, `gap` inside the first body it meets."""
-    trees = part.tool.__dict__.get("crab_ground", {}).get((part.name, part.tool.lod))
-    if not trees:
-        return low
-    gap = (0.022, 0.032, 0.090)[part.tool.lod]
-    way = (low - top).normalized()
-    hits = [(d, t) for d, t in ((t.ray_cast(top, way, 0.30)[3], t) for t in trees) if d is not None]
-    if hits:
-        d, tree = min(hits, key=lambda h: h[0])
-        deep = tree.ray_cast(top + way * (d + 0.001), way, 0.30)[3]          # a thin rim: only half way through it
-        return top + way * (d + (gap if deep is None else min(gap, deep * 0.45)))
-    loc = min((t.find_nearest(low) for t in trees), key=lambda r: r[3])[0]
-    return loc + (loc - low).normalized() * gap
-
-
-def puff(part, at, nx, ny, color="pearl", rim="pearl_shade", lift=0.05, dome=0.0, edge=0.05, ribs=(0, 0.0, "x"), thick=None, sink=0.05, soft=0.5,
-         back="shell_deep", lv=2, fine=False):
-    """Puffed shell: at(x, y, off) -> point, x and y from -1 to 1 across it, off = height over the ground it lies on. The edge
-    dives steeply into the ground over the share `edge` of the half size. ribs = (count, height, axis they follow each other on):
-    pillows with a sharp crease in between, like the growth ribs of a scallop. thick = None: open below, the edge ends `sink` below
-    the ground (buried in what carries the shell), otherwise a closed shell of that thickness with the colour `back` inside.
-    fine = one more station on the edge of level 0, for the big shells."""
-    lod = part.tool.lod
-    if lod > lv:
-        return
-    solid = thick is not None
-    lift = lift if solid else lift + (0, 0.006, 0.035)[lod]
-    count, high, way = ribs
-
-    def stations(n, ribbed):
-        if ribbed and count and lod < 2:
-            n = count * (3, 2)[lod]
-        else:
-            n = max(1, int(round(n * (1, 0.5, 0.14)[lod])))
-        e = edge if lod < 2 else max(edge, 0.24)
-        inner = [-1 + e + (2 - 2 * e) * i / n for i in range(n + 1)]
-        return [-1.0] + [-1 + edge * 0.30] * (fine and not lod) + inner + [1 - edge * 0.30] * (fine and not lod) + [1.0]
-    us, vs = stations(nx, way == "x"), stations(ny, way == "y")
-    brink = 0.0 if solid else -sink
-
-    def height(a, b):
-        e = max(abs(a), abs(b))
-        if e > 0.9999:
-            return brink
-        if fine and not lod and e > 1 - edge * 0.5:
-            return lift * 0.68
-        q = a if way == "x" else b
-        r = high * (abs(math.sin(math.pi * count * (q / (1 - edge) + 1) / 2)) ** 0.7 - 0.5) if count and lod < 2 else 0.0
-        return lift + dome * (1 - a * a) * (1 - b * b) + r
-
-    def spot(a, b, off):
-        return at(a * math.sqrt(1 - soft * b * b / 2), b * math.sqrt(1 - soft * a * a / 2), off)
-    m, n = len(us), len(vs)
-    if solid:
-        verts = [tuple(spot(a, b, height(a, b))) for b in vs for a in us]
-    else:
-        verts = [tuple(seated(part, Vector(spot(a, b, lift)), Vector(spot(a, b, -sink))) if max(abs(a), abs(b)) > 0.9999 else spot(a, b, height(a, b))) for b in vs for a in us]
-    wide = 2 if fine and not lod else 1
+def loft(part, rings, tone, caps=("void", "void"), loop=False):
+    """Closed skin over rings with the same number of points. tone = colour or f(ring, point) of the face that starts there."""
+    m, n = len(rings[0]), len(rings)
+    verts = [tuple(p) for r in rings for p in r]
     faces, colors = [], []
-    for j in range(n - 1):
-        for i in range(m - 1):
-            faces.append((j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i))
-            colors.append(color if lod == 2 else rim if i < wide or j < wide or i > m - 2 - wide or j > n - 2 - wide else color)
-    if not solid:
-        open_faces(part, verts, faces, colors, ((n - 1) // 2) * (m - 1) + (m - 1) // 2, Vector(at(0, 0, 0.05)) - Vector(at(0, 0, 0)))
-        return
-    # inside: only every rib counts there, so the stations between are left out and the rim is a strip to the nearest one
-    iu = [0] + [i for i in range(1, m - 1) if lod or (i - 1 - (wide - 1)) % 3 == 0] + [m - 1]
-    iv = [0] + [j for j in range(1, n - 1) if lod or j % 3 == 1] + [n - 1]
-    index = {}
-    for j in range(n):
-        for i in range(m):
-            rim_ = i in (0, m - 1) or j in (0, n - 1)
-            if rim_ or i in iu and j in iv:
-                index[i, j] = len(verts)
-                verts.append(tuple(spot(us[i], vs[j], -thick * (0.55 if rim_ else 1.0))))
-    for j0, j1 in zip(iv, iv[1:]):
-        for i0, i1 in zip(iu, iu[1:]):
-            ring = [(i, j0) for i in range(i0, i1)] + [(i1, j) for j in range(j0, j1)] + [(i, j1) for i in range(i1, i0, -1)] + [(i0, j) for j in range(j1, j0, -1)]
-            faces.append(tuple(index[c] for c in ring if c in index)[::-1])
-            colors.append(back)
-    loop = [(i, 0) for i in range(m)] + [(m - 1, j) for j in range(1, n)] + [(i, n - 1) for i in reversed(range(m - 1))] + [(0, j) for j in reversed(range(1, n - 1))]
-    k = len(loop)
-    for q in range(k):
-        (a, b), (c, d) = loop[q], loop[(q + 1) % k]
-        faces.append((b * m + a, index[a, b], index[c, d], d * m + c))
-        colors.append(rim)
+    for i in range(n if loop else n - 1):
+        a, b = i * m, ((i + 1) % n) * m
+        for k in range(m):
+            j = (k + 1) % m
+            faces.append((a + k, a + j, b + j, b + k))
+            colors.append(tone if isinstance(tone, str) else tone(i, k))
+    if not loop:
+        faces += [tuple(range(m))[::-1], tuple(range((n - 1) * m, n * m))]
+        colors += list(caps)
     add_faces(part, verts, faces, colors)
 
 
-def open_faces(part, verts, faces, colors, sample, outward):
-    """Open mesh, one colour per face; face `sample` has to look along `outward` (Unity space)."""
-    a, b, c = (Vector(verts[i]) for i in faces[sample][:3])
-    if (b - a).cross(c - a).dot(Vector(outward)) < 0:
-        faces = [tuple(reversed(f)) for f in faces]
-    with Scratch(part) as bm:
-        new = [bm.verts.new(K.B(v)) for v in verts]
-        for f, color in zip(faces, colors):                 # B() is a mirror: the winding turns round
-            face = bm.faces.new([new[i] for i in reversed(f)])
-            face.material_index = part._slot(color)
-            face.smooth = True
-
-
-def on_hull(hull, z0, z1, a0, a1, s=1, raise_=0.0):
-    """at() of a shell on a hull: x runs from z0 to z1, y from angle a0 to a1 (numbers or functions of z); s = -1 mirrors it."""
-    def at(x, y, o):
-        z = lerp(z0, z1, (x + 1) / 2)
-        lo, hi = a0(z) if callable(a0) else a0, a1(z) if callable(a1) else a1
-        return mir(hull(z, lerp(lo, hi, (y + 1) / 2), raise_ + o), s)
-    return at
-
-
-class Limb:
-    """Smooth limb in a frame (o, u, d). Keys: (t, o, u, d, half width, height above, height below, exponent).
-    Angle 0 = outer side (o), 90 = top (u), -90 = bottom."""
-
-    def __init__(self, keys, m=None):
-        self.m = m if m is not None else Matrix.Identity(4)
-        self.turn = self.m.to_3x3()
-        self.skew = self.turn.inverted().transposed()        # normals of a stretched frame
-        self.keys = [(k[0], Vector(k[1:4])) for k in keys]
-        self.size = monotone([(k[0],) + tuple(k[4:]) for k in keys])
-        self.t0, self.t1 = keys[0][0], keys[-1][0]
-
-    def centre(self, t):
-        ks = self.keys
-        i = next((k for k in range(len(ks) - 1) if t <= ks[k + 1][0]), len(ks) - 2)
-
-        def slope(j):
-            a, b = ks[max(0, j - 1)], ks[min(len(ks) - 1, j + 1)]
-            return (b[1] - a[1]) / (b[0] - a[0])
-        (ta, a), (tb, b) = ks[i], ks[i + 1]
-        h = tb - ta
-        s = (t - ta) / h
-        return a * (2 * s ** 3 - 3 * s * s + 1) + slope(i) * (h * (s ** 3 - 2 * s * s + s)) + b * (3 * s * s - 2 * s ** 3) + slope(i + 1) * (h * (s ** 3 - s * s))
-
-    def axes(self, t):
-        e = 0.004 * (self.t1 - self.t0)
-        a, b = max(self.t0, t - e), min(self.t1, t + e)
-        f = (self.centre(b) - self.centre(a)).normalized()
-        side = (Vector(X) - f * f.x).normalized()
-        return side, f.cross(side), f
-
-    def raw(self, t, a):
-        t = min(max(t, self.t0), self.t1)
-        w, hu, hd, n = self.size(t)
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        r = (abs(c) ** n + abs(s) ** n) ** (-1.0 / n)
-        side, top, _ = self.axes(t)
-        return self.centre(t) + side * (w * r * c) + top * ((hu if s >= 0 else hd) * r * s)
-
-    def normal_local(self, t, a):
-        e = 0.004 * (self.t1 - self.t0)
-        dt = self.raw(min(self.t1, t + e), a) - self.raw(max(self.t0, t - e), a)
-        da = self.raw(t, a + 1.0) - self.raw(t, a - 1.0)
-        n = da.cross(dt)
-        return n.normalized() if n.length > 1e-10 else self.axes(t)[2]
-
-    def at(self, t, a, off=0.0):
-        p = self.raw(t, a)
-        return self.m @ p + self.normal(t, a) * off if off else self.m @ p
-
-    def normal(self, t, a):
-        return (self.skew @ self.normal_local(t, a)).normalized()
-
-    def patch(self, t0, t1, a0, a1, raise0=0.0, raise1=0.0, taper=0.0):
-        """at() of a shell on this limb: x along it, y round it. raise0/1 = height of its rear and front end; taper narrows the front."""
-        am, ah = (a0 + a1) / 2, (a1 - a0) / 2
-
-        def at(x, y, o):
-            u = (x + 1) / 2
-            return self.at(lerp(t0, t1, u), am + ah * y * (1 - taper * x), lerp(raise0, raise1, u) + o)
-        return at
-
-    def core(self, part, nt, na, color, t0=None, t1=None, off=0.0, dense=1.0, lv=2):
-        """Closed body. color: name or f(t, angle) per face; dense > 1 crowds the rings towards the tip."""
-        lod = part.tool.lod
-        if lod > lv:
-            return
-        t0, t1 = self.t0 if t0 is None else t0, self.t1 if t1 is None else t1
-        nt, na = max(3, int(round(nt * SHARE_T[lod]))), max(6, int(round(na * SHARE_A[lod])))
-        ts = [t0 + (t1 - t0) * (1 - (1 - i / nt) ** dense) for i in range(nt + 1)]
-        verts = [tuple(self.at(t, 360.0 * k / na, off)) for t in ts for k in range(na)]
-        faces, colors = [], []
-        for i in range(nt):
-            for k in range(na):
-                j = (k + 1) % na
-                faces.append((i * na + k, i * na + j, (i + 1) * na + j, (i + 1) * na + k))
-                a = (360.0 * (k + 0.5) / na + 180) % 360 - 180
-                colors.append(color if isinstance(color, str) else color((ts[i] + ts[i + 1]) / 2, a))
-        faces += [tuple(range(na))[::-1], tuple(range(nt * na, (nt + 1) * na))]
-        add_faces(part, verts, faces, colors + [colors[0], colors[-1]])
-        ground(part, verts, faces)
-
-    def vein(self, part, pts, r=0.02, color="glow_pink", steps=3, sides=5, lv=1, lie=0.25):
-        """Glowing line on the surface through (t, angle); both ends dive below it."""
-        lod = part.tool.lod
-        if lod > lv:
-            return
-        steps = steps if lod == 0 else 1
-        row = [(lerp(p[0], q[0], k / steps), lerp(p[1], q[1], k / steps)) for p, q in zip(pts, pts[1:]) for k in range(steps)] + [pts[-1]]
-        path = [self.at(t, a, r * (lie if lod == 0 else lie + 0.4)) for t, a in row]
-        path[0], path[-1] = self.at(*row[0], -2.5 * r), self.at(*row[-1], -2.5 * r)
-        part.add(K.geo_sweep([tuple(p) for p in path], circle(r, sides if lod == 0 else 3)), None, color, keep=True)
-
-
-def turn(part, centre, axis, rows, n=24, lv=2, thin=(), scale=(1, 1), ring=False, base=False):
-    """Turned body, rows (radius, height along the axis, colour to the next row); radius 0 = pole, open ends get a disc.
-    `thin` = rows that levels 1 and 2 leave out, ring = the last row is joined to the first one,
-    base = shells of the same part sit on it."""
+def spun(part, centre, axis, rows, n=(24, 12, 7), loop=False, scale=(1, 1), phase=0.0):
+    """Turned body. rows = (radius, height along the axis, colour up to the next row[, levels it is drawn on]); radius 0 = pole.
+    loop: the last row is joined to the first one (a ring), otherwise open ends are closed by a disc."""
     lod = part.tool.lod
-    if lod > lv:
+    rows = [r for r in rows if len(r) < 4 or str(lod) in r[3]]
+    n = pick(part, n)
+    if not n:
         return
-    if lod:
-        rows = [r for i, r in enumerate(rows) if i not in thin]
-    if lod == 2 and len(rows) > 6:
-        rows = rows[::2] if ring else rows[:1] + rows[1:-1][::2] + rows[-1:]
-    n = (n, max(8, int(n * 0.50)), max(6, int(n * 0.28)))[lod]
     m = axis_frame(centre, axis) @ Matrix.Diagonal((scale[0], scale[1], 1, 1))
     verts, loops, faces, colors = [], [], [], []
-    for r, h, _ in rows:
-        c = 1 if r < 1e-6 else n
+    for r in rows:
+        c = 1 if r[0] < 1e-6 else n
         loops.append(list(range(len(verts), len(verts) + c)))
-        verts += [tuple(m @ Vector((r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), h))) for k in range(c)]
-    for i in range(len(rows) if ring else len(rows) - 1):
+        verts += [tuple(m @ Vector((r[0] * math.cos(2 * math.pi * (k + phase) / n), r[0] * math.sin(2 * math.pi * (k + phase) / n), r[1]))) for k in range(c)]
+    for i in range(len(rows) if loop else len(rows) - 1):
         a, b = loops[i], loops[(i + 1) % len(rows)]
         for k in range(n):
             f = tuple(dict.fromkeys((a[k % len(a)], a[(k + 1) % len(a)], b[(k + 1) % len(b)], b[k % len(b)])))
             if len(f) > 2:
                 faces.append(f)
-                colors.append(rows[i][2])
-    if not ring:
-        for loop, color in ((loops[0], rows[0][2]), (loops[-1], rows[-1][2])):
-            if len(loop) > 1:
-                faces.append(tuple(loop))
-                colors.append(color)
+                colors.append(rows[i][2] if isinstance(rows[i][2], str) else rows[i][2](k))
+    if not loop:
+        for l, row in ((loops[0], rows[0]), (loops[-1], rows[-1])):
+            if len(l) > 1:
+                faces.append(tuple(l))
+                colors.append(row[2])
     add_faces(part, verts, faces, colors)
-    if base:
-        ground(part, verts, faces)
 
 
-def orb(part, c, r, color="shell_night", n=18, axis=Y, lv=2):
-    steps = (8, 5, 4)[part.tool.lod]
-    turn(part, c, axis, [(r * math.sin(math.pi * i / steps) if 0 < i < steps else 0, -r * math.cos(math.pi * i / steps), color) for i in range(steps + 1)], n, lv)
-
-
-def lens(part, c, axis, r, h, n=20, glass=0.60, lv=2, shell="pearl"):
-    """Round joint of the animal: a pearl ring with a glowing lens on both faces. It looks the same from every angle it turns to."""
-    g = r * glass
-    side = [(0, h + 0.10 * r, "glow_pink"), (g * 0.62, h + 0.055 * r, "glow_pink"), (g, h - 0.10 * r, "shell_night"), (g * 1.12, h - 0.09 * r, shell), (g * 1.24, h + 0.03 * r, shell),
-            (r * 0.93, h * 0.68, shell), (r, h * 0.22, shell)]
-    if part.tool.lod == 1:
-        side = [side[0], side[2], side[4], side[6]]
-    if part.tool.lod == 2:
-        side = [(0, h, "glow_pink"), (r * 0.96, h * 0.5, shell)]
-    rows = [(q, -z, tone) for q, z, tone in side]
-    back = [(q, z) for q, z, _ in reversed(side)]
-    tones = [tone for _, _, tone in side[:-1]]              # colour of a stretch belongs to its inner row
-    rows += [(q, z, tones[len(back) - 2 - i] if i < len(back) - 1 else "glow_pink") for i, (q, z) in enumerate(back)]
-    lod = part.tool.lod
-    n = (n, max(8, int(n * 0.5)), 6)[lod]
-    keep, part.tool.lod = lod, 0                            # the rows are chosen above
-    try:
-        turn(part, c, axis, rows, n)
-    finally:
-        part.tool.lod = keep
-
-
-def line(part, pts, r, color="glow_pink", steps=2, sides=5, lv=1):
-    """Round line along points (smoothed): light in a seam, ribs."""
-    lod = part.tool.lod
-    if lod > lv:
+def globe(part, c, r, color="ink", n=(16, 9, 6), axis=Y, steps=(8, 5, 4), band=None):
+    """Ball; band = colour of its middle zone."""
+    q = pick(part, steps)
+    if not pick(part, n):
         return
-    part.add(K.geo_sweep(smooth([tuple(p) for p in pts], (steps, 1, 1)[lod]), circle(r, (sides, 3, 3)[lod])), None, color, keep=True)
+    rows = []
+    for i in range(q + 1):
+        mid = band and abs((i + 0.5) / q - 0.5) < 0.6 / q
+        rows.append((0 if i in (0, q) else r * math.sin(math.pi * i / q), -r * math.cos(math.pi * i / q), band if mid else color))
+    spun(part, c, axis, rows, n)
 
 
-def tapered(part, points, color, n=16, steps=4, lv=2, squash=1.0, up=Y):
-    """Round limb through points (x, y, z, radius), smooth between them; squash < 1 flattens it along `up`."""
+# Half section of a limb, from the ridge of the shell round to the keel: (across, up, role of the stretch to the next point, levels,
+# 1 = belongs to the shell and moves with its plates). Roles: a shell, b its lower band, d dark core, g light.
+CARAPACE = ((0.00, 1.00, "a", "012", 1), (0.42, 0.93, "a", "0", 1), (0.77, 0.67, "a", "01", 1), (0.97, 0.26, "b", "012", 1), (1.00, 0.02, "d", "012", 1),
+            (0.77, -0.05, "g", "01", 0), (0.73, -0.24, "d", "01", 0), (0.58, -0.64, "d", "012", 0), (0.30, -0.92, "d", "0", 0), (0.00, -1.00, "d", "012", 0))
+EDGE = ((0.0, 1.0, "a", "012", 1), (0.80, 0.42, "a", "012", 1), (1.0, 0.0, "g", "01", 1), (0.74, -0.26, "d", "01", 0), (0.0, -1.0, "d", "012", 0))
+
+
+class Strand:
+    """Smooth limb. keys = (point, half width, height above, height below); up = direction (or f(t)) the ridge of its shell looks to."""
+
+    def __init__(self, keys, up=Y):
+        self.p = [Vector(k[0]) for k in keys]
+        d = [0.0]
+        for a, b in zip(self.p, self.p[1:]):
+            d.append(d[-1] + (b - a).length)
+        self.length = d[-1]
+        self.t = [x / d[-1] for x in d]
+        n = len(self.p)
+        cut = [(self.p[i + 1] - self.p[i]) / (self.t[i + 1] - self.t[i]) for i in range(n - 1)]
+        self.m = [cut[0]]
+        for i in range(1, n - 1):
+            a, b = self.t[i] - self.t[i - 1], self.t[i + 1] - self.t[i]
+            self.m.append((cut[i - 1] * b + cut[i] * a) / (a + b))
+        self.m.append(cut[-1])
+        self.size = monotone([(t,) + tuple(k[1:]) for t, k in zip(self.t, keys)])
+        self.up = up
+
+    def _span(self, t):
+        t = min(max(t, 0.0), 1.0)
+        i = next((k for k in range(len(self.t) - 1) if t <= self.t[k + 1]), len(self.t) - 2)
+        h = self.t[i + 1] - self.t[i]
+        return i, h, (t - self.t[i]) / h
+
+    def at(self, t):
+        i, h, s = self._span(t)
+        return self.p[i] * (2 * s ** 3 - 3 * s * s + 1) + self.m[i] * (h * (s ** 3 - 2 * s * s + s)) + self.p[i + 1] * (3 * s * s - 2 * s ** 3) + self.m[i + 1] * (h * (s ** 3 - s * s))
+
+    def frame(self, t):
+        """(side, up, along) at t."""
+        i, h, s = self._span(t)
+        f = (self.p[i] * (6 * s * s - 6 * s) / h + self.m[i] * (3 * s * s - 4 * s + 1) + self.p[i + 1] * (6 * s - 6 * s * s) / h + self.m[i + 1] * (3 * s * s - 2 * s)).normalized()
+        u = Vector(self.up(t) if callable(self.up) else self.up)
+        u = (u - f * u.dot(f)).normalized()
+        return u.cross(f), u, f
+
+    def on(self, t, u, v, off=0.0):
+        """Point of the section: u across, v up in half sizes; off = metres further out."""
+        w, hu, hd = self.size(t)
+        side, up, _ = self.frame(t)
+        return self.at(t) + side * (u * (w + off)) + up * (v * ((hu if v >= 0 else hd) + off))
+
+    def ring(self, t, section, off=0.0, sweep=0.0):
+        w, hu, hd = self.size(t)
+        side, up, f = self.frame(t)
+        c = self.at(t)
+        sweep *= min(1.0, t / 0.12, (1 - t) / 0.12)
+        out = []
+        for u, v, _, _, shell in section:
+            o = off if shell else 0.0
+            out.append(c + side * (u * (w + o)) + up * (v * ((hu if v >= 0 else hd) + o)) + f * (sweep * (v - 0.25) if shell else 0.0))
+        return out
+
+    def sheath(self, part, stops, tones, half=CARAPACE, caps=None, sweep=0.0):
+        """The limb as one skin. stops = [(t, shell offset)], tones = {role: colour or f(t)}; sweep = metres the ridge of the shell runs
+        ahead of its lower edge: the plates end in a point like scales."""
+        lod = str(part.tool.lod)
+        half = [p for p in half if lod in p[3]]
+        section = half + [(-u, v, half[len(half) - 2 - i][2], lv, sh) for i, (u, v, _, lv, sh) in enumerate(reversed(half[1:-1]))]
+        # colour of a mirrored stretch = colour of the stretch it mirrors
+        first = len(half) - 1
+        roles = [p[2] for p in half[:-1]] + [half[first - 1 - i][2] for i in range(first)]
+        rings = [self.ring(t, section, o, sweep) for t, o in stops]
+
+        def tone(i, k):
+            c = tones[roles[k]]
+            return c if isinstance(c, str) else c((stops[i][0] + stops[min(i + 1, len(stops) - 1)][0]) / 2)
+        dark = tones["d"] if isinstance(tones.get("d"), str) else "void"
+        loft(part, rings, tone, caps or (dark, dark))
+
+
+def plates(part, t0, t1, n, step, inner=(3, 1, 0), lead=(), tail=(), edge=0.006):
+    """Stops of a shell in n overlapping plates between t0 and t1: every plate lifts by `step` towards its end and drops to the next one.
+    lead / tail = stops before and after without plates."""
     lod = part.tool.lod
-    if lod > lv:
-        return
-    path = smooth(points, (steps, 2, 1)[lod])
-    n = max(5, int(round(n * (1.0, 0.6, 0.38)[lod])))
-    verts, faces = [], []
-    for i, p in enumerate(path):
-        a, b = Vector(path[max(0, i - 1)][:3]), Vector(path[min(len(path) - 1, i + 1)][:3])
-        t = (b - a).normalized()
-        side = t.cross(Vector(up)).normalized()
-        top = side.cross(t)
-        verts += [tuple(Vector(p[:3]) + side * (math.cos(2 * math.pi * k / n) * p[3]) + top * (math.sin(2 * math.pi * k / n) * p[3] * squash)) for k in range(n)]
-    m = len(path)
-    for i in range(m - 1):
-        faces += [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for k in range(n)]
-    faces += [tuple(range(n))[::-1], tuple(range((m - 1) * n, m * n))]
-    part.add((verts, faces), None, color, keep=True)
+    out = [(t, 0.0) for t in lead]
+    k = inner[lod]
+    if lod == 2:
+        out += [(lerp(t0, t1, i / max(1, k + 1)), step * 0.5) for i in range(k + 2)]
+        return out + [(t, 0.0) for t in tail]
+    for q in range(n):
+        a, b = lerp(t0, t1, q / n), lerp(t0, t1, (q + 1) / n)
+        a += edge if q or lead else 0.0
+        out += [(lerp(a, b, i / (k + 1)), step * (i / (k + 1)) ** 0.7) for i in range(k + 2)]
+    return out + [(t, 0.0) for t in tail]
 
 
-def leaf(part, rows, color="pearl", back="pearl_shade", edge=None, thick=0.05, cup=-0.2, nu=6, nv=8, lv=2):
-    """Curved shell blade, thickest along its middle, sharp at the rims. rows = (point, half width, normal), smooth in between;
-    width 0 closes it to a tip. cup > 0 lifts the rims along the normal, < 0 lowers them; edge = colour of both rims."""
-    lod = part.tool.lod
-    if lod > lv:
+def even(part, n, t0=0.0, t1=1.0):
+    q = pick(part, n)
+    return [(lerp(t0, t1, i / q), 0.0) for i in range(q + 1)]
+
+
+def cord(part, pts, r, color="ink", n=(8, 5, 3), steps=(3, 1, 1), up=(0.31, 0.9, 0.27)):
+    """Round line through points; r = radius or one per point; colour or f(t)."""
+    if not pick(part, n):
         return
-    flat = [(*p, w, *n) for p, w, n in rows]
-    path = smooth(flat, max(1, int(round(nv * (1, 0.55, 0.3)[lod] / (len(flat) - 1)))))
-    nu = max(2, int(round(nu * (1, 0.6, 0.34)[lod] / 2)) * 2)
-    us = [-1 + 2 * i / nu for i in range(nu + 1)]
-    if edge and nu >= 4:
-        us[1], us[-2] = -0.80, 0.80
-    widest = max(r[3] for r in path)
-    front, rear = [], []
-    for i, r in enumerate(path):
-        c, w = Vector(r[:3]), max(0.0, r[3])
-        t = (Vector(path[min(len(path) - 1, i + 1)][:3]) - Vector(path[max(0, i - 1)][:3])).normalized()
-        across = t.cross(Vector(r[4:7])).normalized()
-        n = across.cross(t).normalized()
-        h = thick / 2 * min(1.0, 1.7 * w / widest)
+    rs = r if isinstance(r, (tuple, list)) else [r] * len(pts)
+    s = Strand([(p, q, q, q) for p, q in zip(pts, rs)], up)
+    q = pick(part, n)
+    stops = []
+    for a, b in zip(s.t, s.t[1:]):
+        stops += [lerp(a, b, i / pick(part, steps)) for i in range(pick(part, steps))]
+    stops.append(1.0)
+    ring = [(math.cos(2 * math.pi * k / q), math.sin(2 * math.pi * k / q)) for k in range(q)]
+    rings = [[s.on(t, u, v) for u, v in ring] for t in stops]
+    tone = color if isinstance(color, str) else lambda i, k: color((stops[i] + stops[i + 1]) / 2)
+    end = (color, color) if isinstance(color, str) else (color(0), color(1))
+    loft(part, rings, tone, end)
+
+
+def petal(part, surf, us, vs, thick, outer, inner, rim="glow_rose", side=1, rim_at=0.42, taper=2.0):
+    """Curved shell blade as one closed body. surf(u, v) -> point, u from -1 to 1 across, v from 0 to 1 along; us, vs = stations per level;
+    outer(u, v), inner(u, v) = colours; side = which way du x dv looks (1 = outer face). Thickest in the middle, thin at the rim."""
+    us, vs = pick(part, us), pick(part, vs)
+    m, n = len(us), len(vs)
+    front, back = [], []
+
+    def normal(u, v):
+        e = 0.012
+        du = Vector(surf(min(1, u + e), v)) - Vector(surf(max(-1, u - e), v))
+        dv = Vector(surf(u, min(1, v + e))) - Vector(surf(u, max(0, v - e)))
+        c = du.cross(dv)
+        return (c.normalized() if c.length > 1e-12 else Vector((0, 0, 1))) * side
+    for v in vs:
         for u in us:
-            p = c + across * (u * w) + n * (cup * w * u * u)
-            d = n * (h * math.sqrt(max(0.0, 1 - u * u)))
-            front.append(tuple(p + d))
-            rear.append(tuple(p - d))
-    m, o = len(us), len(front)
+            p, nn = Vector(surf(u, v)), normal(u * 0.96, min(max(v, 0.02), 0.97))
+            e = max(abs(u) ** taper, abs(2 * v - 1) ** (taper * 3))
+            h = thick / 2 * lerp(1.0, rim_at, e)
+            front.append(p + nn * h)
+            back.append(p - nn * h)
+    o = m * n
     faces, colors = [], []
-    for j in range(len(path) - 1):
+    for j in range(n - 1):
         for i in range(m - 1):
             q = (j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i)
+            um, vm = (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2
             faces += [q, tuple(o + k for k in reversed(q))]
-            colors += [edge if edge and nu >= 4 and i in (0, m - 2) else color, back]
-    for j in (0, len(path) - 1):
-        for i in range(m - 1):
-            faces.append((j * m + i, j * m + i + 1, o + j * m + i + 1, o + j * m + i))
-            colors.append(back)
-    add_faces(part, front + rear, faces, colors)
+            colors += [outer if isinstance(outer, str) else outer(um, vm), inner if isinstance(inner, str) else inner(um, vm)]
+    loop = list(range(m)) + [j * m + m - 1 for j in range(1, n)] + [(n - 1) * m + i for i in reversed(range(m - 1))] + [j * m for j in reversed(range(1, n - 1))]
+    for a, b in zip(loop, loop[1:] + loop[:1]):
+        faces.append((a, o + a, o + b, b))
+        colors.append(rim)
+    add_faces(part, front + back, faces, colors)
 
 
-def horn(part, base, axis, r, h, color="pearl", bend=(0, 0, 0), n=8, lv=1, tip=None, sink=0.05):
-    """Curved thorn: round foot sunk into what it stands on, tip bent by `bend` (metres)."""
-    lod = part.tool.lod
-    if lod > lv:
+def grid(n, lo=-1.0, hi=1.0):
+    return [lerp(lo, hi, i / n) for i in range(n + 1)]
+
+
+FACETS = ("glow_pink", "quartz", "glow_deep", "glow_rose", "glow_pink", "quartz")
+
+
+def shard(part, foot, axis, r, h, seed=0, sides=(6, 6, 4), sink=0.05, lean=0.16, waist=0.74):
+    """Crystal: uneven column that widens upwards, slanted point; the root is sunk into what it stands on."""
+    if not pick(part, sides):
         return
-    n, steps = (n, 5, 4)[lod], (5, 2, 1)[lod]
-    base, axis, bend = Vector(base), Vector(axis).normalized(), Vector(bend)
-    verts, faces, colors = [], [], []
-    for i in range(steps):
-        t = i / steps
-        m = axis_frame(base + axis * (h * t - (sink if i == 0 else 0)) + bend * t * t, axis * h + bend * 2 * t)
-        rr = r * (1 - t) ** 0.75
-        verts += [tuple(m @ Vector((rr * math.cos(2 * math.pi * k / n), rr * math.sin(2 * math.pi * k / n), 0))) for k in range(n)]
-    verts.append(tuple(base + axis * h + bend))
-    for i in range(steps - 1):
-        faces += [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for k in range(n)]
-        colors += [tip if tip and i >= steps - 2 else color] * n
-    faces += [((steps - 1) * n + k, (steps - 1) * n + (k + 1) % n, steps * n) for k in range(n)] + [tuple(range(n))[::-1]]
-    add_faces(part, verts, faces, colors + [tip or color] * n + [color])
-
-
-FACETS = ("glow_pink", "rose_quartz", "glow_pink", "glow_rose", "glow_pink", "rose_quartz")
-
-
-def gem(part, foot, axis, r, h, seed=0, lv=1, sides=6, sink=0.04):
-    """Crystal: uneven hexagonal column with a slanted point, facets in tones of the one accent; its root is sunk into the ground."""
-    lod = part.tool.lod
-    if lod > lv:
-        return
-    m, sides = axis_frame(foot, axis), (sides, 5, 4)[lod]
-    rows = [(0.78, -sink, 0.0), (1.0, h * 0.22, 0.0), (0.86, h * 0.70, 0.06 * h)] if lod < 2 else [(0.9, -sink, 0.0), (0.95, h * 0.66, 0.0)]
+    lod, sides = part.tool.lod, pick(part, sides)
+    m = axis_frame(foot, axis)
+    rows = [(waist, -sink, 0.0), (1.0, h * 0.42, 0.0), (0.90, h * 0.72, 0.07 * h)] if lod < 2 else [(waist, -sink, 0.0), (1.0, h * 0.62, 0.0)]
     verts = []
     for q, z, wild in rows:
         for k in range(sides):
-            a = 2 * math.pi * k / sides + seed * 1.9
-            rr = r * q * (1 + 0.10 * math.sin(2.4 * k + seed))
-            verts.append(tuple(m @ Vector((rr * math.cos(a), rr * math.sin(a), z + wild * math.sin(1.7 * k + 2.1 * seed)))))
-    verts.append(tuple(m @ Vector((r * 0.18 * math.cos(seed), r * 0.18 * math.sin(seed), h))))
-    faces, colors = [tuple(range(sides))[::-1]], ["glow_pink"]
+            a = 2 * math.pi * k / sides + seed * 1.7
+            rr = r * q * (1 + 0.09 * math.sin(2.3 * k + seed))
+            verts.append(m @ Vector((rr * math.cos(a), rr * math.sin(a), z + wild * math.sin(1.9 * k + 1.3 * seed))))
+    verts.append(m @ Vector((r * lean * math.cos(seed), r * lean * math.sin(seed), h)))
+    faces, colors = [tuple(range(sides))[::-1]], ["glow_deep"]
     top = len(rows) - 1
     for k in range(sides):
         j = (k + 1) % sides
         for i in range(top):
             faces.append((i * sides + k, i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k))
             colors.append(FACETS[(k + seed) % 6])
-        faces.append((top * sides + k, top * sides + j, (top + 1) * sides))
-        colors.append("glow_rose" if (k + seed) % 3 else "glow_pink")
+        faces.append((top * sides + k, top * sides + j, len(verts) - 1))
+        colors.append("glow_rose" if (k + seed) % 2 else "glow_pink")
     add_faces(part, verts, faces, colors)
+
+
+def dart(part, a, b, rows, seed=0, sides=6, foot="glow_deep"):
+    """Faceted spike from a to b: rows (share of the way, radius); ends in a point at b."""
+    a, b = Vector(a), Vector(b)
+    m = axis_frame(a, b - a)
+    h = (b - a).length
+    verts = [m @ Vector((r * math.cos(2 * math.pi * k / sides + 0.3), r * math.sin(2 * math.pi * k / sides + 0.3), t * h)) for t, r in rows for k in range(sides)] + [b]
+    faces, colors = [tuple(range(sides))[::-1]], [foot]
+    for i in range(len(rows) - 1):
+        for k in range(sides):
+            j = (k + 1) % sides
+            faces.append((i * sides + k, i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k))
+            colors.append(FACETS[(k + i + seed) % 6])
+    q = (len(rows) - 1) * sides
+    for k in range(sides):
+        faces.append((q + k, q + (k + 1) % sides, len(verts) - 1))
+        colors.append(FACETS[(k + seed + 3) % 6])
+    add_faces(part, verts, faces, colors)
+
+
+def jewel(part, c, axis, r, up, down, seed=0, sides=(8, 6, 4), table=0.0):
+    """Double pyramid with a faceted girdle."""
+    sides = pick(part, sides)
+    if not sides:
+        return
+    m = axis_frame(c, axis)
+    lod = part.tool.lod
+    rows = [(0.62, -down * 0.55), (1.0, -down * 0.10), (1.0, up * 0.12), (0.55, up * 0.62)] if lod == 0 else [(1.0, 0.0)] if lod == 2 else [(1.0, -down * 0.1), (0.95, up * 0.2)]
+    verts = [m @ Vector((0, 0, -down))]
+    for i, (q, z) in enumerate(rows):
+        verts += [m @ Vector((r * q * math.cos(2 * math.pi * (k + 0.5 * (i % 2 if lod == 0 else 0)) / sides), r * q * math.sin(2 * math.pi * (k + 0.5 * (i % 2 if lod == 0 else 0)) / sides), z)) for k in range(sides)]
+    verts.append(m @ Vector((0, 0, up)))
+    faces, colors = [], []
+    top = len(verts) - 1
+    for k in range(sides):
+        j = (k + 1) % sides
+        faces.append((0, 1 + j, 1 + k))
+        colors.append(FACETS[(k + seed) % 6])
+        for i in range(len(rows) - 1):
+            a, b = 1 + i * sides, 1 + (i + 1) * sides
+            # the girdle is turned by half a facet from row to row: triangles
+            if lod == 0 and i % 2 == 0:
+                faces += [(a + k, a + j, b + k), (a + j, b + j, b + k)]
+            elif lod == 0:
+                faces += [(a + k, a + j, b + j), (a + k, b + j, b + k)]
+            else:
+                faces.append((a + k, a + j, b + j, b + k))
+            colors += [FACETS[(k + i + seed) % 6]] * (2 if lod == 0 else 1)
+        a = 1 + (len(rows) - 1) * sides
+        faces.append((a + k, a + j, top))
+        colors.append(FACETS[(k + seed + 3) % 6])
+    add_faces(part, verts, faces, colors)
+
+
+# ------------------------------------------------------------------ joints: they look the same from every angle they turn to
+def socket(part, c, axis, k=1.0, n=(20, 10, 6)):
+    """Cup that holds a floating ball of radius 0.25 k; open along `axis`."""
+    spun(part, c, axis, [(0, -0.385 * k, "opal_dim"), (0.17 * k, -0.35 * k, "opal_dim", "01"), (0.285 * k, -0.235 * k, "opal"), (0.345 * k, -0.06 * k, "opal", "01"), (0.350 * k, 0.045 * k, "opal_rose"),
+                         (0.330 * k, 0.075 * k, "opal_rose", "0"), (0.300 * k, 0.065 * k, "glow_pink"), (0.288 * k, 0.0, "void", "01"), (0.235 * k, -0.165 * k, "void", "01"), (0.13 * k, -0.255 * k, "void", "0"),
+                         (0, -0.288 * k, "void")], n)
+
+
+def fork(part, c, axis, way, k=1.0, lv=2):
+    """Two leaves that hold the ball of a hinge at c between them and run out in a point beyond it. way = direction they grow in."""
+    lod = part.tool.lod
+    if lod > lv:
+        return
+    n, w = Vector(axis).normalized(), Vector(way)
+    w = (w - n * w.dot(n)).normalized()
+    f = monotone([(0.0, -0.34, 0.085, 0.060, 0.0), (0.16, -0.24, 0.150, 0.115, 0.0), (0.42, -0.04, 0.205, 0.180, 0.0), (0.62, 0.12, 0.200, 0.165, 0.012), (0.84, 0.32, 0.165, 0.085, 0.060), (1.0, 0.47, 0.130, 0.008, 0.125)])
+    for s in (-1, 1):
+        u_ = w.cross(n) * s
+
+        def at(u, v, s=s):
+            along, off, half, lift = f(v)
+            up = UP - w * UP.dot(w) - n * UP.dot(n)
+            up = up.normalized() if up.length > 0.2 else Vector((0, 0, 0))
+            return c + (w * along + n * (s * (off - 0.035 * u * u * (half / 0.18))) + u_ * (u * half) + up * lift) * k
+        petal(part, at, ([-1, -0.62, -0.2, 0.2, 0.62, 1], [-1, -0.25, 0.25, 1], [-1, 1]), (grid(9, 0), [0, 0.2, 0.42, 0.66, 0.85, 1], [0, 0.45, 1]), 0.050 * k,
+              lambda u, v: "opal_dim" if v < 0.2 else "opal" if v < 0.75 else "opal_rose", "plum", "glow_rose" if lod < 2 else "opal", -1)
+
+
+def hub(part, c, axis, k=1.0, n=(18, 10, 6)):
+    """The ball of a hinge: light in the middle zone, it turns between the leaves of `fork`."""
+    r = 0.165 * k
+    steps = pick(part, (10, 6, 3))
+    rows = []
+    for i in range(steps + 1):
+        a = math.pi * i / steps
+        q = abs((i + 0.5) / steps - 0.5)
+        rows.append((0 if i in (0, steps) else r * math.sin(a), -r * math.cos(a), "glow_pink" if q < 0.12 or part.tool.lod == 2 else "plum" if q < 0.32 else "glow_rose"))
+    spun(part, c, axis, rows, n)
+
+
+# ------------------------------------------------------------------ the one motif: a whorl of petals that closes to a bud
+class Whorl:
+    """`count` petals round an axis. rows = (share of the length, radius, height above `centre`, half width in degrees); the hinge of petal k
+    is a level roller at hinge = (radius, height). + turns a petal outwards about axis x direction."""
+
+    def __init__(self, centre, axis, e1, e2, count, phase, hinge, rows, keel=0.0, bend=0.10):
+        self.c, self.a, self.e1, self.e2 = Vector(centre), Vector(axis), Vector(e1), Vector(e2)
+        self.count, self.phase, self.h, self.f, self.keel, self.bend = count, phase, hinge, monotone(rows), keel, bend
+
+    def way(self, deg):
+        a = math.radians(deg)
+        return self.e1 * math.cos(a) + self.e2 * math.sin(a)
+
+    def angle(self, k):
+        return self.phase + 360.0 * k / self.count
+
+    def pivot(self, k):
+        return self.c + self.way(self.angle(k)) * self.h[0] + self.a * self.h[1]
+
+    def hinge(self, k):
+        return self.a.cross(self.way(self.angle(k))).normalized()
+
+    def surf(self, k):
+        def at(u, v):
+            v += self.bend * (1 - u * u) * 4 * v * (1 - v)    # the rows arch: bands of colour follow the shape of the petal
+            r, h, w = self.f(v)
+            if self.keel:
+                r += self.keel * (math.exp(-(u / 0.13) ** 2) - 0.35 * math.exp(-((abs(u) - 0.52) / 0.2) ** 2)) * min(1.0, 5 * v) * min(1.0, 3 * (1 - v))
+            return self.c + self.way(self.angle(k) + u * w) * r + self.a * h
+        return at
+
+    def draw(self, part, k, us, vs, thick, outer, inner, rim="glow_rose", roller=(0.06, 0.12), n=(10, 6, 0), tones=("ink", "glow_pink")):
+        side = 1 if self.e1.cross(self.e2).dot(self.a) < 0 else -1
+        petal(part, self.surf(k), us, vs, thick, outer, inner, rim, -side)
+        r, w = roller
+        if pick(part, n):
+            spun(part, self.pivot(k), self.hinge(k), [(r * 0.55, -w, tones[1]), (r, -w * 0.80, tones[0]), (r, w * 0.80, tones[1]), (r * 0.55, w, tones[1])], n)

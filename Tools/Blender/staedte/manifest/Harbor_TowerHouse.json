@@ -6,7 +6,7 @@
   "bury": 7.0,
   "site": true,
   "interior": [[0, 2.6, 0, 5.8, 4.8, 5.8]],
-  "tris": [13214, 3102, 964],
+  "tris": [13692, 3348, 1192],
   "extra_tris": {"reveal": 998, "lines": 642},
   "colliders": 8,
   "reveal": {"part": "Harbor_TowerHouse_Reveal", "kind": "rise", "amount": 1.5, "axis": [0, 1, 0], "pivot": [0.0, 11.6, 0.0]}

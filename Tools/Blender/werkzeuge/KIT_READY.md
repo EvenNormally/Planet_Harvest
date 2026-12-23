@@ -11,7 +11,9 @@ KIT=Tools/Blender/werkzeuge/build_tool.py
 
 # Entwurf: Bilder, kein Export
 $BL --background --factory-startup --python $KIT -- t06_resonanzgabel --no-export --render <ordner> [--shots] [--lods]
-# Bau mit Vertragsprüfung in einen Ordner (nicht ins Projekt)
+# Netz- und Durchdringungsprüfung ohne Export (Befunde: ../common/README.md)
+$BL --background --factory-startup --python $KIT -- t06_resonanzgabel --no-export --audit <ordner> [--audit-shots]
+# Bau mit Vertrags- und Netzprüfung in einen Ordner (nicht ins Projekt)
 $BL --background --factory-startup --python $KIT -- t06_resonanzgabel --out Tools/Blender/werkzeuge/out/AlienTool_ResonanceFork
 # Installieren: kopiert nur, baut nichts, braucht kein Blender
 python3 $KIT -- t06_resonanzgabel --out Tools/Blender/werkzeuge/out/AlienTool_ResonanceFork --install
@@ -20,11 +22,12 @@ python3 $KIT -- t06_resonanzgabel --out Tools/Blender/werkzeuge/out/AlienTool_Re
 | Option | Wirkung |
 | --- | --- |
 | `--out DIR` | `DIR/<Name>.fbx`, `DIR/blend/<Name>.blend`, `DIR/manifest/<Name>.json` |
-| `--install` | kopiert den geprüften Stand aus `--out`: FBX nach `Assets/_Game/Art/Models/<CATEGORY>/`, Manifest und `.blend` ins Kit. Lehnt ab, wenn der Vertrag verletzt war oder das FBX nicht mehr das geprüfte ist (Prüfsumme) |
+| `--install` | kopiert den geprüften Stand aus `--out`: FBX nach `Assets/_Game/Art/Models/<CATEGORY>/`, Manifest und `.blend` ins Kit. Lehnt ab, wenn der Vertrag verletzt war, die Prüfung offene Befunde hatte oder das FBX nicht mehr das geprüfte ist (Prüfsumme) |
+| `--audit DIR` | Prüfbericht `<Name>_audit.txt` und `.json`; `--audit-shots` rendert die größten Befunde. Jeder Export wird geprüft (Vorgabe `OUT/audit`), offene Befunde verhindern ihn (Rückgabewert 1) |
 | `--render DIR` | Bilder aus `VIEWS`; `--only tag,tag`, `--frame N` (Bild des Takes), `--level 0..2` |
 | `--shots` | zusätzlich `SHOTS` des Moduls (Posen, Details) |
 | `--lods` | die drei Stufen nebeneinander, `<Name>_lods.png` |
-| `--force` | Export trotz Verstoß, nicht installierbar |
+| `--force` | Export trotz Verstoß oder offener Befunde, nicht installierbar |
 
 `PH_RENDER_SAMPLES` (Vorgabe 24) steuert Cycles. Ohne `--out` und ohne `--no-export` geht der Export wie früher direkt ins
 Projekt. `out/` steht in `.gitignore`.
@@ -39,10 +42,12 @@ Wie bisher: `NAME`, `CATEGORY`, `GAME_MODEL`, `VIEWS`, `PROFILE`, `HAND`, `RIG`,
 ```python
 OLD_SIZE = (0.18, 0.198, 0.649)     # x, y, z der heutigen Fassung ("size" im bisherigen Manifest), Pflicht, +-10 %
 SLOTS_MAX = 4                       # schaltet die Vertragsprüfung ein
-BUDGET = (25000, 8000, 2000)        # Dreiecke LOD0, LOD1, LOD2
+BUDGET = (35000, 8000, 2000)        # Dreiecke LOD0, LOD1, LOD2; ohne Angabe gilt (25000, 8000, 2000)
 PIVOTS = {"Zinke_L": (-0.058, 0, 0.262)}   # optional: Drehpunkte, die bleiben müssen (Toleranz 1 mm)
 PARTS = ("Extra",)                  # optional: Pflichtteile, die nicht in RIG stehen
 GRIP = (0.012, 0.045)               # optional: Abstand Ursprung -> Griffoberfläche links/rechts; None = kein Griff dort
+AUDIT_ALLOW = (("float", "Gehaeuse", "*", (0, .05, .1), .03, "schwebende Rückenschale, Absicht"),)   # optional, werkzeug_audit.py
+AUDIT_GROUPS = (("Zinke_L", "Zinke_R"),)   # optional: Teile, die gemeinsam bewegt geprüft werden
 SHOTS = (("einsatz", dict(yaw=90, pitch=2, frame=50, level=0, hide=("Wellenimpuls",))),)   # optional
 
 def shape(t):                       # läuft dreimal, t.lod = 0, 1, 2
@@ -57,6 +62,10 @@ def build():
     animate(t)                      # erst danach, einmal; Teile heißen wie immer
     return t
 ```
+
+Die Alien-Werkzeuge sind freie Entwürfe (ENTSCHEIDUNGEN #443): Teilenamen, Drehpunkte und Rig bestimmt das Modul, `gen_tool_rigs.py`
+überträgt sie ins Spiel. `PIVOTS` braucht nur, wer einen alten Drehpunkt behalten will. Fest bleiben Griff, Maße, Plätze und Akzentfarbe.
+Eingaben des Rigs: drive (Halten, Unterwegssein), shot (Schnitt), charge (Abklingzeit), mark (Zielen, Laden, Gestein in Reichweite).
 
 Alle Koordinaten sind Unity-Raum im Modell (x rechts, y oben, z Arbeitsrichtung), auch bei Teilen mit Drehpunkt.
 
@@ -105,6 +114,8 @@ Winkel 0 = rechts, 90 = oben, 180 = links. Liefert Geometrie für `part.add(geo,
 
 ## Typische Fehler
 
+- Prüfung meldet auf L1/L2 `edges with more than two faces` oder `open`, auf L0 aber nicht: Das kommt vom Dezimieren
+  („LOD2 was decimated to …“). `shape()` selbst ausdünnen, bis die Stufe ohne Dezimieren ins Budget passt.
 - `scale ... at rest`: Effektteil in Bild 0 auf 0 skaliert. Ruhelage bleibt 1 (Teil klein modellieren, z. B. 1/60, und über
   `RIG` mit `idle: 0`, `work: 60` steuern), siehe `Wellenimpuls` in t06.
 - `turned at frame 0`: Der Take muss in der modellierten Lage beginnen. `key_angle(θ)` entspricht in Unity `AngleAxis(-θ)`: im

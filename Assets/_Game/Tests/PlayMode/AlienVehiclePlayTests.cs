@@ -105,6 +105,11 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.Less(hold.Amount, carried, "the intake took cargo from the hold");
             Assert.AreEqual(VehicleKind.DriftCollector, miner.Riding, "unloading does not get the rider off");
+            // The body shows it: the tail valve swings open (Unload signal, read from the shrinking hold).
+            yield return new WaitForSeconds(.5f);
+            var valve = PlanetHarvest.Art.ModelLibrary.Find(body, "Ventil0");
+            Assert.NotNull(valve, "tail valve");
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, valve.localRotation), 15, "the valve opens while the hold empties");
         }
 
         [UnityTest]

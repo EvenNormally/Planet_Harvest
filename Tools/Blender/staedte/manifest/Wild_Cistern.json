@@ -6,7 +6,7 @@
   "bury": 2.0,
   "site": true,
   "interior": [],
-  "tris": [11973, 3296, 1362],
+  "tris": [11718, 3830, 1390],
   "extra_tris": {"reveal": 1156, "lines": 612},
   "colliders": 6,
   "reveal": {"part": "Wild_Cistern_Reveal", "kind": "rise", "amount": 1.35, "axis": [0, 1, 0], "pivot": [0.0, 1.45, 0.0]}

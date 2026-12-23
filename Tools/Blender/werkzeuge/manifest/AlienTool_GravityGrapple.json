@@ -1,43 +1,70 @@
 {
  "name": "AlienTool_GravityGrapple",
- "description": "Gravitationsgreifer (Alien) v4: offene Klaue aus vier Krallen mit je drei schwebenden Perlmuttsegmenten und Kristallgelenken, vier schwebende Sicheln mit Ringkristallen, Schwerefeld als Wirbel mit Kern. Pivot = Griffmitte, +Z = Feldachse.",
+ "description": "Gravitationsgreifer (Alien) v5: gefangene Masse in drei ineinander drehenden Ringen, offener Kaefig aus vier Boegen, Kelch aus fuenf Blaettern mit Krallen, Gegengewicht auf dem Scheitel. Pivot = Griffmitte, +Z = Feldachse.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_GravityGrapple.fbx",
  "blend": "../blend/AlienTool_GravityGrapple.blend",
  "parts": [
   "Gehaeuse",
-  "Ringkristalle",
-  "Feld",
-  "Welle",
-  "Strebenkristall_1",
-  "Strebenkristall_2",
-  "Strebenkristall_3",
-  "Kern"
+  "Ader_1",
+  "Ader_2",
+  "Ader_3",
+  "Kardan_A",
+  "Perlen_A",
+  "Kardan_B",
+  "Perlen_B",
+  "Kardan_C",
+  "Perlen_C",
+  "Masse",
+  "Blatt_1",
+  "Kralle_1",
+  "Blatt_2",
+  "Kralle_2",
+  "Blatt_3",
+  "Kralle_3",
+  "Blatt_4",
+  "Kralle_4",
+  "Blatt_5",
+  "Kralle_5",
+  "Gegengewicht",
+  "Fangwirbel"
  ],
  "clips": [
   {
-   "name": "Idle",
+   "name": "Ruhe",
    "first": 0,
-   "last": 192,
+   "last": 1,
+   "loop": false
+  },
+  {
+   "name": "Idle",
+   "first": 1,
+   "last": 289,
    "loop": true
   },
   {
+   "name": "Vorbereiten",
+   "first": 289,
+   "last": 309,
+   "loop": false
+  },
+  {
    "name": "Einsatz",
-   "first": 192,
-   "last": 228,
+   "first": 309,
+   "last": 343,
    "loop": false
   }
  ],
  "fps": 24,
  "size": [
-  0.364,
-  0.367,
-  0.549
+  0.312,
+  0.392,
+  0.56
  ],
- "triangles": 24422,
+ "triangles": 34816,
  "triangles_lod": [
-  24422,
-  7810,
-  1914
+  34816,
+  7856,
+  1730
  ],
  "slots": [
   "PH_finish",
@@ -49,43 +76,118 @@
    0,
    0
   ],
-  "Ringkristalle": [
-   0.0,
-   0.078,
-   0.451
+  "Ader_1": [
+   0,
+   0.118,
+   0.0425
   ],
-  "Feld": [
+  "Ader_2": [
    0.0,
-   0.078,
-   0.451
+   0.118,
+   0.155
   ],
-  "Welle": [
-   0.0,
-   0.078,
-   0.469
+  "Ader_3": [
+   0,
+   0.118,
+   0.2535
   ],
-  "Strebenkristall_1": [
+  "Kardan_A": [
    0.0,
-   0.078,
-   0.37
+   0.118,
+   0.155
   ],
-  "Strebenkristall_2": [
+  "Perlen_A": [
    0.0,
-   0.078,
-   0.3
+   0.118,
+   0.155
   ],
-  "Strebenkristall_3": [
+  "Kardan_B": [
    0.0,
-   0.078,
-   0.2
+   0.118,
+   0.155
   ],
-  "Kern": [
+  "Perlen_B": [
    0.0,
-   0.078,
-   0.1
+   0.118,
+   0.155
+  ],
+  "Kardan_C": [
+   0.0,
+   0.118,
+   0.155
+  ],
+  "Perlen_C": [
+   0.0,
+   0.118,
+   0.155
+  ],
+  "Masse": [
+   0.0,
+   0.118,
+   0.155
+  ],
+  "Blatt_1": [
+   0.0,
+   0.1915,
+   0.2635
+  ],
+  "Kralle_1": [
+   0.0,
+   0.273,
+   0.403
+  ],
+  "Blatt_2": [
+   -0.0699,
+   0.14071,
+   0.2635
+  ],
+  "Kralle_2": [
+   -0.14741,
+   0.1659,
+   0.403
+  ],
+  "Blatt_3": [
+   -0.0432,
+   0.05854,
+   0.2635
+  ],
+  "Kralle_3": [
+   -0.09111,
+   -0.0074,
+   0.403
+  ],
+  "Blatt_4": [
+   0.0432,
+   0.05854,
+   0.2635
+  ],
+  "Kralle_4": [
+   0.09111,
+   -0.0074,
+   0.403
+  ],
+  "Blatt_5": [
+   0.0699,
+   0.14071,
+   0.2635
+  ],
+  "Kralle_5": [
+   0.14741,
+   0.1659,
+   0.403
+  ],
+  "Gegengewicht": [
+   0.0,
+   0.118,
+   0.155
+  ],
+  "Fangwirbel": [
+   0.0,
+   0.118,
+   0.318
   ]
  },
- "sha256": "e7964fac251d9550995266bcb08e1272fa9b6c6d459a843b0d2dff6cb24332f2",
+ "sha256": "3332a2d9b2aa9f15141f75daf70228d2fd842003e7b22d9bf4a8f84ef2e54d69",
  "game_model": "AlienGravityGrapple",
  "view_tags": [
   "1_vorne-schraeg",
@@ -103,50 +205,481 @@
   26.0
  ],
  "profile": {
-  "shot_rise": 0.3,
-  "shot_fall": 1.1
+  "spin_up": 0.14,
+  "spin_down": 0.9,
+  "hold": 0.25,
+  "shot_rise": 0.14,
+  "shot_fall": 0.95,
+  "mark_rise": 0.8,
+  "mark_fall": 0.14
  },
  "hand": {
   "scale": 0.8
  },
  "rig": [
   {
-   "part": "Feld",
+   "part": "Kardan_A",
+   "kind": "spin",
+   "by": "mark",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 30,
+   "work": 460
+  },
+  {
+   "part": "Kardan_A",
    "kind": "spin",
    "by": "shot",
    "axis": [
-    0,
-    0,
-    1
+    1.0,
+    0.0,
+    0.0
    ],
-   "idle": 45.0,
-   "work": 300.0
+   "idle": 0,
+   "work": 640
   },
   {
-   "part": "Feld",
-   "kind": "scale",
+   "part": "Kardan_B",
+   "kind": "spin",
+   "by": "mark",
+   "axis": [
+    0.0,
+    0.61566,
+    0.78801
+   ],
+   "idle": -30,
+   "work": -680
+  },
+  {
+   "part": "Kardan_B",
+   "kind": "spin",
    "by": "shot",
+   "axis": [
+    0.0,
+    0.61566,
+    0.78801
+   ],
+   "idle": 0,
+   "work": -900
+  },
+  {
+   "part": "Kardan_C",
+   "kind": "spin",
+   "by": "mark",
+   "axis": [
+    0.78801,
+    -0.48515,
+    0.37904
+   ],
+   "idle": 60,
+   "work": 980
+  },
+  {
+   "part": "Kardan_C",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0.78801,
+    -0.48515,
+    0.37904
+   ],
+   "idle": 0,
+   "work": 1300
+  },
+  {
+   "part": "Perlen_A",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.9,
+   "work": 4.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.0
+  },
+  {
+   "part": "Perlen_B",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.9,
+   "work": 4.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.33333
+  },
+  {
+   "part": "Perlen_C",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.9,
+   "work": 4.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.66667
+  },
+  {
+   "part": "Masse",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.62,
+   "work": 1.0
+  },
+  {
+   "part": "Masse",
+   "kind": "scale",
+   "by": "mark",
    "axis": [
     1,
     1,
     1
    ],
    "idle": 1.0,
-   "work": 0.3
+   "work": 1.18
   },
   {
-   "part": "Feld",
+   "part": "Masse",
    "kind": "glow",
+   "by": "charge",
+   "idle": 0.5,
+   "work": 3.0,
+   "pulse_idle": 0.0,
+   "pulse_work": 0.5,
+   "hz_idle": 0.5,
+   "hz_work": 0.5
+  },
+  {
+   "part": "Blatt_1",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 13.0,
+   "pulse_idle": 1.3,
+   "pulse_work": 0.4,
+   "hz_idle": 0.25,
+   "hz_work": 5.0,
+   "phase": 0.0
+  },
+  {
+   "part": "Blatt_1",
+   "kind": "swing",
    "by": "shot",
-   "idle": 1.8,
-   "work": 3.6,
-   "pulse_idle": 0.4,
-   "pulse_work": 0.2,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -19.0
+  },
+  {
+   "part": "Kralle_1",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 15.0,
+   "pulse_idle": 2.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": -0.12
+  },
+  {
+   "part": "Kralle_1",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -16.0
+  },
+  {
+   "part": "Blatt_2",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    -0.30902,
+    -0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 13.0,
+   "pulse_idle": 1.3,
+   "pulse_work": 0.4,
+   "hz_idle": 0.25,
+   "hz_work": 5.0,
+   "phase": 0.2
+  },
+  {
+   "part": "Blatt_2",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.30902,
+    -0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -19.0
+  },
+  {
+   "part": "Kralle_2",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    -0.30902,
+    -0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 15.0,
+   "pulse_idle": 2.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.08
+  },
+  {
+   "part": "Kralle_2",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.30902,
+    -0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -16.0
+  },
+  {
+   "part": "Blatt_3",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0.80902,
+    -0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 13.0,
+   "pulse_idle": 1.3,
+   "pulse_work": 0.4,
+   "hz_idle": 0.25,
+   "hz_work": 5.0,
+   "phase": 0.4
+  },
+  {
+   "part": "Blatt_3",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.80902,
+    -0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -19.0
+  },
+  {
+   "part": "Kralle_3",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0.80902,
+    -0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 15.0,
+   "pulse_idle": 2.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.28
+  },
+  {
+   "part": "Kralle_3",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.80902,
+    -0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -16.0
+  },
+  {
+   "part": "Blatt_4",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0.80902,
+    0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 13.0,
+   "pulse_idle": 1.3,
+   "pulse_work": 0.4,
+   "hz_idle": 0.25,
+   "hz_work": 5.0,
+   "phase": 0.6
+  },
+  {
+   "part": "Blatt_4",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.80902,
+    0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -19.0
+  },
+  {
+   "part": "Kralle_4",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    0.80902,
+    0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 15.0,
+   "pulse_idle": 2.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.48
+  },
+  {
+   "part": "Kralle_4",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.80902,
+    0.58779,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -16.0
+  },
+  {
+   "part": "Blatt_5",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    -0.30902,
+    0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 13.0,
+   "pulse_idle": 1.3,
+   "pulse_work": 0.4,
+   "hz_idle": 0.25,
+   "hz_work": 5.0,
+   "phase": 0.8
+  },
+  {
+   "part": "Blatt_5",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.30902,
+    0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -19.0
+  },
+  {
+   "part": "Kralle_5",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    -0.30902,
+    0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 15.0,
+   "pulse_idle": 2.2,
+   "pulse_work": 0.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.25,
+   "phase": 0.68
+  },
+  {
+   "part": "Kralle_5",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.30902,
+    0.95106,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": -16.0
+  },
+  {
+   "part": "Gegengewicht",
+   "kind": "swing",
+   "by": "mark",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 104.0,
+   "pulse_idle": 1.5,
+   "pulse_work": 0.0,
    "hz_idle": 0.25,
    "hz_work": 0.25
   },
   {
-   "part": "Welle",
+   "part": "Gegengewicht",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 104.0
+  },
+  {
+   "part": "Fangwirbel",
    "kind": "slide",
    "by": "shot",
    "axis": [
@@ -155,10 +688,22 @@
     1
    ],
    "idle": 0.0,
-   "work": -0.22
+   "work": 0.132
   },
   {
-   "part": "Welle",
+   "part": "Fangwirbel",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 60,
+   "work": 900
+  },
+  {
+   "part": "Fangwirbel",
    "kind": "scale",
    "by": "shot",
    "axis": [
@@ -166,76 +711,54 @@
     1,
     1
    ],
-   "idle": 1.0,
-   "work": 0.28
+   "idle": 0.0,
+   "work": 1.0
   },
   {
-   "part": "Welle",
+   "part": "Fangwirbel",
    "kind": "glow",
    "by": "shot",
-   "idle": 1.8,
-   "work": 4.0,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.25,
-   "hz_work": 0.25
+   "idle": 2.0,
+   "work": 4.0
   },
   {
+   "part": "Ader_1",
    "kind": "glow",
-   "by": "shot",
-   "idle": 1.4,
-   "work": 2.6,
-   "pulse_idle": 0.35,
-   "pulse_work": 1.3,
+   "by": "mark",
+   "idle": 1.6,
+   "work": 3.0,
+   "pulse_idle": 0.7,
+   "pulse_work": 1.4,
    "hz_idle": 0.25,
-   "hz_work": 1.4,
-   "part": "Strebenkristall_1",
-   "phase": 0.0
+   "hz_work": 3.0,
+   "phase": -0.0
   },
   {
+   "part": "Ader_2",
    "kind": "glow",
-   "by": "shot",
-   "idle": 1.4,
-   "work": 2.6,
-   "pulse_idle": 0.35,
-   "pulse_work": 1.3,
+   "by": "mark",
+   "idle": 1.6,
+   "work": 3.0,
+   "pulse_idle": 0.7,
+   "pulse_work": 1.4,
    "hz_idle": 0.25,
-   "hz_work": 1.4,
-   "part": "Strebenkristall_2",
-   "phase": -0.12
+   "hz_work": 3.0,
+   "phase": -0.2
   },
   {
+   "part": "Ader_3",
    "kind": "glow",
-   "by": "shot",
-   "idle": 1.4,
-   "work": 2.6,
-   "pulse_idle": 0.35,
-   "pulse_work": 1.3,
+   "by": "mark",
+   "idle": 1.6,
+   "work": 3.0,
+   "pulse_idle": 0.7,
+   "pulse_work": 1.4,
    "hz_idle": 0.25,
-   "hz_work": 1.4,
-   "part": "Strebenkristall_3",
-   "phase": -0.24
-  },
-  {
-   "kind": "glow",
-   "by": "shot",
-   "idle": 1.4,
-   "work": 2.6,
-   "pulse_idle": 0.35,
-   "pulse_work": 1.3,
-   "hz_idle": 0.25,
-   "hz_work": 1.4,
-   "part": "Kern",
-   "phase": -0.36
-  },
-  {
-   "part": "Ringkristalle",
-   "kind": "glow",
-   "by": "charge",
-   "idle": 0.7,
-   "work": 2.4
+   "hz_work": 3.0,
+   "phase": -0.4
   }
  ],
  "module": "t08_gravitationsgreifer",
- "contract": "ok"
+ "contract": "ok",
+ "audit": "ok"
 }

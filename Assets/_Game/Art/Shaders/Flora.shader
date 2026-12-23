@@ -10,6 +10,7 @@ Shader "Planet Harvest/Flora"
         _Glow ("Glow of the luminous parts", Range(0, 6)) = 1.6
         _Fade ("Fade out start/end (m), thinning (share)", Vector) = (142, 158, 0, 0)
         _Flex ("Push, wind, own shape", Vector) = (0, 1, 1, 0)
+        _Lod ("Level grows start/end, shrinks start/end (m), 0 = whole", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -23,6 +24,7 @@ Shader "Planet Harvest/Flora"
             half4 _Tint;
             float4 _Fade;
             float4 _Flex;
+            float4 _Lod;
             half _Glow;
         CBUFFER_END
         #include "Assets/_Game/Art/Shaders/Flora.hlsl"

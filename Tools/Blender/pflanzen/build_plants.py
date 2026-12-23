@@ -4,7 +4,7 @@
         --python Tools/Blender/pflanzen/build_plants.py -- <species...|all> [--render] [--compare] [--no-export]
         [--forest] [--backfaces] [--quick]
 
-Species live in baeume.py and unterwuchs.py (dict SPECIES). --render writes out/<species>.png (six variants, LOD row, 1.8 m
+Species live in baeume.py and unterwuchs.py (dict SPECIES). --render writes out/<species>.png (one row per LOD, six variants each, 1.8 m
 figure), --compare adds the reference pictures, --forest renders all species with a .blend in out/ mixed on a hill
 (works without species names), --backfaces paints visible back faces magenta, --quick uses fewer samples.
 """
@@ -39,11 +39,11 @@ def catalogue():
 
 
 def build(species, spec):
-    """All 14 meshes of a species."""
+    """All 18 meshes of a species."""
     K.clear()
     objs, plants = [], []
     for lod in range(3):
-        for v in range(1, (2 if lod == 2 else K.VARIANTS) + 1):
+        for v in range(1, K.VARIANTS + 1):
             p = K.Plant(species, v, lod, spec["heights"][v - 1], spec.get("size") == "small")
             spec["build"](p)
             objs.append(p.finish())

@@ -1,24 +1,34 @@
 {
  "name": "AlienTool_PlasmaLash",
- "description": "Plasma-Peitsche v4: Perlmuttschuppen ueber dunklem Kern, vier Blaetter um den Emitter, Energiefaden aus zwoelf Gliedern; Pivot = Griff, +Z. Faden_01..12 = Gelenkkette (Schwenk um X), Emitter_Kern und Leuchtadern leuchten.",
+ "description": "Plasma-Peitsche v5 'Die Farnspirale': vierzehn Wirbel, eingerollt zwischen zwei Haspeln, rollen sich zwischen zwei Fuehrungshoernern aus und zeigen den Plasmafaden; Vorrat ueber der Hand; Pivot = Griff, +Z.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_PlasmaLash.fbx",
  "blend": "../blend/AlienTool_PlasmaLash.blend",
  "parts": [
   "Gehaeuse",
-  "Leuchtadern",
-  "Emitter_Kern",
-  "Faden_01",
-  "Faden_02",
-  "Faden_03",
-  "Faden_04",
-  "Faden_05",
-  "Faden_06",
-  "Faden_07",
-  "Faden_08",
-  "Faden_09",
-  "Faden_10",
-  "Faden_11",
-  "Faden_12"
+  "Adern",
+  "Fuellung",
+  "Pressring",
+  "Haspel_L",
+  "Schiene_L",
+  "Haspel_R",
+  "Schiene_R",
+  "Wirbel_01",
+  "Wirbel_02",
+  "Wirbel_03",
+  "Wirbel_04",
+  "Wirbel_05",
+  "Wirbel_06",
+  "Wirbel_07",
+  "Wirbel_08",
+  "Wirbel_09",
+  "Wirbel_10",
+  "Wirbel_11",
+  "Wirbel_12",
+  "Wirbel_13",
+  "Wirbel_14",
+  "Bannring_1",
+  "Bannring_2",
+  "Bannring_3"
  ],
  "clips": [
   {
@@ -28,23 +38,29 @@
    "loop": true
   },
   {
-   "name": "Einsatz",
+   "name": "Vorbereiten",
    "first": 48,
-   "last": 62,
+   "last": 60,
+   "loop": false
+  },
+  {
+   "name": "Einsatz",
+   "first": 60,
+   "last": 102,
    "loop": false
   }
  ],
  "fps": 24,
  "size": [
-  0.077,
-  0.222,
-  0.384
+  0.067,
+  0.255,
+  0.371
  ],
- "triangles": 21658,
+ "triangles": 31878,
  "triangles_lod": [
-  21658,
-  6512,
-  1856
+  31878,
+  7066,
+  1834
  ],
  "slots": [
   "PH_finish",
@@ -56,78 +72,128 @@
    0,
    0
   ],
-  "Leuchtadern": [
-   0.0,
-   0.05,
-   0.08
+  "Adern": [
+   0,
+   0,
+   0
   ],
-  "Emitter_Kern": [
-   0.0,
-   0.0638,
-   0.23225
+  "Fuellung": [
+   0,
+   0.0925,
+   0.069
   ],
-  "Faden_01": [
-   0.0,
-   0.06325,
-   0.23265
+  "Pressring": [
+   0,
+   0.0925,
+   0.011
   ],
-  "Faden_02": [
-   0.0,
-   0.06078,
-   0.25876
+  "Haspel_L": [
+   -0.0178,
+   0.11233,
+   0.14845
   ],
-  "Faden_03": [
-   0.0,
-   0.05369,
-   0.28397
+  "Schiene_L": [
+   -0.0195,
+   0.056,
+   0.096
   ],
-  "Faden_04": [
-   0.0,
-   0.03918,
-   0.30555
+  "Haspel_R": [
+   0.0178,
+   0.11233,
+   0.14845
   ],
-  "Faden_05": [
-   0.0,
-   0.01591,
-   0.31685
+  "Schiene_R": [
+   0.0195,
+   0.056,
+   0.096
   ],
-  "Faden_06": [
+  "Wirbel_01": [
    0.0,
-   -0.00891,
-   0.30984
+   0.066,
+   0.118
   ],
-  "Faden_07": [
+  "Wirbel_02": [
    0.0,
-   -0.02698,
-   0.29108
+   0.06799,
+   0.14643
   ],
-  "Faden_08": [
+  "Wirbel_03": [
    0.0,
-   -0.03819,
-   0.2674
+   0.08209,
+   0.1699
   ],
-  "Faden_09": [
+  "Wirbel_04": [
    0.0,
-   -0.04577,
-   0.24228
+   0.10477,
+   0.18317
   ],
-  "Faden_10": [
+  "Wirbel_05": [
    0.0,
-   -0.05261,
-   0.21694
+   0.12992,
+   0.18317
   ],
-  "Faden_11": [
+  "Wirbel_06": [
    0.0,
-   -0.06218,
-   0.19254
+   0.1503,
+   0.17043
   ],
-  "Faden_12": [
+  "Wirbel_07": [
    0.0,
-   -0.07721,
-   0.17113
+   0.15975,
+   0.14955
+  ],
+  "Wirbel_08": [
+   0.0,
+   0.15559,
+   0.12814
+  ],
+  "Wirbel_09": [
+   0.0,
+   0.14021,
+   0.11429
+  ],
+  "Wirbel_10": [
+   0.0,
+   0.12067,
+   0.11315
+  ],
+  "Wirbel_11": [
+   0.0,
+   0.10592,
+   0.12426
+  ],
+  "Wirbel_12": [
+   0.0,
+   0.10261,
+   0.14129
+  ],
+  "Wirbel_13": [
+   0.0,
+   0.11137,
+   0.15496
+  ],
+  "Wirbel_14": [
+   0.0,
+   0.12616,
+   0.1581
+  ],
+  "Bannring_1": [
+   0,
+   0.066,
+   0.1175
+  ],
+  "Bannring_2": [
+   0,
+   0.066,
+   0.118
+  ],
+  "Bannring_3": [
+   0,
+   0.066,
+   0.1185
   ]
  },
- "sha256": "7aad8c8021502c83a443c3560cb840dabf33f0b5cc7536dde762e20c3a90f720",
+ "sha256": "2cfa61eed7008f89c1ec24148f47d8d7b15b0500923db49f4942f2c9a206bdfc",
  "game_model": "AlienPlasmaLash",
  "view_tags": [
   "1_vorne-schraeg",
@@ -137,405 +203,1149 @@
  "view_yaw": [
   128.0,
   90.0,
-  40.0
+  35.0
  ],
  "view_pitch": [
   22.0,
   5.0,
-  40.0
+  35.0
  ],
  "profile": {
-  "shot_rise": 0.08,
-  "shot_fall": 0.35
+  "shot_rise": 0.13,
+  "shot_fall": 0.55,
+  "spin_up": 0.08,
+  "hold": 0.3,
+  "spin_down": 0.5,
+  "mark_rise": 0.45,
+  "mark_fall": 0.13
  },
  "hand": {
   "scale": 1.15
  },
  "rig": [
   {
-   "part": "Emitter_Kern",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 4.2,
-   "pulse_idle": 0.45,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5
-  },
-  {
-   "part": "Leuchtadern",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 1.8,
-   "work": 3.2,
-   "pulse_idle": 0.35,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.25
-  },
-  {
-   "part": "Faden_01",
+   "part": "Wirbel_01",
    "kind": "swing",
    "by": "shot",
+   "idle": 0.0,
+   "work": 0.0,
    "axis": [
     1,
     0,
     0
    ],
-   "idle": -0.0,
-   "work": -5.4,
-   "pulse_idle": 1.6,
-   "pulse_work": 3.0,
+   "pulse_idle": 0.45,
+   "pulse_work": 1.0,
    "hz_idle": 0.5,
-   "hz_work": 2.5,
+   "hz_work": 8.0,
    "phase": 0.0
   },
   {
-   "part": "Faden_01",
+   "part": "Wirbel_01",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 4.0,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_01",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.48,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_02",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00967,
+   "axis": [
+    0.0,
+    0.06976,
+    0.99756
+   ]
+  },
+  {
+   "part": "Wirbel_02",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00213,
+   "axis": [
+    0.0,
+    0.06976,
+    0.99756
+   ]
+  },
+  {
+   "part": "Wirbel_02",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.24112,
+   "work": 0.095,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.09,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.91
+  },
+  {
+   "part": "Wirbel_02",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 26.905,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_02",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 3.24,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_03",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00872,
+   "axis": [
+    0.0,
+    0.51504,
+    0.85717
+   ]
+  },
+  {
+   "part": "Wirbel_03",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00192,
+   "axis": [
+    0.0,
+    0.51504,
+    0.85717
+   ]
+  },
+  {
+   "part": "Wirbel_03",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.40717,
+   "work": 1.125,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.18,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.82
+  },
+  {
+   "part": "Wirbel_03",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 27.541,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_03",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 3.44,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_04",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00782,
+   "axis": [
+    0.0,
+    0.8631,
+    0.50503
+   ]
+  },
+  {
+   "part": "Wirbel_04",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00172,
+   "axis": [
+    0.0,
+    0.8631,
+    0.50503
+   ]
+  },
+  {
+   "part": "Wirbel_04",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.44645,
+   "work": 3.267,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.28,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.73
+  },
+  {
+   "part": "Wirbel_04",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 27.066,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_04",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 3.64,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_05",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00697,
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "part": "Wirbel_05",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00153,
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "part": "Wirbel_05",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.34673,
+   "work": 6.452,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.37,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.64
+  },
+  {
+   "part": "Wirbel_05",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 25.548,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_05",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 3.84,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_06",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00616,
+   "axis": [
+    0.0,
+    0.84805,
+    -0.52992
+   ]
+  },
+  {
+   "part": "Wirbel_06",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00135,
+   "axis": [
+    0.0,
+    0.84805,
+    -0.52992
+   ]
+  },
+  {
+   "part": "Wirbel_06",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.13906,
+   "work": 10.561,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.46,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.55
+  },
+  {
+   "part": "Wirbel_06",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 23.105,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_06",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 4.04,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_07",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.0054,
+   "axis": [
+    0.0,
+    0.41204,
+    -0.91116
+   ]
+  },
+  {
+   "part": "Wirbel_07",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00119,
+   "axis": [
+    0.0,
+    0.41204,
+    -0.91116
+   ]
+  },
+  {
+   "part": "Wirbel_07",
+   "kind": "swing",
+   "by": "shot",
+   "idle": -0.11191,
+   "work": 15.43,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.55,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.46
+  },
+  {
+   "part": "Wirbel_07",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 19.904,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_07",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 4.24,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_08",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00468,
+   "axis": [
+    0.0,
+    -0.19081,
+    -0.98163
+   ]
+  },
+  {
+   "part": "Wirbel_08",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00103,
+   "axis": [
+    0.0,
+    -0.19081,
+    -0.98163
+   ]
+  },
+  {
+   "part": "Wirbel_08",
+   "kind": "swing",
+   "by": "shot",
+   "idle": -0.32804,
+   "work": 20.842,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.65,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.37
+  },
+  {
+   "part": "Wirbel_08",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 16.158,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_08",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 4.44,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_09",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00401,
+   "axis": [
+    0.0,
+    -0.74314,
+    -0.66913
+   ]
+  },
+  {
+   "part": "Wirbel_09",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00088,
+   "axis": [
+    0.0,
+    -0.74314,
+    -0.66913
+   ]
+  },
+  {
+   "part": "Wirbel_09",
+   "kind": "swing",
+   "by": "shot",
+   "idle": -0.44203,
+   "work": 26.537,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.74,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.28
+  },
+  {
+   "part": "Wirbel_09",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 12.13,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_09",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 4.64,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_10",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00339,
+   "axis": [
+    0.0,
+    -0.99831,
+    -0.05814
+   ]
+  },
+  {
+   "part": "Wirbel_10",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00075,
+   "axis": [
+    0.0,
+    -0.99831,
+    -0.05814
+   ]
+  },
+  {
+   "part": "Wirbel_10",
+   "kind": "swing",
+   "by": "shot",
+   "idle": -0.4184,
+   "work": 32.201,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.83,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.19
+  },
+  {
+   "part": "Wirbel_10",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 8.132,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_10",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 4.84,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_11",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00281,
+   "axis": [
+    0.0,
+    -0.79864,
+    0.60182
+   ]
+  },
+  {
+   "part": "Wirbel_11",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.00062,
+   "axis": [
+    0.0,
+    -0.79864,
+    0.60182
+   ]
+  },
+  {
+   "part": "Wirbel_11",
+   "kind": "swing",
+   "by": "shot",
+   "idle": -0.2645,
+   "work": 37.476,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 1.92,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.1
+  },
+  {
+   "part": "Wirbel_11",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 4.524,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_11",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 5.04,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_12",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00228,
+   "axis": [
+    0.0,
+    -0.19081,
+    0.98163
+   ]
+  },
+  {
+   "part": "Wirbel_12",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.0005,
+   "axis": [
+    0.0,
+    -0.19081,
+    0.98163
+   ]
+  },
+  {
+   "part": "Wirbel_12",
+   "kind": "swing",
+   "by": "shot",
+   "idle": -0.02826,
+   "work": 41.952,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 3.63,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.01
+  },
+  {
+   "part": "Wirbel_12",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 1.714,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_12",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 5.24,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_13",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.0018,
+   "axis": [
+    0.0,
+    0.53975,
+    0.84182
+   ]
+  },
+  {
+   "part": "Wirbel_13",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.0004,
+   "axis": [
+    0.0,
+    0.53975,
+    0.84182
+   ]
+  },
+  {
+   "part": "Wirbel_13",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.21679,
+   "work": 45.174,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 6.42,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.92
+  },
+  {
+   "part": "Wirbel_13",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 0.159,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_13",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 5.44,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Wirbel_14",
+   "kind": "slide",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 0.00136,
+   "axis": [
+    0.0,
+    0.97815,
+    0.20791
+   ]
+  },
+  {
+   "part": "Wirbel_14",
+   "kind": "slide",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 0.0003,
+   "axis": [
+    0.0,
+    0.97815,
+    0.20791
+   ]
+  },
+  {
+   "part": "Wirbel_14",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.39434,
+   "work": 47.0,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "pulse_idle": 0.45,
+   "pulse_work": 9.2,
+   "hz_idle": 0.5,
+   "hz_work": 8.0,
+   "phase": 0.83
+  },
+  {
+   "part": "Wirbel_14",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 5.64,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Haspel_L",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 480,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Haspel_R",
+   "kind": "swing",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 480,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Haspel_L",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 40,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Haspel_R",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 40,
+   "axis": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "part": "Schiene_L",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 6.5,
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "pulse_idle": 0.35,
+   "pulse_work": 0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Schiene_R",
+   "kind": "swing",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 6.5,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "pulse_idle": 0.35,
+   "pulse_work": 0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Schiene_L",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 2.5,
+   "axis": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "part": "Schiene_R",
+   "kind": "swing",
+   "by": "mark",
+   "idle": 0.0,
+   "work": 2.5,
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "part": "Fuellung",
+   "kind": "scale",
+   "by": "drive",
+   "idle": 1.0,
+   "work": 0.14,
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part": "Fuellung",
+   "kind": "glow",
+   "by": "mark",
+   "idle": 2.6,
+   "work": 4.8,
+   "pulse_idle": 0.5,
+   "pulse_work": 0,
+   "hz_idle": 0.5,
+   "hz_work": 0.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Pressring",
+   "kind": "slide",
+   "by": "drive",
+   "idle": 0.0,
+   "work": 0.05332,
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part": "Bannring_1",
+   "kind": "slide",
+   "by": "charge",
+   "idle": 0.0,
+   "work": 0.85,
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part": "Bannring_1",
    "kind": "scale",
    "by": "shot",
+   "idle": 0.0,
+   "work": 24.0,
    "axis": [
     1,
     1,
     1
-   ],
-   "idle": 1.0,
-   "work": 1.3
+   ]
   },
   {
-   "part": "Faden_01",
+   "part": "Bannring_1",
    "kind": "glow",
    "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
+   "idle": 1.0,
+   "work": 4.0
+  },
+  {
+   "part": "Bannring_2",
+   "kind": "slide",
+   "by": "charge",
+   "idle": 0.0,
+   "work": 1.2,
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part": "Bannring_2",
+   "kind": "scale",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 24.0,
+   "axis": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "part": "Bannring_2",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 1.0,
+   "work": 4.0
+  },
+  {
+   "part": "Bannring_3",
+   "kind": "slide",
+   "by": "charge",
+   "idle": 0.0,
+   "work": 1.65,
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part": "Bannring_3",
+   "kind": "scale",
+   "by": "shot",
+   "idle": 0.0,
+   "work": 24.0,
+   "axis": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "part": "Bannring_3",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 1.0,
+   "work": 4.0
+  },
+  {
+   "part": "Adern",
+   "kind": "glow",
+   "by": "shot",
+   "idle": 1.7,
+   "work": 4.0,
+   "pulse_idle": 0.6,
+   "pulse_work": 0,
    "hz_idle": 0.5,
    "hz_work": 0.5,
    "phase": 0.0
-  },
-  {
-   "part": "Faden_02",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 0.755,
-   "work": -10.31,
-   "pulse_idle": 1.9,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.935
-  },
-  {
-   "part": "Faden_02",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.935
-  },
-  {
-   "part": "Faden_03",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 1.604,
-   "work": -18.2,
-   "pulse_idle": 2.2,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.87
-  },
-  {
-   "part": "Faden_03",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.87
-  },
-  {
-   "part": "Faden_04",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 2.352,
-   "work": -30.18,
-   "pulse_idle": 2.5,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.805
-  },
-  {
-   "part": "Faden_04",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.805
-  },
-  {
-   "part": "Faden_05",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 2.794,
-   "work": -41.69,
-   "pulse_idle": 2.8,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.74
-  },
-  {
-   "part": "Faden_05",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.74
-  },
-  {
-   "part": "Faden_06",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 2.762,
-   "work": -30.29,
-   "pulse_idle": 3.1,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.675
-  },
-  {
-   "part": "Faden_06",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.675
-  },
-  {
-   "part": "Faden_07",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 2.167,
-   "work": -18.57,
-   "pulse_idle": 3.4,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.61
-  },
-  {
-   "part": "Faden_07",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.61
-  },
-  {
-   "part": "Faden_08",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": 1.032,
-   "work": -8.56,
-   "pulse_idle": 3.7,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.545
-  },
-  {
-   "part": "Faden_08",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.545
-  },
-  {
-   "part": "Faden_09",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": -0.501,
-   "work": -1.69,
-   "pulse_idle": 4.0,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.48
-  },
-  {
-   "part": "Faden_09",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.48
-  },
-  {
-   "part": "Faden_10",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": -2.189,
-   "work": 6.32,
-   "pulse_idle": 4.3,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.415
-  },
-  {
-   "part": "Faden_10",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.415
-  },
-  {
-   "part": "Faden_11",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": -3.721,
-   "work": 13.67,
-   "pulse_idle": 4.6,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.35
-  },
-  {
-   "part": "Faden_11",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.35
-  },
-  {
-   "part": "Faden_12",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    1,
-    0,
-    0
-   ],
-   "idle": -4.782,
-   "work": 59.62,
-   "pulse_idle": 4.9,
-   "pulse_work": 3.0,
-   "hz_idle": 0.5,
-   "hz_work": 2.5,
-   "phase": 0.285
-  },
-  {
-   "part": "Faden_12",
-   "kind": "glow",
-   "by": "shot",
-   "idle": 2.4,
-   "work": 3.8,
-   "pulse_idle": 0.3,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
-   "hz_work": 0.5,
-   "phase": 0.285
   }
  ],
  "module": "t07_plasma_peitsche",
- "contract": "ok"
+ "contract": "ok",
+ "audit": "ok"
 }

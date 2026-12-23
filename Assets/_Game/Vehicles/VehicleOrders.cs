@@ -133,7 +133,7 @@ namespace PlanetHarvest.Vehicles
         public static bool BuiltInBay(VehicleKind kind) => (uint)kind < (uint)VehicleBay.Count && !VehicleBay.Spec(kind).Heavy;
 
         /// <summary>
-        /// Build time of a workshop order: <see cref="AssemblyPhases.SmallDuration"/> in the bay (hover bike 4.2 s),
+        /// Build time of a workshop order: <see cref="AssemblyPhases.SmallDuration"/> in the bay (hover bike 8.2 s),
         /// <see cref="AssemblyPhases.Duration"/> for the drone assembly (giant drill 24 s … leviathan 90 s).
         /// </summary>
         public static float AssemblyDuration(VehicleKind kind)

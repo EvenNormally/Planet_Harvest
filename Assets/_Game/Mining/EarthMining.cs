@@ -51,6 +51,7 @@ namespace PlanetHarvest.Mining
         private UI.EarthHud hud;
         private MiningDebris debris;
         private AlienToolFx alienFx;
+        private GroundBreakRenderer groundBreak;
         private Audio.ExpeditionAudio feedback;
         private EarthLandscape landscape;
         /// <summary>When each tool may strike again: a long cooldown (swarm, singularity) does not block the other tools.</summary>
@@ -64,6 +65,9 @@ namespace PlanetHarvest.Mining
         private readonly List<Vector3Int> continuousCells = new List<Vector3Int>(64);
         private int lastToolFrame = -10;
         private bool sweepHasStart;
+        /// <summary>Fork and lash stay loosened this long after rock left their reach (display only).</summary>
+        private const float ReachHold = .25f;
+        private float inReachUntil;
         private Vector3Int sweepStart, planContact;
         private Vector3 planAxis;
         /// <summary>
@@ -267,6 +271,9 @@ namespace PlanetHarvest.Mining
         public ExpeditionCrew Crew { get; private set; }
         public VoxelPlanet Planet => planet;
         internal Camera View => view;
+        internal Audio.ExpeditionAudio Sound => feedback;
+        /// <summary>Lumps of the mined ground (effect only; tests, diagnostics).</summary>
+        public GroundBreakRenderer GroundBreaks => groundBreak;
         private readonly List<Vector3Int> cut = new List<Vector3Int>(64);
 
         /// <summary>Seconds between two uses of a tool at stage 0 (kept for old callers; stages: <see cref="HandToolCatalog"/>).</summary>
@@ -297,6 +304,18 @@ namespace PlanetHarvest.Mining
                 if (job != null && job.Running) return job;
             }
             return swarms[owner * 2];
+        }
+
+        /// <summary>Host and solo: the running swarm or the thrown charge of a crew member's <paramref name="tool"/> is
+        /// still out (display of the tool in the hand, no rule).</summary>
+        internal bool ToolOut(int owner, HarvestInventory pack, MiningTool tool)
+        {
+            if (tool == MiningTool.NaniteSwarm)
+            {
+                var swarm = Swarm(owner);
+                return swarm != null && swarm.Running;
+            }
+            return tool == MiningTool.SingularityLauncher && SingularityCharge.LiveOf(pack) != null;
         }
 
         /// <summary>
@@ -346,6 +365,9 @@ namespace PlanetHarvest.Mining
             float heat, int owner)
         {
             Vector3 axis = planet.transform.InverseTransformDirection(forward);
+            // Effect only: how the cells of this stroke come apart (a stroke takes 1 to 27 of them, the developer drill hundreds).
+            int strokeCells = pack == Inventory && Core.DeveloperMode.CutBoost > 1 ? 800 : StrokeCells;
+            using var look = planet.Breaking(new BreakSource(GroundBreak.StyleOf(tool), HandOf(owner, forward, cell), axis, 0, strokeCells));
             if (pack == Inventory && Core.DeveloperMode.CutBoost > 1)
             {
                 // Developer mode "big drill": the old bowl, enlarged, through every layer (local player only).
@@ -360,6 +382,37 @@ namespace PlanetHarvest.Mining
             var result = DrillStroke.CutPattern(planet, pack, cell, axis, pattern, length, gate, cut, through);
             if (result.Contact == Access.TooHard) NoticeTo(owner, "tool.tooHard", result.HardestRefused.ToString());
             return cut.Count > 0;
+        }
+
+        /// <summary>Cells a stroke and a step of a continuous tool count as for their lumps: a few small ones per cell.</summary>
+        private const int StrokeCells = 12, ContinuousStepCells = 24;
+
+        /// <summary>
+        /// Where the nozzle of a crew member's tool is (planet-local cell units): in front of the own camera, else at the
+        /// figure. Effects only, no rule depends on it.
+        /// </summary>
+        private Vector3 HandOf(int owner, Vector3 forward, Vector3Int contact)
+        {
+            var figure = owner != RiderId && Crew ? Crew.AvatarOf(owner) : null;
+            Vector3 hand;
+            if (owner == RiderId && view) hand = view.transform.position + forward.normalized * .7f - view.transform.up * .3f;
+            else if (figure) hand = figure.position + forward.normalized * .7f;
+            else hand = planet.transform.TransformPoint(AlienToolRules.Centre(contact)) - forward.normalized * 3;
+            return planet.transform.InverseTransformPoint(hand) / planet.CellSize;
+        }
+
+        /// <summary>Look of one shape of an alien tool: the user's hand, the start or the middle of the cut, by style.</summary>
+        private static BreakSource BreakOf(MiningTool tool, in ExcavationShape shape, Vector3 axis, Vector3 hand)
+        {
+            Vector3 way = shape.To - shape.From;
+            float length = way.magnitude;
+            Vector3 along = length > 1e-3f ? way / length : axis.normalized;
+            switch (tool)
+            {
+                case MiningTool.PlasmaLash: return new BreakSource(BreakStyle.Slabs, (shape.From + shape.To) * .5f, along, shape.Radius);
+                case MiningTool.PhaseSplitter: return new BreakSource(BreakStyle.Dissolve, shape.From, along, length);
+                default: return new BreakSource(GroundBreak.StyleOf(tool), hand, along, length);
+            }
         }
 
         private bool StartExcavation(HarvestInventory pack, MiningTool tool, int level, DrillProfile profile, Vector3Int cell,
@@ -399,12 +452,13 @@ namespace PlanetHarvest.Mining
                     c => protect(c) || data.MaterialAt(c) != tuned);
             }
             var scale = AlienToolRules.MaterialScale(tool);
+            Vector3 hand = HandOf(owner, forward, cell);
             bool started = false;
             for (int i = 0; i < shapes; i++)
             {
                 // Every shape of the use (arc segment, plug) runs through the same gate; cells shared by two shapes are
                 // removed by the first one and are air for the second, so each is booked once.
-                var job = new ExcavationJob(cutShapes[i], pack, gate, null, scale);
+                var job = new ExcavationJob(cutShapes[i], pack, gate, null, scale) { Break = BreakOf(tool, cutShapes[i], axis, hand) };
                 // Plan 3.1: a shape that cannot cut a single cell is not queued at all.
                 if (job.FullyRefused) continue;
                 job.Ended += ended => AlienCutEnded(ended, tool, owner);
@@ -463,6 +517,7 @@ namespace PlanetHarvest.Mining
             System.Array.Clear(swarms, 0, swarms.Length);
             DynamiteCharge.ClearAll();
             SingularityCharge.ClearAll();
+            if (groundBreak) groundBreak.Clear();
         }
 
         private bool StartSwarm(HarvestInventory pack, MiningTool tool, int level, Vector3Int cell, int owner)
@@ -507,6 +562,10 @@ namespace PlanetHarvest.Mining
             var only = option && values.Has(ToolFeature.SortFlap) && hasContact ? planet.Data.MaterialAt(contact) : MaterialId.None;
             float floor = option && values.Has(ToolFeature.SideGuide) ? planet.transform.InverseTransformPoint(feetWorld).magnitude : 0;
             continuousCells.Clear();
+            Vector3 nozzle = planet.transform.InverseTransformPoint(eyeWorld + forwardWorld.normalized * .7f +
+                (feetWorld - eyeWorld).normalized * .3f) / planet.CellSize;
+            using var look = planet.Breaking(new BreakSource(GroundBreak.StyleOf(tool), nozzle,
+                planet.transform.InverseTransformDirection(forwardWorld).normalized, 0, ContinuousStepCells));
             return state.Step(planet, planet.Data, pack, ToolGate(pack, values.Clearance), planet.transform.InverseTransformPoint(eyeWorld),
                 planet.transform.InverseTransformDirection(forwardWorld), contact, hasContact, values.Rate, values.RadiusNear,
                 values.Cone, dt, only, floor, continuousCells);
@@ -543,12 +602,24 @@ namespace PlanetHarvest.Mining
             else if (Crew) Crew.NoticeTo(owner, key, argument);
         }
 
+        /// <summary>Seconds after a collapse in which mined cells round it still belong to its crater (effect only).</summary>
+        private const float CraterSeconds = 2;
+
         /// <summary>Local look and sound of a singularity collapsing at <paramref name="world"/> (every client, also replicas).</summary>
         internal void ShowImplosion(Vector3 world, float radius)
         {
             float distance = view ? Vector3.Distance(view.transform.position, world) : float.MaxValue;
             if (alienFx) alienFx.Implosion(world, RadialGravity.Up(world, planet.transform.position), radius, view);
             if (feedback) feedback.Implosion(distance, radius * 8);
+            // The crater follows: here as an excavation started right after this, on a guest as cells from the host.
+            Vector3 core = planet.transform.InverseTransformPoint(world) / planet.CellSize;
+            Vector3 half = Vector3.one * (radius / planet.CellSize + 1);
+            planet.Breaks.Expect(new BreakNote
+            {
+                style = (int)BreakStyle.Vortex, cells = Mathf.CeilToInt(4.19f * radius * radius * radius), focus = core,
+                axis = RadialGravity.Up(core, Vector3.zero), radius = radius,
+                min = Vector3Int.FloorToInt(core - half), max = Vector3Int.CeilToInt(core + half)
+            }, Time.time + CraterSeconds);
         }
 
         /// <summary>Seconds left before the singularity launcher can throw again (HUD).</summary>
@@ -774,6 +845,9 @@ namespace PlanetHarvest.Mining
             alienFx = new GameObject("Alienfunken").AddComponent<AlienToolFx>();
             alienFx.transform.SetParent(transform, false);
             alienFx.Prepare();
+            groundBreak = new GameObject("Bodenbrocken").AddComponent<GroundBreakRenderer>();
+            groundBreak.transform.SetParent(transform, false);
+            groundBreak.Initialize(this);
             Finale = gameObject.AddComponent<UI.FinaleCutscene>();
             Finale.Initialize(this);
             Crew = gameObject.AddComponent<ExpeditionCrew>();
@@ -2868,6 +2942,14 @@ namespace PlanetHarvest.Mining
                 foreach (var swarm in swarms)
                     if (swarm != null && swarm.Running)
                         alienFx.SwarmCloud(planet.transform.TransformPoint(AlienToolRules.Centre(swarm.Head)));
+            if (Equipment)
+            {
+                // Display only: the hive airs itself and the launcher's cage hangs limp as long as something is out.
+                var inHand = Equipment.Tools.Active;
+                Equipment.ToolOut = Crew != null && Crew.IsGuest
+                    ? Crew.OwnToolOut && (inHand == MiningTool.NaniteSwarm || inHand == MiningTool.SingularityLauncher)
+                    : ToolOut(RiderId, Inventory, inHand);
+            }
             StepLogistics();
             var keys = Keyboard.current;
             var pad = Gamepad.current;
@@ -3232,7 +3314,7 @@ namespace PlanetHarvest.Mining
             {
                 DropToolInput();
                 Notify(UI.Localization.Format("msg.confetti", landscape.ConfettiPops));
-                Equipment.Strike();
+                ShowUse();
                 return;
             }
             // The forest in the way: a held tool cuts the plant under the crosshair before the ground behind it (EarthMiningFlora).
@@ -3245,7 +3327,19 @@ namespace PlanetHarvest.Mining
                 ReadTarget(cell, activeTool, activeLevel);
             }
             else ClearTarget();
-            if (holdsTool && onPlanet) RunTool(fired, input, activeTool, activeLevel, aimsPlanet, cell, hit.point, hit.normal);
+            if (holdsTool && onPlanet)
+            {
+                RunTool(fired, input, activeTool, activeLevel, aimsPlanet, cell, hit.point, hit.normal);
+                // Held ready (display only). The frame that fires or drops the input no longer says so.
+                // Fork and lash loosen as soon as rock is in reach; the short hold keeps them calm at the edge of the reach.
+                bool loosens = activeTool == MiningTool.ResonanceFork || activeTool == MiningTool.PlasmaLash;
+                if (loosens && aimsPlanet) inReachUntil = Time.time + ReachHold;
+                if (Equipment.StruckThisFrame) inReachUntil = 0;
+                else if (input == ToolInput.Plan ? trigger.Armed
+                         : input == ToolInput.Charge ? trigger.Holding && charge.Heat > 0
+                         : loosens && Time.time < inReachUntil)
+                    Equipment.Prepare();
+            }
             else ContinuousState = continuous.State;
             if (!hitSomething) { ResetUnload(); return; }
             if (hit.collider.TryGetComponent(out ElevatorIntake _))
@@ -3706,7 +3800,14 @@ namespace PlanetHarvest.Mining
                         Crew.Request("singularity", 0);
                     }
                     else if (!UseSingularity(Inventory, Equipment.Tools, cooldowns, now, 0, view.transform.position, forward)) return;
-                    Equipment.Strike();
+                    float readyIn = cooldowns.ReadyIn(tool, now);
+                    if (Crew.IsGuest && values.Has(ToolFeature.Detonator))
+                    {
+                        // Only the host knows whether this click threw or detonated: while the shown recharge runs, it detonated.
+                        var gauge = Equipment.ActiveRig;
+                        readyIn = gauge != null && gauge.ReadyIn > 0 ? gauge.ReadyIn : values.RepeatSeconds;
+                    }
+                    Equipment.Strike(readyIn);
                     feedback.AlienCue(MiningTool.SingularityLauncher);
                     return;
                 case ToolInput.Charge:
@@ -3726,6 +3827,7 @@ namespace PlanetHarvest.Mining
                             Notify(UI.Localization.Text("tool.overheat"));
                             return;
                         }
+                        if (aimsPlanet && groundBreak) groundBreak.Warm(point, charge.Heat, tool == MiningTool.PlasmaDrill);
                         // Multi grab (grapple stage 3): every spot aimed at while charging becomes a plug, up to three.
                         if (tool == MiningTool.GravityGrapple && values.Has(ToolFeature.MultiGrab) && aimsPlanet && Target != MaterialId.None)
                             MarkGrab(level, cell);
@@ -3808,6 +3910,9 @@ namespace PlanetHarvest.Mining
             }
         }
 
+        /// <summary>The hand shows a use of the active tool, its charge display the real recharge (0 for uses that cost none).</summary>
+        private void ShowUse() => Equipment.Strike(cooldowns.ReadyIn(Equipment.Tools.Active, Time.time));
+
         /// <summary>One use of a non-continuous tool at the aimed cell: recharge, host/solo cut or guest intent, feedback.</summary>
         private void Strike(MiningTool tool, int level, bool aimsPlanet, Vector3Int cell, Vector3 point, Vector3 normal, Vector3 forward,
             ToolShot shot)
@@ -3821,8 +3926,13 @@ namespace PlanetHarvest.Mining
             if (Crew.IsGuest)
                 Crew.RequestTool(cell, HandToolCatalog.Input(tool) == ToolInput.Plan ? shot.Length : shot.Heat, shot.HasStart, shot.Start,
                     planet.transform.InverseTransformDirection(forward), shot.Points, shot.PointCount);
-            else if (!UseTool(Inventory, Equipment.Tools, Profile, cell, forward, RiderId, shot)) return;
-            Equipment.Strike();
+            else if (!UseTool(Inventory, Equipment.Tools, Profile, cell, forward, RiderId, shot))
+            {
+                // Nothing was cut, but the recharge runs: the tool's charge display must not claim it is ready.
+                Equipment.Spend(cooldowns.ReadyIn(tool, Time.time));
+                return;
+            }
+            ShowUse();
             feedback.Contact(material);
             debris.Burst(point, normal, (point - planet.transform.position).normalized, material);
             if (MiningTools.Spec(tool).Alien)
@@ -3863,7 +3973,7 @@ namespace PlanetHarvest.Mining
             if (continuousCells.Count > 0 && Time.time >= nextContinuousFx && aimsPlanet)
             {
                 nextContinuousFx = Time.time + .2f;
-                Equipment.Strike();
+                ShowUse();
                 var material = Target != MaterialId.None ? Target : MaterialId.Stone;
                 feedback.Contact(material);
                 debris.Burst(point, normal, (point - planet.transform.position).normalized, material);

@@ -1,456 +1,494 @@
-"""g18 Frachtdock (Building_CargoDock): 4 x 4 cells (8 x 8 m), 6 m tall, three levels (plan LOGISTIKNETZ §11.4, #305).
+"""g18 Frachtdock (Building_CargoDock): 4 x 4 cells (8 x 8 m), 6 m tall; the free pad lies on the LEFT (x -12..-4, z -4..4). Vehicles with a hold
+(HoverHauler and others) park there; the dock unloads them into its buffer or loads them.
 
-Unity space, metres, +z = front (console, door, status lamp, level marks), origin = footprint centre at the foot. The catalogue
-keeps a free 4 x 4 cell pad on the LEFT (-x) of the footprint (BuildingCatalog "dock", Reserved): the vehicle parks there. The
-model stays inside its own 8 x 8 m in every pose: the loading gantry on the -x strip of the footprint faces the pad, its
-bridge travels at most to the footprint edge.
+Unity space, metres, +z = front (console, gauge, status lamp), -x = pad side, outlets A (+x, front), B (+x, rear), C (rear wall).
 
-Points the game looks up (Buildings/BuildingModels.AddLogisticsPorts): "Port_In" (1.44, 6.4, 0) over the inlet lens on the roof
-buffer drum, "Port_Out" = outlet A (4.3, 1, 2) and "Port_Out_B" (4.3, 1, -2) on the right side, "Port_Out_C" (0, 1, -4.3) at
-the back (B and C exactly where the game puts its own points; it reads only Port_Out from the model so far), "Bedienpult" in
-front of the console, status lamp on a post at the front right corner, level marks Stufe1..3 on the front wall.
+Silhouette   ribbed hall with bevelled eaves on the right, on the left an open apron under a portal; a telescopic boom rests under the
+             portal and reaches out over the parked vehicle, a signal mast stands at the corner a pilot sees first.
+Materials    bare steel plates between dark ribs, portal light steel with orange, beam equipment graphite with cyan.
+Function     two guide rollers in the apron carry a turning spiral of light: the light seems to run along them towards the pad. When cargo
+             moves, the boom reaches out over the vehicle, its emitter head swings across the hold, the gate stands open, the docking buffers
+             come out and the mast changes from red to green.
+Room         below y 4.5 nothing ever leaves the footprint towards the pad (DrillTank, the tallest vehicle that fits, is 4.42 m high).
 
-A loading hall (mustard cladding between graphite pilasters) with a roll gate on the pad side (four telescoping slats, rubber
-bumpers, dock lights), a buffer drum with the inlet lens on the roof, three beam outlets (A orange, B cyan, C lime). In front
-of the gate the gantry: two legs at the footprint's left corners, girders to the hall roof, a travelling bridge
-(Kranbruecke, slides towards the pad while working), a trolley (Laufkatze, swings along z) and a telescoping loading chute
-(Ruessel0..2, lowers while working). Ladder to the roof on +x, dish, vent fans, beacon and flood lights on the gantry.
+Moving parts (signal of BuildingRig)
+  Work    Tor0..2 gate segments telescope upwards; Ausleger0/1 boom; Prallpuffer0/1 docking buffers; Signalwalze0/1 lamps of the mast turn
+          from red to green; Einlassklappe0/1 flaps of the intake; Strahlring; Warnleuchte; Linse0..2; Auslassschieber0..2
+  Reach   Strahlkopf emitter head at the tip of the boom swings across the vehicle
+  Fill    Walze0..7 gauge rollers at the front (delay 1); Zeiger dial on the pad side
+  Power   Leitwalze0/1 guide rollers; Luefter0/1
+  Door    Pultklappe; Wartungstuer
 
-Rest pose = idle, gate closed, bridge at the hall, chute up. Moving parts: see r.moving(...) (gebaeude_kit MOTION TABLE).
+Rest pose = nothing docked: gate closed, boom in, red.
 """
 import math
 
 from mathutils import Matrix, Vector
 
-import gebaeude_kit as G
-from gebaeude_kit import K, PLAN, Pen, X, Y, Z, bone_frame, cut_rect
-import g_hilfe_logistik as L
-import g_hilfe_lager as S
-import pump_kit as P
-
-K.PALETTE.update({
-    "dock": (P.hexc("#D99A2E"), K.PAINTED),
-    "dock_dark": (P.hexc("#9C6A1C"), K.PAINTED),
-    "dock_light": (P.hexc("#F0C46A"), K.PAINTED),
-})
+from g16_formen import (PLAN, Form, X, Y, Z, beacon, bone_frame, console, cut_rect, dial, fan, front, ladder, lamp, level_marks, lying, move, outlet,
+                        pen, pipe, plan, plinth, railing, rollers, wall)
 
 NAME = "Building_CargoDock"
-DESCRIPTION = ("Frachtdock 8 x 8 m, 6 m hoch, freie Abstellflaeche links (-x): Ladehalle mit Rolltor zur Flaeche, Prallpuffern und "
-               "Docklichtern, Ladeportal mit verfahrbarer Bruecke, Laufkatze und Teleskop-Ladeduese, Puffertrommel mit Einlasslinse "
-               "auf dem Dach (Port_In), Auslaesse A und B rechts (Port_Out, Port_Out_B), C hinten (Port_Out_C), Pult, Leiter, "
-               "Antenne, Luefter, Warnleuchte. Bewegte Teile siehe moving.")
+DESCRIPTION = ("Frachtdock 8 x 8 m, 6 m hoch, freie Abstellflaeche links (-x): gerippte Halle mit Tor zur Flaeche, davor ein Vorfeld mit zwei "
+               "Leitlichtwalzen unter einem Portal, aus dem ein Teleskopausleger mit schwenkbarem Strahlkopf ueber das Fahrzeug reicht; Signalmast, "
+               "Puffertrommel mit Einlass auf dem Dach (Port_In), Auslaesse A und B rechts (Port_Out, Port_Out_B), C hinten (Port_Out_C). "
+               "Bewegte Teile siehe moving.")
 SIZE = 8.0
 FOOTPRINT = (8.0, 8.0)
 HEIGHT = 6.0
 LEVELS = 3
-PARTS = ("Rumpf", "Portal", "Kranbruecke", "Laufkatze", "Ruessel0", "Ruessel1", "Ruessel2")
+PARTS = ("Rumpf", "Portal", "Ausleger0", "Ausleger1", "Strahlkopf")
 ANCHORS = ("Port_In", "Port_Out_B", "Port_Out_C")
 AO_REACH = 0.45
+BUDGET = (34000, 11900, 2720)
 
-DECK = 0.24
-HX0, HX1 = -1.7, 3.55          # hall x
-ZB, ZF = -3.55, 3.3            # hall z (back, front)
-EAVE, ROOF = 4.0, 4.26         # top of the walls, top of the roof slab
-GATE = (-1.75, 1.75, 3.42)     # roll gate z0, z1, top
-RECESS = 0.55                  # depth of the gate recess
-GX, GZ = -3.62, 3.5            # gantry legs
-GIRDER = (4.86, 5.2)
-BRIDGE_X = -2.45               # bridge at rest
-BRIDGE_RUN = -0.9              # bridge travel while working (stays inside the footprint)
+FL = 0.24
+HX0, HX1 = -1.2, 3.5               # hall
+ZB, ZF = -3.5, 3.0
+EAVE, ROOF = 3.1, 3.95
+GATE = (1.55, 2.95)                # half width, top of the opening
 DRUM = (1.44, 0.0)
-DRUM_R, DRUM_RA = 1.22, 1.3
-DRUM_TOP = 5.18
-LENS_Y = 5.66
-OUTLETS = ((0, (3.54, 1.0, 2.0), (1, 0, 0), "outlet_a", "Port_Out"), (1, (3.54, 1.0, -2.0), (1, 0, 0), "outlet_b", "Port_Out_B"),
-           (2, (0.0, 1.0, -3.54), (0, 0, -1), "outlet_c", "Port_Out_C"))
-LADDER = (3.74, 0.0)
+DRUM_TOP = 5.3
+BOOM_Y = 4.88
+HEAD_X = -3.6
 LAMP = (3.62, 2.25, 3.66)
-CONSOLE_X = 0.55
+CONSOLE_X, CONSOLE_Z = 0.55, 3.86
 
 CLEAR = (
     ("beam to Port_Out", (4.04, 0.8, 1.8), (4.6, 1.2, 2.2), ()),
     ("beam to Port_Out_B", (4.04, 0.8, -2.2), (4.6, 1.2, -1.8), ()),
     ("beam to Port_Out_C", (-0.2, 0.8, -4.6), (0.2, 1.2, -4.04), ()),
     ("beam to Port_In", (DRUM[0] - 0.3, 5.86, -0.3), (DRUM[0] + 0.3, 6.6, 0.3), ()),
-    ("place in front of the console", (CONSOLE_X - 0.6, DECK + 0.05, 3.96), (CONSOLE_X + 0.6, 2.0, 4.6), ()),
-    ("vehicle lane in front of the gate", (-3.95, DECK + 0.02, -1.6), (HX0 - 0.35, 3.3, 1.6), ("Ruessel2",)),
+    ("player at the console", (CONSOLE_X - 0.6, FL + 0.05, 3.95), (CONSOLE_X + 0.6, 2.1, 4.6), ()),
+    ("apron in front of the gate", (-3.95, FL + 0.03, -1.6), (HX0 - 0.12, 4.3, 1.6), ()),
+    ("vehicle on the pad (HoverHauler 3.52 x 6.44, DrillTank 4.72 x 10.03 x 4.42)", (-12.0, 0.0, -5.0), (-4.1, 4.5, 5.0), ()),
 )
-UNCOVERED_OK = ("Hologramm",)
-
 VIEWS = (
-    ("vorne", (-10.5, 6.4, 12.4), (0.0, 2.6, 0.3), 40, (-0.6, 0, 4.6, 200)),
-    ("hinten", (11.6, 7.0, -11.2), (0.2, 2.6, 0.0), 40, (2.4, 0, -4.6, 30)),
-    ("oben", (-5.6, 17.0, 7.6), (0.0, 3.0, 0.0), 42, None),
-    ("rampe", (-11.6, 3.4, 3.4), (-1.6, 2.6, 0.0), 40, (-5.0, 0, 1.6, 90)),
-    ("auslass", (10.4, 3.0, 4.6), (2.0, 1.8, 0.0), 40, (4.7, 0, -0.9, 260)),
+    ("vorne", (-10.5, 6.4, 12.4), (-0.2, 2.6, 0.3), 38, (-0.6, 0, 4.6, 200)),
+    ("hinten", (11.6, 7.0, -11.2), (0.2, 2.6, 0.0), 38, (2.4, 0, -4.6, 30)),
+    ("oben", (-5.6, 16.0, 7.6), (-0.4, 3.0, 0.0), 40, None),
+    ("rampe", (-11.4, 3.2, 3.8), (-1.6, 2.6, 0.0), 42, (-5.0, 0, 1.9, 90)),
+    ("auslass", (9.8, 3.2, 6.6), (2.0, 2.2, 0.4), 40, (4.7, 0, -0.9, 260)),
 )
 WORK_VIEWS = (
-    ("rampe", (-11.6, 3.4, 3.4), (-1.6, 2.6, 0.0), 40, (-5.0, 0, 1.6, 90)),
-    ("vorne", (-10.5, 6.4, 12.4), (0.0, 2.6, 0.3), 40, None),
+    ("rampe", (-11.4, 3.2, 3.8), (-1.6, 2.6, 0.0), 42, None),
+    ("vorne", (-10.5, 6.4, 12.4), (-0.2, 2.6, 0.3), 38, None),
 )
-WORK = {"power": 1, "working": 1, "door": 1, "gate": 1, "progress": 0.5, "swing": 0.6, "fill": 0.6}
+WORK = {"power": 1, "working": 1, "door": 1, "gate": 1, "progress": 0.5, "swing": 0.8, "fill": 0.6}
 WORK_SECONDS = 0.35
 
-
-def plan(part, y=0.0):
-    return Pen(part, Matrix.Translation((0, y, 0)) @ PLAN)
-
-
-def wall(part, side):
-    """Pen on a hall wall: u along it (world x on front, -x on back, -z on right, +z on left), v up, w outwards (0 = face)."""
-    o, d = {"front": ((0, 0, ZF), (0, 0, 1)), "back": ((0, 0, ZB), (0, 0, -1)), "right": ((HX1, 0, 0), (1, 0, 0)),
-            "left": ((HX0, 0, 0), (-1, 0, 0))}[side]
-    D = Vector(d)
-    return Pen(part, bone_frame(o, tuple(Vector((0, 1, 0)).cross(D)), Y, tuple(D)))
+AUDIT_GROUPS = (
+    {"name": "Umschlag", "poses": tuple(
+        dict(name=f"swing {s} fill {f}", signals={"power": 1, "working": 1, "door": 1, "swing": s, "fill": f}, seconds=0.4 + f)
+        for s, f in ((-1, 0.0), (-0.5, 0.3), (0, 0.5), (0.5, 0.8), (1, 1.0)))},
+)
 
 
 # ------------------------------------------------------------------ hall
-def clad(f, u0, u1, holes, v0=0.5, v1=EAVE - 0.3, colour="dock"):
-    """Cladding slab of a wall from u0 to u1 with rectangular openings (u0, u1, v0, v1); light band at 1.7 m."""
-    f.core((u0, u1), (v0, v1), (-0.02, 0.04), holes, colour, lv=2)
-    pieces = [(u0 + 0.1, u1 - 0.1)]
-    for h in holes:
-        if h[2] < 1.76 and h[3] > 1.64:
-            pieces = [q for p in pieces for q in ((p[0], min(p[1], h[0] - 0.08)), (max(p[0], h[1] + 0.08), p[1])) if q[1] - q[0] > 0.15]
-    for a, b in pieces:
-        f.span((a, b), (1.64, 1.72), (0.04, 0.05), "dock_light", 0.0, lv=0)
+def section(d=0.0, gate=False):
+    """Cross section of the hall in (x, y), grown by d; with the gate opening cut into the pad side."""
+    a, b = HX0 - d, HX1 + d
+    top = ROOF + d
+    y = FL - 0.02 - d
+    p = [(b, y), (b, EAVE + d * 0.4), (b - 0.75, top), (a + 0.75, top), (a, EAVE + d * 0.4)]
+    if gate:
+        p += [(a, GATE[1]), (-0.52, GATE[1]), (-0.52, 3.8), (-0.02, 3.8), (-0.02, GATE[1]), (0.25, GATE[1]), (0.25, y)]   # with the pocket of the gate
+    else:
+        p += [(a, y)]
+    return p[::-1]
 
 
-def hall(r, b):
-    q = plan(b)
-    # inner block (the gate recess stays open), plinth band, frieze, roof slab
-    q.plate(cut_rect(HX0 + RECESS, HX1 - 0.02, ZB + 0.02, ZF - 0.02, 0.0), DECK, EAVE, "hull_shade", 0.0, lv=2)
-    q.plate(cut_rect(HX0 - 0.06, HX1 + 0.06, ZB - 0.06, ZF + 0.06, 0.3, "bc"), DECK, 0.5, "dock_dark", 0.02, lv=2)
-    q.plate(cut_rect(HX0 - 0.05, HX1 + 0.05, ZB - 0.05, ZF + 0.05, 0.3, "bc"), EAVE - 0.3, EAVE, "hull", 0.015, lv=2)
-    q.plate(cut_rect(HX0 - 0.065, HX1 + 0.065, ZB - 0.065, ZF + 0.065, 0.31, "bc"), EAVE - 0.22, EAVE - 0.16, "petrol", 0.0, lv=1)
-    q.plate(cut_rect(HX0 - 0.1, HX1 + 0.1, ZB - 0.1, ZF + 0.1, 0.34, "bc"), EAVE, ROOF, "graphite", 0.03, lv=2)
-    # walls
-    f = wall(b, "front")
-    clad(f, HX0, HX1, [(1.9, 2.9, 0.5, 2.6), (-1.2, 0.0, 1.4, 2.6)])
-    f = wall(b, "back")
-    clad(f, -HX1, -HX0, [(-0.5, 0.5, 0.5, 1.5), (-2.9, -1.6, 1.4, 2.6)])
-    f = wall(b, "right")
-    clad(f, -ZF, -ZB, [(-2.45, -1.55, 0.5, 1.5), (1.55, 2.45, 0.5, 1.5), (-0.6, 0.6, 0.5, 3.6)])
-    f = wall(b, "left")
-    clad(f, ZB, ZF, [(GATE[0], GATE[1], 0.5, GATE[2])])
-    # pilasters and frieze lights on every wall
-    for side, us in (("front", (HX0 + 0.08, 1.1, 1.82, 2.98, HX1 - 0.08)), ("back", (-HX1 + 0.08, -1.35, -0.62, 0.62, -HX0 - 0.08)),
-                     ("right", (-ZF + 0.08, -1.0, 1.0, -ZB - 0.08)), ("left", (ZB + 0.08, -2.6, GATE[0] - 0.1, GATE[1] + 0.1, 2.6, ZF - 0.08))):
-        f = wall(b, side)
-        for u in us:
-            f.span((u - 0.07, u + 0.07), (0.46, EAVE - 0.28), (-0.01, 0.1), "graphite", 0.012, lv=1)
-            f.screw((u, 0.7, 0.1), Z, 0.018)
-            f.screw((u, EAVE - 0.5, 0.1), Z, 0.018)
-        lo, hi = min(us), max(us)
-        f.span((lo + 0.2, hi - 0.2), (EAVE - 0.12, EAVE - 0.08), (0.05, 0.062), "glow_amber", 0.0, lv=0)
-    # windows
-    f = wall(b, "front")
-    window(f, -1.2, 0.0, 1.4, 2.6)
-    f = wall(b, "back")
-    window(f, -2.9, -1.6, 1.4, 2.6)
-    # door at the front right
-    f = wall(b, "front")
-    f.span((1.9, 2.9), (0.5, 2.6), (-0.06, -0.04), "graphite_dark", 0.0, lv=1)
-    for u0, u1 in ((1.92, 2.39), (2.41, 2.88)):
-        f.panel((u0, u1), (0.52, 2.56), (-0.05, 0.0), "hull", bevel=0.01, lv=1)
-        f.span((u0 + 0.1, u1 - 0.1), (1.9, 2.4), (0.0, 0.006), "glass", 0.0, lv=0)
-    f.span((2.33, 2.36), (1.3, 1.55), (0.0, 0.03), "chrome", 0.0, lv=0)
-    f.span((2.44, 2.47), (1.3, 1.55), (0.0, 0.03), "chrome", 0.0, lv=0)
-    f.span((1.84, 2.96), (2.6, 2.68), (-0.01, 0.08), "graphite", 0.0, lv=1)
-    f.hazard((2.4, 0.42, 0.03), (1.0, 0.08, 0.02), 5, lv=0)
-    # right wall: louvres, the ladder bay
-    f = wall(b, "right")
+def hall(r):
+    p = r.part("Rumpf")
+    plinth(r, p, 3.95, 3.95, FL, 0.55, tread=((CONSOLE_X - 0.5, CONSOLE_X + 0.5, 3.5, 3.85), (-1.1, -0.3, 3.3, 3.85)))
+    b = pen(p)
+    f = front(p)
+    G = GATE[0]
+    f.plate(section(), G, ZF, "steel_mid", lv=2)
+    f.plate(section(), ZB, -G, "steel_mid", lv=2)
+    f.plate(section(-0.03, True), -G - 0.02, G + 0.02, "steel_deep", lv=2)
+    # ribs
+    for z in (ZB + 0.02, -1.62, 1.62, ZF - 0.14):
+        o, i = section(0.075), section(-0.04)
+        if abs(z) < 2:                                        # these two frame the gate
+            z -= 0.06
+        f.band(o, i, z, z + 0.12, "graphite", lv=2 if abs(z) > 2 else 1)
+    # plates of the walls, lamps under the eaves
+    for z0, z1 in ((-3.28, -1.78), (1.78, 2.82)):
+        s = wall(p, (-1, 0), -HX0)                            # pad side, u = z
+        s.plate(cut_rect(z0 + 0.04, z1 - 0.04, 0.55, 1.75, 0.09), -0.01, 0.035, "steel_light", 0.008, lv=1)
+        s.warn((z0 + 0.06, z1 - 0.06), (0.32, 0.47), 0.0, 5 if z1 - z0 < 1.2 else 7, lv=1)
+        s.light((z0 + 0.12, z1 - 0.12), (2.98, 3.01), 0.0, lv=1)
+    s = wall(p, (-1, 0), -HX0)
+    s.vent((-3.16, -1.9), (1.95, 2.8), (-0.006, 0.06), 7)
+    s = wall(p, (1, 0), HX1)                                  # outlet side, u = -z
+    for u0, u1 in ((-2.8, -2.45), (-1.45, 1.45), (2.45, 3.25)):
+        s.plate(cut_rect(u0, u1, 0.5, 2.9, 0.09), -0.05, 0.035, "steel_light", 0.008, lv=1)
+    for u in (-0.72, 0.72):
+        s.vent((u - 0.5, u + 0.5), (1.75, 2.65), (0.03, 0.085), 7)
+    s.span((-1.2, 1.2), (0.95, 1.0), (0.028, 0.05), "graphite")
+    s.light((-1.3, 1.3), (1.3, 1.325), 0.035, lv=1)
     for u in (-2.0, 2.0):
-        f.louvre((u - 0.4, u + 0.4), (2.2, 3.0), (-0.01, 0.04), 5, lv=0)
-    f.span((-0.6, 0.6), (0.5, 3.6), (-0.02, 0.0), "dock_dark", 0.0, lv=1)
-    # back: a hatch behind outlet C
-    f = wall(b, "back")
-    f.span((-0.5, 0.5), (0.5, 1.5), (-0.02, 0.0), "dock_dark", 0.0, lv=1)
-    roof_edge(b)
-
-
-def window(f, u0, u1, v0, v1):
-    f.span((u0 + 0.06, u1 - 0.06), (v0 + 0.06, v1 - 0.06), (-0.03, -0.015), "glass", 0.0, lv=1)
-    f.window((u0, u1), (v0, v1), (-0.04, 0.06), cols=2, frame="graphite", lip="petrol", bar=0.07, cut=0.12)
-
-
-def roof_edge(b):
-    p = Pen(b)
-    q = plan(b)
-    # curb round the roof
-    for x0, x1, z0, z1 in ((HX0 - 0.1, HX1 + 0.1, ZF - 0.04, ZF + 0.1), (HX0 - 0.1, HX1 + 0.1, ZB - 0.1, ZB + 0.04),
-                           (HX0 - 0.1, HX0 + 0.04, ZB - 0.1, ZF + 0.1), (HX1 - 0.04, HX1 + 0.1, ZB - 0.1, ZF + 0.1)):
-        q.plate(cut_rect(x0, x1, z0, z1), ROOF, ROOF + 0.14, "dock_dark", 0.0, lv=1)
-    # roof deck plates
-    if p.lod == 0:
-        for i in range(5):
-            for k in range(6):
-                x0 = HX0 + 0.1 + i * (HX1 - HX0 - 0.2) / 5
-                z0 = ZB + 0.1 + k * (ZF - ZB - 0.2) / 6
-                q.plate(cut_rect(x0 + 0.015, x0 + (HX1 - HX0 - 0.2) / 5 - 0.015, z0 + 0.015, z0 + (ZF - ZB - 0.2) / 6 - 0.015), ROOF, ROOF + 0.012,
-                        "roofing", 0.0, lv=0)
-
-
-# ------------------------------------------------------------------ roll gate on the pad side
-def gate(r, b):
-    f = wall(b, "left")
-    z0, z1, top = GATE
-    # recess: dark back wall, jambs, lintel with the roll housing
-    back = Pen(b, bone_frame((HX0 + RECESS, 0, 0), (0, 0, 1), Y, (-1, 0, 0)))
-    back.span((z0, z1), (DECK, top), (-0.02, 0.0), "graphite_dark", 0.0, lv=2)
-    for zz in (z0, z1):
-        b_ = Pen(b)
-        b_.box((HX0 + RECESS / 2, (DECK + top) / 2, zz), (RECESS, top - DECK, 0.06), "hull_shade", bevel=0.0, lv=2)
-    f.span((z0 - 0.14, z1 + 0.14), (top, top + 0.36), (-0.02, 0.2), "dock_dark", 0.02, lv=2)
-    f.span((z0 - 0.15, z1 + 0.15), (top + 0.14, top + 0.2), (0.2, 0.21), "glow_amber", 0.0, lv=0)
-    for s, zz in ((-1, z0), (1, z1)):
-        f.span(tuple(sorted((zz, zz + s * 0.14))), (DECK, top), (-0.02, 0.16), "graphite", 0.01, lv=1)
-        f.span(tuple(sorted((zz + s * 0.14, zz + s * 0.18))), (DECK + 0.05, top - 0.05), (0.0, 0.17), "safety", 0.0, lv=1)
-    # telescoping slats: the lowest travels furthest, all end stacked under the lintel
-    n = 4
-    h = (top - DECK - 0.04) / n
-    for k in range(n):
-        y0 = DECK + 0.02 + k * h
-        rise = (n - 1 - k) * h
-        w = (0.02 + k * 0.025, 0.04 + k * 0.025)
-        if rise > 0:
-            part = r.moving(f"Tor{k}", (HX0 - (w[0] + w[1]) / 2, y0, 0), b, "Slide", Y, round(rise, 4), "gate",
-                            f"gate slat {k + 1} of {n} rises {rise:.2f} m (telescoping roll gate, the lowest travels furthest)")
-        else:
-            part = b
-        g = wall(part, "left")
-        g.span((z0 + 0.02, z1 - 0.02), (y0, y0 + h - 0.01), w, "hull" if k % 2 else "hull_shade", 0.006, lv=2)
-        for j in range(3):
-            g.span((z0 + 0.06, z1 - 0.06), (y0 + h * (j + 1) / 4 - 0.01, y0 + h * (j + 1) / 4 + 0.01), (w[1], w[1] + 0.006), "graphite", 0.0, lv=0)
-        if k == 0:
-            g.hazard(((z0 + z1) / 2, y0 + 0.12, w[1] + 0.01), (z1 - z0 - 0.1, 0.12, 0.012), 10, lv=0)
-            g.span((-0.15, 0.15), (y0 + 0.3, y0 + 0.36), (w[1], w[1] + 0.03), "chrome", 0.0, lv=0)
-    # rubber bumpers and dock lights beside the gate
-    p = Pen(b)
-    for zz in (z0 - 0.42, z1 + 0.42):
-        p.box((HX0 - 0.12, 0.85, zz), (0.24, 0.6, 0.3), "graphite_dark", bevel=0.04, lv=1)
-        p.box((HX0 - 0.03, 0.85, zz), (0.06, 0.7, 0.36), "graphite", bevel=0.0, lv=1)
+        s.plate(cut_rect(u - 0.38, u + 0.38, 2.05, 2.9, 0.09), -0.01, 0.035, "steel_light", 0.008, lv=1)
+        s.warn((u - 0.26, u + 0.26), (2.15, 2.25), 0.035, 5)
+    s = wall(p, (0, -1), -ZB)                                 # rear, u = -x
+    for u0, u1 in ((-3.3, -2.6), (-1.75, -0.55), (0.55, 1.05)):
+        s.plate(cut_rect(u0, u1, 0.5, 3.0, 0.09), -0.01, 0.035, "steel_light", 0.008, lv=1)
+    s.plate(cut_rect(-0.42, 0.42, 2.05, 3.0, 0.09), -0.01, 0.035, "steel_light", 0.008, lv=1)
+    s.light((-0.3, 0.3), (2.5, 2.525), 0.035, "glow_c", lv=1)
+    # rear wall: compressed air and exhaust risers, junction box, sign of outlet C
+    for u, rad, col in ((-1.45, 0.07, "steel_light"), (-1.24, 0.07, "steel_light"), (-1.06, 0.035, "safety")):
+        s.hose([(u, 0.62, 0.0), (u, 0.62, 0.12), (u, 3.3, 0.12), (u, 3.3, 0.0)], rad, col, 0.12, 10, lv=0)
+        for v in (1.1, 1.9, 2.7):
+            s.span((u - rad - 0.02, u + rad + 0.02), (v - 0.025, v + 0.025), (0.02, 0.15), "graphite")
+    s.span((0.62, 0.98), (1.1, 1.7), (0.02, 0.11), "steel_deep", 0.012, lv=0)
+    s.warn((0.67, 0.93), (1.56, 1.64), 0.11, 3)
+    s.vent((0.68, 0.92), (1.16, 1.5), (0.104, 0.135), 3)
+    s.vent((0.6, 1.0), (2.2, 2.85), (0.03, 0.08), 6)
+    # gables at the front and the rear: three louvres between plates
+    for n, d, x0 in (((0, 1), ZF, 1), ((0, -1), -ZB, -1)):
+        t = wall(p, n, d)
+        for x in (0.05, 1.15, 2.25):
+            t.vent((x * x0 - 0.36, x * x0 + 0.36), (3.2, 3.68), (-0.006, 0.055), 5)
+        for x in (0.6, 1.7):
+            t.plate(cut_rect(x * x0 - 0.13, x * x0 + 0.13, 3.22, 3.66, 0.05), -0.01, 0.03, "steel_light", 0.005, lv=0)
+            for v in (3.29, 3.59):
+                t.screw((x * x0, v, 0.03), Z, 0.018)
+        t.light(sorted((x0 * -0.3, x0 * 2.6)), (3.79, 3.815), 0.0, lv=1)
+    # slope of the eaves on the outlet side: skylights
+    n = Vector((ROOF - EAVE, 0.75, 0)).normalized()
+    up = Vector((-0.75, ROOF - EAVE, 0)).normalized()
+    e = Form(p, bone_frame((HX1, EAVE, 0), up.cross(n), up, n))
+    for u0, u1 in ((-2.75, -1.85), (-1.4, -0.1), (0.1, 1.4), (1.85, 3.2)):
+        e.plate(cut_rect(u0, u1, 0.22, 0.92, 0.08), -0.06, 0.03, "graphite_dark", 0.006, lv=1)
         for k in range(3):
-            p.box((HX0 - 0.245, 0.65 + k * 0.2, zz), (0.012, 0.06, 0.26), "hazard", bevel=0, lv=0)
-    for s, zz in ((-1, z0 - 0.55), (1, z1 + 0.55)):
-        p.box((HX0 - 0.08, 2.7, zz), (0.16, 0.12, 0.12), "graphite", bevel=0.0, lv=1)
-        p.tube((HX0 - 0.12, 2.7, zz), (HX0 - 0.34, 2.62, zz - s * 0.12), 0.03, "graphite", 8, lv=0)
-        p.box((HX0 - 0.38, 2.6, zz - s * 0.14), (0.14, 0.14, 0.2), "dock_dark", rot=(0, 0, -20), bevel=0.01, lv=1)
-        p.box((HX0 - 0.452, 2.58, zz - s * 0.14), (0.01, 0.1, 0.15), "glow_warm", rot=(0, 0, -20), bevel=0, lv=0)
-    # traffic lights above the bumpers
-    for zz in (z0 - 0.42, z1 + 0.42):
-        p.box((HX0 - 0.06, 1.75, zz), (0.12, 0.42, 0.2), "graphite", bevel=0.01, lv=1)
-        p.lathe((HX0 - 0.12, 1.86, zz), (-1, 0, 0), [(0.06, 0), (0.05, 0.02), (0, 0.025)], "glow_red", 10, lv=0)
-        p.lathe((HX0 - 0.12, 1.64, zz), (-1, 0, 0), [(0.06, 0), (0.05, 0.02), (0, 0.025)], "glow_green", 10, lv=0)
-
-
-# ------------------------------------------------------------------ apron and gantry
-def apron(b):
-    p = Pen(b)
-    q = plan(b)
-    # hazard stripes on the edges of the vehicle lane, a loading cross on its middle
-    for z in (-1.7, 1.7):
-        for k in range(8):
-            x = -3.85 + k * 0.27
-            q.plate([(x, z - 0.06), (x + 0.12, z - 0.06), (x + 0.2, z + 0.06), (x + 0.08, z + 0.06)], DECK - 0.004, DECK + 0.005, "hazard", 0.0, lv=0)
-    for k in range(2):
-        a = math.radians(45 + 90 * k)
-        q.plate([(-2.9 + 0.9 * math.cos(a) - 0.04 * math.sin(a), 0.9 * math.sin(a) + 0.04 * math.cos(a)),
-                 (-2.9 - 0.9 * math.cos(a) - 0.04 * math.sin(a), -0.9 * math.sin(a) + 0.04 * math.cos(a)),
-                 (-2.9 - 0.9 * math.cos(a) + 0.04 * math.sin(a), -0.9 * math.sin(a) - 0.04 * math.cos(a)),
-                 (-2.9 + 0.9 * math.cos(a) + 0.04 * math.sin(a), 0.9 * math.sin(a) - 0.04 * math.cos(a))], DECK - 0.004, DECK + 0.005, "dock_light", 0.0, lv=0)
-    p.ring((-2.9, DECK, 0), Y, 0.95, 1.02, -0.004, 0.005, "dock_light", 40, 0, lv=0)
-    # wheel guides at the pad edge
-    for z in (-1.9, 1.9):
-        p.box((-3.6, DECK + 0.06, z), (0.5, 0.12, 0.1), "safety", bevel=0.01, lv=0)
-
-
-def portal(r, rumpf):
-    p = r.part("Portal", parent=rumpf)
-    b = Pen(p)
-    top = GIRDER[1]
-    for s in (-1, 1):
-        z = s * GZ
-        # leg: column with a foot plate, hazard sleeve and a flood light
-        b.box((GX, DECK + 0.03, z), (0.6, 0.06, 0.6), "graphite_dark", bevel=0.01, lv=1)
-        for k in range(4):
-            b.screw((GX + (0.22 if k % 2 else -0.22), DECK + 0.06, z + (0.22 if k // 2 else -0.22)), Y, 0.025)
-        b.box((GX, (DECK + top) / 2, z), (0.32, top - DECK, 0.32), "dock_dark", bevel=0.03, lv=2)
-        b.box((GX, (DECK + top) / 2, z), (0.36, top - DECK - 0.5, 0.12), "graphite", bevel=0.0, lv=1)
-        for face in (-1, 1):
-            f = Pen(p, bone_frame((GX + face * 0.165, 0, z), (0, 0, -face), Y, (face, 0, 0)))
-            f.hazard((0, 0.75, 0.0), (0.3, 0.9, 0.01), 4, lv=0)
-        b.box((GX, top + 0.04, z), (0.46, 0.08, 0.46), "graphite", bevel=0.01, lv=1)
-        # girder from the leg to the hall roof, rail on top
-        x0, x1 = -3.86, HX0 + 0.55
-        b.box(((x0 + x1) / 2, (GIRDER[0] + GIRDER[1]) / 2, z), (x1 - x0, GIRDER[1] - GIRDER[0], 0.3), "dock", bevel=0.03, lv=2)
-        b.box(((x0 + x1) / 2, GIRDER[1] + 0.03, z - s * 0.06), (x1 - x0 - 0.1, 0.06, 0.06), "chrome", bevel=0.0, lv=1)
-        b.box(((x0 + x1) / 2, (GIRDER[0] + GIRDER[1]) / 2, z + s * 0.152), (x1 - x0 - 0.3, 0.1, 0.01), "graphite_dark", bevel=0, lv=0)
-        for k in range(6):
-            xx = x0 + 0.2 + k * (x1 - x0 - 0.4) / 5
-            b.screw((xx, (GIRDER[0] + GIRDER[1]) / 2, z + s * 0.155), (0, 0, s), 0.02)
-        # posts onto the roof and a knee brace at the leg
-        for xx in (HX0 + 0.25,):
-            b.box((xx, (ROOF + GIRDER[0]) / 2, z), (0.22, GIRDER[0] - ROOF, 0.22), "graphite", bevel=0.01, lv=1)
-        b.tube((GX + 0.1, 3.9, z), (GX + 0.9, GIRDER[0] - 0.02, z), 0.05, "graphite", 8, lv=1)
-        # end stop and flood light
-        b.box((HX0 + 0.3, top + 0.1, z), (0.12, 0.16, 0.26), "safety", bevel=0.01, lv=0)
-        b.box((GX + 0.24, 3.4, z - s * 0.0), (0.18, 0.16, 0.18), "graphite", bevel=0.01, lv=1)
-        b.box((GX + 0.34, 3.36, z), (0.1, 0.22, 0.3), "dock_dark", rot=(0, 0, 25), bevel=0.01, lv=1)
-        b.box((GX + 0.39, 3.33, z), (0.01, 0.16, 0.24), "glow_warm", rot=(0, 0, 25), bevel=0, lv=0)
-    # end beam on the leg heads (also the bridge's end stop), beacon in its middle
-    ex = -3.8
-    b.box((ex, top + 0.19, 0), (0.22, 0.3, 2 * GZ + 0.3), "dock_dark", bevel=0.02, lv=2)
-    b.hazard((ex - 0.115, top + 0.19, 0), (2 * GZ - 0.6, 0.2, 0.01), 18, rot=(0, -90, 0), lv=0)
-    b.lathe((ex, top + 0.34, 0), Y, [(0, 0), (0.17, 0), (0.17, 0.06), (0, 0.06)], "graphite", 16, lv=1)
-    L.beacon(r, p, (ex, top + 0.52, 0), name="Warnleuchte", code=False, hint="beacon on the gantry turns while the dock loads", cage=0.235)
-    crane(r, p)
+            u = u0 + 0.1 + (u1 - u0 - 0.2) * (k + 0.5) / 3
+            e.span((u - 0.012, u + 0.012), (0.3, 0.84), (0.02, 0.045), "glow_cyan" if k == 1 else "steel_mid")
+    gate(r, p)
+    outlet(r, p, 0, (3.54, 2.0), (1, 0), "Port_Out", FL)
+    outlet(r, p, 1, (3.54, -2.0), (1, 0), "Port_Out_B", FL)
+    outlet(r, p, 2, (0.0, -3.54), (0, -1), "Port_Out_C", FL)
     return p
 
 
-def crane(r, portal_part):
-    # travelling bridge between the girders
-    x = BRIDGE_X
-    bridge = r.moving("Kranbruecke", (x, GIRDER[1], 0), portal_part, "Slide", X, BRIDGE_RUN, "working",
-                      "loading bridge travels from the hall towards the pad while the dock loads (stays inside the footprint)")
-    q = Pen(bridge)
-    q.box((x, 5.12, 0), (0.36, 0.3, 2 * GZ - 0.32), "dock_light", bevel=0.03, lv=2)
-    q.box((x, 5.29, 0), (0.4, 0.04, 2 * GZ - 0.36), "graphite", bevel=0.0, lv=1)
-    for s in (-1, 1):
-        q.box((x, GIRDER[1] + 0.13, s * GZ), (0.56, 0.2, 0.36), "graphite", bevel=0.02, lv=1)
+def gate(r, p):
+    """Opening to the apron: three segments that telescope upwards behind the lintel; in the dark behind it a beam grid and lumps."""
+    G, H = GATE
+    s = wall(p, (-1, 0), -HX0)                                # u = z
+    # guides, light on the reveals, lintel
+    for e in (-1, 1):
+        s.span(sorted((e * (G + 0.01), e * (G - 0.1))), (FL - 0.01, H + 0.02), (-1.16, -0.75), "graphite", lv=1)
+        f = wall(p, (0, -e), -G)                              # reveal of the opening, u along x
+        f.light(sorted((e * 0.62, e * 0.66)), (0.6, 2.7), 0.0, lv=1)
+        f.warn(sorted((e * 0.78, e * 1.12)), (0.4, 0.56), 0.0, 3)
+    s.span((-G + 0.02, G - 0.02), (H - 0.06, EAVE - 0.03), (-0.06, 0.05), "safety", lv=1)
+    # back wall of the bay with the transfer grid
+    k = wall(p, (-1, 0), -0.25)
+    for u in (-0.85, 0.0, 0.85):
+        k.solid((u, 1.5, -0.01), Z, [(0.36, 0), (0.36, 0.06), (0.3, 0.085)], "graphite", 20, lv=1)
+        k.solid((u, 1.5, 0.05), Z, [(0.24, 0), (0.24, 0.05), (0.16, 0.07)], "glow_cyan", 18, lv=1)
+    for v in (0.62, 2.4):
+        k.span((-1.38, 1.38), (v - 0.05, v + 0.05), (-0.01, 0.07), "steel_mid")
+    rows = 3
+    top, foot = H - 0.03, FL + 0.012
+    h = (top - foot) / rows
+    for i in range(rows):                                     # 0 = lowest and foremost
+        w = -0.83 - i * 0.095
+        y0, y1 = foot + i * h, foot + (i + 1) * h + (0.03 if i < rows - 1 else 0.0)
+        g = move(r, f"Tor{i}", s.at((0, y0, w)), p, "Slide", Y, round((rows - i) * h - 0.14, 4), "working", "gate segment telescopes upwards while cargo moves", 3)
+        q = Form(g, s.m)
+        q.plate(cut_rect(-G + 0.12, G - 0.12, y0, y1, 0.02), w - 0.022, w + 0.018, "steel_light", 0.006, lv=2)
+        for u in (-0.95, -0.32, 0.32, 0.95):
+            q.span((u - 0.24, u + 0.24), (y0 + 0.28, y1 - 0.2), (w + 0.01, w + 0.032), "steel_mid", lv=0)
+        q.span((-G + 0.16, G - 0.16), (y0 + 0.03, y0 + 0.1), (w - 0.01, w + 0.036), "safety" if i == 0 else "graphite", lv=1)
+        if i == 0:
+            q.warn((-G + 0.2, G - 0.2), (y0 + 0.13, y0 + 0.24), w + 0.018, 14)
+        if i == 1:
+            for u in (-0.95, -0.32, 0.32, 0.95):
+                q.span((u - 0.16, u + 0.16), (y0 + 0.44, y0 + 0.52), (w + 0.02, w + 0.042), "glow_cyan", lv=1)
+
+
+def face(r, p):
+    """Front wall: service door, console, level marks, gauge."""
+    f = wall(p, (0, 1), ZF)                                   # u = x
+    # recess with service door
+    u0, u1 = -1.02, -0.22
+    f.frame((u0 - 0.07, u1 + 0.07), (FL - 0.01, 2.36), (-0.01, 0.07), 0.08, "graphite", 0.08, 0.008, lv=1)
+    f.span((u0 + 0.0, u1 - 0.0), (FL + 0.05, 2.3), (-0.008, 0.02), "graphite_dark", lv=0)
+    for k in range(4):
+        f.span((u0 + 0.12, u1 - 0.12), (0.6 + k * 0.42, 0.82 + k * 0.42), (0.01, 0.035), "steel_mid")
+        f.span((u0 + 0.18, u0 + 0.3), (0.68 + k * 0.42, 0.74 + k * 0.42), (0.028, 0.045), "glow_cyan" if k % 2 else "glow_amber")
+    hinge = f.at((u0 + 0.03, 1.3, 0.1))
+    d = move(r, "Wartungstuer", hinge, p, "Turn", Y, -100, "door", "service door swings open for a player nearby", 3)
+    g = Form(d, f.m)
+    g.plate(cut_rect(u0 + 0.045, u1 - 0.02, FL + 0.09, 2.26, 0.05), 0.08, 0.115, "steel_light", 0.006, lv=1)
+    g.span((u0 + 0.2, u1 - 0.18), (1.62, 1.98), (0.105, 0.128), "graphite_dark")
+    g.span((u0 + 0.24, u1 - 0.22), (1.66, 1.94), (0.12, 0.135), "screen")
+    g.vent((u0 + 0.16, u1 - 0.14), (0.5, 0.9), (0.109, 0.14), 4)
+    g.span((u1 - 0.12, u1 - 0.09), (1.15, 1.4), (0.105, 0.16), "safety")
+    for v in (0.6, 1.95):
+        g.tube((u0 + 0.03, v - 0.08, 0.1), (u0 + 0.03, v + 0.08, 0.1), 0.03, "chrome", 8)
+    f.light((u0 + 0.1, u1 - 0.1), (2.46, 2.485), 0.0, lv=1)
+    # behind the console: panel with level marks and conduits
+    f.plate(cut_rect(0.02, 1.12, 0.5, 2.9, 0.09), -0.01, 0.035, "steel_light", 0.008, lv=1)
+    level_marks(r, p, f.shift(CONSOLE_X, 2.5, 0.06), 3, depth=0.04)
+    for k, u in enumerate((0.4, 0.55, 0.7)):
+        f.hose([(u, 2.3, 0.02), (u, 2.2, 0.09), (u, 1.3, 0.09), (u, 0.8, 0.3), (u, 0.7, 0.55)], 0.026, ("hose", "safety", "hose")[k], 0.12, 6)
+    # gauge
+    c = 2.05
+    g = f.shift(c, 0, 0)
+    v0, v1, H = 0.52, 2.98, 0.4
+    g.span((-H + 0.02, H - 0.02), (v0 + 0.02, v1 - 0.02), (-0.01, 0.03), "graphite_dark", lv=1)
+    for e in (-1, 1):
+        g.span(sorted((e * (H - 0.05), e * H)), (v0, v1), (-0.02, 0.2), "steel_deep", 0.008, lv=2)
+        for k in range(9):
+            g.span(sorted((e * 0.28, e * 0.335)), (0.607 + k * 0.28 - 0.007, 0.607 + k * 0.28 + 0.007), (0.022, 0.05), "hull" if k % 4 else "safety")
+    for a, e in ((v0 - 0.07, v0 + 0.04), (v1 - 0.04, v1 + 0.07)):
+        g.plate(cut_rect(-H - 0.03, H + 0.03, a, e, 0.03), -0.02, 0.225, "graphite", 0.01, lv=2)
+    rollers(r, p, g, "Walze", 0, 8, 0.747, 0.28, 0.11, 0.22, w=0.17)
+    f.plate(cut_rect(2.62, 3.3, 0.5, 2.9, 0.09), -0.01, 0.035, "steel_light", 0.008, lv=1)
+    f.vent((2.72, 3.2), (0.7, 1.4), (0.03, 0.08), 6)
+    # crate mark: what the building is for
+    for w0, w1, k, col in ((0.028, 0.05, 1.0, "safety"), (0.04, 0.062, 0.72, "graphite_dark")):
+        f.plate([(2.96 + 0.2 * k * math.cos(math.radians(60 * h + 30)), 2.2 + 0.2 * k * math.sin(math.radians(60 * h + 30))) for h in range(6)], w0, w1, col, lv=1)
+    f.chevron((2.96, 2.2), 0.08, (0.05, 0.074), "glow_cyan")
+    console(r, p, CONSOLE_X, CONSOLE_Z, FL, (0.55, 1.05, 3.92))
+    # dial for the pilot
+    s = wall(p, (-1, 0), -HX0)
+    s.plate(cut_rect(1.94, 2.66, 1.95, 2.8, 0.1), -0.01, 0.05, "graphite_dark", 0.008, lv=1)
+    dial(r, p, s.shift(2.3, 0, 0.056), 2.38, 0.27, hint="dial on the pad side: from empty over the top to full")
+    b = pen(p)
+    x, y, z = LAMP
+    b.solid((x, FL - 0.01, z), Y, [(0.13, 0), (0.13, 0.045), (0.07, 0.075)], "graphite", 12, lv=1)
+    b.tube((x, FL + 0.03, z), (x, y - 0.25, z), 0.042, "steel_light", 10, lv=2)
+    b.shell((x, 1.3, z), Y, [(0.035, 0), (0.062, 0), (0.062, 0.06), (0.035, 0.06)], "safety", 10)
+    lamp(r, p, LAMP)
+
+
+# ------------------------------------------------------------------ roof
+def roof(r, p):
+    b = pen(p)
+    x, z = DRUM
+    b.shell((x, 0, z), Y, [(0.7, ROOF - 0.03), (1.32, ROOF - 0.03), (1.32, ROOF + 0.09), (0.7, ROOF + 0.09)], "graphite", 28, lv=1)
+    b.solid((x, 0, z), Y, [(1.12, ROOF - 0.02), (1.12, 5.05), (0.9, DRUM_TOP), (0.3, DRUM_TOP + 0.03)], "steel_mid" if r.lod == 2 else "graphite", 24, lv=2)
+    for y0, y1 in ((4.1, 4.5), (4.58, 4.98)):                  # plates of the drum
+        for k in range(12):
+            a = 30 * k + 15
+            n = (math.sin(math.radians(a)), math.cos(math.radians(a)))
+            f = Form(p, Matrix.Translation((x, 0, z)) @ wall(p, n, 1.12 * math.cos(math.radians(7.5))).m)
+            f.span((-0.255, 0.255), (y0, y1), (-0.03, 0.03), "steel_light" if k % 2 else "steel_mid", lv=1)
+    b.shell((x, 0, z), Y, [(1.08, 5.0), (1.2, 5.0), (1.2, 5.1), (1.05, 5.1)], "safety", 28, lv=2)
+    b.shell((x, 0, z), Y, [(1.1, 4.52), (1.172, 4.52), (1.172, 4.56), (1.1, 4.56)], "glow_cyan", 28, lv=1)
+    # intake
+    b.shell((x, 0, z), Y, [(0.42, 5.29), (0.56, 5.29), (0.56, 5.5), (0.5, 5.56), (0.42, 5.56)], "steel_light", 24, lv=2)
+    b.solid((x, 0, z), Y, [(0.44, 5.31), (0.44, 5.37), (0.3, 5.4)], "glow_cyan", 20, lv=1)
+    ring = move(r, "Strahlring", (x, 5.42, z), p, "Spin", Y, 90, "working", "catcher ring of the intake turns while cargo moves", 1)
+    g = pen(ring)
+    g.shell((x, 0, z), Y, [(0.585, 5.4), (0.645, 5.4), (0.645, 5.45), (0.585, 5.45)], "graphite", 24, lv=1)
+    for k in range(3):
+        h = g.sub(Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radians(120 * k), 4, 'Y'))
+        h.box((0.615, 5.445, 0), (0.09, 0.07, 0.14), "safety", lv=1)
+    for i, s in enumerate((-1, 1)):
+        hinge = Vector((x, 5.585, z + s * 0.475))
         for e in (-1, 1):
-            q.tube((x + e * 0.18, GIRDER[1] + 0.09, s * GZ - 0.19), (x + e * 0.18, GIRDER[1] + 0.09, s * GZ + 0.19), 0.07, "chrome", 12, lv=0)
-        q.box((x, GIRDER[1] + 0.13, s * (GZ - 0.2)), (0.5, 0.1, 0.02), "hazard", bevel=0, lv=0)
-    q.box((x - 0.19, 5.12, 0), (0.01, 0.08, 2 * GZ - 1.0), "glow_amber", bevel=0, lv=0)
-    # trolley under the bridge: hoist drum and the chute sleeve
-    trolley = r.moving("Laufkatze", (x, 4.97, 0), bridge, "Slide", Z, 1.6, "swing", "trolley runs along the bridge to and fro while the chute fills the vehicle")
-    t = Pen(trolley)
-    t.box((x, 4.83, 0), (0.62, 0.26, 0.72), "dock_dark", bevel=0.03, lv=2)
-    t.tube((x, 4.83, -0.42), (x, 4.83, 0.42), 0.13, "graphite", 14, lv=1)
-    t.ring((x, 4.83, 0.36), Z, 0.12, 0.15, 0, 0.06, "safety", 14, 0, lv=0)
-    t.box((x, 4.98, 0), (0.5, 0.04, 0.5), "graphite", bevel=0.0, lv=1)
-    t.tube((x, 3.94, 0), (x, 4.72, 0), 0.31, "graphite", 20, lv=2)
-    t.ring((x, 3.94, 0), Y, 0.3, 0.36, 0, 0.08, "safety", 20, 0, lv=1)
-    t.ring((x, 4.5, 0), Y, 0.3, 0.34, 0, 0.05, "dock", 20, 0, lv=0)
-    t.hose([(x + 0.25, 4.9, 0.3), (x + 0.4, 4.7, 0.3), (x + 0.32, 4.3, 0.24)], 0.025, "hose", 0.08, 6, lv=0)
-    # telescoping chute: three nested tubes, the lowest with the spout and its glow ring
-    parent = trolley
-    for k, (rr, y0, y1) in enumerate(((0.27, 3.72, 4.62), (0.23, 3.5, 4.4), (0.19, 3.28, 4.18))):
-        seg = r.moving(f"Ruessel{k}", (x, y0, 0), parent, "Slide", Y, -0.7, "working",
-                       f"loading chute segment {k + 1} of 3 lowers 0.7 m into the vehicle while the dock loads", bright=True)
-        g = Pen(seg)
-        g.tube((x, y0, 0), (x, y1, 0), rr, "hull" if k % 2 else "dock_light", 18, lv=2)
-        g.ring((x, y0, 0), Y, rr - 0.01, rr + 0.035, 0, 0.07, "graphite" if k < 2 else "safety", 18, 0, lv=1)
-        if k == 2:
-            g.lathe((x, y0, 0), (0, -1, 0), [(0.0, 0.0), (0.2, 0.0), (0.27, 0.16), (0.24, 0.18), (0.16, 0.04), (0, 0.04)], "dock_dark", 18, lv=1)
-            g.ring((x, y0 - 0.17, 0), Y, 0.18, 0.25, 0, 0.02, "glow_cyan", 18, 0, lv=0)
-        parent = seg
+            b.box((x + e * 0.27, 5.57, z + s * 0.475), (0.05, 0.07, 0.06), "graphite")
+        c = move(r, f"Einlassklappe{i}", hinge, p, "Turn", (s, 0, 0), 100, "working", "flap of the intake stands up while cargo moves", 3)
+        g = Form(c, bone_frame(hinge, X, (0, 0, -s), Vector(X).cross(Vector((0, 0, -s)))))
+        up = 1 if (g.turn @ Vector(Z)).y > 0 else -1
+        arc = [(-0.4, 0.05), (0.4, 0.05), (0.42, 0.25), (0.42, 0.465), (-0.42, 0.465), (-0.42, 0.25)]
+        g.plate(arc, *sorted((up * -0.01, up * 0.016)), "steel_light", 0.004, lv=2)
+        g.plate([(-0.24, 0.12), (0.24, 0.12), (0.28, 0.4), (-0.28, 0.4)], *sorted((up * 0.01, up * 0.032)), "safety", lv=1)
+        g.tube((-0.225, 0, 0), (0.225, 0, 0), 0.016, "chrome", 8)
+        for e in (-0.15, 0.15):
+            g.span((e - 0.03, e + 0.03), (-0.012, 0.13), sorted((up * -0.004, up * 0.024)), "graphite")
+    r.anchor("Port_In", (1.44, 6.4, 0), p)
+    # exhaust fans, pipes, beacon, railing
+    fan(r, p, "Luefter0", (0.35, ROOF, 2.2), 0.3, 0.3, 5, 260)
+    fan(r, p, "Luefter1", (0.35, ROOF, -2.2), 0.3, 0.3, 5, -260)
+    beacon(r, p, "Warnleuchte", (2.45, ROOF, 2.5))
+    q = plan(p, ROOF)
+    for zz in (-1.32, 1.32):
+        q.span((1.3, 1.7), sorted((zz * 1.16, zz * 2.2)), (-0.01, 0.12), "steel_deep", 0.01, lv=1)
+    b.hose([(2.2, ROOF - 0.02, -2.0), (2.2, ROOF + 0.12, -2.0), (2.2, ROOF + 0.12, -1.1), (1.95, ROOF + 0.12, -0.7)], 0.07, "steel_light", 0.12, 10)
+    railing(p, [(-0.3, 2.82), (2.6, 2.82)], ROOF, 0.55, knee=False)
+    railing(p, [(-0.3, -3.28), (1.8, -3.28)], ROOF, 0.55, knee=False)
+    f = wall(p, (0, -1), -ZB)
+    ladder(f.shift(-2.2, 0, 0), FL, 4.5, 0.27, (0.9, 2.0, 2.95), over=((4.62, 0.2), (4.6, 0.0), (ROOF - 0.01, -0.1)), gap=0.0)
 
 
-# ------------------------------------------------------------------ roof: buffer drum, lens, gear
-def roof(r, b):
-    cx, cz = DRUM
-    p = Pen(b)
-    p.lathe((cx, ROOF, cz), Y, [(0, 0), (DRUM_RA + 0.12, 0), (DRUM_RA + 0.12, 0.1), (DRUM_RA, 0.14), (0, 0.14)], "graphite", 40, lv=2)
-
-    def colour(t, k):
-        return "dock_light" if k % 3 == 0 else "hull"
-    S.drum(p, (cx, cz), DRUM_R, DRUM_RA, ROOF + 0.14, DRUM_TOP, ((ROOF + 0.24, DRUM_TOP - 0.1),), colour, ((180.0, 7.0),), 10, 18.0,
-           collars=((ROOF + 0.14, ROOF + 0.24, "safety", 0.06), (DRUM_TOP - 0.1, DRUM_TOP, "safety", 0.05)), step=5.0, bevel=0.0,
-           far_bands=((ROOF + 0.14, ROOF + 0.24, "safety"),))
-    p.lathe((cx, DRUM_TOP, cz), Y, [(0, 0), (DRUM_RA + 0.02, 0), (DRUM_RA, 0.05), (1.0, 0.2), (0.42, 0.32), (0, 0.32)], "hull", 40, lv=2)
-    for k in range(10):
-        a = 18 + 36 * k
-        f = Pen(b, bone_frame(S.at(a, 0, DRUM_TOP, (cx, cz)), S.normal(a), Y, S.tangent(a)))
-        f.plate([(0.42, 0.32), (1.0, 0.2), (DRUM_RA, 0.05), (DRUM_RA + 0.02, 0.0), (DRUM_RA + 0.02, 0.035), (1.02, 0.23), (0.44, 0.35)], -0.025, 0.025, "graphite", 0.0, lv=1)
-    p.ring((cx, DRUM_TOP + 0.08, cz), Y, 1.18, 1.21, 0, 0.025, "glow_amber", 40, 0, lv=0)
-    # inlet lens on top, Port_In above it
-    p.tube((cx, DRUM_TOP + 0.3, cz), (cx, LENS_Y - 0.12, cz), 0.2, "graphite", 14, lv=1)
-    L.lens(r, b, "Einlasslinse", (cx, LENS_Y, cz), Y, 0.28, "dock", "working", 90, "inlet lens on the buffer drum turns while beams deliver", depth=0.14, closed=False)
-    r.anchor("Port_In", (cx, 6.4, cz), b)
-    # fill gauge on the back of the drum and a dial on the front wall (below)
-    S.gauge_column(r, b, 180.0, DRUM_R, DRUM_RA, 0, ROOF + 0.24, 0.2, 0.08, 4, c=(cx, cz), top=DRUM_TOP - 0.12, glow="glow_amber", channel="dock_dark")
-    # vent fans, dish and a junction on the roof
-    for i, (x, z) in enumerate(((-0.6, 2.4), (-0.6, -2.4))):
-        p.lathe((x, ROOF, z), Y, [(0.24, 0), (0.24, 0.2), (0.225, 0.22), (0.2, 0.22), (0.2, 0.08), (0, 0.08)], "graphite", 20, lv=1)
-        p.ring((x, ROOF + 0.1, z), Y, 0.238, 0.252, 0, 0.04, "safety", 20, 0, lv=0)
-        fan = r.moving(f"Luefter{i}", (x, ROOF + 0.15, z), b, "Spin", Y, 300 if i else -300, "power", "roof vent fan of the hall")
-        Pen(fan).fan((x, ROOF + 0.15, z), Y, 0.18, 5, color="graphite_dark", tip="safety", depth=0.03, lv=1)
-        for k in range(4):
-            p.box((x, ROOF + 0.21, z - 0.13 + k * 0.085), (0.38, 0.012, 0.016), "chrome", bevel=0, lv=0)
-    L.dish(r, b, (2.9, ROOF + 0.14, -2.9), 0.3, "dish on the roof looks to and fro while the dock works")
-    p.box((2.9, ROOF + 0.07, -2.9), (0.5, 0.14, 0.5), "graphite", bevel=0.01, lv=1)
-    p.box((3.0, ROOF + 0.3, 2.8), (0.6, 0.6, 0.5), "hull", bevel=0.03, lv=1)
-    p.box((3.0, ROOF + 0.62, 2.8), (0.64, 0.05, 0.54), "safety", bevel=0.0, lv=1)
-    f = Pen(b, bone_frame((3.0, 0, 3.05), X, Y, Z))
-    f.louvre((-0.22, 0.22), (ROOF + 0.12, ROOF + 0.5), (0.0, 0.03), 4, lv=0)
-    p.hose([(2.7, ROOF + 0.3, 2.8), (2.3, ROOF + 0.18, 2.4), (cx + 0.9, ROOF + 0.4, 0.9)], 0.04, "hose", 0.1, 8, lv=0)
-
-
-# ------------------------------------------------------------------ outlets, ladder, front
-def outlets(r, b):
-    p = Pen(b)
-    for i, face, d, colour, port in OUTLETS:
-        S.outlet(r, b, i, face, d, colour, port, wide=0.74, high=0.8, depth=0.26)
-        D = Vector(d)
-        foot = Vector(face) + D * 0.24
-        p.tube((foot.x, DECK, foot.z), (foot.x, 0.58, foot.z), 0.05, "graphite", 10, lv=1)
-
-
-def ladder(r, b):
-    p = Pen(b)
-    x, z = LADDER
-    S.ladder(p, x, z, 0.19, DECK, ROOF + 0.95, cage_from=2.3, colour="safety", d=(1, 0, 0), wall_from=0.7, cage_r=0.24)
+# ------------------------------------------------------------------ apron, portal, boom
+def portal(r):
+    p = r.part("Portal")
+    b = pen(p)
+    x = HEAD_X
+    for sz in (-1, 1):
+        z = sz * 3.5
+        b.girder((x, FL - 0.02, z), (x, 5.75, z), 0.28, 0.28, "steel_light", 0.24, 0.14, up=(1, 0, 0), lv=2)
+        b.box((x, FL + 0.025, z), (0.44, 0.075, 0.44), "graphite", bevel=0.01, lv=1)
+        for y in (0.62, 0.82, 1.02):
+            b.box((x, y, z), (0.3, 0.09, 0.3), "hazard", lv=1)
+        b.box((x, 5.55, z), (0.34, 0.36, 0.34), "safety", bevel=0.015, lv=2)
+        b.strut((x, 4.6, sz * 3.42), (x, 5.45, sz * 2.6), 0.12, 0.12, "safety", up=(1, 0, 0), lv=1)
+        # stay to the hall
+        b.girder((x + 0.08, 5.48, sz * 2.3), (-0.35, 3.98, sz * 2.3), 0.14, 0.12, "steel_mid", 0.3, 0.2, lv=1)
+        b.box((-0.4, ROOF + 0.02, sz * 2.3), (0.3, 0.1, 0.26), "graphite", bevel=0.01, lv=1)
+        f = wall(p, (-1, 0), -x + 0.14)
+        f.light((sz * 3.5 - 0.02, sz * 3.5 + 0.02), (1.4, 4.4), 0.0, lv=1)
+    b.girder((x, 5.55, -3.36), (x, 5.55, 3.36), 0.3, 0.26, "steel_light", 0.24, 0.14, up=(0, 1, 0), lv=2)
+    f = wall(p, (-1, 0), -x + 0.03)
+    f.span((-0.75, 0.75), (5.47, 5.63), (-0.02, 0.12), "graphite_dark", 0.008, lv=1)
+    for k in range(5):
+        f.chevron((-0.52 + k * 0.26, 5.55), 0.075, (0.11, 0.135), "glow_cyan" if k == 2 else "hazard", down=True, lv=0)
+    # housing of the boom
+    c = BOOM_Y
+    b.box((-1.5, c + 0.33, 0), (3.0, 0.05, 0.84), "steel_mid", lv=1)
+    m = Form(p, bone_frame((0, c, 0), Z, Y, (-1, 0, 0)))                   # w = -x
+    m.band(cut_rect(-0.42, 0.42, -0.34, 0.34, 0.08), cut_rect(-0.34, 0.34, -0.26, 0.26, 0.04), 0.05, 2.95, "steel_mid", lv=2)
+    for w in (0.08, 1.0, 1.95, 2.87):
+        m.band(cut_rect(-0.47, 0.47, -0.39, 0.39, 0.1), cut_rect(-0.39, 0.39, -0.31, 0.31, 0.06), w, w + 0.1, "safety" if w > 2 else "graphite", lv=1)
     for s in (-1, 1):
-        p.hose([(x, ROOF + 0.95, s * 0.22), (x - 0.12, ROOF + 1.05, s * 0.22), (HX1 - 0.2, ROOF + 0.95, s * 0.22), (HX1 - 0.2, ROOF + 0.14, s * 0.22)],
-               0.026, "safety", 0.08, 8, lv=1)
+        f = wall(p, (0, s), 0.42)
+        for k in (0.55, 1.52, 2.45):
+            u = k * -s                                                     # u = x on the front, -x on the rear
+            f.plate(cut_rect(u - 0.33, u + 0.33, c - 0.17, c + 0.17, 0.05), -0.01, 0.022, "steel_light", 0.005, lv=0)
+        # hangers to the beam and pedestal on the hall
+        b.box((-2.6, c + 0.0, s * 0.45), (0.14, 0.3, 0.1), "graphite", lv=1)
+        b.strut((-2.6, c + 0.12, s * 0.45), (x + 0.1, 5.5, s * 0.45), 0.07, 0.08, "graphite", lv=1)
+        b.box((-0.35, (ROOF + c - 0.3) / 2, s * 0.26), (0.5, c - 0.3 - ROOF + 0.05, 0.14), "graphite", bevel=0.01, lv=2)
+    b.box((-0.35, ROOF + 0.02, 0), (0.7, 0.08, 0.9), "steel_deep", bevel=0.008, lv=1)
+    b.box((0.0, c, 0), (0.14, 0.62, 0.76), "graphite", bevel=0.02, lv=1)
+    boom(r, p)
+    return p
 
 
-def front(r, b):
-    p = Pen(b)
-    L.console(r, b, CONSOLE_X, ZF + 0.5, 1.1, 0.95, "the dock and a vehicle turn as a hologram over the desk", "dock", (CONSOLE_X, 1.05, ZF + 0.62))
-    f = wall(b, "front")
-    f.plate(cut_rect(-1.35, -0.25, 2.78, 3.58, 0.06), 0.0, 0.05, "graphite", 0.01, lv=1)
-    L.marks(r, b, (-1.1, 3.18, ZF + 0.075), LEVELS)
-    f.plate(cut_rect(0.55, 1.45, 1.5, 2.4, 0.08), 0.0, 0.05, "hull", 0.01, lv=1)
-    L.gauge(r, b, (1.0, 1.95, ZF + 0.12), 0.24, "Zeiger", "fill", -240, "fill dial of the dock's buffer: empty = up left, full = right", axis=Z)
-    L.lamp(r, b, LAMP, post_from=DECK)
-    L.bumper(b, 3.7, -3.7)
-    # cable duct from the console into the wall
-    p.box((CONSOLE_X, 0.36, ZF + 0.08), (0.3, 0.24, 0.16), "graphite", bevel=0.01, lv=1)
+def boom(r, p):
+    c = BOOM_Y
+    def tube(part, half_w, half_h, t, w0, w1, color, lv=2):
+        m = Form(part, bone_frame((0, c, 0), Z, Y, (-1, 0, 0)))
+        m.band(cut_rect(-half_w, half_w, -half_h, half_h, 0.04), cut_rect(-half_w + t, half_w - t, -half_h + t, half_h - t, 0.02), w0, w1, color, lv=lv)
+        return m
+    a = move(r, "Ausleger0", (-2.9, c, 0), p, "Slide", (-1, 0, 0), 0.85, "working", "first stage of the boom reaches out over the vehicle", 2)
+    m = tube(a, 0.32, 0.24, 0.05, 0.9, 3.08, "steel_light")
+    m.band(cut_rect(-0.345, 0.345, -0.27, 0.27, 0.05), cut_rect(-0.29, 0.29, -0.21, 0.21, 0.03), 2.99, 3.06, "safety", lv=1)
+    d = move(r, "Ausleger1", (-3.0, c, 0), a, "Slide", (-1, 0, 0), 0.85, "working", "second stage of the boom", 2)
+    m = tube(d, 0.25, 0.17, 0.05, 1.1, 3.22, "steel_mid")
+    q = pen(d)
+    q.box((-3.27, c, 0), (0.12, 0.44, 0.64), "graphite", bevel=0.015, lv=2)
+    for s in (-1, 1):                                                      # fork that carries the head
+        q.box((-3.6, c - 0.06, s * 0.27), (0.6, 0.2, 0.06), "graphite", bevel=0.01, lv=2)
+        q.solid((HEAD_X, c - 0.06, s * 0.3 - (0.0 if s > 0 else 0.035)), Z, [(0.08, 0), (0.08, 0.035)], "safety", 12, lv=1)
+    h = move(r, "Strahlkopf", (HEAD_X, c - 0.06, 0), d, "Turn", Z, 32, "swing", "emitter head swings across the hold of the vehicle", 1)
+    y = c - 0.06
+    g = pen(h)
+    g.tube((HEAD_X, y, -0.245), (HEAD_X, y, 0.245), 0.05, "chrome", 12, lv=1)
+    g.solid((HEAD_X, y + 0.18, 0), (0, -1, 0), [(0.12, 0), (0.17, 0.03), (0.17, 0.2), (0.215, 0.3), (0.215, 0.36), (0.18, 0.36)], "steel_light", 20, lv=2)
+    g.shell((HEAD_X, y + 0.18, 0), (0, -1, 0), [(0.2, 0.29), (0.235, 0.29), (0.235, 0.34), (0.2, 0.34)], "safety", 20, lv=1)
+    g.solid((HEAD_X, y + 0.18, 0), (0, -1, 0), [(0.15, 0.34), (0.15, 0.385), (0.08, 0.41)], "glow_cyan", 16, lv=1)
+    for k in range(3):
+        an = math.radians(120 * k + 90)
+        g.box((HEAD_X + 0.175 * math.cos(an), y + 0.06, 0.175 * math.sin(an)), (0.05, 0.14, 0.05), "graphite")
+
+
+def apron(r, p):
+    """Guide rollers, docking buffers, signal mast, bollards."""
+    b = pen(p)
+    q = plan(p, FL)
+    q.plate(cut_rect(-3.7, -1.35, -1.45, 1.45, 0.12), -0.008, 0.014, "steel_mid", 0.004, lv=1)
+    for k in range(3):                                                     # arrows towards the gate
+        f = q.sub(Matrix.Translation((-2.0 - k * 0.6, 0, 0)) @ Matrix.Rotation(math.radians(-90), 4, 'Z'))
+        f.chevron((0, 0), 0.42, (0.006, 0.024), "hazard", lv=1)
+    for i, s in enumerate((-1, 1)):
+        z = s * 1.95
+        for e in (-1, 1):
+            b.box((-2.55, FL + 0.05, z + e * 0.2), (2.5, 0.14, 0.06), "graphite", bevel=0.01, lv=1)
+        for x in (-3.8, -1.3):
+            b.box((x, FL + 0.07, z), (0.1, 0.24, 0.48), "steel_deep", bevel=0.012, lv=1)
+        w = move(r, f"Leitwalze{i}", (-2.55, FL + 0.16, z), p, "Spin", X, 150 , "power", "guide roller: its spiral of light runs towards the pad", 1)
+        g = pen(w)
+        g.tube((-3.755, FL + 0.16, z), (-1.345, FL + 0.16, z), 0.075, "graphite_dark", 12, chamfer=0, lv=1)
+        n = (40, 12, 0)[r.lod]
+        if n:                                                               # two strands of light wound round the roller
+            for k0 in (0, math.pi):
+                secs = []
+                for k in range(n + 1):
+                    t = k / n
+                    a = k0 + 2 * math.pi * 2.5 * t
+                    x = -3.7 + 2.3 * t
+                    ring = []
+                    for rad, dx in ((0.06, -0.075), (0.09, -0.07), (0.09, 0.07), (0.06, 0.075)):
+                        ring.append((x + dx, FL + 0.16 + rad * math.cos(a), z + rad * math.sin(a)))
+                    secs.append(ring)
+                g.loft(secs, "glow_cyan", lv=1)
+    for i, s in enumerate((-1, 1)):                                         # docking buffers at the edge of the pad
+        z = s * 2.75
+        b.box((-3.55, FL + 0.32, z), (0.4, 0.66, 0.46), "graphite", bevel=0.02, lv=2)
+        b.box((-3.55, FL + 0.665, z), (0.44, 0.06, 0.5), "safety", bevel=0.01, lv=1)
+        for e in (-1, 1):
+            b.shell((-3.76, FL + 0.42, z + e * 0.12), X, [(0.03, 0), (0.055, 0), (0.055, 0.05), (0.03, 0.05)], "steel_light", 12, lv=1)
+        c = move(r, f"Prallpuffer{i}", (-3.8, FL + 0.42, z), p, "Slide", (-1, 0, 0), 0.12, "working", "docking buffer comes out towards the vehicle", 3)
+        g = pen(c)
+        g.box((-3.85, FL + 0.42, z), (0.09, 0.34, 0.44), "hose", bevel=0.02, lv=2)
+        for e in (-1, 1):
+            g.tube((-3.83, FL + 0.42, z + e * 0.12), (-3.5, FL + 0.42, z + e * 0.12), 0.022, "chrome", 8)
+        f = wall(c, (-1, 0), 3.895)
+        f.span((z - 0.16, z + 0.16), (FL + 0.4, FL + 0.44), (-0.01, 0.012), "hazard")
+    mast(r, p)
+
+
+def mast(r, p):
+    """Two signal rollers one above the other on the front leg of the portal, seen from the pad."""
+    x, z = HEAD_X, 3.5
+    b = pen(p)
+    zz = 3.5 - 0.42
+    b.box((x, 2.75, zz + 0.2), (0.12, 0.16, 0.3), "graphite", lv=1)
+    b.box((x + 0.12, 2.75, zz), (0.06, 1.02, 0.3), "graphite", bevel=0.01, lv=1)
+    for y in (2.27, 2.75, 3.23):
+        b.box((x, y, zz), (0.26, 0.05, 0.34), "graphite", bevel=0.008, lv=1)
+    b.box((x - 0.02, 3.29, zz), (0.36, 0.05, 0.4), "safety", bevel=0.01, lv=1)
+    for i, y in enumerate((2.99, 2.51)):
+        w = move(r, f"Signalwalze{i}", (x - 0.03, y, zz), p, "Turn", Y, 180, "working", "signal: red = wait, green = cargo moves", 3)
+        n = (8, 5, 3)[r.lod]
+        g = Form(w, Matrix.Translation((x - 0.03, 0, zz)) @ PLAN)
+        for col, a0, e in (("glow_red", 90, -0.0015), ("glow_green", -90, 0.0015)):
+            g.plate([(e + 0.1 * math.cos(math.radians(a0 + 180 * k / n)), 0.1 * math.sin(math.radians(a0 + 180 * k / n))) for k in range(n + 1)], y - 0.19, y + 0.19, col, lv=2)
+        for e in (-1, 1):
+            g.solid((0, 0, y + e * 0.175), (0, 0, e), [(0.12, 0), (0.12, 0.02), (0.03, 0.026)], "steel_mid", 14)
 
 
 # ------------------------------------------------------------------ build
 def build(r):
-    b = r.part("Rumpf")
-    L.deck(r, b, 7.9, 7.9, h=DECK, cut=0.3)
-    hall(r, b)
-    gate(r, b)
-    apron(b)
-    portal(r, b)
-    roof(r, b)
-    outlets(r, b)
-    ladder(r, b)
-    front(r, b)
+    p = hall(r)
+    face(r, p)
+    roof(r, p)
+    portal(r)
+    apron(r, p)
     colliders(r)
 
 
 def colliders(r):
-    r.collider("Boden", (0, DECK / 2, 0), (7.9, DECK, 7.9))
-    r.collider("Halle", ((HX0 + HX1) / 2, (DECK + ROOF) / 2 + 0.05, (ZB + ZF) / 2), (HX1 - HX0 + 0.2, ROOF - DECK + 0.1, ZF - ZB + 0.2))
-    r.collider("Puffer", (DRUM[0], (ROOF + DRUM_TOP + 0.3) / 2, DRUM[1]), (2 * DRUM_RA + 0.2, DRUM_TOP + 0.3 - ROOF, 2 * DRUM_RA + 0.2))
-    for s in (-1, 1):
-        r.collider(f"Bein{'HV'[s > 0]}", (GX, (DECK + GIRDER[1]) / 2, s * GZ), (0.6, GIRDER[1] - DECK, 0.6))
-        r.collider(f"Traeger{'HV'[s > 0]}", ((-3.86 + HX0 + 0.55) / 2, (GIRDER[0] + GIRDER[1]) / 2 + 0.05, s * GZ), (HX0 + 0.55 + 3.86, 0.5, 0.36))
-    r.collider("Bruecke", (BRIDGE_X, 5.1, 0), (0.6, 0.5, 2 * GZ))
-    r.collider("Prallpuffer", (HX0 - 0.13, 1.05, 0), (0.3, 1.5, GATE[1] - GATE[0] + 1.2))
-    for i, face, d, _, _ in OUTLETS:
-        D = Vector(d)
-        c = Vector(face) + D * 0.24
-        size = (0.52, 1.66, 0.84) if abs(D.x) > 0.5 else (0.84, 1.66, 0.52)
-        r.collider(f"Auslass{'ABC'[i]}", (c.x, 1.07, c.z), size)
-    r.collider("Leiter", (LADDER[0], (DECK + ROOF + 0.95) / 2, 0), (0.46, ROOF + 0.95 - DECK, 0.62))
-    r.collider("Pult", (CONSOLE_X, 0.72, ZF + 0.28), (1.22, 0.96, 0.6))
+    r.collider("Boden", (0, FL / 2, 0), (7.9, FL, 7.9))
+    r.collider("HalleV", (1.15, 2.1, 2.29), (4.8, 3.76, 1.5))
+    r.collider("HalleH", (1.15, 2.1, -2.5), (4.8, 3.76, 1.98))
+    r.collider("HalleM", (1.88, 2.1, 0), (3.34, 3.76, 3.2))
+    r.collider("Tor", (-0.26, 1.6, 0), (0.56, 2.7, 3.2))
+    r.collider("Torsturz", (-0.45, 3.45, 0), (1.4, 1.0, 3.2))
+    r.collider("Puffer", (1.44, 4.6, 0), (2.4, 1.4, 2.4))
+    r.collider("BeinH", (HEAD_X, 2.95, -3.5), (0.34, 5.5, 0.34))
+    r.collider("BeinV", (HEAD_X, 2.95, 3.5), (0.34, 5.5, 0.34))
+    r.collider("Traeger", (HEAD_X, 5.55, 0), (0.34, 0.36, 7.3))
+    r.collider("Ausleger", (-1.5, BOOM_Y, 0), (3.1, 0.8, 0.96))
+    r.collider("LeitlichtH", (-2.55, 0.36, -1.95), (2.6, 0.26, 0.48))
+    r.collider("LeitlichtV", (-2.55, 0.36, 1.95), (2.6, 0.26, 0.48))
+    r.collider("PrallpufferH", (-3.63, 0.58, -2.75), (0.54, 0.72, 0.5))
+    r.collider("PrallpufferV", (-3.63, 0.58, 2.75), (0.54, 0.72, 0.5))
+    r.collider("AuslassA", (3.78, 1.07, 2.0), (0.52, 1.66, 0.84))
+    r.collider("AuslassB", (3.78, 1.07, -2.0), (0.52, 1.66, 0.84))
+    r.collider("AuslassC", (0.0, 1.07, -3.78), (0.84, 1.66, 0.52))
+    r.collider("Rohre", (1.27, 1.95, -3.58), (0.56, 2.8, 0.24))
+    r.collider("Kasten", (-0.8, 1.4, -3.56), (0.42, 0.7, 0.16))
+    r.collider("Leiter", (2.2, 2.4, -3.68), (0.56, 4.4, 0.3))
+    r.collider("Pult", (CONSOLE_X, 0.75, 3.5), (0.9, 1.0, 0.8))
+    r.collider("Pultdeckel", (CONSOLE_X, 1.3, 3.51), (0.86, 0.24, 0.14))
+    r.collider("Fuellstand", (2.05, 1.75, 3.1), (0.86, 2.6, 0.26))
+    r.collider("Tuer", (-0.62, 1.3, 3.05), (0.94, 2.1, 0.2))
     r.collider("Lampe", (LAMP[0], 1.2, LAMP[2]), (0.34, 2.0, 0.34))
-    r.collider("Poller", (3.7, DECK + 0.13, -3.7), (0.26, 0.26, 0.26))
-    r.collider("Endtraeger", (-3.8, GIRDER[1] + 0.3, 0), (0.4, 0.6, 2 * GZ + 0.3))

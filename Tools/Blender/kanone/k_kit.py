@@ -16,6 +16,7 @@ import colorsys
 import math
 import os
 import random
+import sys
 
 import bmesh
 import bpy
@@ -311,6 +312,25 @@ def arc_points(r, a0, a1, y, n):
 
 
 # ------------------------------------------------------------------ parts
+SRC = {}                        # number in the face layer "src" -> "k_deck:125 < k_deck:300" (k_audit names it)
+_src = {}
+
+
+def source():
+    """Number of the place in the k_* modules that draws the current shape."""
+    f, at = sys._getframe(2), []
+    while f and len(at) < 3:
+        file = os.path.basename(f.f_code.co_filename)
+        if file.startswith("k_") and file not in ("k_kit.py", "k_build.py") and f.f_code.co_name not in ("add", "add_at", "rivets_at", "<lambda>"):
+            at.append("%s:%d" % (file[:-3], f.f_lineno))
+        f = f.f_back
+    text = " < ".join(at)
+    if text not in _src:
+        _src[text] = len(_src) + 1
+        SRC[_src[text]] = text
+    return _src[text]
+
+
 def barrel_out(p):
     """Away from the barrel axis at Unity point p."""
     return B((p.x, 0, p.z))
@@ -326,6 +346,7 @@ class Part:
         self.collider = collider
         self.bm = bmesh.new()
         self.wear = self.bm.faces.layers.float.new("wear")
+        self.src = self.bm.faces.layers.int.new("src")
         self.colors = []
         self.obj = None
         self.mesh_transform = None
@@ -346,7 +367,7 @@ class Part:
         bm = self.bm
         mm = m if m is not None else Matrix.Identity(4)
         new = [bm.verts.new(B(mm @ Vector(v))) for v in verts]
-        slot = self._slot(color)
+        slot, src = self._slot(color), source()
         made = []
         for f in faces:
             try:
@@ -355,6 +376,7 @@ class Part:
                 continue
             face.material_index = slot
             face[self.wear] = wear
+            face[self.src] = src
             made.append(face)
         if made:
             bmesh.ops.recalc_face_normals(bm, faces=made)
@@ -428,7 +450,7 @@ class Part:
         cone, n = n == 4, 5 if n == 4 else n
         if d > 2 - CUR_LOD or not items:
             return self
-        bm, slot = self.bm, self._slot(color)
+        bm, slot, src = self.bm, self._slot(color), source()
         for pos, normal in items:
             m = axis_matrix(Vector(pos) - Vector(normal).normalized() * 0.016, normal)
             low = [bm.verts.new(B(m @ Vector((r * c, 0, r * s)))) for c, s in circle(1.0, n)]
@@ -446,6 +468,7 @@ class Part:
                     f.normal_flip()
                 f.material_index = slot
                 f[self.wear] = wear
+                f[self.src] = src
         return self
 
     def skin(self, profile, color, n=48, d=0, wear=0.2):

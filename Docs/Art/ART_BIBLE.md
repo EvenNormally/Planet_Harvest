@@ -51,23 +51,42 @@ Konzeptbild, kein Gameplay-Beleg.
    denselben Lichtkern und werfen/empfangen Schatten.
 8. **UI:** Platten mit abgeschrägten Ecken statt Pillen, keine weißen Ränder oder Schlagschatten. Cyan heißt aktiv, Ocker Hauptaktion oder Warnung, Orange Fortschritt. Zahlen fett; was sich als Ring, Balken oder Symbol zeigen lässt, steht nicht als Textzeile. Das HUD bedeckt in Ruhe höchstens 9 % des Bildes und belegt drei Ecken plus die Mitte unten. Bewegung ohne Überschwingen.
 
-## Alien-Tech (ab 02.12.2026)
+## Alien-Tech (freie Entwürfe seit 23.12.2026)
 
-Gilt für die Alien-Werkzeuge 6–11, die Alien-Fahrzeuge und den Grav-Lift (ENTSCHEIDUNGEN.md #118). Quelle:
-`Tools/Blender/alien/models_alien_tech.py`, Vorschau `Docs/Art/Alien_Tech_Vorschau.png`.
+Gilt für die sechs Alien-Werkzeuge und die drei Alien-Fahrzeuge (ENTSCHEIDUNGEN #443, #445). Alien-Technik ist **nicht mehr an die
+Regeln der menschlichen Technik gebunden**: Formensprache, Materialien und Bewegung entwirft jedes Gerät für sich. Quellen und
+ausführliche Beschreibung stehen im Kopf der Module `Tools/Blender/werkzeuge/t06…t11` und `Tools/Blender/fahrzeuge/f05`–`f07`.
+Der Grav-Lift stammt noch aus `Tools/Blender/alien/models_alien_tech.py` und folgt der älteren Formensprache (#118).
 
-- **Formensprache:** organisch-kristallin. Schalen statt Gehäuse, schwebende Segmente ohne sichtbare Achse, Ringe und
-  Linsen statt Bohrkopf und Schaufel. Knochenfarbene Streben verbinden, nichts ist verschraubt.
-- **Oberfläche:** perlmuttartige Schalen (`pearl`, `pearl_teal`, `pearl_rose`, `shell_violet`, `shell_deep`) mit der
-  Shader-Klasse 11 „Alien-Schale“ in `FieldFinish`: Dünnschicht-Schimmer, der mit dem Blickwinkel wandert. Dunkle
-  Griffe und Kammern (`dark`, `shell_night`) als Gelenkklasse.
-- **Leuchten:** biolumineszente Adern und Kerne als `PH_glow_*`-Slots (Bloom). Jedes Gerät hat genau eine Akzentfarbe:
-  Resonanzgabel türkis, Plasma-Peitsche magenta, Gravitationsgreifer violett, Phasen-Zerleger mint, Nanit-Schwarm
-  gelbgrün, Singularitäts-Werfer weiß auf schwarz, Schwebe-Sammler cyan, Kristall-Krabbler pink, Leviathan orange.
-- **Bewegung:** Teile namens `Ring` (Werkzeuge) bzw. `Ring`, `Ring2`, `Ring3` (Leviathan) drehen sich beim Einsatz um
-  die Arbeitsachse +Z; die acht Beine des Kristall-Krabblers heißen `Bein0`–`Bein7` (mit `Knie`, `Fuss`), seine
-  zwei ungleichen Scheren `Schere_L` (Brecher) und `Schere_R` (Schneider) mit beweglichem `Scherenfinger` (#323).
-- **Maße:** Handwerkzeuge etwa 0,5 m, Ursprung am Griff. Schwebe-Sammler 4,4 × 0,9 × 3,6 m, Kristall-Krabbler etwa
-  9 × 4,5 × 10 m, Leviathan etwa 26 × 18 × 60 m. Fahrzeuge haben einen Marker `Sitzpunkt`.
-- **Abgrenzung:** die klassischen Werkzeuge (Petrol, Beige, Warnstreifen) bleiben menschlich-industriell; Alien-Tech
-  verwendet keine Warnstreifen und keine Metallfarben.
+**Was weiter gilt:**
+
+- **Eine Akzentfarbe je Gerät.** Nur sie leuchtet (`PH_glow_*`). Bei den Werkzeugen ist sie gleich `AlienToolFx.Accent`, damit Gerät
+  und Effekt zusammengehören.
+- **Lesbare Funktion.** Man sieht am Gerät, was es tut, wie voll oder bereit es ist. Jede Bewegung hängt an einem echten Signal des
+  Spiels (`Player/ToolRig`, `Vehicles/VehicleRig`); Bewegung ohne Anlass gibt es nur als ruhiges Atmen.
+- **Keine Tuschelinien.** Konturen bekommen nur Gelände und menschliche Technik.
+- **Vorhandene Materialklassen.** Schalen in der Klasse „Alien-Schale“ (`K.ALIEN` = 10, `uv1.x` = 11, Perlmutt in `FieldFinish.hlsl`),
+  dunkle Kerne und Griffe als Gelenkklasse, Licht als Kristallklasse. Keine Warnstreifen.
+- **Maße.** Werkzeuge mit Ursprung am Griff, Außenmaße ±10 % des Vorgängers, Fahrzeuge ebenso; Anker wie `Sitzpunkt` bleiben.
+
+**Werkzeuge:**
+
+| Gerät | Entwurf | Akzent | Woran man den Zustand liest |
+| --- | --- | --- | --- |
+| Resonanzgabel | „Die Glocke im Kelch“: zwei gekreuzte Stimmgabeln auf einem Stab, der in einer Blüte endet; darin wartet der Klöppel | Türkis | Blüte springt auf, Klöppel schlägt an, drei Wellenringe laufen voraus; die verschobenen Gewichte gleiten zurück, bis das Gerät wieder gestimmt ist |
+| Plasma-Peitsche | „Die Farnspirale“: ein Rückgrat aus 14 Wirbeln, eingerollt wie ein Farn, zwischen zwei Haspeln | Magenta | Spirale rollt aus und legt den Plasmafaden frei; der Vorrat über der Hand leert und füllt sich |
+| Gravitationsgreifer | „Die gefangene Masse“: eine schwere Lichtperle in drei Kardanringen, davor ein Kelch aus fünf Blättern | Violett | Beim Laden wirbeln die Ringe, das Gegengewicht steigt über den Kamm; beim Treffer schließt sich der Kelch zur Faust |
+| Phasen-Zerleger | „Der Tunnel im Modell“: zwei Portale auf zwei langen, in Scheiben geschnittenen Klingen | Mint | Der erste Klick schickt das Endportal voraus, dazwischen steht der Tunnel als Licht; der Schnitt lässt ihn verschwinden |
+| Nanit-Schwarm | ein aufgeschnittener Nautilus, der einen Schwarm ausbrütet | Gelbgrün | Jede Kammer ist ein Teil der Ladung: nach dem Einsatz leer, dann wächst die Brut Kammer für Kammer nach |
+| Singularitäts-Werfer | ein schwarzer Mond, der einen Stern hält, ohne Lauf und Mündung | Weiß auf Schwarz | Beim Wurf richten sich drei Ringe aus und fahren zum Lauf aus; danach hängt der Käfig schlaff, bis die nächste Kugel verdichtet ist |
+
+**Fahrzeuge:**
+
+| Fahrzeug | Entwurf | Akzent | Woran man den Zustand liest |
+| --- | --- | --- | --- |
+| Schwebe-Sammler (4,3 × 1,0 × 3,6 m) | „Gezeitensichel“: eine Sichel aus zwölf schwebenden Wirbeln um ein schmales Boot; Mund, Schlund, Herz, Sichel in einer Linie | Cyan | Mund neigt sich beim Sammeln zum Boden, zehn Speicherperlen steigen mit der Füllung aus der Sichel |
+| Kristall-Krabbler (9,0 × 4,4 × 9,0 m) | „Wandelnde Geode“: eine Knospe auf acht Stelzen, darin ein klingender Kristall in drei Kardanringen; zwei Sicheln mit Stimmgabeln, keine Scheren | Pink | Was arbeitet, öffnet sich wie eine Blüte, was schläft, ist Knospe; Rippen öffnen sich mit der Pulsladung, sechs Kristalle zeigen den Laderaum |
+| Leviathan (Modell 34 × 24 × 69 m, im Spiel auf 26 × 18 × 60 m eingepasst) | „Das Tier ist der Schlund“: acht Blütenblätter, drei Mahlkränze, sieben frei schwimmende Segmente, Kelch am Schwanz | Orange | Blätter öffnen sich um den Biss, jede verschluckte Schicht wandert als Licht von Reif zu Reif und verlässt den Kelch in den Orbit |
+
+**Abgrenzung:** Menschliche Technik (klassische Werkzeuge, HoverBike, HoverHauler, Riesenbohrer, Schaufelradbagger, Transportdrohne,
+Gebäude, Strahlgeräte) folgt weiter den Regeln oben.

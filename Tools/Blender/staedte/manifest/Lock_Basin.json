@@ -6,7 +6,7 @@
   "bury": 2.0,
   "site": true,
   "interior": [[0, 0.9, 0, 7.4, 1.5, 7.4]],
-  "tris": [11203, 3636, 1292],
+  "tris": [11290, 3894, 1320],
   "extra_tris": {"reveal": 760, "lines": 786},
   "colliders": 7,
   "reveal": {"part": "Lock_Basin_Reveal", "kind": "rise", "amount": 1.5, "axis": [0, 1, 0], "pivot": [0.0, 1.0, 0.0]}

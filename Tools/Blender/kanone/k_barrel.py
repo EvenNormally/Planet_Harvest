@@ -25,7 +25,7 @@ def deg(width, r):
 def shell(p, a, width, y0, y1, r0, r1, color, d=0, wear=0.2, bev=0.0):
     """Curved plate on the barrel: centre angle a, tangential width in metres, from radius r0 to r1."""
     h = deg(width, r1) / 2
-    steps = max(1, int(round(2 * h / 7.5)))
+    steps = max(1, math.ceil(2 * h / 7.5 - 0.05))      # a coarser plate would sag below the rivets on it
     p.add(K.geo_lathe([(r0, y0), (r1, y0), (r1, y1), (r0, y1)], steps, True, a - h, a + h), None, color, bev, d, wear)
 
 
@@ -39,8 +39,8 @@ def ring_rivets(p, y, r, count, color="steel_dark", start=0.0, size=0.06, h=0.04
     p.rivets(items, size, h, color, n, d)
 
 
-def handwheel(p, centre, normal, r, color="red", d=1):
-    """Spoked hand wheel on a spindle."""
+def handwheel(p, centre, normal, r, color="red", d=1, stem=0.55):
+    """Spoked hand wheel on a spindle; stem = its length behind the wheel as a share of r."""
     m = K.axis_matrix(centre, normal)
     pts = [m @ Vector((r * c, 0, r * s)) for c, s in circle(1.0, 12)]
     p.sweep(pts, circle(r * 0.11, 4), color, closed=True, caps=False, up=normal, d=d, wear=0.6)
@@ -50,7 +50,7 @@ def handwheel(p, centre, normal, r, color="red", d=1):
         lift = Vector(normal).normalized() * (0.004 * k)          # crossing spokes never share a plane
         p.beam(Vector(centre) - v + lift, Vector(centre) + v + lift, r * 0.12, r * 0.1, color, up=normal, bev=0, d=d, wear=0.5)
     n = Vector(normal).normalized()
-    p.rod(Vector(centre) - n * r * 0.55, Vector(centre) + n * r * 0.16, r * 0.16, "steel", n=8, d=d)
+    p.rod(Vector(centre) - n * r * stem, Vector(centre) + n * r * 0.16, r * 0.16, "steel", n=8, d=d)
 
 
 def pipe_run(p, points, r, color, n=8, d=0, wear=0.25):
@@ -80,10 +80,14 @@ def build_base(m):
     p.lathe([(4.4, D + 0.4), (5.62, D + 0.4), (5.62, 5.7), (5.5, 5.85), (5.5, 8.7), (4.4, 8.7)], "graphite_dark", n=N, closed=True)
     p.lathe([(5.4, 5.55), (5.86, 5.55), (5.94, 5.65), (5.94, 6.05), (5.86, 6.15), (5.4, 6.15)], "gun", n=N, closed=True, wear=0.4)
     ring_rivets(p, 5.85, 5.94, 36, "steel", 5, 0.085, 0.07, 6)
-    p.lathe([(4.4, 8.6), (5.6, 8.6), (6.0, 8.95), (6.12, 9.1), (6.12, 9.72), (5.95, 9.86), (4.4, 9.86)], "red", n=N, closed=True, wear=0.5)
-    p.lathe([(4.4, 9.8), (5.5, 9.8), (5.5, 9.93), (5.3, 9.99), (4.4, 9.99)], "gun", n=N, closed=True, wear=0.5)
-    ring_rivets(p, 9.41, 6.12, 36, "steel", 0, 0.1, 0.08, 6)
-    p.rivets([(polar(5.72, a, 9.86), UP) for a in range(4, 360, 12)], 0.09, 0.08, "steel_dark", 6)
+    # (the collar steps back behind the foot of the vertical rail, which sinks in here on a shot)
+    verts, faces = K.geo_lathe([(4.43, 8.6), (5.6, 8.6), (6.0, 8.95), (6.12, 9.1), (6.12, 9.72), (5.95, 9.86), (4.43, 9.86)], K.seg(N), True)
+    verts = [polar(min(5.8, math.hypot(x, z)), math.degrees(math.atan2(x, z)), y) if near(math.degrees(math.atan2(x, z)), Lo.RAIL_A, 15.1) else (x, y, z)
+             for x, y, z in verts]
+    p.add((verts, faces), None, "red", 0, 0, 0.5)
+    p.lathe([(4.46, 9.8), (5.5, 9.8), (5.5, 9.93), (5.3, 9.99), (4.46, 9.99)], "gun", n=N, closed=True, wear=0.5)
+    ring_rivets(p, 9.41, 6.12, 36, "steel", 0, 0.1, 0.08, 6, skip=lambda a: near(a, Lo.RAIL_A, 21))
+    p.rivets([(polar(5.72, a, 9.86), UP) for a in range(4, 360, 12) if not near(a, Lo.RAIL_A, 12)], 0.09, 0.08, "steel_dark", 6)
     # armour plates between the ribs, two tiers, riveted
     rnd = random.Random(11)
     for (y0, y1, r) in ((D + 0.5, 5.5, 5.62), (6.2, 8.56, 5.5)):
@@ -92,7 +96,7 @@ def build_base(m):
             if near(a, 0, 26):
                 continue
             col = rnd.choices(("blue", "blue_dark", "gun", "primer"), (5, 4, 2, 1))[0]
-            shell(p, a, 2.62, y0, y1, r, r + 0.09 + 0.03 * (k % 2), col, wear=0.35)
+            shell(p, a, 2.62, y0, y1, r - 0.03, r + 0.09 + 0.03 * (k % 2), col, wear=0.35)
             items = []
             for e in (-1, 1):
                 for j in range(3):
@@ -105,7 +109,7 @@ def build_base(m):
             a = 30 * k
             if near(a, 0, 26):
                 continue
-            shell(p, a, 0.34, y0, y1, r, r + 0.2, "graphite", d=1, wear=0.5)
+            shell(p, a, 0.34, y0 + 0.004, y1 - 0.004, r - 0.05, r + 0.2, "graphite", d=1, wear=0.5)
     # red wedge feet with foot plates (concept: red claws that hold the barrel on the deck)
     for a in FEET:
         F = rframe(a, 0, 0)
@@ -118,7 +122,7 @@ def build_base(m):
                 p.bolt(F @ Vector((r, D + 0.16, dz)), UP, "steel", 0.08, 0.08)
         q0, q1 = F @ Vector((7.7, D + 0.58, 0)), F @ Vector((6.35, 5.67, 0))
         out = (polar(1, a) * 0.8 + UP * 0.22).normalized()
-        p.rivets([(q0.lerp(q1, t) + polar(0.02, a), polar(2.25, a, 0) + UP * 1.45) for t in (0.1, 0.35, 0.6, 0.85)], 0.09, 0.07, "steel", 6)
+        p.rivets([(q0.lerp(q1, t) - polar(0.012, a), polar(2.25, a, 0) + UP * 1.45) for t in (0.1, 0.35, 0.6, 0.85)], 0.09, 0.07, "steel", 6)
     # fixed barrels of the recoil cylinders (the rods are SE_Recoil_XX)
     for a in Lo.RECOIL_ANGLES:
         c = polar(5.98, a)
@@ -184,7 +188,7 @@ def _rear(p):
             bev=0.04, wear=0.4)
     p.box((0, 4.35, 6.12), (1.4, 2.1, 0.12), "primer", m=R, bev=0.03, wear=0.5)
     p.rivets([(R @ Vector((sx * 0.6, 3.5 + 0.42 * k, 6.18)), (0, 0, -1)) for sx in (-1, 1) for k in range(5)], 0.06, 0.05)
-    handwheel(p, R @ Vector((0, 4.4, 6.42)), (0, 0, -1), 0.3)
+    handwheel(p, R @ Vector((0, 4.4, 6.42)), (0, 0, -1), 0.3, stem=0.9)
     p.box((0, 7.0, 6.12), (1.7, 1.9, 0.1), "graphite_dark", m=R, bev=0.02)
     for k in range(7):
         p.box((0, 6.25 + 0.25 * k, 6.2), (1.56, 0.05, 0.2), "gun", m=R @ Matrix.Identity(4), rot=(28, 0, 0), bev=0, d=1, wear=0.6)
@@ -238,7 +242,7 @@ def build_recoil(m):
         p = m.part("SE_Recoil_%02d" % (k + 1), "TOWER", tuple(top), {"ph_length": round(8.98 - 4.2, 3),
                    "ph_role": "recoil rod, pivot at the upper end; squash local y"})
         c = polar(5.98, a)
-        p.lathe([(0, 4.2), (0.23, 4.2), (0.23, 8.98), (0, 8.98)], "steel", pos=tuple(c), n=14, wear=0.6)
+        p.lathe([(0, 4.2), (0.23, 4.2), (0.23, 8.97), (0, 8.97)], "steel", pos=tuple(c), n=14, wear=0.6)
         p.lathe([(0.2, 8.4), (0.36, 8.4), (0.4, 8.5), (0.4, 8.98), (0.2, 8.98)], "red", pos=tuple(c), n=14, closed=True, bev=0.02, wear=0.5)
         p.lathe([(0.2, 7.3), (0.3, 7.3), (0.3, 7.42), (0.2, 7.42)], "rubber", pos=tuple(c), n=14, closed=True, d=1)
 
@@ -254,16 +258,16 @@ def digit_plate(p, number, y, a=0.0):
     r = Lo.PLATE_R + 0.03
     shell(p, a, 1.35, y - 0.78, y + 0.78, Lo.CORE_R, r + 0.05, "stencil", wear=0.7)
     p.rivets([(polar(r + 0.05, a + e * 6.9, y + f * 0.66), polar(1, a + e * 6.9)) for e in (-1, 1) for f in (-1, 0, 1)], 0.055, 0.045)
-    bars = {"a": (0, 0.5, 0.62, 0.16), "g": (0, 0, 0.62, 0.16), "d": (0, -0.5, 0.62, 0.16), "b": (0.26, 0.25, 0.16, 0.44),
-            "c": (0.26, -0.25, 0.16, 0.44), "f": (-0.26, 0.25, 0.16, 0.44), "e": (-0.26, -0.25, 0.16, 0.44)}
+    bars = {"a": (0, 0.5, 0.62, 0.16), "g": (0, 0, 0.62, 0.16), "d": (0, -0.5, 0.62, 0.16), "b": (0.26, 0.25, 0.16, 0.33),
+            "c": (0.26, -0.25, 0.16, 0.33), "f": (-0.26, 0.25, 0.16, 0.33), "e": (-0.26, -0.25, 0.16, 0.33)}      # stencil: the bars do not overlap
     for s in DIGITS[number]:
         x, dy, w, h = bars[s]
         # x to the right of a viewer who looks at the barrel from outside
         shell(p, a - deg(x, r), w, y + dy - h / 2, y + dy + h / 2, r, r + 0.066, "graphite_dark", d=1, wear=0.4)
 
 
-def ladder(p, y0, y1, step=1.0):
-    """Ladder with a back cage at LADDER_A, clear of the bolt bands."""
+def ladder(p, y0, y1, step=1.0, cage_foot=None):
+    """Ladder with a back cage at LADDER_A, clear of the bolt bands. cage_foot = height of the lowest hoop."""
     a = Lo.LADDER_A
     F = rframe(a, 0, 0)
     r = 5.52
@@ -271,20 +275,22 @@ def ladder(p, y0, y1, step=1.0):
         p.beam(F @ Vector((r, y0, e * 0.25)), F @ Vector((r, y1, e * 0.25)), 0.05, 0.1, "gun_light", up=polar(1, a), bev=0, wear=0.5)
         for y in (y0 + 0.4, y0 + 2.78, y0 + 5.26, y1 - 0.4):
             if y1 - y0 > 6:
-                p.box((r - 0.4, y, e * 0.25), (0.8, 0.08, 0.05), "gun", m=F, bev=0, d=1)
+                p.box((r - 0.4, y, e * 0.25), (0.8, 0.08, 0.04), "gun", m=F, bev=0, d=1)
     n = int(round((y1 - y0) / 0.4))
     for k in range(n):
         p.box((r, y0 + 0.2 + 0.4 * k, 0), (0.045, 0.045, 0.5), "steel", m=F, bev=0, d=1, wear=0.9)
     if step:
         cage = [(r, -0.27), (r + 0.3, -0.4), (r + 0.6, -0.3), (r + 0.74, 0), (r + 0.6, 0.3), (r + 0.3, 0.4), (r, 0.27)]
-        k = 0
-        y = y0 + 0.6
+        y = y0 + 0.6 if cage_foot is None else cage_foot
+        foot = y0 if cage_foot is None else cage_foot - 0.03
         while y < y1:
             p.sweep([F @ Vector((x, y, z)) for x, z in cage], [(-0.012, -0.04), (0.012, -0.04), (0.012, 0.04), (-0.012, 0.04)], "red",
                     up=UP, d=1, wear=0.5)
             y += step
         for x, z in cage[1:-1]:
-            p.beam(F @ Vector((x, y0, z)), F @ Vector((x, y1, z)), 0.045, 0.02, "red", up=F.to_3x3() @ Vector((x - r - 0.2, 0, z)), bev=0, d=1,
+            # behind the hoops: the strip sinks into their inner face only
+            away = (F.to_3x3() @ Vector((x - r - 0.2, 0, z))).normalized()
+            p.beam(F @ Vector((x, foot, z)) - away * 0.018, F @ Vector((x, y1, z)) - away * 0.018, 0.045, 0.024, "red", up=away, bev=0, d=1,
                    wear=0.4)
 
 
@@ -307,7 +313,7 @@ def steam_valve(p, a, y, r=5.1):
     p.rod(F @ Vector((4.82, 0, 0)), F @ Vector((4.92, 0, 0)), 0.34, "red", n=10, d=1, wear=0.5)
     p.rod(F @ Vector((5.5, -0.34, 0)), F @ Vector((5.5, 0.34, 0)), 0.22, "gun_light", n=8, d=0, wear=0.5)
     p.rod(F @ Vector((5.5, 0.34, 0)), F @ Vector((5.5, 0.44, 0)), 0.29, "graphite", n=8, d=1)
-    handwheel(p, F @ Vector((5.5, 0.66, 0)), UP, 0.26)
+    handwheel(p, F @ Vector((5.5, 0.66, 0)), UP, 0.26, stem=0.9)
     pipe_run(p, [F @ Vector((5.5, -0.3, 0)), F @ Vector((5.52, -0.75, 0)), F @ Vector((5.62, -0.95, 0.08)), F @ Vector((5.95, -1.05, 0.2))], 0.11, "primer", d=1)
 
 
@@ -329,7 +335,7 @@ def tanks(p, a, y0, y1, r=5.66):
 def gallery(p, ym):
     """Maintenance gallery: grated floor on cast brackets, open at the rail and at the ladder."""
     a0, a1 = Lo.LADDER_A + 9, Lo.RAIL_A - 20 + 360
-    p.lathe([(4.82, ym), (6.12, ym), (6.12, ym + 0.07), (4.82, ym + 0.07)], "deck_dark", n=N, closed=True, a0=a0, a1=a1, wear=0.5)
+    p.lathe([(4.82, ym), (6.12, ym), (6.12, ym + 0.07), (4.82, ym + 0.07)], "deck_dark", n=N, closed=True, a0=a0 + 0.1, a1=a1 - 0.1, wear=0.5)
     p.lathe([(6.1, ym - 0.14), (6.2, ym - 0.14), (6.2, ym + 0.2), (6.1, ym + 0.2)], "red", n=N, closed=True, a0=a0, a1=a1, wear=0.6)
     count = 13
     for k in range(count + 1):
@@ -337,7 +343,7 @@ def gallery(p, ym):
         F = rframe(a, 0, 0)
         p.frame_prism([(4.78, ym - 1.25), (4.95, ym - 1.25), (6.08, ym - 0.2), (6.08, ym), (4.78, ym)],
                       [(4.9, ym - 0.98), (5.0, ym - 1.02), (5.78, ym - 0.26), (5.78, ym - 0.14), (4.9, ym - 0.14)], -0.07, 0.07, "gun", m=F, wear=0.4)
-        p.box((6.12, ym + 0.6, 0), (0.06, 1.1, 0.06), "red", m=F, bev=0, d=0, wear=0.5)
+        p.box((6.12, ym + 0.59, 0), (0.06, 1.08, 0.06), "red", m=F, bev=0, d=0, wear=0.5)
     for h, r, dd in ((1.14, 0.05, 0), (0.64, 0.03, 1)):
         pts = K.arc_points(6.12, a0 + 1, a1 - 1, ym + h, 30)
         ends = [polar(4.95, a0 + 1, ym + h)] + pts + [polar(4.95, a1 - 1, ym + h)]
@@ -345,6 +351,26 @@ def gallery(p, ym):
     for k in range(3):
         a = a0 + 40 + 95 * k
         p.box(polar(6.22, a, ym + 0.03), (0.5, 0.14, 0.04), "warn", rot=(0, a, 0), bev=0, d=1)
+
+
+def pipe_shoes(p, i, y0, top):
+    """Shoes of the barrel behind the two standing pipes (buyer hatch, water riser) and the slot the hatch pipe reaches into.
+    They ride with the recoil, the pipes do not: every shoe ends short of the pipe's clamp."""
+    a = Lo.BUYER_A
+    for y in Lo.BUYER_CLAMPS:
+        if y0 < y < top:
+            p.beam(polar(4.75, a, y + 0.08), polar(Lo.BUYER_PIPE_R - 0.38, a, y + 0.08), 0.3, 0.12, "graphite", bev=0, d=1)
+    s0, s1 = Lo.BUYER_SLOT
+    if y0 < s0 < top:
+        shell(p, a, 0.8, s0 + 0.01, s1 - 0.01, Lo.CORE_R - 0.015, 4.96, "soot")
+        for e in (-1, 1):
+            shell(p, a + e * deg(0.4, 5.02), 0.12, s0, s1, 4.72, 5.02, "graphite", d=1, wear=0.5)
+        shell(p, a, 0.72, s1 - 0.1, s1 - 0.02, 4.75, 5.005, "graphite", d=1, wear=0.5)
+    a, r = Lo.WATER_RISER_ANGLE, Lo.RISER_PIPE_R
+    for y in Lo.RISER_CLAMPS:
+        if y0 < y < top:
+            p.box(tuple(polar((r + 4.75) / 2, a, y + 0.06)), (r - 4.75 + 0.1, 0.08, 0.16), "graphite", rot=(0, a, 0), d=1)
+            p.box(tuple(polar((4.7 + r - 0.22) / 2, a, y + 0.045)), (0.12, 0.14, r - 0.22 - 4.7), "graphite", rot=(0, a, 0), d=1)
 
 
 def segment_geo(p, i, y0):
@@ -355,7 +381,7 @@ def segment_geo(p, i, y0):
     # body, joint flanges with gussets and bolts
     p.skin([(Lo.CORE_R, y0), (Lo.CORE_R, top)], "graphite_dark")
     p.skin([(4.7, y0), (5.14, y0), (5.14, y0 + 0.26), (5.08, y0 + 0.32), (4.6, y0 + 0.32)], "gun", wear=0.5)
-    p.skin([(4.6, top - 0.32), (5.08, top - 0.32), (5.14, top - 0.26), (5.14, top)], "gun", wear=0.5)
+    p.skin([(4.6, top - 0.32), (5.08, top - 0.32), (5.14, top - 0.26), (5.14, top), (4.7, top)], "gun", wear=0.5)
     fl = [a for a in range(6, 360, 15 if i < 2 else 18) if not near(a, Lo.RAIL_A, 13)]
     # nobody stands next to the upper segments: cheaper and sparser rivet heads up there
     rn, hex_n = (5, 6) if i < 1 else (4, 4)
@@ -366,7 +392,8 @@ def segment_geo(p, i, y0):
             continue
         F = rframe(a, 0, 0)
         p.prism([(4.7, y0 + 0.27), (5.1, y0 + 0.27), (4.86, y0 + 0.85), (4.7, y0 + 0.85)], -0.05, 0.05, "gun", m=F, d=1, wear=0.5)
-        p.prism([(4.7, top - 0.85), (4.86, top - 0.85), (5.1, top - 0.27), (4.7, top - 0.27)], -0.05, 0.05, "gun", m=F, d=1, wear=0.5)
+        if i != 1 or not near(a, Lo.BUYER_A, 6):       # there the slot of the hatch pipe reaches up to the flange
+            p.prism([(4.7, top - 0.85), (4.86, top - 0.85), (5.1, top - 0.27), (4.7, top - 0.27)], -0.05, 0.05, "gun", m=F, d=1, wear=0.5)
     # three staggered plate courses: in-and-out plates, butt straps with double rivet rows, seam rivets
     edges = [y0 + 0.3, y0 + BAND_Y[0], y0 + BAND_Y[1], top - 0.3]
     for c in range(3):
@@ -382,7 +409,7 @@ def segment_geo(p, i, y0):
             joint = a + 22.5
             if near(joint, Lo.RAIL_A, 9):
                 continue
-            shell(p, joint, 0.36, ya, yb, Lo.CORE_R, r + 0.045, col if rnd.random() < 0.6 else "gun", d=1, wear=0.45)
+            shell(p, joint, 0.36, ya + 0.004, yb - 0.004, Lo.CORE_R, r + 0.045, col if rnd.random() < 0.6 else "gun", d=1, wear=0.45)
             items = []
             for e in (-1, 1):
                 aa = joint + e * 1.35
@@ -414,8 +441,9 @@ def segment_geo(p, i, y0):
     # T-ribs with a bolted cap strip
     for a in RIBS:
         F = rframe(a, 0, 0)
-        p.box((4.94, y0 + 4.0, 0), (0.4, 7.36, 0.12), "gun", m=F, bev=0)
-        p.box((5.15, y0 + 4.0, 0), (0.06, 7.36, 0.42), "blue_dark" if i % 2 else "gun", m=F, bev=0, wear=0.5)
+        p.box((4.94, y0 + 4.0, 0), (0.4, 7.34, 0.12), "gun", m=F, bev=0)
+        # (coarse levels: the red bands sag between their corners, the strip steps back behind them)
+        p.box((5.15 - (0, 0.02, 0.05)[K.CUR_LOD], y0 + 4.0, 0), (0.06, 7.36, 0.42), "blue_dark" if i % 2 else "gun", m=F, bev=0, wear=0.5)
         items = [(F @ Vector((5.18, y0 + 0.8 + 0.8 * j, e * 0.13)), polar(1, a)) for j in range(9) for e in (-1, 1)
                  if min(abs(0.8 + 0.8 * j - by) for by in BAND_Y) > 0.32]
         p.rivets(items, 0.055, 0.045, n=rn)
@@ -433,7 +461,7 @@ def segment_geo(p, i, y0):
         done.append(a)
         mid = (edges[c] + edges[c + 1]) / 2 + rnd.uniform(-0.2, 0.2)
         ro = r + 0.09
-        shell(p, a, w, mid - h / 2, mid + h / 2, Lo.CORE_R, ro, rnd.choice(("primer", "gun", "gun_light", "red_dark", "blue_pale")), d=1, wear=0.6)
+        shell(p, a, w, mid - h / 2, mid + h / 2, Lo.CORE_R - 0.04, ro, rnd.choice(("primer", "gun", "gun_light", "red_dark", "blue_pale")), d=1, wear=0.6)
         ha, items = deg(w, ro) / 2 - 0.9, []
         nx, ny = max(2, int(w / 0.3)), max(2, int(h / 0.32))
         for j in range(nx + 1):
@@ -445,8 +473,10 @@ def segment_geo(p, i, y0):
                 items.append((polar(ro, a + f * ha, mid - h / 2 + h * j / ny), polar(1, a + f * ha)))
         p.rivets(items, 0.05, 0.045, "steel", rn)
     digit_plate(p, i + 1, y0 + 6.45)
-    ladder(p, y0, top, 1.0 if i < 2 else 4 / 3)
+    # segment 1 sinks into the breech on a shot: nothing wider than its collar hangs lower than the recoil
+    ladder(p, y0, top, 1.0 if i < 2 else 4 / 3, y0 + Lo.RECOIL + 0.1 if i == 0 else None)
     pipe_strand(p, y0, top)
+    pipe_shoes(p, i, y0, top)
     if B:
         gallery(p, y0 + 5.56)
         tanks(p, 176, y0 + 5.65, y0 + 7.55, 5.7)
@@ -454,7 +484,7 @@ def segment_geo(p, i, y0):
         tanks(p, 174, y0 + 0.9, y0 + 4.9)
     if i in (0, 3, 4, 7):
         steam_valve(p, 207, y0 + 4.05)
-        steam_valve(p, 14 if i else 350, y0 + 1.75)
+        steam_valve(p, 14 if i else 350, y0 + (1.75 if i else 4.05))
     if i in (0, 3, 6):
         pipe_run(p, [polar(5.42, 226, y0 + 6.9)] + K.arc_points(5.42, 222, 205, y0 + 7.0, 4) + [polar(4.75, 203, y0 + 7.0)], 0.09, "primer", d=1)
     if i in (2, 3, 5, 7):
@@ -493,7 +523,7 @@ def build_crown(m):
         p.lathe([(3.9, c0 + y), (4.02, c0 + y - 0.06), (4.02, c0 + y + 0.3), (3.9, c0 + y + 0.24)], "graphite_dark", n=N, closed=True, d=1, wear=0.7)
     for k in range(16):
         a = 22.5 * k
-        p.box(polar(3.97, a, c0 + 5.1), (0.3, 7.0, 0.1), "graphite_dark", rot=(0, a, 0), bev=0, d=1, wear=0.8)
+        p.box(polar(3.985, a, c0 + 5.1), (0.3, 7.0, 0.13), "graphite_dark", rot=(0, a, 0), bev=0, d=1, wear=0.8)
     # joint flange, reinforced ring with bolt rows, red band under the bell
     p.lathe([(4.6, c0), (5.14, c0), (5.14, c0 + 0.26), (5.08, c0 + 0.32), (4.6, c0 + 0.32)], "gun", n=N, closed=True, wear=0.5)
     p.rivets([(polar(4.98, a, c0 + 0.32), UP) for a in range(6, 360, 12)], 0.085, 0.09, "steel", 6)
@@ -518,15 +548,15 @@ def build_crown(m):
     for k in range(16):
         a = 22.5 * k + 11.25
         off = 0.15 - 0.05 * (k % 2)
-        outer = [(flare(y) + off, c0 + y) for y in (4.0, 5.4, 6.8, 7.9, 8.6)]
-        inner = [(flare(y) - 0.02, c0 + y) for y in (8.6, 7.9, 6.8, 5.4, 4.0)]
+        outer = [(flare(y) + off, c0 + y) for y in (4.0, 5.4, 6.8, 7.9, 8.59)]
+        inner = [(flare(y) - 0.02, c0 + y) for y in (8.59, 7.9, 6.8, 5.4, 4.0)]
         col = rnd.choices(("blue", "blue_dark", "blue_pale", "gun", "primer"), (50, 22, 10, 8, 10))[0]
         p.add(K.geo_lathe(outer + inner, (3, 2, 1)[K.CUR_LOD], True, a - 11.1, a + 11.1), None, col, 0, 0, 0.4)
         j = a + 11.25
         if near(j, Lo.RAIL_A, 9):
             continue
-        outer = [(flare(y) + 0.2, c0 + y) for y in (4.0, 5.4, 6.8, 7.9, 8.5)]
-        inner = [(flare(y), c0 + y) for y in (8.5, 7.9, 6.8, 5.4, 4.0)]
+        outer = [(flare(y) + 0.2, c0 + y) for y in (4.01, 5.4, 6.8, 7.9, 8.5)]
+        inner = [(flare(y), c0 + y) for y in (8.5, 7.9, 6.8, 5.4, 4.01)]
         p.add(K.geo_lathe(outer + inner, 1, True, j - 1.9, j + 1.9), None, "gun", 0, 1, 0.5)
         items = []
         for y in (4.4, 5.0, 5.7, 6.4, 7.0):
@@ -536,19 +566,19 @@ def build_crown(m):
         p.rivets(items, 0.06, 0.05, n=4)
         # fins that carry the muzzle ring
         F = rframe(j, 0, 0)
-        p.prism([(5.0, c0 + 5.9), (5.18, c0 + 5.9), (5.98, c0 + 8.2), (5.98, c0 + 8.6), (5.3, c0 + 8.6)], -0.09, 0.09, "red_dark", m=F, wear=0.5)
+        p.prism([(5.18, c0 + 5.9), (5.98, c0 + 8.2), (5.98, c0 + 8.57)] + [(flare(y) + 0.04, c0 + y) for y in (8.57, 7.9, 6.8, 5.9)], -0.09, 0.09, "red_dark", m=F, wear=0.5)
     # hoop around the bell
     p.skin([(flare(6.6) + 0.1, c0 + 6.6), (flare(6.6) + 0.25, c0 + 6.6), (flare(6.95) + 0.25, c0 + 6.95), (flare(6.95) + 0.1, c0 + 6.95)], "red", wear=0.4)
     # muzzle ring: eight bolted red segments on a dark seat, steel lip towards the bore
     R = Lo.MUZZLE_R
-    p.lathe([(4.02, c0 + 8.5), (R - 0.1, c0 + 8.5), (R - 0.1, c0 + 9.8), (4.6, c0 + 9.8), (4.02, c0 + 9.3)], "graphite_dark", n=N, closed=True)
+    p.lathe([(4.02, c0 + 8.66), (R - 0.1, c0 + 8.66), (R - 0.1, c0 + 9.8), (4.64, c0 + 9.8), (4.6, c0 + 9.7), (4.1, c0 + 9.15), (4.02, c0 + 8.98)], "graphite_dark", n=N, closed=True)
     prof = [(4.62, c0 + 8.62), (R - 0.18, c0 + 8.45), (R, c0 + 8.62), (R, c0 + 9.7), (R - 0.14, c0 + 9.88), (4.72, c0 + 9.88), (4.62, c0 + 9.8)]
     for k in range(8):
         p.add(K.geo_lathe(prof, (6, 3, 2)[K.CUR_LOD], True, 45 * k + 0.35, 45 * k + 44.65), None, "red", 0, 0, 0.45)
         for e in (3.4, 41.6):
-            p.box(polar(R - 0.02, 45 * k + e, c0 + 9.16), (0.3, 0.9, 0.08), "red_dark", rot=(0, 45 * k + e, 0), bev=0, d=1, wear=0.7)
-    p.lathe([(4.0, c0 + 8.8), (4.66, c0 + 9.62), (4.66, c0 + 9.9), (4.5, c0 + 9.9), (3.98, c0 + 9.2)], "steel_dark", n=N, closed=True, wear=0.9)
-    p.rivets([(polar(5.35, a, c0 + 9.88), UP) for a in range(5, 360, 10)], 0.13, 0.108, "steel", 6, d=1)
+            p.box(polar(R - 0.02, 45 * k + e, c0 + 9.16), (0.3, 0.88, 0.08), "red_dark", rot=(0, 45 * k + e, 0), bev=0, d=1, wear=0.7)
+    p.lathe([(4.0, c0 + 8.9), (4.66, c0 + 9.62), (4.66, c0 + 9.9), (4.5, c0 + 9.9), (3.98, c0 + 9.2)], "steel_dark", n=N, closed=True, wear=0.9)
+    p.rivets([(polar(5.35, a + (2.2 if a % 45 == 0 else 0), c0 + 9.88), UP) for a in range(5, 360, 10)], 0.13, 0.108, "steel", 6, d=1)
     p.rivets([(polar(R, a, c0 + 9.16), polar(1, a)) for a in range(10, 360, 10) if not near(a % 45, 0, 5) and not near(a % 45, 45, 5)], 0.1, 0.045,
              "steel", 6)
     ladder(p, c0, c0 + 4.2)
@@ -569,11 +599,11 @@ def build_buyer(m):
     p.prism(chamfer_rect(2.0, 2.0, 0.3), 5.5, 6.32, "blue_dark", m=F @ Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))), bev=0.04, wear=0.5)
     p.lathe([(0.66, 6.2), (0.98, 6.2), (0.98, 6.44), (0.88, 6.52), (0.66, 6.52)], "red", m=M, n=24, closed=True, bev=0.015, wear=0.6)
     p.lathe([(0.6, 6.3), (0.72, 6.3), (0.86, Lo.BUYER_R - 0.04), (0.86, Lo.BUYER_R), (0.78, Lo.BUYER_R), (0.6, 6.42)], "steel_dark", m=M, n=24, closed=True, wear=0.8)
-    p.lathe([(0, 6.3), (0.64, 6.3), (0.64, 6.36), (0, 6.36)], "soot", m=M, n=24)
+    p.lathe([(0, 6.31), (0.64, 6.31), (0.64, 6.36), (0, 6.36)], "soot", m=M, n=24)
     for k in range(-2, 3):
         h = math.sqrt(0.62 ** 2 - (0.22 * k) ** 2)
         p.box((6.42, 0, 0.22 * k), (0.05, 2 * h, 0.05), "gun_light", m=F, bev=0, d=1, wear=0.8)
-    p.rivets([(M @ polar(0.92, 15 + 30 * k, 6.48), out) for k in range(12)], 0.055, 0.06, "steel", 6)
+    p.rivets([(M @ polar(0.93, 15 + 30 * k, 6.48), M.to_3x3() @ polar(0.625, 15 + 30 * k, 0.78)) for k in range(12)], 0.055, 0.06, "steel", 6)
     p.lathe([(1.0, 6.3), (1.06, 6.3), (1.06, 6.36), (1.0, 6.36)], "warn", m=M, n=24, closed=True, d=0)
     # lid swung open to the side
     H = F @ Matrix.Translation((6.5, 0, -1.12)) @ Matrix.Rotation(math.radians(-68), 4, 'Y')
@@ -581,17 +611,19 @@ def build_buyer(m):
     p.lathe([(0, -0.06), (0.84, -0.06), (0.84, 0.04), (0.7, 0.1), (0, 0.14)], "red_dark", m=L, n=20, wear=0.6)
     p.lathe([(0.3, 0.12), (0.38, 0.12), (0.38, 0.2), (0.3, 0.2)], "steel", m=L, n=14, closed=True, d=1)
     p.cyl(tuple(F @ Vector((6.46, 0, -1.12))), 0.08, 0.8, "steel", n=8, d=1)
-    # ascending pipe; it dives into the collar and leaves the way of the ring rail and the carriage free
-    pr = 0.27
-    pts = [F @ Vector((6.0, 0.8, 0)), F @ Vector((6.42, 1.35, 0)), polar(6.42, a, 7.7), polar(5.72, a, 8.7), polar(5.72, a, 11.1),
-           polar(5.72, a, 23.6), polar(5.5, a, 24.2), polar(4.7, a, 24.6)]
+    # ascending pipe; it dives into the collar and leaves the way of the ring rail and the carriage free. It stands on the
+    # breech and stays there when the barrel recoils: a tee sends its branch into the slot of segment 2, a vent closes it
+    pr, pipe, entry = 0.27, Lo.BUYER_PIPE_R, Lo.BUYER_ENTRY_Y
+    pts = [F @ Vector((6.0, 0.8, 0)), F @ Vector((6.42, 1.35, 0)), polar(6.42, a, 7.7), polar(pipe, a, 8.7), polar(pipe, a, 11.1), polar(pipe, a, 24.85)]
     p.sweep(pts, circle(pr, K.seg(12)), "gun_light", up=polar(1, a + 90), wear=0.35)
+    p.sweep([polar(pipe, a, entry), polar(5.5, a, entry), polar(4.9, a, entry), polar(4.7, a, entry + 0.1)], circle(pr, K.seg(12)), "gun_light", up=polar(1, a + 90), wear=0.35,
+            scales=((0.8, 0.8), (1, 1), (1, 1), (1, 1)))
+    p.lathe([(pr - 0.02, entry - 0.38), (pr + 0.07, entry - 0.38), (pr + 0.07, entry + 0.38), (pr - 0.02, entry + 0.38)], "gun", pos=tuple(polar(pipe, a)), n=12, closed=True, wear=0.5)
+    p.lathe([(0, 24.8), (pr + 0.09, 24.8), (pr + 0.09, 24.98), (0.14, 25.075), (0, 25.075)], "red", pos=tuple(polar(pipe, a)), n=12, wear=0.5)
     for y in (7.2,):
         p.lathe([(pr - 0.02, y), (pr + 0.09, y), (pr + 0.09, y + 0.14), (pr - 0.02, y + 0.14)], "red", pos=tuple(polar(6.42, a)), n=12, closed=True, d=1, wear=0.5)
-    for y in (11.6, 14.0, 16.4, 19.2, 21.8):
-        p.lathe([(pr - 0.02, y), (pr + 0.09, y), (pr + 0.09, y + 0.16), (pr - 0.02, y + 0.16)], "red", pos=tuple(polar(5.72, a)), n=12, closed=True, d=1, wear=0.5)
-        p.beam(polar(4.75, a, y + 0.08), polar(5.5, a, y + 0.08), 0.3, 0.12, "graphite", bev=0, d=1)
-    p.box(polar(4.86, a, 24.6), (0.95, 0.95, 0.2), "graphite", rot=(0, a, 0), bev=0.03)
+    for y in Lo.BUYER_CLAMPS:
+        p.lathe([(pr - 0.02, y), (pr + 0.09, y), (pr + 0.09, y + 0.16), (pr - 0.02, y + 0.16)], "red", pos=tuple(polar(pipe, a)), n=12, closed=True, d=1, wear=0.5)
     # pictogram: coin slot plate under the hatch
     p.box((6.35, -1.18, 0), (0.06, 0.24, 1.2), "hazard", m=F, bev=0.01, d=1, wear=0.7)
     return p

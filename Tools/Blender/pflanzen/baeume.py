@@ -1,7 +1,7 @@
 """Planet Harvest · large plants: trees, giant mushrooms, mangrove, vine arch. One build function per species.
 
-Every function reads its proportions per variant from p.pick(...) and its detail per LOD from p.q(...). LOD2 exists as A
-(built like variant 1, used for 1, 3, 5) and B (like variant 2, used for 2, 4, 6).
+Every function reads its proportions per variant from p.pick(...) and its detail per LOD from p.q(...). Every variant exists
+at every LOD; numbers have to be drawn from the random streams before the code branches on p.lod.
 """
 import math
 
@@ -47,17 +47,20 @@ def tree_umbrella(p):
         nodes += [(mid, girth * 0.36), (end - UP * 0.05, girth * 0.17)]
         edges += [(1, n), (n, n + 1)]
         pads.append((end, size * r.uniform(0.8, 1.0), 0.85, a))
-        if i % 2 == 0 and p.lod < 2:                          # lower side twig with a small pad
+        if i % 2 == 0:                                        # lower side twig with a small pad
             b = a + r.choice((-1, 1)) * r.uniform(35, 60)
             tip = mid + direction(b) * out * 0.55 + UP * 0.35
             nodes.append((tip, girth * 0.12))
             edges.append((n, len(nodes) - 1))
-            pads.append((tip, size * 0.5, 0.55, b))
+            pads.append((tip if p.lod < 2 else tip.lerp(mid, 0.45), size * 0.5, 0.55, b))    # far: close enough to touch the limb
     if p.lod < 2:
         p.add(K.skin(nodes, edges, p.q(1, 0, 0), p.q(420, 150, 0)), bark("bark_dark", "bark", "bark_light", 2.2), WOOD)
     else:
-        for i, j in edges[1:]:
-            p.add(K.tube([nodes[i][0], nodes[j][0]], [nodes[i][1], nodes[j][1]], 3, tip=False), "bark", WOOD)
+        limb = {j: i for i, j in edges}                       # straight limbs, the side twigs are left out
+        for c, _, thick, _ in pads:
+            if thick > 0.6:
+                j = next(n for n, q in enumerate(nodes) if (q[0] - c).length < 0.2)
+                p.add(K.tube([nodes[1][0] - UP * 0.45, nodes[j][0]], [nodes[limb[j]][1] * 1.5, nodes[j][1]], 3, tip=False), "bark", WOOD)
 
     for i, (c, rad, thick, a) in enumerate(pads):
         g = p.rng("pad%d" % i)
@@ -67,9 +70,15 @@ def tree_umbrella(p):
         small = rad < size * 0.6
         tilt = (UP + direction(a) * g.uniform(0.02, 0.14)).normalized()
         few = limbs < 5
-        n = p.q(14 if small else 26 if few else 20, 8 if small else 14 if few else 10, 7 if few else 6)
+        n = p.q(14 if small else 26 if few else 20, 8 if small else 14 if few else 10, 6 if few else 5)
         rz = rad * g.uniform(0.82, 1.0)
         rings = p.q(4 if small else 5, 4, 3)
+        if p.lod == 2:                                        # few corners cut the outline short
+            rad, rz = rad * 1.08, rz * 1.08
+            if small:
+                p.add(K.lathe([(0, 0.0), (rad * 0.92, 0.0), (0, thick * 0.9)], 5 if few else 4, K.place(c, tilt, a)), lambda v, t, k: shade(0.5 + 0.5 * t),
+                      LEAF, 0.3, c.y, 0.05, "pad%d" % i)
+                continue
         p.add(K.pad(c, rad, rz, thick, g, n, 3 if small else 5, tilt, a, p.q(0.13, 0.09, 0.0), rings), lambda v, t, k: shade(k),
               LEAF, 0.3, c.y, 0.05, "pad%d" % i)
         if small or p.lod == 2:
@@ -106,15 +115,23 @@ def stem_colour(moss=0.0, streak=1.8):
     return bark("stem_dark", "stem", "stem", streak, moss)
 
 
+def far_cap(p, m, rad, kind, n, wobble, seed, lobes, rows, shade, under, anchor, tag, flex=0.3, jitter=0.04):
+    """Cap of the far LOD with a plain underside: 4n triangles with three rows, 6n with four."""
+    upper, below = K.cap(m, rad, kind, n, 0, 0.2, wobble, lobes, seed, rows, far=True)
+    p.add(upper, lambda v, t, k: shade(t), MATTE, flex, anchor, jitter, tag)
+    p.add(below, under, MATTE, flex, anchor, 0.04, tag)
+
+
 def toadstool(p, tag, foot, height, rad, kind, tone, lean, thick, detail=1.0, ring=False, dots=0, lobes=0, moss=0.0):
     """One mushroom: ridged stem, optional collar, cap with lamellae and spots. detail scales the segment counts."""
     r = p.rng(tag)
     foot = Vector(foot)
     d = direction(r.uniform(0, 360))
     top = foot + d * lean + UP * height
-    n = max(5, int(p.q(12, 7, 5) * (0.55 + 0.45 * detail)))
+    small = p.lod == 2 and detail < 1                          # far young ones: 26 triangles, so that all of them fit
+    n = 3 if small else max(5, int(p.q(12, 7, 5) * (0.55 + 0.45 * detail)))
     path = K.spline([foot - UP * 0.5, foot - d * lean * 0.18 + UP * height * 0.28, foot + d * lean * 0.35 + UP * height * 0.68, top],
-                    max(2, int(p.q(8, 4, 2) * detail)))
+                    1 if small else max(2, int(p.q(8, 4, 2) * detail)))
     p.add(K.tube(path, [thick * 1.45, thick * 1.3, thick * 0.95, thick * 0.8, thick * 0.78, thick * 0.95], n, ridges=n // 2,
                  depth=p.q(0.07, 0, 0), twist=40, flare=(0.9 * height ** 0.3, 0.45, 5, r.uniform(0, 6)), tip=False),
           stem_colour(moss), MATTE)
@@ -124,7 +141,15 @@ def toadstool(p, tag, foot, height, rad, kind, tone, lean, thick, detail=1.0, ri
     shade = ramp(light, mid, mid, dark)
     m = K.place(top - axis * 0.06 * rad, axis, r.uniform(0, 360))
     seg = max(6, 2 * round(p.q(32, 16, 8) * detail / 2))
-    upper, gills = K.cap(m, rad, kind, seg, p.q(seg, seg // 2, seg // 2), thick / rad, 0.05, lobes, r.uniform(0, 50), p.q(None, 5, 3))
+    if p.lod == 2:
+        far_cap(p, m, rad * (1.06 if small else 1.03), kind, 5 if small else seg, 0.05, r.uniform(0, 50), lobes, 3 if small else 4,
+                lambda t: shade(t + 0.05), lambda v, t, k: mix(mix("gill_dark", "gill", 0.5), mid, 0.25 * t), top.y, tag)
+        if ring:                                               # the collar as a plain skirt, its upper edge inside the stem
+            at, rr = foot.lerp(top, 0.72) + d * lean * 0.04, thick * 0.8
+            p.add(K.lathe([(0, 0.0), (rr * 2.1, -0.3 * rr), (0, 1.1 * rr)], 5, K.place(at, axis)), lambda v, t, k: mix("gill", "stem", t),
+                  MATTE, 0.1, at.y)
+        return top, m
+    upper, gills = K.cap(m, rad, kind, seg, p.q(seg, seg // 2, 0), thick / rad, 0.05, lobes, r.uniform(0, 50), p.q(None, 5, 0))
     p.add(upper, lambda v, t, k: shade(t + 0.10 * (0.5 - k)), MATTE, 0.3, top.y, 0.04, tag)
     p.add(gills, lambda v, t, k: mix(mix("gill_dark", "gill", k), mid, 0.25 * t), MATTE, 0.3, top.y, 0.04, tag)
     if p.lod == 0 and dots:
@@ -133,7 +158,7 @@ def toadstool(p, tag, foot, height, rad, kind, tone, lean, thick, detail=1.0, ri
             share = 0.88 * math.sqrt((i + 0.25) / dots)
             pos, nrm = K.cap_point(kind, rad, share, prof + i * 137.5 + r.uniform(-14, 14))
             p.add(K.dot(m, pos, nrm, rad * r.uniform(0.075, 0.15), 7), "dots", MATTE, 0.3, top.y)
-    if ring and p.lod < 2:
+    if ring:
         at = foot.lerp(top, 0.72) + d * lean * 0.04
         rr = thick * 0.8
         g = K.lathe([(rr * 2.0, -0.32 * rr), (rr * 2.1, -0.26 * rr), (rr * 0.8, 0.5 * rr)], p.q(18, 8, 0), K.place(at, axis), 0.05, 6)
@@ -154,7 +179,7 @@ def shroom_giant(p):
     rise = {"dome": 0.63, "flat": 0.30, "bell": 1.05, "bowl": 0.27, "ball": 0.93}[kind] * rad
     toadstool(p, "main", (0, 0, 0), H - rise, rad, kind, tone, lean, thick, 1.0, kind != "bowl", 13, 7 if kind in ("flat", "bowl") else 0,
               1.2)
-    for i in range(p.pick(2, 3, 1, 2, 4, 3) if p.lod < 2 else 1):
+    for i in range(p.pick(2, 3, 1, 2, 4, 3)):
         a = r.uniform(0, 80) + i * 360 / 3.3
         h = r.uniform(0.9, 2.3)
         toadstool(p, "young%d" % i, direction(a) * r.uniform(1.0, 1.7), h, h * r.uniform(0.32, 0.5), r.choice(("dome", "bell", "ball")),
@@ -193,16 +218,21 @@ def shroom_tower(p):
         last = i == levels - 1
         kind = "dome" if last else c.choice(("flat", "dome"))
         m = K.place(at, axis, c.uniform(0, 360))
-        seg = p.q(22, 12, 7)
-        upper, gills = K.cap(m, rad, kind, seg, p.q(seg, seg // 2, 4), thick * 0.8 / rad, 0.05, 6 if kind == "flat" else 0,
-                             c.uniform(0, 50), p.q(None, 4, 3))
+        seg = p.q(22, 12, 7 if levels < 5 else 6)
+        if p.lod == 2:
+            far_cap(p, m, rad * 1.04, kind, seg, 0.05, c.uniform(0, 50), 6 if kind == "flat" else 0, 3, lambda t: shade(t * 1.1),
+                    lambda v, t, k: mix("gill_dark", "gill", 0.5), at.y, "cap%d" % i, jitter=0.06)
+            continue
+        upper, gills = K.cap(m, rad, kind, seg, p.q(seg, seg // 2, 0), thick * 0.8 / rad, 0.05, 6 if kind == "flat" else 0,
+                             c.uniform(0, 50), p.q(None, 4, 0))
         p.add(upper, lambda v, t, k: shade(t * 1.1), MATTE, 0.3, at.y, 0.06, "cap%d" % i)
         p.add(gills, lambda v, t, k: mix("gill_dark", "gill", k), MATTE, 0.3, at.y, 0.04, "cap%d" % i)
         if p.lod == 0:
             for q in range(6):
                 pos, nrm = K.cap_point(kind, rad, 0.92 * math.sqrt((q + 0.6) / 6.4), q * 137.5 + c.uniform(-20, 20))
                 p.add(K.dot(m, pos, nrm, rad * c.uniform(0.07, 0.14), 6), "dots", MATTE, 0.3, at.y)
-    for i in range(p.pick(3, 2, 2, 3, 4, 2) if p.lod < 2 else 0):    # side mushrooms curve out of the stem
+    sides = p.pick(3, 2, 2, 3, 4, 2)
+    for i in range(min(sides, p.q(9, 9, (200 - p.geo.tris()) // 22))):   # side mushrooms curve out of the stem
         c = p.rng("side%d" % i)
         s = c.uniform(0.12, 0.34) + 0.05 * i
         at = curve[int(1 + s * 39)]
@@ -212,6 +242,10 @@ def shroom_tower(p):
         arm = K.spline([at, at + out * 0.6 + UP * 0.05, end], p.q(4, 2, 1))
         p.add(K.tube(arm, [0.17, 0.12, 0.13], p.q(7, 5, 3), tip=False), stem_colour(), MATTE, 0.2, at.y)
         m = K.place(end - UP * 0.03, (UP + out * 0.15).normalized())
+        if p.lod == 2:
+            far_cap(p, m, size * 1.1, "dome", 4, 0.0, i, 0, 3, lambda t: shade(t * 1.1), lambda v, t, k: mix("gill_dark", "gill", 0.5), at.y,
+                    "side%d" % i, 0.4, 0.06)
+            continue
         upper, gills = K.cap(m, size, "dome", p.q(14, 8, 6), p.q(14, 4, 3), 0.22, 0.05, 0, i, p.q(5, 4, 3))
         p.add(upper, lambda v, t, k: shade(t * 1.1), MATTE, 0.4, at.y, 0.06, "side%d" % i)
         p.add(gills, lambda v, t, k: mix("gill_dark", "gill", k), MATTE, 0.4, at.y)
@@ -231,7 +265,7 @@ def shroom_shelf(p):
     count = p.pick(8, 5, 7, 4, 9, 5)
     big = p.pick(1.05, 0.85, 1.2, 0.8, 0.95, 1.0)
     yaw = r.uniform(0, 360)
-    for s in range(stumps if p.lod < 2 else min(2, stumps)):
+    for s in range(stumps):
         c = p.rng("stump%d" % s)
         h = H * (1.0 if s == 0 else c.uniform(0.5, 0.75))
         rad = (0.62 if stumps == 1 else 0.36) * c.uniform(0.9, 1.15) * (1 if s == 0 else 0.85)
@@ -254,14 +288,15 @@ def shroom_shelf(p):
         p.add(g, bark("bark_dark", "mauve", "ash", 2.2, H * 0.4), WOOD)
         if p.lod == 0 and s == 0:
             p.add(K.roots(3, rad * 0.4, rad * 2.6, c, 5, 3, 0.3), bark("bark_dark", "mauve", "ash", 2.2, 1.2), WOOD)
-        shelves = count if p.lod < 2 else (5 if stumps == 1 else 3)
-        for i in range(shelves):
+        # the far LOD leaves shelves out where the budget ends, the others stay where they are
+        shown = min(count, p.q(99, 99, ((200 - 25 * stumps) // 20 + stumps - 1 - s) // stumps))
+        for i in (j * count // shown for j in range(shown)):
             q = p.rng("shelf%d-%d" % (s, i))
-            f = (i + 0.6) / shelves
+            f = (i + 0.6) / count
             y = lerp(0.12, 0.86, f) * h
             at = K.sample([v.x for v in path], (y + 0.5) / (h * 0.94 + 0.5)), K.sample([v.z for v in path], (y + 0.5) / (h * 0.94 + 0.5))
             b = a + i * (137.5 if stumps == 1 else 75) + q.uniform(-25, 25)
-            size = big * lerp(1.0, 0.5, f) * q.uniform(0.85, 1.2) * (1.0 if p.lod < 2 else 1.25)
+            size = big * lerp(1.0, 0.5, f) * q.uniform(0.85, 1.2) * (count / shown) ** 0.3
             out = direction(b)
             pos = Vector((at[0], y, at[1])) + out * rad * 0.45
             m = K.frame_out(pos, out, q.uniform(-22, 4), q.uniform(-10, 10))
@@ -278,6 +313,23 @@ def shroom_shelf(p):
 
 
 # ------------------------------------------------------------------ bulb tree
+def far_rosette(at, axis, length, rays, spin):
+    """Leaf rosette of the far LOD as one closed star (4 triangles a ray): tips hang down, the notches between the leaves
+    lie where neighbours stop touching."""
+    m = K.place(at, axis, spin)
+    g = K.Geo([m @ (UP * 0.14 * length), m @ (UP * -0.06 * length)], [], [0.0, 0.0], [0.7, 0.0])
+    for j in range(rays):
+        for turn, out, high, t, k in ((0, 0.95, -0.12, 1.0, 0.6), (0.5, 0.42, 0.13, 0.5, 0.35)):
+            g.v.append(m @ (direction(360 * (j + turn) / rays) * out * length + UP * high * length))
+            g.t.append(t)
+            g.k.append(k)
+    n = 2 * rays
+    for j in range(n):
+        a, b = 2 + j, 2 + (j + 1) % n
+        g.f += [(0, a, b), (1, b, a)]
+    return g
+
+
 def tree_bulb(p):
     """Bottle tree: swollen ridged trunk with knots, stubby arms ending in rosettes of broad teal leaves, hanging bulbs.
     Odd variants have one belly, even ones two."""
@@ -294,7 +346,7 @@ def tree_bulb(p):
     path = K.spline([UP * -0.5, UP * neck * 0.3 - d * lean * 0.12, UP * neck * 0.68 + d * lean * 0.4, top], p.q(10, 6, 4))
     wood = bark("mauve_dark", "mauve", "mauve_light", 1.4, 1.6)
     p.add(K.tube(path, [b * girth for b in belly], p.q(14, 8, 5), ridges=p.q(7, 4, 0), depth=0.07, twist=60,
-                 flare=(1.5, 0.75, 5, r.uniform(0, 6)), tip=True), wood, WOOD)
+                 flare=(1.5, 0.75, 5, r.uniform(0, 6)), tip=p.lod < 2), wood, WOOD)
     for i in range(p.q(5, 0, 0)):                              # swellings
         q = p.rng("knot%d" % i)
         s = q.uniform(0.2, 0.72)
@@ -328,8 +380,14 @@ def tree_bulb(p):
         spin = q.uniform(0, 360)
         if p.lod == 2:
             p.add(K.tube([top - UP * 0.2, at], [girth * 0.25, girth * 0.12], 3, tip=False), "mauve", WOOD)
-            p.add(K.pad(at - UP * 0.35, ln * 0.92 * size, ln * 0.92 * size, 0.55, q, 8, 3, axis, spin, 0.2, 3, 0.35), lambda v, t, k: shade(k * 0.9),
-                  LEAF, 0.3, at.y, 0.05, "crown%d" % i)
+            rays = max(5, min(leaves, (160 - 6 * len(ends)) // (4 * len(ends))))
+            p.add(far_rosette(at, axis, ln * size, rays, spin), lambda v, t, k: shade(0.25 + 0.6 * k + 0.15 * t), LEAF, 0.8, at.y, 0.07,
+                  "crown%d" % i)
+            if i < (200 - 40 - len(ends) * (6 + 4 * rays)) // 6:   # a hanging bulb where the budget allows
+                hang = at + direction(spin) * 0.42 - UP * q.uniform(0.45, 0.75)
+                size2 = q.uniform(0.17, 0.27)
+                p.add(K.lathe([(0, -1.25), (1.05, -0.2), (0, 0.95)], 3, K.place(hang, UP, 0, size2)), lambda v, t, k: mix("fruit", "fruit_dark", t),
+                      MATTE, 0.5, at.y)
             continue
         for j, g in enumerate(K.rosette(at - axis * 0.05, axis, leaves, ln * size, ln * size * 0.42, p.rng("leaves%d" % i), 24,
                                         p.q(3, 2, 1), "broad", 0.16, 0.55, 0.16, 0.16, spin)):
@@ -379,11 +437,16 @@ def tree_spiral(p):
         angle -= math.radians(lerp(14, 34, i / 19))
         pos = pos + (out * math.cos(angle) + UP * math.sin(angle)) * step
         pts.append(pos)
-    path = K.spline(pts, p.q(38, 18, 10))
-    m = len(path) - 1
     radii = [girth * 1.2, girth, girth * 0.85, girth * 0.7, girth * 0.55, girth * 0.38, girth * 0.22]
+    if p.lod < 2:
+        path = K.spline(pts, p.q(38, 18, 0))
+    else:                                                      # segments where this variant winds and rolls up
+        fine = K.spline(pts, 90)
+        keep = K.thin(fine, 13)
+        path, radii = [fine[i] for i in keep], [K.sample(radii, i / 90) * 1.12 for i in keep]
+    m = len(path) - 1
     wood = bark("cap_violet_dark", "mauve", "mauve_light", 1.5, 1.8)
-    p.add(K.tube(path, radii, p.q(9, 6, 4), ridges=p.q(3, 0, 0), depth=0.1, twist=420, flare=(1.1, 1.0, 3, 0.6)), wood, WOOD)
+    p.add(K.tube(path, radii, p.q(9, 6, 3), ridges=p.q(3, 0, 0), depth=0.1, twist=420, flare=(1.1, 1.0, 3, 0.6)), wood, WOOD)
     if p.lod == 0:
         p.add(K.roots(4, girth * 0.4, 1.4, p.rng("roots"), 5, 3, 0.35), wood, WOOD)
         fr = K.frames(path)                                    # thin vine around the trunk
@@ -397,9 +460,10 @@ def tree_spiral(p):
     # leaves in pairs along the back of the curve
     shade = ramp("leaf_deep", "teal_dark", "teal", "teal_light", "leaf_lime")
     dense = K.spline(pts, 90)
+    girths = [girth * 1.2, girth, girth * 0.85, girth * 0.7, girth * 0.55, girth * 0.38, girth * 0.22]
     fr = K.frames(dense)
     axis_y = [sum((dense[max(0, min(90, i + o))] for o in range(-8, 9)), Vector()) / 17 for i in range(91)]
-    count = p.q(p.pick(30, 34, 32, 36, 30, 32), 24, 11)
+    count = p.q(p.pick(30, 34, 32, 36, 30, 32), 24, 13)
     for i in range(count):
         s = lerp(0.24, 0.97, (i + 0.5) / count)
         q = p.rng("leaf%d" % (round(s * 40)))
@@ -409,17 +473,25 @@ def tree_spiral(p):
         back = back - t * back.dot(t)
         back = back.normalized() if back.length > 0.02 else x
         side = t.cross(back)
-        ln = p.pick(1.9, 1.7, 2.2, 1.6, 2.0, 2.3) * math.sin(math.pi * (0.18 + 0.78 * s)) ** 0.7 * p.q(1, 1.15, 1.3)
-        rad = K.sample(radii, s) * 0.7
+        ln = p.pick(1.9, 1.7, 2.2, 1.6, 2.0, 2.3) * math.sin(math.pi * (0.18 + 0.78 * s)) ** 0.7 * p.q(1, 1.15, 1.2)
+        rad = K.sample(girths, s) * p.q(0.7, 0.7, 0.3)
         for sgn in (-1, 1):
             along = (side * sgn * 0.9 + back * q.uniform(0.35, 0.75) + t * 0.35 + UP * 0.1).normalized()
-            g = K.leaf(c + along * rad, along, (back + UP * 0.5).normalized(), ln * q.uniform(0.85, 1.15), ln * p.q(0.36, 0.42, 0.55), p.q(3, 2, 1),
-                       "lance", 0.12, 0.42, 0.15)
+            up, long = (back + UP * 0.5).normalized(), ln * q.uniform(0.85, 1.15)
+            if p.lod < 2:
+                g = K.leaf(c + along * rad, along, up, long, ln * p.q(0.36, 0.42, 0), p.q(3, 2, 0), "lance", 0.12, 0.42, 0.15)
+            else:
+                g = K.flake(c + along * rad, along - UP * 0.3, up, long, ln * 0.6, 0.15)
             p.add(g, lambda v, tt, k: shade(0.12 + 0.62 * s + 0.2 * k), LEAF, 0.9, c.y, 0.09, "l%d%d" % (i, sgn))
     bud = path[-1]
-    p.add(K.blob(bud, p.pick(0.34, 0.28, 0.4, 0.26, 0.32, 0.42), p.rng("bud"), p.q(1, 0, 0), 0.05), lambda v, t, k: mix("fruit_dark", "fruit", k),
-          MATTE, 0.2, bud.y)
-    if p.lod < 2:                                              # rosette around the foot
+    size = p.pick(0.34, 0.28, 0.4, 0.26, 0.32, 0.42)
+    p.add(K.blob(bud, size, p.rng("bud"), p.q(1, 0, 0), 0.05) if p.lod < 2 else K.lathe([(0, -size), (size, 0), (0, size)], 4, K.place(bud)),
+          lambda v, t, k: mix("fruit_dark", "fruit", k), MATTE, 0.2, bud.y)
+    if p.lod == 2:
+        for j in range(3):
+            p.add(K.flake(UP * 0.2, direction(120 * j + yaw, 20), UP, 2.0, 0.9), ramp("teal_dark", "teal", "teal_light")(0.45), LEAF, 0.6, None,
+                  0.1, "foot%d" % j)
+    else:                                                      # rosette around the foot
         for j, g in enumerate(K.rosette(UP * 0.25, UP, 7, 2.3, 0.6, p.rng("foot"), 48, p.q(3, 2, 1), "lance", 0.1, 0.5, 0.15, 0.25)):
             p.add(g, lambda v, t, k: ramp("teal_dark", "teal", "teal_light")(0.2 * t + 0.6 * k), LEAF, 0.6, None, 0.1, "foot%d" % j)
     p.deform(("displace", 0.25, 2.0, p.species + str(p.variant)))
@@ -447,14 +519,16 @@ def mangrove(p):
         """Roots darken and turn green towards the old waterline."""
         return mix(mix("olive_dark", "olive", k), wood(v, t, k), K.clamp01((v.y - 0.35) / 0.6))
     p.add(K.tube(K.spline([hub - UP * 0.35, hub.lerp(top, 0.5) + direction(yaw + 90) * 0.15, top + UP * 0.05], p.q(4, 2, 1)),
-                 [girth * 0.8, girth * 1.15, girth * 0.9, girth * 0.85], p.q(10, 6, 4), ridges=p.q(5, 0, 0), depth=0.1, base=True), wood, WOOD)
-    for i in range(stilts if p.lod < 2 else 5):
+                 [girth * 0.8, girth * 1.15, girth * 0.9, girth * 0.85], p.q(10, 6, 4), ridges=p.q(5, 0, 0), depth=0.1, base=p.lod < 2, tip=p.lod < 2),
+          wood, WOOD)
+    shown = p.q(stilts, stilts, 5 if limbs > 3 else min(stilts, 7))
+    for i in (j * stilts // shown for j in range(shown)):      # the far LOD leaves stilts out, the others stay
         q = p.rng("stilt%d" % i)
-        a = yaw + 360 * i / (stilts if p.lod < 2 else 5) + q.uniform(-16, 16)
+        a = yaw + 360 * i / stilts + q.uniform(-16, 16)
         o, s = direction(a), direction(a + 90) * q.uniform(-0.35, 0.35)
         out = reach * q.uniform(0.6, 1.15)
         start = hub + UP * q.uniform(-0.25, 0.75) + o * girth * 0.35
-        thick = girth * q.uniform(0.34, 0.5)
+        thick = girth * q.uniform(0.34, 0.5) * (stilts / shown) ** 0.5
         pts = K.spline([start, start + o * out * 0.45 - UP * knee * 0.08, UP * knee * 0.45 + o * out * 0.86 + s * 0.6, o * out + s - UP * 0.5],
                        p.q(6, 3, 2))
         p.add(K.tube(pts, [thick * 1.25, thick, thick * 0.8, thick * 0.65], p.q(6, 4, 3), tip=False, base=p.lod == 0), wet, WOOD)
@@ -479,13 +553,16 @@ def mangrove(p):
     pads.append((crown, size * 1.15, 1.4, yaw))
     if p.lod < 2:
         p.add(K.skin(nodes, edges, p.q(1, 0, 0), p.q(300, 110, 0)), wood, WOOD)
+    else:                                                      # the trunk has to reach the crown, wherever it leans
+        p.add(K.tube([top - UP * 0.1, crown + UP * 0.3], [girth * 0.8, girth * 0.4], 3, tip=False), wood, WOOD)
     for i, (c, rad, thick, a) in enumerate(pads):
+        rad *= p.q(1, 1, 1.07)
         g = p.rng("pad%d" % i)
         shade = ramp(*g.choice((("olive_dark", "olive", "olive_light"), ("leaf_deep", "olive", "olive_light"),
                                 ("leaf_dark", "leaf_mid", "olive_light"))))
         few = limbs < 5
         tilt = (UP + direction(a) * 0.12).normalized()
-        p.add(K.pad(c, rad, rad * 0.9, thick, g, p.q(20 if few else 16, 12 if few else 10, 6), 5, tilt, a, p.q(0.18, 0.1, 0.0), p.q(5, 4, 3), peak=0.12),
+        p.add(K.pad(c, rad, rad * 0.9, thick, g, p.q(20 if few else 16, 12 if few else 10, 6 if few else 5), 5, tilt, a, p.q(0.18, 0.1, 0.0), p.q(5, 4, 3), peak=0.12),
               lambda v, t, k: shade(k), LEAF, 0.3, c.y, 0.06, "pad%d" % i)
         if p.lod:
             continue
@@ -543,14 +620,15 @@ def vine_arch(p):
     q = p.rng("leaves")
     lines = p.q(3, 2, 1)
     for i in range(lines):
-        off = [(-0.6, 0.35), (0.6, 0.35), (0.0, 0.8)][i]
+        off = [(-0.6, 0.35), (0.6, 0.35), (0.0, 0.8)][i] if p.lod < 2 else (0.0, 0.35)
         line = [c + UP * girth * (0.6 + off[1] if p.lod < 2 else 0.1) + (UP.cross(t).normalized() if abs(t.y) < 0.98 else Vector((0, 0, 1))) * off[0] * girth * 1.6
                 for c, x, y, t in fr[5:44]]
         big = q.uniform(0.95, 1.2) * p.q(1, 1.2, 1.35)
-        pair = K.join([K.leaf((0, 0, 0), (sx, 0.45 + 0.3 * sx * (i - 1), 0.5), UP, big, big * 0.6, p.q(2, 1, 1), "broad", 0.1, 0.5) for sx in (-1, 1)])
-        p.add(K.along_curve(pair, line, p.q(13, 9, 7)), lambda v, t, k: shade(0.15 + 0.4 * k + 0.25 * t + 0.35 * (0.5 + 0.5 * math.sin(v.x * 5 + v.y * 3))),
+        pair = K.join([K.leaf((0, 0, 0), (sx, 0.45 + 0.3 * sx * (i - 1), 0.5), UP, big, big * 0.6, p.q(2, 1, 0), "broad", 0.1, 0.5) if p.lod < 2 else
+                       K.flake((0, 0, 0), (sx, 0.15 + 0.3 * sx * (i - 1), 0.5), UP, big * 0.95, big * 0.72, 0.15) for sx in (-1, 1)])
+        p.add(K.along_curve(pair, line, p.q(13, 9, 9)), lambda v, t, k: shade(0.15 + 0.4 * k + 0.25 * t + 0.35 * (0.5 + 0.5 * math.sin(v.x * 5 + v.y * 3))),
               LEAF, 0.5, None, 0.06, "line%d" % i)
-    for i in range(p.pick(6, 7, 5, 8, 6, 7) if p.lod < 2 else 3):    # curtains
+    for i in range(p.pick(6, 7, 5, 8, 6, 7) if p.lod < 2 else 0):    # curtains
         g = p.rng("curtain%d" % i)
         c = fr[int(lerp(12, 37, (i + g.uniform(0.2, 0.8)) / 8))][0]
         ln = g.uniform(0.9, 1.7) if i % 3 else g.uniform(0.5, 1.0)
@@ -565,7 +643,9 @@ def vine_arch(p):
                 b = g.uniform(0, 360)
                 p.add(K.chip(at, direction(b, -35), UP, g.uniform(0.3, 0.45) * p.q(1, 1.3, 1), 0.24 * p.q(1, 1.3, 1)), lambda v, t, k: shade(0.5 + 0.5 * k),
                       LEAF, 1.0, c.y, 0.1, "c%d-%d" % (i, j))
-    for i in range(p.pick(6, 5, 8, 6, 9, 5) if p.lod < 2 else 2):    # blossoms
+    blossoms = p.pick(6, 5, 8, 6, 9, 5)
+    shown = p.q(blossoms, blossoms, 5)
+    for i in (j * blossoms // shown for j in range(shown)):    # blossoms
         g = p.rng("blossom%d" % i)
         c, x, y, t = fr[int(lerp(7, 41, (i + g.uniform(0.1, 0.9)) / 9 * 1.0))]
         face = (UP * 0.8 + direction(g.uniform(0, 360))).normalized()
@@ -575,6 +655,9 @@ def vine_arch(p):
             for j, b in enumerate(K.rosette(at, face, 5, s, s * 0.7, g, 20, 1, "round", 0.05, 0.05, 0.2, 0.1)):
                 p.add(b, lambda v, tt, k: mix("blossom", "blossom_light", tt), MATTE, 0.4, c.y, 0.05)
             p.add(K.blob(at + face * s * 0.12, s * 0.2, g, 0, 0), "fruit", MATTE, 0.2, c.y)
+        elif p.lod == 2:
+            p.add(K.lathe([(0, -s * 0.1), (s, 0), (0, s * 0.35)], 4, K.place(at, face)), lambda v, tt, k: mix("blossom_dark", "blossom", 0.3 + 0.7 * tt), MATTE,
+                  0.3, c.y)
         else:
             p.add(K.pad(at, s, s, s * 0.3, g, 6, 3, face, 0, 0.1, 3), lambda v, tt, k: mix("blossom_dark", "blossom", k + 0.3), MATTE, 0.3, c.y)
     p.deform(("displace", 0.22, 1.1, p.species + str(p.variant)))

@@ -49,6 +49,31 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
+        public void TheBodyShowsAGrowingHoldAsAGulpAndAShrinkingOneAsUnloading()
+        {
+            var watch = new HoldWatch();
+            watch.See(100 * Unit, 0);
+            Assert.IsFalse(watch.Gathering(0) || watch.Emptying(0), "the first look (loading, joining) shows nothing");
+            Assert.AreEqual(0, watch.Gulp(0));
+            watch.See(140 * Unit, 1);
+            Assert.IsTrue(watch.Gathering(1.9f));
+            Assert.IsFalse(watch.Gathering(2.1f));
+            Assert.AreEqual(1, watch.Gulp(1.3f));
+            Assert.AreEqual(0, watch.Gulp(1.5f), "a short pulse for the pack");
+            Assert.IsFalse(watch.Emptying(1.1f));
+            // The next pack one collecting step later is a gulp of its own; the small steps of a dock are not.
+            watch.See(180 * Unit, 1 + VehicleBay.CollectInterval);
+            Assert.AreEqual(1, watch.Gulp(1.6f));
+            for (int i = 1; i <= 8; i++) watch.See((180 + i) * Unit, 1.5f + i * .25f);
+            Assert.AreEqual(0, watch.Gulp(3.6f), "a steady stream is not one gulp after the other");
+            Assert.IsTrue(watch.Gathering(3.6f));
+            watch.See(0, 5);
+            Assert.IsTrue(watch.Emptying(6));
+            Assert.IsFalse(watch.Emptying(6.3f));
+            Assert.IsFalse(watch.Gathering(5));
+        }
+
+        [Test]
         public void AFullHoldTakesWhatFitsAndTheRestStaysInThePack()
         {
             var hold = new HarvestInventory(10 * Unit);

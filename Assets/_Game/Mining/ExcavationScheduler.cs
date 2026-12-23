@@ -79,11 +79,23 @@ namespace PlanetHarvest.Mining
                 {
                     mined.Clear();
                     job.Step(planet.Data, 1 << 20, mined);
-                    foreach (var cell in mined) planet.Changed(cell, true, cut);
+                    Remove(job, cut);
                     TotalMined += mined.Count;
                 }
             planet.EndCut(cut);
             mined.Clear();
+        }
+
+        /// <summary>Tells the planet about the cells of one step, and how the ground of this job comes apart.</summary>
+        private void Remove(IExcavation job, VoxelPlanet.Cut cut)
+        {
+            if (mined.Count == 0) return;
+            var source = job is IBreaksGround known ? known.Break
+                : job is VeinJob vein ? new BreakSource(BreakStyle.Nanites, (Vector3)vein.Head + Vector3.one * .5f) : default;
+            // Robots, drones and swarms take one piece per step: its cells are the whole break.
+            if (source.Cells <= 0) source = source.For(mined.Count);
+            using (planet.Breaking(source))
+                foreach (var cell in mined) planet.Changed(cell, true, cut);
         }
 
         /// <summary>Runs all queued jobs to the end right now (tests, saving): no budget.</summary>
@@ -149,7 +161,7 @@ namespace PlanetHarvest.Mining
                     int used = job.Step(planet.Data, Mathf.Min(Slice, units - spent), mined);
                     spent += used;
                     cuts.TryGetValue(job, out var cut);
-                    foreach (var cell in mined) planet.Changed(cell, true, cut);
+                    Remove(job, cut);
                     TotalMined += mined.Count;
                     if (used == 0 && job.Running)
                     {

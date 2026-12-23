@@ -6,7 +6,7 @@
   "bury": 3.6,
   "site": true,
   "interior": [[0, 2.4, 0, 3.8, 4.4, 3.8]],
-  "tris": [11861, 4262, 1414],
+  "tris": [12114, 4456, 1398],
   "extra_tris": {"reveal": 652, "lines": 264},
   "colliders": 6,
   "reveal": {"part": "Wild_Shrine_Reveal", "kind": "turn", "amount": -100, "axis": [0, 1, 0], "pivot": [-0.77, 1.6, 2.87]}

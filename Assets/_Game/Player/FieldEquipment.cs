@@ -81,6 +81,14 @@ namespace PlanetHarvest.Player
             return (ToolModels[i].model, ToolModels[i].scale);
         }
 
+        /// <summary>Inner motion of a tool with the times of its bought stage (first person and figures alike).</summary>
+        public static ToolRig CreateRig(MiningTool tool, ToolRigSpec spec, int level = 0)
+        {
+            float repeat = HandToolCatalog.Stage(tool, level).RepeatSeconds;
+            // A sweep lasts as long as the tool needs until the next one: the whip stays out for the whole cut.
+            return new ToolRig(spec) { Recharge = repeat, Sustain = HandToolCatalog.Input(tool) == ToolInput.Sweep ? repeat : 0 };
+        }
+
         private GameObject scanner, dynamite;
         private float scannerUntil;
         private Material finish;
@@ -160,8 +168,9 @@ namespace PlanetHarvest.Player
                 spindles[i] = parts.ToArray();
                 if (rig != null)
                 {
-                    rigs[i] = new ToolRig(rig) { Recharge = MiningTools.Spec((MiningTool)i).RepeatSeconds };
+                    rigs[i] = CreateRig((MiningTool)i, rig);
                     bindings[i] = new ToolRigBinding(rig, instance.transform);
+                    bindings[i].Apply(rigs[i]); // effect parts are hidden from the first frame on
                 }
                 holder.SetActive(i == 0);
             }
@@ -177,6 +186,7 @@ namespace PlanetHarvest.Player
                     scan.localScale = Vector3.one * rig.HandScale;
                     scannerRig = new ToolRig(rig);
                     scannerBinding = new ToolRigBinding(rig, scan);
+                    scannerBinding.Apply(scannerRig);
                 }
                 else
                 {
@@ -348,13 +358,47 @@ namespace PlanetHarvest.Player
             return next;
         }
 
-        /// <summary>A cut actually happened: hand swing plus the tool's work motion. Rejected uses never call this.</summary>
-        public void Strike()
+        /// <summary>
+        /// A cut actually happened: hand swing plus the tool's work motion. Rejected uses never call this.
+        /// <paramref name="readyIn"/> is the real time until the tool can be used again, so the charge display follows it
+        /// (0: the use cost no charge).
+        /// </summary>
+        public void Strike(float readyIn)
         {
             lastStrike = Time.time;
+            preparedFrame = -10;
+            struckFrame = Time.frameCount;
             Swing();
-            rigs[(int)Tools.Active]?.Strike();
+            var rig = rigs[(int)Tools.Active];
+            if (rig == null) return;
+            rig.Recharge = StageRecharge;
+            rig.Strike(readyIn);
         }
+
+        /// <summary>The tool recharges although nothing was cut (refused after its recharge began): only the charge display.</summary>
+        public void Spend(float readyIn)
+        {
+            var rig = rigs[(int)Tools.Active];
+            if (rig == null) return;
+            rig.Recharge = StageRecharge;
+            rig.Spend(readyIn);
+        }
+
+        /// <summary>Seconds between two uses at the bought stage of the active tool.</summary>
+        private float StageRecharge => HandToolCatalog.Stage(Tools.Active, Tools.Level(Tools.Active)).RepeatSeconds;
+
+        private int preparedFrame = -10, struckFrame = -10;
+        /// <summary>A cut happened in this frame: whoever holds the tool ready must let go now, so armed and hit pose never add up.</summary>
+        public bool StruckThisFrame => struckFrame == Time.frameCount;
+        /// <summary>
+        /// The active tool is held ready in this frame (charging, planned tunnel). Called every frame while it lasts; the
+        /// first frame without it (fired, cancelled, menu open) lets the tool relax.
+        /// </summary>
+        public void Prepare() => preparedFrame = Time.frameCount;
+        /// <summary>The tool is held ready (other players see it, Characters/CharacterRig); true up to one frame longer.</summary>
+        public bool Preparing => Time.frameCount - preparedFrame <= 1;
+        /// <summary>The active tool's swarm or thrown charge is still out (set by EarthMining every frame).</summary>
+        public bool ToolOut { get; set; }
 
         private float lastStrike = -10;
         /// <summary>A cut happened a moment ago (other players see this miner work, Characters/CharacterRig).</summary>
@@ -392,7 +436,12 @@ namespace PlanetHarvest.Player
             }
             if (scanning && scannerRig != null) Animate(scannerRig, scannerBinding, Time.deltaTime);
             var rig = shown >= 0 ? rigs[shown] : null;
-            if (rig != null) Animate(rig, bindings[shown], Time.deltaTime);
+            if (rig != null)
+            {
+                rig.Aim(preparedFrame == Time.frameCount);
+                rig.Busy = ToolOut;
+                Animate(rig, bindings[shown], Time.deltaTime);
+            }
             else if (drill && swing > 0)
                 foreach (var spindle in spindles[active])
                     if (spindle) spindle.Rotate(0,0,Time.deltaTime * (spindle.name.EndsWith("_L") ? -1050 : 1050));

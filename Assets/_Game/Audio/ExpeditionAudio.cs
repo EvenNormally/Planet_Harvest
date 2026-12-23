@@ -46,6 +46,16 @@ namespace PlanetHarvest.Audio
             alien[4] = Tone("Nanitschwarm", .6f, 2200, 1800, .7f);
             alien[5] = Tone("Singularitaetswurf", .4f, 600, 150, .05f);
             implosion = Tone("Implosion", 1.1f, 180, 35, .3f);
+            BreakClips();
+            for (int i = 0; i < BreakVoices; i++)
+            {
+                var voice = gameObject.AddComponent<AudioSource>();
+                voice.playOnAwake = false;
+                voice.outputAudioMixerGroup = source.outputAudioMixerGroup;
+                voice.spatialBlend = source.spatialBlend;
+                voice.volume = source.volume;
+                breakVoices[i] = voice;
+            }
             pumpLoop = PumpLoop();
             for (int i = 0; i < PumpVoices; i++)
             {
@@ -80,6 +90,71 @@ namespace PlanetHarvest.Audio
             if (volume <= .01f) return;
             source.pitch = 1;
             source.PlayOneShot(implosion, volume);
+        }
+
+        /// <summary>Distance (m) up to which breaking ground is heard, and the shortest pause between two sounds of a style (s).</summary>
+        public const float BreakReach = 90, BreakPause = .16f;
+        /// <summary>Loudest volume of a large break right beside the listener.</summary>
+        private const float BreakVolume = .26f;
+        private AudioClip rubble, stream, sizzle, chime, grind;
+        private readonly float[] nextBreak = new float[GroundBreak.Styles];
+        /// <summary>
+        /// Sources of their own, used in turn: the pitch of a source also bends the one-shots it already plays, so breaking
+        /// ground would detune the siren, the implosion or another style.
+        /// </summary>
+        private const int BreakVoices = 4;
+        private readonly AudioSource[] breakVoices = new AudioSource[BreakVoices];
+        private int nextBreakVoice;
+
+        /// <summary>
+        /// Variants of the contact sound for the ground that comes apart: falling rubble, a stream into nozzle or maw, hot
+        /// rock, dissolving crystal, and the grinding of the big machines.
+        /// </summary>
+        private void BreakClips()
+        {
+            rubble = Tone("Geröll", .3f, 130, 48, .7f);
+            stream = Tone("Sog", .34f, 210, 420, .6f);
+            sizzle = Tone("Glut", .36f, 900, 160, .8f);
+            chime = Tone("Auflösung", .4f, 640, 1500, .12f);
+            grind = Tone("Mahlwerk", .42f, 74, 52, .5f);
+        }
+
+        /// <summary>
+        /// Ground breaks in this frame: <paramref name="lumps"/> shown cells of a style, the nearest <paramref name="distance"/>
+        /// metres away. Louder for larger breaks, quieter with distance, at most one sound per style and pause.
+        /// </summary>
+        public void GroundBreaks(BreakStyle style, int lumps, float distance)
+        {
+            int index = (int)style;
+            if ((uint)index >= (uint)nextBreak.Length || Time.time < nextBreak[index]) return;
+            float near = 1 - Mathf.Clamp01(distance / BreakReach);
+            float volume = BreakVolume * near * near * Mathf.Lerp(.35f, 1, Mathf.Clamp01(lumps / 60f));
+            if (volume <= .01f) return;
+            nextBreak[index] = Time.time + BreakPause;
+            AudioClip clip;
+            float pitch = 1;
+            switch (style)
+            {
+                case BreakStyle.Suction: clip = stream; pitch = 1.15f; break;
+                case BreakStyle.Lift: clip = stream; pitch = .75f; break;
+                case BreakStyle.Vortex: clip = stream; pitch = .5f; break;
+                case BreakStyle.Maw: clip = grind; pitch = .7f; break;
+                case BreakStyle.Plasma: clip = sizzle; break;
+                case BreakStyle.Slabs: clip = sizzle; pitch = 1.3f; break;
+                case BreakStyle.Blast: clip = rubble; pitch = .6f; break;
+                case BreakStyle.Resonance: clip = rubble; pitch = 1.5f; break;
+                case BreakStyle.Dissolve: clip = chime; break;
+                case BreakStyle.Crystal: clip = chime; pitch = .8f; break;
+                case BreakStyle.Nanites: clip = chime; pitch = 1.7f; volume *= .5f; break;
+                case BreakStyle.Auger: clip = grind; break;
+                case BreakStyle.Wheel: clip = grind; pitch = 1.35f; break;
+                case BreakStyle.Shards: clip = rubble; pitch = 1.25f; break;
+                default: clip = rubble; break;
+            }
+            var voice = breakVoices[nextBreakVoice];
+            nextBreakVoice = (nextBreakVoice + 1) % BreakVoices;
+            voice.pitch = pitch * Random.Range(.93f, 1.07f);
+            voice.PlayOneShot(clip, volume);
         }
 
         private AudioClip siteFreed;
@@ -214,6 +289,11 @@ namespace PlanetHarvest.Audio
             if (siteFreed) Destroy(siteFreed);
             Destroy(pumpLoop);
             foreach (var clip in alien) Destroy(clip);
+            Destroy(rubble);
+            Destroy(stream);
+            Destroy(sizzle);
+            Destroy(chime);
+            Destroy(grind);
         }
     }
 }

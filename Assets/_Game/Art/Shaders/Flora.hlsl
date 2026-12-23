@@ -5,7 +5,7 @@
 //   uv1.y              bend weight: 0 at the ground, 1 at the tips
 // The instance matrix carries foot point, growth direction, turn and uniform size. Every instance derives its own shape
 // (stretch, twist, bend, lumps) from its foot point, so no two plants look alike; the foot itself never moves, which
-// keeps trunks inside their colliders. Include after the UnityPerMaterial CBUFFER (_Fade, _Flex).
+// keeps trunks inside their colliders. Include after the UnityPerMaterial CBUFFER (_Fade, _Flex, _Lod).
 #ifndef PLANET_HARVEST_FLORA_INCLUDED
 #define PLANET_HARVEST_FLORA_INCLUDED
 
@@ -49,6 +49,27 @@ float FloraKeep(float3 origin, float size)
     return 0.75 * even + 0.25 * saturate((size - 0.85) / 0.33);
 }
 
+// Size of the plant at the drawn level of detail: one level hands over to the next by size. _Lod.xy = start and end of the way on
+// which the level grows inside the whole one before it, _Lod.zw = of the way on which it shrinks inside the whole one after it;
+// an end of 0 = no such way, all zero = always whole. The same as FloraSight.LodSize (Planets/Flora/FloraSight.cs) with its
+// LodLeast and LodMost, change both together. One level is whole from the very distance on at which the other stops being it.
+#define FLORA_LOD_LEAST 0.0
+#define FLORA_LOD_MOST 0.998
+float FloraLodHidden(float way) { return way > 0 ? lerp(FLORA_LOD_LEAST, FLORA_LOD_MOST, way) : 0; }
+
+float FloraLodSize(float metres)
+{
+    // A band of no width is a change at once, exactly at its end.
+    float2 band = _Lod.yw - _Lod.xz;
+    float2 way = float2(band.x > 0 ? saturate((metres - _Lod.x) / band.x) : (metres >= _Lod.y ? 1.0 : 0.0),
+        band.y > 0 ? saturate((metres - _Lod.z) / band.y) : (metres >= _Lod.w ? 1.0 : 0.0));
+    way = way * way * (3 - 2 * way);
+    float size = 1;
+    if (_Lod.y > 0 && metres < _Lod.y) size = FloraLodHidden(way.x);
+    if (_Lod.w > 0 && metres >= _Lod.z) size *= FloraLodHidden(1 - way.y);
+    return size;
+}
+
 FloraVertex FloraShape(FloraInput v)
 {
     FloraVertex o;
@@ -85,7 +106,9 @@ FloraVertex FloraShape(FloraInput v)
     // Grows out of the ground at a limit of its own: _Fade.xy = start and end for the last plants, _Fade.z = how much
     // nearer (share) the first ones end. 0 = all at the same distance.
     float end = _Fade.y * (1 - _Fade.z * (1 - FloraKeep(origin, size)));
-    float fade = 1 - smoothstep(end - (_Fade.y - _Fade.x), end, length(origin - _WorldSpaceCameraPos));
+    // The camera of the picture in the shadow pass too: MainLightShadowCasterPass sets _WorldSpaceCameraPos before it draws.
+    float metres = length(origin - _WorldSpaceCameraPos);
+    float fade = (1 - smoothstep(end - (_Fade.y - _Fade.x), end, metres)) * FloraLodSize(metres);
     float3 world = mul(m, float4(p * fade, 1)).xyz;
 
     // Wind: slow gusts that travel across the forest and a quick flutter of the tips.

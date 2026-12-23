@@ -6,8 +6,8 @@
   "bury": 4.5,
   "site": true,
   "interior": [[0, 2.8, -0.75, 9.4, 5.2, 5.6]],
-  "tris": [11999, 3360, 1062],
-  "extra_tris": {"reveal": 692, "lines": 474},
+  "tris": [12862, 3902, 1182],
+  "extra_tris": {"reveal": 712, "lines": 474},
   "colliders": 8,
   "reveal": {"part": "High_Archive_Reveal", "kind": "turn", "amount": 78, "axis": [0, 1, 0], "pivot": [0.0, 5.2, 3.53]}
 }

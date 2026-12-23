@@ -1,323 +1,409 @@
-"""07 Plasma-Peitsche (AlienTool_PlasmaLash): alien whip, accent magenta (Art Bible "Alien-Tech").
+"""07 Plasma-Peitsche (AlienTool_PlasmaLash) v5: "Die Farnspirale". New design, not bound to the art bible.
 
-A shell creature with a sting. The grip swings up into a body of four overlapping mother-of-pearl scales over a dark core;
-their raised rear edges show the light underneath to the player. In front four petals open round the emitter, out of which
-the plasma thread falls: twelve links like the scales, only of light, thinner towards the barb. Below, a horn curls round
-the fingers.
+IDEA  The whip is a spine that sleeps rolled up like the tip of a fern. Fourteen vertebrae lie coiled between two reels on top
+of the tool. A use unrolls them forwards between two guide horns; while they fly out the vertebrae part from each other and
+bare the plasma thread that runs through all of them. The reservoir over the hand, right in front of the player's eyes, gives
+its light into the thread and fills again while the spine rolls itself up: tip first, foot last. What you see is what is left.
+While the player takes aim the coil loosens: it opens a little, the horns part, the reels give thread, the reservoir glows up.
 
-Unity space, metres, +Z = working direction, pivot = middle of the grip. Names, pivots, axes and rest pose are those of the
-previous model, the motion (PROFILE, RIG) is unchanged:
-  Faden_01..Faden_12  joint chain, each link hangs on the previous one, pivot on the joint, swing about X
-  Emitter_Kern        emitter core, glow only
-  Leuchtadern         light under the scales, eye and pommel ring, glow only
-The parts of Faden, Emitter_Kern and Leuchtadern hold nothing but light: the rig sets the glow of their whole renderer.
+SILHOUETTE  a snail on the bow of a ship: upright grip, coil on top, two horns sweeping forwards and up.
+MATERIALS   porcelain vertebrae turning orchid towards the sting, plum body, copper-rose reels and lips, light magenta.
+
+ANIMATIONS (input of Player/ToolRig.cs)
+  Wirbel_01..14   vertebrae, each hangs on the one before; the foot opens with drive (fast out, late home), the tip with shot
+                  (later out, first home), in between both share: unrolls and rolls up like a frond. Slide: they part and
+                  show the thread. A ripple runs through them, the sting flicks at the end; idle: the coil breathes; mark: it loosens
+  Haspel_L/R      reels beside the coil          drive  turn with the unrolling thread and back again; mark: give a little
+  Schiene_L/R     guide horns                    shot   spread and let the thread out, close again; mark: part slightly
+  Fuellung        light in the reservoir         drive  shrinks towards the thread, fills again; mark: glows up, the
+                                                        strike takes the light into the thread
+  Pressring       ring that rides on its end     drive  slides along with it
+  Bannring_1..3   containment rings (hidden)     charge run along the thread and off its end, shot = how strong they are
+  Adern           light channels, grip to throat shot   flare; idle: slow pulse
+
+Unity space, metres, +Z = working direction, origin = middle of the grip. The coil unrolls in the plane x = 0: nothing leaves
+that plane, nothing comes back behind the reservoir.
 """
 import math
 
 from mathutils import Matrix, Vector
 
+import t06_formen as F
 import werkzeug_kit as K
-from t06_resonanzgabel import add_blade, inner_vein, leaf, segment
 
 NAME = "AlienTool_PlasmaLash"
 CATEGORY = "AlienTech"
 GAME_MODEL = "AlienPlasmaLash"
-VIEWS = (("1_vorne-schraeg", 128.0, 22.0), ("2_seite", 90.0, 5.0), ("3_hinten-oben", 40.0, 40.0))
+VIEWS = (("1_vorne-schraeg", 128.0, 22.0), ("2_seite", 90.0, 5.0), ("3_hinten-oben", 35.0, 35.0))
 
-OLD_SIZE = (0.073, 0.224, 0.375)
+OLD_SIZE = (0.067, 0.255, 0.371)
 SLOTS_MAX = 4
-BUDGET = (25000, 8000, 2000)
+BUDGET = (35000, 8000, 2000)
 
 K.PALETTE.update({
-    "lash_shell": ((0.92, 0.86, 0.95), K.ALIEN),        # scales
-    "lash_rose": ((0.93, 0.74, 0.87), K.ALIEN),         # belly, back of the grip
-    "lash_violet": ((0.47, 0.28, 0.62), K.ALIEN),       # petals, horn
-    "lash_inner": ((0.27, 0.13, 0.37), K.ALIEN),        # inner sides
-    "lash_core": ((0.13, 0.07, 0.17), K.JOINT),
-    "lash_grip": ((0.17, 0.11, 0.23), K.JOINT),
-    "glow_magenta_deep": ((0.72, 0.10, 0.58), K.CRYSTAL),
-    "glow_magenta_hot": ((1.00, 0.58, 0.90), K.CRYSTAL),
+    "peitsche_bein": ((0.95, 0.91, 0.94), K.ALIEN),         # porcelain
+    "peitsche_rosig": ((0.93, 0.78, 0.89), K.ALIEN),
+    "peitsche_orchidee": ((0.80, 0.52, 0.80), K.ALIEN),
+    "peitsche_pflaume": ((0.27, 0.12, 0.36), K.ALIEN),      # body
+    "peitsche_kupfer": ((0.97, 0.66, 0.60), K.METAL),       # reels, lips
+    "peitsche_griff": ((0.14, 0.08, 0.18), K.JOINT),
+    "glow_magenta_tief": ((0.72, 0.10, 0.58), K.CRYSTAL),
+    "glow_magenta_hell": ((1.00, 0.70, 0.93), K.CRYSTAL),
 })
-GLOW, DEEP, HOT = "glow_magenta", "glow_magenta_deep", "glow_magenta_hot"
+GLOW, DEEP, HOT = "glow_magenta", "glow_magenta_tief", "glow_magenta_hell"
+BONE, ROSE, ORCHID, PLUM, COPPER, DARK = ("peitsche_bein", "peitsche_rosig", "peitsche_orchidee", "peitsche_pflaume", "peitsche_kupfer",
+                                         "peitsche_griff")
 
-EMIT = Vector((0.0, 0.0638, 0.23225))
-VEINS = Vector((0.0, 0.050, 0.080))
+# ------------------------------------------------------------------ the coil: curvature grows towards the tip, so the thread
+# never crosses itself, neither rolled up nor on the way out
+LINKS = 14
+FOOT = Vector((0, 0.0660, 0.1180))
 
-# ------------------------------------------------------------------ thread: the contract of the rig
-SEG, SUB = 12, 6
-# resting S-curve (z, y): leaves the emitter, falls forward and down, hooks back under the body
-THREAD = [(0.23265, 0.06325), (0.24970, 0.06215), (0.27060, 0.05830), (0.28710, 0.05225), (0.30140, 0.04345), (0.31185, 0.03025),
-          (0.31680, 0.01650), (0.31515, 0.00220), (0.30800, -0.01155), (0.29590, -0.02365), (0.27775, -0.03410), (0.25300, -0.04290),
-          (0.22550, -0.05005), (0.20075, -0.05830), (0.18150, -0.06875), (0.16830, -0.08030), (0.16390, -0.09020), (0.17270, -0.09625)]
-JOINTS = [(0.06325, 0.23265), (0.06078, 0.25876), (0.05369, 0.28397), (0.03918, 0.30555), (0.01591, 0.31685), (-0.00891, 0.30984),
-          (-0.02698, 0.29108), (-0.03819, 0.26740), (-0.04577, 0.24228), (-0.05261, 0.21694), (-0.06218, 0.19254), (-0.07721, 0.17113)]
-BENDS = [-5.4, -10.31, -18.2, -30.18, -41.69, -30.29, -18.57, -8.56, -1.69, 6.32, 13.67, 59.62]
 
-PIVOTS = {f"Faden_{i + 1:02d}": (0.0, y, z) for i, (y, z) in enumerate(JOINTS)}
-PIVOTS.update({"Emitter_Kern": tuple(EMIT), "Leuchtadern": tuple(VEINS)})
+def _coil():
+    lengths = [0.0285 - 0.0145 * i / (LINKS - 1) for i in range(LINKS)]
+    bends = [4.0] + [27.0 + 20.0 * (i - 1) / (LINKS - 2) for i in range(1, LINKS)]
+    joints, ways, turn = [FOOT], [], 0.0
+    for l, b in zip(lengths, bends):
+        turn += math.radians(b)
+        ways.append(Vector((0, math.sin(turn), math.cos(turn))))
+        joints.append(joints[-1] + ways[-1] * l)
+    return lengths, bends, joints, ways
 
-IDLE_HZ = 0.5          # idle wave: one period = 2 s = the 48-frame Idle loop
-WORK_HZ = 2.5          # ripple running down the extended thread
-PHASE_STEP = 0.065     # phase lag per segment, the wave travels from the emitter to the tip
-LASH_SCALE = 1.30      # the whole thread lashes out longer (uniform scale about the emitter)
 
-PROFILE = {"shot_rise": 0.08, "shot_fall": 0.35}
+LENGTH, BEND, JOINT, WAY = _coil()
+_ROUND = [(JOINT[i] + JOINT[i + 1]) / 2 for i in range(9)]
+HUB = Vector((0, (min(p.y for p in _ROUND) + max(p.y for p in _ROUND)) / 2, (min(p.z for p in _ROUND) + max(p.z for p in _ROUND)) / 2))   # middle of the coil
+PART_LEAST, PART_MOST = 0.09, 0.36              # how far the vertebrae part: share of the length, tip .. foot
+
+
+def parting(i):
+    """Metres joint i slides out of the vertebra before it."""
+    return 0.0 if i == 0 else LENGTH[i - 1] * (PART_MOST + (PART_LEAST - PART_MOST) * i / (LINKS - 1))
+
+
+# reservoir: parallel to Z, the rig can only stretch along an axis of the model
+TANK_Y, TANK_0, TANK_1 = 0.0925, 0.0050, 0.0700
+EMPTY = 0.14
+REEL_X = 0.0178
+HORN_PIVOT = Vector((0.0195, 0.0560, 0.0960))
+
+# ------------------------------------------------------------------ motion
+COOLDOWN = 1.0
+SUSTAIN = 1.0                                   # the sweep: the game holds the hit pose for this long (ToolRig.Sustain)
+LOOSE = 0.12                                    # share of every bend that opens while aiming
+PROFILE = {"shot_rise": 0.13, "shot_fall": 0.55, "spin_up": 0.08, "hold": 0.30, "spin_down": 0.50, "mark_rise": 0.45, "mark_fall": 0.13}
 HAND = {"scale": 1.15}
+SEED = 24.0
 
 
 def _rig():
-    rig = [
-        {"part": "Emitter_Kern", "kind": "glow", "by": "shot", "idle": 2.4, "work": 4.2, "pulse_idle": 0.45,
-         "pulse_work": 0.0, "hz_idle": IDLE_HZ, "hz_work": IDLE_HZ},
-        {"part": "Leuchtadern", "kind": "glow", "by": "shot", "idle": 1.8, "work": 3.2, "pulse_idle": 0.35,
-         "pulse_work": 0.0, "hz_idle": IDLE_HZ, "hz_work": IDLE_HZ, "phase": 0.25},
-    ]
-    for i in range(SEG):
-        name = f"Faden_{i + 1:02d}"
-        phase = round((-PHASE_STEP * i) % 1.0, 4)
-        amp = round(1.6 + 0.30 * i, 2)
-        # the idle base cancels the wave at accumulator 0, so the game starts (and the take's frame 0 is) exactly in
-        # the modelled pose; the wave then wanders through it
-        rig.append({"part": name, "kind": "swing", "by": "shot", "axis": [1, 0, 0],
-                    "idle": round(-amp * math.sin(2 * math.pi * phase), 3), "work": BENDS[i],
-                    "pulse_idle": amp, "pulse_work": 3.0,
-                    "hz_idle": IDLE_HZ, "hz_work": WORK_HZ, "phase": phase})
-        if i == 0:
-            rig.append({"part": name, "kind": "scale", "by": "shot", "axis": [1, 1, 1], "idle": 1.0, "work": LASH_SCALE})
-        rig.append({"part": name, "kind": "glow", "by": "shot", "idle": 2.4, "work": 3.8, "pulse_idle": 0.3,
-                    "pulse_work": 0.0, "hz_idle": IDLE_HZ, "hz_work": IDLE_HZ, "phase": phase})
+    c, rig = F.channel, []
+    for i in range(LINKS):
+        name, s = f"Wirbel_{i + 1:02d}", i / (LINKS - 1)
+        tip = F.smooth(s * 1.1 - 0.05)                  # share of the bend that follows shot, the rest follows drive
+        if i:
+            rig += [c(name, "slide", "shot", WAY[i - 1], 0, round(parting(i), 5)),
+                    c(name, "slide", "mark", WAY[i - 1], 0, round(parting(i) * 0.22, 5))]
+        flick = 1.0 + 1.2 * s + (7.0 * (s - 0.8) / 0.2 if s > 0.8 else 0.0)
+        rig.append(c(name, "swing", "shot", (1, 0, 0), 0, round(BEND[i] * tip, 3), (0.45, round(flick, 2)), (0.5, 8.0), -0.09 * i))
+        if tip < 0.999:
+            rig.append(c(name, "swing", "drive", (1, 0, 0), 0, round(BEND[i] * (1 - tip), 3)))
+        rig.append(c(name, "swing", "mark", (1, 0, 0), 0, round(BEND[i] * LOOSE, 3)))
+    rig += [c("Haspel_L", "swing", "drive", (1, 0, 0), 0, 480), c("Haspel_R", "swing", "drive", (1, 0, 0), 0, 480),
+            c("Haspel_L", "swing", "mark", (1, 0, 0), 0, 40), c("Haspel_R", "swing", "mark", (1, 0, 0), 0, 40),
+            c("Schiene_L", "swing", "shot", (0, -1, 0), 0, 6.5, (0.35, 0), (0.5, 0.5)),
+            c("Schiene_R", "swing", "shot", (0, 1, 0), 0, 6.5, (0.35, 0), (0.5, 0.5)),
+            c("Schiene_L", "swing", "mark", (0, -1, 0), 0, 2.5), c("Schiene_R", "swing", "mark", (0, 1, 0), 0, 2.5),
+            c("Fuellung", "scale", "drive", (0, 0, 1), 1, EMPTY),
+            c("Fuellung", "glow", "mark", None, 2.6, 4.8, (0.5, 0), (0.5, 0.5)),
+            c("Pressring", "slide", "drive", (0, 0, 1), 0, round((TANK_1 - TANK_0 - 0.003) * (1 - EMPTY), 5))]
+    for i, far in enumerate((0.85, 1.20, 1.65)):
+        name = f"Bannring_{i + 1}"
+        rig += [c(name, "slide", "charge", (0, 0, 1), 0, far),
+                c(name, "scale", "shot", (1, 1, 1), 0, SEED),
+                c(name, "glow", "shot", None, 1.0, 4.0)]
+    rig.append(c("Adern", "glow", "shot", None, 1.7, 4.0, (0.6, 0), (0.5, 0.5)))
     return rig
 
 
 RIG = _rig()
+SEEDS = ("Bannring_1", "Bannring_2", "Bannring_3")
 
-SHOTS = (
-    ("einsatz_seite", dict(yaw=90.0, pitch=8.0, frame=50, fill=1.1)),
-    ("einsatz_vorne", dict(yaw=125.0, pitch=18.0, frame=50, fill=1.1)),
-    ("spieler", dict(yaw=8.0, pitch=24.0, fill=0.75, focus=(0.0, 0.03, 0.10))),
-    ("nah_kopf", dict(yaw=140.0, pitch=18.0, fill=0.55, focus=(0.0, 0.06, 0.18))),
+AUDIT_ALLOW = (
+    ("motion", "Wirbel_*", "*", None, 0, "no joint moves alone, all follow the same use: the real poses are checked in the group 'Peitschen'"),
+)
+AUDIT_GROUPS = (
+    {"name": "Peitschen", "poses": F.poses(RIG, PROFILE, COOLDOWN, (0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.12, 0.14, 0.17, 0.20,
+                                                                  0.24, 0.28, 0.32, 0.36, 0.40, 0.44, 0.48, 0.52, 0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80,
+                                                                  0.85, 0.90, 1.00, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35, 1.40, 1.45, 1.50, 1.60, 1.70), SEEDS,
+                                           sustain=SUSTAIN)},
+    {"name": "Bereit und Schlag", "poses": F.poses(RIG, PROFILE, COOLDOWN, (-0.90, -0.80, -0.70, -0.60, -0.45, -0.25, 0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08,
+                                                                            0.10, 0.12, 0.14), SEEDS, "armed", SUSTAIN)},
+    {"name": "Bereit gehalten", "poses": F.poses(RIG, PROFILE, COOLDOWN, (0.98, 1.02, 1.08, 2.02, 2.90, 3.00, 3.05, 3.10, 3.15, 3.20, 3.25, 3.30, 3.35, 3.40, 3.45, 3.50, 3.55,
+                                                                          3.60, 3.70, 3.90), SEEDS, "held", SUSTAIN)},
+    {"name": "Vorrat", "parts": ("Fuellung", "Pressring")},
 )
 
-# ------------------------------------------------------------------ bodies
-GRIP = (0.016, 0.030)
-# one line from the pommel through the hand into the body and on to the emitter
-SPINE = K.Tube([(0, -0.068, -0.047, 0.0150, 0.0160), (0, -0.050, -0.034, 0.0190, 0.0210), (0, -0.022, -0.0145, 0.0205, 0.0225),
-                (0, 0.004, 0.001, 0.0200, 0.0215), (0, 0.034, 0.017, 0.0215, 0.0230), (0, 0.061, 0.043, 0.0250, 0.0285),
-                (0, 0.0765, 0.080, 0.0282, 0.0330), (0, 0.0785, 0.120, 0.0275, 0.0300), (0, 0.0730, 0.158, 0.0240, 0.0235),
-                (0, 0.0665, 0.192, 0.0180, 0.0175), (0, 0.0640, 0.216, 0.0125, 0.0125)])
-HORN = K.Tube([(0, -0.060, -0.050, 0.0030, 0.0030), (0, -0.069, -0.049, 0.0125, 0.0105), (0, -0.081, -0.040, 0.0130, 0.0112), (0, -0.0890, -0.020, 0.0100, 0.0078),
-               (0, -0.0875, 0.006, 0.0070, 0.0056), (0, -0.0740, 0.032, 0.0006, 0.0006)])
-# petals round the emitter: upper, lower, right (left mirrored)
-UPPER = K.Tube([(0, 0.082, 0.168, 0.0100, 0.0050), (0, 0.0985, 0.190, 0.0155, 0.0066), (0, 0.1025, 0.222, 0.0135, 0.0058),
-                (0, 0.0850, 0.266, 0.0006, 0.0006)])
-LOWER = K.Tube([(0, 0.052, 0.168, 0.0100, 0.0050), (0, 0.0345, 0.189, 0.0145, 0.0064), (0, 0.0300, 0.216, 0.0125, 0.0055),
-                (0, 0.0415, 0.252, 0.0006, 0.0006)])
-RIGHT = K.Tube([(0.0130, 0.066, 0.174, 0.0050, 0.0100), (0.0250, 0.065, 0.196, 0.0062, 0.0150), (0.0270, 0.064, 0.222, 0.0055, 0.0130),
-                (0.0165, 0.064, 0.256, 0.0010, 0.0010)])
+SHOTS = (
+    ("bereit", dict(yaw=60.0, pitch=15.0, frame=60, hide=SEEDS)),
+    ("nah_bereit", dict(yaw=65.0, pitch=15.0, frame=60, fill=0.50, focus=(0.0, 0.10, 0.13), hide=SEEDS)),
+    ("peitschen_seite", dict(yaw=90.0, pitch=6.0, frame=64, hide=SEEDS, fill=1.25)),
+    ("peitschen_vorne", dict(yaw=130.0, pitch=20.0, frame=64, hide=SEEDS, fill=1.25)),
+    ("ausrollen", dict(yaw=60.0, pitch=15.0, frame=61, hide=SEEDS, fill=1.1)),
+    ("einrollen", dict(yaw=60.0, pitch=15.0, frame=93, hide=SEEDS, fill=1.1)),
+    ("nah_spirale", dict(yaw=65.0, pitch=15.0, fill=0.50, focus=(0.0, 0.10, 0.13))),
+    ("nah_vorrat", dict(yaw=25.0, pitch=38.0, fill=0.50, focus=(0.0, 0.07, 0.05))),
+    ("unten", dict(yaw=60.0, pitch=-30.0)),
+)
+
+# ------------------------------------------------------------------ body line: end of the grip -> hand -> throat
+GRIP = (0.015, 0.030)
+SPINE = K.Tube([(0, -0.0720, -0.0385, 0.0150, 0.0165), (0, -0.0540, -0.0295, 0.0185, 0.0212), (0, -0.0280, -0.0155, 0.0200, 0.0228),
+                (0, 0.0000, -0.0010, 0.0192, 0.0216), (0, 0.0240, 0.0110, 0.0196, 0.0212), (0, 0.0430, 0.0290, 0.0205, 0.0220),
+                (0, 0.0535, 0.0540, 0.0200, 0.0200), (0, 0.0600, 0.0800, 0.0176, 0.0168), (0, 0.0645, 0.1020, 0.0140, 0.0136)])
 
 
-def chevron(q, peak):
-    """Offset along the line of a scale's edge at q = -1..1 across: a point on the middle line, swept back."""
-    return -peak * (1 - abs(q) ** 1.5)
+def grip(t, body, veins):
+    body.add(SPINE.skin(t.pick(28, 13, 7), t.pick(26, 13, 7)), None, DARK)
+    # the back of the grip carries the same bones as the whip, growing towards the thumb
+    first, last = 0.05, 0.490
+    count = t.pick(6, 6, 3)
+    for i in range(count):
+        a = first + (last - first) * i / count
+        b = a + (last - first) / count * 0.90
+        half = 30 + 12 * i / count
+        body.add(SPINE.plate(a, b, 90 - half, 90 + half, t.pick(6, 3, 1), t.pick(8, 4, 2), 0.0036, 0.0032,
+                            lambda s: 0.72 + 0.28 * math.sin(math.pi * (0.15 + 0.7 * s))), None, BONE, keep=True)
+    # finger side: soft ridges
+    if t.lod == 0:
+        for i in range(5):
+            u = 0.10 + 0.075 * i
+            body.add(F.line_on(SPINE, [(u + 0.012 * abs(k / 3 - 1), 270 - 48 + 32 * k) for k in range(4)], 0.0040, 5, 3, 0.0, 0.7), None, PLUM, keep=True)
+    # cloak of the neck: two plum flanks and a belly shell
+    for a0, a1, u0 in ((-34, 34, 0.50), (146, 214, 0.50), (226, 314, 0.56)):
+        body.add(SPINE.plate(u0, 0.955, a0, a1, t.pick(12, 6, 3), t.pick(6, 3, 2), 0.0036, 0.0032,
+                             lambda s: max(0.06, math.sin(math.pi / 2 * min(1, s * 1.5)) ** 0.8)), None, PLUM, keep=True)
+    # light channels between back and flanks, from the end ring to the throat
+    for d in (1, -1):
+        rows = [(0.035, 90 - d * 62), (0.25, 90 - d * 64), (0.45, 90 - d * 62), (0.62, 90 - d * 46), (0.80, 90 - d * 44), (0.965, 90 - d * 44)]
+        veins.add(F.line_on(SPINE, rows, 0.0036, t.pick(6, 3, 3), t.pick(6, 3, 1), t.pick(0.0002, 0.0005, 0.0014), t.pick(0.7, 0.9, 1.1)), None, GLOW, keep=True)
+    # end of the grip: copper lip, porcelain bud, ring of light
+    c, f = SPINE.frame(0.0)[:2]
+    m = K.axis_frame(c, -f)
+    body.add(K.geo_torus(0.0150, 0.0034, t.pick(28, 14, 7), t.pick(8, 4, 3)), m, COPPER, keep=True)
+    prof = [(0.0118, -0.0020), (0.0128, 0.0035), (0.0108, 0.0085), (0.0062, 0.0118)]
+    if t.lod == 0:
+        prof = K.catmull(prof, 2)
+    body.add(K.geo_lathe_z([(0, -0.0020)] + prof + [(0, prof[-1][1] + 0.0008)], t.pick(24, 12, 6)), m, BONE, keep=True)
+    # throat: copper lip and the lens the thread comes out of
+    c, f = SPINE.frame(1.0)[:2]
+    m = K.axis_frame(c, f)
+    body.add(K.geo_torus(0.0132, 0.0036, t.pick(30, 15, 8), t.pick(8, 5, 3)), m, COPPER, keep=True)
+    body.add(K.geo_ellipsoid(0.0104, 0.0104, 0.0056, t.pick(20, 10, 6), t.pick(8, 4, 3)), m, HOT, keep=True)
 
 
-def scale(tube, u0, u1, a0, a1, nu, na, thick, low, high, back, front, flank=0.55):
-    """Floating scale: rear and front edge run out into points of depth `back` / `front`; it lies at `low` in front and rises
-    to `high` behind, so the light under it shows to the player. `flank` = how much shorter it is at its two lower ends."""
-    def fn(s, t):
-        q = 2 * t - 1
-        rear = u0 + chevron(q, back) + 0.10 * (u1 - u0) * abs(q) ** 6
-        u = rear + (u1 + chevron(q, front) - flank * (u1 - u0) * abs(q) ** 4 - rear) * s
-        deg = a0 + (a1 - a0) * t
-        return tube.at(u, deg, low + (high - low) * (1 - s) ** 1.8), tube.normal(u, deg)
-    return K.geo_plate(fn, nu, na, thick)
+def tank(t, body, fill, ring):
+    """Reservoir: two copper caps, three ribs, a thin rod; the light on the rod is a part of its own."""
+    n = t.pick(28, 13, 7)
+    for z, s in ((TANK_0, -1), (TANK_1, 1)):
+        prof = [(0.0146, 0.0), (0.0166, 0.0024), (0.0150, 0.0058), (0.0080, 0.0088)]
+        if t.lod == 0:
+            prof = K.catmull(prof, 2)
+        if t.lod == 2:
+            prof = prof[1::2]
+        body.add(K.geo_lathe_z([(0, prof[0][1])] + prof + [(0, prof[-1][1] + 0.0008)], n), K.axis_frame((0, TANK_Y, z), (0, 0, s)), COPPER, keep=True)
+    for deg in (28, 90, 152):
+        k = t.pick(12, 6, 2)
+        way = Vector((math.cos(math.radians(deg)), math.sin(math.radians(deg)), 0))
+        pts = [Vector((0, TANK_Y, TANK_0 - 0.0025 + (TANK_1 - TANK_0 + 0.005) * i / k)) + way * (0.0152 + 0.0022 * math.sin(math.pi * i / k)) for i in range(k + 1)]
+        body.add(F.cord(pts, lambda s: 0.0020 + 0.0008 * abs(2 * s - 1) ** 3, t.pick(7, 4, 3), 0.7, lambda i, w=way: w, ends=1.0), None, BONE, keep=True)
+    body.add(K.geo_cyl_z(0.0020, TANK_0 - 0.001, TANK_1 + 0.001, t.pick(8, 5, 3)), K.trs((0, TANK_Y, 0)), BONE, keep=t.lod < 2)
+    # the horn over the thumb carries the rear cap, a neck the front one
+    tail = K.Tube([(0, 0.0340, 0.0140, 0.0074, 0.0052), (0, 0.0500, -0.0075, 0.0094, 0.0056), (0, 0.0670, -0.0135, 0.0082, 0.0052),
+                   (0, 0.0840, -0.0110, 0.0072, 0.0056), (0, 0.0920, -0.0020, 0.0064, 0.0058)], up=(0, 0, -1))
+    body.add(tail.skin(t.pick(16, 8, 4), t.pick(14, 7, 4)), None, PLUM, keep=True)
+    neck = K.Tube([(0, 0.0600, 0.0680, 0.0085, 0.0070), (0, 0.0760, 0.0775, 0.0078, 0.0058), (0, 0.0905, 0.0790, 0.0070, 0.0046)], up=(0, 0, -1))
+    body.add(neck.skin(t.pick(10, 5, 2), t.pick(14, 7, 4)), None, PLUM, keep=True)
+    # light: pivot in front, it shrinks towards the thread
+    a, b = TANK_0 + 0.0030, TANK_1 - 0.0010
+    fill.add(K.geo_lathe_z([(0, a), (0.0084, a), (0.0104, a + 0.0018), (0.0104, b - 0.0018), (0.0084, b), (0, b)], t.pick(24, 12, 6)), K.trs((0, TANK_Y, 0)), GLOW, keep=True)
+    prof = [(0.0113, -0.0018), (0.0127, -0.0024), (0.0133, 0.0), (0.0127, 0.0024), (0.0113, 0.0018)]
+    ring.add(K.geo_lathe_z(prof if t.lod < 2 else prof[1:4], n, closed=True), K.trs((0, TANK_Y, a + 0.0030)), COPPER, keep=True)
 
 
-def grip(t, body, glow):
-    body.add(SPINE.skin(t.pick(44, 20, 9), t.pick(24, 14, 8)), None, "lash_core")
-    # small scales run down the back of the hand, bone knuckles between them
-    for i in range(4):
-        u = 0.085 + 0.066 * i
-        body.add(scale(SPINE, u, u + 0.060, 38, 142, t.pick(8, 4, 2), t.pick(10, 5, 2), 0.0034, 0.0016, 0.0046, 0.018, 0.010), None,
-                 "lash_rose", keep=True)
-    for i in range(3):
-        u = 0.125 + 0.068 * i
-        body.add(SPINE.vein([(u + 0.022, -62), (u + 0.010, -15), (u, 25)], 0.0074, t.pick(8, 5, 3), t.pick(5, 2, 1), 0.0004, 0.6), None, "bone")
-        body.add(SPINE.vein([(u + 0.022, 242), (u + 0.010, 195), (u, 155)], 0.0074, t.pick(8, 5, 3), t.pick(5, 2, 1), 0.0004, 0.6), None, "bone")
-    # pommel: horn round the fingers, floating ring
-    na = t.pick(16, 10, 5)
-    body.add(HORN.skin(t.pick(22, 11, 5), na), None, "lash_violet", keep=True)
-    c, f = SPINE.frame(0.025)[:2]
-    glow.add(K.geo_torus(0.0235, 0.0021, t.pick(36, 18, 9), t.pick(8, 5, 3)), K.axis_frame(c, f), GLOW, keep=True)
+def bearings(t, body):
+    """Two arms from the front cap of the reservoir to the middle of the reels, each ends in an eye."""
+    y, z = HUB.y, HUB.z
+    arm = K.Tube([(0.0030, 0.0940, 0.0775, 0.0046, 0.0056), (0.0140, 0.0955, 0.0840, 0.0042, 0.0058), (0.0225, 0.0985, 0.0990, 0.0034, 0.0058),
+                  (0.0252, y - 0.0030, z - 0.0250, 0.0030, 0.0054), (0.0254, y - 0.0006, z - 0.0080, 0.0030, 0.0058), (0.0254, y, z, 0.0030, 0.0058)])
+    geo = arm.skin(t.pick(22, 10, 5), t.pick(12, 6, 4))
+    n = t.pick(26, 12, 7)
+    for s in (1, -1):
+        body.add(geo if s > 0 else K.mirrored(geo), None, PLUM, keep=True)
+        m = K.axis_frame((s * 0.0264, HUB.y, HUB.z), (s, 0, 0))
+        body.add(K.geo_torus(0.0092, 0.0030, n, t.pick(8, 5, 3)), m, COPPER, keep=True)
+        body.add(K.geo_ellipsoid(0.0080, 0.0080, 0.0066, t.pick(20, 9, 6), t.pick(10, 5, 3)), m, GLOW, keep=True)
 
 
-def body_scales(t, body, glow):
-    # (rear, front, rise of the rear edge, depth of the rear point, of the front point); the first one makes room for the eye
-    rows = ((0.455, 0.560, 0.0075, -0.035, 0.030), (0.588, 0.682, 0.0085, 0.030, 0.030), (0.710, 0.792, 0.0080, 0.030, 0.028),
-            (0.820, 0.892, 0.0070, 0.028, 0.0))
-    for i, (u0, u1, high, back, front) in enumerate(rows):
-        body.add(scale(SPINE, u0, u1, -52, 232, t.pick(9, 5, 2), t.pick(28, 14, 7), 0.0056, 0.0026, high, back, front), None,
-                 "lash_shell", keep=True)
-        if i:           # light in the gap behind the scale
-            rowsv = [(u0 - 0.004 + chevron(2 * k / 8 - 1, back), -48 + 276 * k / 8) for k in range(9)]
-            glow.add(SPINE.vein(rowsv, 0.0120, t.pick(7, 4, 3), t.pick(3, 1, 1), 0.0006, 0.45), None, GLOW, keep=True)
-    # belly shell
-    body.add(SPINE.plate(0.36, 0.90, 238, 302, t.pick(22, 11, 4), t.pick(8, 4, 2), 0.0044, 0.0030, leaf(0.9, 0.9)), None, "lash_rose")
+def reel(t, part, s):
+    """Reel: a hoop, a hub and seven swept spokes; stands clear of the vertebrae and of the arm outside."""
+    m = K.axis_frame((s * REEL_X, HUB.y, HUB.z), (s, 0, 0))
+    n = t.pick(44, 18, 9)
+    part.add(K.geo_torus(0.0245, 0.0018, n, t.pick(7, 4, 3)), m, COPPER, keep=True)
+    part.add(K.geo_ellipsoid(0.0062, 0.0062, 0.0024, t.pick(16, 8, 6), t.pick(6, 4, 2)), m, COPPER, keep=True)
+    k = t.pick(8, 4, 1)
+    for i in range(t.pick(7, 7, 3)):
+        pts = []
+        for j in range(k + 1):
+            q = j / k
+            a = F.TAU * i / t.pick(7, 7, 3) + s * 0.95 * q ** 1.4
+            r = 0.0045 + 0.0200 * q
+            pts.append(m @ Vector((r * math.cos(a), r * math.sin(a), 0)))
+        part.add(F.cord(pts, lambda q: 0.0018 - 0.0007 * q, t.pick(5, 3, 3), 0.7, lambda i: (s, 0, 0), ends=1.0), None, ROSE, keep=True)
+    if t.lod == 0:
+        for i in range(7):                      # pearls of light on the hoop show how it turns
+            a = F.TAU * (i + 0.5) / 7
+            part.add(K.geo_ellipsoid(0.0024, 0.0024, 0.0024, 7, 5), m @ K.trs((0.0245 * math.cos(a), 0.0245 * math.sin(a), 0)), GLOW, keep=True)
 
 
-def flower(t, body, glow):
-    na = t.pick(18, 10, 6)
-    nu = t.pick(16, 8, 4)
-    for tube, flip in ((RIGHT, False), (RIGHT, True)):
-        geo = segment(tube, 0.0, 0.985, nu, na, 0.55, 0.30, 0.0)
-        add_blade(body, K.mirrored(geo) if flip else geo, na, "lash_violet", "lash_inner")
-        vein = inner_vein(t, tube, 0.0, 0.985, 0.55, 0.30, 0.42, 0.90)
-        glow.add(K.mirrored(vein) if flip else vein, None, GLOW)
-    for tube in (UPPER, LOWER):
-        body.add(tube.skin(nu, na), None, "lash_violet", keep=True)
-    # bone ring that the petals stand round
-    body.add(K.geo_torus(0.0165, 0.0036, t.pick(32, 16, 8), t.pick(8, 5, 3)), K.trs((EMIT.x, EMIT.y, 0.2130)), "bone")
+HORN = K.Tube([(0.0195, 0.0560, 0.0960, 0.0048, 0.0060), (0.0238, 0.0520, 0.1160, 0.0052, 0.0090), (0.0272, 0.0480, 0.1500, 0.0050, 0.0104),
+               (0.0274, 0.0475, 0.1900, 0.0044, 0.0094), (0.0252, 0.0525, 0.2300, 0.0038, 0.0078), (0.0222, 0.0640, 0.2680, 0.0031, 0.0066),
+               (0.0205, 0.0800, 0.2980, 0.0022, 0.0042), (0.0205, 0.0935, 0.3150, 0.0005, 0.0008)])
 
 
-def eye(t, body, glow):
-    """Lens on the shoulder, looks back at the player."""
-    body.add(scale(SPINE, 0.352, 0.452, 18, 162, t.pick(9, 5, 2), t.pick(18, 9, 4), 0.0044, 0.0020, 0.0046, 0.026, 0.0), None,
-             "lash_rose", keep=True)
-    m = SPINE.matrix(0.395, 90, 0.0052)
-    body.add(K.geo_torus(0.0135, 0.0030, t.pick(32, 16, 8), t.pick(8, 5, 3)), m, "bone", keep=True)
-    glow.add(K.geo_ellipsoid(0.0122, 0.0122, 0.0042, t.pick(24, 12, 8), t.pick(6, 4, 3)), m, DEEP, keep=True)
-    glow.add(K.geo_ellipsoid(0.0062, 0.0062, 0.0058, t.pick(16, 8, 6), t.pick(6, 4, 3)), m, HOT)
+def horn(t, part, s):
+    """Guide horn beside the way of the thread: porcelain, copper edge on top, three lenses towards the thread."""
+    side = (lambda g: g) if s > 0 else K.mirrored
+    na, first = t.pick(16, 8, 5), len(part.bm.faces)
+    part.add(side(HORN.skin(t.pick(30, 13, 7), na)), None, BONE, keep=True)
+    under = part._slot(PLUM)                        # dark keel
+    part.bm.faces.ensure_lookup_table()
+    for i in range(first, len(part.bm.faces) - 2):
+        if math.sin(F.TAU * ((i - first) % na + 0.5) / na) < -0.25:
+            part.bm.faces[i].material_index = under
+    if t.lod < 2:
+        part.add(K.geo_ellipsoid(0.0072, 0.0072, 0.0072, t.pick(16, 8, 5), t.pick(10, 5, 3)), Matrix.Translation(Vector((s * HORN_PIVOT.x, HORN_PIVOT.y, HORN_PIVOT.z))), COPPER, keep=True)
+    if t.lod < 2:
+        part.add(side(F.line_on(HORN, [(0.12, 90), (0.35, 90), (0.60, 90), (0.93, 90)], 0.0030, t.pick(6, 4, 3), t.pick(8, 4, 1), 0.0004, 1.0)), None, COPPER, keep=True)
+        part.add(side(F.line_on(HORN, [(0.16, 8), (0.36, 4), (0.56, 4), (0.76, 6)], 0.0040, t.pick(6, 4, 3), t.pick(6, 3, 1), 0.0002, 0.6)), None, GLOW, keep=True)
+    for u, size in ((0.27, 1.0), (0.44, 0.88), (0.60, 0.76)):
+        verts, faces = K.geo_ellipsoid(0.0046 * size, 0.0062 * size, 0.0020, t.pick(14, 7, 4), t.pick(6, 3, 2))
+        m = HORN.matrix(u, 180, -0.0002)
+        part.add(side(([tuple(m @ Vector(v)) for v in verts], faces)), None, HOT, keep=t.lod < 2)
 
 
-def emitter(t, core):
-    core.add(K.geo_gem(0.0112, 0.0150, 0.0130, 8, 0.003), Matrix.Translation(EMIT + Vector((0, 0, -0.004))), HOT, keep=True)
-    core.add(K.geo_torus(0.0182, 0.0017, t.pick(36, 18, 10), t.pick(7, 4, 3)), Matrix.Translation(EMIT + Vector((0, 0, -0.002))), GLOW, keep=True)
+# ------------------------------------------------------------------ vertebrae
+def girth(i):
+    """Half width and half height of vertebra i."""
+    s = i / (LINKS - 1)
+    return 0.0152 - 0.0084 * s ** 0.9, 0.0128 - 0.0069 * s
 
 
-def thread_radius(s):
-    return 0.0066 * (1.0 - 0.42 * s)
+def vertebra(t, part, i):
+    w, h = girth(i)
+    l, way, at = LENGTH[i], WAY[i], JOINT[i]
+    inside = Vector((0, way.z, -way.y))             # towards the middle of the coil
+    last = i == LINKS - 1
+    before = math.tan(math.radians(BEND[i] / 2))
+    after = 0.0 if last else math.tan(math.radians(BEND[i + 1] / 2))
+    gap = 0.0021 - 0.0005 * i / (LINKS - 1)
+
+    def put(x, n, d):
+        return at + Vector((x, 0, 0)) + inside * n + way * d
+    na = t.pick(18, 8, 4)
+    rows = ((0.0, 0.80), (0.05, 0.94), (0.16, 1.0), (0.34, 0.95), (0.58, 0.80), (0.80, 0.66), (0.93, 0.60), (1.0, 0.50))      # a bell, open side to the hand
+    rows = t.pick(rows, (rows[0], rows[2], rows[7]), ((0.0, 0.95), (1.0, 0.55)))
+    front = l * 0.52 if last else l - gap
+    ring = []
+    for s, k in rows:
+        r = []
+        for x, y in F.oval(w * k, h * k, na, 2.3):
+            back = gap + max(0.0, y) * before
+            r.append(put(x, y, back + (front - max(0.0, y) * after - back) * s))
+        ring.append(r)
+    shade = BONE if i < 6 else ROSE if i < 10 else ORCHID
+    part.add(K.geo_loft(ring), None, shade, keep=True)
+    if t.lod == 0:                                  # copper rim round the mouth of the bell
+        mid = sum(ring[2], Vector()) / na
+        part.add(F.cord([p + (p - mid).normalized() * 0.0001 for p in ring[2]], 0.0010 - 0.0003 * i / (LINKS - 1), 4, closed=True,
+                        out=lambda k: ring[2][k] - mid), None, COPPER, keep=True)
+    # crest on the outer side, swept back; copper cheeks with a drop of light
+    if t.lod < 2:
+        crest = []
+        for s, k, up in ((0.10, 0.60, 0.13), (0.18, 0.9, 0.17), (0.34, 1.0, 0.14), (0.55, 0.8, 0.00), (0.74, 0.55, -0.15)):
+            d = gap + (front - gap) * s
+            crest.append([put(x, y, d) for x, y in ((w * 0.22 * k, -h * 0.58), (0.0, -h * (1.0 + up)), (-w * 0.22 * k, -h * 0.58), (0.0, -h * 0.50))])
+        part.add(K.geo_loft(crest[::t.pick(1, 2, 1)]), None, COPPER, keep=True)
+    if t.lod == 0:
+        for q in (1, -1):                           # a fin and a drop of light on each flank
+            fin = []
+            for s, out, k in ((0.12, 1.02, 0.6), (0.24, 1.17, 1.0), (0.44, 1.10, 0.9), (0.70, 0.76, 0.4)):
+                d = gap + (front - gap) * s
+                fin.append([put(q * x, y, d) for x, y in ((w * 0.45, h * 0.19 * k), (w * out, 0.0), (w * 0.45, -h * 0.19 * k), (w * 0.35, 0.0))])
+            part.add(K.geo_loft(fin), None, COPPER, keep=True)
+            # one long drop of light above the fin, on the side that lies free when the spine is stretched
+            pts = []
+            for j in range(5):
+                f = 0.27 + 0.40 * j / 4
+                k = F.keyed(rows, f)
+                a = math.radians(40)
+                e = (math.cos(a) ** 2.3 + math.sin(a) ** 2.3) ** (-1 / 2.3)
+                y = h * k * e * math.sin(a)
+                back = gap + y * before
+                pts.append(put(q * w * k * e * math.cos(a), y, back + (front - y * after - back) * f))
+            part.add(F.cord(pts, lambda u: h * 0.15 * (0.55 + 0.45 * math.sin(math.pi * u)), 6, 0.8, lambda i, q=q: Vector((q * 0.75, 0, 0)) + inside * 0.65,
+                            ends=0.7), None, GLOW, keep=True)
+    # the thread: a pearl in the joint and the piece that hides in the vertebra before
+    r = 0.0042 - 0.0016 * i / (LINKS - 1)
+    part.add(K.geo_ellipsoid(r, r, r, t.pick(10, 6, 4), t.pick(6, 4, 2)), K.axis_frame(at, way), HOT, keep=t.lod < 2)
+    behind = 0.0110 if i == 0 else parting(i) + gap + 0.0002
+    part.add(F.cord([put(0, 0, d) for d in (-behind, 0.0, gap + 0.0035)], lambda s: 0.0021 - 0.0008 * i / (LINKS - 1), t.pick(7, 4, 3), ends=0.9), None, GLOW, keep=True)
+    if last:
+        sting(t, part, put, w, h, l, front)
 
 
-def thread(t):
-    """Twelve links of light: slim at the joints, full in the middle, a bright bead on every joint, a barb at the end."""
-    path = [Vector((0.0, y, z)) for z, y in K.catmull(THREAD, 12)]
-    dist = [0.0]
-    for a, b in zip(path, path[1:]):
-        dist.append(dist[-1] + (b - a).length)
+def sting(t, part, put, w, h, l, front):
+    """Tip: a lance of light held by three orchid sepals."""
+    n = t.pick(10, 6, 4)
+    rows = ((front - 0.0015, 0.0022), (front + 0.0030, 0.0036), (front + 0.0070, 0.0024), (l + 0.0070, 0.0003))
+    part.add(K.geo_loft([[put(x, y, d) for x, y in K.circle(r, n)] for d, r in rows]), None, HOT, keep=True)
+    if t.lod < 2:
+        for a in (90, 210, 330):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            pts = [put(c * q, s * q, d) for q, d in ((0.0030, front - 0.0012), (0.0056, front + 0.0020), (0.0056, front + 0.0052), (0.0040, front + 0.0084))]
+            part.add(F.cord(pts, lambda q: 0.0013 * (1 - 0.55 * q), t.pick(5, 3, 3), ends=0.8), None, COPPER, keep=True)
 
-    def nearest(p):
-        i = min(range(len(path)), key=lambda k: (path[k] - p).length)
-        return dist[i]
 
-    # the barb is straight: its line is the one the rig stretches out
-    end = Vector((0.0, JOINTS[-1][0], JOINTS[-1][1])).lerp(path[-1], 1.35)
-
-    def at(d):
-        i = next((k for k in range(len(dist) - 1) if dist[k + 1] >= d), len(dist) - 2)
-        return path[i].lerp(path[i + 1], (d - dist[i]) / max(1e-9, dist[i + 1] - dist[i]))
-    joints = [Vector((0.0, y, z)) for y, z in JOINTS]
-    marks = [nearest(j) for j in joints] + [dist[-1]]
-    parent, right = None, Vector((1, 0, 0))
-    steps, sides = t.pick(9, 5, 2), t.pick(10, 6, 3)
-    for i in range(SEG):
-        link = t.part(f"Faden_{i + 1:02d}", tuple(joints[i]), parent=parent)
-        link.keep = True
-        last = i == SEG - 1
-        r = thread_radius(i / (SEG - 1))
-        rings = []
-        for k in range(steps + 1):
-            q = k / steps
-            d = marks[i] + (marks[i + 1] - marks[i]) * q
-            p = joints[i] if k == 0 else joints[i].lerp(end, q) if last else at(d)
-            f = (end - joints[i] if last else at(min(dist[-1], d + 0.001)) - at(max(0.0, d - 0.001))).normalized()
-            up = f.cross(right).normalized()
-            full = (0.40 + 0.75 * math.sin(math.pi * min(1.0, q * (0.95 if not last else 1.0))) ** 1.2)
-            if last:                # barb: broad behind, sharp in front
-                full = 0.45 + 1.55 * math.sin(math.pi / 2 * q / 0.3) if q < 0.3 else 2.0 * (1 - (q - 0.3) / 0.7) + 0.03
-            rings.append([p + right * (r * full * 1.05 * x) + up * (r * full * 0.95 * y) for x, y in K.circle(1, sides)])
-        link.add(K.geo_loft(rings), None, GLOW)
-        f = (at(marks[i] + 0.002) - at(max(0.0, marks[i] - 0.002))).normalized()
-        link.add(K.geo_ellipsoid(r * 0.78, r * 0.78, r * 0.78, t.pick(10, 6, 4), t.pick(6, 4, 2)), K.axis_frame(joints[i], f), HOT)
-        parent = link
+def ban_ring(t, part, i):
+    """Containment ring at 1/SEED of its size, asleep in the first pearl; the rig blows it up and hides it at rest."""
+    n = t.pick(36, 14, 6)
+    R, r = 0.0186 / SEED, 0.0014 / SEED
+    c = FOOT + Vector((0, 0, (i - 1) * 0.0005))
+    part.add(F.cord([c + Vector((math.cos(F.TAU * k / n), math.sin(F.TAU * k / n), 0)) * R for k in range(n)], r, t.pick(4, 3, 3), closed=True,
+                    out=lambda i: (0, 0, 1)), None, GLOW, keep=True)
 
 
 def shape(t):
     body = t.part("Gehaeuse")
-    glow = t.part("Leuchtadern", tuple(VEINS))
-    grip(t, body, glow)
-    body_scales(t, body, glow)
-    flower(t, body, glow)
-    eye(t, body, glow)
-    emitter(t, t.part("Emitter_Kern", tuple(EMIT)))
-    thread(t)
+    veins = t.part("Adern")
+    grip(t, body, veins)
+    tank(t, body, t.part("Fuellung", (0, TANK_Y, TANK_1 - 0.0010)), t.part("Pressring", (0, TANK_Y, TANK_0 + 0.0060)))
+    bearings(t, body)
+    for s, name in ((-1, "L"), (1, "R")):
+        reel(t, t.part("Haspel_" + name, (s * REEL_X, HUB.y, HUB.z)), s)
+        horn(t, t.part("Schiene_" + name, (s * HORN_PIVOT.x, HORN_PIVOT.y, HORN_PIVOT.z)), s)
+    before = None
+    for i in range(LINKS):
+        before = t.part(f"Wirbel_{i + 1:02d}", tuple(JOINT[i]), parent=before)
+        vertebra(t, before, i)
+    for i in range(3):
+        ban_ring(t, t.part(f"Bannring_{i + 1}", (0, FOOT.y, FOOT.z + (i - 1) * 0.0005)), i)
 
 
 def build():
-    t = K.Tool(NAME, CATEGORY, "Plasma-Peitsche v4: Perlmuttschuppen ueber dunklem Kern, vier Blaetter um den Emitter, Energiefaden aus "
-                               "zwoelf Gliedern; Pivot = Griff, +Z. Faden_01..12 = Gelenkkette (Schwenk um X), Emitter_Kern und "
-                               "Leuchtadern leuchten.")
+    t = K.Tool(NAME, CATEGORY, "Plasma-Peitsche v5 'Die Farnspirale': vierzehn Wirbel, eingerollt zwischen zwei Haspeln, rollen sich zwischen zwei "
+                               "Fuehrungshoernern aus und zeigen den Plasmafaden; Vorrat ueber der Hand; Pivot = Griff, +Z.")
     t.build_levels(shape, BUDGET)
-    animate(t)
+    F.animate(t, RIG, PROFILE, COOLDOWN, 48, 60, 102, SEEDS, "PlasmaPeitsche", SUSTAIN)
     return t
-
-
-# ------------------------------------------------------------------ preview take (same maths as Player/ToolRig.cs)
-def _ease(x):
-    return x * x * (3 - 2 * x)
-
-
-def _shot(tt):
-    if tt is None:
-        return 0.0
-    rise, fall = PROFILE["shot_rise"], PROFILE["shot_fall"]
-    if tt < rise:
-        return _ease(tt / rise)
-    return _ease(min(1.0, max(0.0, 1 - (tt - rise) / fall)))
-
-
-def simulate(frames, strike_frame=None, fps=K.FPS, sub=8):
-    """Steps the rig like ToolRig.Step (accumulators integrate the eased weight) -> values per frame and channel."""
-    acc = [0.0] * len(RIG)
-    out = []
-    since = None
-    dt = 1.0 / fps / sub
-    for f in range(frames + 1):
-        if strike_frame is not None and f == strike_frame:
-            since = 0.0
-        w = _shot(since)
-        vals = []
-        for c, ch in enumerate(RIG):
-            pulse = ch.get("pulse_idle", 0) + (ch.get("pulse_work", 0) - ch.get("pulse_idle", 0)) * w
-            base = ch["idle"] + (ch["work"] - ch["idle"]) * w
-            vals.append(base + pulse * math.sin(2 * math.pi * (acc[c] + ch.get("phase", 0))))
-        out.append(vals)
-        for _ in range(sub):
-            w0 = _shot(since)
-            for c, ch in enumerate(RIG):
-                hz = ch.get("hz_idle", 0) + (ch.get("hz_work", 0) - ch.get("hz_idle", 0)) * w0
-                acc[c] = (acc[c] + hz * dt) % 1.0
-            if since is not None:
-                since += dt
-    return out
-
-
-def animate(t):
-    """Idle 0-48 (one wave period, loops), Einsatz 48-62 (strike at 48: unfold, ripple, curl back)."""
-    idle_end, end = 48, 62
-    values = simulate(end, strike_frame=idle_end)
-    for f in range(end + 1):
-        vals = values[f]
-        if f == idle_end:
-            # the idle wave has run exactly one period: frame 48 equals frame 0
-            vals = values[0]
-        for c, ch in enumerate(RIG):
-            if ch["kind"] == "swing":
-                # Unity AngleAxis(v, X) is a Blender turn of -v about the mirrored axis (the kit maps points with
-                # an improper transform), so the preview keys the negated angle to show the game's motion
-                t.key_angle(ch["part"], f, ch["axis"], -vals[c])
-            elif ch["kind"] == "scale":
-                t.key_scale(ch["part"], f, vals[c])
-    t.section("Idle", 0, True)
-    t.section("Einsatz", idle_end, False)
-    t.end(end)
-    t.name_actions("PlasmaPeitsche")

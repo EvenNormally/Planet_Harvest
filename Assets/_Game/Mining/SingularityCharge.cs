@@ -77,6 +77,16 @@ namespace PlanetHarvest.Mining
         }
 
         /// <summary>
+        /// Charge <paramref name="index"/> (0 … <see cref="ActiveCount"/> - 1) if it sticks in this game's ground and has not
+        /// imploded yet, whoever threw it, also a replica on a guest; else null. Display only.
+        /// </summary>
+        internal static SingularityCharge StuckAt(EarthMining owner, int index)
+        {
+            var charge = Live[index];
+            return charge && charge.miner == owner && charge.Stuck && !charge.Imploded ? charge : null;
+        }
+
+        /// <summary>
         /// Detonator (stage 2): the charge stops where it is and implodes at once, in flight or while it pulls. Returns
         /// false if it had already imploded.
         /// </summary>

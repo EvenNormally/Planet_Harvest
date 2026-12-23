@@ -1,24 +1,34 @@
 {
  "name": "AlienTool_NaniteHive",
- "description": "Nanit-Schwarm v4: schwebender Bienenkorb aus fuenf Perlmuttschalen um eine leuchtende Wabe, Ladelinsen zwischen Wirbeln, Naniten mit Schweif, Pivot = Griffmitte, +Z.",
+ "description": "Nanit-Schwarm v5: aufgeschnittenes Nautilus-Gehaeuse, sechs Brutkammern fuellen sich nacheinander, Schuppen und Lippen oeffnen sich fuer den Schwarm, Koenigin in der Nabe, Pivot = Griffmitte, +Z.",
  "fbx": "Assets/_Game/Art/Models/AlienTech/AlienTool_NaniteHive.fbx",
  "blend": "../blend/AlienTool_NaniteHive.blend",
  "parts": [
   "Gehaeuse",
-  "Lade_1",
-  "Lade_2",
-  "Lade_3",
-  "Kern_Glow",
-  "Kristall_Front",
-  "Segment_Oben",
-  "Segment_LinksOben",
-  "Segment_LinksUnten",
-  "Segment_RechtsUnten",
-  "Segment_RechtsOben",
-  "Bahn_Gross",
-  "Bahn_Klein_1",
-  "Bahn_Klein_2",
-  "Schwarm"
+  "Ader",
+  "Wabe",
+  "Schuppe_1",
+  "Brut_1",
+  "Schuppe_2",
+  "Brut_2",
+  "Schuppe_3",
+  "Brut_3",
+  "Schuppe_4",
+  "Brut_4",
+  "Schuppe_5",
+  "Brut_5",
+  "Schuppe_6",
+  "Brut_6",
+  "Lippe_1",
+  "Lippe_2",
+  "Lippe_3",
+  "Lippe_4",
+  "Lippe_5",
+  "Koenigin",
+  "Waechter_L",
+  "Waechter_R",
+  "Schwarm_A",
+  "Schwarm_B"
  ],
  "clips": [
   {
@@ -30,27 +40,27 @@
   {
    "name": "Einsatz",
    "first": 192,
-   "last": 228,
+   "last": 232,
    "loop": false
   },
   {
    "name": "Laden",
-   "first": 228,
-   "last": 324,
+   "first": 232,
+   "last": 452,
    "loop": false
   }
  ],
  "fps": 24,
  "size": [
-  0.232,
-  0.327,
-  0.388
+  0.206,
+  0.374,
+  0.372
  ],
- "triangles": 24380,
+ "triangles": 34964,
  "triangles_lod": [
-  24380,
-  7572,
-  1890
+  34964,
+  7798,
+  1746
  ],
  "slots": [
   "PH_finish",
@@ -62,78 +72,128 @@
    0,
    0
   ],
-  "Lade_1": [
+  "Ader": [
    0.0,
-   0.11097,
-   0.09299
+   0.125,
+   0.15
   ],
-  "Lade_2": [
+  "Wabe": [
    0.0,
-   0.11456,
-   0.05758
+   0.19634,
+   0.2146
   ],
-  "Lade_3": [
+  "Schuppe_1": [
    0.0,
-   0.11264,
-   0.03096
+   0.20764,
+   0.07942
   ],
-  "Kern_Glow": [
+  "Brut_1": [
    0.0,
-   0.135,
-   0.22
+   0.19141,
+   0.11832
   ],
-  "Kristall_Front": [
+  "Schuppe_2": [
    0.0,
-   0.135,
-   0.3112
+   0.14101,
+   0.05433
   ],
-  "Segment_Oben": [
+  "Brut_2": [
    0.0,
-   0.15739,
-   0.12976
+   0.15211,
+   0.09051
   ],
-  "Segment_LinksOben": [
-   -0.02031,
-   0.1416,
-   0.13394
-  ],
-  "Segment_LinksUnten": [
-   -0.01285,
-   0.11731,
-   0.13185
-  ],
-  "Segment_RechtsUnten": [
-   0.01255,
-   0.11773,
-   0.13394
-  ],
-  "Segment_RechtsOben": [
-   0.0208,
-   0.14176,
-   0.13185
-  ],
-  "Bahn_Gross": [
+  "Schuppe_3": [
    0.0,
-   0.135,
-   0.22
+   0.08846,
+   0.06983
   ],
-  "Bahn_Klein_1": [
+  "Brut_3": [
    0.0,
-   0.135,
-   0.22
+   0.11232,
+   0.09279
   ],
-  "Bahn_Klein_2": [
+  "Schuppe_4": [
    0.0,
-   0.135,
-   0.22
+   0.05421,
+   0.16058
   ],
-  "Schwarm": [
+  "Brut_4": [
    0.0,
-   0.135,
-   0.22
+   0.07777,
+   0.14378
+  ],
+  "Schuppe_5": [
+   0.0,
+   0.0845,
+   0.19914
+  ],
+  "Brut_5": [
+   0.0,
+   0.09033,
+   0.17383
+  ],
+  "Schuppe_6": [
+   0.0,
+   0.12942,
+   0.20622
+  ],
+  "Brut_6": [
+   0.0,
+   0.11698,
+   0.18617
+  ],
+  "Lippe_1": [
+   0.0,
+   0.25427,
+   0.2251
+  ],
+  "Lippe_2": [
+   -0.07742,
+   0.21424,
+   0.2251
+  ],
+  "Lippe_3": [
+   -0.04785,
+   0.14949,
+   0.2251
+  ],
+  "Lippe_4": [
+   0.04785,
+   0.14949,
+   0.2251
+  ],
+  "Lippe_5": [
+   0.07742,
+   0.21424,
+   0.2251
+  ],
+  "Koenigin": [
+   0.0,
+   0.125,
+   0.15
+  ],
+  "Waechter_L": [
+   -0.056,
+   0.125,
+   0.15
+  ],
+  "Waechter_R": [
+   0.056,
+   0.125,
+   0.15
+  ],
+  "Schwarm_A": [
+   0.0,
+   0.19634,
+   0.2486
+  ],
+  "Schwarm_B": [
+   0.0,
+   0.19634,
+   0.2486
   ]
  },
- "sha256": "2b4a2cba41a41796818b06fa573edc201082fc9e026e015b94d5ed0f4d7e44a2",
+ "sha256": "45215a05e72205950c778b22a8a9e47b4a63e312d061f0d5cf2f0bd91cdf84db",
  "game_model": "AlienNaniteHive",
  "view_tags": [
   "1_vorne-schraeg",
@@ -143,26 +203,426 @@
  "view_yaw": [
   130.0,
   90.0,
-  20.0
+  40.0
  ],
  "view_pitch": [
   20.0,
   2.0,
-  30.0
+  28.0
  ],
  "profile": {
-  "spin_up": 0.2,
-  "spin_down": 0.5,
-  "hold": 0.3,
+  "spin_up": 0.3,
+  "spin_down": 3.0,
+  "hold": 6.0,
   "shot_rise": 0.25,
-  "shot_fall": 1.2
+  "shot_fall": 1.3
  },
  "hand": {
-  "scale": 0.96
+  "scale": 1.06,
+  "position": [
+   0,
+   0.025,
+   0
+  ],
+  "euler": [
+   0,
+   -9,
+   0
+  ]
  },
  "rig": [
   {
-   "part": "Segment_Oben",
+   "part": "Schuppe_1",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 34.0
+  },
+  {
+   "part": "Schuppe_1",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 3.5,
+   "hz_idle": 0.25,
+   "hz_work": 1.5,
+   "phase": 0.0
+  },
+  {
+   "part": "Schuppe_2",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 32.0
+  },
+  {
+   "part": "Schuppe_2",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 3.5,
+   "hz_idle": 0.25,
+   "hz_work": 1.5,
+   "phase": 0.1667
+  },
+  {
+   "part": "Schuppe_3",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 28.0
+  },
+  {
+   "part": "Schuppe_3",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 3.5,
+   "hz_idle": 0.25,
+   "hz_work": 1.5,
+   "phase": 0.3333
+  },
+  {
+   "part": "Schuppe_4",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 15.0
+  },
+  {
+   "part": "Schuppe_4",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 3.5,
+   "hz_idle": 0.25,
+   "hz_work": 1.5,
+   "phase": 0.5
+  },
+  {
+   "part": "Schuppe_5",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 26.0
+  },
+  {
+   "part": "Schuppe_5",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 3.5,
+   "hz_idle": 0.25,
+   "hz_work": 1.5,
+   "phase": 0.6667
+  },
+  {
+   "part": "Schuppe_6",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 26.0
+  },
+  {
+   "part": "Schuppe_6",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1,
+    0,
+    0
+   ],
+   "idle": 0.0,
+   "work": 5.0,
+   "pulse_idle": 1.2,
+   "pulse_work": 3.5,
+   "hz_idle": 0.25,
+   "hz_work": 1.5,
+   "phase": 0.8333
+  },
+  {
+   "part": "Brut_1",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -1.6316,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_1",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 4.6842,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_1",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 2.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.8,
+   "hz_idle": 0.4,
+   "hz_work": 1.2,
+   "phase": 0.0
+  },
+  {
+   "part": "Brut_2",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -0.9231,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_2",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 3.6923,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_2",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 2.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.8,
+   "hz_idle": 0.4,
+   "hz_work": 1.2,
+   "phase": 0.1667
+  },
+  {
+   "part": "Brut_3",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -0.5152,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_3",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 3.1212,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_3",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 2.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.8,
+   "hz_idle": 0.4,
+   "hz_work": 1.2,
+   "phase": 0.3333
+  },
+  {
+   "part": "Brut_4",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -0.25,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_4",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 2.75,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_4",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 2.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.8,
+   "hz_idle": 0.4,
+   "hz_work": 1.2,
+   "phase": 0.5
+  },
+  {
+   "part": "Brut_5",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -0.0989,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_5",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 2.5385,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_5",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 2.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.8,
+   "hz_idle": 0.4,
+   "hz_work": 1.2,
+   "phase": 0.6667
+  },
+  {
+   "part": "Brut_6",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -0.0,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_6",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 2.4,
+   "work": 1.0
+  },
+  {
+   "part": "Brut_6",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.7,
+   "work": 2.2,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.8,
+   "hz_idle": 0.4,
+   "hz_work": 1.2,
+   "phase": 0.8333
+  },
+  {
+   "part": "Lippe_1",
    "kind": "swing",
    "by": "shot",
    "axis": [
@@ -171,157 +631,206 @@
     0.0
    ],
    "idle": 0.0,
-   "work": 38.0,
-   "pulse_idle": 1.2,
-   "pulse_work": 0.0,
+   "work": 34.0
+  },
+  {
+   "part": "Lippe_1",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 14.0,
+   "pulse_idle": 0.9,
+   "pulse_work": 3.0,
    "hz_idle": 0.25,
-   "hz_work": 0.25
+   "hz_work": 0.7,
+   "phase": 0.0
   },
   {
-   "part": "Segment_LinksOben",
+   "part": "Lippe_2",
    "kind": "swing",
    "by": "shot",
    "axis": [
-    -0.30902,
-    -0.95106,
+    -0.41538,
+    -0.90965,
     0.0
    ],
    "idle": 0.0,
-   "work": 38.0,
-   "pulse_idle": 1.2,
-   "pulse_work": 0.0,
-   "hz_idle": 0.375,
-   "hz_work": 0.375
+   "work": 34.0
   },
   {
-   "part": "Segment_LinksUnten",
+   "part": "Lippe_2",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -0.41538,
+    -0.90965,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 14.0,
+   "pulse_idle": 0.9,
+   "pulse_work": 3.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.7,
+   "phase": 0.2
+  },
+  {
+   "part": "Lippe_3",
    "kind": "swing",
    "by": "shot",
    "axis": [
-    0.80902,
-    -0.58779,
+    0.88831,
+    -0.45924,
     0.0
    ],
    "idle": 0.0,
-   "work": 38.0,
-   "pulse_idle": 1.2,
-   "pulse_work": 0.0,
-   "hz_idle": 0.5,
+   "work": 34.0
+  },
+  {
+   "part": "Lippe_3",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    0.88831,
+    -0.45924,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 14.0,
+   "pulse_idle": 0.9,
+   "pulse_work": 3.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.7,
+   "phase": 0.4
+  },
+  {
+   "part": "Lippe_4",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    0.88831,
+    0.45924,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 34.0
+  },
+  {
+   "part": "Lippe_4",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    0.88831,
+    0.45924,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 14.0,
+   "pulse_idle": 0.9,
+   "pulse_work": 3.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.7,
+   "phase": 0.6
+  },
+  {
+   "part": "Lippe_5",
+   "kind": "swing",
+   "by": "shot",
+   "axis": [
+    -0.41538,
+    0.90965,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 34.0
+  },
+  {
+   "part": "Lippe_5",
+   "kind": "swing",
+   "by": "drive",
+   "axis": [
+    -0.41538,
+    0.90965,
+    0.0
+   ],
+   "idle": 0.0,
+   "work": 14.0,
+   "pulse_idle": 0.9,
+   "pulse_work": 3.0,
+   "hz_idle": 0.25,
+   "hz_work": 0.7,
+   "phase": 0.8
+  },
+  {
+   "part": "Koenigin",
+   "kind": "scale",
+   "by": "charge",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": 0.8,
+   "work": 1.0,
+   "pulse_idle": 0.07,
+   "pulse_work": 0.03,
+   "hz_idle": 1.7,
    "hz_work": 0.5
   },
   {
-   "part": "Segment_RechtsUnten",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    0.80902,
-    0.58779,
-    0.0
-   ],
-   "idle": 0.0,
-   "work": 38.0,
-   "pulse_idle": 1.2,
-   "pulse_work": 0.0,
-   "hz_idle": 0.625,
-   "hz_work": 0.625
-  },
-  {
-   "part": "Segment_RechtsOben",
-   "kind": "swing",
-   "by": "shot",
-   "axis": [
-    -0.30902,
-    0.95106,
-    0.0
-   ],
-   "idle": 0.0,
-   "work": 38.0,
-   "pulse_idle": 1.2,
-   "pulse_work": 0.0,
-   "hz_idle": 0.75,
-   "hz_work": 0.75
-  },
-  {
-   "part": "Bahn_Gross",
+   "part": "Koenigin",
    "kind": "spin",
-   "by": "shot",
+   "by": "drive",
    "axis": [
-    -0.4510158896446228,
-    0.7316480278968811,
-    0.5111513733863831
+    1,
+    0,
+    0
    ],
-   "idle": 45.0,
-   "work": 300.0
+   "idle": 30.0,
+   "work": 120.0
   },
   {
-   "part": "Bahn_Gross",
+   "part": "Koenigin",
    "kind": "glow",
    "by": "charge",
-   "idle": 0.9,
-   "work": 2.4
+   "idle": 0.6,
+   "work": 2.3,
+   "pulse_idle": 0.5,
+   "pulse_work": 0.3,
+   "hz_idle": 1.7,
+   "hz_work": 0.5
   },
   {
-   "part": "Bahn_Klein_1",
+   "part": "Waechter_L",
    "kind": "spin",
-   "by": "shot",
-   "axis": [
-    0.6003303527832031,
-    0.5503028035163879,
-    0.5803192853927612
-   ],
-   "idle": -90.0,
-   "work": -540.0
-  },
-  {
-   "part": "Bahn_Klein_1",
-   "kind": "scale",
-   "by": "charge",
+   "by": "drive",
    "axis": [
     1,
-    1,
-    1
-   ],
-   "idle": 0.0,
-   "work": 1.0
-  },
-  {
-   "part": "Bahn_Klein_2",
-   "kind": "spin",
-   "by": "shot",
-   "axis": [
-    -0.6003303527832031,
-    0.5503028035163879,
-    0.5803192853927612
-   ],
-   "idle": 135.0,
-   "work": 600.0
-  },
-  {
-   "part": "Bahn_Klein_2",
-   "kind": "scale",
-   "by": "charge",
-   "axis": [
-    1,
-    1,
-    1
-   ],
-   "idle": 0.0,
-   "work": 1.0
-  },
-  {
-   "part": "Schwarm",
-   "kind": "spin",
-   "by": "shot",
-   "axis": [
     0,
-    0,
-    1
+    0
    ],
-   "idle": 0.0,
-   "work": 300.0
+   "idle": 45.0,
+   "work": 420.0
   },
   {
-   "part": "Schwarm",
+   "part": "Waechter_R",
+   "kind": "spin",
+   "by": "drive",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "idle": -45.0,
+   "work": -420.0
+  },
+  {
+   "part": "Schwarm_A",
    "kind": "slide",
    "by": "shot",
    "axis": [
@@ -330,10 +839,22 @@
     1
    ],
    "idle": 0.0,
-   "work": 0.32
+   "work": 0.34
   },
   {
-   "part": "Schwarm",
+   "part": "Schwarm_A",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": 420.0
+  },
+  {
+   "part": "Schwarm_A",
    "kind": "scale",
    "by": "shot",
    "axis": [
@@ -341,49 +862,69 @@
     1,
     1
    ],
-   "idle": -1.5,
-   "work": 1.6
+   "idle": -8.0,
+   "work": 15.0
   },
   {
-   "part": "Kern_Glow",
-   "kind": "glow",
-   "by": "charge",
-   "idle": 0.5,
-   "work": 2.4,
-   "pulse_idle": 0.0,
-   "pulse_work": 0.35,
-   "hz_idle": 0.5,
-   "hz_work": 0.5
-  },
-  {
-   "part": "Kristall_Front",
-   "kind": "glow",
+   "part": "Schwarm_B",
+   "kind": "slide",
    "by": "shot",
-   "idle": 2.2,
-   "work": 4.5
-  },
-  {
-   "part": "Lade_1",
-   "kind": "glow",
-   "by": "charge",
-   "idle": 1.1,
-   "work": 2.6
-  },
-  {
-   "part": "Lade_2",
-   "kind": "glow",
-   "by": "charge",
-   "idle": 0.5,
-   "work": 2.6
-  },
-  {
-   "part": "Lade_3",
-   "kind": "glow",
-   "by": "charge",
+   "axis": [
+    0,
+    0,
+    1
+   ],
    "idle": 0.0,
-   "work": 2.6
+   "work": 0.24
+  },
+  {
+   "part": "Schwarm_B",
+   "kind": "spin",
+   "by": "shot",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "idle": 0.0,
+   "work": -300.0
+  },
+  {
+   "part": "Schwarm_B",
+   "kind": "scale",
+   "by": "shot",
+   "axis": [
+    1,
+    1,
+    1
+   ],
+   "idle": -8.0,
+   "work": 13.0
+  },
+  {
+   "part": "Wabe",
+   "kind": "glow",
+   "by": "charge",
+   "idle": 0.25,
+   "work": 1.7,
+   "pulse_idle": 0.1,
+   "pulse_work": 0.3,
+   "hz_idle": 0.5,
+   "hz_work": 0.4
+  },
+  {
+   "part": "Ader",
+   "kind": "glow",
+   "by": "drive",
+   "idle": 1.5,
+   "work": 2.6,
+   "pulse_idle": 0.4,
+   "pulse_work": 0.9,
+   "hz_idle": 0.4,
+   "hz_work": 1.2
   }
  ],
  "module": "t10_nanit_schwarm",
- "contract": "ok"
+ "contract": "ok",
+ "audit": "ok"
 }

@@ -3,9 +3,13 @@
     blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export [unity]
 
   build   builds LOD0..LOD2 and bakes occlusion, classes and wear masks
-  export  writes Tools/Blender/kanone/out/OrbitalCannon_v1{.fbx,_LOD1.fbx,_LOD2.fbx,.blend} and measure.json
-  unity   copies the three FBX files to Assets/_Game/Art/Models/Base/ (Unity writes the .meta files on import)
+  export  writes Tools/Blender/kanone/out/OrbitalCannon_v1{.fbx,_LOD1.fbx,_LOD2.fbx,.blend} and measure.json,
+          then runs the checks (k_contract: measures unchanged, k_check, k_audit: mesh audit); a finding ends with exit code 1
+  known   records the present number of findings of the mesh audit as the known one (after a clean-up)
+  unity   copies the three FBX files to Assets/_Game/Art/Models/Base/ (Unity writes the .meta files on import);
+          refuses files that did not pass the checks
 """
+import hashlib
 import json
 import math
 import os
@@ -31,6 +35,7 @@ import k_teleporter as Tp  # noqa: E402
 
 NAME = K.UNITY_NAME
 ROOT = "PH_SpaceElevator"      # root name kept: the importer and the rig know it
+STAMP = os.path.join(K.OUT, "checked.json")
 COLL_KEYS = {
     "PLAT": "PH_Cannon_Platform", "TOWER": "PH_Cannon_Barrel", "RAIL": "PH_Cannon_Rail", "CABIN": "PH_Cannon_Carriage",
     "ARM": "PH_Cannon_Arm", "CAPS": "PH_Cannon_Loading", "SUP": "PH_Cannon_Supports", "BRIDGE": "PH_Cannon_Bridges",
@@ -251,7 +256,35 @@ def export():
     return report, data["triangles"]
 
 
+def digests():
+    out = {}
+    for tail in ("", "_LOD1", "_LOD2"):
+        with open(os.path.join(K.OUT, NAME + tail + ".fbx"), "rb") as f:
+            out[NAME + tail] = hashlib.sha256(f.read()).hexdigest()
+    return out
+
+
+def check(record=False):
+    """Checks the exported scene; only a model without findings gets the stamp that to_unity asks for."""
+    import k_audit
+    import k_check
+    import k_contract
+    if os.path.exists(STAMP):
+        os.remove(STAMP)
+    report = k_audit.run(os.path.join(K.OUT, "audit"), [root_of(k) for k in (0, 1, 2)])
+    bad = k_contract.main() + k_check.main() + k_audit.worse(report, record)
+    if bad:
+        print("[kanone] CHECKS FAILED: %d" % bad, flush=True)
+        sys.exit(1)
+    with open(STAMP, "w", encoding="utf-8") as f:
+        json.dump(digests(), f, indent=1)
+    print("[kanone] checks passed", flush=True)
+
+
 def to_unity():
+    if not os.path.exists(STAMP) or json.load(open(STAMP, encoding="utf-8")) != digests():
+        print("[kanone] NOT COPIED: the files in out/ did not pass the checks, run build export unity", flush=True)
+        sys.exit(1)
     for tail in ("", "_LOD1", "_LOD2"):
         dst = os.path.join(K.UNITY_MODELS, K.UNITY_NAME + tail + ".fbx")
         shutil.copyfile(os.path.join(K.OUT, NAME + tail + ".fbx"), dst)
@@ -264,5 +297,6 @@ if __name__ == "__main__":
         print("[kanone] STATS", build_all(), flush=True)
     if "export" in argv:
         print("[kanone] EXPORT", export(), flush=True)
+        check("known" in argv)
     if "unity" in argv:
         to_unity()

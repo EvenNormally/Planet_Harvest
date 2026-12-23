@@ -13,6 +13,8 @@ Shared by hafen.py, schleuse.py, hochstadt.py and wildnis.py. Conventions:
 import math
 import os
 import random
+import re
+import sys
 from contextlib import contextmanager
 
 import bpy
@@ -22,6 +24,8 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(HERE, "out")
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "common")))
+from mesh_clean import Sources  # noqa: E402  (which line drew a face: read by the audit, never exported)
 
 # ------------------------------------------------------------------ Field Finish classes (0-based, uv1.x = class + 1)
 MATTE, ROCK, PAINTED, JOINT, BRASS, GLASS, CRYSTAL, WOODC, FOLIAGE, WET = range(10)
@@ -224,8 +228,8 @@ def geo_lathe(profile, n=16, a0=0.0, a1=360.0, closed=False):
         if profile[-1][0] > 1e-6:
             faces.append(list(rings[-1]))
     if not full:
-        faces.append([r[0] for r in rings][::-1])
-        faces.append([r[-1] for r in rings])
+        faces.append([r[0] for r in rings])                 # end caps look away from the arc
+        faces.append([r[-1] for r in rings][::-1])
     return verts, faces
 
 
@@ -326,12 +330,16 @@ def seg(n):
 
 
 # ------------------------------------------------------------------ part
+SOURCES = Sources(re.compile(r"^(hafen|schleuse|hochstadt|wildnis)\.py$"), re.compile(r"^st_kit\.py$"))
+
+
 class Part:
     """One exported mesh. All shape methods take an optional frame `m` (default: model space)."""
 
     def __init__(self, model, name, pivot=(0, 0, 0), collider=False):
         self.model, self.name, self.pivot, self.collider = model, name, Vector(pivot), collider
         self.verts, self.faces, self.col, self.tint, self.edge = [], [], [], [], []
+        self.src = []                          # face -> key of SOURCES
         self.lineno = []                       # glow lines: 0 / 0.5 / 1 = lower, middle, upper line
         self._warps = []
         self._cut = None
@@ -358,10 +366,14 @@ class Part:
 
     def add(self, geo, color, m=None, tint=1.0, edges=None, keep=False, solid=True, both=False, line=0.0):
         """Adds (verts, faces). solid: closed shape, winding is repaired by its volume. Open shapes must be wound
-        counter-clockwise seen from outside (right-handed numbers). edges: per-face edge mask 0..1."""
+        counter-clockwise seen from outside (right-handed numbers). edges: per-face edge mask 0..1. color and tint may be
+        lists with one entry per face, for closed shapes of several colours."""
         verts, faces = geo
-        if color not in PALETTE:
-            raise KeyError("unknown colour " + color)
+        colors = color if isinstance(color, list) else [color] * len(faces)
+        tints = tint if isinstance(tint, list) else [tint] * len(faces)
+        for c in colors:
+            if c not in PALETTE:
+                raise KeyError("unknown colour " + c)
         pts = [self._put(m, v) for v in verts]
         if not keep and not self.collider and CULL[_LOD] > 0:
             lo = [min(p[i] for p in pts) for i in range(3)]
@@ -379,14 +391,16 @@ class Part:
             flip = vol < 0
         elif m is not None and m.determinant() < 0:
             flip = True
+        src = SOURCES.here()
         for rev in ((flip, not flip) if both else (flip,)):
             base = len(self.verts)             # the back side gets its own vertices (doubled faces are invalid)
             self.verts += pts
             for i, f in enumerate(faces):
                 f = [base + k for k in f]
                 self.faces.append(f[::-1] if rev else f)
-                self.col.append(color)
-                self.tint.append(tint)
+                self.col.append(colors[i])
+                self.tint.append(tints[i])
+                self.src.append(src)
                 self.edge.append(edges[i] if edges else 0.25)
                 self.lineno.append(line)
         return self
@@ -394,6 +408,12 @@ class Part:
     def quad(self, a, b, c, d, color, m=None, tint=1.0, keep=True, both=False, edge=0.1):
         """Open quad, counter-clockwise seen from outside."""
         return self.add(([a, b, c, d], [(0, 1, 2, 3)]), color, m, tint, [edge], keep, False, both)
+
+    def sheet(self, a, b, c, d, color, thick=0.03, m=None, tint=1.0, keep=True):
+        """Thin closed board over a quad (counter-clockwise from outside), its back lies `thick` behind: cloth, planks, tin."""
+        q = [Vector(v) for v in (a, b, c, d)]
+        n = (q[2] - q[0]).cross(q[3] - q[1]).normalized() * thick
+        return self.add(geo_loft([[tuple(v - n) for v in q], [tuple(v) for v in q]]), color, m, tint, None, keep)
 
     # shapes -----------------------------------------------------------
     def box(self, pos, size, color, rot=(0, 0, 0), ch=0.0, m=None, tint=1.0, keep=False):
@@ -465,6 +485,9 @@ class Part:
         return ([min(v[i] for v in self.verts) for i in range(3)], [max(v[i] for v in self.verts) for i in range(3)])
 
 
+SOURCES.skip = (Part,)
+
+
 # ------------------------------------------------------------------ warps
 def taper(k, y0=0.0, cx=0.0, cz=0.0):
     """Walls lean inwards: the footprint shrinks by the share k per metre above y0 (0.02 = 2 % per metre)."""
@@ -533,7 +556,7 @@ def _merge(spans):
     return out
 
 
-def _subtract(spans, cuts):
+def _subtract(spans, cuts, least=0.01):
     out = [list(s) for s in spans]
     for c, d in cuts:
         nxt = []
@@ -546,11 +569,12 @@ def _subtract(spans, cuts):
             if d < b:
                 nxt.append([d, b])
         out = nxt
-    return [s for s in out if s[1] - s[0] > 0.01]
+    return [s for s in out if s[1] - s[0] > least]
 
 
-def _pillow(part, m, a, b, y0, y1, z, color, tint, c, r, joint=0.05):
-    """One dressed stone standing proud of the joint plane: front and four chamfers (10 triangles)."""
+def _pillow(part, m, a, b, y0, y1, z, color, tint, c, r, joint=0.05, core=None):
+    """One dressed stone standing proud of the joint plane: front and four chamfers (10 triangles). It has no back: its rim
+    is sunk into the core. core = (from, to) of the core where that ends before the stone does (wall ends)."""
     g = 0.022
     a, b, y0, y1 = a + g, b - g, y0 + g, y1 - g
     c = min(c, (b - a) * 0.3, (y1 - y0) * 0.3)
@@ -560,11 +584,91 @@ def _pillow(part, m, a, b, y0, y1, z, color, tint, c, r, joint=0.05):
         j[k * 2] *= 2.6
         j[k * 2 + 1] *= 2.6
     zb = min(z - 0.09, -joint - 0.02)          # always starts behind the joint plane
-    v = [(a, y0, zb), (b, y0, zb), (b, y1, zb), (a, y1, zb),
+    ra, rb = (max(a, core[0] + 0.012), min(b, core[1] - 0.012)) if core else (a, b)
+    v = [(ra, y0, zb), (rb, y0, zb), (rb, y1, zb), (ra, y1, zb),
          (a + c * j[0], y0 + c * j[1], z), (b - c * j[2], y0 + c * j[3], z),
          (b - c * j[4], y1 - c * j[5], z), (a + c * j[6], y1 - c * j[7], z)]
     f = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     part.add((v, f), color, m, tint, [0.12, 0.55, 0.7, 0.9, 0.7], True, False)
+
+
+def rows_shell(part, m, rows, zf, zb, front, back, top, bottom, side, edge_top=0.5, bent=False):
+    """One closed body out of rows of blocks lying on each other (walls, floors): no slit, no double face, no open edge.
+    rows = [(y0, y1, [[(xa, xb, colour or None, tint), ...] per run of adjoining blocks]), ...] from the bottom up, front face
+    at zf, back at zb. front (for colour None), back, top, bottom, side = (colour, tint). bent: the back is
+    cut like the front (round walls); otherwise it is one face per run."""
+    lines = {}                                  # height -> (x of every point on the front line, on the back line)
+    key = lambda v: round(v, 5)
+    for y0, y1, runs in rows:
+        for y in (y0, y1):
+            f, k = lines.setdefault(key(y), (set(), set()))
+            for run in runs:
+                f.update(key(c[0]) for c in run)
+                f.add(key(run[-1][1]))
+                k.update([key(c[0]) for c in (run if bent else run[:1])] + [key(run[-1][1])])
+    verts, index, faces, cols, tints, edges = [], {}, [], [], [], []
+
+    def at(x, y, z):
+        k = (x, y, z)
+        if k not in index:
+            index[k] = len(verts)
+            verts.append(k)
+        return index[k]
+
+    def between(a, b, y, side_):
+        return sorted(x for x in lines[y][side_] if a <= x <= b)
+
+    def face(ids, col, edge=0.1):
+        faces.append(ids)
+        cols.append(col[0])
+        tints.append(col[1])
+        edges.append(edge)
+    for i, (y0, y1, runs) in enumerate(rows):
+        y0, y1 = key(y0), key(y1)
+        for run in runs:
+            a, b = key(run[0][0]), key(run[-1][1])
+            for xa, xb, col, tint in run:
+                xa, xb = key(xa), key(xb)
+                face([at(x, y0, zf) for x in between(xa, xb, y0, 0)] + [at(x, y1, zf) for x in between(xa, xb, y1, 0)[::-1]],
+                     (col, tint) if col else front)
+            for xa, xb in [(key(c[0]), key(c[1])) for c in run] if bent else [(a, b)]:
+                face([at(x, y0, zb) for x in between(xa, xb, y0, 1)[::-1]] + [at(x, y1, zb) for x in between(xa, xb, y1, 1)], back)
+            face([at(b, y0, zf), at(b, y0, zb), at(b, y1, zb), at(b, y1, zf)], side, 0.25)
+            face([at(a, y0, zb), at(a, y0, zf), at(a, y1, zf), at(a, y1, zb)], side, 0.25)
+        for other, y, up in ((rows[i + 1][2] if i + 1 < len(rows) else [], y1, True), (rows[i - 1][2] if i else [], y0, False)):
+            hidden = [(key(r[0][0]), key(r[-1][1])) for r in other]
+            for run in runs:
+                for a, b in _subtract([(key(run[0][0]), key(run[-1][1]))], hidden, 0.0):
+                    cuts = between(a, b, y, 1)
+                    for xa, xb in zip(cuts, cuts[1:]):
+                        f, k = [at(x, y, zf) for x in between(xa, xb, y, 0)], [at(x, y, zb) for x in between(xa, xb, y, 1)]
+                        face(f + k[::-1] if up else k + f[::-1], top if up else bottom, edge_top if up else 0.1)
+    if faces:
+        part.add((verts, faces), cols, m, tints, edges, True, False)
+    return part
+
+
+def _step(m, by=0.005):
+    """0 to 3 steps of 5 mm by the direction of a wall: courses and bands of two walls never lie in one plane at the corner."""
+    return 0.0 if m is None else by * (int(round(math.degrees(math.atan2(m.col[2].x, m.col[2].z)) / 15)) % 4)
+
+
+def _align(rows, tol=0.02, pinch=0.012):
+    """Ends of rows lying on each other that nearly meet are made to meet; ends that touch only at a corner are parted."""
+    for (_, _, low, *_), (_, _, high, *_) in zip(rows, rows[1:]):
+        for k, s in enumerate(high):
+            for q in low:
+                for e in (0, 1):
+                    if 0 < abs(s[e] - q[e]) < tol:
+                        old, s[e] = s[e], q[e]
+                        if s[1] - s[0] < 0.15 or k and s[0] < high[k - 1][1] + 0.05 or k < len(high) - 1 and s[1] > high[k + 1][0] - 0.05:
+                            s[e] = old
+            for q in low:
+                if abs(s[0] - q[1]) < pinch:
+                    s[0] = q[1] + pinch
+                if abs(s[1] - q[0]) < pinch:
+                    s[1] = q[0] - pinch
+    return rows
 
 
 def masonry(part, m, x0, x1, y0, y1, thick=0.6, openings=(), top=None, color=STONE, alt=STONE_L, alt_share=0.22,
@@ -577,6 +681,7 @@ def masonry(part, m, x0, x1, y0, y1, thick=0.6, openings=(), top=None, color=STO
     leaves out a stone (breach right through the wall). back: "flat" (inner face), "stones" (dressed on both sides) or
     None (never visible). max_dx: longest straight piece of the core, needed inside bend_round(). clip(yb, yt) ->
     (xa, xb) narrows a course (gables). moss: share of the broken crown that carries moss."""
+    drop = _step(m)
     r = rng("masonry", seed, round(x0, 2), round(x1, 2), round(y0, 2))
     rows = max(1, int(round((y1 - y0) / course)))
     cuts = [y0 + (y1 - y0) * i / rows for i in range(rows + 1)]
@@ -621,53 +726,64 @@ def masonry(part, m, x0, x1, y0, y1, thick=0.6, openings=(), top=None, color=STO
         n = max(1, int(math.ceil((b - a) / max_dx)))
         return [(a + (b - a) * k / n, a + (b - a) * (k + 1) / n) for k in range(n)]
     jit = rng("jit", seed, round(x0, 2), round(y0, 2))
-    zc = -recess
-    for i, (yb, yt, pieces, spans) in enumerate(table):
-        for a, b, col, tint in pieces:
-            for sa, sb in steps(a, b) if _LOD else [(a, b)]:
-                if _LOD == 0:
-                    _pillow(part, m, a, b, yb, yt, proud * jit.uniform(0.2, 1.2), col, tint, chamfer, jit, recess)
-                    if back == "stones":
-                        M = m @ trs((0, 0, -thick), (0, 180, 0)) if m is not None else trs((0, 0, -thick), (0, 180, 0))
-                        _pillow(part, M, -b, -a, yb, yt, proud * jit.uniform(0.2, 1.2), col, tint, chamfer, jit, recess)
-                elif _LOD == 1:
-                    part.quad((sa, yb, 0), (sb, yb, 0), (sb, yt, 0), (sa, yt, 0), col, m, tint)
-    # core: joint plane, inner face, ends; courses with the same spans are joined
-    i = 0
-    while i < len(table):
+    zc = -recess if _LOD == 0 else 0.0
+    # the core ends just behind the face of the wall it meets at the corner
+    end = recess + 0.01 if _LOD == 0 else 0.012
+    rows = []
+    for yb, yt, pieces, spans in table:
+        rows.append((yb - drop, yt - drop, [[max(a, x0 + end), min(b, x1 - end)] for a, b in spans if min(b, x1 - end) - max(a, x0 + end) > 0.03]))
+    _align(rows, 0.4 if _LOD == 2 else 0.02)
+    if _LOD == 0:
+        for (yb, yt, pieces, _), (_, _, core) in zip(table, rows):
+            for a, b, col, tint in pieces:
+                c = next((c for c in core if c[0] < b and c[1] > a), None)
+                if c is None:
+                    continue
+                _pillow(part, m, a, b, yb, yt, proud * jit.uniform(0.2, 1.2), col, tint, chamfer, jit, recess, c)
+                if back == "stones":
+                    M = m @ trs((0, 0, -thick), (0, 180, 0)) if m is not None else trs((0, 0, -thick), (0, 180, 0))
+                    _pillow(part, M, -b, -a, yb, yt, proud * jit.uniform(0.2, 1.2), col, tint, chamfer, jit, recess, (-c[1], -c[0]))
+    # core: one closed body; LOD 1 paints the stones on it, two and two
+    shell, i, below = [], 0, []
+    while i < len(rows):
         j = i
-        while j + 1 < len(table) and table[j + 1][3] == table[i][3]:
+        while _LOD != 1 and j + 1 < len(rows) and rows[j + 1][2] == rows[i][2]:
             j += 1
-        yb, yt, spans = table[i][0], table[j][1], table[i][3]
-        for a, b in spans:
-            for sa, sb in steps(a, b):
-                if _LOD != 1:
-                    part.quad((sa, yb, zc if not _LOD else 0), (sb, yb, zc if not _LOD else 0), (sb, yt, zc if not _LOD else 0),
-                              (sa, yt, zc if not _LOD else 0), joint if _LOD == 0 else color, m)
-                if back is not None:
-                    part.quad((sb, yb, -thick), (sa, yb, -thick), (sa, yt, -thick), (sb, yt, -thick),
-                              color if (back == "stones" and _LOD) else (joint if back == "stones" else back_color), m)
-            for x, s in ((a, -1), (b, 1)):
-                x -= s * (0.05 if (abs(x - x0) < 0.02 or abs(x - x1) < 0.02) else 0.0)
-                q = [(x, yb, 0), (x, yb, -thick), (x, yt, -thick), (x, yt, 0)]
-                part.quad(*(q if s > 0 else q[::-1]), color, m, 0.92)
+        runs, joints = [], []
+        for a, b in rows[i][2]:
+            if _LOD == 1:
+                mine = [p for p in table[i][2] if p[0] < b - 0.02 and p[1] > a + 0.02]
+                if max_dx > 50:
+                    mine = [(p[0], q[1], p[2], (p[3] + q[3]) / 2) for p, q in zip(mine[::2], mine[1::2])] + (mine[-1:] if len(mine) % 2 else [])
+                cells = [] if mine else [(a, b, color, 1.0)]
+                for pa, pb, col, tint in mine:
+                    cells += [(sa, sb, col, tint) for sa, sb in steps(pa, pb)]
+                xs = [a] + [c[0] for c in cells[1:]] + [b]
+                for q in range(1, len(xs) - 1):           # a joint that nearly meets one of the course below does meet it
+                    near = min(below, key=lambda v: abs(v - xs[q]), default=xs[q])
+                    if abs(near - xs[q]) < 0.32 and xs[q - 1] + .1 < near < xs[q + 1] - .1:
+                        xs[q] = near
+                joints += xs
+                runs.append([(xs[k], xs[k + 1], c[2], c[3]) for k, c in enumerate(cells)])
+            else:
+                runs.append([(sa, sb, None, 1.0) for sa, sb in steps(a, b)])
+        shell.append((rows[i][0], rows[j][1], runs))
+        below = joints
         i = j + 1
+    rows_shell(part, m, shell, zc, (-thick + recess) if back == "stones" and _LOD == 0 else -thick, (joint if _LOD == 0 else color, 1.0),
+               ((color if _LOD else joint) if back == "stones" else back_color, 1.0), (STONE_L, 1.0), (color, 0.9), (color, 0.92), bent=max_dx < 50)
+    if not (moss and _LOD < 2 and (top or skip) and max_dx > 50):
+        return part
     for i, (yb, yt, _, spans) in enumerate(table):
         above = table[i + 1][3] if i + 1 < len(table) else []
-        below = table[i - 1][3] if i else spans
         for a, b in _subtract(spans, above):
-            for sa, sb in steps(a, b):
-                part.quad((sa, yt, 0), (sb, yt, 0), (sb, yt, -thick), (sa, yt, -thick), STONE_L, m, edge=0.5)
-            if moss and _LOD < 2 and (top or skip) and max_dx > 50 and b - a > 0.35 and yt < y1 - 0.02 and jit.random() < moss * 1.6 and \
+            if b - a > 0.35 and yt < y1 - 0.02 and jit.random() < moss * 1.6 and \
                     not any(o.x - o.w / 2 < b and o.x + o.w / 2 > a and abs(yt - o.y) < 0.05 for o in openings):
                 w = min(b - a, 1.5) * jit.uniform(.7, .95)
                 c = jit.uniform(a + w / 2, b - w / 2)
                 moss_pad(part, (c, yt - .02, -thick * .45), (w, jit.uniform(.1, .2), thick * 1.05), seed + i, m=m)
                 if _LOD == 0:
                     _tongue(part, m, c, yt, w * .3, jit.uniform(.2, .6), jit)
-        for a, b in _subtract(spans, below):
-            for sa, sb in steps(a, b):
-                part.quad((sa, yb, -thick), (sb, yb, -thick), (sb, yb, 0), (sa, yb, 0), color, m, 0.9)
     return part
 
 
@@ -694,7 +810,7 @@ def quoins(part, outline, y0, y1, size=(0.75, 0.45), h=0.62, color=STONE_L, prou
             y = min(limit, y1)
             c = (size[0] + size[1]) / 2
             mid = p + (dn + dp) * (c / 2 - proud)
-            part.add(geo_box(), color, frame(mid + Vector((0, (y0 + y) / 2, 0)), dn * c, (0, y - y0, 0), dp * c), 1.0, None, True)
+            part.add(geo_box(), color, frame(mid + Vector((0, (y0 + y) / 2, 0)), dn * c, (0, y - y0 + 0.03, 0), dp * c), 1.0, None, True)
             continue
         for k in range(rows):
             a, b = y0 + (y1 - y0) * k / rows, y0 + (y1 - y0) * (k + 1) / rows
@@ -726,6 +842,8 @@ def moulding(part, outline, y, color=STONE_L, scale=1.0, profile=None, inset=0.0
     n = len(outline)
     # adjacent edges must meet: extend every edge by the mitre of its neighbours
     fr = edges_of(outline, y, inset)
+    if _LOD and not gaps:
+        return _moulding_far(part, fr, prof, color, skip, closed, r)
     for i, (m, w) in enumerate(fr if closed else fr[:n - 1]):
         k = max(1, int(round(w / piece))) if _LOD == 0 else 1
         cuts = [-w / 2 + w * j / k + (r.uniform(-0.18, 0.18) * piece if 0 < j < k else 0) for j in range(k + 1)]
@@ -745,12 +863,45 @@ def moulding(part, outline, y, color=STONE_L, scale=1.0, profile=None, inset=0.0
             q = len(prof)
             faces = [(t, t + 1, q + t + 1, q + t) for t in range(q - 1)] + [tuple(range(q - 1, -1, -1)), tuple(range(q, 2 * q)),
                                                                             (0, q, 2 * q - 1, q - 1)]
-            if _LOD and not gaps:              # inner side is never seen, ends only next to a gap
-                lone = skip and (skip(i, a - .1) or skip(i, b + .1) or _LOD == 1)
-                part.add((verts, [f[::-1] for f in faces[:q - 1]] + ([f[::-1] for f in faces[q - 1:q + 1]] if lone else [])), color, m, tint,
-                         None, True, False)
+            part.add((verts, faces), color, m, tint, [0.5] * (q - 1) + [0.0] * 3, True)
+
+
+def _moulding_far(part, fr, prof, color, skip, closed, r):
+    """LOD 1 and 2 of moulding(): one strip round the corners, its rims sunk into the wall."""
+    n = len(fr)
+    if _LOD == 2 and len(prof) == 6:
+        prof = [prof[0], prof[2], prof[3], prof[5]]
+    prof = [(-0.05 if u == 0 else u, v) for u, v in prof]
+    here = [(closed or i < n - 1) and not (skip and skip(i, 0.0)) for i in range(n)]
+    if not any(here):
+        return
+    start = next((i for i in range(n) if here[i] and not here[i - 1]), 0)
+    chains = []
+    for k in range(n):
+        i = (start + k) % n
+        if here[i]:
+            if k and here[i - 1]:
+                chains[-1].append(i)
             else:
-                part.add((verts, faces), color, m, tint, [0.5] * (q - 1) + [0.0] * 3, True)
+                chains.append([i])
+    q, tint = len(prof), r.uniform(0.96, 1.03)
+    for chain in chains:
+        loop = len(chain) == n
+        rings = []
+        for i in chain + ([] if loop else [None]):
+            m, w = fr[chain[-1] if i is None else i]
+            other = fr[(chain[-1] + 1) % n if i is None else i - 1][0]
+            t = math.tan(math.acos(max(-1, min(1, m.col[2].xyz.dot(other.col[2].xyz)))) / 2)
+            rings.append([m @ Vector((w / 2 + u * t if i is None else -w / 2 - u * t, v, u)) for u, v in prof])
+        verts, faces = [p for ring in rings for p in ring], []
+        for k in range(len(rings) if loop else len(rings) - 1):
+            a, b = k * q, (k + 1) % len(rings) * q
+            faces += [(b + t, b + t + 1, a + t + 1, a + t) for t in range(q - 1)]
+            if skip:                           # broken wall behind: it needs a back
+                faces.append((b + q - 1, b, a, a + q - 1))
+        if not loop:
+            faces += [tuple(range(q)), tuple(range(len(verts) - 1, len(verts) - q - 1, -1))]
+        part.add((verts, faces), color, None, tint, None, True, False)
 
 
 def gate_frame(part, m, o, band=0.42, proud=0.16, depth=0.7, rings=1, color=STONE_L, inner=STONE, seed=0, sill=True):
@@ -762,11 +913,17 @@ def gate_frame(part, m, o, band=0.42, proud=0.16, depth=0.7, rings=1, color=STON
         big = Opening(o.x, o.y, o.w, o.h, o.c)
         out = big.outline(0.22 * (rings - 1 - q) + (band if q == 0 else 0.34))
         z1 = proud - q * 0.34
-        z0 = z1 - (depth if q == rings - 1 else min(depth, 0.5))
+        z0 = z1 - (depth if q == rings - 1 else min(depth, 0.5)) - 0.013       # never in one plane with the back of the wall
         r = rng("gate", seed, q)
+        if _LOD:                               # far away: the whole surround is one closed band
+            v = [(*p, z) for a, b in zip(inn, out) for p, z in ((a, z0), (b, z0), (b, z1), (a, z1))]
+            e = 4 * len(inn) - 4
+            part.add((v, [(0, 1, 2, 3), (e + 3, e + 2, e + 1, e)] + [(i + s, i + 4 + s, i + 4 + (s + 1) % 4, i + (s + 1) % 4) for i in range(0, e, 4) for s in range(4)]),
+                     color if q == 0 else inner, m, r.uniform(0.95, 1.04), None, True)
+            continue
         for k in range(len(inn) - 1):
             a0, a1, b0, b1 = Vector(inn[k]), Vector(inn[k + 1]), Vector(out[k]), Vector(out[k + 1])
-            n = max(1, int(round((a1 - a0).length / 0.75))) if _LOD == 0 else 1
+            n = max(1, int(round((a1 - a0).length / 0.75)))
             for s in range(n):
                 t0, t1 = s / n, (s + 1) / n
                 g = 0.012 / max(0.05, (a1 - a0).length)
@@ -775,7 +932,7 @@ def gate_frame(part, m, o, band=0.42, proud=0.16, depth=0.7, rings=1, color=STON
                            tint=r.uniform(0.9, 1.08), keep=True)
     if sill and o.y > 0.3:
         w = o.w + 2 * band
-        part.box((o.x, o.y - 0.14, proud * 0.5), (w + 0.2, 0.26, 0.42), color, ch=0.05, m=m, keep=_LOD < 2)
+        part.box((o.x, o.y - 0.124, proud * 0.5), (w + 0.2, 0.26, 0.42), color, ch=0.05, m=m, keep=_LOD < 2)
 
 
 def _wave(x, amp, wavelength):
@@ -796,9 +953,11 @@ def water_lines(model, m, x0, x1, y, z=0.0, spacing=0.34, amp=0.0, wavelength=1.
             a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n
             if skip and skip((a + b) / 2):
                 continue
-            g = 0.012 if _LOD == 0 else 0
-            p.prism([(a + g, y - 0.25), (b - g, y - 0.25), (b - g, top), (a + g, top)], z - 0.1, z + 0.125, STONE_L, m, 0.035,
-                    tint=r.uniform(0.93, 1.04), keep=True, back=False)
+            g, up = 0.012 if _LOD == 0 else 0, _step(m)
+            e = 0.03 if _LOD else 0.014         # ends behind the face of the next wall
+            a, b = a + (g if k else e), b - (g if k < n - 1 else e)
+            p.prism([(a, y - 0.25 - up), (b, y - 0.25 - up), (b, top + up), (a, top + up)], z - 0.1, z + 0.125, STONE_L, m, 0.035,
+                    tint=r.uniform(0.93, 1.04), keep=True, back=_LOD < 2)
     if _LOD:
         return
     step = step or (0.2 if amp else 1.2)
@@ -871,7 +1030,7 @@ def window(part, m, o, thick=0.6, bars=2, frame_band=0.26, seed=0, dark=True, sh
     if _LOD < 2:
         gate_frame(part, m, o, frame_band, 0.1, 0.4, 1, seed=seed)
     if dark:
-        part.prism(o.outline(0.1), -thick * 0.8, -thick * 0.65, "dark", m, keep=True, back=False)
+        part.prism(o.outline(0.1), -thick * 0.8, -thick * 0.65, "dark", m, keep=True)
     if _LOD == 0:
         for k in range(bars):
             x = o.x - o.w / 2 + o.w * (k + 1) / (bars + 1)
@@ -885,7 +1044,8 @@ def column(part, pos, h, r=0.35, n=8, color=STONE_L, collar=True, broken=False, 
     x, y, z = pos
     b = r * 1.5
     if base_to is not None:
-        part.box((x, (y + base_to) / 2, z), (b * 2.1, y - base_to, b * 2.1), STONE_D, keep=True)
+        y1 = y - .008                          # not in one plane with a floor at the foot of the column
+        part.box((x, (y1 + base_to) / 2, z), (b * 2.1, y1 - base_to, b * 2.1), STONE_D, keep=True)
     part.lathe([(b, 0), (b, r * 0.5), (r * 1.1, r * 0.95)], color, (x, y, z), n, keep=True)
     drums = max(2, int(round(h / 1.1)))
     ro = rng("col", seed, round(x, 2), round(z, 2))
@@ -906,7 +1066,7 @@ def column(part, pos, h, r=0.35, n=8, color=STONE_L, collar=True, broken=False, 
         part.lathe([(r * 0.95, top), (b, top + r * 0.55)], color, (x, y, z), n, keep=True)
         part.box((x, y + h - r * 0.37, z), (b * 2.1, r * 0.75, b * 2.1), color, ch=0.05, keep=True)
         if collar:
-            part.lathe([(r * 1.02, top - 0.24), (r * 1.13, top - 0.2), (r * 1.13, top - 0.06), (r * 0.95, top)], BRONZE, (x, y, z), n)
+            part.lathe([(r * 1.02, top - 0.24), (r * 1.13, top - 0.2), (r * 1.13, top - 0.06), (r * 0.9, top - 0.02)], BRONZE, (x, y, z), n)
 
 
 def arch(part, m, span, spring, rise, band=0.45, z0=-0.6, z1=0.1, stones=11, color=STONE_L, seed=0, broken=None, foot=True):
@@ -947,18 +1107,30 @@ def stairs(part, m, width, rise, run, riser=0.25, color=STONE_L, seed=0, solid_t
     n = max(1, int(round(rise / riser))) if _LOD < 2 else max(1, int(round(rise / 1.0)))
     r = rng("stairs", seed, round(rise, 2), round(width, 2))
     base = 0.0 if solid_to is None else solid_to
+    hw, sink = width / 2, 0.03 if _LOD == 0 else 0.0
+    # body: one saw-tooth prism, a little lower and narrower than the dressed treads that lie on it
+    saw, back = [(sink, base)], run + (0.012 if _LOD == 0 else 0.02)
     for i in range(n):
-        y1, z0, z1 = rise * (i + 1) / n, -run * i / n, -run * (i + 1) / n
-        k = max(1, int(round(width / 1.6))) if _LOD == 0 else 1
-        cuts = [-width / 2] + sorted(-width / 2 + width * j / k + r.uniform(-.2, .2) for j in range(1, k)) + [width / 2]
+        y1 = rise * (i + 1) / n - sink
+        saw += [(run * i / n + sink, y1), (run * (i + 1) / n + sink if i < n - 1 else back, y1)]
+    saw.append((back, base))
+    k, w = len(saw), hw - sink
+    verts = [(x, y, -z) for x in (-w, w) for z, y in saw]
+    faces = [tuple(range(k)), tuple(range(2 * k - 1, k - 1, -1))] + [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)]
+    part.add((verts, faces), [STONE, STONE] + [color] * (k - 2) + [STONE] * 2, m, 1.0, None, True)
+    if _LOD:
+        return
+    for i in range(n):
+        y0, y1, z0, z1 = rise * i / n - 0.07 if i else base - 0.02, rise * (i + 1) / n, -run * i / n, -run * (i + 1) / n
+        k = max(1, int(round(width / 1.6)))
+        cuts = [-hw] + sorted(-hw + width * j / k + r.uniform(-.2, .2) for j in range(1, k)) + [hw]
         for a, b in zip(cuts, cuts[1:]):
-            d = r.uniform(-0.02, 0.02) if _LOD == 0 else 0
-            v = [(a, base, z0), (b, base, z0), (b, y1 - .05, z0 + d), (a, y1 - .05, z0 + d), (b, y1, z0 - .05 + d), (a, y1, z0 - .05 + d),
-                 (b, y1, z1 - .02), (a, y1, z1 - .02)]
-            part.add((v, [(0, 1, 2, 3), (3, 2, 4, 5), (5, 4, 6, 7)]), color, m, r.uniform(0.92, 1.06), [0.2, 0.9, 0.3], True, False)
-        for x, s in ((-width / 2, -1), (width / 2, 1)):
-            q = [(x, base, z0), (x, base, z1), (x, y1, z1), (x, y1, z0)]
-            part.quad(*(q if s > 0 else q[::-1]), STONE, m)
+            d = r.uniform(-0.015, 0.02)
+            sec = [(z0 - .012, y0), (z0 + d, y1 - .05), (z0 - .05 + d, y1), (z1 - .02, y1), (z1 - .02, y1 - .09)]
+            e = .004 * (i % 2)                    # flanks of two steps never lie in one plane
+            v = [(x, y, z) for x in (a + e, b - e) for z, y in sec]
+            part.add((v, [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)] + [(q, q + 5, (q + 1) % 5 + 5, (q + 1) % 5) for q in range(5)]), color, m,
+                     r.uniform(0.92, 1.06), [0.3, 0.3, 0.2, 0.9, 0.3, 0.0, 0.0], True)
 
 
 def stair_collider(model, m, width, rise, run, thick=0.5):
@@ -980,9 +1152,11 @@ def sheet_roof(part, a, b, c, d, rows, cols, color=COPPER, alt=BRONZE, alt_share
     def at(u, v, h=0.0):
         return a.lerp(b, u).lerp(d.lerp(c, u), v) + n * h
     if _LOD == 2:
-        rows, cols = (3, 3) if skip else (1, 1)
+        rows, cols = (2, 3) if skip else (1, 1)
     elif _LOD == 1:
         cols = max(1, cols // 2)
+    if _LOD:
+        return _sheet_roof_far(part, at, rows, cols, color, skip, t, under, r.uniform(*tint) if _LOD == 2 else tint, r, alt, alt_share) or n
     for i in range(rows):
         v0, v1 = i / rows, (i + 1) / rows
         ve = min(1.0, v1 + lap / max(0.1, (d - a).length))
@@ -993,32 +1167,75 @@ def sheet_roof(part, a, b, c, d, rows, cols, color=COPPER, alt=BRONZE, alt_share
         for u0, u1 in zip(us, us[1:]):
             if u1 - u0 < 1e-3:
                 continue
-            tn, col = r.uniform(*tint), alt if r.random() < alt_share and _LOD == 0 else color
+            tn, col = r.uniform(*tint), alt if r.random() < alt_share else color
             j1, j2, slip = r.uniform(0, .04), r.uniform(0, .04), r.uniform(-.03, .03) / max(0.1, (d - a).length)
             if skip and skip((u0 + u1) / 2, (v0 + v1) / 2):
                 continue
-            if _LOD:
-                part.quad(at(u0, v0, t), at(u1, v0, t), at(u1, v1, t), at(u0, v1, t), col, None, tn)
-                continue
-            g = 0.012 / max(0.2, wid)
+            g = (0.012 + 0.006 * (i % 2) + 0.003 * (n.z < -0.1 or n.x < -0.1) + 0.004 * (seed % 3)) / max(0.2, wid)      # the edges of two rows never lie in one plane
             vb = max(-0.03, v0 + slip)
             p = [at(u0 + g, vb, t + j1), at(u1 - g, vb, t + j2), at(u1 - g, ve, 0.02), at(u0 + g, ve, 0.02),
                  at(u0 + g, vb, 0), at(u1 - g, vb, 0), at(u1 - g, ve, -.04), at(u0 + g, ve, -.04)]
-            part.add((p, [(0, 1, 2, 3), (4, 5, 1, 0), (5, 6, 2, 1), (7, 4, 0, 3)]), col, None, tn, [0.15, 0.9, 0.6, 0.6], True, False)
-            if skip:
-                part.quad(p[7], p[6], p[5], p[4], under or col)
-                part.quad(p[2], p[6], p[7], p[3], col)
-    if under and not (skip and _LOD == 0):
-        cells = 3 if skip else 1
-        if _LOD == 2 and skip:
-            under = color
-        for i in range(cells):
-            for j in range(cells):
-                u0, u1, v0, v1 = i / cells, (i + 1) / cells, j / cells, (j + 1) / cells
-                if skip and skip((u0 + u1) / 2, (v0 + v1) / 2):
-                    continue
-                part.quad(at(u0, v0, -.05), at(u0, v1, -.05), at(u1, v1, -.05), at(u1, v0, -.05), under, None, both=False)
+            f, cs = [(0, 1, 2, 3), (4, 5, 1, 0), (5, 6, 2, 1), (7, 4, 0, 3)], [col] * 4
+            if under and not skip and i == 0 and ve >= 1:      # its upper end not in one plane with the end of the boards
+                p[6:] = [at(u, 1 - .02 / max(0.1, (d - a).length), -.04) for u in (u1 - g, u0 + g)]
+            if skip or i == 0 or not under:    # no boards below: the plate has a back of its own
+                f, cs = f + [(7, 6, 5, 4), (2, 6, 7, 3)], cs + [under or col, col]
+            else:                              # rim sunk into the boards
+                vr = min(ve, 1 - .02 / max(0.1, (d - a).length))
+                p[4:] = [at(u0 + g, vb, -.03), at(u1 - g, vb, -.03), at(u1 - g, vr, -.03), at(u0 + g, vr, -.03)]
+            part.add((p, f), cs, None, tn, [0.15, 0.9, 0.6, 0.6, 0.0, 0.0][:len(f)], True, False)
+    if under and not skip:                     # boards under the plates
+        lo, hi = [at(u, v, -.05) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))], [at(u, v, .008) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        if (d - c).length < 1e-4:              # up to a point
+            lo, hi = lo[:3], hi[:3]
+        part.add(geo_loft([[tuple(q) for q in lo], [tuple(q) for q in hi]]), under, None, 1.0, None, True)
     return n
+
+
+def _sheet_roof_far(part, at, rows, cols, color, skip, t, under, tint, r, alt, share):
+    """LOD 1 and 2 of sheet_roof(): one closed slab of coloured cells."""
+    here = [[not (skip and skip((j + .5) / cols, (i + .5) / rows)) for j in range(cols)] for i in range(rows)]
+    for i in range(rows - 1):                  # cells that touch only at a corner get a neighbour
+        for j in range(cols - 1):
+            if here[i][j] == here[i + 1][j + 1] != here[i][j + 1] == here[i + 1][j]:
+                here[i][j] = here[i][j + 1] = True
+    verts, index, faces, cs, ts = [], {}, [], [], []
+    point = (at(0, 1) - at(1, 1)).length < 1e-4
+
+    def v(i, j, up):
+        if point and i == rows:
+            j = 0
+        k = (i, j, up)
+        if k not in index:
+            index[k] = len(verts)
+            verts.append(at(j / cols, i / rows, t if up else -.05))
+        return index[k]
+
+    def face(ids, col, tn):
+        ids = [q for n_, q in enumerate(ids) if q != ids[n_ - 1]]
+        if len(ids) > 2:
+            faces.append(ids)
+            cs.append(col)
+            ts.append(tn)
+    get = lambda i, j: 0 <= i < rows and 0 <= j < cols and here[i][j]
+    below = under or color
+    for i in range(rows):
+        for j in range(cols):
+            tn = tint if isinstance(tint, float) else r.uniform(*tint)
+            if not here[i][j]:
+                continue
+            face([v(i, j, 1), v(i, j + 1, 1), v(i + 1, j + 1, 1), v(i + 1, j, 1)], alt if share > .15 and rows * cols > 1 and r.random() < share else color, tn)
+            if skip or cols * rows == 1:
+                face([v(i + 1, j, 0), v(i + 1, j + 1, 0), v(i, j + 1, 0), v(i, j, 0)], below, 1.0)
+            for (i2, j2), (a, b) in (((i - 1, j), ((i, j), (i, j + 1))), ((i, j + 1), ((i, j + 1), (i + 1, j + 1))),
+                                     ((i + 1, j), ((i + 1, j + 1), (i + 1, j))), ((i, j - 1), ((i + 1, j), (i, j)))):
+                if not get(i2, j2):
+                    face([v(*a, 0), v(*b, 0), v(*b, 1), v(*a, 1)], color, .95)
+    if not skip and cols * rows > 1:           # underside in one piece
+        ring = [(0, j) for j in range(cols)] + [(i, cols) for i in range(rows)] + [(rows, j) for j in range(cols, 0, -1)] + [(i, 0) for i in range(rows, 0, -1)]
+        face([v(*q, 0) for q in ring][::-1], below, 1.0)
+    if faces:
+        part.add((verts, faces), cs, None, ts, None, True, False)
 
 
 def gable_roof(part, hx, hz, y, ridge, over=0.35, axis="x", rows=5, cols=9, color=COPPER, skip_front=None, skip_back=None,
@@ -1084,6 +1301,43 @@ def bronze_hood(part, hx, hz, y, h, over=0.35, ch=0.8, color=BRONZE, seams=True,
     return y + h
 
 
+def shell_grid(part, rows, cols, here, point, color, inner, tints, round_=False, pole=False, edge=0.2):
+    """Closed skin over a grid of plates: point(row, column, outside?) -> place, here[row, column] = plate present, tints likewise;
+    color / inner may be functions (row, column) -> colour. round_: the last column meets the first; pole: the last row is one point."""
+    verts, index, faces, cs, ts, es = [], {}, [], [], [], []
+
+    def v(i, k, up):
+        if round_:
+            k %= cols
+        q = (i, 0 if pole and i == rows else k, up)
+        if q not in index:
+            index[q] = len(verts)
+            verts.append(point(i, q[1], up))
+        return index[q]
+
+    def face(ids, col, tn, e):
+        ids = [q for n_, q in enumerate(ids) if q != ids[n_ - 1]]
+        if len(ids) > 2:
+            faces.append(ids)
+            cs.append(col)
+            ts.append(tn)
+            es.append(e)
+    pick = lambda c, i, k: c(i, k) if callable(c) else c
+    for (i, k), on in here.items():
+        if not on:
+            continue
+        col, tn = pick(color, i, k), tints[i, k]
+        face([v(i, k, 1), v(i, k + 1, 1), v(i + 1, k + 1, 1), v(i + 1, k, 1)], col, tn, edge)
+        face([v(i + 1, k, 0), v(i + 1, k + 1, 0), v(i, k + 1, 0), v(i, k, 0)], pick(inner, i, k), 1.0, 0.0)
+        right, left = ((k + 1) % cols, (k - 1) % cols) if round_ else (k + 1, k - 1)
+        for (i2, k2), (a, b) in (((i - 1, k), ((i, k), (i, k + 1))), ((i, right), ((i, k + 1), (i + 1, k + 1))),
+                                 ((i + 1, k), ((i + 1, k + 1), (i + 1, k))), ((i, left), ((i + 1, k), (i, k)))):
+            if not here.get((i2, k2)):
+                face([v(*a, 0), v(*b, 0), v(*b, 1), v(*a, 1)], col, tn, 0.6)
+    if faces:
+        part.add((verts, faces), cs, None, ts, es, True, False)
+
+
 def dome(part, r, y, h=None, n=16, rings=5, color=BRONZE, ribs=8, a0=0.0, a1=360.0, pos=(0, 0), thick=0.12, rib_color=BRONZE_D,
          skip=None, inner=STONE_DEEP):
     """Dome of single plates. a0..a1 leaves a slit; skip(angle, v) -> True drops a plate (0 = front, 90 = right)."""
@@ -1095,24 +1349,23 @@ def dome(part, r, y, h=None, n=16, rings=5, color=BRONZE, ribs=8, a0=0.0, a1=360
         w = v * math.pi / 2
         rr = (r + g) * math.cos(w)
         return (pos[0] + rr * math.sin(math.radians(a)), y + (h + g) * math.sin(w), pos[1] + rr * math.cos(math.radians(a)))
+    full = a1 - a0 >= 359.9
+    here, tn = {}, {}
     for i in range(rings_):
         for k in range(n_):
-            a, b = a0 + (a1 - a0) * k / n_, a0 + (a1 - a0) * (k + 1) / n_
-            v0, v1 = i / rings_, (i + 1) / rings_
-            tn = ro.uniform(0.9, 1.07)
-            if skip and skip((a + b) / 2 % 360, (v0 + v1) / 2):
-                continue
-            out = [p(a, v0), p(b, v0), p(b, v1), p(a, v1)]
-            inn = [p(a, v0, -thick), p(b, v0, -thick), p(b, v1, -thick), p(a, v1, -thick)]
-            if i == rings_ - 1:
-                out, inn = out[:3], inn[:3]
-            part.add((out, [tuple(range(len(out)))]), color, None, tn, [0.2], True, False)
-            part.add((inn, [tuple(range(len(inn)))[::-1]]), inner, None, 1.0, [0.0], True, False)
+            tn[i, k] = ro.uniform(0.9, 1.07)
+            here[i, k] = not (skip and skip((a0 + (a1 - a0) * (k + .5) / n_) % 360, (i + .5) / rings_))
+    ring = lambda k: k % n_ if full else k
+    for i in range(rings_ - 1):                # plates that touch only at a corner get a neighbour
+        for k in range(n_ if full else n_ - 1):
+            k2 = ring(k + 1)
+            if here[i, k] == here[i + 1, k2] != here[i, k2] == here[i + 1, k]:
+                here[i, k] = here[i, k2] = True
+    shell_grid(part, rings_, n_, here, lambda i, k, up: p(a0 + (a1 - a0) * k / n_, i / rings_, 0.0 if up else -thick), color, inner, tn, full, True)
     if ribs and _LOD < 2:
-        full = a1 - a0 >= 359.9
         for k in range(ribs + (0 if full else 1)):
             a = a0 + (a1 - a0) * k / ribs
-            part.sweep([p(a, v / 6 * 0.98, 0.03) for v in range(7)], [(-.09, -.12), (.09, -.12), (.09, .07), (-.09, .07)], rib_color,
+            part.sweep([p(a, min(v / rings_, .88), 0.03) for v in range(rings_ + 1)], [(-.09, -.03 - thick / 2), (.09, -.03 - thick / 2), (.09, .07), (-.09, .07)], rib_color,
                        up=(math.sin(math.radians(a)), 0.3, math.cos(math.radians(a))), keep=True)
 
 
@@ -1141,12 +1394,16 @@ def foundation(part, outline, top=0.0, depth=FOUNDATION, grow=0.2, seed=0, rough
 
 def floor_slabs(part, x0, x1, z0, z1, y, size=1.5, t=0.12, color=STONE_L, alt=STONE, seed=0, missing=0.0, cut=None):
     """Paving of single slabs, top at y. cut(x, z) -> True leaves a slab out."""
+    if _LOD:                                    # the coarse slab ends just behind the wall faces
+        x0, x1, z0, z1 = x0 + .012, x1 - .012, z0 + .012, z1 - .012
     if _LOD == 2:
-        part.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), color)
+        part.plate([(x0, z1), (x1, z1), (x1, z0), (x0, z0)], y - t, y, color, keep=True)
         return
-    r = rng("floor", seed, round(x0, 2), round(z0, 2))
+    r = rng("floor", seed, round(x0 - (.012 if _LOD else 0), 2), round(z0 - (.012 if _LOD else 0), 2))
     nz = max(1, int(round((z1 - z0) / size)))
+    far = []
     for i in range(nz):
+        far.append([])
         a, b = z0 + (z1 - z0) * i / nz, z0 + (z1 - z0) * (i + 1) / nz
         x = x0 - (size * 0.5 if i % 2 else 0)
         while x < x1 - 0.05:
@@ -1158,11 +1415,33 @@ def floor_slabs(part, x0, x1, z0, z1, y, size=1.5, t=0.12, color=STONE_L, alt=ST
                 continue
             g, c = 0.015, 0.03
             if _LOD:
-                part.quad((l, y, b), (h, y, b), (h, y, a), (l, y, a), col, None, tn)
+                far[-1].append((l, h, col, tn))
                 continue
             v = [(l + g, y - t, b - g), (h - g, y - t, b - g), (h - g, y - t, a + g), (l + g, y - t, a + g),
                  (l + g + c, y + dy, b - g - c), (h - g - c, y + dy, b - g - c), (h - g - c, y + dy, a + g + c), (l + g + c, y + dy, a + g + c)]
-            part.add((v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]), col, None, tn, [0.1, .6, .6, .6, .6], True, False)
+            part.add((v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0)]), col, None, tn,
+                     [0.1, .6, .6, .6, .6, 0], True, False)
+    if _LOD:                                    # one closed slab; its rows run along +z, seen from above as a wall frame
+        rows = []
+        for i, cells in enumerate(far):
+            runs = []
+            for q in cells:
+                if runs and q[0] - runs[-1][-1][1] < 0.02:
+                    runs[-1][-1] = (runs[-1][-1][0], q[0], *runs[-1][-1][2:])
+                    runs[-1].append(q)
+                else:
+                    runs.append([q])
+            rows.append((z0 + (z1 - z0) * i / nz, z0 + (z1 - z0) * (i + 1) / nz, runs))
+        for (_, _, low), (_, _, high) in zip(rows, rows[1:]):      # slabs that touch only at a corner are parted
+            for s in high:
+                for q in low:
+                    if abs(s[0][0] - q[-1][1]) < 0.012:
+                        s[0] = (q[-1][1] + 0.012, *s[0][1:])
+                    if abs(s[-1][1] - q[0][0]) < 0.012:
+                        s[-1] = (s[-1][0], q[0][0] - 0.012, *s[-1][2:])
+        # frame: x = x, y = z of the floor, z = down; mirrored, so add() turns the faces (determinant < 0)
+        rows_shell(part, frame((0, 0, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0)), rows, y, y - t, (color, 1), (color, .9), (color, .9), (color, .9),
+                   (color, .9))
 
 
 def rubble(part, centre, spread, n=10, size=0.55, color=STONE, seed=0, sediment=True):
@@ -1213,11 +1492,10 @@ def roots(part, m, x, y, length, r=0.11, n=3, seed=0, color=ROOT, z=0.04, spread
 
 
 def _leaf(part, m, p, down, side, size, color, tint):
-    """Folded leaf facing the outside of the wall frame (4 triangles)."""
+    """Folded leaf facing the outside of the wall frame: a flat closed body of four triangles, its fold runs down the middle."""
     p, down, side = Vector(p), Vector(down) * size, Vector(side) * size * 0.42
-    lift = Vector((0, 0, 1)) * size * 0.22
-    v = [p, p + down * 0.45 + side + lift * .2, p + down, p + down * 0.45 - side + lift * .2, p + down * 0.5 + lift]
-    part.add((v, [(4, 1, 0), (4, 2, 1), (4, 3, 2), (4, 0, 3)]), color, m, tint, None, True, False, False)
+    v = [p, p + down * 0.45 + side, p + down + Vector((0, 0, size * .16)), p + down * 0.45 - side]
+    part.add((v, [(0, 2, 1), (0, 3, 2), (0, 1, 3), (2, 3, 1)]), color, m, tint, None, True)
 
 
 def vines(part, m, x0, x1, y, length, density=1.0, z=0.06, seed=0, color=LEAF, leaf=0.3, stem=True):
@@ -1233,12 +1511,22 @@ def vines(part, m, x0, x1, y, length, density=1.0, z=0.06, seed=0, color=LEAF, l
         for s in range(steps + 1):
             pts.append(Vector((px, y + 0.08 - ln * s / steps, z + ro.uniform(0, 0.05))))
             px += ro.uniform(-0.09, 0.09)
-        if stem and _LOD == 0:
-            part.tube(pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else []), 0.022, 0.012, "root_dark", 3, m, keep=True)
+        for s in range(1, steps, 2):                 # every second leaf sits on the straight piece of the stem
+            pts[s] = (pts[s - 1] + pts[s + 1]) / 2
+        root = Vector((x, y - min(0.5, ln * 0.4), -0.1))   # every tendril grows out of the wall, below a broken crown too
+        if _LOD:                                     # far away: a garland of long leaves, each starts in the tip of the last
+            knots = [root] + [q + Vector((.1 if k_ % 2 else -.1, 0, 0)) for k_, q in enumerate(pts[1::3])]
+            for q, q2 in zip(knots, knots[1:]):
+                d = q2 - q
+                s_ = Vector((-d.y, d.x, 0)).normalized() * leaf * ro.uniform(.45, .7)
+                back = Vector((0, 0, .025))
+                part.add(([q, q + d * .5 + s_ - back, q2 + d.normalized() * .06, q + d * .5 - s_ - back], [(0, 2, 1), (0, 3, 2), (0, 1, 3), (2, 3, 1)]),
+                         color if ro.random() < .8 else MOSS, m, ro.uniform(.82, 1.15), None, True)
+            continue
+        if stem:
+            part.tube([root] + [q - Vector((0, 0, .012)) for q in pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else [])], 0.022, 0.012, "root_dark", 3, m, keep=True)
         for s, p in enumerate(pts):
-            if _LOD == 1 and s % 3:
-                continue
-            sz = leaf * (1.1 - 0.5 * s / steps) * ro.uniform(0.8, 1.25) * (1.7 if _LOD else 1)
+            sz = leaf * (1.1 - 0.5 * s / steps) * ro.uniform(0.8, 1.25)
             a = ro.uniform(0.35, 1.0) * (1 if s % 2 else -1)
             _leaf(part, m, p, (math.sin(a), -math.cos(a), 0.12), (math.cos(a), math.sin(a), 0), sz, color if ro.random() < .8 else MOSS, ro.uniform(.82, 1.15))
 
@@ -1250,13 +1538,17 @@ def moss_pad(part, pos, size, seed=0, color=MOSS, m=None):
     r = rng("moss", seed, round(pos[0], 2), round(pos[2], 2))
     v, f = geo_lathe([(0.5, 0), (0.42, 0.62), (0, 1.0)], 7 if _LOD == 0 else 5)
     v = [(x * r.uniform(.8, 1.2), y * r.uniform(.85, 1.1), z * r.uniform(.8, 1.2)) for x, y, z in v]
-    part.add((v, f), color, (m or Matrix.Identity(4)) @ trs(pos, (0, r.uniform(0, 360) if m is None else 0, 0), size), r.uniform(.88, 1.08))
+    turn, tint = r.uniform(0, 360) if m is None else 0, r.uniform(.88, 1.08)
+    low = -.02 * r.random() / max(.02, size[1])     # undersides of two cushions never lie in one plane
+    v = [(x, y if y > 0 else low, z) for x, y, z in v]
+    part.add((v, f), color, (m or Matrix.Identity(4)) @ trs(pos, (0, turn, 0), size), tint)
 
 
 def _tongue(part, m, c, y, t, h, r):
     """Moss hanging over an edge at height y of a wall frame."""
     part.add(([(c - t, y + .05, .1), (c + t, y + .05, .1), (c + t * .55, y - h * .6, .12), (c + r.uniform(-.1, .1), y - h, .09),
-               (c - t * .6, y - h * .5, .12)], [(4, 3, 2, 1, 0)]), MOSS, m, r.uniform(.85, 1.05), None, True, False)
+               (c - t * .6, y - h * .5, .12), (c, y - h * .3, -.09)], [(4, 3, 2, 1, 0), (0, 1, 5), (1, 2, 5), (2, 3, 5), (3, 4, 5), (4, 0, 5)]),
+             MOSS, m, r.uniform(.85, 1.05), None, True)
 
 
 def moss_edge(part, m, x0, x1, y, z=-0.1, cover=0.6, drip=0.35, seed=0):
@@ -1287,7 +1579,9 @@ def broad_plant(part, pos, r=0.8, leaves=7, seed=0, color=TEAL):
         L, w, u = r * ro.uniform(.75, 1.15), r * .2, ro.uniform(.55, 1.0)
         pts = [p, p + d * L * .35 + Vector((0, L * .5 * u, 0)), p + d * L * .8 + Vector((0, L * .62 * u, 0)), p + d * L * 1.15 + Vector((0, L * .35 * u, 0))]
         v = [pts[0], pts[1] + s * w, pts[1] - Vector((0, .05, 0)), pts[1] - s * w, pts[2] + s * w * .9, pts[2] - Vector((0, .06, 0)), pts[2] - s * w * .9, pts[3]]
-        part.add((v, [(0, 1, 2), (0, 2, 3), (1, 4, 5, 2), (2, 5, 6, 3), (4, 7, 5), (5, 7, 6)]), color, None, ro.uniform(.82, 1.12), None, True, False, True)
+        v += [v[2] - Vector((0, .035, 0)), v[5] - Vector((0, .03, 0))]          # keel: the underside is a second, lower skin
+        part.add((v, [(0, 1, 2), (0, 2, 3), (1, 4, 5, 2), (2, 5, 6, 3), (4, 7, 5), (5, 7, 6),
+                      (0, 8, 1), (0, 3, 8), (1, 8, 9, 4), (8, 3, 6, 9), (4, 9, 7), (9, 6, 7)]), color, None, ro.uniform(.82, 1.12), None, True)
 
 
 # ------------------------------------------------------------------ small fittings
@@ -1337,7 +1631,8 @@ def barrel(part, pos, r=0.36, h=0.95, axis=(0, 1, 0), color=WOOD):
     part.lathe([(r * .82, 0), (r, h * .35), (r, h * .65), (r * .82, h)], color, pos, 9, axis=axis)
     if _LOD == 0:
         for t in (.16, .84):
-            part.lathe([(r * .93, h * t - .05), (r * .97, h * t), (r * .93, h * t + .05)], BRONZE_D, pos, 9, axis=axis)
+            w = min(.05, h * .06)
+            part.lathe([(r * .8, h * t - w), (r * .98, h * t - w * .7), (r * .98, h * t + w * .7), (r * .8, h * t + w)], BRONZE_D, pos, 9, axis=axis)
 
 
 def sun_sign(part, m, r=0.8, color=BRONZE, waves=True, glow=None):
@@ -1351,12 +1646,13 @@ def sun_sign(part, m, r=0.8, color=BRONZE, waves=True, glow=None):
         d = Vector((math.cos(a), math.sin(a), 0))
         s = Vector((-d.y, d.x, 0))
         L = r * (1.0 if k % 2 == 0 else .86)
-        part.prism([tuple((d * r * .62 + s * r * .1).xy), tuple((d * r * .62 - s * r * .1).xy), tuple((d * L).xy)], -.045, .045, BRONZE_D if k % 2 else color, m)
+        part.prism([tuple((d * r * .53 + s * r * .1).xy), tuple((d * r * .53 - s * r * .1).xy), tuple((d * L).xy)], -.045, .045, BRONZE_D if k % 2 else color, m)
     if waves:
         for row in range(3):
             w = r * (1.5 - row * .32)
             pts = [(-w / 2 + w * i / 8, -r * (.72 + row * .24) + _wave(i / 8, r * .05, .5), 0) for i in range(9)]
-            part.sweep(pts, [(-.05, -.05), (.05, -.05), (.05, .05), (-.05, .05)], color, m=m)
+            e = min(.05, r * .07)
+            part.sweep(pts, [(-e, -e), (e, -e), (e, e), (-e, e)], color, m=m)
         part.box((0, -r * 1.0, 0), (.1, r * 1.1, .07), BRONZE_D, m=m)
     if glow is not None:
         glow.lathe([(r * .36, -.11), (r * .36, .11)], "glow_amber", (0, 0, 0), 10, m=m, axis=(0, 0, 1), keep=True)
@@ -1506,6 +1802,7 @@ def to_object(part, spec, coll):
         me.polygons.foreach_set("material_index", [slots.index(slot_of(k)) for k in part.col])
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         me.set_sharp_from_angle(angle=math.radians(32))
+        me.attributes.new("src", 'INT', 'FACE').data.foreach_set("value", part.src)
     part.obj = ob
     return ob
 

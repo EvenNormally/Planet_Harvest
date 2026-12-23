@@ -24,8 +24,17 @@ namespace PlanetHarvest.Drones
     {
         /// <summary>How fast a guest's drone follows the received position (1/s).</summary>
         private const float GuestFollow = 10f;
-        /// <summary>Launch point above the hangar roof (m).</summary>
-        private const float LaunchHeight = 1.5f;
+        /// <summary>
+        /// Launch point above the hangar's body height (m). A waiting drone stands on the raised lift there: body height 3.1 +
+        /// 0.6 = 3.7 m, its soles 1.2 m below its centre (TowDrone.json, footDockedY), the pad at 0.62 + 1.88 = 2.5 m
+        /// (Building_Hangar.json, Hebebuehne).
+        /// </summary>
+        private const float LaunchHeight = .6f;
+        /// <summary>
+        /// The same for a hangar on a construction deck: it stands upright to its site, up to 11° off the radial up of the
+        /// drone, so the legs would reach into the pad. The drone waits above it.
+        /// </summary>
+        private const float DeckLaunchHeight = 1.5f;
         /// <summary>Park point above the elevator deck (m).</summary>
         private const float ParkHeight = 14f;
         /// <summary>Most drones shown (two hangars at the highest level).</summary>
@@ -292,7 +301,8 @@ namespace PlanetHarvest.Drones
             home = default;
             if (miner.Sites == null || !miner.Sites.TryGet(building.Address.Site, out var site)) return false;
             Vector3 centre = SurfaceGrid.Centre(site, building.Address, building.Cells, building.Foot);
-            home = centre + DroneFlight.Up(centre) * (BuildingModels.BodyHeight(building.Kind) + LaunchHeight);
+            home = centre + DroneFlight.Up(centre) * (BuildingModels.BodyHeight(building.Kind) +
+                (building.OnDeck ? DeckLaunchHeight : LaunchHeight));
             return true;
         }
 
@@ -599,10 +609,10 @@ namespace PlanetHarvest.Drones
             item.Root.SetPositionAndRotation(position, Quaternion.LookRotation(worldForward, worldUp));
             if (item.Rig != null)
             {
-                // Ready at the hangar it stands on its legs; a full buffer or the way home carries a load.
-                bool docked = state == DroneState.Idle;
+                // Ready at the hangar it stands on its legs; a full buffer or the way home carries a load; it cuts with the torch out.
+                bool docked = state == DroneState.Idle, mining = state == DroneState.Mining;
                 item.Rig.Step(Time.deltaTime, position, worldUp, !docked,
-                    state == DroneState.Return || state == DroneState.Backlog, docked, state == DroneState.Mining);
+                    state == DroneState.Return || state == DroneState.Backlog, docked, mining, mining);
             }
             else if (item.Rotors != null)
             {

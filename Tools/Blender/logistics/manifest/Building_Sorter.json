@@ -1,6 +1,6 @@
 {
  "name": "Building_Sorter",
- "description": "Sortierer 4 x 4 m: Einlasslinse und Trichter oben, Sortierkammer mit Fensterband und drehbarem Waehlkopf, drei Auslaesse mit Messerschiebern (Klappe0..2) und Strahllinsen zu Port_Out_A (-x), Port_Out_B (-z), Port_Out_C (+x), Scannerring, Probenkarussell, Pult mit Hologramm. Bewegte Teile siehe moving, Code-Teile siehe logistics_rig.",
+ "description": "Sortierer 4 x 4 m: Einlassturm mit Linse und vier Klappen, offene Sortierkammer mit schwebendem Waehlkopf im Traktorfeld, drei Schieberhaeuser mit Linsen zu Port_Out_A (-x), Port_Out_B (-z), Port_Out_C (+x), Scannerring, Probenkarussell, Messsaeule und Pult. +z = Bedienseite, Pivot = Boden.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Sorter.fbx",
  "module": "g12_sortierer",
  "parts": {
@@ -12,19 +12,43 @@
    ],
    "parent": null
   },
-  "Verteilerstern": {
+  "Einlasslinse": {
    "pivot": [
     0,
-    2.64,
+    3.6,
     0
    ],
    "parent": "Rumpf"
   },
-  "Einlasslinse": {
+  "Einlassblatt0": {
    "pivot": [
     0.0,
-    3.62,
+    3.2,
+    0.318
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassblatt1": {
+   "pivot": [
+    -0.318,
+    3.2,
     0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassblatt2": {
+   "pivot": [
+    -0.0,
+    3.2,
+    -0.318
+   ],
+   "parent": "Rumpf"
+  },
+  "Einlassblatt3": {
+   "pivot": [
+    0.318,
+    3.2,
+    -0.0
    ],
    "parent": "Rumpf"
   },
@@ -38,89 +62,25 @@
   },
   "Weiche": {
    "pivot": [
-    -0.9619,
-    1.4461,
-    0.0
+    0.27,
+    1.57,
+    0
    ],
    "parent": "Waehlkopf"
   },
   "Kopfring": {
    "pivot": [
     0,
-    1.603,
+    1.02,
     0
    ],
    "parent": "Waehlkopf"
   },
-  "Klappe0": {
+  "Verteilerstern": {
    "pivot": [
-    -1.35,
-    1.05,
-    0.0
-   ],
-   "parent": "Rumpf"
-  },
-  "Signalleuchte0": {
-   "pivot": [
-    -1.35,
-    1.935,
-    0.0
-   ],
-   "parent": "Rumpf"
-  },
-  "Linse0": {
-   "pivot": [
-    -1.9,
-    1.0,
-    0.0
-   ],
-   "parent": "Rumpf"
-  },
-  "Klappe1": {
-   "pivot": [
-    -0.0,
-    1.05,
-    -1.35
-   ],
-   "parent": "Rumpf"
-  },
-  "Signalleuchte1": {
-   "pivot": [
-    -0.0,
-    1.935,
-    -1.35
-   ],
-   "parent": "Rumpf"
-  },
-  "Linse1": {
-   "pivot": [
-    -0.0,
-    1.0,
-    -1.9
-   ],
-   "parent": "Rumpf"
-  },
-  "Klappe2": {
-   "pivot": [
-    1.35,
-    1.05,
-    0.0
-   ],
-   "parent": "Rumpf"
-  },
-  "Signalleuchte2": {
-   "pivot": [
-    1.35,
-    1.935,
-    0.0
-   ],
-   "parent": "Rumpf"
-  },
-  "Linse2": {
-   "pivot": [
-    1.9,
-    1.0,
-    0.0
+    0,
+    1.93,
+    0
    ],
    "parent": "Rumpf"
   },
@@ -132,112 +92,184 @@
    ],
    "parent": "Rumpf"
   },
+  "Signalleuchte0": {
+   "pivot": [
+    -1.59,
+    1.48,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Linse0": {
+   "pivot": [
+    -1.89,
+    1.0,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe0": {
+   "pivot": [
+    -1.35,
+    1.05,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Signalleuchte1": {
+   "pivot": [
+    -0.0,
+    1.48,
+    -1.59
+   ],
+   "parent": "Rumpf"
+  },
+  "Linse1": {
+   "pivot": [
+    -0.0,
+    1.0,
+    -1.89
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe1": {
+   "pivot": [
+    -0.0,
+    1.05,
+    -1.35
+   ],
+   "parent": "Rumpf"
+  },
+  "Signalleuchte2": {
+   "pivot": [
+    1.59,
+    1.48,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Linse2": {
+   "pivot": [
+    1.89,
+    1.0,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
+  "Klappe2": {
+   "pivot": [
+    1.35,
+    1.05,
+    0.0
+   ],
+   "parent": "Rumpf"
+  },
   "Probenkarussell": {
    "pivot": [
     -1.45,
-    0.384,
-    -1.45
+    0.92,
+    1.42
    ],
    "parent": "Rumpf"
   },
   "Probennadel": {
    "pivot": [
-    -1.2449,
-    1.88,
-    -1.2449
+    -1.5914,
+    1.47,
+    1.5614
    ],
    "parent": "Rumpf"
   },
-  "Statuslampe": {
+  "Pultklappe": {
    "pivot": [
-    -1.45,
-    2.6,
-    -1.45
-   ],
-   "parent": "Rumpf"
-  },
-  "Luefter0": {
-   "pivot": [
-    1.3,
-    0.69,
-    -1.3
-   ],
-   "parent": "Rumpf"
-  },
-  "Warnleuchte": {
-   "pivot": [
-    1.65,
-    3.32,
-    -1.65
-   ],
-   "parent": "Rumpf"
-  },
-  "Antenne": {
-   "pivot": [
-    1.28,
-    2.593,
-    -1.28
-   ],
-   "parent": "Rumpf"
-  },
-  "Antennenschuessel": {
-   "pivot": [
-    1.28,
-    2.86,
-    -1.28
-   ],
-   "parent": "Antenne"
-  },
-  "Hologramm": {
-   "pivot": [
-    -0.279,
-    1.23,
-    1.6
-   ],
-   "parent": "Rumpf"
-  },
-  "Fuellstand": {
-   "pivot": [
-    -1.2,
-    0.38,
-    1.5
-   ],
-   "parent": "Rumpf"
-  },
-  "Zeiger0": {
-   "pivot": [
-    1.2,
-    1.45,
-    1.67
-   ],
-   "parent": "Rumpf"
-  },
-  "Messzeiger0": {
-   "pivot": [
-    1.2,
-    1.03,
-    1.67
+    0.0,
+    1.088,
+    1.468
    ],
    "parent": "Rumpf"
   },
   "Stufe1": {
    "pivot": [
     0.0,
-    0.44,
-    1.955
+    0.61,
+    1.72
+   ],
+   "parent": "Rumpf"
+  },
+  "Hologramm": {
+   "pivot": [
+    0.3,
+    1.275,
+    1.39
+   ],
+   "parent": "Rumpf"
+  },
+  "Zeiger0": {
+   "pivot": [
+    1.33,
+    1.44,
+    1.6605
+   ],
+   "parent": "Rumpf"
+  },
+  "Messzeiger0": {
+   "pivot": [
+    1.33,
+    1.1,
+    1.6451
+   ],
+   "parent": "Rumpf"
+  },
+  "Fuellstand": {
+   "pivot": [
+    0.8,
+    0.47,
+    1.56
+   ],
+   "parent": "Rumpf"
+  },
+  "Statuslampe": {
+   "pivot": [
+    -0.9,
+    3.12,
+    0.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Warnleuchte": {
+   "pivot": [
+    0.9,
+    2.96,
+    0.9
+   ],
+   "parent": "Rumpf"
+  },
+  "Antenne": {
+   "pivot": [
+    0.92,
+    2.91,
+    -0.92
+   ],
+   "parent": "Rumpf"
+  },
+  "Antennenschuessel": {
+   "pivot": [
+    0.92,
+    3.1,
+    -0.92
+   ],
+   "parent": "Antenne"
+  },
+  "Luefter0": {
+   "pivot": [
+    -0.89,
+    2.935,
+    -0.89
    ],
    "parent": "Rumpf"
   }
  },
  "anchors": {
-  "Port_In": {
-   "point": [
-    0,
-    4.4,
-    0
-   ],
-   "parent": "Rumpf"
-  },
   "Port_Out_A": {
    "point": [
     -2.3,
@@ -269,27 +301,35 @@
     1.7
    ],
    "parent": "Rumpf"
+  },
+  "Port_In": {
+   "point": [
+    0,
+    4.4,
+    0
+   ],
+   "parent": "Rumpf"
   }
  },
  "size": [
-  3.9,
-  3.63,
-  3.97
+  3.948,
+  3.624,
+  3.948
  ],
  "lo": [
-  -1.95,
+  -1.974,
   0.0,
-  -1.95
+  -1.974
  ],
  "hi": [
-  1.95,
-  3.63,
-  2.02
+  1.974,
+  3.624,
+  1.974
  ],
  "triangles": [
-  35502,
-  10230,
-  1602
+  33402,
+  11280,
+  2604
  ],
  "footprint": [
   4.0,
@@ -298,11 +338,11 @@
  "height": 3.8,
  "moving": [
   {
-   "name": "Verteilerstern",
+   "name": "Einlasslinse",
    "parent": "Rumpf",
    "pivot": [
     0,
-    2.64,
+    3.6,
     0
    ],
    "move": "Spin",
@@ -311,41 +351,120 @@
     1,
     0
    ],
-   "amount": 160,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "distributor star in the hopper throat turns while material falls in"
-  },
-  {
-   "name": "Einlasslinse",
-   "parent": "Rumpf",
-   "pivot": [
-    0.0,
-    3.62,
-    0.0
-   ],
-   "move": "Spin",
-   "axis": [
-    0.0,
-    1.0,
-    0.0
-   ],
    "amount": 90,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "inlet lens turns while the incoming beam delivers"
+   "animation": "inlet lens turns while material arrives"
+  },
+  {
+   "name": "Einlassblatt0",
+   "parent": "Rumpf",
+   "pivot": [
+    0.0,
+    3.2,
+    0.318
+   ],
+   "move": "Turn",
+   "axis": [
+    -1.0,
+    0,
+    0.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "inlet flap folds down while material falls in",
+   "ease": 3
+  },
+  {
+   "name": "Einlassblatt1",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.318,
+    3.2,
+    0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    -0.0,
+    0,
+    -1.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "inlet flap folds down while material falls in",
+   "ease": 3
+  },
+  {
+   "name": "Einlassblatt2",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.0,
+    3.2,
+    -0.318
+   ],
+   "move": "Turn",
+   "axis": [
+    1.0,
+    0,
+    -0.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "inlet flap folds down while material falls in",
+   "ease": 3
+  },
+  {
+   "name": "Einlassblatt3",
+   "parent": "Rumpf",
+   "pivot": [
+    0.318,
+    3.2,
+    -0.0
+   ],
+   "move": "Turn",
+   "axis": [
+    0.0,
+    0,
+    1.0
+   ],
+   "amount": 78,
+   "unit": "deg",
+   "signal": "working",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    78
+   ],
+   "animation": "inlet flap folds down while material falls in",
+   "ease": 3
   },
   {
    "name": "Weiche",
    "parent": "Waehlkopf",
    "pivot": [
-    -0.9619,
-    1.4461,
-    0.0
+    0.27,
+    1.57,
+    0
    ],
    "move": "Turn",
    "axis": [
@@ -361,14 +480,15 @@
     0.0,
     22
    ],
-   "animation": "deflector at the chute's end dips while material runs"
+   "animation": "tongue in the bowl of the selector head leans the stream into the chute",
+   "ease": 3
   },
   {
    "name": "Kopfring",
    "parent": "Waehlkopf",
    "pivot": [
     0,
-    1.603,
+    1.02,
     0
    ],
    "move": "Spin",
@@ -382,15 +502,15 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "light ring on the head turns against it while material runs"
+   "animation": "field ring turns round the neck of the head"
   },
   {
-   "name": "Signalleuchte0",
+   "name": "Verteilerstern",
    "parent": "Rumpf",
    "pivot": [
-    -1.35,
-    1.935,
-    0.0
+    0,
+    1.93,
+    0
    ],
    "move": "Spin",
    "axis": [
@@ -398,117 +518,12 @@
     1,
     0
    ],
-   "amount": 240,
+   "amount": 160,
    "unit": "deg/s",
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "signal light on the gate yoke turns while the sorter works"
-  },
-  {
-   "name": "Linse0",
-   "parent": "Rumpf",
-   "pivot": [
-    -1.9,
-    1.0,
-    0.0
-   ],
-   "move": "Spin",
-   "axis": [
-    -1.0,
-    0.0,
-    0.0
-   ],
-   "amount": 140,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "lens ring of outlet A turns while the sorter works"
-  },
-  {
-   "name": "Signalleuchte1",
-   "parent": "Rumpf",
-   "pivot": [
-    -0.0,
-    1.935,
-    -1.35
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 240,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "signal light on the gate yoke turns while the sorter works"
-  },
-  {
-   "name": "Linse1",
-   "parent": "Rumpf",
-   "pivot": [
-    -0.0,
-    1.0,
-    -1.9
-   ],
-   "move": "Spin",
-   "axis": [
-    -0.0,
-    0.0,
-    -1.0
-   ],
-   "amount": 140,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "lens ring of outlet B turns while the sorter works"
-  },
-  {
-   "name": "Signalleuchte2",
-   "parent": "Rumpf",
-   "pivot": [
-    1.35,
-    1.935,
-    0.0
-   ],
-   "move": "Spin",
-   "axis": [
-    0,
-    1,
-    0
-   ],
-   "amount": 240,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "signal light on the gate yoke turns while the sorter works"
-  },
-  {
-   "name": "Linse2",
-   "parent": "Rumpf",
-   "pivot": [
-    1.9,
-    1.0,
-    0.0
-   ],
-   "move": "Spin",
-   "axis": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "amount": 140,
-   "unit": "deg/s",
-   "signal": "working",
-   "rest": 0.0,
-   "range": null,
-   "animation": "lens ring of outlet C turns while the sorter works"
+   "animation": "distributor star carries samples round the falling stream"
   },
   {
    "name": "Scannerring",
@@ -529,15 +544,141 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "scanner ring circles the chamber while the sorter has power"
+   "animation": "scanner ring looks for the kind of material in the chamber"
+  },
+  {
+   "name": "Signalleuchte0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.59,
+    1.48,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "signal lamp of the outlet turns while the building works"
+  },
+  {
+   "name": "Linse0",
+   "parent": "Rumpf",
+   "pivot": [
+    -1.89,
+    1.0,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    -1.0,
+    0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens of the outlet turns while the building works"
+  },
+  {
+   "name": "Signalleuchte1",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.0,
+    1.48,
+    -1.59
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "signal lamp of the outlet turns while the building works"
+  },
+  {
+   "name": "Linse1",
+   "parent": "Rumpf",
+   "pivot": [
+    -0.0,
+    1.0,
+    -1.89
+   ],
+   "move": "Spin",
+   "axis": [
+    -0.0,
+    0,
+    -1.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens of the outlet turns while the building works"
+  },
+  {
+   "name": "Signalleuchte2",
+   "parent": "Rumpf",
+   "pivot": [
+    1.59,
+    1.48,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 240,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "signal lamp of the outlet turns while the building works"
+  },
+  {
+   "name": "Linse2",
+   "parent": "Rumpf",
+   "pivot": [
+    1.89,
+    1.0,
+    0.0
+   ],
+   "move": "Spin",
+   "axis": [
+    1.0,
+    0,
+    0.0
+   ],
+   "amount": 140,
+   "unit": "deg/s",
+   "signal": "working",
+   "rest": 0.0,
+   "range": null,
+   "animation": "lens of the outlet turns while the building works"
   },
   {
    "name": "Probenkarussell",
    "parent": "Rumpf",
    "pivot": [
     -1.45,
-    0.384,
-    -1.45
+    0.92,
+    1.42
    ],
    "move": "Spin",
    "axis": [
@@ -550,15 +691,15 @@
    "signal": "working",
    "rest": 0.0,
    "range": null,
-   "animation": "sample carousel turns its canisters past the scanner while the sorter works"
+   "animation": "carousel turns the samples under the needle"
   },
   {
    "name": "Probennadel",
    "parent": "Rumpf",
    "pivot": [
-    -1.2449,
-    1.88,
-    -1.2449
+    -1.5914,
+    1.47,
+    1.5614
    ],
    "move": "Slide",
    "axis": [
@@ -574,36 +715,86 @@
     -0.08,
     0.08
    ],
-   "animation": "sample needle dips towards the canisters and back while the sorter works"
+   "animation": "needle dips to the samples and rises again"
   },
   {
-   "name": "Luefter0",
+   "name": "Pultklappe",
    "parent": "Rumpf",
    "pivot": [
-    1.3,
-    0.69,
-    -1.3
+    0.0,
+    1.088,
+    1.468
+   ],
+   "move": "Turn",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "amount": -108,
+   "unit": "deg",
+   "signal": "door",
+   "rest": 0.0,
+   "range": [
+    -108,
+    0.0
+   ],
+   "animation": "cover of the screen folds up for a player at the desk",
+   "ease": 3
+  },
+  {
+   "name": "Hologramm",
+   "parent": "Rumpf",
+   "pivot": [
+    0.3,
+    1.275,
+    1.39
    ],
    "move": "Spin",
    "axis": [
-    0.0,
-    1.0,
-    0.0
+    0,
+    1,
+    0
    ],
-   "amount": 420,
+   "amount": 30,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "radiator fan of the sorter"
+   "animation": "picture of the material turns above the desk"
+  },
+  {
+   "name": "Messzeiger0",
+   "parent": "Rumpf",
+   "pivot": [
+    1.33,
+    1.1,
+    1.6451
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -150,
+   "unit": "deg",
+   "signal": "power",
+   "rest": 0.0,
+   "range": [
+    -150,
+    0.0
+   ],
+   "animation": "power gauge of the pillar",
+   "ease": 2
   },
   {
    "name": "Antenne",
    "parent": "Rumpf",
    "pivot": [
-    1.28,
-    2.593,
-    -1.28
+    0.92,
+    2.91,
+    -0.92
    ],
    "move": "Turn",
    "axis": [
@@ -619,15 +810,16 @@
     -60,
     60
    ],
-   "animation": "dish looks to and fro while the building works"
+   "animation": "aerial looks to and fro while the building works",
+   "ease": 1
   },
   {
    "name": "Antennenschuessel",
    "parent": "Antenne",
    "pivot": [
-    1.28,
-    2.86,
-    -1.28
+    0.92,
+    3.1,
+    -0.92
    ],
    "move": "Turn",
    "axis": [
@@ -643,15 +835,16 @@
     -12,
     12
    ],
-   "animation": "dish nods with its swing"
+   "animation": "bowl nods with its swing",
+   "ease": 1
   },
   {
-   "name": "Hologramm",
+   "name": "Luefter0",
    "parent": "Rumpf",
    "pivot": [
-    -0.279,
-    1.23,
-    1.6
+    -0.89,
+    2.935,
+    -0.89
    ],
    "move": "Spin",
    "axis": [
@@ -659,36 +852,12 @@
     1,
     0
    ],
-   "amount": 30,
+   "amount": 420,
    "unit": "deg/s",
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "the sorter's three outlets turn as a hologram over the desk"
-  },
-  {
-   "name": "Messzeiger0",
-   "parent": "Rumpf",
-   "pivot": [
-    1.2,
-    1.03,
-    1.67
-   ],
-   "move": "Turn",
-   "axis": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "amount": -150,
-   "unit": "deg",
-   "signal": "power",
-   "rest": 0.0,
-   "range": [
-    -150,
-    0.0
-   ],
-   "animation": "pressure dial: the sorter's air builds up when it is switched on"
+   "animation": "fan of the field generator"
   }
  ],
  "colliders": {
@@ -707,157 +876,169 @@
   "COL_Box_Kammer": {
    "centre": [
     0.0,
-    1.37,
+    1.3,
     0.0
    ],
    "size": [
-    2.62,
-    2.26,
-    2.62
+    2.4,
+    2.12,
+    2.4
+   ]
+  },
+  "COL_Box_Krone": {
+   "centre": [
+    0.0,
+    2.6,
+    0.0
+   ],
+   "size": [
+    2.64,
+    0.5,
+    2.64
+   ]
+  },
+  "COL_Box_Turm": {
+   "centre": [
+    0.0,
+    3.22,
+    0.0
+   ],
+   "size": [
+    1.2,
+    0.76,
+    1.2
    ]
   },
   "COL_Box_Pult": {
    "centre": [
     0.0,
     0.72,
-    1.66
+    1.52
    ],
    "size": [
-    1.1,
+    0.98,
     0.96,
-    0.52
+    0.48
    ]
   },
   "COL_Box_AuslassA": {
    "centre": [
-    -1.62,
-    1.07,
+    -1.6,
+    1.0,
     0.0
    ],
    "size": [
-    0.62,
-    1.66,
-    0.84
+    0.7,
+    1.54,
+    0.88
    ]
   },
   "COL_Box_AuslassB": {
    "centre": [
     0.0,
-    1.07,
-    -1.62
+    1.0,
+    -1.6
    ],
    "size": [
-    0.84,
-    1.66,
-    0.62
+    0.88,
+    1.54,
+    0.7
    ]
   },
   "COL_Box_AuslassC": {
    "centre": [
-    1.62,
-    1.07,
+    1.6,
+    1.0,
     0.0
    ],
    "size": [
-    0.62,
-    1.66,
-    0.84
+    0.7,
+    1.54,
+    0.88
    ]
   },
   "COL_Box_Karussell": {
    "centre": [
-    -1.45,
-    1.32,
-    -1.45
-   ],
-   "size": [
-    0.84,
-    2.16,
-    0.84
-   ]
-  },
-  "COL_Box_Mast": {
-   "centre": [
-    1.42,
-    1.42,
-    -1.42
-   ],
-   "size": [
-    0.76,
-    2.36,
-    0.76
-   ]
-  },
-  "COL_Box_Schauglas": {
-   "centre": [
-    -1.2,
-    1.15,
+    -1.52,
+    0.9,
     1.48
    ],
    "size": [
-    0.34,
-    1.82,
-    0.34
+    0.66,
+    1.32,
+    0.6
    ]
   },
-  "COL_Box_Instrumente": {
+  "COL_Box_Generator": {
    "centre": [
-    1.2,
-    1.02,
-    1.6
+    -1.46,
+    1.12,
+    -1.46
    ],
    "size": [
-    0.52,
-    1.56,
-    0.26
-   ]
-  },
-  "COL_Box_Poller0": {
-   "centre": [
-    -1.62,
-    0.37,
-    1.72
-   ],
-   "size": [
-    0.26,
-    0.26,
-    0.26
-   ]
-  },
-  "COL_Box_Poller1": {
-   "centre": [
-    1.62,
-    0.37,
-    1.72
-   ],
-   "size": [
-    0.26,
-    0.26,
-    0.26
+    0.54,
+    1.76,
+    0.54
    ]
   },
   "COL_Box_Flaschen": {
    "centre": [
-    -1.64,
-    0.68,
-    0.88
+    1.42,
+    0.76,
+    -1.42
    ],
    "size": [
-    0.36,
-    0.9,
-    0.7
+    0.66,
+    1.04,
+    0.66
    ]
   },
-  "COL_Box_Verteiler": {
+  "COL_Box_Druckleitung": {
    "centre": [
-    1.62,
-    0.62,
-    0.78
+    0.74,
+    1.34,
+    -1.58
    ],
    "size": [
-    0.4,
-    0.76,
-    0.48
+    0.6,
+    0.1,
+    0.1
+   ]
+  },
+  "COL_Box_Schauglas": {
+   "centre": [
+    0.8,
+    0.93,
+    1.51
+   ],
+   "size": [
+    0.2,
+    1.38,
+    0.24
+   ]
+  },
+  "COL_Box_Instrumente": {
+   "centre": [
+    1.33,
+    0.98,
+    1.52
+   ],
+   "size": [
+    0.46,
+    1.48,
+    0.26
+   ]
+  },
+  "COL_Box_Leiter": {
+   "centre": [
+    1.44,
+    1.7,
+    -0.69
+   ],
+   "size": [
+    0.1,
+    2.9,
+    0.4
    ]
   }
  },
@@ -872,8 +1053,11 @@
   "Klappe0",
   "Klappe1",
   "Klappe2",
-  "Warnleuchte",
+  "Zeiger0",
   "Fuellstand",
-  "Zeiger0"
- ]
+  "Warnleuchte"
+ ],
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "34d9353bada704da3c43e2e890948c83f13e670a6188cb4f80c5ccd2607fc304"
 }

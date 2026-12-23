@@ -166,8 +166,62 @@ namespace PlanetHarvest.Voxel
             if (cut != null) cut = cut.Root;
             // Neighbouring cells of a big cut nearly always touch the same chunks as the cell before.
             if (!marked || min != markedMin || max != markedMax || cut != markedCut) Mark(min, max, cut);
-            if (removed) CellMined?.Invoke(cell);
+            if (removed)
+            {
+                if (breaking) Break(cell);
+                CellMined?.Invoke(cell);
+            }
             else CellRestored?.Invoke(cell);
+        }
+
+        // ------------------------------------------------------------------ look of mined ground (effect only)
+
+        /// <summary>
+        /// Mined cells until their chunk shows the hole (<see cref="GroundBreakRenderer"/>). Only cells removed inside
+        /// <see cref="Breaking"/> get there: loading and joining stay without effect, on the host and in solo also the platform
+        /// anchor and developer digs. A guest cannot tell those apart: every cell of a running update breaks there, without a
+        /// note of the host it crumbles (<see cref="ApplyCells"/>).
+        /// </summary>
+        public GroundBreakQueue Breaks { get; } = new GroundBreakQueue();
+        private bool breaking;
+        private BreakSource breakSource;
+        private float breakTime;
+
+        /// <summary>Until the scope ends, removed cells come apart in the way of this source. Changes nothing but the look.</summary>
+        internal BreakScope Breaking(in BreakSource source)
+        {
+            var scope = new BreakScope(this, breaking, breakSource);
+            breaking = true;
+            breakSource = source;
+            breakTime = Time.time;
+            return scope;
+        }
+
+        internal readonly struct BreakScope : System.IDisposable
+        {
+            private readonly VoxelPlanet planet;
+            private readonly bool before;
+            private readonly BreakSource source;
+
+            internal BreakScope(VoxelPlanet owner, bool active, in BreakSource outer)
+            {
+                planet = owner;
+                before = active;
+                source = outer;
+            }
+
+            public void Dispose()
+            {
+                if (!planet) return;
+                planet.breaking = before;
+                planet.breakSource = source;
+            }
+        }
+
+        private void Break(Vector3Int cell)
+        {
+            if (Breaks.Pick(cell, breakSource, breakTime, out var source))
+                Breaks.Add(Data.ChunkKey(cell), cell, Data.OriginalMaterial(cell), source);
         }
 
         // The chunks marked last; void as soon as one of them is rebuilt, unloaded or shown.
@@ -419,6 +473,9 @@ namespace PlanetHarvest.Voxel
         /// <summary>Mesh, owner list and collider of a chunk change together; the old mesh serves the next cut.</summary>
         private void Show(Vector3Int key, StagedChunk next)
         {
+            // After a timeout this mesh can be older than the last cells: they wait for the rebuild that is still due (or are
+            // dropped with the chunk), or their lumps would start in solid ground.
+            if (!dirty.Contains(key)) Breaks.Release(key);
             next.Finish();
             if (!chunks.TryGetValue(key, out var filter))
             {
@@ -456,6 +513,7 @@ namespace PlanetHarvest.Voxel
         {
             if (replace)
             {
+                Breaks.ClearAll();
                 var wanted = new HashSet<Vector3Int>(cells);
                 foreach (var old in new List<Vector3Int>(Data.Removed))
                 {
@@ -466,8 +524,17 @@ namespace PlanetHarvest.Voxel
             }
             // A guest gets a large excavation of the host as one or a few big changes: each appears in one piece.
             var cut = !replace && cells.Length >= GroupedCells ? BeginCut() : null;
-            foreach (var cell in cells)
-                if (Data.TryRemove(cell, out _)) Changed(cell, true, cut);
+            if (replace)
+            {
+                foreach (var cell in cells)
+                    if (Data.TryRemove(cell, out _)) Changed(cell, true);
+            }
+            else
+                // How each cell breaks says the note of the host that came with it (GroundBreakQueue.Expect); without one it
+                // crumbles, also where the host shows nothing (sinking platform, developer dig).
+                using (Breaking(new BreakSource(BreakStyle.Crumble, Vector3.zero, cells: cells.Length)))
+                    foreach (var cell in cells)
+                        if (Data.TryRemove(cell, out _)) Changed(cell, true, cut);
             if (cut != null) EndCut(cut);
             if (replace) Flush(int.MaxValue);
         }
@@ -517,7 +584,11 @@ namespace PlanetHarvest.Voxel
         /// <summary>
         /// Rebuilds every pending chunk now and shows every waiting cut (developer scenarios, acceptance shots); no frame budget.
         /// </summary>
-        public void FlushAllNow() => Flush(int.MaxValue);
+        public void FlushAllNow()
+        {
+            Breaks.Clear();
+            Flush(int.MaxValue);
+        }
 
         private void Flush(int budget, double milliseconds = double.MaxValue)
         {
@@ -764,6 +835,7 @@ namespace PlanetHarvest.Voxel
                 }
             }
             if (cutOf.ContainsKey(key)) { Stage(key); return; }
+            Breaks.Release(key);
             if (!chunks.TryGetValue(key, out var filter))
             {
                 if (vertices.Count == 0) { if (Streaming) emptyKeys.Add(key); return; }
@@ -1277,6 +1349,7 @@ namespace PlanetHarvest.Voxel
         {
             held.Remove(key);
             LeaveCut(key);
+            Breaks.Drop(key);
             if (!chunks.TryGetValue(key, out var filter)) return;
             chunks.Remove(key);
             ChunkUnloaded?.Invoke(key);

@@ -7,8 +7,9 @@ namespace PlanetHarvest.Vehicles
     /// Presentation of the bucket-wheel excavator (display only, no rules): slews the superstructure ("Oberbau") by the
     /// replicated slew angle, luffs the boom ("Ausleger") so the wheel sits at the hub of the working level, and spins
     /// the wheel ("Schaufelrad") while it digs or slews. Seat and camera anchors ("BW_Seat", "BW_Cam") follow the
-    /// superstructure. The imported hierarchy is flat (Blender groups become children of the model root), so every node
-    /// is posed in the vehicle's space each frame and set absolutely, which also overrides any imported clip. Without
+    /// superstructure. The two luffing cylinders ("Hubzylinder_*" on the tower, "Hubstange_*" on the boom) point at each
+    /// other's pivot at every luff, the pinions ("Schwenkritzel*") roll on the ring gear. Every node is posed in the
+    /// vehicle's space each frame and set absolutely, whatever its parent, which also overrides any imported clip. Without
     /// the nodes (placeholder body, older model) nothing moves and one warning is logged. In drive mode the boom is
     /// raised to its travel position and the wheel stands; the change-over to work mode lowers it onto the hub (#254).
     /// </summary>
@@ -17,6 +18,21 @@ namespace PlanetHarvest.Vehicles
         public const float SpinDegreesPerSecond = 40, MaxLuff = 30;
         /// <summary>Boom raise in drive mode (degrees over the rest pose).</summary>
         public const float TravelLuff = 20;
+        /// <summary>
+        /// Turns of a slewing pinion per turn of the superstructure (manifest). The ring gear stands still inside the
+        /// pinions, so seen from the superstructure they turn the way it slews.
+        /// </summary>
+        public const float PinionRatio = 11;
+        /// <summary>Luffing cylinders of the model, followed by "L" or "R": barrel on the tower, rod on the boom.</summary>
+        internal const string BarrelPart = "Hubzylinder_", RodPart = "Hubstange_";
+
+        /// <summary>A part that this rig poses, with its rest pose in the vehicle's space.</summary>
+        private struct Node
+        {
+            public Transform T;
+            public Vector3 Place;
+            public Quaternion Turn;
+        }
 
         private VehicleBay bay;
         private VehicleKind kind;
@@ -26,6 +42,8 @@ namespace PlanetHarvest.Vehicles
         // Rest poses in the vehicle's space (captured once after the model was fitted).
         private Vector3 oberbauPos, auslegerPos, radPos, camPos, seatPos;
         private Quaternion oberbauRot, auslegerRot, radRot, camRot, seatRot;
+        // Luffing cylinders (barrel and rod of the same index belong together) and slewing pinions, two of each.
+        private readonly Node[] barrels = new Node[2], rods = new Node[2], pinions = new Node[2];
         private float restElevation, spin, lastSlew;
         /// <summary>Shown share of work mode (0 travel … 1 work), eased over the change-over time.</summary>
         private float work;
@@ -61,6 +79,13 @@ namespace PlanetHarvest.Vehicles
             if (rad) Capture(rad, out radPos, out radRot);
             if (cam) Capture(cam, out camPos, out camRot);
             if (seat) Capture(seat, out seatPos, out seatRot);
+            for (int i = 0; i < barrels.Length; i++)
+            {
+                string side = i == 0 ? "L" : "R";
+                barrels[i] = Read(BarrelPart + side);
+                rods[i] = Read(RodPart + side);
+                pinions[i] = Read("Schwenkritzel" + i);
+            }
             if (ausleger && rad) restElevation = Elevation(radPos - auslegerPos);
             ready = true;
         }
@@ -69,6 +94,14 @@ namespace PlanetHarvest.Vehicles
         {
             position = transform.InverseTransformPoint(node.position);
             rotation = Quaternion.Inverse(transform.rotation) * node.rotation;
+        }
+
+        /// <summary>The named part with its rest pose; without the part (older model) the node stays empty and is skipped.</summary>
+        private Node Read(string part)
+        {
+            var node = new Node { T = ModelLibrary.Find(transform, part) };
+            if (node.T) Capture(node.T, out node.Place, out node.Turn);
+            return node;
         }
 
         private static float Elevation(Vector3 v) => Mathf.Atan2(v.y, Mathf.Max(1e-3f, v.z)) * Mathf.Rad2Deg;
@@ -83,6 +116,8 @@ namespace PlanetHarvest.Vehicles
             Set(oberbau, Slewed(oberbauPos, s), s * oberbauRot);
             if (cam) Set(cam, Slewed(camPos, s), s * camRot);
             if (seat) Set(seat, Slewed(seatPos, s), s * seatRot);
+            foreach (var pinion in pinions)
+                if (pinion.T) Set(pinion.T, Slewed(pinion.Place, s), s * Quaternion.AngleAxis(slew * PinionRatio, Vector3.up) * pinion.Turn);
             if (!ausleger) return;
 
             // Luff: the boom turns about its pivot so the wheel centre lies on the hub (planet-radial, at the level plus
@@ -100,12 +135,34 @@ namespace PlanetHarvest.Vehicles
             }
             Quaternion l = Quaternion.AngleAxis(-luff, Vector3.right);
             Set(ausleger, Slewed(auslegerPos, s), s * l * auslegerRot);
+            for (int i = 0; i < barrels.Length; i++) Reach(barrels[i], rods[i], s, l);
             if (!rad) return;
-            bool turning = (driver && driver.Digging) || Mathf.Abs(slew - lastSlew) > 1e-3f;
+            bool turning = (driver && driver.ShownDigging) || Mathf.Abs(slew - lastSlew) > 1e-3f;
             lastSlew = slew;
             if (turning) spin = Mathf.Repeat(spin + SpinDegreesPerSecond * Time.deltaTime, 360);
             Vector3 wheel = l * (radPos - auslegerPos) + auslegerPos;
             Set(rad, Slewed(wheel, s), s * l * Quaternion.AngleAxis(spin, Vector3.right) * radRot);
+        }
+
+        /// <summary>
+        /// One luffing cylinder in the vehicle's space, not slewed: the barrel stays at its bearing on the tower, the rod's
+        /// bearing goes with the boom about <paramref name="hinge"/> to <paramref name="rodNow"/>, and both turn by
+        /// <paramref name="turn"/>, the angle between their line at rest and now, so the rod slides in the barrel. Also used
+        /// by <see cref="AssemblyView"/>.
+        /// </summary>
+        public static void Reach(Vector3 barrel, Vector3 rod, Vector3 hinge, Quaternion luff, out Vector3 rodNow, out Quaternion turn)
+        {
+            rodNow = luff * (rod - hinge) + hinge;
+            turn = Quaternion.FromToRotation(rod - barrel, rodNow - barrel);
+        }
+
+        /// <summary>Poses one luffing cylinder at slew <paramref name="s"/> and luff <paramref name="l"/>.</summary>
+        private void Reach(in Node barrel, in Node rod, Quaternion s, Quaternion l)
+        {
+            if (!barrel.T || !rod.T) return;
+            Reach(barrel.Place, rod.Place, auslegerPos, l, out Vector3 to, out Quaternion turn);
+            Set(barrel.T, Slewed(barrel.Place, s), s * turn * barrel.Turn);
+            Set(rod.T, Slewed(to, s), s * turn * rod.Turn);
         }
 
         private Vector3 Slewed(Vector3 position, Quaternion s) => s * (position - oberbauPos) + oberbauPos;

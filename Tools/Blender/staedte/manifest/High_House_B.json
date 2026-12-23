@@ -6,7 +6,7 @@
   "bury": 4.5,
   "site": true,
   "interior": [[0, 2.6, -0.35, 6.0, 4.7, 4.6]],
-  "tris": [9961, 3666, 1118],
+  "tris": [10264, 3864, 1148],
   "extra_tris": {"reveal": 196, "lines": 168},
   "colliders": 8,
   "reveal": {"part": "High_House_B_Reveal", "kind": "turn", "amount": 112, "axis": [0, 1, 0], "pivot": [0.78, 3.72, 3.23]}

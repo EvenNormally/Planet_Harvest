@@ -6,7 +6,7 @@
   "bury": 4.0,
   "site": true,
   "interior": [[0, 2.2, 0, 7.6, 4.0, 5.5]],
-  "tris": [11058, 3382, 1058],
+  "tris": [11618, 3790, 1132],
   "extra_tris": {"reveal": 782, "lines": 504},
   "colliders": 7,
   "reveal": {"part": "Lock_PumpHouse_Reveal", "kind": "turn", "amount": 300, "axis": [0, 1, 0], "pivot": [-0.9, 7.16, 0.0]}

@@ -119,9 +119,22 @@ namespace PlanetHarvest.Logistics
             shownStatus = Unshown;
             for (int i = 0; i < shownChamber.Length; i++) shownChamber[i] = float.NaN;
         }
-        private readonly List<(MeshFilter filter, Mesh full)> beacons = new List<(MeshFilter, Mesh)>();
+        private readonly List<BeaconPart> beacons = new List<BeaconPart>();
         private readonly Dictionary<(Mesh, int), Mesh> clippedBeacons = new Dictionary<(Mesh, int), Mesh>();
         private readonly List<(Renderer renderer, int slot)> beaconGlow = new List<(Renderer, int)>(), statusGlow = new List<(Renderer, int)>();
+        /// <summary>
+        /// The beacons of one level of detail: one mesh for the masts on the deck, which stand, and the lamps on the barrel, which
+        /// ride with its recoil. <see cref="Shown"/> is a copy of this rig, never the imported mesh.
+        /// </summary>
+        private sealed class BeaconPart
+        {
+            public MeshFilter Filter;
+            public Mesh Full, Shown;
+            public Vector3[] Rest, Moved;
+            /// <summary>Vertices of the lamps on the barrel.</summary>
+            public int[] OnBarrel;
+        }
+
         private int built = -1;
         private float builtDrop, shownKick;
         private Vector3[] segmentRest;
@@ -308,7 +321,7 @@ namespace PlanetHarvest.Logistics
             var beaconRoot = Part("SE_Beacons");
             if (beaconRoot)
                 foreach (var filter in beaconRoot.GetComponentsInChildren<MeshFilter>(true))
-                    if (filter.sharedMesh) beacons.Add((filter, filter.sharedMesh));
+                    if (filter.sharedMesh) beacons.Add(Beacon(filter));
             CollectGlow(beaconRoot, beaconGlow);
             CollectGlow(Part("SE_StatusDisplay"), statusGlow);
             // The model's decorative containers (ph_optional) would double the gameplay containers on the deck.
@@ -454,6 +467,7 @@ namespace PlanetHarvest.Logistics
             for (int i = 0; i < segments.Count; i++) segments[i].gameObject.SetActive(i < count);
             float drop = builtDrop = (segments.Count - count) * SegmentHeight;
             Vector3 down = Vector3.down * drop;
+            SinkBarrelLamps(0);
             shownKick = 0;
             for (int i = 0; i < segments.Count; i++) segments[i].localPosition = segmentRest[i];
             if (crown) crown.localPosition = crownRest + down;
@@ -469,17 +483,51 @@ namespace PlanetHarvest.Logistics
                 shaftCollider.localPosition = shaftRest + Vector3.down * drop * .5f;
             }
             float top = (crown ? crown.localPosition.y : 40) + 12 * SpaceElevatorModel.Scale;
-            foreach (var (filter, full) in beacons)
-                filter.sharedMesh = ClipBelow(full, top - root.InverseTransformPoint(filter.transform.position).y, count);
+            foreach (var beacon in beacons)
+                beacon.Filter.sharedMesh = beacon.Shown =
+                    ClipBelow(beacon.Full, top - root.InverseTransformPoint(beacon.Filter.transform.position).y, count);
         }
 
-        /// <summary>Beacons are one mesh over the full height: keep only the triangles below the built tower top.</summary>
+        private BeaconPart Beacon(MeshFilter filter)
+        {
+            var part = new BeaconPart { Filter = filter, Full = filter.sharedMesh, Rest = filter.sharedMesh.vertices };
+            part.Moved = (Vector3[])part.Rest.Clone();
+            float foot = BarrelFoot - root.InverseTransformPoint(filter.transform.position).y;
+            var above = new List<int>();
+            for (int i = 0; i < part.Rest.Length; i++) if (part.Rest[i].y > foot) above.Add(i);
+            part.OnBarrel = above.ToArray();
+            return part;
+        }
+
+        /// <summary>
+        /// Lets the lamps on the barrel sink with it (m); they are a few hundred vertices, written only while the barrel moves
+        /// and without garbage. The bounds of the mesh stay those of the barrel at rest.
+        /// </summary>
+        private void SinkBarrelLamps(float kick)
+        {
+            foreach (var beacon in beacons)
+            {
+                if (!beacon.Shown || beacon.OnBarrel.Length == 0) continue;
+                foreach (int i in beacon.OnBarrel) beacon.Moved[i].y = beacon.Rest[i].y - kick;
+                beacon.Shown.SetVertices(beacon.Moved);
+            }
+        }
+
+        /// <summary>
+        /// Beacons are one mesh over the full height: a copy with only the triangles below the built tower top. It keeps all
+        /// vertices, so <see cref="SinkBarrelLamps"/> moves every copy alike.
+        /// </summary>
         private Mesh ClipBelow(Mesh full, float height, int key)
         {
-            if (key >= segments.Count) return full;
             if (clippedBeacons.TryGetValue((full, key), out var mesh) && mesh) return mesh;
             mesh = UnityEngine.Object.Instantiate(full);
             mesh.name = $"{full.name} (bis Segment {key})";
+            mesh.MarkDynamic();
+            if (key >= segments.Count)
+            {
+                clippedBeacons[(full, key)] = mesh;
+                return mesh;
+            }
             var vertices = full.vertices;
             for (int s = 0; s < full.subMeshCount; s++)
             {
@@ -644,7 +692,9 @@ namespace PlanetHarvest.Logistics
                 }
             }
             // The barrel settles into the breech, slams down with the shot and creeps back; the recoil cylinders are squeezed
-            // by the same way.
+            // by the same way. The vertical rail is a child of the segments and the muzzle, the lamps on the barrel follow by
+            // their vertices. The pipes of buyer hatch and water, ring rail and switch stand on the breech and stay: the model
+            // keeps their way clear (k_layout.RECOIL, checked by k_audit).
             float kick = RecoilTravel * firing.Recoil;
             if (!Mathf.Approximately(kick, shownKick))
             {
@@ -653,6 +703,7 @@ namespace PlanetHarvest.Logistics
                 for (int i = 0; i < segments.Count; i++) segments[i].localPosition = segmentRest[i] + sunk;
                 if (crown) crown.localPosition = crownRest + Vector3.down * builtDrop + sunk;
                 foreach (var (part, rest) in crownParts) part.localPosition = rest + Vector3.down * builtDrop + sunk;
+                SinkBarrelLamps(kick);
                 foreach (var (rod, scale, length) in recoilRods)
                     rod.localScale = new Vector3(scale.x, scale.y * (1 - Mathf.Min(.4f, kick * RodShare / length)), scale.z);
             }
@@ -662,7 +713,7 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>
         /// Way of the barrel on a shot (m), and how far the rods give way with it (the model hides their lower ends down
-        /// to 60 % of their length).
+        /// to 60 % of their length). The model leaves exactly this way free: k_layout.RECOIL in Tools/Blender/kanone has to follow.
         /// </summary>
         public const float RecoilTravel = 1.25f, RodShare = 1.5f;
         /// <summary>Angle the fire lever is pulled towards the player on a shot (degrees).</summary>

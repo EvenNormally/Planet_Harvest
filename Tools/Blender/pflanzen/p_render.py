@@ -113,7 +113,8 @@ def stack(paths, out, width):
 
 
 def sheet(species, objs, compare=False, magenta=False, quick=False):
-    """Upper picture: LOD0 V1..V6 with the figure; lower: LOD1 V1..V6 and LOD2 A, B."""
+    """Three rows, LOD0, LOD1, LOD2, each V1..V6 with the figure; a variant keeps its column, so a level that looks different
+    from the one above it shows at once."""
     setup((2000, 900), 10 if quick else 20)
     bpy.ops.mesh.primitive_plane_add(size=800, location=(0, 0, 0))
     ground = bpy.context.active_object
@@ -126,15 +127,15 @@ def sheet(species, objs, compare=False, magenta=False, quick=False):
         xs = [K.U(v.co).x for v in o.data.vertices]
         return min(xs), max(xs)
     tmp = []
-    rows = [[o for o in objs if o.name.endswith("__L0")], [o for o in objs if not o.name.endswith("__L0")]]
+    rows = [[by["%s_V%d__L%d" % (species, v, lod)] for v in range(1, K.VARIANTS + 1)] for lod in range(3)]
+    high = max(K.U(v.co).y for o in objs for v in o.data.vertices)
+    spans = [[f(e) for f, e in zip((min, max), zip(*(width(row[v]) for row in rows)))] for v in range(K.VARIANTS)]
     for i, row in enumerate(rows):
         for o in by.values():
             o.hide_render = o not in row
         x = 0.0
-        high = max(K.U(v.co).y for o in row for v in o.data.vertices)
         gap = high * 0.06
-        for o in row:
-            lo, hi = width(o)
+        for o, (lo, hi) in zip(row, spans):
             o.location = K.B((x - lo, 0, 0))
             x += hi - lo + gap
         for f in [o for o in bpy.data.objects if o.name.startswith("P_Figure")]:

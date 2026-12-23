@@ -32,12 +32,15 @@ from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "roboter")))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "common")))
 
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
+import mesh_audit  # noqa: E402
+import mesh_clean  # noqa: E402
 import robot_kit as R  # noqa: E402
 from robot_kit import K, axis_frame, circle, hexc, rounded_path, rounded_rect, trs  # noqa: E402,F401
 import r01_praezision as R01  # noqa: E402
@@ -130,100 +133,17 @@ def smooth(points, steps):
 
 
 # ------------------------------------------------------------------ clean shapes
-WELD = 1e-5                     # points of ONE shape closer than this are one point (metres)
+# The work is done in Tools/Blender/common/mesh_clean.py; the names below stay for the modules.
+WELD = mesh_clean.WELD
 CULL = True                     # drop faces buried in another closed body of the same part
-SRC = {}                        # line of the vehicle module -> "function there/kit shape it called"
-_MODULE = re.compile(r"f\d\d_\w+\.py$")
+SRC = mesh_clean.Sources(re.compile(r"f\d\d_\w+\.py$"), skip=(R01.Pen,))      # number in the face layer "src" -> where it was drawn
+_islands, _closed, _volume, _source = mesh_clean.islands, mesh_clean.closed, mesh_clean.volume, SRC.here
 
 
-def _source():
-    """Line of the vehicle module (f01_... .py) that is drawing right now: the innermost frame of such a file that is
-    not a method of a pen of its own (f03's HPen would otherwise claim every shape drawn through it)."""
-    f, tool = sys._getframe(1), "?"
-    while f:
-        if _MODULE.match(os.path.basename(f.f_code.co_filename)) and not isinstance(f.f_locals.get("self"), R01.Pen):
-            SRC.setdefault(f.f_lineno, f"{f.f_code.co_name}/{tool}")      # function of the module / kit shape it called
-            return f.f_lineno
-        f, tool = f.f_back, f.f_code.co_name
-    return 0
-
-
-def _islands(bm):
-    """Faces of a bmesh grouped by connected body."""
-    root = list(range(len(bm.verts)))
-    bm.verts.index_update()
-
-    def find(a):
-        while root[a] != a:
-            root[a] = root[root[a]]
-            a = root[a]
-        return a
-    for e in bm.edges:
-        a, b = find(e.verts[0].index), find(e.verts[1].index)
-        if a != b:
-            root[a] = b
-    out = {}
-    for f in bm.faces:
-        out.setdefault(find(f.verts[0].index), []).append(f)
-    return list(out.values())
-
-
-def _closed(faces):
-    return all(len(e.link_faces) == 2 for f in faces for e in f.edges)
-
-
-def _volume(faces):
-    return sum(f.verts[0].co.dot(f.verts[i].co.cross(f.verts[i + 1].co)) for f in faces for i in range(1, len(f.verts) - 1)) / 6
-
-
-class Scratch:
+def Scratch(part):
     """`with Scratch(part):` whatever is drawn into part.bm inside lands in an empty bmesh, is tidied there and only then
     joins the part. One shape can so never weld itself to a neighbour, and bevels never see another shape."""
-
-    def __init__(self, part):
-        self.part = part
-
-    def __enter__(self):
-        self.line = _source()
-        self.main, self.part.bm = self.part.bm, bmesh.new()
-        return self.part.bm
-
-    def __exit__(self, kind, value, trace):
-        bm, main = self.part.bm, self.main
-        self.part.bm = main
-        try:
-            if kind is None and len(bm.faces):
-                self.tidy(bm)
-                self.join(bm, main)
-        finally:
-            bm.free()
-        return False
-
-    @staticmethod
-    def tidy(bm):
-        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=WELD)
-        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=WELD)
-        dead = [f for f in bm.faces if f.calc_area() < 1e-12]
-        if dead:
-            bmesh.ops.delete(bm, geom=dead, context='FACES')
-        loose = [v for v in bm.verts if not v.link_faces]
-        if loose:
-            bmesh.ops.delete(bm, geom=loose, context='VERTS')
-        for faces in _islands(bm):                      # a closed body that came out inside out
-            if _closed(faces) and _volume(faces) < -1e-12:
-                bmesh.ops.reverse_faces(bm, faces=faces)
-
-    def join(self, bm, main):
-        src = main.faces.layers.int["src"]
-        new = {v: main.verts.new(v.co) for v in bm.verts}
-        for f in bm.faces:
-            try:
-                face = main.faces.new([new[v] for v in f.verts])
-            except ValueError:
-                continue
-            face.material_index = f.material_index
-            face.smooth = f.smooth
-            face[src] = self.line
+    return mesh_clean.Scratch(part, SRC)
 
 
 # ------------------------------------------------------------------ raw faces
@@ -784,6 +704,8 @@ def check(r, mod):
     for i, axis in enumerate("xyz"):
         if want and abs(size[i] - want[i]) > want[i] * 0.101:
             bad.append(f"size {axis} {size[i]:.3f} m, the old model has {want[i]} m")
+    if getattr(mod, "BUDGET", None):
+        bad += mesh_audit.budget_problems(r.level_triangles(), mod.BUDGET)
     return bad
 
 

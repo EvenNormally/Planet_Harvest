@@ -6,7 +6,7 @@
   "bury": 3.5,
   "site": true,
   "interior": [[0, 1.85, -0.1, 7.6, 3.3, 5.6]],
-  "tris": [10280, 2642, 870],
+  "tris": [10874, 2918, 994],
   "extra_tris": {"reveal": 484, "lines": 542},
   "colliders": 7,
   "reveal": {"part": "Harbor_Workshop_Reveal", "kind": "turn", "amount": 112, "axis": [0, 1, 0], "pivot": [-2.4, 0.2, 3.2]}

@@ -244,6 +244,8 @@ namespace PlanetHarvest.Logistics
         internal bool AllOpen;
         internal Vector3 Middle;
         internal float Reach;
+        /// <summary>Target point the head of the last mast was turned to.</summary>
+        internal Vector3 HeadTarget;
         /// <summary>What the beams show now: revision of the content, connection, hand-over (-1 = draw anew).</summary>
         internal int ShownRevision = -1;
         internal bool ShownConnected, ShownStream;

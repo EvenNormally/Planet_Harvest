@@ -1,6 +1,6 @@
 {
  "name": "Building_Hangar",
- "description": "Drohnenhangar 6 x 6 m: Startschacht 3,3 x 3,3 m mit Hebebuehne (Landefeld 3,16 m, vier Fussklammern), vier Teleskop-Dachluken, zwei Tankarme mit Teleskopduese, Rundumleuchte, Radar, Windfahne, Ladespulen, Luefter, Servicetuer. Start ueber dem Schacht (TowDrone dockt 1,2 m ueber der gehobenen Buehne). Bewegte Teile siehe moving.",
+ "description": "Drohnenhangar 6 x 6 m: Panzerhalle mit vier Eckpylonen, Startschacht 3,3 x 3,3 m mit Hebebuehne auf vier Hubspindeln, zweistufige Dachluken in seitlichen Gehaeusen, zwei Ladearme, vier Fussklammern, Lauflichter, Rundumleuchte, Radar, Windfahne, Schwungradspeicher, Batterieregal, Leiter. Bewegte Teile siehe moving.",
  "fbx": "Assets/_Game/Art/Models/Buildings/Building_Hangar.fbx",
  "module": "g05_hangar",
  "parts": {
@@ -20,11 +20,19 @@
    ],
    "parent": null
   },
+  "Statuslampe": {
+   "pivot": [
+    -2.1,
+    1.9,
+    2.5
+   ],
+   "parent": "Halle"
+  },
   "Tuer_L": {
    "pivot": [
     -0.3,
     0.3,
-    2.45
+    2.26
    ],
    "parent": "Halle"
   },
@@ -32,7 +40,7 @@
    "pivot": [
     0.3,
     0.3,
-    2.45
+    2.26
    ],
    "parent": "Halle"
   },
@@ -54,17 +62,17 @@
   },
   "Luefter0": {
    "pivot": [
-    0,
+    0.0,
     1.36,
     -2.48
    ],
    "parent": "Halle"
   },
-  "Statuslampe": {
+  "Luefter1": {
    "pivot": [
-    -2.1,
-    1.9,
-    2.5
+    0.93,
+    1.62,
+    -2.475
    ],
    "parent": "Halle"
   },
@@ -106,7 +114,39 @@
     0,
     0
    ],
-   "parent": null
+   "parent": "Halle"
+  },
+  "Hubspindel0": {
+   "pivot": [
+    -1.538,
+    0.36,
+    1.538
+   ],
+   "parent": "Schacht"
+  },
+  "Hubspindel1": {
+   "pivot": [
+    1.538,
+    0.36,
+    1.538
+   ],
+   "parent": "Schacht"
+  },
+  "Hubspindel2": {
+   "pivot": [
+    1.538,
+    0.36,
+    -1.538
+   ],
+   "parent": "Schacht"
+  },
+  "Hubspindel3": {
+   "pivot": [
+    -1.538,
+    0.36,
+    -1.538
+   ],
+   "parent": "Schacht"
   },
   "Hebebuehne": {
    "pivot": [
@@ -154,7 +194,7 @@
     0,
     0
    ],
-   "parent": null
+   "parent": "Halle"
   },
   "LukeL0": {
    "pivot": [
@@ -188,35 +228,67 @@
    ],
    "parent": "LukeR0"
   },
+  "Leitlicht0": {
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "parent": "Dach"
+  },
+  "Leitlicht1": {
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "parent": "Dach"
+  },
+  "Leitlicht2": {
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "parent": "Dach"
+  },
+  "Leitlicht3": {
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "parent": "Dach"
+  },
   "Rundumleuchte": {
    "pivot": [
-    -2.24,
-    2.88,
-    2.24
+    -2.16,
+    2.91,
+    2.16
    ],
    "parent": "Dach"
   },
   "Radar": {
    "pivot": [
-    2.24,
-    2.89,
-    -2.24
+    2.16,
+    2.93,
+    -2.16
    ],
    "parent": "Dach"
   },
   "Windfahne": {
    "pivot": [
-    -2.24,
+    -2.16,
     2.92,
-    -2.24
+    -2.16
    ],
    "parent": "Dach"
   },
   "Anemometer": {
    "pivot": [
-    -2.24,
-    2.98,
-    -2.24
+    -2.16,
+    3.015,
+    -2.16
    ],
    "parent": "Windfahne"
   },
@@ -257,7 +329,7 @@
   "Bedienpult": {
    "point": [
     2.1,
-    0.0,
+    0,
     2.55
    ],
    "parent": "Pult"
@@ -289,23 +361,23 @@
  },
  "size": [
   5.84,
-  3.09,
-  5.9
+  3.167,
+  5.97
  ],
  "lo": [
   -2.92,
-  0.0,
+  -0.012,
   -2.92
  ],
  "hi": [
   2.92,
-  3.09,
-  2.98
+  3.155,
+  3.05
  ],
  "triangles": [
-  35358,
-  10104,
-  1300
+  32308,
+  11112,
+  2448
  ],
  "footprint": [
   6.0,
@@ -319,7 +391,7 @@
    "pivot": [
     -0.3,
     0.3,
-    2.45
+    2.26
    ],
    "move": "Slide",
    "axis": [
@@ -335,7 +407,8 @@
     -0.6,
     0.0
    ],
-   "animation": "service door leaf slides into the wall when somebody comes near"
+   "animation": "service door slides open for a player",
+   "ease": 6
   },
   {
    "name": "Tuer_R",
@@ -343,7 +416,7 @@
    "pivot": [
     0.3,
     0.3,
-    2.45
+    2.26
    ],
    "move": "Slide",
    "axis": [
@@ -359,7 +432,8 @@
     0.0,
     0.6
    ],
-   "animation": "service door leaf slides into the wall when somebody comes near"
+   "animation": "service door slides open for a player",
+   "ease": 6
   },
   {
    "name": "Ladespule0",
@@ -380,7 +454,8 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "induction coil turns slowly while the hangar has power (charges the drones)"
+   "animation": "flywheel store that feeds the charging arms turns while the hangar has power",
+   "ease": 1
   },
   {
    "name": "Ladespule1",
@@ -401,13 +476,14 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "induction coil turns slowly while the hangar has power (charges the drones)"
+   "animation": "flywheel store that feeds the charging arms turns while the hangar has power",
+   "ease": 1
   },
   {
    "name": "Luefter0",
    "parent": "Halle",
    "pivot": [
-    0,
+    0.0,
     1.36,
     -2.48
    ],
@@ -422,7 +498,128 @@
    "signal": "power",
    "rest": 0.0,
    "range": null,
-   "animation": "cooling fan in the back wall"
+   "animation": "cooling fan of the lift drive runs while the hangar has power"
+  },
+  {
+   "name": "Luefter1",
+   "parent": "Halle",
+   "pivot": [
+    0.93,
+    1.62,
+    -2.475
+   ],
+   "move": "Spin",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "amount": -420,
+   "unit": "deg/s",
+   "signal": "power",
+   "rest": 0.0,
+   "range": null,
+   "animation": "small fan of the charger runs while the hangar has power"
+  },
+  {
+   "name": "Hubspindel0",
+   "parent": "Schacht",
+   "pivot": [
+    -1.538,
+    0.36,
+    1.538
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 3383.9999999999995,
+   "unit": "deg",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    3383.9999999999995
+   ],
+   "animation": "lift spindle turns once per 0.2 m the platform rises",
+   "ease": 1.2
+  },
+  {
+   "name": "Hubspindel1",
+   "parent": "Schacht",
+   "pivot": [
+    1.538,
+    0.36,
+    1.538
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 3383.9999999999995,
+   "unit": "deg",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    3383.9999999999995
+   ],
+   "animation": "lift spindle turns once per 0.2 m the platform rises",
+   "ease": 1.2
+  },
+  {
+   "name": "Hubspindel2",
+   "parent": "Schacht",
+   "pivot": [
+    1.538,
+    0.36,
+    -1.538
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 3383.9999999999995,
+   "unit": "deg",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    3383.9999999999995
+   ],
+   "animation": "lift spindle turns once per 0.2 m the platform rises",
+   "ease": 1.2
+  },
+  {
+   "name": "Hubspindel3",
+   "parent": "Schacht",
+   "pivot": [
+    -1.538,
+    0.36,
+    -1.538
+   ],
+   "move": "Turn",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 3383.9999999999995,
+   "unit": "deg",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    0.0,
+    3383.9999999999995
+   ],
+   "animation": "lift spindle turns once per 0.2 m the platform rises",
+   "ease": 1.2
   },
   {
    "name": "Hebebuehne",
@@ -446,7 +643,8 @@
     0.0,
     1.88
    ],
-   "animation": "lift platform rises from the bottom of the well to the roof (top 2.50 m) when a drone starts or lands; start it a little after the hatch leaves (they clear its edge at 92 % of their travel)"
+   "animation": "lift platform raises the drone through the open roof",
+   "ease": 1.2
   },
   {
    "name": "Klammer0",
@@ -459,7 +657,7 @@
    "move": "Turn",
    "axis": [
     0.707107,
-    0.0,
+    0,
     0.707107
    ],
    "amount": -65,
@@ -470,7 +668,8 @@
     -65,
     0.0
    ],
-   "animation": "foot clamp folds up against the docked drone's foot (the four are mirrored by their axis)"
+   "animation": "foot clamp tips over the runner of the docked drone",
+   "ease": 3
   },
   {
    "name": "Klammer1",
@@ -483,7 +682,7 @@
    "move": "Turn",
    "axis": [
     0.707107,
-    0.0,
+    0,
     -0.707107
    ],
    "amount": -65,
@@ -494,7 +693,8 @@
     -65,
     0.0
    ],
-   "animation": "foot clamp folds up against the docked drone's foot (the four are mirrored by their axis)"
+   "animation": "foot clamp tips over the runner of the docked drone",
+   "ease": 3
   },
   {
    "name": "Klammer2",
@@ -507,7 +707,7 @@
    "move": "Turn",
    "axis": [
     -0.707107,
-    0.0,
+    0,
     -0.707107
    ],
    "amount": -65,
@@ -518,7 +718,8 @@
     -65,
     0.0
    ],
-   "animation": "foot clamp folds up against the docked drone's foot (the four are mirrored by their axis)"
+   "animation": "foot clamp tips over the runner of the docked drone",
+   "ease": 3
   },
   {
    "name": "Klammer3",
@@ -531,7 +732,7 @@
    "move": "Turn",
    "axis": [
     -0.707107,
-    0.0,
+    0,
     0.707107
    ],
    "amount": -65,
@@ -542,7 +743,8 @@
     -65,
     0.0
    ],
-   "animation": "foot clamp folds up against the docked drone's foot (the four are mirrored by their axis)"
+   "animation": "foot clamp tips over the runner of the docked drone",
+   "ease": 3
   },
   {
    "name": "LukeL0",
@@ -566,7 +768,8 @@
     -0.85,
     0.0
    ],
-   "animation": "outer hatch leaf slides into its housing when a drone starts or lands"
+   "animation": "roof leaf slides into its housing when a drone starts or lands",
+   "ease": 3
   },
   {
    "name": "LukeL1",
@@ -590,7 +793,8 @@
     -0.85,
     0.0
    ],
-   "animation": "inner hatch leaf rides in the outer one and slides the same way (twice the travel in total)"
+   "animation": "inner roof leaf telescopes under the outer one",
+   "ease": 3
   },
   {
    "name": "LukeR0",
@@ -614,7 +818,8 @@
     0.0,
     0.85
    ],
-   "animation": "outer hatch leaf slides into its housing when a drone starts or lands"
+   "animation": "roof leaf slides into its housing when a drone starts or lands",
+   "ease": 3
   },
   {
    "name": "LukeR1",
@@ -638,15 +843,124 @@
     0.0,
     0.85
    ],
-   "animation": "inner hatch leaf rides in the outer one and slides the same way (twice the travel in total)"
+   "animation": "inner roof leaf telescopes under the outer one",
+   "ease": 3
+  },
+  {
+   "name": "Leitlicht0",
+   "parent": "Dach",
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "move": "Bob",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.02,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    -0.02,
+    0.02
+   ],
+   "animation": "guide lights run towards the pad while a drone starts or lands",
+   "ease": 3,
+   "rate": 1.2,
+   "delay": -0.22
+  },
+  {
+   "name": "Leitlicht1",
+   "parent": "Dach",
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "move": "Bob",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.02,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    -0.02,
+    0.02
+   ],
+   "animation": "guide lights run towards the pad while a drone starts or lands",
+   "ease": 3,
+   "rate": 1.2,
+   "delay": -0.22
+  },
+  {
+   "name": "Leitlicht2",
+   "parent": "Dach",
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "move": "Bob",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.02,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    -0.02,
+    0.02
+   ],
+   "animation": "guide lights run towards the pad while a drone starts or lands",
+   "ease": 3,
+   "rate": 1.2,
+   "delay": -0.22
+  },
+  {
+   "name": "Leitlicht3",
+   "parent": "Dach",
+   "pivot": [
+    0,
+    2.9,
+    0
+   ],
+   "move": "Bob",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "amount": 0.02,
+   "unit": "m",
+   "signal": "gate",
+   "rest": 0.0,
+   "range": [
+    -0.02,
+    0.02
+   ],
+   "animation": "guide lights run towards the pad while a drone starts or lands",
+   "ease": 3,
+   "rate": 1.2,
+   "delay": -0.22
   },
   {
    "name": "Rundumleuchte",
    "parent": "Dach",
    "pivot": [
-    -2.24,
-    2.88,
-    2.24
+    -2.16,
+    2.91,
+    2.16
    ],
    "move": "Spin",
    "axis": [
@@ -659,15 +973,16 @@
    "signal": "gate",
    "rest": 0.0,
    "range": null,
-   "animation": "beacon reflector turns while a drone starts or lands"
+   "animation": "beacon turns while a drone starts or lands",
+   "ease": 3
   },
   {
    "name": "Radar",
    "parent": "Dach",
    "pivot": [
-    2.24,
-    2.89,
-    -2.24
+    2.16,
+    2.93,
+    -2.16
    ],
    "move": "Spin",
    "axis": [
@@ -680,17 +995,17 @@
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "search radar"
+   "animation": "radar bar watches the sky for returning drones"
   },
   {
    "name": "Windfahne",
    "parent": "Dach",
    "pivot": [
-    -2.24,
+    -2.16,
     2.92,
-    -2.24
+    -2.16
    ],
-   "move": "Turn",
+   "move": "Sway",
    "axis": [
     0,
     1,
@@ -698,21 +1013,22 @@
    ],
    "amount": 35,
    "unit": "deg",
-   "signal": "swing",
+   "signal": "always",
    "rest": 0.0,
    "range": [
     -35,
     35
    ],
-   "animation": "wind sensor vane wanders to and fro while drones fly"
+   "animation": "wind vane swings in the wind",
+   "rate": 0.07
   },
   {
    "name": "Anemometer",
    "parent": "Windfahne",
    "pivot": [
-    -2.24,
-    2.98,
-    -2.24
+    -2.16,
+    3.015,
+    -2.16
    ],
    "move": "Spin",
    "axis": [
@@ -725,7 +1041,7 @@
    "signal": "always",
    "rest": 0.0,
    "range": null,
-   "animation": "anemometer cups always turn"
+   "animation": "cup anemometer turns in the wind"
   },
   {
    "name": "Tankarm0",
@@ -749,7 +1065,8 @@
     0.0,
     45
    ],
-   "animation": "refuelling arm swings from its parking place over the edge of the raised platform"
+   "animation": "charging arm swings its plug from the parking place over the edge of the raised pad",
+   "ease": 2
   },
   {
    "name": "Tankduese0",
@@ -773,7 +1090,8 @@
     0.0,
     0.34
    ],
-   "animation": "telescopic nozzle pushes out of the arm towards the docked drone"
+   "animation": "plug pushes out of the arm towards the docked drone",
+   "ease": 2
   },
   {
    "name": "Tankarm1",
@@ -797,7 +1115,8 @@
     0.0,
     45
    ],
-   "animation": "refuelling arm swings from its parking place over the edge of the raised platform"
+   "animation": "charging arm swings its plug from the parking place over the edge of the raised pad",
+   "ease": 2
   },
   {
    "name": "Tankduese1",
@@ -821,7 +1140,8 @@
     -0.34,
     0.0
    ],
-   "animation": "telescopic nozzle pushes out of the arm towards the docked drone"
+   "animation": "plug pushes out of the arm towards the docked drone",
+   "ease": 2
   }
  ],
  "colliders": {
@@ -896,6 +1216,105 @@
     0.62,
     0.24
    ]
+  },
+  "COL_Box_Dach": {
+   "centre": [
+    0.0,
+    2.46,
+    0.0
+   ],
+   "size": [
+    4.92,
+    0.12,
+    4.92
+   ]
+  },
+  "COL_Box_Gehaeuse_L": {
+   "centre": [
+    -2.19,
+    2.7,
+    0.0
+   ],
+   "size": [
+    1.04,
+    0.4,
+    3.72
+   ]
+  },
+  "COL_Box_Kopf_LH": {
+   "centre": [
+    -2.16,
+    2.66,
+    -2.16
+   ],
+   "size": [
+    0.58,
+    0.28,
+    0.58
+   ]
+  },
+  "COL_Box_Kopf_LV": {
+   "centre": [
+    -2.16,
+    2.66,
+    2.16
+   ],
+   "size": [
+    0.58,
+    0.28,
+    0.58
+   ]
+  },
+  "COL_Box_Gehaeuse_R": {
+   "centre": [
+    2.19,
+    2.7,
+    0.0
+   ],
+   "size": [
+    1.04,
+    0.4,
+    3.72
+   ]
+  },
+  "COL_Box_Kopf_RH": {
+   "centre": [
+    2.16,
+    2.66,
+    -2.16
+   ],
+   "size": [
+    0.58,
+    0.28,
+    0.58
+   ]
+  },
+  "COL_Box_Kopf_RV": {
+   "centre": [
+    2.16,
+    2.66,
+    2.16
+   ],
+   "size": [
+    0.58,
+    0.28,
+    0.58
+   ]
+  },
+  "COL_Box_Giebel": {
+   "centre": [
+    0.0,
+    2.79,
+    2.4
+   ],
+   "size": [
+    1.68,
+    0.54,
+    0.16
+   ]
   }
- }
+ },
+ "contract": "ok",
+ "audit": "ok",
+ "sha256": "a023955e1c2d235cbc20c285216469fd53d9f043348d20aab20f71174c3d40e6"
 }

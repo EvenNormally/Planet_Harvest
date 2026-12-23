@@ -21,7 +21,8 @@ namespace PlanetHarvest.Vehicles
     /// <summary>
     /// Drone assembly of large vehicles as a pure function of the order's progress (from the saved remaining seconds), so
     /// loading and a co-op join resume at the same step and every machine shows the same picture. Phases by progress:
-    /// approach 0–0.10, chassis 0.10–0.45, superstructure 0.45–0.85, depart 0.85–0.95, release 0.95–1.
+    /// approach 0–0.10, chassis 0.10–0.45, superstructure 0.45–0.85, depart 0.85–0.95, release 0.95–1. This is the coarse
+    /// view (state, tests); the way of every single part comes from <see cref="AssemblyPlan"/>.
     /// <para>Drone positions are relative to the assembly zone centre in the zone frame (+y = site up, metres) and
     /// continuous in the progress (no jumps at phase borders), never below <see cref="MinHeight"/>.</para>
     /// </summary>
@@ -31,8 +32,8 @@ namespace PlanetHarvest.Vehicles
 
         /// <summary>Large vehicles: <see cref="BaseSeconds"/> + <see cref="SecondsPerThousandCredits"/> per 1 000 Cr, at most <see cref="MaxSeconds"/>.</summary>
         public const float BaseSeconds = 20, SecondsPerThousandCredits = 4, MaxSeconds = 90;
-        /// <summary>Small vehicles (built inside the bay): 4 s + 1 s per 1 000 Cr, at most 8 s.</summary>
-        public const float SmallBaseSeconds = 4, SmallSecondsPerThousandCredits = 1, SmallMaxSeconds = 8;
+        /// <summary>Small vehicles (built inside the bay): 8 s + 1 s per 1 000 Cr, at most 12 s (an order in a save keeps its own total).</summary>
+        public const float SmallBaseSeconds = 8, SmallSecondsPerThousandCredits = 1, SmallMaxSeconds = 12;
 
         /// <summary>Lowest drone height above the zone floor (metres).</summary>
         public const float MinHeight = 1.5f;
