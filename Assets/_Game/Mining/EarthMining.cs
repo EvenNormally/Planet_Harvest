@@ -183,7 +183,7 @@ namespace PlanetHarvest.Mining
         public EarthLandscape Landscape => landscape;
         private ExpeditionRules rules;
         public ExpeditionRules Rules => rules ??= new ExpeditionRules(Elevator.Freight.Program, Equipment.UpgradeCatalog,
-            Elevator.BeamSettings, Elevator.RobotSettings, Elevator.WaterSettings, landscape.IsPlant);
+            Elevator.BeamSettings, Elevator.RobotSettings, Elevator.WaterSettings);
         public bool AtHopper { get; private set; }
         /// <summary>Chain of the aimed hopper (filter, fill), null when not aiming at one.</summary>
         public Logistics.BeamLine AimedHopper { get; private set; }
@@ -719,6 +719,7 @@ namespace PlanetHarvest.Mining
             // The workshop grant lands together with the bonus of the contract that earns it (Plan 4.1).
             Elevator.Freight.ContractsRewarded += _ => CheckWorkshopGrant();
             Elevator.ShotFired += ShakeFromShot;
+            Elevator.Rumbled += ShakeFromCharge;
             // Every robot type is a fleet with the same rules; all of them share one zone grid and one reservation ledger.
             Zones = new Machines.ZoneGrid(planet.Earth.CoreRadius);
             RobotZones = new Machines.ZoneLedger();
@@ -736,6 +737,7 @@ namespace PlanetHarvest.Mining
             landscape = new GameObject("Landschaft").AddComponent<EarthLandscape>();
             landscape.transform.SetParent(planet.transform.parent, false);
             landscape.Populate(planet, view, Elevator.Models, Placement);
+            PrepareSites();
             Placement.Water = landscape.InLake;
             Water = new WaterWorks(Elevator.WaterSettings.Capacities(planet.Earth));
             player.Water = landscape.TryWaterDepth;
@@ -781,12 +783,20 @@ namespace PlanetHarvest.Mining
             gameObject.AddComponent<Core.DeveloperMode>().Initialize(this);
         }
 
-        /// <summary>Reach (m from the muzzle) and peak (m) of the camera shake when the cannon fires.</summary>
-        public const float ShotShakeReach = 220, ShotShakePeak = .3f, ShotShakeSeconds = 1.1f;
+        /// <summary>Reach (m from the muzzle), peak (m) and length (s) of the camera shake when the cannon fires.</summary>
+        public const float ShotShakeReach = 340, ShotShakePeak = .5f, ShotShakeSeconds = 3.2f;
+        /// <summary>Trembling around the deck while the charge builds up: reach (m from the platform) and peak (m) at full strength.</summary>
+        public const float ChargeShakeReach = 80, ChargeShakePeak = .08f;
 
         private void ShakeFromShot()
         {
             if (View && Elevator) ViewShake.Start(View, Elevator.MuzzlePoint, ShotShakeReach, ShotShakePeak, ShotShakeSeconds);
+        }
+
+        private void ShakeFromCharge(float strength)
+        {
+            if (View && Elevator)
+                ViewShake.Start(View, Elevator.transform.position, ChargeShakeReach, ChargeShakePeak * strength, EarthElevator.RumbleInterval * 2.5f);
         }
 
         private void OnDestroy()
@@ -794,6 +804,7 @@ namespace PlanetHarvest.Mining
             Time.timeScale = 1;
             // The player's actions (and maps created in code) go with this scene; hints of the next scene attach anew.
             UI.InputHints.Detach();
+            ReleaseSites();
             if (BasePad) Destroy(BasePad.gameObject);
             if (ParkingAnchor && PadOnDeck) Destroy(ParkingAnchor.gameObject);
             if (Hub) Destroy(Hub.gameObject);
@@ -1329,16 +1340,6 @@ namespace PlanetHarvest.Mining
             UplinkBlocked = MaterialId.None;
         }
 
-        private long BiomassVolume => Elevator.WaterSettings.BiomassPerPlant * HarvestInventory.CubicMetre;
-
-        /// <summary>Takes a plant for good and books its biomass. Host side for both crew members.</summary>
-        public bool HarvestPlant(HarvestInventory pack, Vector3Int plant)
-        {
-            if (pack.Free < BiomassVolume || !landscape.Harvest(plant)) return false;
-            pack.TryAdd(MaterialId.Biomass, BiomassVolume);
-            return true;
-        }
-
         /// <summary>
         /// Host and solo: starts the finale once when 99.5 % of the minable planet is gone (ENTSCHEIDUNGEN.md #104) and the
         /// elevator rests on the heart (#200).
@@ -1727,6 +1728,7 @@ namespace PlanetHarvest.Mining
             var f = FleetOf(fleet);
             if (!f) { NoticeTo(owner, "place.blocked"); return false; }
             if (!f.TryPlace(in order, worldTarget, out string reason, yaw, worldNormal, viewer, BuildReach)) { SayTo(owner, reason); return false; }
+            ClearPlants(worldTarget, fleet == RobotFleet.Giant ? 5 : MastClearing);
             NoticeTo(owner, fleet == RobotFleet.Giant ? "giant.placed" : fleet == RobotFleet.Sweeper ? "sweeper.placed" : "build.robotPlaced");
             return true;
         }
@@ -1938,6 +1940,7 @@ namespace PlanetHarvest.Mining
                 SayTo(owner, reason);
                 return false;
             }
+            ClearPlants(worldTarget, fleet == RobotFleet.Giant ? 5 : MastClearing);
             NoticeTo(owner, "build.moved");
             return true;
         }
@@ -2268,6 +2271,7 @@ namespace PlanetHarvest.Mining
                 SayTo(owner, reason);
                 return false;
             }
+            ClearPlants(worldTarget, MastClearing);
             NoticeTo(owner, "build.moved");
             return true;
         }
@@ -2287,6 +2291,7 @@ namespace PlanetHarvest.Mining
                 SayTo(owner, reason);
                 return false;
             }
+            ClearPlants(worldTarget, MastClearing);
             NoticeTo(owner, "build.inserted");
             return true;
         }
@@ -2330,6 +2335,7 @@ namespace PlanetHarvest.Mining
                 return false;
             }
             beamBuilder = owner;
+            if (!inAir) ClearPlants(worldTarget, MastClearing);
             var line = Beams.LastBuilt;
             if (line.Port > 0 && Beams.IsConnected(line)) NoticeTo(owner, "build.portConnected", Beams.PortMaterial(line.Port).Name());
             else if (line.EndpointId > 0 && Beams.IsConnected(line))
@@ -2871,6 +2877,7 @@ namespace PlanetHarvest.Mining
             if (Planner && Menu != FieldMenu.Build && Planner.Active == BuildChoice.None) Planner.EndChain();
             CheckEnding();
             CheckWorkshopGrant();
+            StepSites();
             RideLift();
             FreeBuriedPlayer();
             // Pause and title freeze only solo games; a crew that connects while they are open keeps running.
@@ -3203,22 +3210,8 @@ namespace PlanetHarvest.Mining
                 Equipment.Strike();
                 return;
             }
-            // A plant in or behind the face of an aimed building (reeds under a shore pump) never takes E from the building.
-            bool aimsBuilding = hitSomething && Buildings && hit.collider.GetComponentInParent<BuildingMarker>();
-            if (holdsTool && landscape.TryFindPlant(view.transform.position, view.transform.forward,
-                !hitSomething ? toolReach : aimsBuilding ? hit.distance - .05f : hit.distance + .3f, out var plant))
-            {
-                AimingAtPlant = true;
-                // One plant per press with every tool (the continuous tools too).
-                if (player.MinePressed && Inventory.Free >= BiomassVolume)
-                {
-                    DropToolInput();
-                    if (Crew.IsGuest) Crew.Request("plant", 0, plant);
-                    else HarvestPlant(Inventory, plant);
-                    Equipment.Strike();
-                }
-                return;
-            }
+            // The forest in the way: a held tool cuts the plant under the crosshair before the ground behind it (EarthMiningFlora).
+            if (holdsTool && onPlanet && RunPlants(fired, input, activeTool, activeLevel, toolReach, hitSomething, hit)) return;
             bool aimsPlanet = hitSomething && hit.distance <= toolReach && hit.collider.GetComponentInParent<VoxelPlanet>() == planet;
             var cell = aimsPlanet ? planet.CellAt(hit) : default;
             if (aimsPlanet)

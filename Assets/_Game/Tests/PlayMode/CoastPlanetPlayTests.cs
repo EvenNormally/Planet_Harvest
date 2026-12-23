@@ -282,7 +282,7 @@ namespace PlanetHarvest.Tests
             TestContext.WriteLine($"Szenenstart bis Spielbereit: {Time.realtimeSinceStartup - started:F1} s; Chunks mit Daten {planet.Data.SampledChunks}, " +
                 $"Meshes {planet.MeshedChunks}, Speicher {System.GC.GetTotalMemory(true) / (1024 * 1024)} MiB verwaltet (nach GC), " +
                 $"{UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024)} MiB Unity");
-            foreach (var site in new[] { "harbour.quay", "locks.view", "workshop.front", "hightown.lookout", "observatory.footplate", "cave.first", "lake.spore" })
+            foreach (var site in new[] { "harbour.quay", "locks.view", "workshop.front", "hightown.lookout", "observatory.front", "cave.first", "lake.spore" })
             {
                 Teleport(game, site);
                 yield return null;
@@ -293,7 +293,11 @@ namespace PlanetHarvest.Tests
                 Vector3 before = game.Player.transform.position;
                 yield return game.HoldFor(1.5f, Key.W);
                 Assert.Greater(Vector3.Distance(before, game.Player.transform.position), .5f, site + ": can walk");
-                Assert.Less(Vector3.Dot(game.Player.transform.position - before, up), 3, site + ": did not fall through");
+                // Ruins lie under mounds now: a climb counts as long as the ground itself rises that much.
+                float rise = Vector3.Dot(game.Player.transform.position - before, up);
+                float groundRise = planet.Earth.SurfaceRadius(planet.transform.InverseTransformPoint(game.Player.transform.position).normalized) -
+                                   planet.Earth.SurfaceRadius(planet.transform.InverseTransformPoint(before).normalized);
+                Assert.IsTrue(rise < 3 || Mathf.Abs(rise - groundRise) < 1.5f, $"{site}: did not fall through (rose {rise:F2} m, ground {groundRise:F2} m)");
             }
             // Walk straight across several chunk borders on the plateau: never airborne for long.
             Teleport(game, "spawn");

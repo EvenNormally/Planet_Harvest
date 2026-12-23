@@ -9,7 +9,9 @@ namespace PlanetHarvest.Logistics
     /// (model parts SE_Arm_Turret / Upper / Fore / Wrist / Tip, three SE_Arm_Claw_XX). Every length and joint position
     /// is read from the model's rest pose, in which all joints lie in one vertical plane through the turret axis. The
     /// arm is posed in the frame of the elevator root: the turret slews about the platform's up axis, the bones turn
-    /// inside the slewed plane, the head always hangs straight down. No allocation per frame.
+    /// inside the slewed plane, the head always hangs straight down. The carriage carries the whole arm round the barrel
+    /// (ring rail): all poses are solved in the frame of the carriage as modelled, and <see cref="Apply"/> turns them by the
+    /// way the carriage has gone round the barrel's axis. No allocation per frame.
     /// </summary>
     public sealed class LoaderArm
     {
@@ -40,7 +42,7 @@ namespace PlanetHarvest.Logistics
         public float Head { get; }
         /// <summary>The folded pose of the model.</summary>
         public Pose Rest => rest;
-        /// <summary>Turret axis in the frame of the root, with the carriage at the rail foot.</summary>
+        /// <summary>Turret axis in the frame of the root, with the carriage at the foot of the upright rail (as modelled).</summary>
         public Vector3 Axis => axis;
         /// <summary>Largest distance of the claw tip from the turret axis, in plan.</summary>
         public float Reach => shoulderOut + (Upper + Fore) * .98f;
@@ -100,21 +102,40 @@ namespace PlanetHarvest.Logistics
         private float Elevation(Vector3 bone) => Mathf.Atan2(bone.y, Vector3.Dot(bone, forward)) * Mathf.Rad2Deg;
 
         /// <summary>
-        /// Joint angles that hang the claw tip on a point of the root frame while the carriage stands
-        /// <paramref name="ride"/> metres up the rail. A point out of reach is approached as far as the arm goes.
+        /// Direction (slew) and distance from the turret axis of a point, both in the frame of the carriage as modelled: a
+        /// point of the root frame has to be turned back by the way of the carriage first (<see cref="Unturn"/>).
         /// </summary>
-        public Pose Solve(Vector3 target, float ride)
+        public void Aim(Vector3 target, out float slew, out float distance)
         {
-            Vector3 from = target - (axis + Vector3.up * ride);
-            Vector3 flat = Flat(from);
-            float distance = flat.magnitude;
-            var pose = new Pose { Slew = distance > 1e-4f ? Vector3.SignedAngle(forward, flat, Vector3.up) : 0 };
+            Vector3 flat = Flat(target - axis);
+            distance = flat.magnitude;
+            slew = distance > 1e-4f ? Vector3.SignedAngle(forward, flat, Vector3.up) : 0;
+        }
+
+        /// <summary>A point of the root frame as the carriage sees it after it went round the barrel by <paramref name="turn"/> degrees.</summary>
+        public static Vector3 Unturn(Vector3 point, float turn) => Quaternion.AngleAxis(-turn, Vector3.up) * point;
+
+        /// <summary>
+        /// Joint angles that hang the claw tip in a direction, at a distance from the turret axis and at a height of the
+        /// root frame while the carriage stands at deck level (a carriage up the rail lifts the tip by its ride). A point out
+        /// of reach is approached as far as the arm goes.
+        /// </summary>
+        public Pose Solve(float slew, float distance, float height)
+        {
+            var pose = new Pose { Slew = slew };
             // The head hangs straight down: the wrist joint stands a head's length above the tip.
-            RobotIk.TwoBone(distance - shoulderOut, from.y - shoulderUp + Head, Upper, Fore, out pose.Upper, out pose.Fore);
+            RobotIk.TwoBone(distance - shoulderOut, height - axis.y - shoulderUp + Head, Upper, Fore, out pose.Upper, out pose.Fore);
             return pose;
         }
 
-        /// <summary>Where the claw tip hangs for a pose (root frame).</summary>
+        /// <summary>Highest the claw tip gets at a distance from the turret axis, carriage at deck level (root frame).</summary>
+        public float Highest(float distance)
+        {
+            float bones = (Upper + Fore) * .97f, away = distance - shoulderOut;
+            return axis.y + shoulderUp - Head + Mathf.Sqrt(Mathf.Max(0, bones * bones - away * away));
+        }
+
+        /// <summary>Where the claw tip hangs for a pose (root frame, carriage at the upright rail).</summary>
         public Vector3 Tip(in Pose pose, float ride)
         {
             var slew = Quaternion.AngleAxis(pose.Slew, Vector3.up);
@@ -131,14 +152,16 @@ namespace PlanetHarvest.Logistics
 
         /// <summary>Puts the model parts into a pose. <paramref name="grip"/> 0 = claws open, 1 = closed (the rest pose).</summary>
         /// <param name="held">Angle the fingers stay open when closed (<see cref="HoldAngle"/>: a thicker neck).</param>
-        public void Apply(in Pose pose, float ride, float grip, float held = 0)
+        /// <param name="turn">Way of the carriage round the barrel's axis from its modelled place (degrees).</param>
+        public void Apply(in Pose pose, float ride, float grip, float held = 0, float turn = 0)
         {
-            var slew = Quaternion.AngleAxis(pose.Slew, Vector3.up);
-            Vector3 lift = Vector3.up * ride;
-            Vector3 joint = axis + lift + slew * (shoulder - axis);
+            // Everything turns with the carriage: its axis goes round the barrel, the slew counts from there.
+            var slew = Quaternion.AngleAxis(turn + pose.Slew, Vector3.up);
+            Vector3 lift = Vector3.up * ride, foot = Quaternion.AngleAxis(turn, Vector3.up) * axis;
+            Vector3 joint = foot + lift + slew * (shoulder - axis);
             Vector3 elbow = joint + slew * Bone(pose.Upper) * Upper;
             Vector3 hand = elbow + slew * Bone(pose.Fore) * Fore;
-            Set(turret, axis + lift, slew * turretRest);
+            Set(turret, foot + lift, slew * turretRest);
             Set(upper, joint, slew * Turn(rest.Upper, pose.Upper) * upperRest);
             Set(fore, elbow, slew * Turn(rest.Fore, pose.Fore) * foreRest);
             // The head keeps hanging down and only follows the slew.
@@ -159,6 +182,31 @@ namespace PlanetHarvest.Logistics
         /// <summary>How far the fingers stay open around a neck of <paramref name="radius"/> metres (degrees).</summary>
         public static float HoldAngle(float radius) =>
             Mathf.Asin(Mathf.Clamp((radius - ClosedRadius) / FingerLength, 0, .9f)) * Mathf.Rad2Deg;
+
+        /// <summary>
+        /// Simple collision bodies of the arm (upper arm, forearm, head): capsules that hang on the bones and move with them.
+        /// Called once in the rest pose, for models without collider proxies of their own.
+        /// </summary>
+        public void AddColliders()
+        {
+            Vector3 hand = wrist.position;
+            Hull(upper, "COL_Arm_Upper", upper.position, fore.position, .42f);
+            Hull(fore, "COL_Arm_Fore", fore.position, hand, .36f);
+            Hull(wrist, "COL_Arm_Head", hand, hand - root.up * Head, .45f);
+        }
+
+        private static void Hull(Transform bone, string name, Vector3 from, Vector3 to, float radius)
+        {
+            var body = new GameObject(name) { layer = bone.gameObject.layer };
+            Vector3 along = to - from;
+            float length = Mathf.Max(.01f, along.magnitude);
+            body.transform.SetPositionAndRotation((from + to) * .5f, Quaternion.FromToRotation(Vector3.up, along / length));
+            body.transform.SetParent(bone, true);
+            var hull = body.AddComponent<CapsuleCollider>();
+            hull.direction = 1;
+            hull.radius = radius;
+            hull.height = length + radius;
+        }
 
         private void Set(Transform part, Vector3 local, Quaternion rotation) =>
             part.SetPositionAndRotation(root.TransformPoint(local), root.rotation * rotation);

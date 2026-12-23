@@ -59,7 +59,9 @@ namespace PlanetHarvest.Editor
             var finish = AssetDatabase.LoadAssetAtPath<Material>(FinishPath);
             if (!finish) throw new FileNotFoundException(FinishPath);
             var paths = AssetDatabase.FindAssets("t:Model", new[] { ModelRoot }).Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p => p.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)).OrderBy(p => p).ToList();
+                .Where(p => p.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
+                // The plants belong to FloraImport: several meshes per file, no prefab, and names the old props also use.
+                .Where(p => !p.Contains("/Flora/")).OrderBy(p => p).ToList();
             AssetDatabase.StartAssetEditing();
             try
             {

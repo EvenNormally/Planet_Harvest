@@ -15,7 +15,6 @@ namespace PlanetHarvest.Logistics
         [SerializeField, Range(.2f, 10)] private float pumpSeconds = 1.5f;
         [SerializeField, Range(1, 40)] private int tankCubicMetres = 10;
         [SerializeField, Range(2, 12)] private float unloadRange = 7;
-        [SerializeField, Range(1, 4), Tooltip("Biomasse je geerntete Pflanze in m³")] private int biomassPerPlant = 1;
 
         public int LakeCubicMetres => lakeCubicMetres;
         public int OtherLakeCubicMetres => otherLakeCubicMetres;
@@ -25,7 +24,6 @@ namespace PlanetHarvest.Logistics
         public float PumpSeconds => pumpSeconds;
         public int TankCubicMetres => tankCubicMetres;
         public float UnloadRange => unloadRange;
-        public int BiomassPerPlant => Mathf.Max(1, biomassPerPlant);
 
         /// <summary>
         /// Nominal volume (m³) of a water body of <c>EarthPlanetField.Lakes</c>: index 0 is the mountain lake, the sea has

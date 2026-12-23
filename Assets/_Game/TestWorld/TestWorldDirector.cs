@@ -389,11 +389,8 @@ namespace PlanetHarvest.TestWorld
             var data = Miner.Planet.Data;
             foreach (var cell in data.Removed) mined[(int)data.OriginalMaterial(cell)] += StationKit.Unit;
             var water = Miner.Elevator.WaterSettings;
-            if (water)
-            {
-                mined[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
-                mined[(int)MaterialId.Biomass] += (state.plants != null ? state.plants.Length : 0) * (long)water.BiomassPerPlant * StationKit.Unit;
-            }
+            if (water) mined[(int)MaterialId.Water] += WaterWorks.Drawn(state.waterWorks);
+            mined[(int)MaterialId.Biomass] += state.plantBiomass;
             return mined;
         }
 

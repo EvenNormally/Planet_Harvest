@@ -56,16 +56,18 @@ namespace PlanetHarvest.Art
         }
 
         // ------------------------------------------------------------------ colours
-        // sRGB. Source: Frag of Art/Shaders/EarthTerrain.shader (grassLow/grassHigh per biome, the shore sand, the cliff
+        // sRGB. Source: Frag of Art/Shaders/EarthTerrain.shader (grassLow/grassHigh per biome, Canopy per forest biome, the shore sand, the cliff
         // rock and DepthRamp). Change both together, or the map shows another planet than the game.
 
         private static readonly Color MeadowLow = new Color(.40f, .60f, .17f), MeadowHigh = new Color(.66f, .80f, .25f);
         private static readonly Color HighlandLow = new Color(.38f, .62f, .22f), HighlandHigh = new Color(.62f, .80f, .30f);
-        private static readonly Color MushroomLow = new Color(.28f, .60f, .38f), MushroomHigh = new Color(.50f, .80f, .46f);
+        // Forest biomes show their canopy (Canopy() of the terrain shader), not the ground below it.
+        private static readonly Color ForestLow = new Color(.10f, .29f, .16f), ForestHigh = new Color(.31f, .52f, .21f);
+        private static readonly Color MushroomLow = new Color(.14f, .38f, .28f), MushroomHigh = new Color(.52f, .62f, .36f);
         private static readonly Color CrystalLow = new Color(.60f, .50f, .82f), CrystalHigh = new Color(.86f, .70f, .96f);
-        private static readonly Color MarshLow = new Color(.06f, .38f, .42f), MarshHigh = new Color(.18f, .66f, .62f);
-        private static readonly Color JungleLow = new Color(.48f, .16f, .44f), JungleHigh = new Color(.76f, .32f, .62f);
-        private static readonly Color SporeLow = new Color(.44f, .62f, .18f), SporeHigh = new Color(.66f, .80f, .27f);
+        private static readonly Color MarshLow = new Color(.05f, .31f, .34f), MarshHigh = new Color(.16f, .58f, .52f);
+        private static readonly Color JungleLow = new Color(.33f, .12f, .33f), JungleHigh = new Color(.62f, .27f, .52f);
+        private static readonly Color SporeLow = new Color(.31f, .47f, .14f), SporeHigh = new Color(.58f, .71f, .25f);
         private static readonly Color SandLow = new Color(.93f, .80f, .56f), SandHigh = new Color(.98f, .88f, .66f);
         private static readonly Color CliffLow = new Color(.50f, .44f, .40f), CliffHigh = new Color(.64f, .56f, .49f);
         private static readonly Color EarthTop = new Color(.86f, .50f, .25f), EarthDeep = new Color(.80f, .42f, .21f);
@@ -87,6 +89,7 @@ namespace PlanetHarvest.Art
             SurfaceBiome.GlowMarsh => Color.Lerp(MarshLow, MarshHigh, tone),
             SurfaceBiome.TentacleJungle => Color.Lerp(JungleLow, JungleHigh, tone),
             SurfaceBiome.SporeFields => Color.Lerp(SporeLow, SporeHigh, tone),
+            SurfaceBiome.DeepForest => Color.Lerp(ForestLow, ForestHigh, tone),
             _ => Color.Lerp(MeadowLow, MeadowHigh, tone)
         };
 

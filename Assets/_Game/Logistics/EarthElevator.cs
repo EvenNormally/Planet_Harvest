@@ -13,9 +13,9 @@ namespace PlanetHarvest.Logistics
     /// The orbital cannon (ENTSCHEIDUNGEN.md #362 ff.; the class keeps the name of the space elevator it replaced): a
     /// giant mortar on the platform that shoots each stage's freight into orbit. It is placed through the shared
     /// placement rules on a round footprint. The intake hopper and the beam ports take everything: what the running
-    /// stage needs fills its containers in the loading bay (<see cref="StageCapsule"/>), the rest is sold on the spot
-    /// (visible material stream to the buyer hatch). The loader arm carries every full container up the rail and drops
-    /// it into the barrel (<see cref="LoaderMotion"/> from the replicated loader state), and the crew fires at the
+    /// stage needs fills its containers in the ring round the barrel (<see cref="StageCapsule"/>: one of its own kind per
+    /// material, always on the same pedestal), the rest is sold on the spot (visible material stream to the buyer hatch).
+    /// The loader arm runs round the breech to every full container, carries it up the rail and drops it into the barrel (<see cref="LoaderMotion"/> from the replicated loader state), and the crew fires at the
     /// console on the deck or in the loading screen at the breech. The barrel grows by one segment per fulfilled contract.
     /// </summary>
     public sealed class EarthElevator : MonoBehaviour
@@ -60,15 +60,25 @@ namespace PlanetHarvest.Logistics
         private readonly System.Collections.Generic.List<Vector3Int> swept = new System.Collections.Generic.List<Vector3Int>();
         /// <summary>Anchor pillar volume delivered directly by the sinking platform (diagnostics, tests).</summary>
         public long AnchorDelivered { get; private set; }
-        private readonly StageCapsule[] capsules = new StageCapsule[ContractSpec.MaxRequirements];
-        private readonly Transform[] bays = new Transform[ContractSpec.MaxRequirements];
-        private readonly long[] seenLoad = new long[ContractSpec.MaxRequirements];
+        /// <summary>Containers, pedestals, their directions and the load seen last, all in the order of the program's materials.</summary>
+        private StageCapsule[] capsules = System.Array.Empty<StageCapsule>();
+        private Transform[] bays = System.Array.Empty<Transform>();
+        private float[] bayAzimuths = System.Array.Empty<float>();
+        private long[] seenLoad = System.Array.Empty<long>();
+        /// <summary>Height (elevator space) above which the arm passes over every container of the ring with its sign.</summary>
+        private float ringTop;
+        /// <summary>Replica: progress of the loader's way as shown, run on between the host's updates.</summary>
+        private float shownLeg;
+        private MaterialId shownFlying;
+        private bool shownReturning;
         private Transform[] anchors;
         private Material hardware;
         private float loadingUntil, nextSaleLump;
         private long seenSold;
         private int shownStage = -1;
-        private bool wasShot, built;
+        private bool built;
+        private readonly FiringClock firing = new FiringClock();
+        private float nextRumble;
         private System.Collections.Generic.List<DeckSlot> plots;
         private CargoStream stream;
         private CannonBlast blast;
@@ -80,24 +90,43 @@ namespace PlanetHarvest.Logistics
         /// <summary>Every port plot of the deck in reservation order (more plots than materials = reserve).</summary>
         public System.Collections.Generic.IReadOnlyList<DeckSlot> Plots => plots;
         public CargoStream Stream => stream;
-        /// <summary>The effect of the shots (flash, smoke, shell).</summary>
+        /// <summary>The effect of the shots (charge, flash, smoke, shell).</summary>
         public CannonBlast Blast => blast;
+        /// <summary>Moment of the firing sequence as shown on this machine (from the replicated progress of the shot).</summary>
+        public FiringFrame Firing { get; private set; }
         /// <summary>Deck frame of a material's port plot (also for materials that are still locked).</summary>
         public Transform Slot(int index) => anchors != null && index < anchors.Length ? anchors[index] : null;
         public int SlotCount => anchors?.Length ?? 0;
-        /// <summary>Containers the loading bay can hold (one per requirement of a stage).</summary>
-        public int BayCount => capsules.Length;
-        /// <summary>Deck frame of a bay (pivot on the deck, in the order of the stage's requirements).</summary>
+        /// <summary>Pedestals of the ring: one per material of the freight program.</summary>
+        public int BayCount => bays.Length;
+        /// <summary>Pedestal of a material (index in the freight program, pivot = foot of the container).</summary>
         public Transform Bay(int index) => (uint)index < (uint)bays.Length ? bays[index] : null;
-        /// <summary>The container of a stage material while it stands in the bay or hangs on the arm, null otherwise.</summary>
+        /// <summary>Direction of a material's pedestal round the barrel (degrees 0 … 360, 0 = main ramp, 90 = hopper).</summary>
+        public float BayAzimuth(MaterialId material)
+        {
+            int index = Freight.Program.IndexOf(material);
+            return (uint)index < (uint)bayAzimuths.Length ? bayAzimuths[index] : LoaderMotion.HomeAzimuth;
+        }
+        /// <summary>The container of a material the running stage asks for, while it stands in the ring or hangs on the arm; null otherwise.</summary>
         public StageCapsule Capsule(MaterialId material)
         {
-            foreach (var capsule in capsules)
-                if (capsule && capsule.Material == material && capsule.gameObject.activeSelf) return capsule;
-            return null;
+            var capsule = Container(material);
+            return capsule && capsule.InStage && capsule.gameObject.activeSelf ? capsule : null;
         }
-        /// <summary>What the loader arm is doing (from the replicated loader state).</summary>
-        public LoaderStep Loader => LoaderMotion.At(Freight);
+        /// <summary>The container of a material whatever its state (open, sealed, or hidden while it lies in the barrel).</summary>
+        public StageCapsule Container(MaterialId material)
+        {
+            int index = Freight.Program.IndexOf(material);
+            return (uint)index < (uint)capsules.Length ? capsules[index] : null;
+        }
+        /// <summary>
+        /// What the loader arm is doing: from the replicated loader state and the pedestal of the material on the arm, so
+        /// every machine shows the same way round the barrel.
+        /// </summary>
+        public LoaderStep Loader => LoaderMotion.At(Freight.Flying != MaterialId.None, Freight.Returning, LoaderProgress, BayAzimuth(Freight.Flying));
+
+        /// <summary>Progress of the loader's way as shown: the rules' own, on a guest run on between the host's updates.</summary>
+        private float LoaderProgress => Replica && shownFlying == Freight.Flying && shownReturning == Freight.Returning ? shownLeg : Freight.LegProgress;
 
         public bool Replica { get; set; }
         public EarthFreight Freight { get; private set; }
@@ -364,7 +393,7 @@ namespace PlanetHarvest.Logistics
             float deck = Rig != null ? Rig.DeckHeight : 1.65f;
             plots = Rig != null && Rig.Slots.Count >= count
                 ? new System.Collections.Generic.List<DeckSlot>(Rig.Slots)
-                : FallbackPlots(Mathf.Max(count, 16), RingRadius, deck);
+                : FallbackPlots(count, RingRadius, deck);
             for (int i = 0; i < count; i++)
             {
                 anchors[i] = new GameObject($"Portplatz {plots[i].Index} · {program.Materials[i].Id}").transform;
@@ -374,18 +403,19 @@ namespace PlanetHarvest.Logistics
             }
             // The water connection of the model serves the water material's port (#239).
             if (Rig != null && program.Contains(MaterialId.Water)) Rig.UseWaterPort(program.IndexOf(MaterialId.Water) + 1);
-            // Loading bay: the model's marks, or a row beside the rail foot (-x) on models without them.
-            for (int i = 0; i < bays.Length; i++)
+            // The ring: the model's pedestals, or the plots themselves on models without one per material.
+            bays = new Transform[count];
+            bayAzimuths = new float[count];
+            capsules = new StageCapsule[count];
+            seenLoad = new long[count];
+            for (int i = 0; i < count; i++)
             {
-                if (Rig != null && i < Rig.Bays.Count) { bays[i] = Rig.Bays[i]; continue; }
-                bays[i] = new GameObject($"Ladebucht {i + 1}").transform;
-                bays[i].SetParent(transform, false);
-                float angle = -90 + (i - (bays.Length - 1) * .5f) * 14;
-                bays[i].localPosition = Quaternion.Euler(0, angle, 0) * Vector3.forward * (RingRadius * .86f) + Vector3.up * deck;
-                bays[i].localRotation = Quaternion.Euler(0, angle, 0);
+                bays[i] = Rig != null && Rig.Bays.Count >= count ? Rig.Bays[i] : anchors[i];
+                Vector3 foot = transform.InverseTransformPoint(bays[i].position);
+                bayAzimuths[i] = Mathf.Repeat(Mathf.Atan2(foot.x, foot.z) * Mathf.Rad2Deg, 360);
+                var spec = program.Materials[i];
+                capsules[i] = StageCapsule.Create(transform, Rig?.CapsuleFor(spec.Container), hardware, spec);
             }
-            for (int i = 0; i < capsules.Length; i++)
-                capsules[i] = StageCapsule.Create(transform, Rig?.Capsule, hardware, i + 1);
             buyer = new GameObject("Ankaufluke").transform;
             buyer.SetParent(transform, false);
             buyer.localPosition = Rig != null && Rig.Buyer is Vector3 hatch ? hatch : Vector3.up * (deck + 2.5f);
@@ -420,14 +450,17 @@ namespace PlanetHarvest.Logistics
             return result;
         }
 
-        /// <summary>Shows the running stage as it is, without streams or a shot (start, loading a save, joining).</summary>
+        /// <summary>
+        /// Shows the running stage as it is, without streams (start, loading a save, joining). A shot under way goes on in
+        /// its phase; what is over is not shown again.
+        /// </summary>
         public void SnapContainers()
         {
             if (!built) return;
             shownStage = -1;
             ShowStage();
             seenSold = Freight.SoldVolume;
-            wasShot = Freight.ShotFlying;
+            firing.Snap(Freight.ShotFlying, Freight.ShotProgress);
         }
 
         /// <summary>Barrel segments follow the fulfilled contracts (also on replicas and after loading).</summary>
@@ -571,11 +604,11 @@ namespace PlanetHarvest.Logistics
                     if (Time.time >= nextBridgeCheck) LayBridge();
                     // #255: the platform never sinks by itself, only after the button (RequestLower).
                     if (!lowerRequested) return;
-                    // B-08: the loader finishes its trip, but fetches no further container and the cannon does not fire
-                    // until the platform has settled.
+                    // B-08: the loader finishes its trip and a shot under way arrives, but no further container is fetched
+                    // and the cannon does not fire until the platform has settled.
                     Freight.Hold = true;
                     heldForSink = true;
-                    if (Freight.Flying != MaterialId.None) return;
+                    if (Freight.Flying != MaterialId.None || Freight.ShotFlying) return;
                     heldForSink = false;
                     lowerRequested = false;
                     // Measured again now: more may have been mined while the loader finished its trip.
@@ -612,14 +645,14 @@ namespace PlanetHarvest.Logistics
             }
         }
 
-        /// <summary>The queue is held because a sink waits for the loader (B-08).</summary>
+        /// <summary>The queue is held because a sink waits for the loader or a shot (B-08).</summary>
         private bool heldForSink;
-        /// <summary>The button was pressed; the platform lowers once the loader is back (#255).</summary>
+        /// <summary>The button was pressed; the platform lowers once the loader is back and no shot is under way (#255).</summary>
         private bool lowerRequested;
         private float checkedAt = float.NegativeInfinity, checkedDrop;
         private LowerCheck checkedResult;
 
-        /// <summary>The lowering waits for the loader to come back (host).</summary>
+        /// <summary>The lowering waits for the loader to come back or the shot to arrive (host).</summary>
         public bool LowerRequested => lowerRequested;
 
         /// <summary>Outer end of a ramp corridor from the tower axis (m): straight plus ramp, short of the foot lip.</summary>
@@ -699,7 +732,7 @@ namespace PlanetHarvest.Logistics
             // Held right away so no new trip starts in between (B-08).
             Freight.Hold = true;
             heldForSink = true;
-            return Freight.Flying != MaterialId.None ? "platform.requested" : "platform.lowering";
+            return Freight.Flying != MaterialId.None || Freight.ShotFlying ? "platform.requested" : "platform.lowering";
         }
 
         /// <summary>
@@ -857,10 +890,11 @@ namespace PlanetHarvest.Logistics
             UpdateTower();
             UpdateYard();
             bool shot = Freight.ShotFlying;
-            bool firedNow = shot && !wasShot;
-            wasShot = shot;
-            if (firedNow) ShowShot(Freight.ShotProgress * EarthFreight.FlightSeconds);
-            var step = LoaderMotion.At(Freight);
+            firing.Step(Time.deltaTime, shot, Freight.ShotProgress, !Replica);
+            Firing = FiringSequence.At(firing.Age, Rig != null ? Rig.BuiltSegments : InitialSegments);
+            ShowShot();
+            RunOnLoader(Time.deltaTime);
+            var step = Loader;
             UpdateLoader(step);
             if (Rig == null) return;
             var contract = Freight.Contracts.Current;
@@ -870,65 +904,91 @@ namespace PlanetHarvest.Logistics
             bool armed = Freight.CheckFire() == FireCheck.Ready;
             bool loading = Time.time < loadingUntil || step.Stage != LoaderStage.Rest;
             Rig.Alarm = PlatformAlarm;
-            Rig.Animate(Time.deltaTime, PlatformAlarm ? Loading : armed || shot ? Launch : loading ? Loading : Idle, shot ? stage : chambered, stage,
-                armed, firedNow);
+            bool igniting = shot && !Firing.Fired;
+            Rig.Animate(PlatformAlarm || igniting ? Loading : armed || shot ? Launch : loading ? Loading : Idle, shot ? stage : chambered, stage,
+                armed, Firing);
         }
 
         /// <summary>World centre of the muzzle's mouth of the barrel as built.</summary>
         public Vector3 MuzzlePoint => Rig != null ? Rig.Model.TransformPoint(Rig.Muzzle) : transform.position + transform.up * 40;
 
-        private void ShowShot(float age)
+        /// <summary>Effects of the firing sequence at this moment, and the events for camera and sound.</summary>
+        private void ShowShot()
         {
-            float bore = Rig != null ? Rig.MuzzleRadius : 3;
-            blast.Fire(MuzzlePoint, transform.up, transform.position + transform.up * (Rig != null ? Rig.DeckHeight : 1.65f), bore, PlatformRadius, age);
-            if (age < .4f) ShotFired?.Invoke();
+            if (firing.Began) blast.Begin();
+            if (!Firing.Active)
+            {
+                blast.Rest();
+                return;
+            }
+            Vector3 up = transform.up;
+            float deck = Rig != null ? Rig.DeckHeight : 1.65f, foot = Rig != null ? Rig.BarrelFoot : deck + 7;
+            blast.Show(Firing, new CannonPlace(MuzzlePoint, up, transform.position + up * deck, transform.position + up * foot,
+                Rig != null ? Rig.MuzzleRadius : 3, PlatformRadius, Rig != null ? Rig.SegmentHeight : 8,
+                Firing.Recoil * SpaceElevatorRig.RecoilTravel, planetRef), Time.deltaTime, firing.Fired);
+            if (firing.Fired) ShotFired?.Invoke();
+            else if (!Firing.Fired && Time.time >= nextRumble)
+            {
+                nextRumble = Time.time + RumbleInterval;
+                Rumbled?.Invoke(Firing.Rumble);
+            }
         }
 
         /// <summary>A shot left the barrel in this frame (camera shake and sound, on every machine).</summary>
         public event System.Action ShotFired;
+        /// <summary>While the charge builds up, every <see cref="RumbleInterval"/>: how much the deck trembles (0 … 1).</summary>
+        public event System.Action<float> Rumbled;
+        public const float RumbleInterval = .15f;
 
-        /// <summary>Sets up the containers of the running stage in the bay (one per requirement, sized by its volume).</summary>
+        /// <summary>
+        /// Sets up the ring for the running stage: open containers, sized by their volume, for what it asks, sealed ones for
+        /// every other material.
+        /// </summary>
         private void ShowStage()
         {
             shownStage = Freight.CompletedContracts;
-            var contract = Freight.Contracts.Current;
+            ringTop = 0;
             for (int i = 0; i < capsules.Length; i++)
             {
                 var capsule = capsules[i];
-                if (contract == null || i >= contract.Requirements.Count || Freight.StageCapacity(contract.Requirements[i].Material) <= 0)
-                {
-                    capsule.Clear();
-                    continue;
-                }
-                var material = contract.Requirements[i].Material;
-                capsule.Assign(Freight.Program.Material(material), Freight.StageCapacity(material));
+                var material = capsule.Material;
+                long capacity = Freight.StageCapacity(material);
+                if (Freight.StageRequired(material) <= 0) capsule.Seal();
+                else if (capacity <= 0) capsule.Hide();
+                else capsule.Open(capacity);
                 seenLoad[i] = Freight.StageLoad(material);
                 Dock(capsule, i);
+                // The one on the arm counts as well: so the height stays the same for the whole stage.
+                ringTop = Mathf.Max(ringTop, transform.InverseTransformPoint(bays[i].position).y + capsule.NeckHeight + StageCapsule.SignRoom);
             }
         }
 
+        /// <summary>Puts a container on its pedestal, its front towards the rim.</summary>
         private void Dock(StageCapsule capsule, int bay)
         {
             var t = capsule.transform;
             if (t.parent != transform) t.SetParent(transform, true);
-            t.SetPositionAndRotation(bays[bay].position, transform.rotation * Quaternion.Euler(0, bays[bay].localEulerAngles.y, 0));
+            t.SetPositionAndRotation(bays[bay].position, transform.rotation * Quaternion.Euler(0, bayAzimuths[bay] - capsule.Front, 0));
         }
 
         /// <summary>
-        /// The bay: fill levels and signs follow the freight; what arrives streams in from the hopper, to its container
+        /// The ring: fill levels and signs follow the freight; what arrives streams in from the hopper, to its container
         /// or, when it is sold on the spot, to the buyer hatch.
         /// </summary>
         private void UpdateYard()
         {
             if (Freight.CompletedContracts != shownStage) ShowStage();
-            var contract = Freight.Contracts.Current;
             float now = Time.time;
             for (int i = 0; i < capsules.Length; i++)
             {
                 var capsule = capsules[i];
-                if (capsule.Material == MaterialId.None) continue;
                 var material = capsule.Material;
                 var state = Freight.State(material);
+                if (!capsule.InStage)
+                {
+                    if (state == CapsuleState.None) capsule.ShowSealed(Freight.Program.Material(material).Name, Freight.Unlocks.IsUnlocked(material));
+                    continue;
+                }
                 // In the barrel (or flying): nothing left to show; the arm brings the capsule there itself.
                 bool shown = state != CapsuleState.Chambered || (Freight.Flying == material && Freight.Returning && Loader.Falling >= 0);
                 if (capsule.gameObject.activeSelf != shown) capsule.gameObject.SetActive(shown);
@@ -959,77 +1019,133 @@ namespace PlanetHarvest.Logistics
         }
 
         /// <summary>
-        /// Carriage, arm and the container it handles. The arm's poses are solved for the real places (bay, muzzle of the
-        /// barrel as built), the timetable comes from <see cref="LoaderMotion"/>.
+        /// Guests get the loader's progress ten times a second: between two updates it runs on with the clock and is drawn
+        /// back to the host's, so the carriage glides round the barrel instead of jumping. Shown only, no rule reads it.
+        /// </summary>
+        private void RunOnLoader(float deltaTime)
+        {
+            if (!Replica) return;
+            float progress = Freight.LegProgress;
+            if (Freight.Flying == MaterialId.None || shownFlying != Freight.Flying || shownReturning != Freight.Returning)
+            {
+                shownFlying = Freight.Flying;
+                shownReturning = Freight.Returning;
+                shownLeg = progress;
+                return;
+            }
+            shownLeg += deltaTime / (Freight.Returning ? EarthFreight.ReturnSeconds : EarthFreight.LiftSeconds);
+            float gap = progress - shownLeg;
+            shownLeg = Mathf.Abs(gap) > LegJump ? progress : Mathf.Clamp01(shownLeg + gap * Mathf.Min(1, deltaTime * 4));
+        }
+
+        /// <summary>A shown progress further off than this share of the way is set right at once (joining, loading, a long stall).</summary>
+        private const float LegJump = .06f;
+        /// <summary>Way round the barrel (degrees) in which the arm lifts from its folded pose over the ring, before it meets the next container.</summary>
+        private const float LiftAngle = 10;
+        /// <summary>Height the open claw keeps above <see cref="ringTop"/> on its way to a container (m).</summary>
+        private const float ClawRoom = .45f;
+
+        /// <summary>
+        /// Carriage, arm and the container it handles. The timetable comes from <see cref="LoaderMotion"/>, the poses are
+        /// solved for the real places (pedestal, muzzle of the barrel as built) in the frame of the carriage as modelled: it
+        /// turns round the barrel with its azimuth and takes arm and container along.
         /// </summary>
         private void UpdateLoader(in LoaderStep step)
         {
             float travel = Rig != null ? Rig.Travel : 0, ride = step.Ride * travel;
-            Rig?.SetCarriage(ride);
+            if (Rig != null)
+            {
+                Rig.SetCarriage(ride, step.Azimuth);
+                Rig.CarriageSolid = step.Stage != LoaderStage.Circle && step.Stage != LoaderStage.CircleBack;
+            }
             var material = Freight.Flying;
-            int bay = -1;
-            StageCapsule capsule = null;
-            if (material != MaterialId.None)
-                for (int i = 0; i < capsules.Length; i++)
-                    if (capsules[i].Material == material) { bay = i; capsule = capsules[i]; }
+            int bay = Freight.Program.IndexOf(material);
+            var capsule = bay >= 0 ? capsules[bay] : null;
             var arm = Rig?.Arm;
+            float turn = step.Azimuth - LoaderMotion.HomeAzimuth, bayTurn = bay >= 0 ? LoaderMotion.Way(bayAzimuths[bay]) : 0;
             Vector3 muzzle = Rig != null ? Rig.Muzzle : Vector3.up * 40;
+            Vector3 foot = bay >= 0 ? transform.InverseTransformPoint(bays[bay].position) : Vector3.zero;
             float neck = capsule ? capsule.NeckHeight : StageCapsule.TemplateHeight;
-            Vector3 over = muzzle + Vector3.up * (MuzzleClearance + neck);
+            // Way of the container about its own axis since it was taken: it turns with the carriage and the arm.
+            float swung = turn - bayTurn;
             if (arm != null)
             {
-                Vector3 local = bay >= 0 ? transform.InverseTransformPoint(bays[bay].position) : arm.Axis;
-                Vector3 grab = local + Vector3.up * neck;
-                // Carried: held out over the bay, high enough that the container clears the deck.
-                Vector3 flat = new Vector3(local.x - arm.Axis.x, 0, local.z - arm.Axis.z);
-                Vector3 carry = new Vector3(arm.Axis.x, 0, arm.Axis.z) + flat.normalized * Mathf.Min(flat.magnitude, arm.Reach * .55f) +
-                                Vector3.up * (local.y + neck + 1.6f);
-                Vector3 high = new Vector3(carry.x, over.y - travel, carry.z);
-                var rest = arm.Rest;
-                LoaderArm.Pose pose;
-                float grip = 1;
-                switch (step.Stage)
+                var pose = arm.Rest;
+                // The closed claw stays as wide as the neck of this container; folded away it closes completely.
+                float grip = 1, held = capsule ? LoaderArm.HoldAngle(capsule.NeckRadius) : 0;
+                if (bay >= 0)
                 {
-                    case LoaderStage.Reach:
-                        pose = Blend(rest, arm.Solve(grab, 0), step.Blend);
-                        grip = 1 - step.Blend;
-                        break;
-                    case LoaderStage.Grip:
-                        pose = arm.Solve(grab, 0);
-                        grip = step.Blend;
-                        break;
-                    case LoaderStage.Raise: pose = Blend(arm.Solve(grab, 0), arm.Solve(carry, 0), step.Blend); break;
-                    case LoaderStage.Ride: pose = arm.Solve(carry, 0); break;
-                    case LoaderStage.Hoist: pose = Blend(arm.Solve(carry, 0), arm.Solve(high, 0), step.Blend); break;
-                    case LoaderStage.Swing: pose = Blend(arm.Solve(high, 0), arm.Solve(over, travel), step.Blend); break;
-                    case LoaderStage.Release:
-                        pose = Towards(arm.Solve(high, 0), arm.Solve(over, travel));
-                        grip = 1 - step.Blend;
-                        break;
-                    case LoaderStage.Withdraw:
-                        pose = Blend(Towards(arm.Solve(high, 0), arm.Solve(over, travel)), arm.Solve(carry, 0), step.Blend);
-                        grip = 0;
-                        break;
-                    case LoaderStage.Descend:
-                        pose = arm.Solve(carry, 0);
-                        grip = step.Blend;
-                        break;
-                    case LoaderStage.Park: pose = Blend(arm.Solve(carry, 0), rest, step.Blend); break;
-                    default: pose = rest; break;
+                    // Height of the claw tip: at the neck, over the ring empty and with the container, over the muzzle.
+                    arm.Aim(LoaderArm.Unturn(foot, bayTurn), out float slew, out float away);
+                    arm.Aim(Vector3.zero, out float slewOver, out float awayOver);
+                    float highest = arm.Highest(away), grab = foot.y + neck;
+                    float hover = Mathf.Max(Mathf.Min(ringTop + ClawRoom, highest), grab + ClawRoom);
+                    float carry = Mathf.Max(Mathf.Min(ringTop + neck, highest), grab + ClawRoom);
+                    float over = muzzle.y + MuzzleClearance + neck - travel;
+                    // The muzzle lies behind the arm: half a turn, always the same way round.
+                    float half = Mathf.DeltaAngle(slew, slewOver);
+                    if (half < -179) half += 360;
+                    float t = step.Blend;
+                    switch (step.Stage)
+                    {
+                        case LoaderStage.Circle:
+                            float lifted = Mathf.Max(t, Mathf.SmoothStep(0, 1, Mathf.Abs(turn) / LiftAngle));
+                            pose = Blend(arm.Rest, arm.Solve(slew, away, hover), lifted);
+                            held *= lifted;
+                            break;
+                        case LoaderStage.Reach:
+                            pose = arm.Solve(slew, away, Mathf.Lerp(hover, grab, t));
+                            // Open before the claws pass the collar of the neck.
+                            grip = 1 - Mathf.Clamp01(t * 2);
+                            break;
+                        case LoaderStage.Grip:
+                            pose = arm.Solve(slew, away, grab);
+                            grip = t;
+                            break;
+                        case LoaderStage.Raise: pose = arm.Solve(slew, away, Mathf.Lerp(grab, carry, t)); break;
+                        case LoaderStage.CircleBack:
+                        case LoaderStage.Ride: pose = arm.Solve(slew, away, carry); break;
+                        case LoaderStage.Hoist: pose = arm.Solve(slew, away, Mathf.Lerp(carry, over, t)); break;
+                        case LoaderStage.Swing: pose = arm.Solve(slew + half * t, Mathf.Lerp(away, awayOver, t), over); break;
+                        case LoaderStage.Release:
+                            pose = arm.Solve(slew + half, awayOver, over);
+                            grip = 1 - t;
+                            break;
+                        case LoaderStage.Withdraw:
+                            pose = arm.Solve(slew + half * (1 - t), Mathf.Lerp(awayOver, away, t), Mathf.Lerp(over, carry, t));
+                            grip = 0;
+                            break;
+                        case LoaderStage.Descend:
+                            pose = arm.Solve(slew, away, carry);
+                            grip = t;
+                            break;
+                        case LoaderStage.Park:
+                            pose = Blend(arm.Solve(slew, away, carry), arm.Rest, t);
+                            held *= 1 - t;
+                            break;
+                    }
+                    swung += pose.Slew - slew;
                 }
-                arm.Apply(pose, ride, grip, capsule ? LoaderArm.HoldAngle(capsule.NeckRadius) : 0);
+                arm.Apply(pose, ride, grip, held, turn);
             }
-            if (!capsule || !capsule.gameObject.activeSelf) return;
+            if (!capsule || !capsule.InStage || !capsule.gameObject.activeSelf) return;
             var body = capsule.transform;
             if (step.Holding)
             {
-                // Hangs upright under the claw (or, without an arm model, rides beside the carriage).
-                Vector3 tip = arm != null ? arm.TipWorld
-                    : transform.TransformPoint(Vector3.Lerp(transform.InverseTransformPoint(bays[bay].position) + Vector3.up * neck, over,
-                        step.Stage == LoaderStage.Raise ? 0 : step.Stage == LoaderStage.Swing ? step.Blend : step.Ride));
-                body.SetPositionAndRotation(tip - transform.up * neck, body.rotation);
+                // Hangs upright under the claw (or, without an arm model, floats round the barrel and up beside it).
+                Vector3 tip;
+                if (arm != null) tip = arm.TipWorld;
+                else
+                {
+                    Vector3 hang = LoaderArm.Unturn(foot, bayTurn - turn), mouth = muzzle + Vector3.up * MuzzleClearance;
+                    hang.y = Mathf.Lerp(foot.y, mouth.y, step.Ride);
+                    if (step.Stage == LoaderStage.Swing) hang = Vector3.Lerp(hang, mouth, step.Blend);
+                    tip = transform.TransformPoint(hang + Vector3.up * neck);
+                }
+                body.SetPositionAndRotation(tip - transform.up * neck,
+                    transform.rotation * Quaternion.Euler(0, bayAzimuths[bay] - capsule.Front + swung, 0));
             }
-            else if (step.Falling >= 0)
+            else if (step.Falling >= 0 && Freight.State(material) >= CapsuleState.Lifting)
             {
                 // Let go over the mouth: it drops into the barrel, out of sight.
                 float fallen = .5f * 14 * step.Falling * step.Falling;

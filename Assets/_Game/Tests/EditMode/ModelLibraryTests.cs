@@ -50,13 +50,14 @@ namespace PlanetHarvest.Tests
                 return null;
             }
             // The elevator's interface (scale 1): 35 m platform with 13.6 m plot ring, narrow keep-out r 3 m; the carriage of
-            // the loader rides 77 m up the rail.
+            // the loader runs round the breech on the ring rail and rides 71.1 m up the upright rail.
             Assert.AreEqual(1f, Logistics.SpaceElevatorModel.Scale);
             var platform = Part("SE_Platform").GetComponent<ModelPart>();
             Assert.AreEqual(17.5f, platform.PlatformRadius, .01f);
             Assert.AreEqual(35f, platform.Bounds.size.x, .2f);
             Assert.AreEqual(13.6f, platform.RingRadius, .01f);
-            Assert.AreEqual(77f, Part("SE_Cabin").GetComponent<ModelPart>().TravelMax, .01f);
+            Assert.AreEqual(71.1f, Part("SE_Cabin").GetComponent<ModelPart>().TravelMax, .01f);
+            Assert.NotNull(Part("SE_Ring_Rail"));
             var keepout = Part("COL_CoreAnchor_Keepout");
             Assert.IsTrue(keepout.GetComponent<ModelPart>().Keepout);
             Assert.IsNull(keepout.GetComponent<Collider>(), "Keep-out is a volume, not a collider");
@@ -67,7 +68,7 @@ namespace PlanetHarvest.Tests
                 Assert.IsNull(t.GetComponent<Renderer>(), $"{t.name} is never rendered");
                 if (t != keepout) Assert.NotNull(t.GetComponent<Collider>(), $"{t.name} has a collider");
             }
-            // 17 container plots + intake plot, one port per container plot, 12 telescopic legs, two ramps.
+            // 12 container plots + intake plot, one port per container plot, 12 telescopic legs, two ramps.
             int plots = 0, ports = 0, legs = 0;
             foreach (var part in prefab.GetComponentsInChildren<ModelPart>(true))
             {
@@ -76,8 +77,10 @@ namespace PlanetHarvest.Tests
                     && !part.name.Contains("_Sign")) ports++;
                 if (part.name.StartsWith("SE_Leg_") && part.name.Length == "SE_Leg_01".Length) legs++;
             }
-            Assert.AreEqual(17, plots);
-            Assert.AreEqual(17, ports);
+            int kinds = Enum.GetValues(typeof(ContainerKind)).Length;
+            Assert.AreEqual(12, kinds);
+            Assert.AreEqual(kinds, plots);
+            Assert.AreEqual(kinds, ports);
             Assert.AreEqual(12, legs);
             Assert.AreEqual(0, Part("SE_Slot_Intake").GetComponent<ModelPart>().Slot);
             Assert.NotNull(Part("SE_BridgeB_Ramp"));
@@ -90,8 +93,6 @@ namespace PlanetHarvest.Tests
             for (int claw = 1; claw <= 3; claw++) Assert.AreEqual(Part("SE_Arm_Wrist"), Part($"SE_Arm_Claw_{claw:00}").parent);
             Assert.AreEqual(Part("SE_Tower_Crown"), Part("SE_Rail_Crown").parent);
             Assert.AreEqual(Part("SE_Tower_Segment_01"), Part("SE_Rail_01").parent);
-            Assert.AreEqual(Part("SE_Capsule"), Part("SE_Capsule_Fill").parent);
-            Assert.AreEqual(Part("SE_Capsule"), Part("SE_Capsule_Glass").parent);
             Assert.AreEqual(Part("SE_FireConsole"), Part("SE_FireLever").parent);
             Assert.AreEqual(Part("SE_FireConsole"), Part("COL_FireConsole").parent);
             Assert.AreEqual(Part("SE_Cabin"), Part("COL_Cabin_Floor").parent);
@@ -109,19 +110,19 @@ namespace PlanetHarvest.Tests
                 "on the rim like the material ports");
             Assert.AreEqual(Part("SE_Leg_01"), Part("SE_Leg_01_Inner").parent);
             Assert.AreEqual(Part("SE_Cabin"), Part("SE_Cabin_LOD1").parent);
-            // The cannon's own parts: four bays in reach of the arm, the capsule template with its fill on the inner
-            // floor, eight barrel segments with their rail, four chamber lamps and recoil rods, console and buyer hatch.
+            // The cannon's own parts: a pedestal per material in reach of the arm, a container template per kind with its fill
+            // on the inner floor, eight barrel segments with their rail, four chamber lamps and recoil rods, console and hatch.
             int bays = 0, segments = 0, rails = 0, lamps = 0, rods = 0;
             foreach (var t in prefab.GetComponentsInChildren<Transform>(true))
             {
                 if (t.name.Contains("_LOD")) continue;
-                if (t.name.StartsWith("SE_Bay_")) bays++;
+                if (t.name.StartsWith("SE_Bay_") && t.name.Length == "SE_Bay_01".Length) bays++;
                 if (t.name.StartsWith("SE_Tower_Segment_")) segments++;
                 if (t.name.StartsWith("SE_Rail_") && char.IsDigit(t.name[t.name.Length - 1])) rails++;
                 if (t.name.StartsWith("SE_Chamber_Light_")) lamps++;
                 if (t.name.StartsWith("SE_Recoil_")) rods++;
             }
-            Assert.AreEqual(Progression.ContractSpec.MaxRequirements, bays, "one bay per requirement of a stage");
+            Assert.AreEqual(kinds, bays, "one pedestal per material");
             Assert.AreEqual(8, segments);
             Assert.AreEqual(segments, rails, "a rail piece per barrel segment");
             Assert.AreEqual(Progression.ContractSpec.MaxRequirements, lamps);
@@ -132,16 +133,41 @@ namespace PlanetHarvest.Tests
             var fore = Part("SE_Arm_Fore").GetComponent<ModelPart>();
             float reach = upper.Length + fore.Length;
             Vector3 shoulder = prefab.transform.InverseTransformPoint(Part("SE_Arm_Upper").position);
+            float Azimuth(Vector3 p) => Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg;
+            float shoulderOut = new Vector2(shoulder.x, shoulder.z).magnitude;
+            Assert.AreEqual(0, Mathf.DeltaAngle(Logistics.LoaderMotion.HomeAzimuth, Azimuth(shoulder)), .5f, "the arm is modelled at the upright rail");
             for (int bay = 1; bay <= bays; bay++)
             {
                 Vector3 foot = prefab.transform.InverseTransformPoint(Part($"SE_Bay_{bay:00}").position);
-                float away = new Vector2(foot.x - shoulder.x, foot.z - shoulder.z).magnitude;
-                Assert.Less(away, reach * .75f, $"bay {bay} lies well inside the reach of the arm");
+                Vector3 slot = prefab.transform.InverseTransformPoint(Part($"SE_Slot_{bay:00}").position);
+                float out2d = new Vector2(foot.x, foot.z).magnitude;
+                Assert.AreEqual(platform.RingRadius, out2d, .1f, $"pedestal {bay} stands in the ring");
+                Assert.Less(new Vector2(foot.x - slot.x, foot.z - slot.z).magnitude, .1f, $"pedestal {bay} stands on plot {bay}");
+                // The carriage runs round to the pedestal: the arm only has to bridge the way outwards.
+                Assert.Less(out2d - shoulderOut, reach * .75f, $"pedestal {bay} lies well inside the reach of the arm");
+                for (int other = 1; other < bay; other++)
+                {
+                    Vector3 beside = prefab.transform.InverseTransformPoint(Part($"SE_Bay_{other:00}").position);
+                    Assert.Greater(Vector3.Distance(foot, beside), Logistics.StageCapsule.TemplateDiameter * Logistics.StageCapsule.LargestScale + .5f,
+                        $"the largest containers fit side by side on {other} and {bay}");
+                }
             }
-            var capsule = Part("SE_Capsule").GetComponent<ModelPart>();
-            Assert.AreEqual(Logistics.StageCapsule.TemplateHeight, capsule.Bounds.max.y, .02f);
-            Assert.AreEqual(0, capsule.Bounds.min.y, .02f, "pivot at the foot");
-            Assert.AreEqual(0, Part("SE_Capsule_Fill").GetComponent<ModelPart>().Bounds.min.y, .02f, "the fill grows from its pivot");
+            foreach (ContainerKind kind in Enum.GetValues(typeof(ContainerKind)))
+            {
+                string name = Logistics.SpaceElevatorRig.CapsulePrefix + "_" + kind;
+                var capsule = Part(name).GetComponent<ModelPart>();
+                Assert.AreEqual(Logistics.StageCapsule.TemplateHeight, capsule.Bounds.max.y, .02f, name);
+                Assert.AreEqual(0, capsule.Bounds.min.y, .02f, $"{name}: pivot at the foot");
+                Assert.LessOrEqual(Mathf.Max(capsule.Bounds.extents.x, capsule.Bounds.extents.z), Logistics.StageCapsule.TemplateDiameter * .5f + .05f, $"{name}: width");
+                var fill = Part(name + Logistics.StageCapsule.FillSuffix);
+                Assert.AreEqual(Part(name), fill.parent, name);
+                Assert.AreEqual(0, fill.GetComponent<ModelPart>().Bounds.min.y, .02f, $"{name}: the fill grows from its pivot");
+                var lamp = Part(name + Logistics.StageCapsule.LampSuffix);
+                Assert.AreEqual(Part(name), lamp.parent, name);
+                Assert.IsTrue(Array.Exists(lamp.GetComponent<Renderer>().sharedMaterials, ModelLibrary.IsGlow), $"{name}: the lamp glows");
+                Assert.NotNull(Part(name + "_LOD1"), name);
+                Assert.NotNull(Part(name + "_LOD2"), name);
+            }
             // The muzzle of the full barrel stays more than 20 m below the station orbit (planet radius + 150 m).
             float top = Part("SE_Tower_Crown").localPosition.y + Part("SE_Tower_Crown").GetComponent<ModelPart>().Bounds.max.y;
             Assert.AreEqual(84f, top, .1f);

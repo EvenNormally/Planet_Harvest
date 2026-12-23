@@ -23,6 +23,11 @@ float4 _PH_DotsShade;        // x = onset, y = strength in cast shadows, z = str
 float4 _PH_DotsAxis;         // xy = cosine and sine of the raster angle, z = share of the contact shadows
 half4 _PH_DotColor;          // linear multiplier inside a dot
 
+// Light of the orbital cannon's shot (Logistics/CannonBlast): the only point light of the stylised surfaces. All zero
+// while nothing is fired.
+float4 _PH_Blast;            // xyz = place (world), w = reach in metres (0 = off)
+float4 _PH_BlastColor;       // rgb = linear colour times brightness
+
 // Shadow side keeps colour: a cool violet-blue tint instead of grey (art bible: "Schatten nie grau").
 half3 PlanetShadowTint()
 {
@@ -251,6 +256,15 @@ half3 PlanetToonLightAnchored(PlanetMaterial m, float3 positionWS, half3 normalW
         half darkness = 1 - (1 - saturate(inCast)) * (1 - saturate(inForm)) * (1 - inContact);
         half dots = PlanetDots(anchor, positionWS, darkness) * m.raster;
         color = lerp(color, color * _PH_DotColor.rgb, dots);
+    }
+    UNITY_BRANCH
+    if (_PH_Blast.w > 0.5)
+    {
+        float3 toBlast = _PH_Blast.xyz - positionWS;
+        float blastDistance = max(length(toBlast), 0.01);
+        half blastFade = saturate(1 - blastDistance / _PH_Blast.w);
+        half facing = saturate(dot(normalWS, (half3)(toBlast / blastDistance)) * 0.75h + 0.25h);
+        color += albedo * (half3)_PH_BlastColor.rgb * (blastFade * blastFade * facing * occlusion);
     }
     return color;
 }

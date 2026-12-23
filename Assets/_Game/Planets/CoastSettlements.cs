@@ -1,75 +1,139 @@
+using System;
 using System.Collections.Generic;
 using PlanetHarvest.Art;
+using PlanetHarvest.Planets.Placement;
 using PlanetHarvest.Voxel;
 using UnityEngine;
 
 namespace PlanetHarvest.Planets
 {
     /// <summary>
-    /// The three cities of the vanished coast civilisation on a baked world (ENTSCHEIDUNGEN.md #98): every structure of
-    /// the bake is placed at its pose (local up = planet radial), keeps its authored collision proxies and belongs to a
-    /// city group that is switched off far from every player and the camera. The observatory gets a relief generated
-    /// from the shipped height map (the old coast round the spore lake, aligned with the slit), the workshop a lamp.
+    /// The ruins of the vanished coast civilisation on a baked world (ENTSCHEIDUNGEN.md #98): three cities and the lone
+    /// ruins of the wilds. Every structure of the bake stands at its pose (local up = planet radial) on the layer
+    /// <see cref="PhysicsLayers.Structure"/> and keeps its authored collision proxies. A city, or a lone ruin, is built a few
+    /// pieces per frame when somebody comes near and switched off again far from every player and the camera. The
+    /// observatory gets a relief generated from the shipped height map (the old coast round the spore lake, aligned with
+    /// the slit), the workshop a lamp. The id of a site is the index of its structure in <see cref="BakedWorld.Structures"/>.
     /// </summary>
     public sealed class CoastSettlements : MonoBehaviour
     {
         /// <summary>Metres from a focus point within which a city is active (colliders, renderers).</summary>
         public const float ActiveDistance = 330, Hysteresis = 30;
+        /// <summary>Structures instantiated per frame while a city is being built up.</summary>
+        public const int SpawnsPerFrame = 2;
+        /// <summary>Metres kept free of plants and props round every footprint.</summary>
+        public const float ReservedMargin = 1.5f;
         /// <summary>Real ground radius (m) shown by the relief and its disc radius in the observatory.</summary>
         public const float ReliefWorldRadius = 140, ReliefRadius = 1.5f, ReliefLift = .02f;
         /// <summary>The old coast: water line of the relief above today's spore lake.</summary>
         public const float OldShoreRise = 1.4f;
 
+        /// <summary>Ground plan of one structure in planet-local metres (pure, usable from worker threads).</summary>
+        public readonly struct Footprint
+        {
+            /// <summary>Index in <see cref="BakedWorld.Structures"/>.</summary>
+            public readonly int Structure;
+            public readonly Vector3 Centre;
+            public readonly StructureSpec Spec;
+            private readonly Quaternion rotation;
+            private readonly float reach;
+
+            internal Footprint(int structure, in BakedWorld.Structure placed, in StructureSpec spec)
+            {
+                Structure = structure;
+                Centre = placed.Position;
+                Spec = spec;
+                rotation = placed.Rotation;
+                reach = Mathf.Sqrt(spec.HalfX * spec.HalfX + spec.HalfZ * spec.HalfZ) + spec.Height;
+            }
+
+            /// <summary>True if the point lies on the footprint or closer than <paramref name="margin"/> to it (height ignored).</summary>
+            public bool Contains(Vector3 local, float margin)
+            {
+                float far = reach + margin;
+                return (local - Centre).sqrMagnitude < far * far && StructureSiting.Distance(Spec, Centre, rotation, local) < margin;
+            }
+        }
+
+        private sealed class Group
+        {
+            public Transform Root;
+            public Vector3 Centre;
+            public float Radius;
+            public readonly List<int> Structures = new List<int>();
+            /// <summary>Number of <see cref="Structures"/> that are instantiated (in order).</summary>
+            public int Built;
+        }
+
         private readonly Dictionary<string, Transform> groups = new Dictionary<string, Transform>();
-        private readonly List<(Transform group, Vector3 centre, float radius)> groupList = new List<(Transform, Vector3, float)>();
-        private readonly List<(Vector3 centre, float radius)> reserved = new List<(Vector3, float)>();
+        private readonly List<Group> groupList = new List<Group>();
         private readonly List<Vector3> focus = new List<Vector3>();
+        private Transform[] instances = Array.Empty<Transform>();
+        private Footprint[] footprints = Array.Empty<Footprint>();
         private VoxelPlanet planet;
+        private BakedWorld world;
+        private CoastModelSet models;
+        private Material finish;
         private Mesh reliefMesh;
+        /// <summary>Structures standing in the scene now, and structures without a model.</summary>
         public int Placed { get; private set; }
         public int Missing { get; private set; }
         public Transform Relief { get; private set; }
         public Transform Workshop { get; private set; }
+        /// <summary>Roots of the cities by name (the lone ruins have a root each and are not listed).</summary>
         public IReadOnlyDictionary<string, Transform> Groups => groups;
+
+        /// <summary>
+        /// Raised once per structure, right after it was instantiated (index in <see cref="BakedWorld.Structures"/>). Later the
+        /// instance is only switched on and off with its city. Subscribers that come late ask <see cref="InstanceOf"/>.
+        /// </summary>
+        public event Action<int, GameObject> StructureSpawned;
+
+        /// <summary>The instance of a structure, or null while nobody has come near it yet (or without a model).</summary>
+        public Transform InstanceOf(int structureIndex) =>
+            structureIndex >= 0 && structureIndex < instances.Length && instances[structureIndex] ? instances[structureIndex] : null;
 
         public void Build(VoxelPlanet moon, CoastModelSet models, Material finish)
         {
             planet = moon;
-            var world = moon.Earth.Baked;
+            this.models = models;
+            this.finish = finish;
+            world = moon.Earth.Baked;
             transform.SetPositionAndRotation(moon.transform.position, moon.transform.rotation);
-            var sums = new Dictionary<string, (Vector3 sum, int count)>();
-            foreach (var s in world.Structures)
+            instances = new Transform[world.Structures.Count];
+            footprints = Footprints(world);
+            var byName = new Dictionary<string, Group>();
+            for (int i = 0; i < world.Structures.Count; i++)
             {
-                var prefab = models.Find(s.Model);
-                if (!prefab) { Missing++; continue; }
-                if (!groups.TryGetValue(s.Group, out var group))
+                var s = world.Structures[i];
+                if (!models.Find(s.Model)) Missing++;
+                bool alone = s.Group == CoastWorldGenerator.Wilds;
+                if (alone || !byName.TryGetValue(s.Group, out var group))
                 {
-                    group = new GameObject(s.Group).transform;
-                    group.SetParent(transform, false);
-                    groups.Add(s.Group, group);
+                    group = new Group { Root = new GameObject(alone ? s.Group + " " + i : s.Group).transform };
+                    group.Root.SetParent(transform, false);
+                    group.Root.gameObject.SetActive(false);
+                    groupList.Add(group);
+                    if (!alone)
+                    {
+                        byName.Add(s.Group, group);
+                        groups.Add(s.Group, group.Root);
+                    }
                 }
-                var instance = ModelLibrary.Spawn(prefab, group, finish, true);
-                instance.localPosition = s.Position;
-                instance.localRotation = s.Rotation;
-                instance.localScale = Vector3.one * s.Scale;
-                Placed++;
-                sums[s.Group] = sums.TryGetValue(s.Group, out var acc) ? (acc.sum + s.Position, acc.count + 1) : (s.Position, 1);
-                reserved.Add((s.Position, Mathf.Max(4, prefab.GetComponentInChildren<Renderer>() ? 6 : 4)));
+                group.Structures.Add(i);
+                group.Centre += s.Position;
             }
-            foreach (var pair in groups)
+            foreach (var group in groupList)
             {
-                var (sum, count) = sums[pair.Key];
-                Vector3 centre = sum / count;
-                float radius = 0;
-                foreach (var s in world.Structures) if (s.Group == pair.Key) radius = Mathf.Max(radius, (s.Position - centre).magnitude);
-                groupList.Add((pair.Value, centre, radius));
+                group.Centre /= group.Structures.Count;
+                foreach (int i in group.Structures) group.Radius = Mathf.Max(group.Radius, (world.Structures[i].Position - group.Centre).magnitude);
             }
-            if (world.TryGetSite("observatory.relief", out var relief) && groups.TryGetValue("Hochstadt", out var high)) BuildRelief(moon.Earth, relief, high, finish);
-            if (world.TryGetSite("workshop.boat", out var boat) && groups.TryGetValue("Schleusenstadt", out var locks))
+            if (world.TryGetSite("observatory.relief", out var relief) && groups.TryGetValue(CoastWorldGenerator.HighTown, out var high)) BuildRelief(moon.Earth, relief, high, finish);
+            if (world.TryGetSite("workshop.boat", out var boat) && groups.TryGetValue(CoastWorldGenerator.LockCity, out var locks))
             {
                 Workshop = new GameObject("Werkstattlicht").transform;
                 Workshop.SetParent(locks, false);
-                Workshop.localPosition = boat.Position + boat.Rotation * new Vector3(0, 1.6f, 0);
+                Workshop.localPosition = boat.Position + boat.Rotation * new Vector3(0, .8f, 0);
                 var lamp = Workshop.gameObject.AddComponent<Light>();
                 lamp.type = LightType.Point;
                 lamp.range = 7;
@@ -79,13 +143,42 @@ namespace PlanetHarvest.Planets
             }
         }
 
-        /// <summary>Planet-local point near a structure (no trees or scattered props there).</summary>
-        public bool IsReserved(Vector3 local)
+        private void Spawn(int index, Transform parent)
         {
-            foreach (var (centre, radius) in reserved)
-                if ((centre - local).sqrMagnitude < radius * radius) return true;
+            var s = world.Structures[index];
+            var prefab = models.Find(s.Model);
+            if (!prefab) return;
+            var instance = ModelLibrary.Spawn(prefab, parent, finish, true);
+            instance.localPosition = s.Position;
+            instance.localRotation = s.Rotation;
+            instance.localScale = Vector3.one * s.Scale;
+            foreach (var part in instance.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = PhysicsLayers.Structure;
+            instances[index] = instance;
+            Placed++;
+            StructureSpawned?.Invoke(index, instance.gameObject);
+        }
+
+        /// <summary>
+        /// Ground plans of all structures of a world, in the order of <see cref="BakedWorld.Structures"/> (structures without
+        /// measures are left out). Needs no scene, so plants and props can be kept away before the cities are built.
+        /// </summary>
+        public static Footprint[] Footprints(BakedWorld world)
+        {
+            var list = new List<Footprint>();
+            for (int i = 0; world != null && i < world.Structures.Count; i++)
+                if (StructureSpecs.TryGet(world.Structures[i].Model, out var spec)) list.Add(new Footprint(i, world.Structures[i], spec));
+            return list.ToArray();
+        }
+
+        /// <summary>Planet-local point on or next to a structure (no trees or scattered props there).</summary>
+        public static bool IsReserved(Footprint[] footprints, Vector3 local, float margin = ReservedMargin)
+        {
+            for (int i = 0; i < footprints.Length; i++) if (footprints[i].Contains(local, margin)) return true;
             return false;
         }
+
+        /// <summary>Planet-local point on or next to a structure of this world.</summary>
+        public bool IsReserved(Vector3 local) => IsReserved(footprints, local);
 
         /// <summary>
         /// Relief disc: the ground within <see cref="ReliefWorldRadius"/> of the observatory, scaled into the floor
@@ -163,25 +256,44 @@ namespace PlanetHarvest.Planets
 
         private void Update()
         {
-            if (Time.unscaledTime < nextCheck || !planet) return;
-            nextCheck = Time.unscaledTime + .5f;
-            Refresh();
+            if (!planet) return;
+            if (Time.unscaledTime >= nextCheck)
+            {
+                nextCheck = Time.unscaledTime + .5f;
+                Switch();
+            }
+            SpawnSome(SpawnsPerFrame);
         }
 
-        /// <summary>Switches the city groups by distance to the camera and the players now.</summary>
+        /// <summary>Switches the cities by distance to the camera and the players and builds the near ones completely now.</summary>
         public void Refresh()
+        {
+            Switch();
+            SpawnSome(int.MaxValue);
+        }
+
+        private void SpawnSome(int budget)
+        {
+            foreach (var group in groupList)
+            {
+                if (group.Built >= group.Structures.Count || !group.Root.gameObject.activeSelf) continue;
+                for (; group.Built < group.Structures.Count && budget > 0; budget--) Spawn(group.Structures[group.Built++], group.Root);
+                if (budget <= 0) return;
+            }
+        }
+
+        private void Switch()
         {
             focus.Clear();
             var view = Camera.main;
             if (view) focus.Add(transform.InverseTransformPoint(view.transform.position));
             foreach (var player in Player.RadialPlayer.Active) if (player) focus.Add(transform.InverseTransformPoint(player.transform.position));
-            foreach (var (group, centre, radius) in groupList)
+            foreach (var group in groupList)
             {
                 float best = float.MaxValue;
-                foreach (var f in focus) best = Mathf.Min(best, (f - centre).magnitude - radius);
-                bool active = group.gameObject.activeSelf ? best < ActiveDistance + Hysteresis : best < ActiveDistance;
-                if (focus.Count == 0) active = true;
-                if (group.gameObject.activeSelf != active) group.gameObject.SetActive(active);
+                foreach (var f in focus) best = Mathf.Min(best, (f - group.Centre).magnitude - group.Radius);
+                bool active = best < (group.Root.gameObject.activeSelf ? ActiveDistance + Hysteresis : ActiveDistance);
+                if (group.Root.gameObject.activeSelf != active) group.Root.gameObject.SetActive(active);
             }
         }
 

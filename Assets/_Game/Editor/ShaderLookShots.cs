@@ -100,9 +100,9 @@ namespace PlanetHarvest.Editor
             new View("space_elevator", "elevator", new Vector3(26, 1.9f, -30), new Vector3(0, 16, 0)),
             new View("schleuse", "locks.view", new Vector3(0, 1.9f, 0), new Vector3(0, -2, 20)),
             new View("schleuse_fels", "locks.view", new Vector3(0, 1.9f, 0), new Vector3(20, -2, 0)),
-            new View("hafen", "harbour.towers", new Vector3(14, -1.3f, 25), new Vector3(-6, -3, 18)),
-            new View("wasserlinie", "harbour.lowerQuay", new Vector3(0, 3.4f, -1), new Vector3(2, -2, 40)),
-            new View("unterwasser", "harbour.lowerQuay", new Vector3(0, 1.5f, 10), new Vector3(0, 1.5f, 40)),
+            new View("hafen", "harbour.towers", new Vector3(24, -2.5f, 35), new Vector3(-6, -4, 26)),
+            new View("wasserlinie", "harbour.lowerQuay", new Vector3(0, 1.4f, 1.5f), new Vector3(2, -2, 40)),
+            new View("unterwasser", "harbour.lowerQuay", new Vector3(0, -.8f, 10), new Vector3(0, -.8f, 40)),
             // Technik: the exhibit row of Exhibit() beside the elevator.
             new View("technik", "elevator", new Vector3(30, 1.9f, -48), new Vector3(52, 3, -20)),
             new View("technik_nah", "elevator", new Vector3(44, 1.9f, -36), new Vector3(52, 3, -24)),
@@ -274,6 +274,7 @@ namespace PlanetHarvest.Editor
             }
             var landscape = UnityEngine.Object.FindFirstObjectByType<EarthLandscape>();
             if (landscape && landscape.Grass) landscape.Grass.DrawFor(camera.transform.position);
+            if (landscape && landscape.Flora && landscape.Flora.Renderer) landscape.Flora.Renderer.DrawFor(camera.transform.position);
             var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = Mathf.Max(1, QualitySettings.antiAliasing) };
             var previous = camera.targetTexture;
             camera.targetTexture = target;

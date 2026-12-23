@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// The parts only the cannon model has (ENTSCHEIDUNGEN.md #373): loading bay, loader arm on its rail, muzzle and
+    /// The parts only the cannon model has (ENTSCHEIDUNGEN.md #373): container ring, loader arm on its rails, muzzle and
     /// firing console, on the real planet. The rules behind them are covered by EarthFreightTests and ElevatorPlayTests.
     /// </summary>
     public class CannonModelPlayTests
@@ -78,7 +78,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheBayHoldsTheCapsulesOfTheStageInReachOfTheArm()
+        public IEnumerator TheRingHoldsAContainerPerMaterialInReachOfTheArm()
         {
             yield return Load();
             var miner = Object.FindFirstObjectByType<EarthMining>();
@@ -86,10 +86,16 @@ namespace PlanetHarvest.Tests
             var rig = elevator.Rig;
             var root = elevator.transform;
             Assert.NotNull(rig.Arm, "The cannon model has the loading arm");
-            Assert.AreEqual(ContractSpec.MaxRequirements, rig.Bays.Count, "One bay per requirement a stage may have");
-            Assert.AreEqual(ContractSpec.MaxRequirements, elevator.BayCount);
-            Assert.NotNull(rig.Capsule, "Capsule template");
-            Assert.IsFalse(rig.Capsule.gameObject.activeInHierarchy, "The template itself is never shown");
+            var materials = elevator.Freight.Program.Materials;
+            Assert.AreEqual(materials.Count, rig.Bays.Count, "One pedestal per material");
+            Assert.AreEqual(materials.Count, elevator.BayCount);
+            Assert.AreEqual(materials.Count, rig.CapsuleKinds, "One container template per material");
+            foreach (var spec in materials)
+            {
+                var template = rig.CapsuleFor(spec.Container);
+                Assert.AreEqual(SpaceElevatorRig.CapsulePrefix + "_" + spec.Container, template.name);
+                Assert.IsFalse(template.gameObject.activeInHierarchy, "The template itself is never shown");
+            }
             Assert.IsTrue(rig.Buyer.HasValue, "Buyer hatch");
             Assert.Greater(rig.Buyer.Value.y, rig.DeckHeight, "The hatch is above the deck");
             Assert.NotNull(rig.FireConsole, "Firing console");
@@ -99,25 +105,37 @@ namespace PlanetHarvest.Tests
                 float out2d = new Vector2(bay.x, bay.z).magnitude;
                 Assert.Less(out2d, rig.PlatformRadius - 1.5f, $"Bay {i + 1} lies on the deck");
                 Assert.That(bay.y, Is.InRange(rig.DeckHeight - .05f, rig.DeckHeight + .6f), $"Bay {i + 1} stands on the deck");
+                // The carriage runs round the barrel: only the way outwards is left to the arm.
                 Vector3 arm = rig.Arm.Axis;
-                Assert.Less(new Vector2(bay.x - arm.x, bay.z - arm.z).magnitude, rig.Arm.Reach * .7f, $"Bay {i + 1} is in easy reach of the arm");
-                if (i == 0) continue;
-                Vector3 before = root.InverseTransformPoint(elevator.Bay(i - 1).position);
-                Assert.Greater(Vector3.Distance(bay, before), StageCapsule.TemplateDiameter * StageCapsule.LargestScale,
-                    "Two of the largest capsules fit side by side");
+                Assert.Less(out2d - new Vector2(arm.x, arm.z).magnitude, rig.Arm.Reach * .75f, $"Bay {i + 1} is in easy reach of the arm");
+                for (int other = 0; other < i; other++)
+                    Assert.Greater(Vector3.Distance(bay, root.InverseTransformPoint(elevator.Bay(other).position)),
+                        StageCapsule.TemplateDiameter * StageCapsule.LargestScale, "Two of the largest capsules fit side by side");
             }
-            // The landing contract: soil and stone stand in the first two bays, upright, with their own colliders only.
+            ElevatorPlayTests.AssertStageStandsInTheBays(elevator);
+            // Every container is upright, has one body for the player and its own detail levels.
+            foreach (var spec in materials)
+            {
+                var container = elevator.Container(spec.Id);
+                Assert.Greater(Vector3.Dot(container.transform.up, root.up), .999f, $"{spec.Id} upright");
+                int bodies = 0;
+                foreach (var body in container.GetComponentsInChildren<Collider>()) if (body.enabled) bodies++;
+                Assert.AreEqual(1, bodies, $"{spec.Id}: one hit box, no colliders copied from the model");
+                var levels = container.GetComponent<LODGroup>();
+                Assert.NotNull(levels, $"{spec.Id}: LODGroup of its own");
+                Assert.AreEqual(3, levels.lodCount, spec.Id.ToString());
+                foreach (var level in levels.GetLODs()) Assert.IsNotEmpty(level.renderers, spec.Id.ToString());
+                Assert.LessOrEqual(container.Radius, StageCapsule.TemplateDiameter * .5f * container.transform.localScale.x + 1e-3f);
+            }
+            // The landing contract: soil and stone are open, on the pedestals of their materials.
             var contract = elevator.Freight.Contracts.Current;
             for (int i = 0; i < contract.Requirements.Count; i++)
             {
                 var capsule = elevator.Capsule(contract.Requirements[i].Material);
                 Assert.NotNull(capsule, contract.Requirements[i].Material.ToString());
                 Assert.IsTrue(capsule.gameObject.activeInHierarchy);
-                Assert.Less(Vector3.Distance(capsule.transform.position, elevator.Bay(i).position), .05f, "The capsule stands in its bay");
-                Assert.Greater(Vector3.Dot(capsule.transform.up, root.up), .999f, "upright");
-                Assert.AreEqual(1, capsule.GetComponentsInChildren<Collider>().Length, "One hit box, no colliders copied from the model");
-                foreach (var part in capsule.GetComponentsInChildren<Transform>(true))
-                    Assert.IsFalse(part.name.EndsWith("_LOD1") || part.name.EndsWith("_LOD2"), $"{part.name}: no detail level of the model in the copy");
+                int bay = elevator.Freight.Program.IndexOf(contract.Requirements[i].Material);
+                Assert.Less(Vector3.Distance(capsule.transform.position, elevator.Bay(bay).position), .05f, "The capsule stands on its pedestal");
             }
             // Half a load of soil: the filling stands half high in the colour of the material.
             var freight = elevator.Freight;
@@ -125,7 +143,7 @@ namespace PlanetHarvest.Tests
             yield return null;
             yield return null;
             var soil = elevator.Capsule(MaterialId.Soil);
-            var fill = PlanetHarvest.Art.ModelLibrary.Find(soil.transform, SpaceElevatorRig.CapsuleFillName);
+            var fill = soil.Filling;
             Assert.NotNull(fill, "Filling of the capsule");
             Assert.IsTrue(fill.gameObject.activeInHierarchy, "A loaded capsule shows its filling");
             var shown = fill.GetComponentInChildren<Renderer>();
@@ -141,8 +159,10 @@ namespace PlanetHarvest.Tests
             // The model bakes no shade into the contents (they sit behind glass and would come out black).
             foreach (var colour in shown.GetComponent<MeshFilter>().sharedMesh.colors32)
                 Assert.Greater(colour.a, 240, "Filling without baked shade");
-            Shot(miner, "kapsel_halb", new Vector3(-16.5f, rig.DeckHeight + 2.6f, -5.5f), root.InverseTransformPoint(soil.transform.position) + Vector3.up * 1.6f);
-            Shot(miner, "bucht", new Vector3(-21, rig.DeckHeight + 5, -9), new Vector3(-10, rig.DeckHeight + 2.5f, 0));
+            Vector3 soilAt = root.InverseTransformPoint(soil.transform.position), rimward = new Vector3(soilAt.x, 0, soilAt.z).normalized;
+            Shot(miner, "kapsel_halb", soilAt + rimward * 5 + Vector3.up * 2.2f, soilAt + Vector3.up * 1.6f);
+            Shot(miner, "ring", new Vector3(-24, rig.DeckHeight + 17, 24), new Vector3(0, rig.DeckHeight + 2, 0));
+            Shot(miner, "ring_oben", new Vector3(0, rig.DeckHeight + 34, 14), new Vector3(0, rig.DeckHeight, 0));
             Shot(miner, "gesamt", new Vector3(-48, 30, -62), new Vector3(0, 30, 0));
             Shot(miner, "verschluss", new Vector3(4, rig.DeckHeight + 2.2f, 16.5f), new Vector3(-1, rig.DeckHeight + 4.5f, 0));
         }
@@ -171,7 +191,10 @@ namespace PlanetHarvest.Tests
 
             Vector3 muzzle = rig.Muzzle;
             Vector3 last = bay, lastHeld = bay;
-            bool wasHolding = false, held = false, fell = false;
+            bool wasHolding = false, held = false, fell = false, circled = false, there = false;
+            float bayAzimuth = elevator.BayAzimuth(MaterialId.Soil), lastAzimuth = Azimuth(root.InverseTransformPoint(rig.Cabin.position));
+            float homeAzimuth = lastAzimuth;
+            Assert.AreEqual(0, Mathf.DeltaAngle(LoaderMotion.HomeAzimuth, homeAzimuth), 1, "The carriage rests at the upright rail");
             float pickJump = -1, dropJump = -1, dropOffAxis = -1, dropFoot = -1, highestCarriage = 0;
             var stage = LoaderStage.Rest;
             float end = Time.time + EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds + 3;
@@ -181,13 +204,34 @@ namespace PlanetHarvest.Tests
                 var step = elevator.Loader;
                 Vector3 foot = root.InverseTransformPoint(capsule.transform.position);
                 Vector3 tip = root.InverseTransformPoint(rig.Arm.TipWorld);
-                highestCarriage = Mathf.Max(highestCarriage, rig.Cabin.localPosition.y - restCarriage);
+                float climbed = rig.Cabin.localPosition.y - restCarriage;
+                highestCarriage = Mathf.Max(highestCarriage, climbed);
+                float azimuth = Azimuth(root.InverseTransformPoint(rig.Cabin.position));
+                if (Mathf.Abs(Mathf.DeltaAngle(azimuth, homeAzimuth)) > .5f)
+                {
+                    circled = true;
+                    Assert.Less(climbed, .02f, $"The carriage leaves the deck only at the upright rail ({step.Stage})");
+                }
+                if (step.Stage == LoaderStage.Reach || step.Stage == LoaderStage.Grip)
+                {
+                    there = true;
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(azimuth, bayAzimuth)), 1, $"The carriage stands at the pedestal in {step.Stage}");
+                }
+                // Over the other containers, never through them.
+                if (step.Stage == LoaderStage.CircleBack && capsule.gameObject.activeSelf)
+                    foreach (var spec in freight.Program.Materials)
+                    {
+                        var other = elevator.Container(spec.Id);
+                        if (other == capsule || !other.gameObject.activeSelf) continue;
+                        Assert.Greater(foot.y, root.InverseTransformPoint(other.transform.position).y + other.NeckHeight, $"Carried over {spec.Id}");
+                    }
                 // The gripper never dips into the barrel wall: below the mouth it stays outside the shaft.
                 if (tip.y < muzzle.y - .2f)
                     Assert.Greater(Vector3.Distance(shaft.ClosestPoint(rig.Arm.TipWorld), rig.Arm.TipWorld), .05f, $"Gripper outside the barrel in {step.Stage}");
                 if (step.Stage != stage)
                 {
-                    if (step.Stage == LoaderStage.Raise) Shot(miner, "arm_greift", new Vector3(-20, rig.DeckHeight + 4, -8), bay + Vector3.up * 3);
+                    if (step.Stage == LoaderStage.Raise) Shot(miner, "arm_greift", bay * 1.6f + Vector3.up * 5, bay + Vector3.up * 3);
+                    if (step.Stage == LoaderStage.CircleBack) Shot(miner, "arm_umlauf", bay * 1.9f + Vector3.up * 9, bay + Vector3.up * 4);
                     if (step.Stage == LoaderStage.Hoist) Shot(miner, "arm_oben", new Vector3(-34, tip.y - 6, -30), new Vector3(-4, tip.y - 2, 0));
                     if (step.Stage == LoaderStage.Release) Shot(miner, "arm_muendung", new Vector3(-24, muzzle.y + 9, -20), muzzle + Vector3.up * 2);
                     stage = step.Stage;
@@ -217,6 +261,7 @@ namespace PlanetHarvest.Tests
             }
             Assert.AreEqual(MaterialId.None, freight.Flying, "The loader is free again");
             Assert.IsTrue(held && fell, "The arm carried the capsule and let it go");
+            Assert.IsTrue(circled && there, "The carriage ran round the barrel to the pedestal");
             Assert.That(pickJump, Is.InRange(0, .35f), "The claw closes where the capsule stands: it does not jump when lifted");
             Assert.Less(dropOffAxis, rig.MuzzleRadius - capsule.Radius, "Let go inside the bore");
             Assert.Greater(dropFoot, muzzle.y, "Let go above the mouth");
@@ -227,7 +272,11 @@ namespace PlanetHarvest.Tests
             yield return null;
             Assert.Less(Vector3.Distance(root.InverseTransformPoint(rig.Arm.TipWorld), restTip), .1f, "The arm is folded at the rail foot again");
             Assert.AreEqual(restCarriage, rig.Cabin.localPosition.y, .02f, "The carriage is back down");
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(Azimuth(root.InverseTransformPoint(rig.Cabin.position)), homeAzimuth)), .5f, "at the upright rail");
+            Assert.IsTrue(rig.CarriageSolid);
         }
+
+        private static float Azimuth(Vector3 local) => Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
 
         /// <summary>
         /// Measures what the cannon costs (Docs/Reports/QA-024): main thread time and managed allocation per frame with
@@ -267,10 +316,17 @@ namespace PlanetHarvest.Tests
             Assert.AreEqual(FireCheck.Ready, freight.CheckFire());
             miner.RequestFire();
             Assert.IsTrue(freight.ShotFlying);
+            CannonDriver.SkipIgnition(freight, 5);
+            yield return Measure("Charging", results);
+            long chargeBytes = lastBytes;
+            if (freight.Igniting) CannonDriver.SkipIgnition(freight);
+            for (float limit = Time.time + 3; Time.time < limit && !elevator.Firing.Fired;) yield return null;
+            Assert.IsTrue(elevator.Firing.Fired);
             yield return Measure("Shot", results);
             long shotBytes = lastBytes;
             Debug.Log(results.ToString());
             Assert.LessOrEqual(workBytes - restBytes, 64, "The working loader allocates nothing per frame");
+            Assert.LessOrEqual(chargeBytes - restBytes, 64, "The charging cannon allocates nothing per frame");
             Assert.LessOrEqual(shotBytes - restBytes, 64, "The shot allocates nothing per frame");
         }
 
@@ -343,6 +399,12 @@ namespace PlanetHarvest.Tests
             }
             Assert.IsTrue(freight.ShotFlying, "Holding the key at the console fires");
             Assert.Greater(seenProgress, .3f, "The hold ring filled first");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(shots + 1, elevator.Blast.Shots, "The firing sequence begins");
+            CannonDriver.SkipIgnition(freight);
+            for (float limit = Time.time + 3; Time.time < limit && !elevator.Firing.Fired;) yield return null;
+            Assert.IsTrue(elevator.Blast.ShellVisible, "The shot leaves the barrel");
             yield return null;
             yield return null;
             Shot(miner, "schuss", new Vector3(-40, rig.Muzzle.y - 14, -46), rig.Muzzle + Vector3.up * 8);

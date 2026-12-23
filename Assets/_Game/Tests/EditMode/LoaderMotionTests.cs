@@ -6,15 +6,21 @@ using UnityEngine;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>Timetable of the cannon's loader arm: order of the stages, carriage, claw, falling container, continuity.</summary>
+    /// <summary>
+    /// Timetable of the cannon's loader arm: order of the stages, way round the barrel, carriage, claw, falling container,
+    /// continuity.
+    /// </summary>
     public class LoaderMotionTests
     {
         private const int Steps = 4000;
         /// <summary>Float noise of the eased values.</summary>
         private const float Rounding = 1e-5f;
 
-        private static LoaderStep Up(float progress) => LoaderMotion.At(true, false, progress);
-        private static LoaderStep Back(float progress) => LoaderMotion.At(true, true, progress);
+        /// <summary>Pedestals of the model (degrees round the barrel, in the order of the plots).</summary>
+        private static readonly float[] Ring = { 333, 27, 312, 48, 291, 69, 249, 111, 228, 132, 207, 153 };
+
+        private static LoaderStep Up(float progress, float bay = 27) => LoaderMotion.At(true, false, progress, bay);
+        private static LoaderStep Back(float progress, float bay = 27) => LoaderMotion.At(true, true, progress, bay);
 
         [Test]
         public void RestsWithoutWork()
@@ -25,20 +31,25 @@ namespace PlanetHarvest.Tests
                 var step = LoaderMotion.At(false, returning, progress);
                 Assert.AreEqual(LoaderStage.Rest, step.Stage);
                 Assert.AreEqual(0f, step.Ride);
+                Assert.AreEqual(LoaderMotion.HomeAzimuth, step.Azimuth);
                 Assert.IsFalse(step.Holding);
                 Assert.Less(step.Falling, 0, "nothing falls");
             }
             Assert.AreEqual(LoaderStage.Rest, LoaderMotion.At(new EarthFreight(TestFreight.Act1())).Stage);
             var none = LoaderMotion.At(null);
             Assert.AreEqual(LoaderStage.Rest, none.Stage);
+            Assert.AreEqual(LoaderMotion.HomeAzimuth, none.Azimuth);
             Assert.IsFalse(none.Holding);
         }
 
         [Test]
         public void TheStagesFollowEachOtherInOrder()
         {
-            var last = LoaderStage.Reach;
-            Assert.AreEqual(LoaderStage.Reach, Up(0).Stage);
+            var last = LoaderStage.Circle;
+            Assert.AreEqual(LoaderStage.Circle, Up(0).Stage);
+            Assert.AreEqual(LoaderStage.Reach, Up(LoaderMotion.CircleEnd).Stage, "first round the barrel, then the arm reaches out");
+            Assert.AreEqual(LoaderStage.CircleBack, Up(LoaderMotion.RaiseEnd).Stage, "lifted before the carriage runs back");
+            Assert.AreEqual(LoaderStage.Ride, Up(LoaderMotion.CircleBackEnd).Stage, "up only from the upright rail");
             for (int i = 0; i <= 2 * Steps; i++)
             {
                 var step = i <= Steps ? Up(i / (float)Steps) : Back((i - Steps) / (float)Steps);
@@ -74,8 +85,80 @@ namespace PlanetHarvest.Tests
                 before = step.Ride;
             }
             Assert.AreEqual(0f, before);
-            Assert.That(Up((LoaderMotion.RaiseEnd + LoaderMotion.RideEnd) / 2).Ride, Is.EqualTo(.5f).Within(1e-3f));
+            Assert.That(Up((LoaderMotion.CircleBackEnd + LoaderMotion.RideEnd) / 2).Ride, Is.EqualTo(.5f).Within(1e-3f));
             Assert.That(Back((LoaderMotion.WithdrawEnd + LoaderMotion.DescendEnd) / 2).Ride, Is.EqualTo(.5f).Within(1e-3f));
+        }
+
+        [Test]
+        public void TheCarriageLeavesTheDeckOnlyAtTheUprightRail()
+        {
+            foreach (float bay in Ring)
+                for (int i = 0; i <= Steps; i++)
+                {
+                    var up = Up(i / (float)Steps, bay);
+                    if (up.Ride > 0 || up.Stage >= LoaderStage.Ride) Assert.AreEqual(LoaderMotion.HomeAzimuth, up.Azimuth, $"{bay}°: {up.Stage}");
+                    var back = Back(i / (float)Steps, bay);
+                    Assert.AreEqual(LoaderMotion.HomeAzimuth, back.Azimuth, $"{bay}°: {back.Stage}");
+                }
+        }
+
+        [Test]
+        public void TheCarriageStandsAtThePedestalWhileTheArmTakesTheContainer()
+        {
+            foreach (float bay in Ring)
+                foreach (float progress in new[] { LoaderMotion.CircleEnd, LoaderMotion.ReachEnd, LoaderMotion.GripEnd, LoaderMotion.RaiseEnd - 1e-4f })
+                {
+                    var step = Up(progress, bay);
+                    Assert.AreEqual(0, Mathf.DeltaAngle(bay, step.Azimuth), 1e-3f, $"{bay}°: {step.Stage}");
+                    Assert.AreEqual(0f, step.Ride);
+                }
+        }
+
+        [Test]
+        public void TheCarriageTakesTheShorterWayRoundWithoutAJumpOrATurnBack()
+        {
+            foreach (float bay in Ring)
+            {
+                float way = LoaderMotion.Way(bay), longest = 0;
+                Assert.AreEqual(0, Mathf.DeltaAngle(LoaderMotion.HomeAzimuth + way, bay), 1e-3f);
+                Assert.LessOrEqual(Mathf.Abs(way), 180);
+                // Greatest step of an eased way (1.5 times the mean speed), whatever the distance.
+                float limit = Mathf.Abs(way) * 1.5f / (Steps * LoaderMotion.CircleEnd) + 1e-2f;
+                float before = LoaderMotion.HomeAzimuth;
+                for (int i = 0; i <= Steps; i++)
+                {
+                    var step = Up(i / (float)Steps, bay);
+                    float moved = step.Azimuth - before;
+                    Assert.LessOrEqual(Mathf.Abs(moved), limit, $"{bay}°: jump in {step.Stage}");
+                    if (step.Stage == LoaderStage.Circle) Assert.GreaterOrEqual(moved * Mathf.Sign(way), -1e-3f, "straight there");
+                    else if (step.Stage == LoaderStage.CircleBack) Assert.LessOrEqual(moved * Mathf.Sign(way), 1e-3f, "the same way back");
+                    longest = Mathf.Max(longest, Mathf.Abs(step.Azimuth - LoaderMotion.HomeAzimuth));
+                    before = step.Azimuth;
+                }
+                Assert.AreEqual(Mathf.Abs(way), longest, 1e-2f, $"{bay}°: no detour");
+                Assert.AreEqual(LoaderMotion.HomeAzimuth, before);
+            }
+            Assert.Greater(LoaderMotion.Way(333), 0);
+            Assert.Greater(LoaderMotion.Way(27), 0, "over the main ramp, not over the hopper");
+            Assert.Less(LoaderMotion.Way(207), 0);
+            Assert.Less(LoaderMotion.Way(111), 0);
+        }
+
+        [Test]
+        public void EveryContainerTakesEquallyLong()
+        {
+            for (int i = 0; i <= 200; i++)
+            {
+                float progress = i / 200f;
+                var first = Up(progress, Ring[0]);
+                foreach (float bay in Ring)
+                {
+                    var step = Up(progress, bay);
+                    Assert.AreEqual(first.Stage, step.Stage);
+                    Assert.AreEqual(first.Blend, step.Blend);
+                    Assert.AreEqual(first.Ride, step.Ride);
+                }
+            }
         }
 
         [Test]

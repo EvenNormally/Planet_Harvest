@@ -7,11 +7,11 @@ using UnityEngine;
 namespace PlanetHarvest.Planets
 {
     /// <summary>Surface region a prop belongs to. Derived from the generator, so host and guest agree.</summary>
-    public enum Biome { Meadow, Shore, Highland, Cave, Any, Mushroom, Rocks, CrystalSteppe, GlowMarsh, TentacleJungle, SporeFields }
+    public enum Biome { Meadow, Shore, Highland, Cave, Any, Mushroom, Rocks, CrystalSteppe, GlowMarsh, TentacleJungle, SporeFields, DeepForest }
 
     /// <summary>
-    /// Scatters the Blender decoration set (grass, flowers, mushrooms, rocks, crystals, landscape pieces) over the
-    /// surface, biome by biome. Purely visual: no resources, and colliders only on walkable pieces (rock arch,
+    /// Scatters the Blender decoration set (rocks, crystals, landscape pieces, the plants of caves and lake beds) over the
+    /// planet, biome by biome; the vegetation of the surface is <see cref="Flora.FloraWorld"/>. Purely visual: no resources, and colliders only on walkable pieces (rock arch,
     /// bridge). Every prop stands on one terrain cell and disappears when that cell is mined, and returns when a load
     /// restores it. Placement is deterministic, so host and guest see the same planet.
     /// </summary>
@@ -40,81 +40,40 @@ namespace PlanetHarvest.Planets
         /// <summary>How many props of each kind are attempted; rejected spots (base, lake, steep, wrong biome) are skipped.</summary>
         private static readonly Entry[] Plan =
         {
-            // v1 set, authored at reference size (tall mushroom ~3 m, tuft 0.4 m).
-            // Blades of grass are the instanced 3D grass (GrassRenderer); props add the larger plants.
-            new Entry(PropModel.Bush, 70, .9f, 1.6f, Biome.Meadow, false),
-            new Entry(PropModel.MushroomOrange, 36, .9f, 1.7f, Biome.Meadow),
-            new Entry(PropModel.MushroomRed, 20, .6f, 1.1f, Biome.Meadow),
-            new Entry(PropModel.MushroomCluster, 22, .8f, 1.3f, Biome.Meadow),
+            // Everything that grows on the surface comes from Planets/Flora; these are the things that lie there.
             new Entry(PropModel.Rock, 46, .7f, 1.5f, Biome.Any),
             new Entry(PropModel.RockCluster, 24, .7f, 1.3f, Biome.Any),
+            new Entry(PropModel.RockPebbles, 40, .9f, 1.4f, Biome.Any, false),
             new Entry(PropModel.Boulder, 8, .6f, 1f, Biome.Highland, true, .3f),
             new Entry(PropModel.CrystalMagenta, 10, .6f, 1.1f, Biome.Highland),
             new Entry(PropModel.CrystalCyan, 10, .6f, 1.1f, Biome.Highland),
-            // v2 vegetation
-            new Entry(PropModel.FlowerGlow, 36, .9f, 1.3f, Biome.Meadow, false),
-            new Entry(PropModel.FlowerStar, 30, .9f, 1.3f, Biome.Meadow, false),
-            new Entry(PropModel.FlowerBell, 26, .9f, 1.3f, Biome.Meadow, false),
-            new Entry(PropModel.Fern, 80, .8f, 1.4f, Biome.Meadow, false),
-            new Entry(PropModel.BushRound, 30, .8f, 1.2f, Biome.Meadow),
-            new Entry(PropModel.PlantPod, 18, .9f, 1.2f, Biome.Meadow),
-            new Entry(PropModel.PlantTentacle, 14, .9f, 1.2f, Biome.Meadow),
-            new Entry(PropModel.Sapling, 20, .8f, 1.2f, Biome.Meadow),
-            new Entry(PropModel.TreeSpiral, 8, .8f, 1.1f, Biome.Meadow, true, .15f),
-            new Entry(PropModel.TreeGiantMushroom, 3, .7f, .9f, Biome.Meadow, true, .3f),
-            new Entry(PropModel.ReedCluster, 40, .8f, 1.3f, Biome.Shore, false),
-            new Entry(PropModel.MossClump, 30, .9f, 1.4f, Biome.Shore, false),
-            new Entry(PropModel.CactusAlien, 24, .8f, 1.2f, Biome.Highland),
-            // v2 landscape
-            new Entry(PropModel.RockPebbles, 40, .9f, 1.4f, Biome.Any, false),
             new Entry(PropModel.RockLayered, 10, .6f, 1f, Biome.Highland, true, .45f),
             new Entry(PropModel.RockPillar, 6, .7f, 1f, Biome.Highland, true, .4f),
             new Entry(PropModel.CliffChunk, 3, .6f, .8f, Biome.Highland, true, .9f),
             new Entry(PropModel.RockArch, 2, .7f, .8f, Biome.Highland, true, .5f, true),
             new Entry(PropModel.GeyserVent, 3, .8f, 1f, Biome.Highland, false, .2f),
-            new Entry(PropModel.BeaconTower, 2, 1f, 1f, Biome.Highland, true, .2f),
-            new Entry(PropModel.LogFallen, 6, .8f, 1f, Biome.Meadow, true, .2f),
-            new Entry(PropModel.TreeStump, 8, .7f, 1f, Biome.Meadow, true, .15f),
             new Entry(PropModel.PondRim, 2, .8f, .9f, Biome.Meadow, false, .25f),
             new Entry(PropModel.PathStones, 4, 1f, 1f, Biome.Shore, false, .02f),
             new Entry(PropModel.ParkingMeter, 1, 1f, 1f, Biome.Highland),
-            // Generator 5 regions: mushroom forests and rock fields cover about a sixth of the surface each, hence the higher counts.
-            new Entry(PropModel.TreeGiantMushroom, 60, .8f, 1.1f, Biome.Mushroom, true, .3f),
-            new Entry(PropModel.MushroomOrange, 240, 1f, 2f, Biome.Mushroom),
-            new Entry(PropModel.MushroomRed, 180, .8f, 1.5f, Biome.Mushroom),
-            new Entry(PropModel.MushroomCluster, 180, .9f, 1.5f, Biome.Mushroom),
-            new Entry(PropModel.MossClump, 150, .9f, 1.4f, Biome.Mushroom, false),
             new Entry(PropModel.Boulder, 60, .7f, 1.2f, Biome.Rocks, true, .3f),
             new Entry(PropModel.RockLayered, 50, .7f, 1.1f, Biome.Rocks, true, .45f),
             new Entry(PropModel.RockPillar, 40, .8f, 1.2f, Biome.Rocks, true, .4f),
             new Entry(PropModel.RockCluster, 100, .8f, 1.4f, Biome.Rocks),
             new Entry(PropModel.RockPebbles, 120, .9f, 1.4f, Biome.Rocks, false),
             new Entry(PropModel.CliffChunk, 15, .7f, .9f, Biome.Rocks, true, .9f),
-            // Alien biomes of generator 6 (models_alien.py): each covers a few percent of the surface.
+            // Alien biomes of generator 6 (models_alien.py): crystals and bones.
             new Entry(PropModel.AlienCrystalSpire, 70, .8f, 1.4f, Biome.CrystalSteppe, true, .2f),
             new Entry(PropModel.CrystalMagenta, 90, .8f, 1.5f, Biome.CrystalSteppe),
             new Entry(PropModel.CrystalCyan, 90, .8f, 1.5f, Biome.CrystalSteppe),
             new Entry(PropModel.CrystalGeode, 18, .7f, 1f, Biome.CrystalSteppe, true, .2f),
             new Entry(PropModel.AlienRibArch, 6, .9f, 1.2f, Biome.CrystalSteppe, true, .4f),
-            new Entry(PropModel.AlienGlowPod, 140, .8f, 1.4f, Biome.GlowMarsh),
-            new Entry(PropModel.AlienJellyTree, 35, .8f, 1.2f, Biome.GlowMarsh, true, .15f),
-            new Entry(PropModel.ReedCluster, 90, .9f, 1.4f, Biome.GlowMarsh, false),
-            new Entry(PropModel.MossClump, 80, .9f, 1.4f, Biome.GlowMarsh, false),
-            new Entry(PropModel.AlienTentacleTree, 80, .8f, 1.3f, Biome.TentacleJungle, true, .2f),
-            new Entry(PropModel.PlantTentacle, 100, .9f, 1.5f, Biome.TentacleJungle),
-            new Entry(PropModel.AlienCoralFan, 60, .8f, 1.3f, Biome.TentacleJungle),
-            new Entry(PropModel.AlienEyeStalk, 30, .9f, 1.2f, Biome.TentacleJungle),
-            new Entry(PropModel.Fern, 80, .9f, 1.4f, Biome.TentacleJungle, false),
-            new Entry(PropModel.AlienSporePuff, 120, .8f, 1.4f, Biome.SporeFields),
-            new Entry(PropModel.AlienBubbleShroom, 45, .8f, 1.2f, Biome.SporeFields, true, .15f),
-            new Entry(PropModel.AlienEyeStalk, 20, .9f, 1.2f, Biome.SporeFields),
+            new Entry(PropModel.AlienEyeStalk, 20, .9f, 1.2f, Biome.TentacleJungle),
+            new Entry(PropModel.AlienEyeStalk, 12, .9f, 1.2f, Biome.SporeFields),
             new Entry(PropModel.AlienRibArch, 5, .9f, 1.2f, Biome.SporeFields, true, .4f),
-            // Harbour coast (spore fields) like the reference: broad-leaf plants, orange and pink mushrooms, violet boulders.
-            new Entry(PropModel.Fern, 70, .9f, 1.5f, Biome.SporeFields, false),
-            new Entry(PropModel.MushroomOrange, 40, .8f, 1.6f, Biome.SporeFields),
-            new Entry(PropModel.MushroomRed, 24, .7f, 1.2f, Biome.SporeFields),
+            // Violet boulders between the trees, like the references.
             new Entry(PropModel.Boulder, 24, .5f, .9f, Biome.SporeFields, true, .3f),
-            new Entry(PropModel.FlowerBell, 40, .9f, 1.3f, Biome.SporeFields, false),
+            new Entry(PropModel.Boulder, 40, .5f, 1f, Biome.DeepForest, true, .3f),
+            new Entry(PropModel.RockCluster, 30, .7f, 1.2f, Biome.DeepForest),
         };
         /// <summary>Planet radius the attempt counts were authored for; larger planets scale them by area.</summary>
         private const float AuthoredRadius = 48;
@@ -328,6 +287,7 @@ namespace PlanetHarvest.Planets
             SurfaceBiome.GlowMarsh => Biome.GlowMarsh,
             SurfaceBiome.TentacleJungle => Biome.TentacleJungle,
             SurfaceBiome.SporeFields => Biome.SporeFields,
+            SurfaceBiome.DeepForest => Biome.DeepForest,
             _ => field.SurfaceRadius(normal) - field.Radius > 2.2f ? Biome.Highland : Biome.Meadow
         };
 

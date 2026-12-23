@@ -68,6 +68,11 @@ namespace PlanetHarvest.Core
         /// (<see cref="PlanetHarvest.Logistics.LogisticsStats.Format"/>, #301); empty in every other update.
         /// </summary>
         public string logisticsStats;
+        /// <summary>
+        /// Host → guest ("update"): plants that fell since the last update as pairs of sector and index
+        /// (<see cref="Planets.Flora.PlantId"/>); empty without one. The whole set travels only with "world".
+        /// </summary>
+        public int[] felled;
     }
 
     /// <summary>Host verdict on a guest's "hello" (<see cref="ExpeditionCrew.CheckHello"/>).</summary>
@@ -122,6 +127,9 @@ namespace PlanetHarvest.Core
         /// <summary>Seconds a continuous cut of a guest keeps running after the last "suck" intent.</summary>
         public const float SuckTimeout = .3f;
         private readonly List<Vector3Int> pendingCells = new List<Vector3Int>();
+        /// <summary>Host: plants that fell since the last update (sector, index, sector, index …).</summary>
+        private readonly List<int> pendingPlants = new List<int>();
+        private Planets.Flora.FloraState flora;
         /// <summary>Updates with more mined cells than this send them as a chunk delta.</summary>
         public const int BulkCells = 256;
         /// <summary>Guest: chunk groups of the join snapshot received so far.</summary>
@@ -141,6 +149,8 @@ namespace PlanetHarvest.Core
         private int sentBuildings = -1, sentContent = -1;
         /// <summary>Host: revision of the construction modules the guests have (updates carry them only after a change).</summary>
         private int sentModules = -1;
+        /// <summary>Host: revision of the finished excavation sites the guests have.</summary>
+        private int sentDigs = -1;
         /// <summary>Layout of the beam network the guests have, and when a further change may be sent.</summary>
         private int sentBeams = -1;
         private float nextBeamLayout;
@@ -307,6 +317,8 @@ namespace PlanetHarvest.Core
             body = GetComponent<Rigidbody>();
             Attach(new TcpCrewTransport());
             miner.Planet.CellMined += TrackEdit;
+            flora = miner.Flora ? miner.Flora.State : null;
+            if (flora != null) flora.Removed += TrackPlant;
             previousBackground = Application.runInBackground;
         }
 
@@ -346,6 +358,26 @@ namespace PlanetHarvest.Core
         private void TrackEdit(Vector3Int cell)
         {
             if (link.Hosting && ReadyGuests > 0) pendingCells.Add(cell);
+        }
+
+        private void TrackPlant(Planets.Flora.PlantId plant)
+        {
+            if (!link.Hosting || ReadyGuests == 0) return;
+            pendingPlants.Add(plant.Sector);
+            pendingPlants.Add(plant.Index);
+        }
+
+        /// <summary>Position of the crew member nearest to a world point (which way a plant falls on a guest's screen).</summary>
+        internal Vector3 NearestCrew(Vector3 world)
+        {
+            Vector3 best = miner.transform.position;
+            for (int seat = 0; seat < CrewRoster.MaxPlayers; seat++)
+            {
+                var member = members[seat];
+                if (seat == LocalSeat || member == null || !member.Ready || member.Location != Station.CrewLocation.Planet) continue;
+                if ((member.Position - world).sqrMagnitude < (best - world).sqrMagnitude) best = member.Position;
+            }
+            return best;
         }
 
         /// <summary>
@@ -550,6 +582,7 @@ namespace PlanetHarvest.Core
             // Guest: the host left (or this machine is back to its own world).
             ready = false;
             pendingCells.Clear();
+            pendingPlants.Clear();
             // No uplink time carries over into the solo world.
             miner.ResetUplinks();
             if (priorSolo != null) RestoreSolo();
@@ -649,6 +682,7 @@ namespace PlanetHarvest.Core
                 sentBuildings = miner.Buildings.Ledger.Revision;
                 sentContent = miner.Buildings.Ledger.ContentRevision;
                 sentModules = miner.Modules ? miner.Modules.Revision : -1;
+                sentDigs = miner.Digs != null ? miner.Digs.Revision : -1;
                 sentBeams = state.beamStamp;
                 miner.Beams.ContentSent();
             }
@@ -670,6 +704,7 @@ namespace PlanetHarvest.Core
             if (IsGuest || ReadyGuests == 0) return;
             var world = Capture(true);
             pendingCells.Clear();
+            pendingPlants.Clear();
             for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
                 if (members[seat].Ready) SendWorld(members[seat], world);
         }
@@ -691,6 +726,8 @@ namespace PlanetHarvest.Core
             // only after a change (nextModule 0 = unchanged).
             var parts = miner.Modules;
             bool modulesChanged = parts != null && (full || parts.Revision != sentModules);
+            // Version 32: the finished excavation sites, in updates only after a change (excavatedSent).
+            bool digsChanged = miner.Digs != null && (full || miner.Digs.Revision != sentDigs);
             if (!full)
             {
                 if (miner.Sites != null) sentSites = miner.Sites.Revision;
@@ -698,6 +735,7 @@ namespace PlanetHarvest.Core
                 sentBuildings = ledger.Revision;
                 sentContent = ledger.ContentRevision;
                 if (parts != null) sentModules = parts.Revision;
+                if (miner.Digs != null) sentDigs = miner.Digs.Revision;
             }
             // The beam network: whole in every full state and after a change of its layout (at most every half second, a mast
             // that sinks changes it all the time), otherwise only what its chains carry, packed.
@@ -731,6 +769,8 @@ namespace PlanetHarvest.Core
                 // Drones (with their buffers, a balance line) travel in full states only; updates carry the views.
                 drones = full && miner.Drones ? miner.Drones.Capture() : null,
                 workshopGrant = miner.WorkshopGrant,
+                excavated = digsChanged ? miner.Digs.Capture() : Array.Empty<int>(),
+                excavatedSent = digsChanged,
                 version = ExpeditionSnapshot.CurrentVersion, world = miner.Planet.WorldKey,
                 // Large excavations (dynamite, giant machines) travel as a compact chunk delta instead of a cell list
                 // (~43 bytes per cell as JSON, QA-001); the guest applies both forms additively.
@@ -754,7 +794,9 @@ namespace PlanetHarvest.Core
                 beamStamp = beamStamp, beamContent = beamContent,
                 fleet = miner.Fleet.Capture(),
                 waterWorks = miner.Water.Capture(),
-                plants = new List<Vector3Int>(miner.Landscape.Harvested).ToArray()
+                // Version 32: the felled plants whole only in a full state; updates carry the new ones (CrewPacket.felled).
+                flora = full && flora != null ? flora.Capture() : null,
+                plantBiomass = miner.PlantBiomass
             };
         }
 
@@ -838,6 +880,9 @@ namespace PlanetHarvest.Core
             if (full) miner.CancelTransientWork();
             var cells = state.Cells(miner.Planet);
             if (full || cells.Length > 0) miner.Planet.ApplyCells(cells, full);
+            // Felled plants with the mined ground they stand on and before the sites and buildings that clear their own ground.
+            if (full && flora != null) flora.Restore(state.flora);
+            miner.PlantBiomass = state.plantBiomass;
             local.Apply(miner.Inventory, miner.Equipment.Tools, miner.Equipment.Upgrades);
             miner.Equipment.Consumables.Restore(local.consumables);
             // Hotbar pins (version 19) are personal: a full state (load, join, back to solo) sets every player's pins; an
@@ -891,7 +936,8 @@ namespace PlanetHarvest.Core
             // save without drones has none); a guest only shows them. Updates carry the views in the packet instead.
             if (full && miner.Drones) miner.Drones.Restore(state.drones, guest);
             miner.RestoreWorkshopGrant(state.workshopGrant);
-            if (full || state.plants.Length != miner.Landscape.HarvestedCount) miner.Landscape.ApplyHarvested(state.plants);
+            // Finished excavation sites: their ruins stand awake at once. A finish while playing came with its "site" packet.
+            if (full || state.excavatedSent) miner.RestoreExcavated(state.excavated, full);
             if (full)
             {
                 miner.Profile = local.profile;
@@ -1104,6 +1150,7 @@ namespace PlanetHarvest.Core
                     if (members[seat].Ready) linked.Add((members[seat].Peer, members[seat].Id, members[seat].Name));
                 Apply(state, true, false);
                 pendingCells.Clear();
+                pendingPlants.Clear();
                 Autosave.Restart();
                 seenContracts = -1;
                 foreach (var (peer, id, name) in linked)
@@ -1496,6 +1543,25 @@ namespace PlanetHarvest.Core
         }
 
         /// <summary>
+        /// Host → guests: an excavation site was dug free: animation, sound and message, once. Sent before the update with the
+        /// new list; whoever joins later gets the ruin awake with the world. choice = site, zone = credits, contact = city
+        /// (−1 none), its credits and dynamite.
+        /// </summary>
+        internal void AnnounceSite(int site, int credits, int city, int cityCredits, int dynamite)
+        {
+            if (!link.Hosting || ReadyGuests == 0) return;
+            SendToLinked(new CrewPacket { kind = "site", choice = site, zone = credits, contact = new Vector3Int(city, cityCredits, dynamite) });
+        }
+
+        /// <summary>Host: a gift for every guest seat of the expedition, also of members who are away.</summary>
+        internal void GiveConsumables(ConsumableKind kind, int amount)
+        {
+            if (IsGuest) return;
+            for (int seat = 1; seat < CrewRoster.MaxPlayers; seat++)
+                if (roster.IsHeld(seat)) members[seat].Consumables.Give(kind, amount);
+        }
+
+        /// <summary>
         /// Host → guests: a thrown dynamite charge (world launch point, velocity, blast radius). The guests fly a visual
         /// replica; the crater itself arrives with the mined cells of the next updates.
         /// </summary>
@@ -1615,8 +1681,10 @@ namespace PlanetHarvest.Core
                 nextStats = now + EarthMining.LogisticsSeconds;
                 update.logisticsStats = miner.HostLogistics;
             }
+            if (pendingPlants.Count > 0) update.felled = pendingPlants.ToArray();
             SendToLinked(update);
             pendingCells.Clear();
+            pendingPlants.Clear();
         }
 
         private void TickGuest()
@@ -1750,6 +1818,11 @@ namespace PlanetHarvest.Core
                 if (ready) miner.PlayFinaleFromHost();
                 return;
             }
+            if (packet.kind == "site")
+            {
+                if (ready) miner.SiteFinishedByHost(packet.choice, packet.zone, packet.contact.x, packet.contact.y, packet.contact.z);
+                return;
+            }
             if (packet.kind == "charge")
             {
                 // Visual replica only (no backpack): flight, fuse, flash and the local knockback.
@@ -1798,6 +1871,7 @@ namespace PlanetHarvest.Core
             // JSON turns the missing network into an empty one: only a packet that says so replaces it.
             if (!packet.beamLayout) packet.state.logistics = null;
             Apply(packet.state, full, true);
+            if (!full) miner.PlantsFell(packet.felled);
             // Logistics statistic of the host (#301), once a second; the guest's replica measures nothing itself.
             if (!string.IsNullOrEmpty(packet.logisticsStats)) miner.TakeHostLogistics(packet.logisticsStats);
             // Drone views of the host (validated in DroneFleet.ApplyViews); 0 = unchanged since the last list.
@@ -2096,12 +2170,9 @@ namespace PlanetHarvest.Core
             }
             if (p.kind == "plant")
             {
-                // One plant per press; a short pause guards against floods.
-                if (Time.unscaledTime < m.NextCut) return;
-                m.NextCut = Time.unscaledTime + .2f;
-                if (miner.Landscape.TryFindPlant(p.eye, p.forward, Mathf.Max(stage.Reach, EarthMining.InteractReach), out var plant) &&
-                    plant == p.contact)
-                    miner.HarvestPlant(m.Pack, plant);
+                // The guest streams its aim while it holds the tool; the host cuts with its own clock and decides the fall.
+                if (miner.Vehicles.RiddenBy(m.Seat) != null || m.Location != Station.CrewLocation.Planet) return;
+                miner.CutPlantFor(m, p.eye, p.forward, p.contact);
                 return;
             }
             if (p.kind == "suck")
@@ -2710,6 +2781,7 @@ namespace PlanetHarvest.Core
                 else if (CrewSession.Current == CrewSession.Phase.Game) CrewSession.End();
             }
             if (miner && miner.Planet) miner.Planet.CellMined -= TrackEdit;
+            if (flora != null) flora.Removed -= TrackPlant;
             foreach (var member in members)
                 if (member?.Avatar) Destroy(member.Avatar.gameObject);
             if (suit) Destroy(suit);

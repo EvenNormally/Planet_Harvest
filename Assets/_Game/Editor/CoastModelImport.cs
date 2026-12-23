@@ -1,55 +1,62 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using PlanetHarvest.Art;
+using PlanetHarvest.Planets;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Imports the three Küstenplanet model packages (BlenderExports/FBX/CoastHarbor, CoastLocks, CoastHighTown) into
-    /// Assets/_Game/Art/Models/Coast, builds prefabs (finish/glow materials, COL_* proxies become hidden MeshColliders)
-    /// and fills ScriptableObjects/CoastModels.asset, which ModelLibrary references. Existing .meta files are kept, so
-    /// re-imports keep their GUIDs.
+    /// Import of the ruins of the coast civilisation (Tools/Blender/staedte exports every model straight to
+    /// Assets/_Game/Art/Models/Coast and writes a manifest with its measures). Order after a new export:
+    /// 1. "Maße aus Manifesten übernehmen" writes the measures into <see cref="StructureSpecs"/> (recompile follows),
+    /// 2. "Küstenstädte importieren" builds the prefabs (finish/glow materials, one LODGroup over <c>&lt;Model&gt;</c>,
+    ///    <c>__L1</c>, <c>__L2</c>; <c>_Reveal</c> and <c>_Lines</c> stay children of their own; <c>COL_*</c> become
+    ///    MeshColliders without a renderer) and fills ScriptableObjects/CoastModels.asset,
+    /// 3. the bake (<see cref="WorldBakeTool"/>), because footprints and burial depths shape the terrain.
     /// </summary>
     public static class CoastModelImport
     {
-        public const string ExportRoot = @"E:\Planet_Miner\BlenderExports\FBX";
-        public static readonly string[] Categories = { "CoastHarbor", "CoastLocks", "CoastHighTown" };
         public const string ModelFolder = ModelImportTool.ModelRoot + "/Coast";
         public const string PrefabFolder = ModelImportTool.PrefabRoot + "/Coast";
         public const string SetPath = "Assets/_Game/ScriptableObjects/CoastModels.asset";
+        public const string ManifestFolder = "Tools/Blender/staedte/manifest";
+        public const string SpecsPath = "Assets/_Game/Planets/StructureSpecs.cs";
+        public const string FirstSuffix = "__L1", SecondSuffix = "__L2", RevealSuffix = "_Reveal", LinesSuffix = "_Lines";
+        /// <summary>Screen height (0..1) down to which LOD 0, 1 and 2 are shown; the last one stays until the city is switched off.</summary>
+        private static readonly float[] Heights = { .22f, .06f, .002f };
+        private const string TableStart = "// <specs>", TableEnd = "// </specs>";
+
+        // ------------------------------------------------------------------ prefabs
 
         [MenuItem("Planet Harvest/Modelle/Küstenstädte importieren")]
         public static void ImportMenu() => Debug.Log(Import());
 
-        public static string Import(bool copy = true)
+        /// <summary>Builds the prefabs of all models of <see cref="StructureSpecs"/> and the model set; returns a report.</summary>
+        public static string Import()
         {
             EnsureFolder(ModelImportTool.ModelRoot, "Coast");
             EnsureFolder(ModelImportTool.PrefabRoot, "Coast");
-            var fbxPaths = new List<string>();
-            foreach (var category in Categories)
-            {
-                EnsureFolder(ModelFolder, category);
-                string source = Path.Combine(ExportRoot, category);
-                if (copy && Directory.Exists(source))
-                    foreach (var file in Directory.GetFiles(source, "*.fbx"))
-                    {
-                        string target = $"{ModelFolder}/{category}/{Path.GetFileName(file)}";
-                        string full = Path.GetFullPath(target);
-                        if (!File.Exists(full) || !File.ReadAllBytes(full).SequenceEqual(File.ReadAllBytes(file))) File.Copy(file, full, true);
-                    }
-                AssetDatabase.Refresh();
-                fbxPaths.AddRange(Directory.GetFiles(Path.GetFullPath($"{ModelFolder}/{category}"), "*.fbx")
-                    .Select(p => $"{ModelFolder}/{category}/{Path.GetFileName(p)}"));
-            }
-            foreach (var path in fbxPaths) Configure(path);
+            AssetDatabase.Refresh();
             var finish = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.FinishPath);
             var glow = AssetDatabase.LoadAssetAtPath<Material>(ModelImportTool.GlowPath);
             var prefabs = new List<GameObject>();
+            var notes = new List<string>();
             int colliders = 0;
-            foreach (var path in fbxPaths.OrderBy(p => p)) prefabs.Add(BuildPrefab(path, finish, glow, ref colliders));
+            foreach (var spec in StructureSpecs.All)
+            {
+                string path = $"{ModelFolder}/{spec.Model}.fbx";
+                if (!File.Exists(Path.GetFullPath(path))) { notes.Add("fehlt: " + path); continue; }
+                Configure(path);
+                prefabs.Add(BuildPrefab(path, spec, finish, glow, ref colliders, notes));
+            }
             var set = AssetDatabase.LoadAssetAtPath<CoastModelSet>(SetPath);
             if (!set)
             {
@@ -67,7 +74,27 @@ namespace PlanetHarvest.Editor
                 EditorUtility.SetDirty(library);
             }
             AssetDatabase.SaveAssets();
-            return $"Küstenmodelle: {prefabs.Count} Prefabs, {colliders} Kollisionskörper";
+            notes.AddRange(CompareManifests());
+            return $"Küstenmodelle: {prefabs.Count} von {StructureSpecs.All.Count} Prefabs, {colliders} Kollisionskörper" +
+                   (notes.Count > 0 ? "\n" + string.Join("\n", notes) : "");
+        }
+
+        /// <summary>
+        /// Deletes every model and prefab in the coast folders that <see cref="StructureSpecs"/> does not know (the 37 models of
+        /// the first cities in their sub-folders). Prefabs whose name is used again keep their file and GUID.
+        /// </summary>
+        [MenuItem("Planet Harvest/Modelle/Küstenmodelle: alte Modelle entfernen")]
+        public static void RemoveOldMenu() => Debug.Log(RemoveOld());
+
+        public static string RemoveOld()
+        {
+            var removed = new List<string>();
+            foreach (var folder in AssetDatabase.GetSubFolders(ModelFolder))
+                if (AssetDatabase.DeleteAsset(folder)) removed.Add(folder);
+            foreach (var folder in new[] { ModelFolder, PrefabFolder })
+            foreach (var path in AssetDatabase.FindAssets("t:GameObject", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath).Distinct().ToList())
+                if (!StructureSpecs.TryGet(Path.GetFileNameWithoutExtension(path), out _) && AssetDatabase.DeleteAsset(path)) removed.Add(path);
+            return $"Küstenmodelle: {removed.Count} alte Einträge entfernt\n" + string.Join("\n", removed);
         }
 
         private static void EnsureFolder(string parent, string name)
@@ -77,10 +104,10 @@ namespace PlanetHarvest.Editor
 
         private static void Configure(string path)
         {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter;
             if (importer == null) return;
             bool changed = false;
-            void Set<T>(T current, T wanted, System.Action<T> apply)
+            void Set<T>(T current, T wanted, Action<T> apply)
             {
                 if (EqualityComparer<T>.Default.Equals(current, wanted)) return;
                 apply(wanted);
@@ -100,18 +127,29 @@ namespace PlanetHarvest.Editor
             if (changed) importer.SaveAndReimport();
         }
 
-        private static GameObject BuildPrefab(string fbxPath, Material finish, Material glow, ref int colliders)
+        private static GameObject BuildPrefab(string fbxPath, in StructureSpec spec, Material finish, Material glow, ref int colliders, List<string> notes)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-            string prefabPath = $"{PrefabFolder}/{model.name}.prefab";
+            string name = spec.Model;
             var root = (GameObject)PrefabUtility.InstantiatePrefab(model);
             try
             {
                 PrefabUtility.UnpackPrefabInstance(root, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                // The scene sets pose and scale on the root, so a rotation or scale of the export needs a node of its own.
+                if (Quaternion.Angle(root.transform.localRotation, Quaternion.identity) > .01f || (root.transform.localScale - Vector3.one).magnitude > 1e-4f)
+                {
+                    var wrapper = new GameObject(name);
+                    root.transform.SetParent(wrapper.transform, true);
+                    root.name = name + "_Mesh";
+                    root = wrapper;
+                }
+                root.name = name;
+                root.transform.localPosition = Vector3.zero;
+                List<Renderer> full = new List<Renderer>(), first = new List<Renderer>(), second = new List<Renderer>();
                 foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
                 {
                     var go = filter.gameObject;
-                    if (go.name.StartsWith("COL_"))
+                    if (go.name.StartsWith("COL_", StringComparison.Ordinal))
                     {
                         var collider = go.AddComponent<MeshCollider>();
                         collider.sharedMesh = filter.sharedMesh;
@@ -128,12 +166,135 @@ namespace PlanetHarvest.Editor
                         slots[i] = i < names.Length && names[i] && ModelImportTool.IsGlowName(names[i].name) ? glow : finish;
                     renderer.sharedMaterials = slots;
                     // The game generates the observatory relief from the baked terrain.
-                    if (go.name == "Relief") go.SetActive(false);
+                    if (go.name == "Relief") { go.SetActive(false); continue; }
+                    if (go.name.EndsWith(FirstSuffix, StringComparison.Ordinal)) first.Add(renderer);
+                    else if (go.name.EndsWith(SecondSuffix, StringComparison.Ordinal)) second.Add(renderer);
+                    else
+                    {
+                        full.Add(renderer);
+                        // Moving part and water lines have no coarse version: they show in every stage.
+                        if (go.name != name + RevealSuffix && !go.name.StartsWith(name + LinesSuffix, StringComparison.Ordinal)) continue;
+                        first.Add(renderer);
+                        second.Add(renderer);
+                    }
                 }
-                var saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
-                return saved;
+                if (spec.IsSite && !ModelLibrary.Find(root.transform, name + RevealSuffix)) notes.Add(name + ": kein bewegliches Teil " + name + RevealSuffix);
+                bool coarse = first.Any(r => r.name.EndsWith(FirstSuffix, StringComparison.Ordinal)) &&
+                    second.Any(r => r.name.EndsWith(SecondSuffix, StringComparison.Ordinal));
+                if (coarse)
+                {
+                    var group = root.AddComponent<LODGroup>();
+                    group.SetLODs(new[] { new LOD(Heights[0], full.ToArray()), new LOD(Heights[1], first.ToArray()), new LOD(Heights[2], second.ToArray()) });
+                    group.RecalculateBounds();
+                }
+                else notes.Add($"{name}: keine Detailstufen ({FirstSuffix}, {SecondSuffix})");
+                return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{name}.prefab");
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        // ------------------------------------------------------------------ measures
+
+        [Serializable] private sealed class Manifest
+        {
+            public string model;
+            public float[] half;
+            public float height, foundation, bury;
+            public bool site;
+            public RevealPart reveal;
+        }
+
+        [Serializable] private sealed class RevealPart { public string kind; public float amount; }
+
+        [MenuItem("Planet Harvest/Modelle/Küstenmodelle: Maße aus Manifesten übernehmen")]
+        public static void UpdateSpecsMenu() => Debug.Log(UpdateSpecs());
+
+        /// <summary>
+        /// Writes the measures of all manifests into the table of <see cref="StructureSpecs"/> (rows of models without a
+        /// manifest stay as they are). Scripts are recompiled when something changed; the world has to be baked again then.
+        /// </summary>
+        public static string UpdateSpecs()
+        {
+            string full = Path.GetFullPath(SpecsPath), source = File.ReadAllText(full);
+            int start = source.IndexOf(TableStart, StringComparison.Ordinal), end = source.IndexOf(TableEnd, StringComparison.Ordinal);
+            if (start < 0 || end < start) return "StructureSpecs: Markierungen fehlen";
+            string newLine = source.Contains("\r\n") ? "\r\n" : "\n";
+            var table = new StringBuilder(TableStart).Append(newLine);
+            var missing = new List<string>();
+            int changed = 0;
+            foreach (var spec in StructureSpecs.All)
+            {
+                bool found = TryRead(spec.Model, out var measured);
+                if (!found) missing.Add(spec.Model);
+                string row = Row(found ? measured : spec);
+                if (row != Row(spec)) changed++;
+                table.Append("            ").Append(row).Append(newLine);
+            }
+            table.Append("            ");
+            string updated = source.Substring(0, start) + table + source.Substring(end);
+            if (updated != source)
+            {
+                File.WriteAllText(full, updated, new UTF8Encoding(false));
+                AssetDatabase.ImportAsset(SpecsPath);
+            }
+            return $"StructureSpecs: {changed} von {StructureSpecs.All.Count} Zeilen geändert" +
+                   (missing.Count > 0 ? ", ohne Manifest: " + string.Join(", ", missing) : "");
+        }
+
+        /// <summary>Differences between the manifests and <see cref="StructureSpecs"/> (empty = the table is up to date).</summary>
+        public static List<string> CompareManifests()
+        {
+            var notes = new List<string>();
+            foreach (var spec in StructureSpecs.All)
+                if (!TryRead(spec.Model, out var measured)) notes.Add("Manifest fehlt: " + spec.Model);
+                else if (Row(measured) != Row(spec)) notes.Add($"{spec.Model}: Maße weichen vom Manifest ab, bitte übernehmen und neu backen");
+            return notes;
+        }
+
+        private static bool TryRead(string model, out StructureSpec spec)
+        {
+            spec = default;
+            string path = Path.GetFullPath($"{ManifestFolder}/{model}.json");
+            if (!File.Exists(path)) return false;
+            string text = File.ReadAllText(path);
+            var manifest = JsonUtility.FromJson<Manifest>(text);
+            if (manifest?.half == null || manifest.half.Length != 2 || manifest.model != model) return false;
+            if (!Enum.TryParse(manifest.reveal?.kind ?? "", true, out RevealKind kind)) kind = RevealKind.None;
+            spec = new StructureSpec(model, manifest.half[0], manifest.half[1], manifest.height, manifest.foundation, manifest.bury,
+                manifest.site, kind, kind == RevealKind.None ? 0 : manifest.reveal.amount, Rooms(text));
+            return true;
+        }
+
+        /// <summary>The rooms of a manifest; JsonUtility does not read lists of lists.</summary>
+        private static Bounds[] Rooms(string text)
+        {
+            int at = text.IndexOf("\"interior\"", StringComparison.Ordinal);
+            int open = at < 0 ? -1 : text.IndexOf('[', at);
+            if (open < 0) return Array.Empty<Bounds>();
+            int depth = 0, close = open;
+            for (; close < text.Length; close++)
+            {
+                if (text[close] == '[') depth++;
+                else if (text[close] == ']' && --depth == 0) break;
+            }
+            var numbers = Regex.Matches(text.Substring(open, close - open), @"-?\d+(\.\d+)?([eE][-+]?\d+)?").Cast<Match>()
+                .Select(m => float.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray();
+            var rooms = new Bounds[numbers.Length / 6];
+            for (int i = 0; i < rooms.Length; i++)
+                rooms[i] = new Bounds(new Vector3(numbers[i * 6], numbers[i * 6 + 1], numbers[i * 6 + 2]),
+                    new Vector3(numbers[i * 6 + 3], numbers[i * 6 + 4], numbers[i * 6 + 5]));
+            return rooms;
+        }
+
+        private static string Row(in StructureSpec spec)
+        {
+            var row = new StringBuilder($"new StructureSpec(\"{spec.Model}\", {F(spec.HalfX)}, {F(spec.HalfZ)}, {F(spec.Height)}, {F(spec.Foundation)}, {F(spec.Bury)}, " +
+                $"{(spec.IsSite ? "true" : "false")}, RevealKind.{spec.Reveal}, {F(spec.RevealAmount)}");
+            foreach (var room in spec.Interior)
+                row.Append($", Room({F(room.center.x)}, {F(room.center.y)}, {F(room.center.z)}, {F(room.size.x)}, {F(room.size.y)}, {F(room.size.z)})");
+            return row.Append("),").ToString();
+        }
+
+        private static string F(float value) => value.ToString("0.###", CultureInfo.InvariantCulture) + "f";
     }
 }

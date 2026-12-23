@@ -213,7 +213,7 @@ namespace PlanetHarvest.Core
         }
 
         private static readonly string[] DevSites =
-            { "harbour.quay", "harbour.lowerQuay", "locks.third", "workshop.front", "hightown.lookout", "observatory.footplate", "lake.mountain", "lake.spore", "cave.first" };
+            { "harbour.quay", "harbour.lowerQuay", "locks.third", "workshop.front", "hightown.lookout", "observatory.front", "lake.mountain", "lake.spore", "cave.first" };
 
         private void TeleportToSite(PlanetHarvest.Planets.BakedWorld.Site site)
         {

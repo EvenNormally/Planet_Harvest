@@ -164,8 +164,21 @@ namespace PlanetHarvest.Core
         /// Pump tanks are building content (<see cref="buildings"/>).
         /// </summary>
         public WaterWorksSnapshot waterWorks;
-        /// <summary>Keys of harvested plants; absent before version 4.</summary>
+        /// <summary>
+        /// Versions 4–31 only: keys of the harvested trees, one cubic metre each. Version 32 keeps their biomass in
+        /// <see cref="plantBiomass"/> and drops the keys (those trees no longer exist).
+        /// </summary>
         public Vector3Int[] plants;
+        /// <summary>
+        /// Version 32: felled plants as one bitset per touched sector (<see cref="Planets.Flora.FloraState"/>). Null or empty
+        /// after JSON = none. Full states only; running updates name the newly felled plants in the packet instead.
+        /// </summary>
+        public Planets.Flora.FloraSnapshot flora;
+        /// <summary>
+        /// Version 32: biomass (cm³) booked from plants so far, the extracted side of the material balance. What a plant
+        /// yielded into a full backpack was never booked and is not part of it.
+        /// </summary>
+        public long plantBiomass;
         /// <summary>Orbit phase of the hub station (0..1); absent before version 6.</summary>
         public float stationPhase;
         /// <summary>Version 11: metres the elevator platform has sunk (target depth while sinking); 0 before.</summary>
@@ -224,6 +237,17 @@ namespace PlanetHarvest.Core
         /// network update (same convention as <c>buildings.nextId</c>).
         /// </summary>
         public int nextModule;
+        /// <summary>
+        /// Version 32: excavation sites that were dug free (index into <see cref="Planets.BakedWorld.Structures"/>, ascending,
+        /// <see cref="Progression.ExcavationSites"/>). Null or empty = none. The progress of the others is not saved: it is
+        /// counted again from the mined ground. Network updates carry it only with <see cref="excavatedSent"/>.
+        /// </summary>
+        public int[] excavated;
+        /// <summary>
+        /// Version 32: <see cref="excavated"/> is carried. False in an update = unchanged since the last one (JSON turns a
+        /// missing list into an empty one). Always true in full states.
+        /// </summary>
+        public bool excavatedSent;
 
         /// <summary>
         /// Guest updates: the receiver's current build sites, used to check buildings of an update that leaves the
@@ -237,9 +261,11 @@ namespace PlanetHarvest.Core
         [NonSerialized] internal int beamStamp;
         [NonSerialized] internal string beamContent;
 
-        public const int CurrentVersion = 31;
+        public const int CurrentVersion = 32;
         /// <summary>Volume of the mountain lake (cm³) in the shipped settings of versions 4–21 (migration without settings).</summary>
         public const long LegacyLakeVolume = 400 * HarvestInventory.CubicMetre;
+        /// <summary>Biomass (cm³) of one harvested plant in versions 4–31 (migration to <see cref="plantBiomass"/>).</summary>
+        public const long LegacyPlantVolume = HarvestInventory.CubicMetre;
 
         /// <summary>Contracts after which the workshop grant is paid once (Plan 4.1: the blueprint arrives with contract 2).</summary>
         public const int WorkshopGrantContracts = 2;
@@ -655,6 +681,25 @@ namespace PlanetHarvest.Core
                 freight?.UpgradeToCannon(program);
                 version = 31;
             }
+            if (version == 31)
+            {
+                UpgradeToV32();
+                version = 32;
+            }
+        }
+
+        /// <summary>
+        /// Version 31 → 32 (excavation sites and wild flora). Sites: nobody had dug one free, the ground tells how far each
+        /// one is. Called once by <see cref="Upgrade(FreightProgram, UpgradeCatalog, long)"/>, which sets the version.
+        /// </summary>
+        private void UpgradeToV32()
+        {
+            excavated = Array.Empty<int>();
+            excavatedSent = true;
+            // Wild flora: every plant stands anew. The old trees are gone, their biomass stays booked as extracted.
+            flora = null;
+            plantBiomass = (plants != null ? plants.Length : 0) * LegacyPlantVolume;
+            plants = null;
         }
 
         /// <summary>Version 22 → 23: <see cref="guest"/> becomes <see cref="guests"/>[0] (seat 1, no id, no name).</summary>
@@ -741,13 +786,9 @@ namespace PlanetHarvest.Core
             Machines.MiningRobot.ValidateZones(fleet, precision, sweepers);
             WaterWorks.Validate(waterWorks, rules.WaterCapacities(moon.Earth));
             ValidateBuildState(moon.Data.Radius, program, full);
-            plants ??= Array.Empty<Vector3Int>();
-            if (plants.Length > 0)
-            {
-                var distinct = new HashSet<Vector3Int>();
-                foreach (var plant in plants)
-                    if (!rules.IsPlant(plant) || !distinct.Add(plant)) throw new InvalidDataException("Ungültige Pflanzenernte.");
-            }
+            string siteError = Progression.ExcavationSites.Check(excavated, moon.Earth?.Baked?.Structures);
+            if (siteError != null) throw new InvalidDataException("Ungültige Grabungsstätten: " + siteError);
+            if (!Planets.Flora.FloraState.IsValid(flora) || plantBiomass < 0) throw new InvalidDataException("Ungültige Pflanzenernte.");
             host.Validate(upgrades, developer);
             foreach (var member in guests) member.Validate(upgrades, developer);
             int slots = HarvestInventory.MaterialSlots;
@@ -779,7 +820,7 @@ namespace PlanetHarvest.Core
             if (!full || developer) return;
             // Extracted per material: mined cells, water drawn from the lakes and the sea, harvested plants.
             quantities[(int)MaterialId.Water] += WaterWorks.Drawn(waterWorks);
-            quantities[(int)MaterialId.Biomass] += plants.Length * (long)rules.Water.BiomassPerPlant * HarvestInventory.CubicMetre;
+            quantities[(int)MaterialId.Biomass] += plantBiomass;
             ValidateBalance(program, quantities);
         }
 

@@ -31,6 +31,8 @@ namespace PlanetHarvest.Core
         public const string LeviathanSwitch = "-ph-benchmark-leviathan";
         /// <summary>Endgame (QA-008): a singularity of radius 16 m every 8 s, thrown from a meadow 60 m from the base.</summary>
         public const string SingularitySwitch = "-ph-benchmark-singularity";
+        /// <summary>Wilderness: standing in the thickest primeval forest, view panning (cost of Planets/Flora).</summary>
+        public const string ForestSwitch = "-ph-benchmark-forest";
         /// <summary>
         /// Open-pit mining (Plan 3.4): the bucket-wheel excavator digs the showcase pit's first bench on autopilot for
         /// <see cref="BaggerDuration"/> s (real simulation: bench rule, slew, jobs) and reports the bench check.
@@ -48,7 +50,11 @@ namespace PlanetHarvest.Core
         public const float IndustryDuration = 90;
         private static int baggerStage;
         private const float ThrowInterval = 8, SinkSeconds = 2.5f, BaggerCycle = 8, BaggerAdvance = 1.5f;
-        private static bool aboard, inventory, tunnel, onBase, harbour, pit, leviathan, singularity, bagger, industry;
+        private static bool aboard, inventory, tunnel, onBase, harbour, pit, leviathan, singularity, bagger, industry, forest;
+        // Forest: main-thread cost and size of the vegetation over the measurement.
+        private double floraTotalMs, floraWorstMs;
+        private long floraPlants, floraShadows, floraCalls;
+        private int floraFrames;
         // Industry benchmark: scene, per-frame probe, set-up time and the wait for the island index.
         private IndustryScenario industryRun;
         private IndustryProbe industryProbe;
@@ -88,9 +94,10 @@ namespace PlanetHarvest.Core
             singularity = System.Array.Exists(args, a => a == SingularitySwitch);
             bagger = System.Array.Exists(args, a => a == BaggerSwitch);
             industry = System.Array.Exists(args, a => a == IndustrySwitch);
+            forest = System.Array.Exists(args, a => a == ForestSwitch);
             int stageArg = System.Array.IndexOf(args, BaggerStageSwitch);
             if (stageArg >= 0 && stageArg + 1 < args.Length) int.TryParse(args[stageArg + 1], out baggerStage);
-            if (!aboard && !inventory && !tunnel && !onBase && !harbour && !pit && !leviathan && !singularity && !bagger && !industry &&
+            if (!aboard && !inventory && !tunnel && !onBase && !harbour && !pit && !leviathan && !singularity && !bagger && !industry && !forest &&
                 !System.Array.Exists(args, a => a == Switch)) return;
             DontDestroyOnLoad(new GameObject("Bildraten-Messung").AddComponent<FrameBenchmark>());
         }
@@ -126,9 +133,10 @@ namespace PlanetHarvest.Core
                 }
                 if (harbour && earth.Baked != null && earth.Baked.TryGetSite("harbour.towers", out var site))
                 {
-                    // Same spot as the comparison view "hafen_treppe" (Docs/Art/Vergleich/ansichten.json).
-                    Vector3 local = site.Position + site.Rotation * new Vector3(18, -3.2f, 27.2f);
-                    Vector3 up = local.normalized;
+                    // Same spot as the comparison view "hafen" (Docs/Art/Vergleich/ansichten.json): on the earth behind the
+                    // eastern quays, looking along the water front.
+                    Vector3 up = (site.Position + site.Rotation * new Vector3(24, 0, 35)).normalized;
+                    Vector3 local = up * earth.SurfaceRadius(up);
                     mining.Place(Station.CrewLocation.Planet, mining.Planet.transform.TransformPoint(local + up * .1f),
                         Quaternion.LookRotation(mining.Planet.transform.TransformDirection(site.Rotation * Vector3.left),
                             mining.Planet.transform.TransformDirection(up)));
@@ -144,6 +152,7 @@ namespace PlanetHarvest.Core
                         Quaternion.LookRotation(mining.Planet.transform.TransformDirection(frame * Vector3.forward), mining.Planet.transform.TransformDirection(up)));
                 }
                 if (leviathan || singularity) PrepareEndgame();
+                if (forest) PrepareForest();
                 if (bagger) PrepareBagger();
                 if (industry) PrepareIndustry();
                 sink = new HarvestInventory(1_000_000L * HarvestInventory.CubicMetre);
@@ -181,6 +190,7 @@ namespace PlanetHarvest.Core
                 schedulerTotalMs += (float)ms;
                 schedulerWorstMs = Mathf.Max(schedulerWorstMs, (float)ms);
                 industryProbe?.Sample();
+                if (forest) SampleForest();
             }
             if (leviathan) DriveLeviathan(elapsed);
             if (bagger) DriveBagger(elapsed);
@@ -197,7 +207,7 @@ namespace PlanetHarvest.Core
                 else industryDropped++;
             }
             // The overhaul scenes measure the look, not digging next to the spawn.
-            if (!harbour && !pit && !leviathan && !singularity && !bagger && !industry && Time.unscaledTime >= nextDig) Dig();
+            if (!harbour && !pit && !leviathan && !singularity && !bagger && !industry && !forest && Time.unscaledTime >= nextDig) Dig();
             if (elapsed >= WarmUp + (bagger ? BaggerDuration : industry ? IndustryDuration : Duration)) Finish();
         }
 
@@ -311,6 +321,46 @@ namespace PlanetHarvest.Core
             if (!mining.Vehicles.TryMount(kind, mining.RiderId, ground + away * 20)) Debug.LogWarning("[Benchmark] leviathan mount failed");
         }
 
+        /// <summary>The spot with the most plants among the primeval forest sectors, on dry and walkable ground.</summary>
+        private void PrepareForest()
+        {
+            var planet = mining.Planet;
+            var map = mining.Flora ? mining.Flora.Map : null;
+            if (map == null) { Debug.LogWarning("[Benchmark] no vegetation"); return; }
+            var plants = new List<Planets.Flora.PlantInfo>(Planets.Flora.FloraField.SlotsPerSector);
+            int most = -1;
+            Vector3 best = planet.Earth.SpawnDirection;
+            for (int s = 0; s < map.SectorCount; s++)
+            {
+                Vector3 n = map.Centre(s);
+                if (planet.Earth.BiomeAt(n) != Planets.SurfaceBiome.DeepForest || planet.Earth.WaterBodyAt(n) >= 0) continue;
+                int count = Planets.Flora.FloraField.Plants(map, s, plants);
+                if (count <= most) continue;
+                most = count;
+                best = n;
+            }
+            if (most < 0) Debug.LogWarning("[Benchmark] this world has no primeval forest");
+            Vector3 up = planet.transform.TransformDirection(best);
+            Vector3 ground = planet.transform.TransformPoint(best * planet.Earth.SurfaceRadius(best));
+            // Room for the body: the trunk colliders would otherwise push the player away.
+            mining.Flora.Clear(ground, 1, false);
+            Vector3 forward = Vector3.Cross(up, Mathf.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            mining.Place(Station.CrewLocation.Planet, ground + up * 1.2f, Quaternion.LookRotation(forward, up));
+            Debug.Log($"[Benchmark] Urwald: {most} Pflanzen im Sektor");
+        }
+
+        private void SampleForest()
+        {
+            var flora = mining.Flora ? mining.Flora.Renderer : null;
+            if (!flora) return;
+            floraFrames++;
+            floraTotalMs += flora.LastFrameMs;
+            if (flora.LastFrameMs > floraWorstMs) floraWorstMs = flora.LastFrameMs;
+            floraPlants += flora.DrawnPlants;
+            floraShadows += flora.DrawnShadows;
+            floraCalls += flora.DrawCalls;
+        }
+
         /// <summary>Sink for the first seconds, then swim a wide circle with the maw open.</summary>
         private void DriveLeviathan(float elapsed)
         {
@@ -373,7 +423,7 @@ namespace PlanetHarvest.Core
             text.AppendLine("# Planet Harvest · Bildraten-Messung (Player-Build, Rendering aktiv)");
             text.AppendLine($"Datum: {System.DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · " +
                 $"{Screen.width}x{Screen.height} · Qualität {QualitySettings.names[QualitySettings.GetQualityLevel()]} · VSync {QualitySettings.vSyncCount}");
-            text.AppendLine($"Ort: {(industry ? "Industrie (Plan §11): Rand der Schaugrube mit Inseln, Rastergebäuden, Robotern, Ketten und Drohnen" : bagger ? "Schaugrube, Schaufelradbagger auf Bank 1 vor der 9-m-Wand (Autopilot)" : leviathan ? "Leviathan, schwimmt mit offenem Schlund (r 16 m) im Kreis" : singularity ? "Wiese 60 m vor der Basis, Singularität r 16 m alle 8 s" : aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : harbour ? "Hafen (Kai, Türme, Wasser, 3D-Gras)" : pit ? "Schaugrube mit Schaufelradbagger" : "Planetenoberfläche")}");
+            text.AppendLine($"Ort: {(forest ? "Urwald (dichtester Sektor, Bäume und Unterwuchs bis 160 m)" : industry ? "Industrie (Plan §11): Rand der Schaugrube mit Inseln, Rastergebäuden, Robotern, Ketten und Drohnen" : bagger ? "Schaugrube, Schaufelradbagger auf Bank 1 vor der 9-m-Wand (Autopilot)" : leviathan ? "Leviathan, schwimmt mit offenem Schlund (r 16 m) im Kreis" : singularity ? "Wiese 60 m vor der Basis, Singularität r 16 m alle 8 s" : aboard ? "Raumstation (Planet durch die Kuppel)" : inventory ? "Planetenoberfläche, Inventar offen (3D-Vorschau)" : tunnel ? "Startgalerie (unter Tage)" : onBase ? "Elevator-Plattform (Deck)" : harbour ? "Hafen (Kai, Türme, Wasser, 3D-Gras)" : pit ? "Schaugrube mit Schaufelradbagger" : "Planetenoberfläche")}");
             text.AppendLine($"Laden bis Szene: {loadSeconds.ToString("F1", c)} s · längster der ersten Frames {firstFrames.ToString("F1", c)} s · Speicher (Unity) {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB · " +
                 $"Chunks mit Daten {mining.Planet.Data.SampledChunks} · Planet {mining.Planet.Data.InitialCount} Zellen");
             text.AppendLine(industry
@@ -383,6 +433,7 @@ namespace PlanetHarvest.Core
                 ? $"Bagger gräbt durchgehend und fährt je {BaggerCycle.ToString(c)} s {BaggerAdvance.ToString(c)} s vor (Autopilot, echte Simulation)."
                 : "Kamera schwenkt, ") + (bagger ? "" : leviathan
                 ? $"Leviathan sinkt {SinkSeconds.ToString(c)} s und frisst dann im Kreis (Autopilot, echte Simulation)."
+                : forest ? "kein Bohrloch-Graben."
                 : singularity ? $"alle {ThrowInterval:0} s eine Singularität (r 16 m) nach vorn und 20° abwärts."
                 : $"alle {DigInterval.ToString(c)} s ein Bohrloch (r≈2 m)."));
             text.AppendLine($"Frames: {frames.Count} · Mittel {mean.ToString("F2", c)} ms ({(mean > 0 ? 1000 / mean : 0).ToString("F0", c)} FPS) · " +
@@ -393,6 +444,10 @@ namespace PlanetHarvest.Core
                 $"Max {schedulerWorstMs.ToString("F2", c)} ms je Frame · in den Orbit {(mining.Elevator.Freight.TotalDelivered - startDelivered) / HarvestInventory.CubicMetre} m³ · Würfe {throws}");
             text.AppendLine(SaveSize());
             if (bagger) text.AppendLine(BaggerReport(c));
+            if (forest && floraFrames > 0)
+                text.AppendLine($"Flora: Hauptthread Mittel {(floraTotalMs / floraFrames).ToString("F2", c)} ms (Ziel ≤ 1,5) · Max {floraWorstMs.ToString("F2", c)} ms · " +
+                    $"je Bild {floraPlants / floraFrames} Pflanzen, {floraShadows / floraFrames} Schattenwerfer, {floraCalls / floraFrames} Zeichenaufrufe · " +
+                    $"{mining.Flora.LoadedSectors} Sektoren geladen, {mining.Flora.SolidCapsules} Kollisionskapseln");
             text.AppendLine($"Abgebaute Zellen: {cellsMined} · Chunk-Rebuilds: {rebuilds} · Meshing {(rebuilds > 0 ? rebuildMs / rebuilds : 0).ToString("F2", c)} ms je Chunk");
             if (industry) IndustryReport(text, c, Pct(.95f), Pct(.99f));
             else if (industryProbe != null)
@@ -401,7 +456,7 @@ namespace PlanetHarvest.Core
                 text.AppendLine("## GC, Speicher und Systemzeiten (Vergleichslauf ohne Industrie-Szene)");
                 industryProbe.Append(text, c);
             }
-            string path = Path.Combine(Application.persistentDataPath, industry ? "benchmark-industrie.txt" : bagger ? "benchmark-bagger.txt" : leviathan ? "benchmark-leviathan.txt" : singularity ? "benchmark-singularity.txt" : aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
+            string path = Path.Combine(Application.persistentDataPath, forest ? "benchmark-forest.txt" : industry ? "benchmark-industrie.txt" : bagger ? "benchmark-bagger.txt" : leviathan ? "benchmark-leviathan.txt" : singularity ? "benchmark-singularity.txt" : aboard ? "benchmark-station.txt" : inventory ? "benchmark-inventory.txt"
                 : tunnel ? "benchmark-tunnel.txt" : onBase ? "benchmark-base.txt" : harbour ? "benchmark-harbor.txt" : pit ? "benchmark-pit.txt" : "benchmark.txt");
             File.WriteAllText(path, text.ToString());
             Debug.Log("[Benchmark] " + text);

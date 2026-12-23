@@ -105,6 +105,7 @@ namespace PlanetHarvest.Editor
             if (diving) diving.Show(eye, true);
             // Instanced layers are queued per frame; queue them again for this off-frame render.
             if (landscape && landscape.Grass) landscape.Grass.DrawFor(eye);
+            if (landscape && landscape.Flora && landscape.Flora.Renderer) landscape.Flora.Renderer.DrawFor(eye);
             string dir = Path.Combine(Folder, preset.name);
             Directory.CreateDirectory(dir);
             string file = Path.Combine(dir, stage + ".png");

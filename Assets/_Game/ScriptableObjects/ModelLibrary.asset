@@ -161,5 +161,6 @@ MonoBehaviour:
   crewController: {fileID: 9100000, guid: 93e125f8969a4d64cb2141bb71904eb2, type: 2}
   icons: {fileID: 11400000, guid: c133865e3505540429d3221354494f10, type: 2}
   coast: {fileID: 11400000, guid: 4db6dba96086aee4d9de5368d0415b58, type: 2}
+  flora: {fileID: 11400000, guid: 995637336d59a4b2885fa8e3bf68eff4, type: 2}
   buildings: {fileID: 11400000, guid: 86860b3ab0ecede4b9dd8500aea1f360, type: 2}
   characters: {fileID: 11400000, guid: 1b3ba49d520ec4d21a5ed166ddd41709, type: 2}

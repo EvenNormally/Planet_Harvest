@@ -37,6 +37,17 @@ namespace PlanetHarvest.Planets
         public static bool Grows(SurfaceBiome biome) =>
             biome != SurfaceBiome.RockField && biome != SurfaceBiome.CrystalSteppe;
 
+        /// <summary>Share of the grass that is left under trees and undergrowth (ferns and bushes take its place there).</summary>
+        public static float Share(SurfaceBiome biome) => biome switch
+        {
+            SurfaceBiome.DeepForest => .4f,
+            SurfaceBiome.TentacleJungle => .45f,
+            SurfaceBiome.MushroomForest => .5f,
+            SurfaceBiome.SporeFields => .6f,
+            SurfaceBiome.GlowMarsh => .6f,
+            _ => 1
+        };
+
         /// <summary>
         /// Adds the clumps of one mesh. <paramref name="excluded"/> (planet-local point, up) may veto spots covered by
         /// buildings or paving. Returns the number of clumps added.
@@ -58,7 +69,7 @@ namespace PlanetHarvest.Planets
                 float coast = ShoreMap.Decode(Mathf.Min(colors[ia].a, Mathf.Min(colors[ib].a, colors[ic].a)));
                 if (coast < .3f) continue;
                 bool dune = coast < ShoreMap.DuneTop;
-                float stand = dune ? Mathf.Lerp(.05f, .45f, Mathf.InverseLerp(ShoreMap.BeachTop, ShoreMap.DuneTop, coast)) : 1;
+                float stand = dune ? Mathf.Lerp(.05f, .45f, Mathf.InverseLerp(ShoreMap.BeachTop, ShoreMap.DuneTop, coast)) : Share(biome);
                 if (dune) biome = SurfaceBiome.Shore;
                 Vector3 cross = Vector3.Cross(b - a, c - a);
                 float area = cross.magnitude * .5f;

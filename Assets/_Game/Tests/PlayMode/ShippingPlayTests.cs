@@ -17,7 +17,7 @@ using UnityEngine.TestTools;
 namespace PlanetHarvest.Tests
 {
     /// <summary>
-    /// Acceptance of the loading bay, sales, the shot, unlocks, hotbar and inventory navigation on the real planet with the
+    /// Acceptance of the container ring, sales, the shot, unlocks, hotbar and inventory navigation on the real planet with the
     /// normal player input (synthetic gamepad / keyboard).
     /// </summary>
     public class ShippingPlayTests
@@ -114,7 +114,7 @@ namespace PlanetHarvest.Tests
                 yield return Press(pad, GamepadButton.East);
                 Assert.AreEqual(FieldMenu.Closed, mining.Menu);
                 Assert.AreEqual(iron, freight.Credits, "The shot pays when it arrives");
-                until = Time.time + EarthFreight.FlightSeconds + 1;
+                until = Time.time + EarthFreight.ShotSeconds + 1;
                 while (Time.time < until && freight.ShotFlying) yield return null;
                 Assert.AreEqual(20 * Unit, freight.Delivered(MaterialId.Soil));
                 Assert.AreEqual(12 * Unit, freight.Delivered(MaterialId.Stone));
@@ -153,7 +153,7 @@ namespace PlanetHarvest.Tests
         }
 
         [UnityTest]
-        public IEnumerator PortPlotsAndLoadingBayLeaveWalkwaysAndThePlayerWalksEverywhere()
+        public IEnumerator PortPlotsAndContainerRingLeaveWalkwaysAndThePlayerWalksEverywhere()
         {
             yield return Load();
             var mining = Object.FindFirstObjectByType<EarthMining>();
@@ -163,7 +163,7 @@ namespace PlanetHarvest.Tests
             var freight = elevator.Freight;
             Assert.NotNull(rig, "Model loaded");
             Assert.AreEqual(2, rig.Ramps.Count, "Two ramps");
-            Assert.GreaterOrEqual(rig.Slots.Count, 16, "Plots for every material plus reserve");
+            Assert.AreEqual(freight.Program.Materials.Count, rig.Slots.Count, "A plot for every material");
             Assert.IsTrue(rig.IntakeSlot.HasValue, "Intake hopper plot");
             // Footprint of a port plot (tangential × radial, m).
             var size = new Vector2(2, 1.875f);
@@ -186,22 +186,20 @@ namespace PlanetHarvest.Tests
                 Assert.AreEqual(rig.DeckHeight, root.InverseTransformPoint(elevator.Slot(i).position).y, .05f, $"Plot {i} on the deck");
 
             float innerWalk = (rig.TowerFoot + inner) * .5f, outerWalk = (outer + elevator.PlatformRadius - .3f) * .5f;
-            // The loading bay: every bay leaves the outer walkway free for the largest container, and the containers of the
-            // running stage do not touch each other. Its side of the inner walkway belongs to the loader.
-            Vector3 bayCentre = Vector3.zero;
+            // The ring: every pedestal leaves the outer walkway free for the largest container, and the containers of the
+            // running stage do not touch each other. The inner walkway at the foot of the upright rail belongs to the loader.
             for (int i = 0; i < elevator.BayCount; i++)
             {
                 Vector3 bay = root.InverseTransformPoint(elevator.Bay(i).position);
-                bayCentre += new Vector3(bay.x, 0, bay.z);
                 float reach = StageCapsule.TemplateDiameter * .5f * StageCapsule.LargestScale;
                 Assert.Less(new Vector2(bay.x, bay.z).magnitude + reach, outerWalk - .4f, $"Bay {i} leaves the outer walkway");
             }
-            float loading = Mathf.Atan2(bayCentre.x, bayCentre.z) * Mathf.Rad2Deg;
+            const float loading = LoaderMotion.HomeAzimuth;
             bool AtLoader(float angle) => Mathf.Abs(Mathf.DeltaAngle(angle, loading)) < 75;
             var soil = elevator.Capsule(MaterialId.Soil);
             var stone = elevator.Capsule(MaterialId.Stone);
             Assert.Greater(Vector3.Distance(soil.transform.position, stone.transform.position), soil.Radius + stone.Radius + .5f, "Containers stand apart");
-            foreach (var ramp in rig.Ramps) Assert.IsFalse(AtLoader(ramp.Yaw), $"{ramp.Prefix} ends beside the loading bay");
+            foreach (var ramp in rig.Ramps) Assert.IsFalse(AtLoader(ramp.Yaw), $"{ramp.Prefix} ends beside the upright rail");
             // Headroom: nothing lower than 2.6 m above the walkways.
             for (float a = 0; a < 360; a += 5)
                 foreach (float r in new[] { innerWalk, outerWalk })
@@ -219,7 +217,7 @@ namespace PlanetHarvest.Tests
             }
             var main = rig.Ramps[0];
             var rear = rig.Ramps[1];
-            // Up the main ramp, once along the rim, around the tower up to the loading bay on both sides, between two
+            // Up the main ramp, once along the rim, around the tower up to the upright rail on both sides, between two
             // neighbouring plots, down the rear ramp.
             var route = new List<Vector3>();
             for (float t = 0; t <= 1.001f; t += .2f) route.Add(RampPoint(main, t));

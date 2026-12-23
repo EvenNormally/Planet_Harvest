@@ -82,6 +82,11 @@ namespace PlanetHarvest.Art
         [SerializeField] private CoastModelSet coast;
         public CoastModelSet Coast => coast;
 
+        [Tooltip("Pflanzen: Meshes, Material und Regeln je Art (Editor/FloraImport).")]
+        [SerializeField] private Planets.Flora.FloraCatalog flora;
+        /// <summary>Species of the wild planet; null until imported (then nothing grows).</summary>
+        public Planets.Flora.FloraCatalog Flora => flora;
+
         [Tooltip("Gebäude und Konstruktionsbausatz nach Modellname (Editor/BuildingModelImport).")]
         [SerializeField] private BuildingModelSet buildings;
         /// <summary>Building and construction kit models; null until imported (every user has a primitive fallback).</summary>

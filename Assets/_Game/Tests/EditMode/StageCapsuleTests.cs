@@ -2,11 +2,12 @@ using NUnit.Framework;
 using PlanetHarvest.Logistics;
 using PlanetHarvest.Mining;
 using PlanetHarvest.Progression;
+using System.Collections.Generic;
 using UnityEditor;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>Size of the stage capsules and the number of loading bays the shipped contracts need.</summary>
+    /// <summary>Size of the stage containers, their kinds and the number of chamber places the shipped contracts need.</summary>
     public class StageCapsuleTests
     {
         private const long Unit = HarvestInventory.CubicMetre;
@@ -39,7 +40,17 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void EveryShippedContractFitsTheLoadingBays()
+        public void EveryMaterialHasAContainerOfItsOwnKind()
+        {
+            var program = ShippedProgram();
+            Assert.AreEqual(12, program.Materials.Count, "one pedestal of the ring per material");
+            var kinds = new HashSet<ContainerKind>();
+            foreach (var spec in program.Materials) Assert.IsTrue(kinds.Add(spec.Container), $"{spec.Id} shares its container {spec.Container}");
+            Assert.AreEqual(System.Enum.GetValues(typeof(ContainerKind)).Length, kinds.Count);
+        }
+
+        [Test]
+        public void EveryShippedContractFitsTheChamber()
         {
             var program = ShippedProgram();
             Assert.Greater(program.Contracts.Count, 0);
@@ -52,7 +63,7 @@ namespace PlanetHarvest.Tests
         }
 
         [Test]
-        public void AContractWithMoreRequirementsThanBaysIsRejected()
+        public void AContractWithMoreRequirementsThanChamberPlacesIsRejected()
         {
             var materials = new[] { MaterialId.Soil, MaterialId.Stone, MaterialId.IronOre, MaterialId.CopperOre, MaterialId.Quartz };
             MaterialRequirement[] First(int count)

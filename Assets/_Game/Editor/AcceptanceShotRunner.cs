@@ -10,7 +10,7 @@ using UnityEngine;
 namespace PlanetHarvest.Editor
 {
     /// <summary>
-    /// Editor play-mode helper for the acceptance images of the cannon/loading bay/inventory order: material stream at
+    /// Editor play-mode helper for the acceptance images of the cannon/container ring/inventory order: material stream at
     /// the hopper, loading screen, loader trip, shot, deck from above, four sides and the walkway, stage capsules,
     /// HUD early/late and every inventory tab in German and English at 1080p and 21:9, each next to the reference
     /// image. Changes the running game (unlocks, credits, backpack) – never run on a session you want to keep.
@@ -73,8 +73,8 @@ namespace PlanetHarvest.Editor
                 foreach (var spec in elevator.Freight.Program.Materials)
                     if (elevator.Freight.Unlocks.IsUnlocked(spec.Id)) mining.Inventory.TryAdd(spec.Id, 2 * unit);
                 Vector3 intake = elevator.IntakePoint;
-                // Behind and above the hopper, looking over it towards the loading bay.
-                Vector3 slot = elevator.Bay(0).position;
+                // Behind and above the hopper, looking over it towards the first container of the stage.
+                Vector3 slot = StageBay(elevator).position;
                 Vector3 mid = (intake + slot) * .5f;
                 Look(intake + (intake - slot).normalized * 6 + Up(intake) * 9, mid);
                 mining.UnloadAt(mining.Inventory);
@@ -97,12 +97,12 @@ namespace PlanetHarvest.Editor
                 mining.CloseMenu();
             });
 
-            // Stage capsules in the loading bay (start state of a new game: soil and stone), empty, half full, next stage.
+            // Stage capsules in the container ring (start state of a new game: soil and stone), empty, half full, next stage.
             Add(.2f, () => Freeze(true));
             World("stufe_1_leer", () => LookAtBay(elevator, root));
             Add(.2f, () => FillStage(freight, .5f));
             World("stufe_1_halb", () => LookAtBay(elevator, root), 1.6f);
-            Add(.2f, () => { FillStage(freight, 1); LoadAndFire(freight); freight.Advance(Progression.EarthFreight.FlightSeconds); });
+            Add(.2f, () => { FillStage(freight, 1); LoadAndFire(freight); freight.Advance(Progression.EarthFreight.ShotSeconds); });
             World("stufe_2_leer", () => LookAtBay(elevator, root), 1.6f);
             Add(.2f, () => { foreach (var spec in freight.Program.Materials) freight.Unlocks.Unlock(spec.Id); });
 
@@ -160,7 +160,7 @@ namespace PlanetHarvest.Editor
                 LoadAndFire(freight);
                 Vector3 dir = Quaternion.AngleAxis(-40, root.up) * root.forward;
                 Look(deck + dir * 60 + root.up * 8, elevator.MuzzlePoint);
-            }, .35f);
+            }, Progression.EarthFreight.IgnitionSeconds + .35f);
             Add(Progression.EarthFreight.FlightSeconds, () => { });
             Add(.2f, () => Freeze(false));
 
@@ -198,11 +198,17 @@ namespace PlanetHarvest.Editor
             EditorApplication.update += Tick;
         }
 
-        /// <summary>From the rim in front of the loading bay, a little above the capsules.</summary>
+        /// <summary>Pedestal of the first material the running stage asks for (any other one once every stage is delivered).</summary>
+        private static Transform StageBay(Logistics.EarthElevator elevator)
+        {
+            var contract = elevator.Freight.Contracts.Current;
+            return elevator.Bay(contract != null ? elevator.Freight.Program.IndexOf(contract.Requirements[0].Material) : 0);
+        }
+
+        /// <summary>From the rim in front of the first container of the stage, a little above it.</summary>
         private static void LookAtBay(Logistics.EarthElevator elevator, Transform root)
         {
-            Vector3 middle = Vector3.zero;
-            for (int i = 0; i < elevator.BayCount; i++) middle += elevator.Bay(i).position / elevator.BayCount;
+            Vector3 middle = StageBay(elevator).position;
             Vector3 outward = Vector3.ProjectOnPlane(middle - root.position, root.up).normalized;
             Look(middle + outward * 11 + root.up * 5, middle + root.up * 1.5f);
         }

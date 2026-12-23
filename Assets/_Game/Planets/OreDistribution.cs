@@ -40,13 +40,14 @@ namespace PlanetHarvest.Planets
         };
 
         private const int Copper = 0, Iron = 1, Quartz = 2, Crystal = 3, Titanium = 4, Gold = 5, Alien = 6;
-        private const int BiomeCount = (int)SurfaceBiome.SporeFields + 1;
+        private const int BiomeCount = SurfaceBiomes.Count;
 
         /// <summary>
         /// Multiplier per biome (rows in <see cref="SurfaceBiome"/> order) and ore (columns as <see cref="Ores"/>).
         /// Meadow balanced with a little more copper; highland and rock fields iron and titanium; mushroom forest copper;
         /// shore (sea floor) copper and quartz sand; crystal steppe quartz and crystal; glow marsh copper, gold and some
-        /// alien alloy; tentacle jungle alien alloy and titanium; spore fields gold.
+        /// alien alloy; tentacle jungle alien alloy and titanium; spore fields gold; the primeval forest covers the largest
+        /// area and stays balanced like the meadow it replaced, so the planet keeps its amount of every ore.
         /// </summary>
         private static readonly float[,] Factor =
         {
@@ -60,10 +61,11 @@ namespace PlanetHarvest.Planets
             /* Glow    */ { 1.4f, 0.8f, 0.7f, 1.0f, 0.8f, 1.8f, 1.4f },
             /* Tentacle*/ { 0.8f, 1.0f, 0.7f, 1.0f, 1.5f, 0.9f, 2.6f },
             /* Spore   */ { 0.9f, 0.9f, 0.7f, 1.0f, 0.9f, 2.3f, 1.3f },
+            /* Forest  */ { 1.2f, 1.1f, 0.9f, 0.6f, 1.0f, 0.9f, 1.0f },
         };
 
         /// <summary>How often a deposit forms at all (multiplies the deposit chance; average about 1).</summary>
-        private static readonly float[] Richness = { 1.0f, 1.25f, 1.0f, 1.35f, 0.8f, 1.1f, 0.9f, 1.1f, 1.0f };
+        private static readonly float[] Richness = { 1.0f, 1.25f, 1.0f, 1.35f, 0.8f, 1.1f, 0.9f, 1.1f, 1.0f, 1.0f };
 
         /// <summary>Highest <see cref="Richness"/>: the generator rejects cells above it before it looks up the biome.</summary>
         public const float MaxRichness = 1.35f;

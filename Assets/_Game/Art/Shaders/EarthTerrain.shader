@@ -48,6 +48,8 @@ Shader "Planet Harvest/Earth Terrain"
                 half3 normalWS : TEXCOORD2;
                 half4 tint : TEXCOORD3;    // turf, burial, biome, shore height
                 half fog : TEXCOORD4;
+                // Biome index, flat per triangle: blended between two vertices it would run through every biome in between.
+                nointerpolation half biome : TEXCOORD5;
             };
 
             Varyings Vert(Attributes v)
@@ -58,6 +60,7 @@ Shader "Planet Harvest/Earth Terrain"
                 o.p = v.p.xyz;
                 o.normalWS = TransformObjectToWorldNormal(v.n);
                 o.tint = v.color;
+                o.biome = round(v.color.b * 16);
                 o.fog = ComputeFogFactor(o.clip.z);
                 return o;
             }
@@ -344,6 +347,29 @@ Shader "Planet Harvest/Earth Terrain"
                 return SRGBToLinear(c);
             }
 
+            // Forest seen from beyond the plants (Planets/Flora draws them to about 160 m): crowns as rounded light patches
+            // with dark gaps, tinted per biome like GlobeMath.Ground (Art/PlanetGlobe.cs) - change both together. Returns how
+            // much of the ground is canopy (0 near the eye and outside the forest biomes).
+            half Canopy(int biome, float3 p, inout half3 ground, float eyeDistance)
+            {
+                half amount = smoothstep(115, 165, eyeDistance);
+                UNITY_BRANCH
+                if (amount <= 0 || (biome != 2 && biome < 6)) return 0;
+                half3 low = half3(0.10, 0.29, 0.16), high = half3(0.31, 0.52, 0.21);
+                if (biome == 2) { low = half3(0.14, 0.38, 0.28); high = half3(0.52, 0.62, 0.36); }
+                else if (biome == 6) { low = half3(0.05, 0.31, 0.34); high = half3(0.16, 0.58, 0.52); }
+                else if (biome == 7) { low = half3(0.33, 0.12, 0.33); high = half3(0.62, 0.27, 0.52); }
+                else if (biome == 8) { low = half3(0.31, 0.47, 0.14); high = half3(0.58, 0.71, 0.25); }
+                // Crowns of 6 to 9 m; the detail fades out before it gets smaller than a pixel.
+                half detail = 1 - smoothstep(350, 900, eyeDistance);
+                float crowns = lerp(0.5, Noise(p * 0.21) * 0.65 + Noise(p * 0.47 + 7.7) * 0.35, detail);
+                half3 colour = lerp(low, high, smoothstep(0.28, 0.72, crowns * 0.7 + Noise(p * 0.035) * 0.3));
+                // Single orange caps stand out of the mushroom forest.
+                if (biome == 2) colour = lerp(colour, half3(0.86, 0.48, 0.27), smoothstep(0.70, 0.78, Noise(p * 0.31 + 3.9)) * detail);
+                ground = lerp(ground, SRGBToLinear(colour) * lerp(1, 0.78 + 0.3 * smoothstep(0.2, 0.6, crowns), detail), amount);
+                return amount;
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 p = i.p;
@@ -352,7 +378,7 @@ Shader "Planet Harvest/Earth Terrain"
                 float patch = Noise(p * 0.18) * 0.65 + Noise(p * 0.55) * 0.35;
                 float fine = Noise(p * 3.7);
                 float depth = i.tint.y * i.tint.y * 220;
-                int biome = (int)round(i.tint.z * 16);
+                int biome = (int)round(i.biome);
                 // Surface structure at two scales: the tile itself up close, and one about six times as large, turned
                 // and shifted so the two never line up, for the middle distance. Beyond that only the patches remain.
                 float tile = max(_PH_Terrain.w, 0.5);
@@ -393,11 +419,24 @@ Shader "Planet Harvest/Earth Terrain"
                     else if (biome == 6) { grassLow = half3(0.06, 0.38, 0.42); grassHigh = half3(0.18, 0.66, 0.62); }
                     else if (biome == 7) { grassLow = half3(0.48, 0.16, 0.44); grassHigh = half3(0.76, 0.32, 0.62); }
                     else if (biome == 8) { grassLow = half3(0.44, 0.62, 0.18); grassHigh = half3(0.66, 0.80, 0.27); }
+                    else if (biome == 9) { grassLow = half3(0.17, 0.33, 0.15); grassHigh = half3(0.33, 0.47, 0.19); }
                     half3 grass = SRGBToLinear(lerp(grassLow, grassHigh, smoothstep(0.3, 0.75, patch)));
+                    // Primeval forest floor: moss with drifts of brown leaf litter and single bright leaves.
+                    UNITY_BRANCH
+                    if (biome == 9)
+                    {
+                        float litter = smoothstep(0.48, 0.66, Noise(p * 0.8 + 11.3) * 0.6 + Noise(p * 2.7 + 4.1) * 0.4);
+                        half3 leaves = lerp(half3(0.35, 0.24, 0.14), half3(0.52, 0.37, 0.19), fine);
+                        leaves = lerp(leaves, half3(0.70, 0.50, 0.20), smoothstep(0.80, 0.88, Noise(p * 6.1 + 2.7)));
+                        grass = lerp(grass, SRGBToLinear(leaves), litter * 0.75);
+                    }
                     grass *= (0.94 + 0.1 * fine) * turfTone;
+                    // Beyond the plants' view distance the forest biomes show as canopy, so a wood never looks bare from afar.
+                    half canopy = Canopy(biome, p, grass, eyeDistance);
                     // Ragged turf lip over a band of dark red earth where the grass ends at a cut or slope.
                     half turf = saturate(i.tint.x);
                     half lip = smoothstep(0.42, 0.62, turf + (Noise(p * 1.9) - 0.5) * 0.45);
+                    lip = max(lip, canopy * smoothstep(0.05, 0.3, turf));
                     half earth = smoothstep(0.02, 0.25, turf) * (1 - lip);
                     float coast = lerp(-26, 6, i.tint.w);
                     half slope = saturate(dot(normalize(i.normalWS), normalize(TransformObjectToWorldDir(p / max(radius, 1e-3)))));
@@ -451,7 +490,7 @@ Shader "Planet Harvest/Earth Terrain"
                 if (_Mark.a < 0.99)
                     lit += _Mark.rgb * (1 - _Mark.a) * 3 * (0.65 + 0.35 * sin(_Time.y * 1.7 + Noise(p * 0.35) * 6.2832));
                 // Glow marsh: faint bioluminescent speckles in the turf.
-                if (_Layer < 0.5 && biome == 6)
+                if (_Layer < 0.5 && biome == 6 && eyeDistance < 170)
                     lit += SRGBToLinear(half3(0.25, 0.95, 0.85)) * 0.35 * saturate(i.tint.x) * smoothstep(0.78, 0.86, Noise(p * 2.3));
                 lit = PlanetRim(lit, normalWS, i.positionWS, 0.08);
                 // Build grid (build mode only). The strength is a global uniform, so the branch is uniform (derivatives

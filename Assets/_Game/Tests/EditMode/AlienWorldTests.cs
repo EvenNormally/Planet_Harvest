@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace PlanetHarvest.Tests
 {
-    /// <summary>Generator 6: 150-m planet, alien biomes and large lakes.</summary>
+    /// <summary>Generator 9: 150-m planet, overgrown with forest, alien biomes and large lakes.</summary>
     public class AlienWorldTests
     {
         private static readonly EarthPlanetField Field = new EarthPlanetField(7219);
@@ -31,6 +31,25 @@ namespace PlanetHarvest.Tests
                 alien += counts[biome];
             }
             Assert.Greater(alien, samples / 3);
+        }
+
+        [Test]
+        public void TheForestCoversMostOfTheLand()
+        {
+            int land = 0, forest = 0, deep = 0;
+            const int samples = 8000;
+            for (int i = 0; i < samples; i++)
+            {
+                float y = 1 - 2 * (i + .5f) / samples, ring = Mathf.Sqrt(1 - y * y), angle = i * 2.399963f;
+                var n = new Vector3(ring * Mathf.Cos(angle), y, ring * Mathf.Sin(angle));
+                if (Field.InLakeBasin(n, out _)) continue;
+                land++;
+                var biome = Field.BiomeAt(n);
+                if (SurfaceBiomes.IsForest(biome)) forest++;
+                if (biome == SurfaceBiome.DeepForest) deep++;
+            }
+            Assert.Greater(forest, land * .55f, "a wild planet");
+            Assert.Greater(deep, 0, "with a primeval forest");
         }
 
         [Test]

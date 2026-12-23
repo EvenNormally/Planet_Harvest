@@ -545,7 +545,7 @@ namespace PlanetHarvest.Tests
                 for (float until = Time.time + loading; Time.time < until && freight.CheckFire() != FireCheck.Ready;) yield return null;
                 Assert.AreEqual(rewarded, freight.Contracts.Rewarded, "no bonus before the shot");
                 Assert.IsTrue(miner.RequestFire(), $"the stage is loaded ({freight.CheckFire()})");
-                for (float until = Time.time + EarthFreight.FlightSeconds + 1; Time.time < until && freight.ShotFlying;) yield return null;
+                for (float until = Time.time + EarthFreight.ShotSeconds + 1; Time.time < until && freight.ShotFlying;) yield return null;
                 Assert.AreEqual(rewarded + 1, freight.Contracts.Rewarded, "the contract is rewarded");
                 for (float until = Time.time + 20; Time.time < until && freight.Flying != MaterialId.None;) yield return null;
                 yield return new WaitForSeconds(1);

@@ -23,7 +23,7 @@ namespace PlanetHarvest.Progression
     /// <summary>One stage of the cannon: the materials one shot carries, plus a one-time bonus.</summary>
     public sealed class ContractSpec
     {
-        /// <summary>Most materials one stage may ask for: the loading bay of the cannon has this many cradles.</summary>
+        /// <summary>Most materials one stage may ask for: the chamber of the cannon has this many places.</summary>
         public const int MaxRequirements = 4;
 
         private readonly MaterialRequirement[] requirements;

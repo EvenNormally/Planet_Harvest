@@ -1136,6 +1136,38 @@ namespace PlanetHarvest.Vehicles
             Collect();
             Transfer();
             SettleParked();
+            CrushPlants();
+        }
+
+        private float nextCrush;
+        private readonly Vector3[] crushedAt = new Vector3[Catalog.Length];
+
+        /// <summary>
+        /// Ridden vehicles make their way through the forest (no yield): hover vehicles flatten the undergrowth and must go
+        /// round the trees, the heavy machines on tracks or legs push the trees over as well. Host only, a few times a second
+        /// and only after a real step near the ground; the guests get the fallen plants with the next update.
+        /// </summary>
+        private void CrushPlants()
+        {
+            if (miner == null || planet == null || (miner.Crew != null && miner.Crew.IsGuest) || Time.time < nextCrush) return;
+            nextCrush = Time.time + .15f;
+            for (int i = 0; i < state.Length; i++)
+            {
+                if (!state[i].owned || state[i].rider < 0) continue;
+                Vector3 at = WorldPosition(i);
+                if ((at - crushedAt[i]).sqrMagnitude < .25f) continue;
+                crushedAt[i] = at;
+                var spec = Catalog[i];
+                // A tunnelling machine deep below leaves the forest above alone.
+                Vector3 local = planet.transform.InverseTransformPoint(at);
+                if (Mathf.Abs(local.magnitude - planet.Earth.SurfaceRadius(local.normalized)) > Mathf.Max(2, spec.Size.y * .5f)) continue;
+                Vector2 size = spec.Footprint;
+                float radius = Mathf.Min(size.x, size.y) * .5f + .4f;
+                miner.ClearPlants(at, radius, !spec.Heavy);
+                // Long machines: the circle at the bow as well.
+                float bow = size.y * .5f - radius;
+                if (spec.Heavy && bow > .5f) miner.ClearPlants(at + state[i].rotation * Vector3.forward * bow, radius, false);
+            }
         }
 
         private float nextSettle;

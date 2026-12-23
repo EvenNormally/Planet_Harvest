@@ -72,7 +72,7 @@ namespace PlanetHarvest.Tests
                 // On from there: both containers into the barrel, fire, and save while the shot is on its way.
                 cargo.Advance(60);
                 Assert.IsTrue(cargo.Fire());
-                cargo.Advance(EarthFreight.FlightSeconds * .4f);
+                cargo.Advance(EarthFreight.ShotSeconds * .4f);
                 Assert.IsTrue(cargo.ShotFlying);
                 Assert.AreEqual(0, cargo.Credits, "nothing is paid before the arrival");
                 var flying = cargo.Capture();
@@ -212,7 +212,8 @@ namespace PlanetHarvest.Tests
                 yield return Until(guest, () => replica.ShotFlying, "and sees the shot", EarthFreight.FlightSeconds);
                 guest.SendText("fire", 0, null, rim, up);
                 yield return Until(guest, () => guest.Notice == EarthMining.FireKey(FireCheck.InFlight), "one shot per stage", EarthFreight.FlightSeconds);
-                yield return Until(guest, () => freight.CompletedContracts == 1 && replica.CompletedContracts == 1, "the stage arrives on both sides");
+                yield return Until(guest, () => freight.CompletedContracts == 1 && replica.CompletedContracts == 1, "the stage arrives on both sides",
+                    EarthFreight.ShotSeconds + 10);
                 Assert.AreEqual(1, freight.Arrivals);
                 Assert.AreEqual(1, replica.Arrivals);
                 Assert.AreEqual(freight.Credits, replica.Credits);

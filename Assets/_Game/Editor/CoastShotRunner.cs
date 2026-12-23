@@ -81,6 +81,10 @@ namespace PlanetHarvest.Editor
             go.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye, up));
             var sky = main ? main.GetComponent<Skybox>() : null;
             if (sky) go.AddComponent<Skybox>().material = sky.material;
+            // Grass and forest are drawn for the main camera only; this camera asks for its own sectors.
+            var landscape = Object.FindFirstObjectByType<EarthLandscape>();
+            if (landscape && landscape.Grass) landscape.Grass.DrawFor(eye);
+            if (landscape && landscape.Flora && landscape.Flora.Renderer) landscape.Flora.Renderer.DrawFor(eye);
             var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
             camera.targetTexture = rt;
             camera.Render();

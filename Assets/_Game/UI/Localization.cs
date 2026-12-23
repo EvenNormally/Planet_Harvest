@@ -131,7 +131,7 @@ namespace PlanetHarvest.UI
             ["platform.heading"] = ("Plattform", "Platform"),
             ["platform.lowerButton"] = ("Plattform absenken", "Lower platform"),
             ["platform.lowering"] = ("Plattform wird abgesenkt", "Lowering the platform"),
-            ["platform.requested"] = ("Absenken angefordert · wartet auf den Laderarm", "Lowering requested · waiting for the loader arm"),
+            ["platform.requested"] = ("Absenken angefordert · wartet auf Laderarm und Schuss", "Lowering requested · waiting for loader arm and shot"),
             ["platform.status.ready"] = ("Unter Plattform und Rampen ist alles abgebaut · {0:F1} m Absenken möglich", "Everything under the platform and ramps is mined · {0:F1} m lowering possible"),
             ["platform.status.rock"] = ("Fels unter der Plattform · erst alles darunter abbauen", "Rock under the platform · mine everything beneath it first"),
             ["platform.status.stairsRock"] = ("Fels unter den Rampen · auch unter den Treppen abbauen", "Rock under the ramps · mine beneath the stairs as well"),
@@ -167,7 +167,7 @@ namespace PlanetHarvest.UI
             if (!Texts.TryGetValue(key, out var entry) && !GameTexts.TryGetValue(key, out entry) && !LogisticsTexts.TryGetValue(key, out entry) &&
                 !DeviceTexts.TryGetValue(key, out entry) && !LookTexts.TryGetValue(key, out entry) && !FieldTexts.TryGetValue(key, out entry) &&
                 !TestWorldTexts.TryGetValue(key, out entry) && !BeamTexts.TryGetValue(key, out entry) && !WindowTexts.TryGetValue(key, out entry) &&
-                !MapTexts.TryGetValue(key, out entry)) return key;
+                !MapTexts.TryGetValue(key, out entry) && !SiteTexts.TryGetValue(key, out entry)) return key;
             return Language == GameLanguage.English && !string.IsNullOrEmpty(entry.en) ? entry.en : entry.de;
         }
 
@@ -201,6 +201,7 @@ namespace PlanetHarvest.UI
                 foreach (var entry in BeamTexts) yield return entry;
                 foreach (var entry in WindowTexts) yield return entry;
                 foreach (var entry in MapTexts) yield return entry;
+                foreach (var entry in SiteTexts) yield return entry;
             }
         }
     }

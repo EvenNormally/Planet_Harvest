@@ -332,6 +332,8 @@ namespace PlanetHarvest.Planets
                 case SurfaceBiome.GlowMarsh: baseColour = new Color(.04f, .28f, .30f); tip = new Color(.26f, .78f, .70f); break;
                 case SurfaceBiome.TentacleJungle: baseColour = new Color(.34f, .10f, .30f); tip = new Color(.82f, .42f, .66f); break;
                 case SurfaceBiome.Highland: baseColour = new Color(.36f, .54f, .16f); tip = new Color(.74f, .86f, .36f); break;
+                // Shade grass of the primeval forest: deep green with fresh tips.
+                case SurfaceBiome.DeepForest: baseColour = new Color(.15f, .37f, .16f); tip = new Color(.48f, .74f, .27f); break;
                 case SurfaceBiome.Shore: baseColour = new Color(.50f, .60f, .26f); tip = new Color(.93f, .92f, .60f); break;
                 default: baseColour = new Color(.34f, .54f, .14f); tip = new Color(.72f, .88f, .30f); break;
             }

@@ -370,7 +370,7 @@ namespace PlanetHarvest.Tests
             for (float end = Time.time + 2 * (EarthFreight.LiftSeconds + EarthFreight.ReturnSeconds) + 3; Time.time < end && freight.CheckFire() != FireCheck.Ready;)
                 yield return null;
             Assert.IsTrue(miner.RequestFire(), $"The cannon fires in the deep position ({freight.CheckFire()})");
-            for (float end = Time.time + EarthFreight.FlightSeconds + 1; Time.time < end && freight.ShotFlying;) yield return null;
+            for (float end = Time.time + EarthFreight.ShotSeconds + 1; Time.time < end && freight.ShotFlying;) yield return null;
             Assert.AreEqual(completed + 1, freight.CompletedContracts);
             var port = rig.PortOf(1);
             Assert.AreEqual(rig.DeckHeight + 2.2f, elevator.transform.InverseTransformPoint(port.Root.position).y, .05f);

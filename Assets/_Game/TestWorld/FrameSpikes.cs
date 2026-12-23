@@ -34,6 +34,8 @@ namespace PlanetHarvest.TestWorld
             ("Collider", "PH.ColliderWait"),
             ("Fernansicht", "PH.FarShell"),
             ("Gras", "PH.Grass"),
+            ("Pflanzen laden", "PH.Flora.Stream"),
+            ("Pflanzen zeichnen", "PH.Flora.Draw"),
             ("Deko", "PH.Decoration"),
             ("Stationen", "PH.TestStations"),
             ("Messung", "PH.TestMeasure")
