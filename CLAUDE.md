@@ -44,6 +44,15 @@ unity test . --mode PlayMode --output Logs/playmode-results.xml
 - Orbitalkanone: `blender --background --factory-startup --python Tools/Blender/kanone/k_build.py -- build export unity`
   (`build` baut LOD0–2, `export` schreibt FBX, `.blend` und `measure.json` nach `Tools/Blender/kanone/out`, `unity` kopiert die
   drei FBX nach `Art/Models/Base`). Danach in Unity **Planet Harvest → Modelle → Orbitalkanone Prefab bauen**.
+- Städte und Ruinen: `blender --background --factory-startup --python Tools/Blender/staedte/build_staedte.py -- <Modell|Modul …>`
+  (`--render`, `--draft`, `--no-export`; prüft den Vertrag und schreibt FBX nach `Art/Models/Coast` samt
+  `manifest/<Modell>.json`). Danach in Unity **Planet Harvest → Modelle → Küstenmodelle: Maße aus Manifesten übernehmen**
+  (schreibt `Planets/StructureSpecs.cs`), **Küstenstädte importieren** und bei geänderten Maßen **Planet Harvest → Welt →
+  Küstenplanet neu backen** (ändert die Weltkennung).
+- Pflanzen: `… --python Tools/Blender/pflanzen/build_plants.py -- <Art …|all>` (`--render`, `--quick`, `--no-export`; `--forest`
+  rendert ein Waldstück) exportiert nach `Art/Models/Flora`. Danach **Planet Harvest → Modelle → Flora importieren**
+  (`FloraCatalog.asset`).
+- Kurzanleitungen beider Kits: `KIT_READY.md` im jeweiligen Ordner.
 - Blender-Modelle werden per Skript erzeugt (`Tools/Blender/build_models.py`, `models_station.py`, `render_preview.py`);
   Exporte liegen außerhalb des Repos in `E:\Planet_Miner\BlenderExports` und werden mit Editor-Werkzeugen
   (`Editor/ModelImportTool`, `Editor/SpaceElevatorImport`, `Editor/IconBaker`) importiert.
@@ -57,10 +66,11 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
 - **Szenen:** `PlanetHarvest_Boot` (startet Steam, lädt den Planeten mit Titelmenü), `PlanetHarvest_Earth` (einzige Spielszene)
   und `PlanetHarvest_Lobby` (Mehrspieler-Lobbyraum, erzeugt von `Editor/LobbySceneBuilder`). Wird die Erd-Szene direkt
   geöffnet (Editor, Tests), wird der Titel übersprungen.
-- **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode
-  testbar: `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
-  `PlatformLowering`, `LoaderMotion`, `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`,
-  `EarthMining` verbinden sie mit der Szene. Neue Regeln nach diesem Muster bauen.
+- **Reine Logik und Szene sind getrennt.** Viele Kernsysteme sind bewusst ohne Unity-Objekte geschrieben und in EditMode testbar:
+  `EarthFreight`, `FreightProgram`, `ContractLedger`, `MaterialUnlocks`, `PlacementService` (über `IPlacementGround`),
+  `PlatformLowering`, `LoaderMotion`, `FiringSequence`, `ExcavationSites`, `StructureSiting`, `FloraField`, `PlantCutting`,
+  `Hotbar`, `Onboarding`, `CampaignModel`. MonoBehaviours wie `EarthElevator`, `PlanetPlacement`, `EarthMining` verbinden sie mit
+  der Szene. Neue Regeln nach diesem Muster bauen.
 - **Terrain:** `EarthPlanetField` (deterministisches Dichtefeld, Seed + Generatorversion, Biome, Seen, Höhlen, Erze nach Tiefe)
   → `EarthVoxelGrid` (16³-Chunks: Luft/Fels/gemischt, Abbau-Bitset) → `VoxelPlanet` (Surface-Net-Meshing mit gemeinsamen
   Randvertices, begrenztes Mesh-Budget pro Frame). `ChunkDeltaCodec` komprimiert Abbau-Deltas für Spielstand und Netzwerk.
@@ -74,7 +84,7 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   + Deltas). Transport über `Net/ICrewTransport`: TCP (Port 24781, LAN/Tests) oder Steam P2P (`Net/SteamCrewTransport`,
   Steamworks.NET, App-ID nur in `SteamService.AppId`). `Net/CrewSession` trägt Transport und Steam-Lobby vom Titel über den
   Lobbyraum (`Net/LobbyRoom`) in die Spielszene. Neue Interaktionen brauchen beide Wege.
-- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v31), atomar geschrieben mit Sicherung. Vier Plätze
+- **Spielstand:** `Core/ExpeditionSnapshot`, versioniert (aktuell v32), atomar geschrieben mit Sicherung. Vier Plätze
   (`Core/SaveSlots`, gewählt im Startbildschirm `UI/TitleScreen`); Tests nutzen `SaveSlots.FolderOverride`. Schemaänderungen
   erhöhen die Version und migrieren ältere Stände. Generatoränderungen ändern die Weltkennung, sodass alte Stände
   abgelehnt statt still verändert werden. Das Aussehen der Figur gehört nicht in den Spielstand, sondern ins Profil
@@ -88,10 +98,18 @@ Details stehen in `ARCHITECTURE.md`; vor Änderungen an einem Bereich den passen
   Kurve aus `WaterBasins`). Pumpen sind Rastergebäude (`Buildings/PumpRules`, `WaterIntake`). Die Wellen kommen aus
   `Planets/WaterWaves` und müssen in C# und `Art/Shaders/WaterWaves.hlsl` gleich bleiben. Unterwasser: `Art/UnderwaterView`
   + `UnderwaterFeature` (Renderer-Eintrag nur über `Editor/UnderwaterFeatureSetup`).
+- **Bauwerke und Grabungen (#386–#395):** Maße nur in `Planets/StructureSpecs`, Höhe nur über `StructureSiting`, nie von Hand.
+  Halb verschüttet im Bake; frei ab 92 % (`Progression/ExcavationSites`, Host zählt und zahlt, Belohnung nie Material).
+  Physikebene `Structure`: Werkzeuge und E zielen hindurch, Körper nicht.
+- **Pflanzen (#396–#403):** `Planets/Flora`, instanziert, **kein GameObject je Pflanze**; `FloraField` ist deterministisch,
+  gespeichert und gesendet werden nur gefällte. `FloraSpecies` nur hinten ergänzen. Roden über `Mining/PlantCutting`; Bauen und
+  Fahren räumt über `ClearPlants` ohne Ertrag.
 - **Orbitalkanone (Klassen heißen weiter `EarthElevator`/`SpaceElevatorRig`):** `SpaceElevatorRig` liest alle Maße, Plätze
-  (`SE_Slot_XX`), Ports (`SE_Port_XX`), Beine, Ladebuchten und den Laderarm aus dem importierten Blender-Modell; nicht hart
+  (`SE_Slot_XX`), Ports (`SE_Port_XX`), Beine, Kapselplätze und den Laderarm aus dem importierten Blender-Modell; nicht hart
   codieren. Stufenregeln stehen rein in `EarthFreight` (ENTSCHEIDUNGEN #362–#375): je Anforderung eine Kapsel in Auftragsgröße,
   alles andere wird sofort verkauft, kein Übertrag, ein Schuss je Stufe, gefeuert nur durch den Spieler.
+  Zwölf Behälter stehen immer im Ring, einer je Material (verschlossen, wenn die Stufe ihn nicht braucht); der Laderarm läuft auf der
+  Ringschiene (`LoaderMotion`). Der Schuss folgt `FiringSequence` (Schuss bei 9 s, Ankunft und Buchung bei 21 s, #378–#385).
   Materialtransport erfolgt über Traktorstrahl-Ketten (`BeamNetwork`) zu Ports, **keine Förderbänder** (Designentscheidung). Ketten beginnen an einem Mast direkt an der Quelle
   (`BeamLine.MastStart`) oder an einem Sammeltrichter (nur Handeinwurf, `IsFunnel`). **Nichts verknüpft sich von selbst**
   (ENTSCHEIDUNGEN #353–#357): Quelle und Ziel setzt nur ein Klick mit dem Mastwerkzeug (`Mining/BuildPlannerBeams`,
